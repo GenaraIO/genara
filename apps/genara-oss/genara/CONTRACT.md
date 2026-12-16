@@ -1,0 +1,1073 @@
+# Contract: Genara OSS
+
+Genara OSS: one program, one CLI. cli-service (commands) and ui-service (genara serve, website on localhost), plus mcp-service for AI clients without login. One service per specification element, project-service for project metadata, history-service for the history. Everything lives in one SQLite file (genara-db). Projects are folders in the file system. plugin-service is a proxy to the public registry of genara.io.
+
+This file is written from the specification on every sync. It is the single source of truth.
+To change it, change the specification, not this file.
+
+## Services
+
+### cli-service (`/cli-service`)
+
+The commands of the genara binary in the terminal (init, login, link, run, watch, render, publish, plugin dev/pack/trust, serve). No HTTP: each command is an endpoint, arguments are the body. Calls project-service, plugin-service and the registry.
+
+**Endpoints**
+
+- `POST /cli-service/init` (genara init) — CLI command, no HTTP (proposed, not in the code yet): developer in the terminal. Turns the current folder into a project: creates .genara/project.json and registers the project in genara-db through project-service.
+  - takes: body InitArgs
+- `POST /cli-service/link` (genara link) — CLI command, no HTTP: developer in the terminal. Binds the directory to a project and optionally to single services; writes .genara/project.json. No network call.
+  - takes: body LinkArgs
+- `POST /cli-service/login` (genara login) — CLI command, no HTTP: developer in the terminal. Browser login through loopback redirect with PKCE (RFC 8252), --pat or --password for headless use. Saves the session in ~/.genara/credentials.json (0600). Calls auth-service /cli-login.
+  - takes: body LoginArgs
+- `POST /cli-service/plugin/dev` (genara plugin dev) — CLI command, no HTTP: plugin author in the terminal. Live preview of a declarative plugin on localhost (port 4321): re-renders against the demo specification when a file changes. Stop with Ctrl-C.
+  - takes: body PluginDevArgs
+- `POST /cli-service/plugin/pack` (genara plugin pack) — CLI command, no HTTP: plugin author in the terminal. Builds a plugin directory into an archive file (manifest, program, checksum): <id>-<version>.genara-plugin.json.
+  - takes: body PluginPackArgs
+- `POST /cli-service/plugin/trust` (genara plugin trust) — CLI command, no HTTP: plugin author in the terminal. Shows what an archive contains and, after confirmation, trusts exactly this build (checksum): writes ~/.genara/trusted-plugins.json. Without trust, genara render refuses the archive.
+  - takes: body PluginTrustArgs
+- `POST /cli-service/publish` (genara publish) — CLI command, no HTTP: plugin author in the terminal. Builds each catalog plugin with src/apply.ts into a bundle (format 4, --target node). Skips published versions. Publishes the rest through plugin-service /publish.
+  - takes: body PublishArgs
+- `POST /cli-service/render` (genara render) — CLI command, no HTTP: plugin author in the terminal. Renders a specification file offline with plugins from disk into an empty directory. Nothing leaves the machine; archives must be trusted first (genara plugin trust).
+  - takes: body RenderArgs
+- `POST /cli-service/run` (genara run) — CLI command, no HTTP: developer in the terminal, no arguments. One sync: fetches project graph, catalog, artifacts and contributions, renders locally, compares with .genara/spec.json and writes only the changes. Conflicts end up as <datei>.rej, own edits stay.
+- `POST /cli-service/serve` (genara serve) — CLI command, no HTTP (proposed, not in the code yet): developer in the terminal. Starts all local services and ui-service on localhost, like a Jupyter notebook. Stop with Ctrl-C.
+  - takes: body ServeArgs
+- `POST /cli-service/watch` (genara watch) — CLI command, no HTTP: developer in the terminal, no arguments. Runs once, then again on every specification change: listens to project-service /:projectId/changes/stream, batches bursts (300 ms), calls genara run. Wait time on errors up to 120 s.
+
+**Processes**
+
+- Plugins lokal ausführen: The plugin kernel in the CLI. It loads the bundles, resolves the order and renders the specification and plugins into a file tree. Replaces the request to plugin-runner.
+
+### history-service (`/history-service`)
+
+Change history/versions (:3004, historydb). Public under /api/history-service. Called by project-service (record), auth-service (pseudonymize). Calls: project-service (apply-restore), permission-service (audience, may), notification-service.
+
+**Endpoints**
+
+- `DELETE /history-service/:projectId` (purgeProject) — Internal. Callers: project-service, after the grace period ends. Deletes the history of the project from genara-db.
+  - takes: path PurgeProjectParams
+  - answers: 200 PurgeProjectResult
+- `GET /history-service/:projectId/changes/stream` (changesStream) — Internal. Callers: ui-service, cli-service. Server-Sent Events: reports every saved change to the project, so open pages and genara watch reload.
+- `POST /history-service/:projectId/history/:entityType/:entityId/restore` (restore) — Internal. Callers: ui-service, cli-service, mcp-service. Restores an earlier version: calls the update endpoint of the respective specification service (data-type-service, endpoint-service …) with the old state.
+  - takes: body RestoreBody; path RestoreParams
+  - answers: 200 HistoryRestoreResponse
+- `GET /history-service/feed` (listFeed) — Internal. Callers: ui-service, cli-service, mcp-service. The change feed of a project, from genara-db.
+  - takes: query ListFeed
+  - answers: 200 HistoryListFeedResponse[]
+- `POST /history-service/record` (record) — Internal. Callers: project-service. Records every model change in genara-db, per project. No recipient list, no notification.
+  - takes: body RecordHistory
+  - answers: 201 RecordHistoryResult
+- `GET /history-service/version` (getVersion) — Internal. Callers: ui-service, cli-service, mcp-service. One version with its state.
+  - takes: query GetVersion
+  - answers: 200 HistoryListVersionsResponse
+- `GET /history-service/versions` (listVersions) — Internal. Callers: ui-service, cli-service, mcp-service. The versions of an element.
+  - takes: query ListVersions
+  - answers: 200 HistoryListVersionsResponse[]
+
+**Processes**
+
+- historydb Feed lesen: Reads the change entries of the project from historydb.
+- historydb Zielversion lesen: Reads the target version of the entity from historydb (entityVersion) before project-service restores it through apply-restore.
+- NATS Kontolöschung history-service: Fetches user.deleted from its own durable on USER and pseudonymizes the entries of the account in historydb.
+- NATS Projektänderung aufzeichnen: Fetches project.change from its own durable on PROJECT, writes the entry to historydb and triggers the notification of the collaborators. The old stream HISTORY (history.record) still runs empty.
+
+### mcp-service (`/mcp-service`)
+
+MCP interface for AI clients, without authentication: runs locally for one user. Calls the same specification services as the frontend.
+
+**Endpoints**
+
+- `POST /mcp-service/mcp` (mcp) — Public, local only. MCP Streamable HTTP. Callers: AI clients on the same machine. → project-service, plugin-service, history-service.
+
+**Processes**
+
+—
+
+### plugin-service (`/plugin-service`)
+
+Proxy in front of the public plugin registry that genara.io operates. The genara-cli and the UI query catalog, artifacts and versions here and publish here. The service forwards to the registry.
+
+**Endpoints**
+
+- `GET /plugin-service/artifact-lookup` (artifactLookup) — Auth: ext_authz (session or PAT). Callers: genara-cli, project-service, mcp-server. Proxy: resolves the display path of a plugin (genara/zod), even a yanked-only one, into its pin (namespaceId/name).
+- `GET /plugin-service/artifacts/:namespaceId/:name` (artifactVersions) — Auth: ext_authz (session or PAT). Callers: edge-proxy, project-service (PluginApiService.listVersions). All published versions of a plugin with yank flag; the pin is namespaceId/name.
+- `GET /plugin-service/artifacts/:namespaceId/:name/:version` (artifact) — One artifact of a version, found by its pin (namespaceId/name). Auth: ext_authz (session or PAT). Callers: genara-cli, edge-proxy. Proxy: fetches the bundle from the public registry (genara-registry).
+  - takes: path ArtifactRef
+  - answers: 200 ArtifactPackage
+- `PATCH /plugin-service/artifacts/:namespaceId/:name/:version` (updateArtifactVersion) — Auth: ext_authz (session or PAT). Callers: edge-proxy. Yanks a version or marks it as deprecated (deprecate); only whoever has withdraw on the namespace may do this. A yanked version keeps its pins but takes no new ones.
+- `GET /plugin-service/artifacts/:namespaceId/:name/maintainer` (artifactMaintainer) — Auth: ext_authz (session or PAT). Callers: edge-proxy. Whether the person may maintain the plugin (withdraw right on the namespace, permission-service registry-may). The plugin page then shows the yank buttons.
+- `GET /plugin-service/catalog` (catalog) — Auth: ext_authz (session or PAT). Callers: project-service, edge-proxy, genara-cli. Proxy: forwards to the public registry (genara-registry).
+  - answers: 200 PluginManifest[]
+- `GET /plugin-service/contributions` (contributions) — Auth: ext_authz (session or PAT). Callers: genara-cli, edge-proxy. Proxy: the contributions of the plugins of a project (types a plugin supplies to others) from the public registry.
+  - takes: query ProjectRef
+  - answers: 200 ContributionsResult
+- `GET /plugin-service/local` (listLocalPlugins) — Internal. Callers: ui-service, cli-service. The locations of the local plugins on disk, from genara-db.
+- `POST /plugin-service/local` (registerLocalPlugin) — Internal. Callers: ui-service, cli-service. Remembers the location of a local plugin (directory or archive) in genara-db.
+- `DELETE /plugin-service/local/:id` (removeLocalPlugin) — Internal. Callers: ui-service, cli-service. Forgets the location of a local plugin.
+- `POST /plugin-service/publish` (publish) — Auth: ext_authz (session or PAT). Callers: genara-cli (genara publish), edge-proxy. Proxy: publishes to the public registry (genara-registry), which checks the right on the namespace.
+  - takes: body PublishArtifact
+  - answers: 201 PublishedVersion
+
+**Processes**
+
+—
+
+### project-service (`/project-service`)
+
+The specification of a project and its meta information: name, address, folder in the file system, git target, search, plugin installations, and every element (services, endpoints, data types, enums, events, processes, tables, collections, variables, workflows, tools, databases, buckets, cron jobs, access rules); writes to genara-db.
+
+**Endpoints**
+
+- `GET /project-service/` (findProjects) — Internal. Callers: ui-service, cli-service, mcp-service. All projects of this installation.
+  - answers: 200 FindProjectResponse
+- `POST /project-service/` (createProject) — Internal. Callers: ui-service, cli-service, mcp-service. Creates the project and the folder with .genara; entry in genara-db. Reports to history-service /record.
+  - takes: body CreateProjectRequest
+  - answers: 201 CreateProjectResponse
+- `DELETE /project-service/:projectId` (deleteProject) — Internal. Callers: ui-service, cli-service, mcp-service. Soft delete with a grace period; then history-service DELETE /:projectId. The folder on disk stays.
+  - answers: 200 DeleteProjectResponse
+- `GET /project-service/:projectId` (getProject) — Internal. Callers: ui-service, cli-service, mcp-service.
+  - answers: 200 GetProjectResponse
+- `PATCH /project-service/:projectId` (updateProject) — Internal. Callers: ui-service, cli-service. Name and description.
+  - takes: body UpdateProjectRequest
+  - answers: 200 UpdateProjectResponse
+- `PUT /project-service/:projectId/access-control/entries` (upsertAccessEntry) — Internal. Callers: ui-service, cli-service, mcp-service.
+  - takes: body UpsertAccessEntry
+- `DELETE /project-service/:projectId/access-control/entries/:id` (removeAccessEntry) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `GET /project-service/:projectId/access-control/matrix` (getAccessMatrix) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `GET /project-service/:projectId/buckets` (listBuckets) — Internal. Callers: ui-service, cli-service, mcp-service. Buckets with the services that reach them through workflow arrows.
+- `POST /project-service/:projectId/buckets` (createBucket) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `DELETE /project-service/:projectId/buckets/:id` (deleteBucket) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/buckets/:id` (getBucket) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `PATCH /project-service/:projectId/buckets/:id` (updateBucket) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `POST /project-service/:projectId/buckets/:id/links` (linkBucket) — Internal. Callers: ui-service, cli-service, mcp-service. Connects a service to the bucket (read or readwrite).
+- `DELETE /project-service/:projectId/buckets/:id/links/:serviceId` (unlinkBucket) — Internal. Callers: ui-service, cli-service, mcp-service. Revokes the access of the service.
+- `GET /project-service/:projectId/collections` (listCollections) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `POST /project-service/:projectId/collections` (createCollection) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `DELETE /project-service/:projectId/collections/:id` (deleteCollection) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/collections/:id` (getCollection) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `PUT /project-service/:projectId/collections/:id` (replaceCollection) — Internal. Callers: ui-service, cli-service, mcp-service. Replaces the collection. Reports to history-service /record.
+- `GET /project-service/:projectId/cron-jobs` (listCronJobs) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `POST /project-service/:projectId/cron-jobs` (createCronJob) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `DELETE /project-service/:projectId/cron-jobs/:id` (deleteCronJob) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/cron-jobs/:id` (getCronJob) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `PATCH /project-service/:projectId/cron-jobs/:id` (updateCronJob) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/cron-jobs/:id/can-delete` (canDeleteCronJob) — Internal. Callers: ui-service, cli-service, mcp-service. Workflow steps and plugin assignments that block the deletion.
+- `GET /project-service/:projectId/data-types` (listDataTypes) — Internal. Callers: ui-service, cli-service, mcp-service. All data types of the project with fields.
+- `POST /project-service/:projectId/data-types` (createDataType) — Internal. Callers: ui-service, cli-service, mcp-service. Writes to genara-db and reports to history-service /record.
+  - takes: body CreateDataType
+- `DELETE /project-service/:projectId/data-types/:id` (deleteDataType) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/data-types/:id` (getDataType) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `PATCH /project-service/:projectId/data-types/:id` (updateDataType) — Internal. Callers: ui-service, cli-service, mcp-service. Replaces the field list; reports to history-service /record.
+  - takes: body UpdateDataType
+- `GET /project-service/:projectId/data-types/:id/can-delete` (canDeleteDataType) — Internal. Callers: ui-service, cli-service, mcp-service. What blocks the deletion.
+- `GET /project-service/:projectId/data-types/references` (dataTypeReferences) — Internal. Callers: ui-service, cli-service, mcp-service. Who uses which data type.
+- `GET /project-service/:projectId/databases` (listDatabases) — Internal. Callers: ui-service, cli-service, mcp-service. Databases with kind, engine and the services that reach them through workflow arrows.
+- `POST /project-service/:projectId/databases` (createDatabase) — Internal. Callers: ui-service, cli-service, mcp-service. Kind relational, collection, keyvalue or vector. Reports to history-service /record.
+- `DELETE /project-service/:projectId/databases/:id` (deleteDatabase) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/databases/:id` (getDatabase) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `PATCH /project-service/:projectId/databases/:id` (updateDatabase) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `POST /project-service/:projectId/databases/:id/links` (linkDatabase) — Internal. Callers: ui-service, cli-service, mcp-service. Connects a service to the database (read or readwrite) through the workflow “Accesses of <service>”.
+- `DELETE /project-service/:projectId/databases/:id/links/:serviceId` (unlinkDatabase) — Internal. Callers: ui-service, cli-service, mcp-service. Revokes the access of the service.
+- `GET /project-service/:projectId/enums` (listEnums) — Internal. Callers: ui-service, cli-service, mcp-service. The enums of the project.
+- `POST /project-service/:projectId/enums` (createEnum) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `DELETE /project-service/:projectId/enums/:id` (deleteEnum) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/enums/:id` (getEnum) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `PATCH /project-service/:projectId/enums/:id` (updateEnum) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/enums/:id/can-delete` (canDeleteEnum) — Internal. Callers: ui-service, cli-service, mcp-service. Which fields and columns still use the enum.
+- `GET /project-service/:projectId/events` (listEvents) — Internal. Callers: ui-service, cli-service, mcp-service. The events of the project.
+- `POST /project-service/:projectId/events` (createEvent) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+  - takes: body CreateEvent
+- `DELETE /project-service/:projectId/events/:id` (deleteEvent) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/events/:id` (getEvent) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `PATCH /project-service/:projectId/events/:id` (updateEvent) — Internal. Callers: ui-service, cli-service. Reports to history-service /record.
+  - takes: body UpdateEvent
+- `GET /project-service/:projectId/events/:id/can-delete` (canDeleteEvent) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `GET /project-service/:projectId/external-tools` (listExternalTools) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `POST /project-service/:projectId/external-tools` (createExternalTool) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `DELETE /project-service/:projectId/external-tools/:id` (deleteExternalTool) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/external-tools/:id` (getExternalTool) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `PATCH /project-service/:projectId/external-tools/:id` (updateExternalTool) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/git-target` (getGitTarget) — Internal. Callers: ui-service, cli-service. The git target of the project (repository and branch).
+- `PUT /project-service/:projectId/git-target` (putGitTarget) — Internal. Callers: ui-service, cli-service. Sets the git target of the project.
+- `GET /project-service/:projectId/graph` (getProjectGraph) — Public, local only. Callers: cli-service (genara run, watch), mcp-service. Builds the full project graph for rendering: reads the elements from genara-db.
+  - answers: 200 ProjectGraphResponse
+- `GET /project-service/:projectId/plugins` (pluginsOverview) — Internal. Callers: ui-service, cli-service, mcp-service. Catalog from the registry (plugin-service /catalog) plus the installations of the project from genara-db.
+- `PATCH /project-service/:projectId/plugins/:namespaceId/:name` (updatePlugin) — Internal. Callers: ui-service, cli-service, mcp-service. Changes the installation of a plugin in the project (on/off, version, options); writes to genara-db.
+  - takes: body UpdatePlugin; path PluginParams
+- `POST /project-service/:projectId/restore` (restoreProject) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `GET /project-service/:projectId/search` (search) — Internal. Callers: ui-service, cli-service, mcp-service. Search across the names of all elements of a project.
+  - takes: query SearchQuery
+- `GET /project-service/:projectId/services` (listServices) — Internal. Callers: ui-service, cli-service, mcp-service. The services of the specification.
+- `POST /project-service/:projectId/services` (createService) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+  - takes: body CreateService
+- `DELETE /project-service/:projectId/services/:id` (deleteService) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/services/:id` (getService) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `PATCH /project-service/:projectId/services/:id` (updateService) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+  - takes: body UpdateService
+- `GET /project-service/:projectId/services/:id/can-delete` (canDeleteService) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `GET /project-service/:projectId/services/:serviceId/endpoints` (listEndpoints) — Internal. Callers: ui-service, cli-service, mcp-service. The endpoints of a service.
+- `POST /project-service/:projectId/services/:serviceId/endpoints` (createEndpoint) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+  - takes: body CreateEndpoint
+- `DELETE /project-service/:projectId/services/:serviceId/endpoints/:id` (deleteEndpoint) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/services/:serviceId/endpoints/:id` (getEndpoint) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `PATCH /project-service/:projectId/services/:serviceId/endpoints/:id` (updateEndpoint) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+  - takes: body UpdateEndpoint
+- `GET /project-service/:projectId/services/:serviceId/endpoints/:id/can-delete` (canDeleteEndpoint) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `GET /project-service/:projectId/services/:serviceId/endpoints/:id/lineage` (endpointLineage) — Internal. Callers: ui-service, cli-service, mcp-service. Who calls the endpoint in workflows and what it calls.
+- `GET /project-service/:projectId/services/:serviceId/processes` (listProcesses) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `POST /project-service/:projectId/services/:serviceId/processes` (createProcess) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+  - takes: body CreateProcess
+- `DELETE /project-service/:projectId/services/:serviceId/processes/:id` (deleteProcess) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/services/:serviceId/processes/:id` (getProcess) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `PATCH /project-service/:projectId/services/:serviceId/processes/:id` (updateProcess) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+  - takes: body UpdateProcess
+- `GET /project-service/:projectId/services/:serviceId/processes/:id/can-delete` (canDeleteProcess) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `GET /project-service/:projectId/tables` (listTables) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `POST /project-service/:projectId/tables` (createTable) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `DELETE /project-service/:projectId/tables/:id` (deleteTable) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/tables/:id` (getTable) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `PUT /project-service/:projectId/tables/:id` (replaceTable) — Internal. Callers: ui-service, cli-service, mcp-service. Replaces the table (saving in the form). Reports to history-service /record.
+- `GET /project-service/:projectId/variables` (listVariables) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `POST /project-service/:projectId/variables` (createVariable) — Internal. Callers: ui-service, cli-service, mcp-service.
+  - takes: body CreateVariable
+- `DELETE /project-service/:projectId/variables/:id` (deleteVariable) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `GET /project-service/:projectId/variables/:id` (getVariable) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `PATCH /project-service/:projectId/variables/:id` (updateVariable) — Internal. Callers: ui-service, cli-service, mcp-service.
+  - takes: body UpdateVariable
+- `POST /project-service/:projectId/variables/import` (importVariables) — Internal. Callers: ui-service, cli-service, mcp-service. Reads variables from a .env file, without values.
+- `GET /project-service/:projectId/workflows` (listWorkflows) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `POST /project-service/:projectId/workflows` (createWorkflow) — Internal. Callers: ui-service, cli-service, mcp-service.
+  - takes: body CreateWorkflow
+- `DELETE /project-service/:projectId/workflows/:id` (deleteWorkflow) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `GET /project-service/:projectId/workflows/:id` (getWorkflow) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `PATCH /project-service/:projectId/workflows/:id` (updateWorkflow) — Internal. Callers: ui-service, cli-service, mcp-service. Name and description.
+  - takes: body UpdateWorkflow
+- `GET /project-service/:projectId/workflows/:id/canvas` (getWorkflowCanvas) — Internal. Callers: ui-service, cli-service, mcp-service. The canvas as JSON with the version that a write must name (canvasVersion).
+- `PUT /project-service/:projectId/workflows/:id/canvas` (saveWorkflowCanvas) — Internal. Callers: ui-service, cli-service, mcp-service. Saves the canvas with a version lock (canvasVersion, up to 2 MB). A mismatch returns 409. Reports to history-service /record.
+- `GET /project-service/:projectId/workflows/palette` (workflowPalette) — Internal. Callers: ui-service, cli-service, mcp-service. Node labels for the canvas.
+- `GET /project-service/:projectId/workflows/service-dependencies` (serviceDependencies) — Internal. Callers: ui-service, cli-service, mcp-service. Service dependencies derived from the arrows of all workflows.
+- `GET /project-service/predefined-data-types` (predefinedDataTypes) — Internal. Callers: ui-service, cli-service, mcp-service. The predefined field types (STRING, INTEGER …).
+- `GET /project-service/resolve/:ownerUserId/:slug` (resolveSlug) — Internal. Callers: ui-service, cli-service, mcp-service. Address to project ID.
+
+**Processes**
+
+—
+
+### ui-service (`/ui-service`)
+
+Starts the website on localhost with genara serve and serves the frontend. The frontend calls the specification services directly, without an intermediate layer.
+
+**Endpoints**
+
+- `GET /ui-service/` (serveWebsite) — Public on localhost. Serves the start page of the frontend; started by the genara serve command.
+- `GET /ui-service/assets/:file` (serveAsset) — Public on localhost. Scripts, styles and images of the frontend. The frontend then calls the specification services directly.
+- `GET /ui-service/project/:projectSlug` (showProject) — Public on localhost. Page: overview of one project.
+- `GET /ui-service/project/:projectSlug/access` (showAccess) — Public on localhost. Page: access rules of a project.
+- `GET /ui-service/project/:projectSlug/data-type/:dataTypeId` (showDataType) — Public on localhost. Page: one data type with its fields.
+- `GET /ui-service/project/:projectSlug/data-types` (listDataTypes) — Public on localhost. Page: data types of a project.
+- `GET /ui-service/project/:projectSlug/databases` (listDatabases) — Public on localhost. Page: databases of a project.
+- `GET /ui-service/project/:projectSlug/databases/:databaseId` (showDatabase) — Public on localhost. Page: one database with its tables.
+- `GET /ui-service/project/:projectSlug/deployment` (showDeployment) — Public on localhost. Page: deployment of a project.
+- `GET /ui-service/project/:projectSlug/endpoints` (listEndpoints) — Public on localhost. Page: endpoints of a project.
+- `GET /ui-service/project/:projectSlug/enums` (listEnums) — Public on localhost. Page: enums of a project.
+- `GET /ui-service/project/:projectSlug/events` (listEvents) — Public on localhost. Page: events of a project.
+- `GET /ui-service/project/:projectSlug/export` (showExport) — Public on localhost. Page: render and export of a project.
+- `GET /ui-service/project/:projectSlug/history` (showHistory) — Public on localhost. Page: change history of a project.
+- `GET /ui-service/project/:projectSlug/history/:changeId` (showChange) — Public on localhost. Page: one change of the history.
+- `GET /ui-service/project/:projectSlug/history/compare` (compareHistory) — Public on localhost. Page: compare two states of the history.
+- `GET /ui-service/project/:projectSlug/infrastructure` (showInfrastructure) — Public on localhost. Page: infrastructure of a project.
+- `GET /ui-service/project/:projectSlug/plugins` (listPlugins) — Public on localhost. Page: plugins of a project.
+- `GET /ui-service/project/:projectSlug/plugins/:pluginId` (showPlugin) — Public on localhost. Page: one plugin of a project.
+- `GET /ui-service/project/:projectSlug/processes` (listProcesses) — Public on localhost. Page: processes of a project.
+- `GET /ui-service/project/:projectSlug/services` (listServices) — Public on localhost. Page: services of a project.
+- `GET /ui-service/project/:projectSlug/services/:serviceId` (showService) — Public on localhost. Page: one service with its endpoints.
+- `GET /ui-service/project/:projectSlug/settings` (showSettings) — Public on localhost. Page: settings of a project.
+- `GET /ui-service/project/:projectSlug/tools` (listTools) — Public on localhost. Page: external tools of a project.
+- `GET /ui-service/project/:projectSlug/tools/:toolId` (showTool) — Public on localhost. Page: one external tool.
+- `GET /ui-service/project/:projectSlug/variables` (listVariables) — Public on localhost. Page: environment variables of a project.
+- `GET /ui-service/project/:projectSlug/variables/:variableKey` (showVariable) — Public on localhost. Page: one environment variable.
+- `GET /ui-service/project/:projectSlug/variables/import` (importVariables) — Public on localhost. Page: import environment variables from a file.
+- `GET /ui-service/project/:projectSlug/workflows` (listWorkflows) — Public on localhost. Page: workflows of a project.
+- `GET /ui-service/project/:projectSlug/workflows/:workflowId` (showWorkflow) — Public on localhost. Page: one workflow canvas.
+- `GET /ui-service/projects` (listProjects) — Public on localhost. Page: all projects of this installation.
+
+**Processes**
+
+—
+
+## Data types
+
+- **AccessMatrix** — Return type, derived by the TypeScript compiler from services/project-service — access matrix of the generated app
+  - `actors`: AccessMatrixActor[]
+  - `endpoints`: AccessMatrixEndpoints[]
+  - `entries`: AccessMatrixEntries[]
+- **AccessMatrixActor** — Return type, derived by the TypeScript compiler from services/project-service
+  - `label`: STRING
+  - `ref`: STRING
+  - `type`: STRING
+- **AccessMatrixEndpoints** — Return type, derived by the TypeScript compiler from services/project-service
+  - `id`: STRING
+  - `method`: STRING
+  - `name`: STRING
+  - `path`: STRING
+  - `serviceId`: STRING
+- **AccessMatrixEntries** — Return type, derived by the TypeScript compiler from services/project-service
+  - `actorRef`: STRING
+  - `actorType`: STRING
+  - `allowed`: BOOLEAN
+  - `description`: STRING
+  - `endpointId`: STRING
+  - `id`: STRING
+- **AnyBundle** — Return type, derived by the TypeScript compiler from services/plugin-service — files differ by bundle format
+  - `dependencies`: UNKNOWN
+  - `devDependencies`: UNKNOWN
+  - `entry`: STRING?
+  - `files`: UNKNOWN[]
+  - `formatVersion`: DOUBLE
+  - `scripts`: UNKNOWN
+- **ArtifactPackage** — Return type, derived by the TypeScript compiler from services/plugin-service — response of GET /artifacts/:artifactId/:version
+  - `bundle`: AnyBundle
+  - `manifest`: ArtifactPackageManifest
+  - `packageVersion`: DOUBLE
+- **ArtifactPackageManifest** — Return type, derived by the TypeScript compiler from services/plugin-service
+  - `category`: STRING
+  - `configPathOptionKey`: STRING?
+  - `contributes`: PluginContributes?
+  - `description`: STRING
+  - `docsUrl`: STRING?
+  - `id`: STRING
+  - `name`: STRING
+  - `options`: PluginOption[]
+  - `ownedPaths`: STRING[]
+  - `rules`: PluginRule[]
+  - `vendor`: STRING
+- **ArtifactRef** — Source: services/plugin-service/src/dto/artifact-ref.dto.ts
+  - `artifactId`: STRING
+  - `version`: STRING
+- **ContributedFile** — Return type, derived by the TypeScript compiler from services/plugin-service
+  - `content`: STRING
+  - `path`: STRING
+- **ContributionsResult** — Return type, derived by the TypeScript compiler from services/plugin-service — response of GET /contributions
+  - `dataTypes`: ContributionsResultDataTypes[]
+  - `declarations`: ContributionsResultDeclarations[]
+  - `enabledPluginIds`: STRING[]
+  - `plugins`: PluginContributionEntry[]
+  - `removePaths`: STRING[]
+  - `typeMappings`: UNKNOWN
+- **ContributionsResultDataTypes** — Return type, derived by the TypeScript compiler from services/plugin-service
+  - `description`: STRING?
+  - `id`: STRING
+  - `label`: STRING
+  - `mappings`: UNKNOWN
+  - `semantics`: STRING
+  - `source`: STRING
+- **ContributionsResultDeclarations** — Return type, derived by the TypeScript compiler from services/plugin-service
+  - `annotationImport`: STRING?
+  - `arrayAnnotation`: STRING?
+  - `arrayTemplate`: STRING?
+  - `emptyBody`: STRING
+  - `fieldLine`: STRING
+  - `footer`: STRING
+  - `header`: STRING
+  - `id`: STRING
+  - `imports`: STRING[]?
+  - `optionalAnnotation`: STRING?
+  - `optionalMarker`: STRING?
+  - `optionalTemplate`: STRING?
+  - `serviceIds`: STRING[]
+  - `strategy`: STRING
+- **CreateDataType** — Source: services/project-service/src/data-types/dto/create-data-type.dto.ts
+  - `declaration`: CreateDataTypeDeclaration?
+  - `declarationStyle`: STRING?
+  - `description`: STRING?
+  - `fields`: CreateDataTypeFields[]?
+  - `name`: STRING
+- **CreateDataTypeDeclaration** — Source: services/project-service/src/data-types/dto/create-data-type.dto.ts
+  - `kind`: STRING
+  - `pluginId`: STRING?
+  - `style`: STRING
+- **CreateDataTypeFields** — Source: services/project-service/src/data-types/dto/create-data-type.dto.ts
+  - `description`: STRING?
+  - `isArray`: BOOLEAN
+  - `isPredefined`: BOOLEAN?
+  - `isRequired`: BOOLEAN
+  - `name`: STRING
+  - `type`: STRING
+  - `typePlugin`: STRING?
+- **CreateEndpoint** — Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
+  - `bodyDatatypeId`: STRING?
+  - `description`: STRING?
+  - `formDatatypeId`: STRING?
+  - `headerDatatypeId`: STRING?
+  - `method`: STRING?
+  - `name`: STRING
+  - `path`: STRING
+  - `pathParamDatatypeId`: STRING?
+  - `queryParamDatatypeId`: STRING?
+  - `responseBody`: CreateEndpointResponseBody?
+  - `responseDataTypes`: CreateEndpointResponseDataTypes[]?
+- **CreateEndpointResponseBody** — Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
+  - `dataTypeId`: STRING?
+- **CreateEndpointResponseDataTypes** — Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
+  - `dataTypeId`: STRING
+  - `httpStatusCode`: DOUBLE
+  - `isArray`: BOOLEAN?
+- **CreateEvent** — Source: services/project-service/src/events/dto/create-event.dto.ts
+  - `description`: STRING?
+  - `name`: STRING
+  - `payloadDataTypeId`: STRING
+- **CreateProcess** — Source: services/project-service/src/processes/dto/create-process.dto.ts
+  - `description`: STRING
+  - `name`: STRING
+- **CreateProjectRequest** — Source: services/project-service/src/dto/create-project.dto.ts
+  - `architecture`: STRING?
+  - `description`: STRING?
+  - `name`: STRING
+  - `slug`: STRING
+  - `template`: STRING?
+- **CreateProjectResponse** — Source: services/project-service/src/dto/create-project.dto.ts
+  - `architecture`: STRING
+  - `createdAt`: STRING
+  - `description`: STRING?
+  - `id`: STRING
+  - `name`: STRING
+  - `slug`: STRING
+  - `updatedAt`: STRING
+  - `userId`: STRING
+- **CreateService** — Source: services/project-service/src/dto/create-service.dto.ts
+  - `baseUrl`: STRING?
+  - `description`: STRING?
+  - `name`: STRING
+- **CreateVariable** — Source: services/project-service/src/variables/dto/create-variable.dto.ts
+  - `appliesToFutureServices`: BOOLEAN?
+  - `key`: STRING
+  - `kind`: STRING?
+  - `overrides`: UNKNOWN?
+  - `serviceIds`: STRING[]?
+  - `value`: STRING?
+- **CreateWorkflow** — Source: services/project-service/src/workflows/dto/create-workflow.dto.ts
+  - `description`: STRING?
+  - `name`: STRING
+- **DataTypeContribution** — Return type, derived by the TypeScript compiler from services/plugin-service
+  - `description`: STRING?
+  - `id`: STRING
+  - `label`: STRING
+  - `mappings`: UNKNOWN
+  - `semantics`: STRING
+- **DataTypeField** — Source: services/project-service/src/data-types/dto/create-data-type.dto.ts
+  - `description`: STRING?
+  - `isArray`: BOOLEAN
+  - `isPredefined`: BOOLEAN?
+  - `isRequired`: BOOLEAN
+  - `name`: STRING
+  - `type`: STRING
+  - `typePlugin`: STRING?
+- **DataTypeRecord** — Return type, derived by the TypeScript compiler from services/project-service — one data type of the model
+  - `createdAt`: STRING
+  - `declarationStyle`: STRING?
+  - `declarationStylePlugin`: STRING?
+  - `description`: STRING?
+  - `id`: STRING
+  - `name`: STRING
+  - `projectId`: STRING
+  - `updatedAt`: STRING
+- **Declaration** — Source: services/project-service/src/data-types/dto/create-data-type.dto.ts
+  - `kind`: STRING
+  - `pluginId`: STRING?
+  - `style`: STRING
+- **DeclarationPreviewSpec** — Return type, derived by the TypeScript compiler from services/plugin-service
+  - `annotationMap`: UNKNOWN?
+  - `arrayTemplate`: STRING?
+  - `emptyBody`: STRING
+  - `fallbackType`: STRING
+  - `fieldLine`: STRING
+  - `footer`: STRING
+  - `header`: STRING
+  - `optionalAnnotation`: STRING?
+  - `optionalMarker`: STRING?
+  - `optionalTemplate`: STRING?
+  - `requiredAnnotation`: STRING?
+  - `typeMap`: UNKNOWN
+- **DeclarationStyleContribution** — Return type, derived by the TypeScript compiler from services/plugin-service
+  - `badge`: STRING
+  - `description`: STRING
+  - `id`: STRING
+  - `imports`: STRING[]?
+  - `label`: STRING
+  - `preview`: DeclarationPreviewSpec?
+- **DeleteProjectResponse** — Source: services/project-service/src/dto/delete-project.dto.ts
+  - `message`: STRING?
+  - `success`: BOOLEAN
+- **DerivationRow** — Prisma row Derivation (dataTypeId inherits from baseDataTypeId), as GET /:projectId/graph returns it
+  - `baseDataTypeId`: STRING
+  - `createdAt`: STRING
+  - `dataTypeId`: STRING
+  - `id`: STRING
+  - `projectId`: STRING
+  - `updatedAt`: STRING
+- **EndpointBodyRef** — Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
+  - `dataTypeId`: STRING?
+- **EndpointRecord** — Return type, derived by the TypeScript compiler from services/project-service — one endpoint of the model
+  - `bodyDatatypeId`: STRING?
+  - `createdAt`: STRING
+  - `description`: STRING?
+  - `formDatatypeId`: STRING?
+  - `headerDatatypeId`: STRING?
+  - `id`: STRING
+  - `method`: STRING
+  - `name`: STRING
+  - `path`: STRING
+  - `pathParamDatatypeId`: STRING?
+  - `projectId`: STRING
+  - `queryParamDatatypeId`: STRING?
+  - `serviceId`: STRING
+  - `updatedAt`: STRING
+- **EndpointResponseAssociationRow** — Prisma row EndpointResponseAssociation: response type per endpoint and status code
+  - `createdAt`: STRING
+  - `dataTypeId`: STRING
+  - `endpointId`: STRING
+  - `httpStatusCode`: INTEGER
+  - `id`: STRING
+  - `isArray`: BOOLEAN
+  - `projectId`: STRING
+  - `updatedAt`: STRING
+- **EnvironmentVariableRow** — Prisma row EnvironmentVariables (kind: plaintext | masked), as GET /:projectId/graph returns it
+  - `appliesToFutureServices`: BOOLEAN
+  - `createdAt`: STRING
+  - `id`: STRING
+  - `key`: STRING
+  - `kind`: STRING
+  - `projectId`: STRING
+  - `updatedAt`: STRING
+  - `value`: STRING?
+- **EventRecord** — Return type, derived by the TypeScript compiler from services/project-service — one event of the model
+  - `createdAt`: STRING
+  - `description`: STRING?
+  - `id`: STRING
+  - `name`: STRING
+  - `payloadDataTypeId`: STRING
+  - `projectId`: STRING
+  - `updatedAt`: STRING
+- **FieldRow** — Prisma row Field from services/project-service/prisma/schema.prisma, as GET /:projectId/graph returns it
+  - `createdAt`: STRING
+  - `dataTypeId`: STRING
+  - `dataTypePlugin`: STRING?
+  - `description`: STRING?
+  - `id`: STRING
+  - `isArray`: BOOLEAN
+  - `isPredefinedDataType`: BOOLEAN
+  - `isRequired`: BOOLEAN
+  - `name`: STRING
+  - `parentDataTypeId`: STRING
+  - `projectId`: STRING
+  - `updatedAt`: STRING
+- **FindProjectRequest** — Source: services/project-service/src/dto/find-project.dto.ts
+  - `limit`: DOUBLE?
+  - `page`: DOUBLE?
+- **FindProjectResponse** — Source: services/project-service/src/dto/find-project.dto.ts
+  - `data`: FindProjectResponseData[]
+  - `limit`: DOUBLE
+  - `page`: DOUBLE
+  - `total`: DOUBLE
+- **FindProjectResponseData** — Source: services/project-service/src/dto/find-project.dto.ts
+  - `architecture`: STRING
+  - `createdAt`: STRING
+  - `description`: STRING?
+  - `id`: STRING
+  - `name`: STRING
+  - `slug`: STRING
+  - `updatedAt`: STRING
+  - `userId`: STRING
+- **GetProjectResponse** — Source: services/project-service/src/dto/get-project.dto.ts
+  - `architecture`: STRING
+  - `createdAt`: STRING
+  - `description`: STRING?
+  - `id`: STRING
+  - `name`: STRING
+  - `slug`: STRING
+  - `updatedAt`: STRING
+  - `userId`: STRING
+- **GetVersion** — Source: services/history-service/src/dto/entity-ref.dto.ts
+  - `entityId`: STRING
+  - `entityType`: STRING
+  - `projectId`: STRING
+  - `version`: DOUBLE
+- **HistoryListFeedResponse** — Return type, derived by the TypeScript compiler from services/history-service — feed entry
+  - `action`: STRING
+  - `actorId`: STRING?
+  - `correlationId`: STRING?
+  - `createdAt`: STRING
+  - `description`: STRING
+  - `diff`: UNKNOWN?
+  - `entityId`: STRING
+  - `entityName`: STRING
+  - `entityType`: STRING
+  - `id`: STRING
+  - `personalAccessToken`: STRING?
+  - `projectId`: STRING
+  - `revertedToVersion`: DOUBLE?
+  - `version`: DOUBLE
+- **HistoryListVersionsResponse** — Return type, derived by the TypeScript compiler from services/history-service — version of an entity
+  - `action`: STRING
+  - `actorId`: STRING?
+  - `createdAt`: STRING
+  - `entityId`: STRING
+  - `entityType`: STRING
+  - `id`: STRING
+  - `personalAccessToken`: STRING?
+  - `projectId`: STRING
+  - `state`: UNKNOWN?
+  - `version`: DOUBLE
+- **HistoryRestoreResponse** — Return type, derived by the TypeScript compiler from services/history-service
+  - `entityId`: STRING
+  - `entityType`: STRING
+  - `newVersion`: DOUBLE
+  - `restoredFromVersion`: DOUBLE
+  - `state`: UNKNOWN?
+- **InitArgs** — Arguments of genara init (proposed, not in the code yet).
+  - `name`: STRING? — Project name, default the folder name
+- **LinkArgs** — Arguments of genara link.
+  - `projectId`: STRING — Project to sync against
+  - `serviceIds`: STRING[]? — Limit the sync to these services
+- **ListFeed** — Source: services/history-service/src/dto/list-feed.dto.ts
+  - `actorId`: STRING?
+  - `entityId`: STRING?
+  - `entityType`: STRING?
+  - `limit`: DOUBLE?
+  - `projectId`: STRING
+- **ListVersions** — Source: services/history-service/src/dto/entity-ref.dto.ts
+  - `entityId`: STRING
+  - `entityType`: STRING
+  - `projectId`: STRING
+- **LoginArgs** — Arguments of genara login.
+  - `apiBase`: STRING? — API base URL, default https://app.genara.io (env GENARA_API_BASE)
+  - `password`: BOOLEAN? — --password: email and password instead of the browser; conflicts with --pat
+  - `pat`: BOOLEAN? — --pat: personal access token from GENARA_PAT or a prompt
+- **ModelDeclarationContribution** — Return type, derived by the TypeScript compiler from services/plugin-service
+  - `annotationImport`: STRING?
+  - `arrayAnnotation`: STRING?
+  - `arrayTemplate`: STRING?
+  - `emptyBody`: STRING
+  - `fieldLine`: STRING
+  - `footer`: STRING
+  - `header`: STRING
+  - `imports`: STRING[]?
+  - `optionalAnnotation`: STRING?
+  - `optionalMarker`: STRING?
+  - `optionalTemplate`: STRING?
+  - `strategy`: STRING
+- **PluginConfig** — Return type, derived by the TypeScript compiler from services/project-service
+  - `options`: UNKNOWN
+  - `rules`: UNKNOWN
+- **PluginContributes** — Return type, derived by the TypeScript compiler from services/plugin-service
+  - `dataTypes`: DataTypeContribution[]?
+  - `declarationStyles`: DeclarationStyleContribution[]?
+  - `modelDeclaration`: ModelDeclarationContribution?
+  - `typeMappings`: UNKNOWN?
+- **PluginContributionEntry** — Return type, derived by the TypeScript compiler from services/plugin-service
+  - `dependencies`: UNKNOWN
+  - `devDependencies`: UNKNOWN
+  - `files`: ContributedFile[]
+  - `pluginId`: STRING
+  - `removePaths`: STRING[]
+  - `scripts`: UNKNOWN
+  - `serviceIds`: STRING[]
+- **PluginDevArgs** — Arguments of genara plugin dev.
+  - `dir`: STRING? — Plugin directory, default .
+  - `port`: INTEGER? — --port: port for the preview, default 4321
+  - `with`: STRING[]? — --with: another plugin that contributes types, repeatable
+- **PluginInstallationRow** — Prisma row PluginInstallation; config is a Json column, empty serviceIds means all services
+  - `config`: UNKNOWN
+  - `createdAt`: STRING
+  - `enabled`: BOOLEAN
+  - `id`: STRING
+  - `pluginId`: STRING
+  - `projectId`: STRING
+  - `serviceIds`: STRING[]
+  - `updatedAt`: STRING
+  - `version`: STRING
+- **PluginManifest** — Source: libraries/plugin-contract/src/index.ts
+  - `category`: STRING?
+  - `configPathOptionKey`: STRING?
+  - `contributes`: UNKNOWN?
+  - `dependencies`: UNKNOWN?
+  - `description`: STRING
+  - `docsUrl`: STRING?
+  - `id`: STRING
+  - `name`: STRING?
+  - `options`: UNKNOWN[]?
+  - `ownedPaths`: STRING[]?
+  - `rules`: UNKNOWN[]?
+  - `vendor`: STRING
+- **PluginOption** — Return type, derived by the TypeScript compiler from services/plugin-service — union of the option kinds, merged
+  - `default`: UNKNOWN?
+  - `description`: STRING?
+  - `key`: STRING
+  - `kind`: STRING
+  - `label`: STRING
+  - `max`: DOUBLE?
+  - `maxEntries`: DOUBLE?
+  - `min`: DOUBLE?
+  - `placeholder`: STRING?
+  - `values`: PluginOptionValues[]?
+- **PluginOptionValues** — Return type, derived by the TypeScript compiler from services/plugin-service
+  - `label`: STRING
+  - `value`: STRING
+- **PluginPackArgs** — Arguments of genara plugin pack.
+  - `dir`: STRING? — Plugin directory, default .
+  - `out`: STRING? — --out: archive file, default <id>-<version>.genara-plugin.json
+- **PluginParams** — Source: services/project-service/src/plugins/dto/plugin-params.dto.ts
+  - `pluginId`: STRING
+  - `projectId`: STRING
+- **PluginRule** — Return type, derived by the TypeScript compiler from services/plugin-service
+  - `default`: STRING
+  - `description`: STRING
+  - `docsUrl`: STRING?
+  - `id`: STRING
+  - `label`: STRING
+- **PluginTrustArgs** — Arguments of genara plugin trust.
+  - `archive`: STRING — Plugin archive file
+- **PredefinedDataTypeResponse** — Source: services/project-service/src/predefined-data-types/dto/predefined-data-type.dto.ts
+  - `createdAt`: STRING
+  - `description`: STRING?
+  - `label`: STRING
+  - `name`: STRING
+  - `programmingLanguage`: STRING
+  - `sortOrder`: DOUBLE
+  - `updatedAt`: STRING
+- **ProcessRecord** — Return type, derived by the TypeScript compiler from services/project-service — one process of the model
+  - `createdAt`: STRING
+  - `description`: STRING
+  - `id`: STRING
+  - `name`: STRING
+  - `projectId`: STRING
+  - `serviceId`: STRING
+  - `updatedAt`: STRING
+- **ProjectGraphResponse** — Project with all rows from projectGraphInclude (services/project-service/src/project.service.ts) — the input of the specification builder
+  - `accessEntries`: ProjectUpsertEntryResponse[]
+  - `architecture`: STRING
+  - `createdAt`: STRING
+  - `dataTypes`: DataTypeRecord[]
+  - `deletedAt`: STRING?
+  - `derivations`: DerivationRow[]
+  - `description`: STRING?
+  - `endpointResponseAssociations`: EndpointResponseAssociationRow[]
+  - `endpoints`: EndpointRecord[]
+  - `events`: EventRecord[]
+  - `fields`: FieldRow[]
+  - `id`: STRING
+  - `name`: STRING
+  - `pluginInstallations`: PluginInstallationRow[]
+  - `processes`: ProcessRecord[]
+  - `services`: ServiceRecord[]
+  - `slug`: STRING
+  - `updatedAt`: STRING
+  - `userId`: STRING
+  - `variables`: EnvironmentVariableRow[]
+  - `variableServiceAssociations`: VariableServiceAssociationRow[]
+  - `workflows`: WorkflowRow[]
+- **ProjectRef** — Source: services/project-service/src/plugins/dto/project-ref.dto.ts (same in plugin-service)
+  - `projectId`: STRING
+- **ProjectUpsertEntryResponse** — Return type, derived by the TypeScript compiler from services/project-service — entry of the access matrix
+  - `actorRef`: STRING
+  - `actorType`: STRING
+  - `allowed`: BOOLEAN
+  - `createdAt`: STRING
+  - `description`: STRING
+  - `endpointId`: STRING
+  - `id`: STRING
+  - `projectId`: STRING
+  - `serviceId`: STRING?
+  - `updatedAt`: STRING
+- **PublishArgs** — Arguments of genara publish.
+  - `catalogDir`: STRING? — Catalog directory, default plugins
+- **PublishArtifact** — Source: services/plugin-service/src/dto/publish-artifact.dto.ts
+  - `bundle`: UNKNOWN?
+  - `compatibility`: UNKNOWN?
+  - `manifest`: UNKNOWN
+  - `version`: STRING
+- **PublishedVersion** — Return type, derived by the TypeScript compiler from services/plugin-service
+  - `artifactHash`: STRING?
+  - `artifactId`: STRING
+  - `outputFingerprint`: STRING
+  - `publishedAt`: STRING
+  - `version`: STRING
+- **PurgeProjectParams** — Source: services/history-service/src/dto/purge-project.dto.ts
+  - `projectId`: STRING
+- **PurgeProjectResult** — Source: libraries/history-contract/src/index.ts
+  - `deletedFeedEntries`: DOUBLE
+  - `deletedVersions`: DOUBLE
+- **RecordHistory** — Source: services/history-service/src/dto/record-history.dto.ts
+  - `action`: STRING
+  - `actorId`: STRING?
+  - `correlationId`: STRING?
+  - `entityId`: STRING
+  - `entityName`: STRING?
+  - `entityType`: STRING
+  - `projectId`: STRING
+  - `revertedToVersion`: DOUBLE?
+  - `state`: UNKNOWN?
+- **RecordHistoryResult** — Source: libraries/history-contract/src/index.ts
+  - `entityName`: STRING
+  - `feedEntryId`: STRING?
+  - `skipped`: BOOLEAN?
+  - `version`: DOUBLE
+- **ReferenceGroup** — Return type, derived by the TypeScript compiler from services/project-service
+  - `items`: ReferenceItem[]
+  - `label`: STRING
+  - `type`: STRING
+- **ReferenceItem** — Return type, derived by the TypeScript compiler from services/project-service
+  - `id`: STRING
+  - `label`: STRING
+- **RenderArgs** — Options of genara render.
+  - `archive`: STRING[]? — --archive: plugin archive that replaces the plugin of the same id, repeatable
+  - `out`: STRING — --out: empty directory the files are written into
+  - `plugins`: STRING? — --plugins: directory with one folder per plugin
+  - `services`: STRING[]? — --services: comma-separated service ids to limit the render to
+  - `spec`: STRING — --spec: project specification as JSON file
+- **ResponseDataType** — Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
+  - `dataTypeId`: STRING
+  - `httpStatusCode`: DOUBLE
+  - `isArray`: BOOLEAN?
+- **RestoreBody** — Source: services/history-service/src/dto/restore.dto.ts
+  - `version`: DOUBLE
+- **RestoreParams** — Source: services/history-service/src/dto/restore.dto.ts
+  - `entityId`: STRING
+  - `entityType`: STRING
+  - `projectId`: STRING
+- **SearchQuery** — Source: services/project-service/src/search/dto/search-query.dto.ts
+  - `q`: STRING?
+- **ServeArgs** — Options of genara serve (proposed, not in the code yet).
+  - `port`: INTEGER? — --port: port of the website on localhost
+- **ServiceDependency** — Return type, derived by the TypeScript compiler from services/project-service — derived from workflow arrows
+  - `fromServiceId`: STRING
+  - `toServiceId`: STRING
+  - `workflows`: ServiceDependencyWorkflows[]
+- **ServiceDependencyWorkflows** — Return type, derived by the TypeScript compiler from services/project-service
+  - `id`: STRING
+  - `name`: STRING
+- **ServiceRecord** — Return type, derived by the TypeScript compiler from services/project-service — one service of the model
+  - `baseUrl`: STRING?
+  - `createdAt`: STRING
+  - `description`: STRING?
+  - `id`: STRING
+  - `name`: STRING
+  - `projectId`: STRING
+  - `updatedAt`: STRING
+- **StoredInstallation** — Return type, derived by the TypeScript compiler from services/project-service
+  - `config`: UpdatePluginConfig
+  - `enabled`: BOOLEAN
+  - `pluginId`: STRING
+  - `serviceIds`: STRING[]
+  - `updatedAt`: STRING
+  - `version`: STRING
+- **UpdateDataType** — Source: services/project-service/src/data-types/dto/update-data-type.dto.ts
+  - `declaration`: UpdateDataTypeDeclaration?
+  - `declarationStyle`: STRING?
+  - `description`: STRING?
+  - `fields`: UpdateDataTypeFields[]?
+  - `name`: STRING?
+- **UpdateDataTypeDeclaration** — Source: services/project-service/src/data-types/dto/update-data-type.dto.ts
+  - `kind`: STRING
+  - `pluginId`: STRING?
+  - `style`: STRING
+- **UpdateDataTypeFields** — Source: services/project-service/src/data-types/dto/update-data-type.dto.ts
+  - `description`: STRING?
+  - `isArray`: BOOLEAN
+  - `isPredefined`: BOOLEAN?
+  - `isRequired`: BOOLEAN
+  - `name`: STRING
+  - `type`: STRING
+  - `typePlugin`: STRING?
+- **UpdateEndpoint** — Source: services/project-service/src/endpoints/dto/update-endpoint.dto.ts
+  - `bodyDatatypeId`: STRING?
+  - `description`: STRING?
+  - `formDatatypeId`: STRING?
+  - `headerDatatypeId`: STRING?
+  - `method`: STRING?
+  - `name`: STRING?
+  - `path`: STRING?
+  - `pathParamDatatypeId`: STRING?
+  - `queryParamDatatypeId`: STRING?
+  - `responseBody`: UpdateEndpointResponseBody?
+  - `responseDataTypes`: UpdateEndpointResponseDataTypes[]?
+- **UpdateEndpointResponseBody** — Source: services/project-service/src/endpoints/dto/update-endpoint.dto.ts
+  - `dataTypeId`: STRING?
+- **UpdateEndpointResponseDataTypes** — Source: services/project-service/src/endpoints/dto/update-endpoint.dto.ts
+  - `dataTypeId`: STRING
+  - `httpStatusCode`: DOUBLE
+  - `isArray`: BOOLEAN?
+- **UpdateEvent** — Source: services/project-service/src/events/dto/update-event.dto.ts
+  - `description`: STRING?
+  - `name`: STRING?
+  - `payloadDataTypeId`: STRING?
+- **UpdatePlugin** — Source: services/project-service/src/plugins/dto/update-plugin.dto.ts
+  - `config`: UpdatePluginConfig?
+  - `enabled`: BOOLEAN?
+  - `serviceIds`: STRING[]?
+  - `version`: STRING?
+- **UpdatePluginConfig** — Source: services/project-service/src/plugins/dto/update-plugin.dto.ts
+  - `options`: UNKNOWN?
+  - `rules`: UNKNOWN?
+- **UpdateProcess** — Source: services/project-service/src/processes/dto/update-process.dto.ts
+  - `description`: STRING?
+  - `name`: STRING?
+- **UpdateProjectRequest** — Source: services/project-service/src/dto/update-project.dto.ts
+  - `description`: STRING?
+  - `name`: STRING?
+  - `slug`: STRING?
+- **UpdateProjectResponse** — Source: services/project-service/src/dto/update-project.dto.ts
+  - `createdAt`: STRING
+  - `description`: STRING?
+  - `id`: STRING
+  - `name`: STRING
+  - `slug`: STRING
+  - `updatedAt`: STRING
+  - `userId`: STRING
+- **UpdateService** — Source: services/project-service/src/dto/update-service.dto.ts
+  - `baseUrl`: STRING?
+  - `description`: STRING?
+  - `name`: STRING?
+- **UpdateVariable** — Source: services/project-service/src/variables/dto/update-variable.dto.ts
+  - `appliesToFutureServices`: BOOLEAN?
+  - `key`: STRING?
+  - `kind`: STRING?
+  - `overrides`: UNKNOWN?
+  - `serviceIds`: STRING[]?
+  - `value`: STRING?
+- **UpdateWorkflow** — Source: services/project-service/src/workflows/dto/update-workflow.dto.ts
+  - `description`: STRING?
+  - `name`: STRING?
+- **UpsertAccessEntry** — Source: services/project-service/src/access-control/dto/upsert-access-entry.dto.ts
+  - `actorRef`: STRING
+  - `actorType`: STRING
+  - `allowed`: BOOLEAN
+  - `description`: STRING?
+  - `endpointId`: STRING
+- **VariableRecord** — Return type, derived by the TypeScript compiler from services/project-service — one variable of the model
+  - `appliesToFutureServices`: BOOLEAN
+  - `createdAt`: STRING
+  - `id`: STRING
+  - `key`: STRING
+  - `kind`: STRING
+  - `overrides`: UNKNOWN
+  - `serviceIds`: STRING[]
+  - `updatedAt`: STRING
+  - `value`: STRING?
+- **VariableServiceAssociationRow** — Prisma row VariableServiceAssociation; overrideValue null inherits the project default
+  - `createdAt`: STRING
+  - `id`: STRING
+  - `overrideValue`: STRING?
+  - `projectId`: STRING
+  - `serviceId`: STRING
+  - `updatedAt`: STRING
+  - `variableId`: STRING
+- **WorkflowElementView** — Return type, derived by the TypeScript compiler from services/project-service
+  - `detail`: STRING?
+  - `eventType`: STRING?
+  - `id`: STRING
+  - `label`: STRING
+  - `missing`: BOOLEAN?
+  - `position`: WorkflowElementViewPosition
+  - `refId`: STRING?
+  - `type`: STRING
+- **WorkflowElementViewPosition** — Return type, derived by the TypeScript compiler from services/project-service
+  - `x`: DOUBLE
+  - `y`: DOUBLE
+- **WorkflowPalette** — Return type, derived by the TypeScript compiler from services/project-service
+  - `endpoints`: WorkflowPaletteEntry[]
+  - `events`: WorkflowPaletteEntry[]
+  - `processes`: WorkflowPaletteEntry[]
+- **WorkflowPaletteEntry** — Return type, derived by the TypeScript compiler from services/project-service (PaletteEntry)
+  - `detail`: STRING?
+  - `id`: STRING
+  - `label`: STRING
+  - `serviceId`: STRING?
+- **WorkflowRow** — Prisma row Workflow without crdtState (left out via omit); elements and connectors are Json columns
+  - `connectors`: UNKNOWN
+  - `createdAt`: STRING
+  - `description`: STRING
+  - `elements`: UNKNOWN
+  - `id`: STRING
+  - `name`: STRING
+  - `projectId`: STRING
+  - `updatedAt`: STRING
+- **WorkflowState** — Source: services/project-service/src/workflows/dto/workflow-state.dto.ts — Yjs update, base64
+  - `state`: STRING
+- **WorkflowViewConnectors** — Return type, derived by the TypeScript compiler from services/project-service
+  - `destinationId`: STRING
+  - `id`: STRING
+  - `originId`: STRING
+
+## Enums
+
+- **AccessActorType**: Service=SERVICE, NamedActor=NAMED_ACTOR, Role=ROLE, Authenticated=AUTHENTICATED
+- **ActivityAction**: Created=CREATED, Updated=UPDATED, Deleted=DELETED, Reverted=REVERTED, Duplicated=DUPLICATED
+- **ArtifactVisibility**: Private=PRIVATE, Unlisted=UNLISTED, Listed=LISTED
+- **DatabaseKind**: Relational=relational, Collection=collection, Keyvalue=keyvalue, Vector=vector
+- **DocumentValidation**: Strict=strict, Warn=warn, Off=off
+- **EnumKind**: String=string, Number=number
+- **EnvironmentVariableKind**: Plaintext=plaintext, Masked=masked, Secret=secret, File=file
+- **GitBranchMode**: PullRequest=pull-request, Direct=direct
+- **GitHost**: Github=github, Gitlab=gitlab
+- **HistoryEntityType**: Service=SERVICE, Endpoint=ENDPOINT, DataType=DATA_TYPE, Project=PROJECT, EnvironmentVariable=ENVIRONMENT_VARIABLE, Relation=RELATION, Table=TABLE, Collection=COLLECTION, Database=DATABASE, ExternalTool=EXTERNAL_TOOL, Enum=ENUM, Event=EVENT, Process=PROCESS, Workflow=WORKFLOW, Plugin=PLUGIN, CronJob=CRON_JOB
+- **HttpMethod**: Get=GET, Post=POST, Put=PUT, Delete=DELETE, Patch=PATCH, Options=OPTIONS, Head=HEAD
+- **ProjectArchitecture**: Microservice=microservice, Monolith=monolith, Serverless=serverless, EventDriven=event-driven
+- **ReviewStatus**: Pending=PENDING, Approved=APPROVED, FirstParty=FIRST_PARTY
+- **VersionKind**: Checkpoint=CHECKPOINT, Delta=DELTA
+
+## Databases
+
+- **genara-db** — Die zentrale SQLite-Datei im AppData-Pfad der Installation. Hält das Modell aller Projekte (Wahrheit), Entwürfe, Verlauf und die Orte der lokalen Plugins. Es gibt keine andere Datenbank.
+  - table `cron_job`: id, project_id, name, description, schedule, timezone, created_at, updated_at
+  - table `data_type`: id, project_id, name, description, declaration_style, declaration_style_plugin, created_at, updated_at
+  - table `database`: id, project_id, name, description, engine, kind, validation, created_at, updated_at
+  - table `database_collection`: id, project_id, database_id, name, description, data_type_id, timestamps, fields, indexes, created_at, updated_at
+  - table `database_table`: id, project_id, database_id, name, description, columns, foreign_keys, indexes, created_at, updated_at
+  - table `derivation`: id, project_id, data_type_id, base_data_type_id, position, created_at, updated_at
+  - table `endpoint`: id, project_id, service_id, name, method, path, description, query_param_datatype_id, path_param_datatype_id, body_datatype_id, header_datatype_id, form_datatype_id, allowed_roles, authenticated_access, created_at, updated_at
+  - table `endpoint_response_association`: id, project_id, http_status_code, endpoint_id, data_type_id, is_array, created_at, updated_at
+  - table `entity_version`: id, project_id, entity_type, entity_id, version, kind, state, delta, action, actor_id, personal_access_token, entity_name, reverted_to_version, correlation_id, event_id, diff, created_at
+  - table `enum_definition`: id, project_id, name, description, kind, members, created_at, updated_at
+  - table `environment_variables`: id, project_id, key, value, kind, masked, file_name, applies_to_future_services, created_at, updated_at
+  - table `event`: id, project_id, name, description, payload_data_type_id, created_at, updated_at
+  - table `external_tool`: id, project_id, name, description, created_at, updated_at
+  - table `field`: id, project_id, parent_data_type_id, data_type_id, is_predefined_data_type, data_type_plugin, name, description, is_required, is_nullable, is_array, constraints, enum_id, enum_values, rule_set_id, created_at, updated_at
+  - table `local_plugin`: id, path, kind, plugin_id, created_at
+  - table `plugin_installation`: id, project_id, plugin_id, version, enabled, config, service_ids, service_config, refinements, cron_job_ids, database_ids, tool_ids, created_at, updated_at
+  - table `predefined_data_type`: name, label, description, programming_language, sort_order, created_at, updated_at
+  - table `process`: id, project_id, service_id, name, description, created_at, updated_at
+  - table `project`: id, name, slug, description, architecture, folder_path, created_at, updated_at, deleted_at
+  - table `project_git_target`: project_id, host, repository, default_branch, branch_mode, updated_at
+  - table `rule_set`: id, project_id, name, field_type, description, constraints, suggest_for, created_at, updated_at
+  - table `service`: id, project_id, name, description, base_url, created_at, updated_at
+  - table `variable_service_association`: id, project_id, service_id, variable_id, override_value, created_at, updated_at
+  - table `workflow`: id, project_id, name, description, elements, connectors, canvas_version, created_at, updated_at
+
+## Workflows
+
+- Änderungsverlauf ansehen und wiederherstellen: As a developer, I see what changed in the project and restore an earlier version. history-service reads the feed from genara-db and plays the old version back through the update endpoint of the specification service.
+- Mit der CLI anmelden: As a developer, I log in the genara-cli. It uses browser login with loopback redirect and PKCE, or PAT or password for headless use. The session then lives in ~/.genara/credentials.json.
+- Modell im Browser ändern: As a developer, I start the interface on localhost with genara serve and change a data type. The frontend calls project-service directly. It writes to genara-db and reports the change to history-service. The change stream keeps open pages up to date.
+- Per MCP das Modell ändern: As a developer, I let an AI client change the model through MCP. mcp-service (public, local only) calls the specification services. They write to genara-db and report to history-service. A canvas is written with its version; a mismatch returns 409.
+- Plugin lokal entwickeln: As a plugin author, I develop offline. plugin dev shows a live preview. plugin pack builds an archive. plugin trust trusts exactly this build. render renders a specification with it. Nothing leaves the machine.
+- Plugin-Katalog über die öffentliche Registry: plugin-service is a proxy: catalog, artifacts and publishing go to the public registry that genara.io operates. genara publish publishes through it.
+- Plugins im Projekt verwalten: As a developer, I see the catalog of the public registry. I install a plugin in the project and remember local plugins. project-service keeps the installations of a project in genara-db and reads the catalog through plugin-service; plugin-service also remembers the locations of local plugins.
+- Projekt anlegen: As a developer, I create a project by calling genara init in a folder. project-service creates .genara/project.json in the folder, registers the project in genara-db and reports the change to history-service.
+- Projekt mit der CLI abgleichen: As a developer, I keep my code in line with the specification. link binds the folder. run fetches the project graph from project-service and plugins through plugin-service. It renders locally and writes only the changes to the folder. watch calls run on every specification change.
+- Spec in genara-db halten: project-service writes every element of the specification to the central SQLite file genara-db. Elements: services, endpoints, data types, enums, events, processes, tables, collections, variables, workflows, tools, databases, buckets, jobs, access rules. history-service writes the history alongside.
+
+## Scheduled jobs
+
+- collaboration-service-cleanup (15 5 * * * UTC)
+- inbox-service-cleanup (15 4 * * * UTC)
+- pat-service-cleanup (45 3 * * * UTC)
+- permission-service-cleanup (0 4 * * * UTC)
+- project-service-cleanup (30 4 * * * UTC)
+- session-service-cleanup (15 3 * * * UTC)
+
+## External tools
+
+- genara-registry: The public plugin registry, operated by genara.io (our SaaS plugin-service). Holds catalog, versions and bundles. The plugin-service of this installation forwards to it; the CLI publishes through it.
+- gitlab: Git hosts (for example GitLab): source for the import of a repository by project-service. Also the destination of the git target of a project. We do not operate it ourselves.
+- host-dateisystem: The file system of the machine as a bucket. Projects live in it as folders (repository architecture). Each project folder holds .genara/project.json and the rendered code. Reading and writing go through workspace calls of the services that have an arrow to it.

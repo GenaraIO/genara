@@ -1,0 +1,237 @@
+.table {
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  background: var(--bg-secondary);
+  overflow: hidden;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 180px 200px 100px 90px 60px;
+  gap: 16px;
+  align-items: center;
+  padding: 0 16px;
+
+  @media (max-width: 1279px) {
+    grid-template-columns: minmax(0, 1fr) 170px 110px 100px 60px;
+
+    .tagsCell {
+      display: none;
+    }
+  }
+
+  @media (max-width: 1023px) {
+    grid-template-columns: minmax(0, 1fr) 110px 100px 60px;
+
+    .stackCell {
+      display: none;
+    }
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr) 70px;
+    gap: 10px;
+
+    .sizeCell,
+    .actions {
+      display: none;
+    }
+  }
+}
+
+.head {
+  height: 36px;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+.sortActive {
+  color: var(--text-primary);
+}
+
+.body {
+  min-height: 64px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.15s;
+
+  & + & {
+    border-top: 1px solid var(--border-default);
+  }
+
+  &:hover {
+    background: var(--bg-elevated);
+  }
+}
+
+.projectCell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.titleLine {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.slug {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.stackCell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.stackChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 7px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+}
+
+.tagsCell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tag {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 20px;
+  padding: 0 7px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 20px;
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
+  border-radius: 5px;
+}
+
+.moreTags {
+  flex-shrink: 0;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.sizeCell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+}
+
+.countValue {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.updated {
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.iconButton {
+  display: flex;
+  padding: 5px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+.starred {
+  color: var(--color-amber);
+
+  svg {
+    fill: var(--color-amber);
+  }
+}

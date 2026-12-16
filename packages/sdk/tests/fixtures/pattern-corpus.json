@@ -1,0 +1,646 @@
+{
+  "$comment": "One corpus for every target language: each pattern must match and reject the same strings in each engine. Read by tests/pattern-corpus.test.ts (JavaScript) and io.genara.pydantic tests/patterns.test.ts (pydantic). A pattern under `textCheck` is what buildTextCheckPattern writes; under `constant`, an exported pattern.",
+  "patterns": [
+    {
+      "pattern": "^[a-z]+$",
+      "note": "$ ends the text; Python re would also accept a trailing newline",
+      "matches": [
+        "abc"
+      ],
+      "rejects": [
+        "Abc",
+        "",
+        "abc\n"
+      ]
+    },
+    {
+      "pattern": "b",
+      "note": "unanchored: a pattern searches, it does not have to match the whole value",
+      "matches": [
+        "abc",
+        "b"
+      ],
+      "rejects": [
+        "ac",
+        ""
+      ]
+    },
+    {
+      "pattern": "^b",
+      "note": "^ anchors at the start of the value",
+      "matches": [
+        "bc"
+      ],
+      "rejects": [
+        "abc"
+      ]
+    },
+    {
+      "pattern": "\\d+",
+      "note": "\\d is ASCII 0-9 only, never Arabic-Indic or fullwidth digits",
+      "matches": [
+        "abc123",
+        "7"
+      ],
+      "rejects": [
+        "abc",
+        "٣",
+        "１"
+      ]
+    },
+    {
+      "pattern": "^\\d{3}$",
+      "note": "\\d becomes [0-9] in every language",
+      "matches": [
+        "123"
+      ],
+      "rejects": [
+        "١٢٣",
+        "12",
+        "1234"
+      ]
+    },
+    {
+      "pattern": "^a.c$",
+      "note": ". matches one code point except LF and CR, as RFC 9485 section 5 maps it",
+      "matches": [
+        "abc",
+        "a c",
+        "a😀c",
+        "a\u2028c",
+        "a\u0085c"
+      ],
+      "rejects": [
+        "a\nc",
+        "a\rc",
+        "ac"
+      ]
+    },
+    {
+      "pattern": "^[^a]$",
+      "note": "a negated class counts code points, not UTF-16 units",
+      "matches": [
+        "😀",
+        "b"
+      ],
+      "rejects": [
+        "a",
+        "ab"
+      ]
+    },
+    {
+      "pattern": "^\\p{L}+$",
+      "note": "\\p{L}: letters of every script",
+      "matches": [
+        "Straße",
+        "日本",
+        "ÄÖÜ"
+      ],
+      "rejects": [
+        "abc1",
+        "a b",
+        ""
+      ]
+    },
+    {
+      "pattern": "^\\P{L}+$",
+      "note": "\\P{L}: anything but a letter",
+      "matches": [
+        "123 !"
+      ],
+      "rejects": [
+        "a",
+        "1a"
+      ]
+    },
+    {
+      "pattern": "^\\p{Lu}\\p{Ll}+$",
+      "note": "two-letter general categories",
+      "matches": [
+        "Éclair"
+      ],
+      "rejects": [
+        "éclair",
+        "ÉCLAIR"
+      ]
+    },
+    {
+      "pattern": "^[\\p{L}\\p{N}_-]+$",
+      "note": "categories inside a class, with a trailing dash",
+      "matches": [
+        "user_1-Ä"
+      ],
+      "rejects": [
+        "a b",
+        "a.b"
+      ]
+    },
+    {
+      "pattern": "^(cat|dog)s?$",
+      "note": "groups, alternatives and ?",
+      "matches": [
+        "cats",
+        "dog"
+      ],
+      "rejects": [
+        "cow",
+        "catss",
+        "Cat"
+      ]
+    },
+    {
+      "pattern": "^a$|^b$",
+      "note": "anchors bind to their own alternative",
+      "matches": [
+        "a",
+        "b"
+      ],
+      "rejects": [
+        "ab",
+        "ba"
+      ]
+    },
+    {
+      "pattern": "^(?:ab){2}$",
+      "note": "a non-capturing group repeated",
+      "matches": [
+        "abab"
+      ],
+      "rejects": [
+        "ab",
+        "ababab"
+      ]
+    },
+    {
+      "pattern": "^a{2,3}$",
+      "note": "a bounded repeat",
+      "matches": [
+        "aa",
+        "aaa"
+      ],
+      "rejects": [
+        "a",
+        "aaaa"
+      ]
+    },
+    {
+      "pattern": "^a{2,}$",
+      "note": "an open repeat",
+      "matches": [
+        "aa",
+        "aaaaaa"
+      ],
+      "rejects": [
+        "a"
+      ]
+    },
+    {
+      "pattern": "^([a-z0-9-]+\\.)+[a-z]{2,}$",
+      "note": "a repeat inside a repeated group is fine behind a separator",
+      "matches": [
+        "mail.example.com",
+        "a-1.io"
+      ],
+      "rejects": [
+        "example",
+        "a..com",
+        "Example.com"
+      ]
+    },
+    {
+      "pattern": "^([0-9]+,)*[0-9]+$",
+      "note": "a separated list",
+      "matches": [
+        "1,22,333",
+        "7"
+      ],
+      "rejects": [
+        "1,,2",
+        "1,"
+      ]
+    },
+    {
+      "pattern": "^[^@]+@[^@]+$",
+      "note": "a negated class",
+      "matches": [
+        "a@b"
+      ],
+      "rejects": [
+        "ab",
+        "a@b@c"
+      ]
+    },
+    {
+      "pattern": "^[a&&b~~c\\-\\-d]+$",
+      "note": "&&, ~~ and -- are plain characters in a class, not Rust set operations",
+      "matches": [
+        "a&b~c-d",
+        "&&",
+        "--"
+      ],
+      "rejects": [
+        "e"
+      ]
+    },
+    {
+      "pattern": "^[\\[\\]\\\\^-]+$",
+      "note": "escaped brackets, backslash, caret and dash in a class",
+      "matches": [
+        "[]\\^-"
+      ],
+      "rejects": [
+        "a"
+      ]
+    },
+    {
+      "pattern": "^[[a]+$",
+      "note": "a bare [ inside a class is a plain character",
+      "matches": [
+        "[a["
+      ],
+      "rejects": [
+        "b"
+      ]
+    },
+    {
+      "pattern": "^\\$\\{[A-Z_]+\\}$",
+      "note": "escaped $, { and }",
+      "matches": [
+        "${HOME}"
+      ],
+      "rejects": [
+        "$HOME",
+        "${home}"
+      ]
+    },
+    {
+      "pattern": "^a/b\\/c$",
+      "note": "a slash, bare and escaped, survives the TypeScript regex literal",
+      "matches": [
+        "a/b/c"
+      ],
+      "rejects": [
+        "abc"
+      ]
+    },
+    {
+      "pattern": "^\"x'\\\\$",
+      "note": "quotes and a backslash survive the Python string literal",
+      "matches": [
+        "\"x'\\"
+      ],
+      "rejects": [
+        "\"x'"
+      ]
+    },
+    {
+      "pattern": "^a\\tb$",
+      "note": "\\t",
+      "matches": [
+        "a\tb"
+      ],
+      "rejects": [
+        "a b"
+      ]
+    },
+    {
+      "pattern": "^a\u0001b$",
+      "note": "a raw control character is written as \\x01",
+      "matches": [
+        "a\u0001b"
+      ],
+      "rejects": [
+        "ab"
+      ]
+    },
+    {
+      "pattern": "^caf\\u00e9$",
+      "note": "\\uXXXX escapes",
+      "matches": [
+        "café"
+      ],
+      "rejects": [
+        "cafe"
+      ]
+    },
+    {
+      "pattern": "^😀{2}$",
+      "note": "a repeat counts code points: an emoji is one",
+      "matches": [
+        "😀😀"
+      ],
+      "rejects": [
+        "😀"
+      ]
+    },
+    {
+      "pattern": "^[À-ÿ]+$",
+      "note": "a range of non-ASCII characters",
+      "matches": [
+        "Äéÿ"
+      ],
+      "rejects": [
+        "Ā",
+        "a"
+      ]
+    },
+    {
+      "pattern": "^\\p{L}{166}$",
+      "note": "the largest \\p{..} repeat the size budget allows",
+      "matches": [],
+      "rejects": [
+        "a",
+        "1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"
+      ]
+    },
+    {
+      "pattern": "^.{5000}$",
+      "note": "the largest . repeat the size budget allows",
+      "matches": [],
+      "rejects": [
+        "a"
+      ]
+    },
+    {
+      "pattern": "^(\\p{L}+,){1,30}$",
+      "note": "a category repeat inside a bounded group",
+      "matches": [
+        "ab,c,"
+      ],
+      "rejects": [
+        "ab"
+      ]
+    },
+    {
+      "pattern": "^a\\.b\\$",
+      "note": "starts with: dot and dollar are literal",
+      "textCheck": {
+        "startsWith": "a.b$"
+      },
+      "matches": [
+        "a.b$x"
+      ],
+      "rejects": [
+        "aXb$",
+        "xa.b$"
+      ]
+    },
+    {
+      "pattern": "^\\^a/b",
+      "note": "starts with: a caret and a slash",
+      "textCheck": {
+        "startsWith": "^a/b"
+      },
+      "matches": [
+        "^a/bc"
+      ],
+      "rejects": [
+        "a/b"
+      ]
+    },
+    {
+      "pattern": "\\(1\\)\\.pdf$",
+      "note": "ends with: parentheses and a dot",
+      "textCheck": {
+        "endsWith": "(1).pdf"
+      },
+      "matches": [
+        "x(1).pdf"
+      ],
+      "rejects": [
+        "x(1)xpdf",
+        "(1).pdf.x"
+      ]
+    },
+    {
+      "pattern": "x\\+y\\*z\\?",
+      "note": "contains: repeat signs are literal",
+      "textCheck": {
+        "includes": "x+y*z?"
+      },
+      "matches": [
+        "ax+y*z?b"
+      ],
+      "rejects": [
+        "xyz",
+        "xxyz"
+      ]
+    },
+    {
+      "pattern": "\\{x\\}\\|\\[y\\]",
+      "note": "contains: braces, bar and brackets are literal",
+      "textCheck": {
+        "includes": "{x}|[y]"
+      },
+      "matches": [
+        "a{x}|[y]b"
+      ],
+      "rejects": [
+        "x",
+        "{x}"
+      ]
+    },
+    {
+      "pattern": "C:\\\\temp",
+      "note": "contains: a backslash is literal",
+      "textCheck": {
+        "includes": "C:\\temp"
+      },
+      "matches": [
+        "C:\\temp\\x"
+      ],
+      "rejects": [
+        "C:temp",
+        "C:\ttemp"
+      ]
+    },
+    {
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+      "note": "format: date where a library has no builder",
+      "constant": "DATE_PATTERN",
+      "matches": [
+        "2024-02-29",
+        "1999-12-31"
+      ],
+      "rejects": [
+        "2024-13-01",
+        "2024-1-01",
+        "٢٠٢٤-01-01",
+        "2024-01-01\n"
+      ]
+    },
+    {
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d(\\.\\d+)?)?$",
+      "note": "format: time where a library has no builder",
+      "constant": "TIME_PATTERN",
+      "matches": [
+        "23:59",
+        "00:00:00.123"
+      ],
+      "rejects": [
+        "24:00",
+        "12:60",
+        "12:00:00.",
+        "١٢:00"
+      ]
+    }
+  ],
+  "unsupported": [
+    {
+      "pattern": "(?<=\\$)\\d+",
+      "code": "lookaround"
+    },
+    {
+      "pattern": "a(?=b)",
+      "code": "lookaround"
+    },
+    {
+      "pattern": "a(?!b)",
+      "code": "lookaround"
+    },
+    {
+      "pattern": "(a)\\1",
+      "code": "backreference"
+    },
+    {
+      "pattern": "(?<year>\\d{4})",
+      "code": "named-group"
+    },
+    {
+      "pattern": "(?:a)+?",
+      "code": "lazy-quantifier"
+    },
+    {
+      "pattern": "a{2,}?",
+      "code": "lazy-quantifier"
+    },
+    {
+      "pattern": "\\bword\\b",
+      "code": "word-boundary"
+    },
+    {
+      "pattern": "^\\w+$",
+      "code": "shorthand"
+    },
+    {
+      "pattern": "\\s",
+      "code": "shorthand"
+    },
+    {
+      "pattern": "\\S+",
+      "code": "shorthand"
+    },
+    {
+      "pattern": "\\D",
+      "code": "shorthand"
+    },
+    {
+      "pattern": "\\p{Script=Latin}",
+      "code": "category"
+    },
+    {
+      "pattern": "\\p{Letter}",
+      "code": "category"
+    },
+    {
+      "pattern": "x^y",
+      "code": "anchor"
+    },
+    {
+      "pattern": "a$b",
+      "code": "anchor"
+    },
+    {
+      "pattern": "(^a)",
+      "code": "anchor"
+    },
+    {
+      "pattern": "\\Aabc",
+      "code": "anchor"
+    },
+    {
+      "pattern": "\\x41",
+      "code": "escape"
+    },
+    {
+      "pattern": "\\cA",
+      "code": "escape"
+    },
+    {
+      "pattern": "\\uD800",
+      "code": "surrogate"
+    },
+    {
+      "pattern": "a]",
+      "code": "syntax"
+    },
+    {
+      "pattern": "a{",
+      "code": "syntax"
+    },
+    {
+      "pattern": "a{,3}",
+      "code": "syntax"
+    },
+    {
+      "pattern": "[\\d-z]",
+      "code": "syntax"
+    },
+    {
+      "pattern": "(a+)+$",
+      "code": "nested-repeat"
+    },
+    {
+      "pattern": "([a-zA-Z]+)*$",
+      "code": "nested-repeat"
+    },
+    {
+      "pattern": "(a{1,5})+",
+      "code": "nested-repeat"
+    },
+    {
+      "pattern": "(a|aa)+$",
+      "code": "overlapping-alternatives"
+    },
+    {
+      "pattern": "(\\p{L}|\\p{Lu})+",
+      "code": "overlapping-alternatives"
+    },
+    {
+      "pattern": "(a?)+",
+      "code": "empty-repeat"
+    },
+    {
+      "pattern": "(a|a?)+$",
+      "code": "empty-repeat"
+    },
+    {
+      "pattern": "\\p{L}{167}",
+      "code": "too-large"
+    },
+    {
+      "pattern": ".{5001}",
+      "code": "too-large"
+    },
+    {
+      "pattern": "(",
+      "code": "invalid"
+    },
+    {
+      "pattern": "[",
+      "code": "invalid"
+    },
+    {
+      "pattern": "*a",
+      "code": "invalid"
+    },
+    {
+      "pattern": "",
+      "code": "empty"
+    },
+    {
+      "pattern": "a\nb",
+      "code": "line-break"
+    }
+  ]
+}

@@ -1,0 +1,2148 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://genara.io/schemas/plugin-manifest-v2.json",
+  "title": "Genara plugin manifest (v2)",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Editor support only; the parser ignores it. Point it at the SDK’s plugin-manifest.schema.json."
+    },
+    "manifestVersion": {
+      "type": "number",
+      "const": 2,
+      "description": "Always 2."
+    },
+    "id": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9-]*(?:\\/[a-z][a-z0-9-]*)+$",
+      "examples": [
+        "genara/zod"
+      ],
+      "description": "Namespace path, e.g. genara/zod: the namespace of the address tree, then the plugin name. The genara namespace is reserved for first-party plugins."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\s*\\d+\\.\\d+\\.\\d+\\s*$",
+      "description": "SemVer x.y.z. A published version is immutable; patch must not move the output fingerprint, minor is additive, major may change the generated shape."
+    },
+    "displayName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Shown in the stack builder."
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "One or two sentences on what the plugin generates."
+    },
+    "vendor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Who publishes the plugin."
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "foundation",
+        "framework",
+        "persistence",
+        "validation",
+        "code-quality",
+        "api",
+        "security",
+        "deployment",
+        "networking",
+        "observability",
+        "secrets",
+        "infrastructure",
+        "messaging"
+      ],
+      "description": "Where the stack builder lists the plugin."
+    },
+    "docsUrl": {
+      "type": "string",
+      "format": "uri",
+      "description": "Link to the upstream tool’s documentation."
+    },
+    "icon": {
+      "type": "string",
+      "enum": [
+        "apachekafka",
+        "apachemaven",
+        "archive",
+        "argo",
+        "biome",
+        "book-open",
+        "boxes",
+        "braces",
+        "cable",
+        "calendar-clock",
+        "cilium",
+        "clock",
+        "container",
+        "database",
+        "database-zap",
+        "django",
+        "docker",
+        "dotnet",
+        "envoyproxy",
+        "eslint",
+        "express",
+        "fastapi",
+        "fastify",
+        "file-check",
+        "file-code",
+        "file-text",
+        "flask-conical",
+        "flyway",
+        "folder-tree",
+        "gin",
+        "gitlab",
+        "go",
+        "gradle",
+        "heart-pulse",
+        "helm",
+        "hibernate",
+        "history",
+        "hono",
+        "java",
+        "javascript",
+        "junit5",
+        "key-round",
+        "kotlin",
+        "laravel",
+        "liquibase",
+        "list-checks",
+        "mariadb",
+        "mongodb",
+        "mongoose",
+        "mqtt",
+        "mysql",
+        "natsdotio",
+        "nestjs",
+        "network",
+        "openbao",
+        "opentelemetry",
+        "php",
+        "plug",
+        "postgresql",
+        "prettier",
+        "prisma",
+        "pydantic",
+        "python",
+        "quarkus",
+        "redis",
+        "renovate",
+        "ruby",
+        "rubyonrails",
+        "ruff",
+        "scan-search",
+        "scroll-text",
+        "settings-2",
+        "shapes",
+        "shield-check",
+        "spring",
+        "springboot",
+        "springsecurity",
+        "sqlalchemy",
+        "sqlite",
+        "swagger",
+        "table-2",
+        "tags",
+        "terraform",
+        "timer",
+        "typescript",
+        "zod"
+      ],
+      "description": "The picture of the plugin in the catalog, the store and every chip: a simple-icons slug (simpleicons.org) for a brand, a lucide name (lucide.dev) for a plain symbol. Only names from PLUGIN_ICONS; without it the plugin shows a puzzle piece."
+    },
+    "engines": {
+      "type": "object",
+      "properties": {
+        "genara": {
+          "type": "string",
+          "pattern": "^\\s*(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?)(\\s+(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?))*\\s*$",
+          "description": "SemVer range against the host API version (GENARA_ENGINE_VERSION), e.g. ^2.0.0."
+        },
+        "templify": {
+          "type": "string",
+          "pattern": "^\\s*(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?)(\\s+(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?))*\\s*$",
+          "description": "Old name of `genara`, still read so published manifests parse. Write `genara`; never both."
+        },
+        "spec": {
+          "type": "string",
+          "pattern": "^\\s*(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?)(\\s+(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?))*\\s*$"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Engine ranges the plugin is built against. `spec` is the specification major the host pins.",
+      "oneOf": [
+        {
+          "required": [
+            "genara"
+          ]
+        },
+        {
+          "required": [
+            "templify"
+          ]
+        }
+      ]
+    },
+    "main": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^(?!/)(?![a-zA-Z]:)(?!.*\\.\\.).+$",
+      "description": "Entry module exporting `default { apply }` (use `definePlugin`). Relative path inside the plugin."
+    },
+    "ownedPaths": {
+      "default": [],
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "pattern": "^(?!/)(?![a-zA-Z]:)(?!.*\\.\\.).+$"
+      },
+      "description": "Every path this plugin may create, modify or delete, shared files it merges into included; enforced by the kernel. \"*\" matches within a segment, \"**\" across segments."
+    },
+    "appendPaths": {
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "pattern": "^(?!/)(?![a-zA-Z]:)(?!.*\\.\\.).+$"
+      },
+      "description": "Paths only transition(before, now) may create, such as migrations: render never writes there and a sync never deletes there. Same glob rules as ownedPaths."
+    },
+    "dependencies": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 128,
+        "pattern": "^[a-z][a-z0-9-]*(?:\\/[a-z][a-z0-9-]*)+$",
+        "examples": [
+          "genara/zod"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^\\s*(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?)(\\s+(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?))*\\s*$"
+      },
+      "description": "HARD: the target must be in the stack and runs BEFORE this plugin. Use it for the base without which the output makes no sense."
+    },
+    "extends": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 128,
+        "pattern": "^[a-z][a-z0-9-]*(?:\\/[a-z][a-z0-9-]*)+$",
+        "examples": [
+          "genara/zod"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^\\s*(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?)(\\s+(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?))*\\s*$"
+      },
+      "description": "SOFT: a missing target is fine; a present one must match the range, and this plugin runs after it. \"If X is installed, I adapt to it.\""
+    },
+    "compatibleWith": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 128,
+        "pattern": "^[a-z][a-z0-9-]*(?:\\/[a-z][a-z0-9-]*)+$",
+        "examples": [
+          "genara/zod"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^\\s*(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?)(\\s+(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?))*\\s*$"
+      },
+      "description": "Stack-builder information only — no ordering effect, no runtime check."
+    },
+    "conflictsWith": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 128,
+        "pattern": "^[a-z][a-z0-9-]*(?:\\/[a-z][a-z0-9-]*)+$",
+        "examples": [
+          "genara/zod"
+        ]
+      },
+      "description": "Plugin ids that cannot be in the same stack."
+    },
+    "target": {
+      "default": "service",
+      "type": "string",
+      "enum": [
+        "project",
+        "service"
+      ],
+      "description": "`service` runs once per service, `project` once per project."
+    },
+    "scope": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "service",
+          "database",
+          "job",
+          "tool"
+        ]
+      },
+      "description": "What the installation can be limited to: `service`, `database`, `job`, `tool`; empty offers nothing. Absent: derived from `target` and `contributes`."
+    },
+    "contributes": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "options": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "changeWarning": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "boolean"
+                  },
+                  "default": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "key",
+                  "label",
+                  "kind",
+                  "default"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "changeWarning": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "number"
+                  },
+                  "default": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "min": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "key",
+                  "label",
+                  "kind",
+                  "default",
+                  "min",
+                  "max"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "changeWarning": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "enum"
+                  },
+                  "default": {
+                    "type": "string"
+                  },
+                  "values": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "description": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "label"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "key",
+                  "label",
+                  "kind",
+                  "default",
+                  "values"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "changeWarning": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "paths"
+                  },
+                  "default": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "pattern": "^(?!/)(?![a-zA-Z]:)(?!.*\\.\\.).+$"
+                    }
+                  },
+                  "placeholder": {
+                    "type": "string"
+                  },
+                  "maxEntries": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "key",
+                  "label",
+                  "kind",
+                  "default",
+                  "maxEntries"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "changeWarning": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "pattern": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "maxLength": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200
+                  },
+                  "placeholder": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "text"
+                  },
+                  "default": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "label",
+                  "pattern",
+                  "maxLength",
+                  "kind",
+                  "default"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "changeWarning": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "pattern": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "maxLength": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200
+                  },
+                  "placeholder": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "texts"
+                  },
+                  "default": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "maxEntries": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 50
+                  }
+                },
+                "required": [
+                  "key",
+                  "label",
+                  "pattern",
+                  "maxLength",
+                  "kind",
+                  "default",
+                  "maxEntries"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "changeWarning": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "serviceGroups"
+                  },
+                  "default": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                        },
+                        "serviceIds": {
+                          "minItems": 1,
+                          "maxItems": 200,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "serviceIds"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "maxGroups": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 20
+                  }
+                },
+                "required": [
+                  "key",
+                  "label",
+                  "kind",
+                  "default",
+                  "maxGroups"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "changeWarning": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "groups"
+                  },
+                  "of": {
+                    "type": "string",
+                    "enum": [
+                      "services",
+                      "databases"
+                    ]
+                  },
+                  "default": {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                            },
+                            "serviceIds": {
+                              "minItems": 1,
+                              "maxItems": 200,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "serviceIds"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                            },
+                            "databaseIds": {
+                              "minItems": 1,
+                              "maxItems": 200,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "databaseIds"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "maxGroups": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 20
+                  }
+                },
+                "required": [
+                  "key",
+                  "label",
+                  "kind",
+                  "of",
+                  "default",
+                  "maxGroups"
+                ]
+              }
+            ]
+          },
+          "description": "Settings the user can change in the stack builder. Read them from `ctx.config.options`."
+        },
+        "rules": {
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string"
+              },
+              "default": {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "warn",
+                  "error"
+                ]
+              },
+              "docsUrl": {
+                "type": "string",
+                "format": "uri"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "description",
+              "default"
+            ]
+          },
+          "description": "Lint-style rules with a severity the user can override. Read them from `ctx.config.rules`."
+        },
+        "dataTypes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string"
+              },
+              "semantics": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "number",
+                  "integer",
+                  "boolean",
+                  "temporal",
+                  "binary",
+                  "structured",
+                  "opaque"
+                ]
+              },
+              "base": {
+                "type": "string",
+                "minLength": 1
+              },
+              "mappings": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "imports": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "annotations": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "externalAnnotations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "argument": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "argument"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "arrayTemplate": {
+                      "type": "string"
+                    },
+                    "optionalTemplate": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "semantics",
+              "mappings"
+            ],
+            "additionalProperties": false
+          },
+          "description": "New data types the spec may reference, each with its mappings per selector."
+        },
+        "typeMappings": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "imports": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "annotations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "externalAnnotations": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "argument": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "argument"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "arrayTemplate": {
+                  "type": "string"
+                },
+                "optionalTemplate": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "description": "Extra mappings for types that already exist: `{ STRING: { \"typescript+zod\": { type: \"z.string()\" } } }`. A base type may be refined for a new selector, never overwritten."
+        },
+        "constraintMappings": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "check": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "type": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "annotation": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "annotationArgs": {
+                  "type": "string"
+                },
+                "eachAnnotationArgs": {
+                  "type": "string"
+                },
+                "imports": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "declarationStyles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string"
+              },
+              "badge": {
+                "type": "string",
+                "minLength": 1
+              },
+              "imports": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "preview": {
+                "type": "object",
+                "properties": {
+                  "header": {
+                    "type": "string"
+                  },
+                  "footer": {
+                    "type": "string"
+                  },
+                  "fieldLine": {
+                    "type": "string"
+                  },
+                  "typeMap": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "fallbackType": {
+                    "type": "string"
+                  },
+                  "arrayTemplate": {
+                    "type": "string"
+                  },
+                  "optionalTemplate": {
+                    "type": "string"
+                  },
+                  "optionalMarker": {
+                    "type": "string"
+                  },
+                  "annotationMap": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "optionalAnnotation": {
+                    "type": "string"
+                  },
+                  "requiredAnnotation": {
+                    "type": "string"
+                  },
+                  "emptyBody": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "header",
+                  "footer",
+                  "fieldLine",
+                  "typeMap",
+                  "fallbackType",
+                  "emptyBody"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "description",
+              "badge"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Styles the user can pick for a data type. Each renders through `modelDeclaration`."
+        },
+        "modelDeclaration": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "strategy": {
+              "type": "string",
+              "description": "Selector the type expressions live under, e.g. `zod` for `typescript+zod`. Empty = bare language types."
+            },
+            "language": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Language profile that renders it (`typescript`, `python`). Absent = the host default, typescript."
+            },
+            "header": {
+              "type": "string",
+              "description": "First line(s). `{TypeName}` and `{typeName}` are resolved."
+            },
+            "footer": {
+              "type": "string",
+              "description": "Last line(s); may be empty. `{TypeName}` and `{typeName}` are resolved."
+            },
+            "fieldLine": {
+              "type": "string",
+              "description": "One line per field, including its indentation. `{annotations}` expands to annotation lines (each ending in a line break), so put the indentation of the field itself AFTER it."
+            },
+            "emptyBody": {
+              "type": "string",
+              "description": "Rendered instead of the fields when the type has none (e.g. `    pass`)."
+            },
+            "imports": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "annotationImport": {
+              "type": "string",
+              "description": "Module the collected annotations are imported from, if the style uses them."
+            },
+            "optionalMarker": {
+              "type": "string",
+              "description": "Inserted at `{optional}` for optional fields, e.g. `?`."
+            },
+            "arrayTemplate": {
+              "type": "string",
+              "description": "Wraps `{type}` for array fields, e.g. `z.array({type})`. Falls back to the language’s."
+            },
+            "optionalTemplate": {
+              "type": "string",
+              "description": "Wraps `{type}` for optional fields, e.g. `{type}.optional()`."
+            },
+            "arrayAnnotation": {
+              "type": "string",
+              "description": "Annotation added to every array field, e.g. `IsArray`."
+            },
+            "optionalAnnotation": {
+              "type": "string",
+              "description": "Annotation added to every optional field, e.g. `IsOptional`."
+            },
+            "enumAnnotation": {
+              "type": "string",
+              "description": "Annotation added to a field whose type is a project enum, with the enum as its argument, e.g. `IsEnum` → `@IsEnum(Status)`."
+            },
+            "kind": {
+              "type": "string",
+              "const": "enum",
+              "description": "`enum` for a style that declares an enum: a field of such a type is validated with `enumAnnotation`."
+            },
+            "nameCase": {
+              "type": "string",
+              "enum": [
+                "constant",
+                "pascal",
+                "snake"
+              ],
+              "description": "How `{name}` is written: `constant` LAST_LOGIN, `pascal` LastLogin, `snake` last_login. Absent keeps the name as typed."
+            },
+            "valueCase": {
+              "type": "string",
+              "enum": [
+                "constant",
+                "pascal",
+                "snake"
+              ],
+              "description": "How `{value}` is written, in the same cases; absent follows `nameCase`."
+            },
+            "validation": {
+              "type": "string",
+              "enum": [
+                "class-validator",
+                "schema",
+                "none"
+              ],
+              "description": "How the generated shape is validated at runtime; `none` means it is not."
+            },
+            "schemaExpression": {
+              "type": "string",
+              "description": "For `validation: schema`: the exported symbol the validation pipe receives, may use `{typeName}`/`{TypeName}`."
+            },
+            "constraintTemplate": {
+              "type": "string"
+            },
+            "constraintSeparator": {
+              "type": "string"
+            },
+            "aliasTemplate": {
+              "type": "string",
+              "description": "Wraps `{type}` of a field the language renamed so it keeps its spec name on the wire; `{alias}` is that name as a string literal, e.g. `Annotated[{type}, Field(alias={alias})]`."
+            },
+            "aliasImports": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "aliasConfig": {
+              "type": "string",
+              "description": "Line(s) that open the class body once a field is aliased, e.g. pydantic’s `model_config = ConfigDict(...)`. No placeholders."
+            },
+            "nullableTemplate": {
+              "type": "string",
+              "description": "Wraps `{type}` for a field that may be null, e.g. `{type} | null`. Applied before the optional template."
+            },
+            "nullishTemplate": {
+              "type": "string",
+              "description": "Replaces nullable plus optional template for a field that may be both absent and null, e.g. `{type}.nullish()`."
+            },
+            "nullableAnnotation": {
+              "type": "string",
+              "description": "Annotation added to a required field that may be null, e.g. `ValidateIf`. An optional field relies on `optionalAnnotation`."
+            },
+            "nullableAnnotationArgument": {
+              "type": "string",
+              "description": "The argument of `nullableAnnotation`, e.g. `(_object, value) => value !== null`."
+            }
+          },
+          "required": [
+            "id",
+            "strategy",
+            "header",
+            "footer",
+            "fieldLine",
+            "emptyBody"
+          ],
+          "additionalProperties": false,
+          "description": "The shape of a generated model. Placeholders: {TypeName}/{typeName} in header, footer and schemaExpression; {annotations}/{name}/{type}/{optional} in fieldLine; {type} in arrayTemplate and optionalTemplate. Indentation and line breaks are literal — what you write is what is rendered."
+        },
+        "persistence": {
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{1,31}$"
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "relational",
+                  "collection",
+                  "keyvalue",
+                  "vector"
+                ]
+              },
+              "binding": {
+                "type": "string",
+                "enum": [
+                  "project",
+                  "database"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "mark": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 3
+              },
+              "description": {
+                "type": "string"
+              },
+              "tags": {
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "library": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "detail": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "detail"
+                ],
+                "additionalProperties": false
+              },
+              "listTypes": {
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{1,31}$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "elementTypes": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "text",
+                          "uuid",
+                          "integer",
+                          "bigint",
+                          "boolean",
+                          "decimal",
+                          "float8",
+                          "timestamptz",
+                          "date",
+                          "jsonb",
+                          "bytea"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "elementTypes"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "scope",
+              "binding",
+              "name",
+              "mark",
+              "description"
+            ],
+            "additionalProperties": false
+          },
+          "description": "What the plugin stores: a scope (relational, collection, keyvalue, vector), whether one installation serves the whole project or is scoped to chosen databases, the name and library shown in the picker, and the `listTypes` a column may hold. The spec names no engine; installing the plugin picks it."
+        },
+        "jobRuntimes": {
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{1,31}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "mark": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 3
+              },
+              "description": {
+                "type": "string"
+              },
+              "default": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "mark",
+              "description"
+            ],
+            "additionalProperties": false
+          },
+          "description": "How the plugin runs a job of the spec, shown in the job picker. An installation is scoped to chosen jobs; `default: true` also runs every job nobody chose. The spec names no runtime; installing the plugin picks it."
+        },
+        "externalTool": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "endpoints": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "key",
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "name",
+            "description"
+          ],
+          "additionalProperties": false,
+          "description": "Marks the plugin as one for an external tool: the tool it is installed on, with the endpoints (by `key`) a workflow arrow may name. The tool itself is an entry of the spec with a name and a description only."
+        },
+        "runtime": {
+          "type": "object",
+          "properties": {
+            "language": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Language of the generated code (`typescript`, `python`); picks the language plugin whose defaults apply."
+            },
+            "detect": {
+              "type": "object",
+              "properties": {
+                "files": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "dependencies": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "required": [
+                "files",
+                "dependencies"
+              ],
+              "additionalProperties": false,
+              "description": "How an imported repo shows this framework: a dependency name in one of the listed manifest files."
+            },
+            "toolchain": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,31}$"
+                },
+                "image": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "install": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "image",
+                "install"
+              ],
+              "additionalProperties": false,
+              "description": "Overrides the language’s toolchain. Usually left out."
+            },
+            "test": {
+              "type": "object",
+              "properties": {
+                "run": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "junit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "coverage": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "run",
+                "junit"
+              ],
+              "additionalProperties": false,
+              "description": "Replaces the language’s test step as a whole: commands after install, the JUnit report path, an optional coverage regex without slashes."
+            },
+            "build": {
+              "type": "object",
+              "properties": {
+                "run": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "artifacts": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "required": [
+                "run",
+                "artifacts"
+              ],
+              "additionalProperties": false,
+              "description": "Optional CI build step whose artifacts the image copies. Without it the Dockerfile builds in its own builder stage."
+            },
+            "container": {
+              "type": "object",
+              "properties": {
+                "strategy": {
+                  "type": "string",
+                  "const": "dockerfile"
+                },
+                "builder": {
+                  "type": "object",
+                  "properties": {
+                    "image": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "copy": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "run": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "required": [
+                    "image",
+                    "copy",
+                    "run"
+                  ],
+                  "additionalProperties": false
+                },
+                "image": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "env": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                  },
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "copy": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "from": {
+                        "type": "string",
+                        "const": "build"
+                      },
+                      "source": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "target": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "target"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "entrypoint": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "cmd": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "ignore": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "additionalProperties": false,
+              "description": "The framework’s part of the Dockerfile: its own copies (added after the language’s), env on top, and exactly one of entrypoint and cmd."
+            },
+            "features": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "description": "What the framework supports, e.g. `{ \"pathModels\": \"depends\" }`; the conformance suite checks it."
+            }
+          },
+          "required": [
+            "language",
+            "detect"
+          ],
+          "additionalProperties": false,
+          "description": "Framework plugins only: how the framework is detected and started, plus any default of its language it overrides. `findServiceRuntime` merges it with the language plugin’s `languageRuntime`; infra plugins render from the result."
+        },
+        "languageRuntime": {
+          "type": "object",
+          "properties": {
+            "language": {
+              "type": "string",
+              "minLength": 1
+            },
+            "toolchain": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,31}$"
+                },
+                "image": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "install": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "image",
+                "install"
+              ],
+              "additionalProperties": false,
+              "description": "Image and install steps every CI job starts with. `name` names the shared install step, e.g. `bun` → `.bun-install`."
+            },
+            "test": {
+              "type": "object",
+              "properties": {
+                "run": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "junit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "coverage": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "run",
+                "junit"
+              ],
+              "additionalProperties": false
+            },
+            "container": {
+              "type": "object",
+              "properties": {
+                "strategy": {
+                  "type": "string",
+                  "const": "dockerfile"
+                },
+                "builder": {
+                  "type": "object",
+                  "properties": {
+                    "image": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "copy": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "run": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "required": [
+                    "image",
+                    "copy",
+                    "run"
+                  ],
+                  "additionalProperties": false
+                },
+                "image": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "env": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                  },
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "copy": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "from": {
+                        "type": "string",
+                        "const": "build"
+                      },
+                      "source": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "target": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "target"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "ignore": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "required": [
+                "strategy",
+                "image",
+                "ignore"
+              ],
+              "additionalProperties": false,
+              "description": "The container base: optional builder stage, distroless runtime image (digest-pinned), env, the copies every service needs, and what never goes into the image."
+            }
+          },
+          "required": [
+            "language",
+            "toolchain",
+            "container"
+          ],
+          "additionalProperties": false,
+          "description": "Language plugins only: what every framework of the language shares — toolchain, default test step, builder stage, distroless image, env, copies and ignores."
+        },
+        "detect": {
+          "type": "object",
+          "properties": {
+            "files": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "dependencies": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "files",
+            "dependencies"
+          ],
+          "additionalProperties": false,
+          "description": "How an imported repo shows this plugin: one of `dependencies` named in one of the manifest `files` (`package.json`, `requirements.txt`, `pyproject.toml`). The importer then proposes it. A framework plugin says this in `runtime.detect` instead."
+        },
+        "enforcesAccess": {
+          "minItems": 1,
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "SERVICE",
+              "NAMED_ACTOR",
+              "ROLE",
+              "AUTHENTICATED"
+            ]
+          },
+          "description": "Access actor types (SERVICE, NAMED_ACTOR, ROLE, AUTHENTICATED) whose accessControlAllowList entries this plugin enforces at runtime. An export refuses a service with ROLE or AUTHENTICATED entries unless an installed plugin on it lists them here."
+        },
+        "databaseLayout": {
+          "type": "object",
+          "properties": {
+            "kinds": {
+              "minItems": 1,
+              "maxItems": 4,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "relational",
+                  "collection",
+                  "keyvalue",
+                  "vector"
+                ]
+              }
+            }
+          },
+          "required": [
+            "kinds"
+          ],
+          "additionalProperties": false,
+          "description": "Turns on the deployment graph's database layout (workloads[].databases, graph.databases) for the databases of these kinds that the installation reaches: all of them, or its databaseIds."
+        }
+      },
+      "additionalProperties": false,
+      "description": "What the plugin adds beyond files: user-facing options and rules, data types, type mappings, and the model declaration it renders types with."
+    },
+    "recognizes": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "chain",
+            "decorator",
+            "annotation"
+          ],
+          "description": "What the declaration LOOKS like: a builder chain (zod), a decorated property (class-validator) or a bare annotation that is itself the schema (pydantic)."
+        },
+        "module": {
+          "type": "string",
+          "minLength": 1
+        },
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "description": "For `chain`: the identifier the builders hang off (`z`, `v`)."
+        },
+        "objectFns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "namespaces": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "optionalMarkers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nullableMarkers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Names that mean \"may be null\": `nullable`. A name in both this list and `optionalMarkers`, as `nullish`, makes a field optional and nullable."
+        },
+        "arrayMarkers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "constantSuffix": {
+          "type": "string"
+        },
+        "pipeFn": {
+          "type": "string",
+          "description": "For `chain`: a wrapper whose first argument is the schema and whose rest refine it, as valibot’s `v.pipe`."
+        },
+        "dtoFactories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "preferOnRead": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "alsoReads": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Native name → spec type for what the type mappings do not say. For `decorator`, every validator decorator and the type it means (`IsInt` → `INTEGER`)."
+        },
+        "formats": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "email",
+              "uuid",
+              "url",
+              "date-time",
+              "date",
+              "time",
+              "ipv4",
+              "ipv6",
+              "hostname"
+            ]
+          },
+          "description": "Native name → the JSON Schema `format` a field gets besides its type: `IsEmail` → `email`, `EmailStr` → `email`. Formats are constraints, not types."
+        },
+        "patternFormats": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "email",
+              "uuid",
+              "url",
+              "date-time",
+              "date",
+              "time",
+              "ipv4",
+              "ipv6",
+              "hostname"
+            ]
+          },
+          "description": "For `decorator`: a `Matches` argument, exactly as the generator writes it, → the format it checks. class-validator has no date-only validator, so `/^[0-9]{4}-…$/u` reads as `date`."
+        },
+        "optionKeys": {
+          "type": "object",
+          "properties": {
+            "required": {
+              "type": "string",
+              "minLength": 1
+            },
+            "isArray": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false,
+          "description": "For `decorator`: keys of the options object a decorator takes. `required: false` makes the field optional, `isArray: true` a list, `type: X` or `type: [X]` names the type."
+        },
+        "refinements": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "unmappable": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "module"
+      ],
+      "additionalProperties": false,
+      "description": "Reading direction for the spec importer: how this plugin’s output is recognised in foreign code. Only what inverting `typeMappings` cannot say."
+    },
+    "skill": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000,
+      "description": "The task an AI plugin carries, as Markdown, versioned with the artifact (KONZEPT §10.1)."
+    },
+    "migratesFrom": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Inert since 2026-09-08; still parsed for existing published manifests."
+    }
+  },
+  "required": [
+    "manifestVersion",
+    "id",
+    "version",
+    "displayName",
+    "description",
+    "vendor",
+    "engines",
+    "main"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,253 @@
+.card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 16px;
+  padding: 16px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+
+  &:hover {
+    border-color: var(--accent-primary);
+  }
+}
+
+.cardDraft {
+  border-style: dashed;
+  border-color: var(--badge-draft-border);
+  background: var(--bg-primary);
+}
+
+.statusBadge {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--badge-draft-bg);
+  border: 1px solid var(--badge-draft-border);
+  color: var(--badge-draft-text);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+
+.name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fieldCount {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.menuWrapper {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.menuButton {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 3px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  transition:
+    color 0.15s,
+    background 0.15s;
+  background: var(--bg-row-hover);
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+.menuBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-dropdown) - 1);
+}
+
+.menuDropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  padding: 4px;
+  min-width: 120px;
+  width: max-content;
+  z-index: var(--z-dropdown);
+  box-shadow: 0 8px 24px var(--shadow-color);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 7px 10px;
+  border-radius: 4px;
+  text-align: left;
+  white-space: nowrap;
+  transition:
+    background 0.1s,
+    color 0.1s;
+
+  &:hover {
+    background: var(--bg-row-hover);
+    color: var(--text-primary);
+  }
+}
+
+.menuItemDanger {
+  color: var(--destructive);
+
+  &:hover {
+    background: var(--destructive-subtle-bg);
+    color: var(--destructive);
+  }
+}
+
+.description {
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.divider {
+  border: none;
+  border-top: 1px solid var(--border-default);
+  margin: 12px 0;
+}
+
+.fieldsArea {
+  flex: 1;
+}
+
+.emptyFields {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--border-default);
+  border-radius: 8px;
+  padding: 14px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.fieldList {
+  display: flex;
+  flex-direction: column;
+  border-radius: 8px;
+}
+
+.fieldRow {
+  display: flex;
+  position: relative;
+  align-items: baseline;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 12.5px;
+  font-family: "Geist Mono", monospace;
+  line-height: 1.6;
+  gap: 2px;
+}
+
+.fieldName {
+  color: var(--text-secondary);
+  font-family: inherit;
+}
+
+.fieldRequired {
+  color: var(--color-red-light);
+  margin-right: 1px;
+  font-family: inherit;
+}
+
+
+.fieldType {
+  color: var(--color-blue-light);
+  font-family: inherit;
+  margin-left: auto;
+}
+
+.fieldTypeRef {
+  color: var(--badge-ref-text);
+}
+
+.refBadge {
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: var(--badge-ref-bg);
+  border: 1px solid var(--badge-ref-border);
+  color: var(--badge-ref-text);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-family: sans-serif;
+  align-self: center;
+}
+
+.moreFields {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 4px 6px;
+  font-style: italic;
+}
+
+.usedBySection {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.usedByLabel {
+  font-size: 12px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.usedByChip {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.notReferenced {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-style: italic;
+}

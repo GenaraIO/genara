@@ -1,0 +1,179 @@
+@use "../../../styles/filter-chips.scss" as chips;
+
+.root {
+  display: flex;
+  min-width: 0;
+}
+
+.horizontal {
+  flex-direction: column;
+}
+
+.vertical {
+  flex-direction: row;
+}
+
+.list {
+  display: flex;
+  min-width: 0;
+}
+
+.list_horizontal {
+  flex-wrap: wrap;
+  align-self: flex-start;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  max-width: 100%;
+  border: 1px solid var(--border-muted);
+  border-radius: 10px;
+  background: var(--bg-inset);
+
+  @media (max-width: 767px) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
+.list_vertical {
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.8rem;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+
+  &:hover:not(:disabled):not(.tabActive) {
+    background: var(--bg-row-hover);
+    color: var(--text-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.list_vertical .tab {
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.65rem;
+}
+
+.list_horizontal .tabActive {
+  background: var(--accent-solid);
+  color: var(--text-on-accent);
+}
+
+.list_vertical .tabActive {
+  background: var(--color-purple-overlay);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.count {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.list_horizontal .tabActive .count {
+  color: var(--text-on-accent);
+}
+
+.list_underline {
+  align-self: stretch;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border-muted);
+  background: none;
+}
+
+.list_underline .tab {
+  padding: 10px 2px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 600;
+
+  &:hover:not(:disabled):not(.tabActive) {
+    background: none;
+    color: var(--text-secondary);
+  }
+}
+
+.list_underline .tabActive {
+  background: none;
+  color: var(--text-primary);
+  border-bottom-color: var(--accent-solid);
+}
+
+.list_underline .tabActive .count {
+  color: var(--text-muted);
+}
+
+.panel {
+  min-width: 0;
+  flex: 1;
+
+  &:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+}
+
+.list_horizontal:not(.list_underline) {
+  @include chips.group;
+}
+
+.list_horizontal:not(.list_underline) .tab {
+  @include chips.chip(md);
+}
+
+.list_horizontal:not(.list_underline) .tabActive {
+  @include chips.chip-active;
+}
+
+.list_horizontal:not(.list_underline) .tabActive .count,
+.list_horizontal:not(.list_underline) .count {
+  @include chips.chip-count(md);
+}
+
+.list_sm:not(.list_underline) .tab {
+  @include chips.chip(sm);
+}
+
+.list_sm:not(.list_underline) .tabActive {
+  @include chips.chip-active;
+}
+
+.list_sm:not(.list_underline) .tabActive .count,
+.list_sm:not(.list_underline) .count {
+  @include chips.chip-count(sm);
+}

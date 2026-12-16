@@ -1,0 +1,38 @@
+# macOS settings file 
+.DS_Store
+
+/dist
+# Contains all your dependencies
+node_modules
+
+# Replace as required with your build location
+/build
+/dist
+# Deal with environment files
+.env
+.env.*
+
+# We'll allow an example .env file which can be copied
+!.env.example
+
+# Coverage directory used by testing tools
+coverage
+
+# Visual Studio Code configuration
+.vscode/
+
+
+# npm and yarn debug logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# next.js
+.next
+
+# sveltekit
+/.svelte-kit
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+# Dieses Repo installiert mit bun. Eine package-lock.json daneben waere ein zweites, driftendes Lockfile — 2026-08-02 entfernt.
+package-lock.json

@@ -1,0 +1,73 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+
+  &:first-of-type {
+    margin-top: 6px;
+  }
+
+  &:hover {
+    background: var(--bg-row-hover);
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-color: var(--accent-primary);
+  }
+}
+
+.rowSelected {
+  border-color: var(--accent-primary);
+  background: var(--bg-secondary);
+}
+
+.name {
+  min-width: 0;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.create {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 9px 12px;
+  border: 1px dashed var(--border-hover);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--accent-light);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    border-color: var(--accent-primary);
+  }
+}

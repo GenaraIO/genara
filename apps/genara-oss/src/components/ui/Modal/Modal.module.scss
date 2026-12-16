@@ -1,0 +1,326 @@
+.modalBackdrop {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: none;
+  color: inherit;
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--modal-backdrop);
+  backdrop-filter: blur(4px);
+  z-index: var(--z-modal);
+  animation: fadeIn 0.2s ease-in-out;
+
+  &:not([open]) {
+    display: none;
+  }
+
+  &::backdrop {
+    background: transparent;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+  }
+  to {
+    opacity: 1;
+    backdrop-filter: blur(4px);
+  }
+}
+
+.modalContent {
+  background: var(--bg-secondary);
+  border-radius: 16px;
+  max-width: 600px;
+  width: 90%;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: slideUp 0.3s ease-out;
+  position: relative;
+
+  @media (max-width: 1023px) {
+    max-height: 90dvh;
+  }
+
+  @media (max-width: 767px) {
+    width: calc(100% - 24px);
+    max-height: calc(100dvh - 24px);
+    border-radius: 14px;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border-default);
+  flex-shrink: 0;
+
+  @media (max-width: 767px) {
+    padding: 16px 56px 16px 16px;
+  }
+}
+
+
+.modalBody {
+  padding: 16px 24px;
+  overflow-y: auto;
+  flex: 1;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+
+  @media (max-width: 767px) {
+    padding: 16px;
+  }
+
+  &::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--border-default);
+    border-radius: 4px;
+
+    &:hover {
+      background: var(--border-hover);
+    }
+  }
+}
+
+.modalFooter {
+  padding: 16px 24px;
+  border-top: 1px solid var(--border-default);
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+
+  @media (max-width: 767px) {
+    flex-wrap: wrap;
+    padding: 12px 16px;
+
+    > button {
+      white-space: nowrap;
+    }
+  }
+}
+
+.modalCloseButton {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  transition: all 0.2s ease;
+  border-radius: 6px;
+
+  @media (max-width: 1023px) {
+    top: 8px;
+    right: 8px;
+    padding: 12px;
+  }
+
+  &:hover {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+  }
+}
+
+.modalEyebrow {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.modalTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.modalLead {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.modalActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  > button {
+    white-space: nowrap;
+  }
+}
+
+.fullscreenBelow {
+  @media (max-width: 1023px) {
+    &,
+    &.entity {
+      width: 100%;
+      max-width: none;
+      height: 100%;
+      max-height: none;
+      border: none;
+      border-radius: 0;
+    }
+  }
+}
+
+.entity {
+  width: min(var(--modal-width, 560px), 95vw);
+  max-width: none;
+  border: 1px solid var(--border-default);
+
+  .modalTitle {
+    font-size: 22px;
+    font-weight: 700;
+  }
+
+  .modalHeader {
+    align-items: flex-start;
+    padding: 24px 28px 20px;
+  }
+
+  .modalBody {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 24px 28px;
+    scrollbar-gutter: stable;
+    color: inherit;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .modalFooter {
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 28px;
+  }
+
+  .modalCloseButton {
+    position: static;
+    flex-shrink: 0;
+    padding: 6px;
+    color: var(--text-muted);
+  }
+
+  @media (max-width: 767px) {
+    .modalHeader {
+      padding: 16px;
+    }
+
+    .modalBody {
+      padding: 16px;
+    }
+
+    .modalFooter {
+      padding: 12px 16px;
+    }
+  }
+}
+
+.bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 12px 10px;
+}
+
+.barTitle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.barName,
+.barSubtitle {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barName {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.barSubtitle {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.barButton {
+  flex-shrink: 0;
+  min-width: 40px;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 6px;
+  font-family: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--text-primary);
+    background: var(--bg-inset);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}

@@ -1,0 +1,22 @@
+@use "../../../../styles/page-layout.scss" as page;
+
+.container {
+  @include page.container;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.error {
+  color: var(--destructive);
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}

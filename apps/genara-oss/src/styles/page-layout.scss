@@ -1,0 +1,12 @@
+$page-max-width: 1400px;
+
+@mixin container {
+  width: 100%;
+  max-width: $page-max-width;
+  margin: 0 auto;
+  padding: 32px;
+
+  @media (max-width: 640px) {
+    padding: 20px;
+  }
+}

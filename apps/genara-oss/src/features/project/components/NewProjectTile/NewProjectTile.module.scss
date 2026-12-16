@@ -1,0 +1,51 @@
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 100%;
+  min-height: 180px;
+  padding: 16px;
+  border: 1px dashed var(--border-hover);
+  border-radius: 12px;
+  transition: border-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--accent-primary);
+  }
+}
+
+.create {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+
+  &:hover .plus {
+    color: var(--accent-primary);
+    border-color: var(--accent-primary);
+  }
+}
+
+.plus {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border-default);
+  border-radius: 9px;
+  color: var(--text-secondary);
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.label {
+  font-size: 13px;
+  white-space: nowrap;
+}

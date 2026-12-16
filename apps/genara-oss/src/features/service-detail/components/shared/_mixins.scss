@@ -1,0 +1,24 @@
+@mixin ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@mixin mono {
+  font-family: var(--font-geist-mono), monospace;
+}
+
+@mixin plain-button {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: inherit;
+}
+
+@mixin dim {
+  color: var(--text-muted);
+  opacity: 0.65;
+}

@@ -1,0 +1,256 @@
+.page {
+  padding-bottom: 96px;
+}
+
+.top {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.range {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.point {
+  display: flex;
+  font: inherit;
+  cursor: pointer;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 13px;
+  border: 1px solid var(--border-default);
+  border-radius: 9px;
+  background: var(--bg-secondary);
+  transition: border-color 0.15s ease;
+
+  &:hover,
+  &:focus-within {
+    border-color: var(--border-hover);
+  }
+}
+
+.pointActive {
+  border-color: var(--color-purple-light);
+  background: var(--color-purple-overlay);
+}
+
+.pointLabel {
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.pointValue {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.arrow {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.summary {
+  margin-left: 6px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.group {
+  border: 1px solid var(--border-default);
+  border-radius: 11px;
+  background: var(--bg-secondary);
+  overflow: hidden;
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 0 14px;
+  background: var(--bg-inset);
+}
+
+.groupHeadOpen {
+  border-bottom: 1px solid var(--border-muted);
+}
+
+.groupToggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 14px 11px 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.groupIcon {
+  flex-shrink: 0;
+  color: var(--accent-secondary);
+}
+
+.groupName {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.groupCount {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.chevron {
+  color: var(--text-muted);
+  transform: rotate(-90deg);
+  transition: transform 0.15s ease;
+}
+
+.chevronOpen {
+  transform: none;
+}
+
+.check {
+  flex-shrink: 0;
+  gap: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) 140px;
+  align-items: center;
+  min-height: 46px;
+  padding: 6px 0 6px 14px;
+  border-bottom: 1px solid var(--border-muted);
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  @media (max-width: 760px) {
+    grid-template-columns: 34px minmax(0, 1fr);
+    row-gap: 4px;
+
+    .transition,
+    .authors {
+      grid-column: 2;
+      padding-left: 0;
+    }
+  }
+}
+
+.target {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding-right: 14px;
+}
+
+.targetName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.targetDetail {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.transition {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 14px;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 13px;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.valueEmpty {
+  color: var(--text-muted);
+}
+
+.valueBefore {
+  color: var(--color-red-light);
+}
+
+.valueAfter {
+  color: var(--color-success);
+}
+
+.authors {
+  overflow: hidden;
+  padding: 0 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.actionBar {
+  position: sticky;
+  bottom: 24px;
+  z-index: var(--z-docked);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 11px 12px 11px 18px;
+  border: 1px solid var(--color-purple-light);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  box-shadow: 0 18px 44px var(--shadow-color-strong);
+}
+
+.actionText {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.actionCount {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.actionHint {
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.actionButtons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

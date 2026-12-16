@@ -1,0 +1,93 @@
+.tree {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  padding-left: calc(var(--depth, 0) * 32px);
+}
+
+.branch {
+  flex: none;
+  width: 18px;
+  height: 26px;
+  margin-right: 10px;
+  border-left: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  border-bottom-left-radius: 8px;
+}
+
+.disclosure {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 8px;
+  padding: 4px 5px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.disclosure:hover {
+  color: var(--text);
+  border-color: var(--text-muted);
+}
+
+.disclosureCount {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.disclosureSpacer {
+  flex: none;
+  width: 34px;
+  margin-right: 8px;
+}
+
+.rowCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.unmet {
+  margin: 0;
+  padding-left: 2px;
+  font-size: 12.5px;
+  color: var(--destructive);
+}
+
+.requires {
+  margin: 0;
+  padding-left: 2px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 700px) {
+  .row {
+    padding-left: calc(var(--depth, 0) * 14px);
+  }
+
+  .branch {
+    width: 10px;
+    margin-right: 6px;
+  }
+
+  .disclosureSpacer {
+    display: none;
+  }
+
+  .disclosure {
+    min-height: 40px;
+    margin-right: 6px;
+  }
+}

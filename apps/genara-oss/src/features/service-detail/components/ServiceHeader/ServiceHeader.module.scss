@@ -1,0 +1,271 @@
+@use "../shared/mixins" as *;
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 30px 0;
+  position: relative;
+  z-index: var(--z-raised);
+}
+
+.backLink {
+  align-items: center;
+  align-self: flex-start;
+  color: var(--text-muted);
+  display: inline-flex;
+  font-size: 14px;
+  gap: 7px;
+
+  &:hover {
+    color: var(--text-secondary);
+  }
+}
+
+.topRow {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.pager {
+  align-items: center;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  display: inline-flex;
+}
+
+.pagerStep,
+.pagerCurrent {
+  @include plain-button;
+  align-items: center;
+  color: var(--text-secondary);
+  display: inline-flex;
+  height: 30px;
+
+  &:hover:not(:disabled) {
+    background: var(--bg-row-hover);
+    color: var(--text-primary);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.35;
+  }
+}
+
+.pagerStep {
+  justify-content: center;
+  width: 30px;
+
+  &:first-child {
+    border-radius: 7px 0 0 7px;
+  }
+
+  &:last-child {
+    border-radius: 0 7px 7px 0;
+  }
+}
+
+.pagerAnchor {
+  border-left: 1px solid var(--border-default);
+  border-right: 1px solid var(--border-default);
+  display: inline-flex;
+  position: relative;
+}
+
+.pagerCurrent {
+  font-size: 13px;
+  gap: 6px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.pagerPosition {
+  @include mono;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pagerCurrentOpen {
+  background: var(--bg-row-hover);
+  color: var(--text-primary);
+}
+
+.identityRow {
+  align-items: flex-start;
+  display: flex;
+  gap: 16px;
+
+  @media (max-width: 900px) {
+    flex-wrap: wrap;
+  }
+}
+
+.identity {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.titleRow {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.title {
+  color: var(--title-color);
+  flex: 0 1 auto;
+  font-size: 23px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.basePath {
+  @include ellipsis;
+  @include mono;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  flex: 0 1 auto;
+  font-size: 11px;
+  max-width: 100%;
+  padding: 3px 8px;
+  position: relative;
+  top: -3px;
+}
+
+.descriptionBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 760px;
+}
+
+.description {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.descriptionClamped {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  display: -webkit-box;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.meta {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.headerActions {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.buttonIcon {
+  color: var(--text-secondary);
+}
+
+.buttonChevron {
+  opacity: 0.8;
+}
+
+.iconButton {
+  align-items: center;
+  background: transparent;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: grid;
+  height: 32px;
+  justify-content: center;
+  width: 32px;
+
+  &:hover {
+    border-color: var(--border-hover);
+    color: var(--text-primary);
+  }
+}
+
+.menu {
+  min-width: 250px;
+}
+
+.menuLabel {
+  @include ellipsis;
+  max-width: 236px;
+}
+
+@media (max-width: 900px) {
+  .identity {
+    flex: 1 1 100%;
+  }
+
+  .headerActions {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 1023px) {
+  .pagerStep {
+    height: 40px;
+    width: 40px;
+  }
+
+  .pagerCurrent {
+    height: 40px;
+  }
+
+  .iconButton {
+    height: 40px;
+    width: 40px;
+  }
+}
+
+@media (max-width: 767px) {
+  .header {
+    padding: 16px 20px 0;
+  }
+
+  .topRow {
+    flex-wrap: wrap;
+  }
+
+  .backLink {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .title {
+    font-size: 20px;
+  }
+
+  .headerActions {
+    width: 100%;
+
+    button {
+      white-space: nowrap;
+    }
+  }
+}

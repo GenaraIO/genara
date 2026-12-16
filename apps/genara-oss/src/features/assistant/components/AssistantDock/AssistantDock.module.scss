@@ -1,0 +1,31 @@
+@use "../../../../components/layout/Header/Header.module.scss" as header;
+
+.dock {
+  bottom: 0;
+  position: fixed;
+  right: 0;
+  top: header.$HeaderHeight;
+  z-index: var(--z-fixed);
+}
+
+.launcher {
+  align-items: center;
+  background: var(--accent-solid);
+  border: none;
+  border-radius: 50%;
+  bottom: 22px;
+  box-shadow: 0 10px 15px -3px var(--shadow-color);
+  color: var(--text-on-accent);
+  cursor: pointer;
+  display: flex;
+  height: 44px;
+  justify-content: center;
+  position: fixed;
+  right: 22px;
+  width: 44px;
+  z-index: var(--z-fixed);
+
+  &:hover {
+    background: var(--accent-solid-hover);
+  }
+}

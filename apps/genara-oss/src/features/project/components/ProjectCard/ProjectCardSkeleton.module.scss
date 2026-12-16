@@ -1,0 +1,86 @@
+@use "../../../../styles/skeleton" as *;
+
+.skeletonCard {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  padding: 16px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.skeletonHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.skeletonIcon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  flex-shrink: 0;
+  @include shimmer;
+}
+
+.skeletonIdentity {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.skeletonTitle {
+  height: 14px;
+  width: 55%;
+  @include shimmer;
+}
+
+.skeletonSlug {
+  height: 10px;
+  width: 35%;
+  @include shimmer;
+}
+
+.skeletonDesc {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 38px;
+}
+
+.skeletonDescLine {
+  height: 12px;
+  @include shimmer;
+
+  &:last-child {
+    width: 70%;
+  }
+}
+
+.skeletonTags {
+  display: flex;
+  gap: 6px;
+}
+
+.skeletonTag {
+  height: 20px;
+  border-radius: 5px;
+  @include shimmer;
+}
+
+.skeletonFooter {
+  display: flex;
+  gap: 13px;
+  padding-top: 11px;
+  border-top: 1px solid var(--border-default);
+}
+
+.skeletonFooterItem {
+  height: 11px;
+  width: 64px;
+  border-radius: 4px;
+  @include shimmer;
+}

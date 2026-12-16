@@ -1,0 +1,79 @@
+@use "sass:map";
+
+@mixin group {
+  align-items: center;
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  height: auto;
+  padding: 0;
+}
+
+$sizes: (
+  sm: (height: 30px, padding: 0 11px, font: 0.75rem, count: 0.6875rem, gap: 7px),
+  md: (height: 38px, padding: 0 14px, font: 0.8125rem, count: 0.75rem, gap: 8px),
+  lg: (height: 44px, padding: 0 16px, font: 0.875rem, count: 0.8125rem, gap: 8px),
+);
+
+@function size($size, $key) {
+  @return map.get($sizes, $size, $key);
+}
+
+@mixin chip($size: sm) {
+  align-items: center;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  box-shadow: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  font-family: inherit;
+  font-size: size($size, font);
+  font-weight: 400;
+  gap: size($size, gap);
+  height: size($size, height);
+  justify-content: center;
+  letter-spacing: normal;
+  margin: 0;
+  min-height: 0;
+  padding: size($size, padding);
+  text-transform: none;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) {
+    background: var(--bg-secondary);
+    border-color: var(--border-hover);
+    color: var(--text-primary);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+@mixin chip-active {
+  background: var(--color-purple-lighter);
+  border-color: var(--accent-primary);
+  box-shadow: none;
+  color: var(--text-primary);
+
+  &:hover:not(:disabled) {
+    background: var(--color-purple-lighter);
+    border-color: var(--accent-primary);
+    color: var(--text-primary);
+  }
+}
+
+@mixin chip-count($size: sm) {
+  color: var(--text-muted);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: size($size, count);
+  font-weight: 400;
+}

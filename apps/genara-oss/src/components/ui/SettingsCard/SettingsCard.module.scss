@@ -1,0 +1,95 @@
+.card {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+
+  @media (max-width: 1023px) {
+    flex-wrap: wrap;
+
+    > :not(.cardHeaderText) {
+      white-space: nowrap;
+    }
+  }
+
+  @media (max-width: 767px) {
+    gap: 12px;
+    padding: 14px 16px;
+  }
+}
+
+.cardHeaderText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  @media (max-width: 1023px) {
+    flex: 1 1 220px;
+    min-width: 0;
+  }
+}
+
+.title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 4px 0 0;
+}
+
+.subtitle {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.divider {
+  height: 1px;
+  background-color: var(--border-default);
+}
+
+.cardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border-default);
+
+  @media (max-width: 767px) {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+}
+
+.footerNote {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 20px;
+
+  @media (max-width: 767px) {
+    padding: 16px;
+  }
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+
+  @media (max-width: 767px) {
+    grid-template-columns: 1fr;
+  }
+}

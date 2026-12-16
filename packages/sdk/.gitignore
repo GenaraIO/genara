@@ -1,0 +1,16 @@
+# dependencies (bun install)
+node_modules
+
+# output
+dist
+*.tgz
+
+# code coverage
+coverage
+*.lcov
+
+# caches
+*.tsbuildinfo
+
+# Dieses Repo installiert mit bun. Eine package-lock.json daneben waere ein zweites, driftendes Lockfile.
+package-lock.json

@@ -1,0 +1,523 @@
+@use "../../../../styles/http-methods.scss";
+@use "mixins" as *;
+@use "../../../../styles/filter-chips.scss" as chips;
+
+.ellipsis {
+  @include ellipsis;
+}
+
+.alignRight {
+  text-align: right;
+}
+
+.pushRight {
+  margin-left: auto;
+}
+
+.link,
+.linkButton {
+  @include plain-button;
+  color: var(--accent-light);
+  font-size: 12px;
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--accent-bright);
+  }
+}
+
+.searchInput {
+  background: var(--bg-inset);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+  padding: 8px 11px;
+
+  &::placeholder {
+    color: var(--text-muted);
+  }
+
+  &:focus {
+    border-color: var(--accent-primary);
+  }
+}
+
+.button,
+.buttonPrimary,
+.buttonSmall {
+  align-items: center;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 12.5px;
+  gap: 7px;
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+
+.button,
+.buttonSmall {
+  background: transparent;
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+
+  &:hover:not(:disabled) {
+    border-color: var(--border-hover);
+    color: var(--text-primary);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+.buttonSmall {
+  align-self: flex-start;
+  border-radius: 7px;
+  font-size: 12px;
+  padding: 6px 11px;
+}
+
+.buttonPrimary {
+  background: var(--accent-solid);
+  border: none;
+  color: var(--text-on-accent);
+  font-weight: 600;
+  padding: 8px 12px 8px 14px;
+
+  &:hover {
+    background: var(--accent-solid-hover);
+  }
+}
+
+.card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.cardTitle {
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.cardCount {
+  @include mono;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.quiet {
+  color: var(--text-muted);
+  font-size: 12px;
+  margin: 0;
+  padding: 14px 15px;
+}
+
+.methodCell {
+  justify-self: start;
+}
+
+.pathText {
+  @include ellipsis;
+  @include mono;
+  color: var(--text-primary);
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+.pathDescription,
+.pathDescriptionMissing {
+  @include ellipsis;
+  color: var(--text-muted);
+  font-size: 11px;
+  min-width: 0;
+}
+
+.pathDescriptionMissing {
+  color: var(--color-amber);
+}
+
+.monoName,
+.monoNameMuted,
+.monoNameSmall {
+  @include ellipsis;
+  @include mono;
+  color: var(--text-primary);
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+.monoNameMuted {
+  color: var(--text-secondary);
+}
+
+.monoNameSmall {
+  font-size: 12px;
+}
+
+.connectionLabel,
+.modalSectionLabel {
+  @include mono;
+  color: var(--text-muted);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  padding: 11px 15px 5px;
+  text-transform: uppercase;
+}
+
+.connectionArrow {
+  @include dim;
+  @include mono;
+  font-size: 11px;
+}
+
+.connectionName {
+  @include ellipsis;
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.connectionTarget {
+  @include plain-button;
+  align-items: center;
+  display: flex;
+  gap: 9px;
+  min-width: 0;
+
+  &:hover .connectionName {
+    text-decoration: underline;
+  }
+}
+
+.workflowLinks {
+  align-items: center;
+  display: flex;
+  gap: 4px 10px;
+  justify-content: flex-end;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.workflowLink {
+  @include plain-button;
+  @include ellipsis;
+  @include mono;
+  color: var(--text-muted);
+  font-size: 11px;
+  max-width: 100%;
+  min-width: 0;
+
+  &:hover {
+    color: var(--accent-light);
+    text-decoration: underline;
+  }
+}
+
+.emptyTab {
+  background: var(--bg-inset);
+  border: 1px dashed var(--border-hover);
+  border-radius: 12px;
+  display: grid;
+  flex: 1;
+  min-height: 320px;
+  place-items: center;
+}
+
+.emptyTabInner {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 520px;
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.emptyIcon {
+  align-items: center;
+  background: var(--color-purple-overlay);
+  border: 1px solid var(--badge-ref-border);
+  border-radius: 11px;
+  color: var(--accent-light);
+  display: grid;
+  height: 44px;
+  justify-content: center;
+  width: 44px;
+}
+
+.emptyCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.emptyTitle {
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.emptyText {
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.example {
+  @include mono;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  padding: 8px 12px;
+  white-space: pre;
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.tabStack {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.toolbarCount {
+  color: var(--text-muted);
+  font-size: 12px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  @include plain-button;
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+  color: var(--text-secondary);
+  display: inline-flex;
+  font-size: 12px;
+  gap: 6px;
+  padding: 6px 10px;
+  white-space: nowrap;
+
+  &:hover {
+    border-color: var(--border-hover);
+  }
+}
+
+.chipMono {
+  @include mono;
+  font-size: 11px;
+  gap: 5px;
+  padding: 6px 9px;
+}
+
+.chipActive {
+  background: var(--color-purple-overlay);
+  border-color: var(--badge-ref-border);
+  color: var(--text-primary);
+}
+
+.chipDim {
+  @include dim;
+}
+
+.chipCount {
+  @include dim;
+  @include mono;
+  font-size: 10.5px;
+}
+
+.tableCard {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.tableHead {
+  @include mono;
+  align-items: center;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-muted);
+  color: var(--text-muted);
+  display: grid;
+  font-size: 9.5px;
+  gap: 12px;
+  height: 34px;
+  letter-spacing: 0.12em;
+  padding: 0 15px;
+  position: sticky;
+  text-transform: uppercase;
+  top: 0;
+  z-index: var(--z-docked);
+}
+
+.tableRow {
+  @include plain-button;
+  align-items: center;
+  border-bottom: 1px solid var(--border-muted);
+  display: grid;
+  gap: 12px;
+  height: 44px;
+  padding: 0 15px;
+  width: 100%;
+
+  &:hover {
+    background: var(--bg-row-hover);
+  }
+}
+
+.rowTall {
+  height: 46px;
+}
+
+.rowShort {
+  height: 40px;
+}
+
+.groupHeader {
+  @include plain-button;
+  align-items: center;
+  background: var(--bg-inset);
+  border-bottom: 1px solid var(--border-muted);
+  color: var(--text-secondary);
+  display: flex;
+  gap: 9px;
+  height: 34px;
+  padding: 0 15px;
+  position: sticky;
+  top: 34px;
+  width: 100%;
+  z-index: var(--z-raised);
+}
+
+.groupChevron {
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.groupChevronOpen {
+  transform: rotate(90deg);
+}
+
+.groupName {
+  @include ellipsis;
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.groupCount {
+  @include mono;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  font-size: 10.5px;
+}
+
+.cellStack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cellMono,
+.cellMonoMuted,
+.cellMonoDim {
+  @include ellipsis;
+  @include mono;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  min-width: 0;
+}
+
+.cellMonoMuted {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.cellMonoDim {
+  @include dim;
+  font-size: 11px;
+}
+
+.cellSecondary {
+  color: var(--text-secondary);
+  font-size: 11.5px;
+}
+
+.cellMuted {
+  color: var(--text-muted);
+  font-size: 11.5px;
+  min-width: 0;
+}
+
+.cellDim {
+  @include dim;
+  font-size: 11.5px;
+}
+
+.tableEmpty {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  padding: 40px 15px;
+  text-align: center;
+}
+
+.chips {
+  @include chips.group;
+}
+
+.chip {
+  @include chips.chip;
+}
+
+.chipActive {
+  @include chips.chip-active;
+}
+
+.chipCount {
+  @include chips.chip-count;
+}
+
+.chipMono {
+  font-family: var(--font-geist-mono), monospace;
+}

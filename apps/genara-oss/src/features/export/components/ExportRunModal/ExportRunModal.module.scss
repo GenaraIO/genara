@@ -1,0 +1,400 @@
+.content {
+  width: 94vw;
+  max-width: 1100px;
+  text-align: left;
+}
+
+.header {
+  align-items: flex-start;
+}
+
+.headText {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+
+.headActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 28px;
+}
+
+.title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.pill {
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.succeeded {
+  background: var(--color-success-bg);
+  border-color: var(--color-success-border);
+  color: var(--color-success);
+}
+
+.failed {
+  background: var(--destructive-subtle-bg);
+  border-color: var(--destructive-border);
+  color: var(--destructive);
+}
+
+.running,
+.queued {
+  background: var(--badge-draft-bg);
+  border-color: var(--badge-draft-border);
+  color: var(--badge-draft-text);
+}
+
+.cancelled {
+  background: var(--bg-inset);
+  border-color: var(--border-muted);
+  color: var(--text-muted);
+}
+
+.warning {
+  background: var(--badge-draft-bg);
+  border-color: var(--badge-draft-border);
+  color: var(--badge-draft-text);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.body {
+  padding-bottom: 20px;
+}
+
+.failure {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--destructive-border);
+  border-radius: 8px;
+  background: var(--destructive-subtle-bg);
+  color: var(--destructive);
+  font-size: 13px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 24px;
+  align-items: start;
+}
+
+.columns .runLog {
+  gap: 24px;
+  align-items: flex-start;
+}
+
+@media (max-width: 900px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .columns .runLog {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .columns .steps {
+    width: auto;
+  }
+}
+
+.columnTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 12px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.columnHint {
+  letter-spacing: normal;
+  text-transform: none;
+  font-weight: 400;
+}
+
+.steps {
+  flex: none;
+  width: 220px;
+}
+
+.stepList .stepTab {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+}
+
+.stepTabFailed .stepName {
+  color: var(--destructive);
+}
+
+.stepList .fullLogTab {
+  margin-top: 6px;
+  border-top: 1px solid var(--border-muted);
+  border-radius: 0 0 7px 7px;
+}
+
+.stepIcon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+}
+
+.stepDone {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.stepFailed {
+  background: var(--destructive-subtle-bg);
+  color: var(--destructive);
+}
+
+.stepName {
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stepTime {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.log {
+  min-width: 0;
+}
+
+.terminal {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  background: var(--bg-primary);
+  overflow: hidden;
+}
+
+.logList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 14px;
+  min-height: 280px;
+  max-height: 480px;
+  overflow-y: auto;
+}
+
+.terminalFoot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border-muted);
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.copy {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--accent-bright);
+  cursor: pointer;
+}
+
+.logLine {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 12px;
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-success);
+}
+
+.logSource {
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.logText {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.logHeading {
+  margin-top: 8px;
+}
+
+.logHeading:first-child {
+  margin-top: 0;
+}
+
+.logHeading .logText {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.logDetail .logText {
+  color: var(--text-secondary);
+}
+
+.logDone .logText {
+  color: var(--text-muted);
+}
+
+.logWarn .logText {
+  color: var(--badge-draft-text);
+}
+
+.logFailed .logText {
+  color: var(--destructive);
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  background: var(--bg-inset);
+}
+
+.blockTitle {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  margin: 0;
+}
+
+.factLabel,
+.factValue {
+  padding: 8px 0;
+  border-top: 1px solid var(--border-muted);
+  font-size: 13px;
+}
+
+.facts > .factLabel:first-of-type,
+.facts > .factLabel:first-of-type + .factValue {
+  border-top: none;
+  padding-top: 0;
+}
+
+.factLabel {
+  color: var(--text-muted);
+}
+
+.factValue {
+  margin: 0;
+  color: var(--text-primary);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plugins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.plugin {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--border-muted);
+  border-radius: 999px;
+  background: var(--bg-primary);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.pluginName {
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pluginVersion {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.showAll {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-bright);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}

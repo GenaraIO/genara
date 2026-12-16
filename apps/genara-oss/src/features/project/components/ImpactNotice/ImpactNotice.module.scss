@@ -1,0 +1,70 @@
+.notice {
+  border: 1px solid;
+  border-radius: 10px;
+  padding: 13px 14px;
+}
+
+.warning {
+  --impact-marker: var(--color-amber);
+  background: var(--color-amber-bg);
+  border-color: var(--color-amber-border);
+}
+
+.danger {
+  --impact-marker: var(--destructive);
+  background: var(--destructive-subtle-bg);
+  border-color: var(--destructive-border);
+}
+
+.title {
+  align-items: center;
+  color: var(--text-primary);
+  display: flex;
+  font-size: 12.5px;
+  font-weight: 600;
+  gap: 9px;
+  margin: 0 0 11px;
+
+  svg {
+    color: var(--impact-marker);
+  }
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 15px;
+  position: relative;
+
+  &::before {
+    background: var(--impact-marker);
+    border-radius: 50%;
+    content: "";
+    height: 5px;
+    left: 0;
+    position: absolute;
+    top: 7px;
+    width: 5px;
+  }
+}
+
+.itemTitle {
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.itemDetail {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}

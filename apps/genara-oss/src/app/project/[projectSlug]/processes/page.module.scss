@@ -1,0 +1,52 @@
+@use "../../../../styles/page-layout.scss" as page;
+
+.container {
+  @include page.container;
+}
+
+.filtersSection {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+
+  .searchWrapper {
+    flex: 0 1 300px;
+    min-width: 180px;
+  }
+}
+
+.serviceFilter {
+  flex: 0 1 220px;
+  min-width: 160px;
+}
+
+.sortSelect {
+  flex: 0 1 180px;
+  min-width: 150px;
+  margin-left: auto;
+}
+
+.tabs {
+  margin-bottom: 20px;
+}
+
+.panel {
+  outline: none;
+}
+
+@media (max-width: 1023px) {
+  .filtersSection {
+    .searchWrapper {
+      flex: 1 1 100%;
+    }
+  }
+
+  .serviceFilter,
+  .sortSelect {
+    flex: 1 1 0;
+    margin-left: 0;
+    min-width: 0;
+  }
+}

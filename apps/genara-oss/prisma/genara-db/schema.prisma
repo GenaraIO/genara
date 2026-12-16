@@ -1,0 +1,507 @@
+generator client {
+  provider = "prisma-client"
+  output   = "./generated/prisma"
+  moduleFormat    = "cjs"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "sqlite"
+}
+/// Cron jobs of the specification: the schedule. Workflows draw what they start.
+model CronJob {
+  id String @id
+  project_id String
+  name String
+  description String?
+  schedule String
+  timezone String @default(dbgenerated("'UTC'"))
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("cron_job_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@unique([project_id, name])
+  @@map("cron_job")
+}
+
+/// Data types of the specification.
+model DataType {
+  id String @id
+  project_id String
+  name String
+  description String?
+  declaration_style String?
+  declaration_style_plugin String?
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("data_type_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+  derivation Derivation[] @relation("derivation_data_type_id_fkey")
+  derivation_by_base_data_type_id Derivation[] @relation("derivation_base_data_type_id_fkey")
+  endpoint Endpoint[] @relation("endpoint_body_datatype_id_fkey")
+  endpoint_response_association EndpointResponseAssociation[] @relation("endpoint_response_association_data_type_id_fkey")
+  event Event[] @relation("event_payload_data_type_id_fkey")
+  field Field[] @relation("field_parent_data_type_id_fkey")
+
+  @@unique([project_id, name])
+  @@map("data_type")
+}
+
+/// Databases of the specification (kind and engine).
+model Database {
+  id String @id
+  project_id String
+  name String
+  description String?
+  engine String @default(dbgenerated("'postgresql'"))
+  kind String @default(dbgenerated("'relational'"))
+  validation String?
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("database_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+  database_collection DatabaseCollection[] @relation("database_collection_database_id_fkey")
+  database_table DatabaseTable[] @relation("database_table_database_id_fkey")
+
+  @@unique([project_id, name])
+  @@map("database")
+}
+
+/// Collections of a document database of the specification.
+model DatabaseCollection {
+  id String @id
+  project_id String
+  database_id String
+  name String
+  description String?
+  data_type_id String?
+  timestamps Boolean @default(true)
+  fields Json
+  indexes Json
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("database_collection_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+  database Database @relation("database_collection_database_id_fkey", fields: [database_id], references: [id], onDelete: Restrict)
+
+  @@index([project_id])
+  @@unique([database_id, name])
+  @@map("database_collection")
+}
+
+/// Tables of a relational database of the specification; columns, foreign keys and indexes as JSON.
+model DatabaseTable {
+  id String @id
+  project_id String
+  database_id String
+  name String
+  description String?
+  columns Json
+  foreign_keys Json
+  indexes Json @default(dbgenerated("'[]'"))
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("database_table_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+  database Database @relation("database_table_database_id_fkey", fields: [database_id], references: [id], onDelete: Restrict)
+
+  @@index([project_id])
+  @@unique([database_id, name])
+  @@map("database_table")
+}
+
+/// Base types of a data type in order of rank.
+model Derivation {
+  id String @id
+  project_id String
+  data_type_id String
+  base_data_type_id String
+  position Int @default(0)
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("derivation_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+  data_type DataType @relation("derivation_data_type_id_fkey", fields: [data_type_id], references: [id], onDelete: Cascade)
+  data_type_by_base_data_type_id DataType @relation("derivation_base_data_type_id_fkey", fields: [base_data_type_id], references: [id], onDelete: Cascade)
+
+  @@index([project_id])
+  @@index([base_data_type_id])
+  @@unique([data_type_id, base_data_type_id])
+  @@map("derivation")
+}
+
+/// Endpoints of the services of the specification.
+model Endpoint {
+  id String @id
+  project_id String
+  service_id String
+  name String
+  method String
+  path String
+  description String?
+  query_param_datatype_id String?
+  path_param_datatype_id String?
+  body_datatype_id String?
+  header_datatype_id String?
+  form_datatype_id String?
+  allowed_roles Json
+  authenticated_access Boolean?
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("endpoint_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+  service Service @relation("endpoint_service_id_fkey", fields: [service_id], references: [id], onDelete: Cascade)
+  data_type DataType? @relation("endpoint_body_datatype_id_fkey", fields: [body_datatype_id], references: [id], onDelete: SetNull)
+  endpoint_response_association EndpointResponseAssociation[] @relation("endpoint_response_association_endpoint_id_fkey")
+
+  @@index([project_id])
+  @@index([body_datatype_id])
+  @@unique([service_id, method, path])
+  @@map("endpoint")
+}
+
+/// Responses of an endpoint: status code and data type.
+model EndpointResponseAssociation {
+  id String @id
+  project_id String
+  http_status_code Int
+  endpoint_id String
+  data_type_id String?
+  is_array Boolean @default(false)
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("endpoint_response_association_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+  endpoint Endpoint @relation("endpoint_response_association_endpoint_id_fkey", fields: [endpoint_id], references: [id], onDelete: Cascade)
+  data_type DataType? @relation("endpoint_response_association_data_type_id_fkey", fields: [data_type_id], references: [id], onDelete: Cascade)
+
+  @@index([project_id])
+  @@index([endpoint_id])
+  @@index([data_type_id])
+  @@map("endpoint_response_association")
+}
+
+/// History of the specification: one row per change of an element, with state or delta. history-service writes it.
+model EntityVersion {
+  id String @id
+  project_id String
+  entity_type String
+  entity_id String
+  version Int
+  kind String @default(dbgenerated("'CHECKPOINT'"))
+  state Json?
+  delta Json?
+  action String
+  actor_id String?
+  personal_access_token String?
+  entity_name String?
+  reverted_to_version Int?
+  correlation_id String?
+  event_id String?
+  diff Json?
+  created_at DateTime
+
+  @@unique([project_id, entity_type, entity_id, version])
+  @@unique([event_id])
+  @@map("entity_version")
+}
+
+/// Enums of the specification: named value sets.
+model EnumDefinition {
+  id String @id
+  project_id String
+  name String
+  description String?
+  kind String
+  members Json
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("enum_definition_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@unique([project_id, name])
+  @@map("enum_definition")
+}
+
+/// Environment variables of the specification. A value appears only for plaintext; secrets never.
+model EnvironmentVariables {
+  id String @id
+  project_id String
+  key String
+  value String?
+  kind String @default(dbgenerated("'plaintext'"))
+  masked Boolean @default(false)
+  file_name String?
+  applies_to_future_services Boolean @default(true)
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("environment_variables_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+  variable_service_association VariableServiceAssociation[] @relation("variable_service_association_variable_id_fkey")
+
+  @@unique([project_id, key])
+  @@map("environment_variables")
+}
+
+/// Events of the specification with payload data type.
+model Event {
+  id String @id
+  project_id String
+  name String
+  description String?
+  payload_data_type_id String
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("event_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+  data_type DataType @relation("event_payload_data_type_id_fkey", fields: [payload_data_type_id], references: [id], onDelete: Cascade)
+
+  @@index([payload_data_type_id])
+  @@unique([project_id, name])
+  @@map("event")
+}
+
+/// External tools of the specification.
+model ExternalTool {
+  id String @id
+  project_id String
+  name String
+  description String?
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("external_tool_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@unique([project_id, name])
+  @@map("external_tool")
+}
+
+/// Fields of a data type.
+model Field {
+  id String @id
+  project_id String
+  parent_data_type_id String
+  data_type_id String
+  is_predefined_data_type Boolean @default(false)
+  data_type_plugin String?
+  name String
+  description String?
+  is_required Boolean @default(false)
+  is_nullable Boolean @default(false)
+  is_array Boolean @default(false)
+  constraints Json?
+  enum_id String?
+  enum_values Json?
+  rule_set_id String?
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("field_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+  data_type DataType @relation("field_parent_data_type_id_fkey", fields: [parent_data_type_id], references: [id], onDelete: Cascade)
+
+  @@index([project_id])
+  @@unique([parent_data_type_id, name])
+  @@map("field")
+}
+
+/// Location of a local plugin on disk (directory or archive). plugin-service remembers here where they are.
+model LocalPlugin {
+  id String @id
+  /// Directory or .genara-plugin.json
+  path String
+  /// directory or archive
+  kind String
+  plugin_id String?
+  created_at DateTime
+
+  @@map("local_plugin")
+}
+
+/// MCP servers the assistant connects to, through the server proxy. Their headers live in mcp_server_header and never reach the browser.
+model McpServer {
+  id String @id
+  name String
+  /// Streamable HTTP endpoint of the MCP server
+  url String
+  enabled Boolean @default(true)
+  created_at DateTime
+  updated_at DateTime
+  mcp_server_header McpServerHeader[] @relation("mcp_server_header_server_id_fkey")
+
+  @@map("mcp_server")
+}
+
+/// HTTP headers the proxy sends to an MCP server, such as Authorization. Values stay on the server; the API returns only the names.
+model McpServerHeader {
+  server_id String
+  name String
+  value String
+  mcp_server McpServer @relation("mcp_server_header_server_id_fkey", fields: [server_id], references: [id], onDelete: Cascade)
+
+  @@id([server_id, name])
+  @@map("mcp_server_header")
+}
+
+/// Installation of a plugin in a project: version, options, selection of services, jobs, databases and tools.
+model PluginInstallation {
+  id String @id
+  project_id String
+  plugin_id String
+  version String @default(dbgenerated("'1.0.0'"))
+  enabled Boolean @default(false)
+  config Json
+  service_ids Json
+  service_config Json @default(dbgenerated("'{}'"))
+  refinements Json @default(dbgenerated("'[]'"))
+  cron_job_ids Json
+  database_ids Json
+  tool_ids Json
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("plugin_installation_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@unique([project_id, plugin_id])
+  @@map("plugin_installation")
+}
+
+/// Predefined field types (STRING, INTEGER …), the same for all projects.
+model PredefinedDataType {
+  name String @id
+  label String
+  description String?
+  programming_language String @default(dbgenerated("'universal'"))
+  sort_order Int @default(0)
+  created_at DateTime
+  updated_at DateTime
+
+  @@map("predefined_data_type")
+}
+
+/// Processes of a service or job: internal flows in text.
+model Process {
+  id String @id
+  project_id String
+  service_id String
+  name String
+  description String
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("process_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+  service Service @relation("process_service_id_fkey", fields: [service_id], references: [id], onDelete: Cascade)
+
+  @@index([service_id])
+  @@unique([project_id, name])
+  @@map("process")
+}
+
+/// One project of this installation. folder_path is the folder in the file system with .genara/project.json. The specification lives in the tables below.
+model Project {
+  id String @id
+  name String
+  /// URL name of the project, unique, derived from the name
+  slug String
+  description String?
+  architecture String @default(dbgenerated("'microservice'"))
+  /// Absolute path of the project folder
+  folder_path String
+  created_at DateTime
+  updated_at DateTime
+  deleted_at DateTime?
+  cron_job CronJob[] @relation("cron_job_project_id_fkey")
+  data_type DataType[] @relation("data_type_project_id_fkey")
+  database Database[] @relation("database_project_id_fkey")
+  database_collection DatabaseCollection[] @relation("database_collection_project_id_fkey")
+  database_table DatabaseTable[] @relation("database_table_project_id_fkey")
+  derivation Derivation[] @relation("derivation_project_id_fkey")
+  endpoint Endpoint[] @relation("endpoint_project_id_fkey")
+  endpoint_response_association EndpointResponseAssociation[] @relation("endpoint_response_association_project_id_fkey")
+  enum_definition EnumDefinition[] @relation("enum_definition_project_id_fkey")
+  environment_variables EnvironmentVariables[] @relation("environment_variables_project_id_fkey")
+  event Event[] @relation("event_project_id_fkey")
+  external_tool ExternalTool[] @relation("external_tool_project_id_fkey")
+  field Field[] @relation("field_project_id_fkey")
+  plugin_installation PluginInstallation[] @relation("plugin_installation_project_id_fkey")
+  process Process[] @relation("process_project_id_fkey")
+  project_git_target ProjectGitTarget? @relation("project_git_target_project_id_fkey")
+  rule_set RuleSet[] @relation("rule_set_project_id_fkey")
+  service Service[] @relation("service_project_id_fkey")
+  variable_service_association VariableServiceAssociation[] @relation("variable_service_association_project_id_fkey")
+  workflow Workflow[] @relation("workflow_project_id_fkey")
+
+  @@unique([slug])
+  @@map("project")
+}
+
+/// Git target of a project (repository and branch).
+model ProjectGitTarget {
+  project_id String @id
+  host String
+  repository String
+  default_branch String
+  branch_mode String @default(dbgenerated("'pull-request'"))
+  updated_at DateTime
+  project Project @relation("project_git_target_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@map("project_git_target")
+}
+
+/// Rule sets for fields (validation).
+model RuleSet {
+  id String @id
+  project_id String
+  name String
+  field_type String
+  description String?
+  constraints Json @default(dbgenerated("'{}'"))
+  suggest_for Json
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("rule_set_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@index([project_id])
+  @@map("rule_set")
+}
+
+/// Services of the specification of a project.
+model Service {
+  id String @id
+  project_id String
+  name String
+  description String?
+  base_url String?
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("service_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+  endpoint Endpoint[] @relation("endpoint_service_id_fkey")
+  process Process[] @relation("process_service_id_fkey")
+  variable_service_association VariableServiceAssociation[] @relation("variable_service_association_service_id_fkey")
+
+  @@unique([project_id, name])
+  @@map("service")
+}
+
+/// Which service gets which variable, optionally with its own value.
+model VariableServiceAssociation {
+  id String @id
+  project_id String
+  service_id String
+  variable_id String
+  override_value String?
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("variable_service_association_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+  service Service @relation("variable_service_association_service_id_fkey", fields: [service_id], references: [id], onDelete: Cascade)
+  environment_variables EnvironmentVariables @relation("variable_service_association_variable_id_fkey", fields: [variable_id], references: [id], onDelete: Cascade)
+
+  @@index([project_id])
+  @@index([variable_id])
+  @@unique([service_id, variable_id])
+  @@map("variable_service_association")
+}
+
+/// Workflows of the specification: canvas as JSON with the version lock canvas_version.
+model Workflow {
+  id String @id
+  project_id String
+  name String
+  description String
+  elements Json @default(dbgenerated("'{}'"))
+  connectors Json @default(dbgenerated("'{}'"))
+  canvas_version Int @default(0)
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("workflow_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@unique([project_id, name])
+  @@map("workflow")
+}
+
+//User Defined Code Section, You can edit this

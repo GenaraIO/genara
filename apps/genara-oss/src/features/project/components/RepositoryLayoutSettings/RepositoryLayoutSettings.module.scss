@@ -1,0 +1,130 @@
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.option {
+  align-items: flex-start;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  gap: 12px;
+  padding: 16px;
+  text-align: left;
+  width: 100%;
+
+  &:hover:not(:disabled) {
+    border-color: var(--accent-primary);
+  }
+}
+
+.option:disabled {
+  cursor: not-allowed;
+}
+
+.option:disabled:not(.optionSelected) {
+  opacity: 0.55;
+}
+
+.optionSelected {
+  background: var(--color-purple-lighter);
+  border-color: var(--accent-primary);
+}
+
+.optionInline {
+  align-items: center;
+  padding: 12px 16px;
+}
+
+.radio {
+  border: 1.5px solid var(--border-hover);
+  border-radius: 50%;
+  flex-shrink: 0;
+  height: 16px;
+  margin-top: 1px;
+  width: 16px;
+
+  .optionInline & {
+    margin-top: 0;
+  }
+
+  .optionSelected & {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    box-shadow: inset 0 0 0 3.5px var(--bg-secondary);
+  }
+}
+
+.optionBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.optionName {
+  align-items: center;
+  color: var(--text-primary);
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 8px;
+}
+
+.optionDesc {
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.soon {
+  white-space: nowrap;
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  padding: 1px 8px;
+
+  .optionInline & {
+    margin-left: auto;
+  }
+}
+
+.tree {
+  background: var(--bg-inset);
+  border-radius: 8px;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 11.5px;
+  gap: 2px;
+  line-height: 1.5;
+  margin-top: 10px;
+  padding: 10px 12px;
+}
+
+.treeChild {
+  padding-left: 14px;
+}
+
+@media (max-width: 640px) {
+  .optionInline {
+    flex-wrap: wrap;
+    row-gap: 4px;
+
+    .optionDesc {
+      flex: 1 1 100%;
+      order: 3;
+      padding-left: 28px;
+    }
+  }
+}

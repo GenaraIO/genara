@@ -1,0 +1,172 @@
+.modalContent {
+  max-width: 650px;
+
+  @media (max-width: 1023px) {
+    input,
+    textarea {
+      font-size: 1rem;
+    }
+  }
+}
+
+.modalHeaderTitle {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0px;
+}
+
+.modalHeaderDescription {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 4px 0px 0px;
+}
+
+.modalBody {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+
+  @media (max-width: 767px) {
+    gap: 20px;
+  }
+}
+
+.modalFooterButtons {
+  padding: 8px 16px;
+}
+
+.modalFooterContinueButton {
+  @extend .modalFooterButtons;
+  font-weight: 600;
+}
+
+
+
+
+.sectionLabel {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+
+.archGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+
+  @media (max-width: 767px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.archCard {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1.5px solid var(--border-default);
+  background: var(--bg-elevated);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+
+  &:hover {
+    border-color: var(--accent-secondary);
+  }
+
+  &.archCardSelected {
+    border-color: var(--accent-primary);
+    background: var(--color-purple-lighter);
+  }
+
+  &.archCardDisabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+
+    &:hover {
+      border-color: var(--border-default);
+    }
+  }
+
+  @media (max-width: 1023px) {
+    min-height: 56px;
+  }
+}
+
+.archCardIcon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--bg-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+
+  .archCardSelected & {
+    color: var(--accent-primary);
+    background: var(--color-purple-overlay);
+  }
+}
+
+.archCardBody {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  flex: 1;
+  min-width: 0;
+}
+
+.archCardName {
+  max-width: 100%;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.archCardDesc {
+  max-width: 100%;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  @media (max-width: 767px) {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    text-align: left;
+  }
+}
+
+.archCardCheck {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent-solid);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-on-accent);
+  flex-shrink: 0;
+}
+
+
+
+
+
+
+
+

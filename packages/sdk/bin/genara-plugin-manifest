@@ -1,0 +1,6 @@
+#!/usr/bin/env bun
+// No file extension on purpose: the pre-publish check parses every .js file, and its parser
+// rejects a shebang line.
+import { runManifestCli } from '../dist/manifest-file.js';
+
+process.exitCode = await runManifestCli(process.argv.slice(2));

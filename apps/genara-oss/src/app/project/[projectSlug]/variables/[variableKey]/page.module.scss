@@ -1,0 +1,125 @@
+@use "../../../../../styles/page-layout.scss" as page;
+
+.container {
+  position: relative;
+  min-height: 480px;
+  @include page.container;
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+
+  a {
+    color: var(--text-muted);
+    transition: color 0.15s;
+
+    &:hover {
+      color: var(--accent-primary);
+    }
+  }
+}
+
+.breadcrumbSeparator {
+  color: var(--border-hover);
+}
+
+.breadcrumbCurrent {
+  font-family: var(--font-geist-mono), monospace;
+  color: var(--text-secondary);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--title-color);
+}
+
+.maskedBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+
+.scope {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.deleteButton {
+  color: var(--destructive);
+  border-color: var(--destructive-border);
+
+  &:hover {
+    border-color: var(--destructive);
+    background: var(--destructive-subtle-bg);
+  }
+}
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.notFound {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-muted);
+
+  a {
+    color: var(--accent-primary);
+  }
+}
+
+@media (max-width: 767px) {
+  .header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+
+  .title {
+    font-size: 20px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .headerActions {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    margin-left: 0;
+    width: 100%;
+
+    button {
+      white-space: nowrap;
+    }
+  }
+}

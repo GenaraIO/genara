@@ -1,0 +1,18 @@
+.logo {
+  display: block;
+  flex-shrink: 0;
+}
+
+.body {
+  fill: var(--logo-body);
+}
+
+.net path {
+  fill: none;
+  stroke: var(--logo-net);
+  stroke-width: var(--logo-stroke, 12.5);
+}
+
+.net .cell {
+  fill: var(--logo-net);
+}

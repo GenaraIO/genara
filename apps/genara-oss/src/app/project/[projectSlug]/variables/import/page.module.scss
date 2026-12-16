@@ -1,0 +1,96 @@
+@use "../../../../../styles/page-layout.scss" as page;
+
+.container {
+  @include page.container;
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+
+  a {
+    color: var(--text-muted);
+    transition: color 0.15s;
+
+    &:hover {
+      color: var(--accent-primary);
+    }
+  }
+}
+
+.breadcrumbSeparator {
+  color: var(--border-hover);
+}
+
+.breadcrumbCurrent {
+  color: var(--text-secondary);
+}
+
+.header {
+  margin-bottom: 24px;
+}
+
+.title {
+  margin: 0 0 6px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--title-color);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 6fr minmax(280px, 4fr);
+  gap: 24px;
+  align-items: start;
+
+  @media (max-width: 1024px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 24px;
+
+  @media (max-width: 640px) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.summary {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.footerActions {
+  display: flex;
+  gap: 10px;
+
+  @media (max-width: 640px) {
+    justify-content: flex-end;
+
+    > button {
+      white-space: nowrap;
+    }
+  }
+}
+
+.plan {
+  margin-top: 24px;
+}

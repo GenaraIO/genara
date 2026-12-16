@@ -1,0 +1,37 @@
+.linkButton {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent-light);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--accent-bright);
+  }
+}
+
+.tag {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--bg-inset);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.own {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+.empty {
+  padding: 40px 18px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  text-align: center;
+}

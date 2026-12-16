@@ -1,0 +1,72 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/typescript",
+  "version": "1.4.0",
+  "displayName": "TypeScript",
+  "description": "What every TypeScript framework plugin shares: bun as toolchain, the default test step and the distroless Node.js container base.",
+  "vendor": "Genara",
+  "category": "foundation",
+  "engines": {
+    "genara": "^2.2.0",
+    "spec": "^12.0.0"
+  },
+  "main": "src/apply.ts",
+  "ownedPaths": [],
+  "dependencies": {
+    "genara/monorepo-base": "^1.0.0"
+  },
+  "extends": {},
+  "compatibleWith": {},
+  "conflictsWith": [],
+  "target": "project",
+  "contributes": {
+    "languageRuntime": {
+      "language": "typescript",
+      "toolchain": {
+        "name": "bun",
+        "image": "oven/bun:1.3.14",
+        "install": [
+          "bun install --frozen-lockfile"
+        ]
+      },
+      "test": {
+        "run": [
+          "bun test --reporter=junit --reporter-outfile=junit-unit.xml"
+        ],
+        "junit": "junit-unit.xml"
+      },
+      "container": {
+        "strategy": "dockerfile",
+        "image": "gcr.io/distroless/nodejs24-debian13:nonroot@sha256:088a01637f22908632ba09018be2e0b516f2fa6f7869c191d29491139db43c78",
+        "env": {
+          "NODE_ENV": "production"
+        },
+        "copy": [
+          {
+            "source": "node_modules",
+            "target": "./node_modules"
+          },
+          {
+            "source": "package.json",
+            "target": "./"
+          }
+        ],
+        "ignore": [
+          ".git",
+          ".gitignore",
+          "test",
+          "tests",
+          "*.log",
+          "Dockerfile",
+          ".dockerignore",
+          ".env",
+          ".env.*",
+          "docker-compose*.yaml",
+          "README.md",
+          "coverage"
+        ]
+      }
+    }
+  },
+  "migratesFrom": []
+}

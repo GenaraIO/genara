@@ -1,0 +1,17 @@
+{
+  "group.service": "Services",
+  "group.endpoint": "Endpoints",
+  "group.data-type": "Data types",
+  "group.variable": "Variables",
+  "group.workflow": "Workflows",
+  "group.event": "Events",
+  "group.process": "Processes",
+  "placeholder": "Search projects, services, endpoints…",
+  "esc": "Esc",
+  "noResults": "No results for \"{query}\".",
+  "startTyping": "Start typing to search across the project.",
+  "projects": "Projects",
+  "recentProjects": "Recent projects",
+  "navigate": "navigate",
+  "open": "open"
+}

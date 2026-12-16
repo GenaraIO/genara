@@ -1,0 +1,50 @@
+{
+  "name": "@genara-io/mcp-core",
+  "version": "0.1.0",
+  "description": "The MCP tools of Genara behind one Backend interface: Genara OSS answers them in its own process, the Genara SaaS over HTTP and adds its token rights on top.",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.cjs",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "bunup --format esm,cjs --dts.infer-types",
+    "test": "bun test tests",
+    "test:ci": "bun test --coverage tests",
+    "lint": "eslint .",
+    "lint:ci": "eslint .",
+    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json"
+  },
+  "devDependencies": {
+    "@genara-io/sdk-spec": "^19.1.0",
+    "@modelcontextprotocol/server": "2.3.1",
+    "@toon-format/toon": "4.4.0",
+    "@types/bun": "^1.3.14",
+    "bunup": "^0.16.32",
+    "eslint": "^9.39.5",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.20.0",
+    "zod": "4.6.7"
+  },
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "peerDependencies": {
+    "@genara-io/sdk-spec": "^19.1.0",
+    "@modelcontextprotocol/server": "^2.3.1",
+    "zod": "^4.6.7"
+  }
+}

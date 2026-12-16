@@ -1,0 +1,177 @@
+.top {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
+  text-wrap: pretty;
+  word-break: break-word;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.metaDot {
+  color: var(--border-hover);
+}
+
+.metaMono {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 13px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 30px;
+
+  @media (max-width: 960px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  min-width: 0;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding-left: 26px;
+  border-left: 1px solid var(--border-muted);
+
+  @media (max-width: 960px) {
+    padding-left: 0;
+    padding-top: 22px;
+    border-left: none;
+    border-top: 1px solid var(--border-muted);
+  }
+}
+
+.sideSection {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.detailRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.detailLabel {
+  color: var(--text-muted);
+}
+
+.detailValue {
+  color: var(--text-secondary);
+}
+
+.detailValueMono {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.description {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  text-wrap: pretty;
+}
+
+.muted {
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.earlier {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.earlierItem {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-decoration: none;
+
+  &:hover .earlierTitle {
+    color: var(--text-primary);
+  }
+}
+
+.earlierTitle {
+  font-size: 14px;
+  color: var(--text-secondary);
+  transition: color 0.15s ease;
+}
+
+.earlierMeta {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.revertBox {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-default);
+  border-radius: 11px;
+  background: var(--bg-secondary);
+}
+
+.revertNote {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+
+.revertLink {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent-secondary);
+  font-size: 13.5px;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--accent-light);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}

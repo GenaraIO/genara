@@ -1,0 +1,209 @@
+@use "sass:color";
+@use "sass:math";
+
+@function shade($base, $lightness: 0%, $saturation: 0%) {
+  $c: color.adjust($base, $lightness: $lightness, $saturation: $saturation);
+  @return rgb(
+    math.round(color.channel($c, "red")),
+    math.round(color.channel($c, "green")),
+    math.round(color.channel($c, "blue"))
+  );
+}
+
+$accent-solid: #6c70df;
+$accent-primary: shade($accent-solid, 11%, 23%);
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --title-color: #ffffff;
+  --icon-color: #ffffff;
+  --hover-bg-color: rgba(102, 126, 234, 0.1);
+  --cta-button-color: #{shade($accent-solid)};
+  --text-on-accent: #ffffff;
+
+  --bg-primary: #0a0a0c;
+  --bg-secondary: #0e0e11;
+  --bg-elevated: #22262e;
+  --bg-hover: #2a2f3a;
+  --bg-hover-dark: #1a2028;
+  --bg-row-hover: #16171c;
+  --table-row-hover: var(--bg-inset);
+  --table-row-selected: var(--bg-row-hover);
+  --bg-inset: #131319;
+
+  --field-bg: var(--bg-secondary);
+  --field-bg-on-surface: var(--bg-secondary);
+
+  --border-default: #1e1e25;
+  --border-muted: #1b1d21;
+
+  --text-primary: #e6edf3;
+  --text-secondary: #8b929e;
+  --text-muted: #6e7681;
+  --code-keyword: #c792ea;
+  --code-name: #82aaff;
+  --code-literal: #c3e88d;
+  --code-comment: #7b7b86;
+
+  --accent-solid: #{shade($accent-solid)};
+  --accent-solid-hover: #{shade($accent-solid, -8%, -4%)};
+  --accent-solid-light-hover: #{shade($accent-solid, 6%, 4%)};
+
+  --accent-primary: #{shade($accent-primary)};
+  --accent-primary-hover: #{shade($accent-primary, -8%, -5%)};
+  --accent-primary-light-hover: #{shade($accent-primary, 6%)};
+  --accent-secondary: #{shade($accent-primary, 4%, 7%)};
+  --accent-light: #{shade($accent-primary, 9%, 8%)};
+  --accent-bright: #{shade($accent-primary, 5%, 5%)};
+
+  --color-purple-overlay: #{rgba($accent-primary, 0.12)};
+  --color-purple-light: #{rgba($accent-primary, 0.2)};
+  --color-purple-lighter: #{rgba($accent-primary, 0.1)};
+  --ai-action-text: #c2c4fd;
+  --ai-action-bg: #12122a;
+  --ai-action-bg-hover: #17173a;
+  --ai-action-border: #2a2a48;
+  --ai-action-border-hover: #4a4cb8;
+  --choice-selected-top: #15153a;
+  --choice-selected-bottom: #0e0e16;
+  --choice-selected-ring: #{rgba($accent-solid, 0.15)};
+  --choice-checked-border: #4a4cb8;
+  --choice-unchecked-box: #3a3a45;
+  --choice-generic-icon: #a2a6fb;
+  --choice-generic-icon-bg: rgba(139, 143, 247, 0.12);
+  --choice-generic-icon-border: rgba(139, 143, 247, 0.25);
+
+  --modal-backdrop: rgba(0, 0, 0, 0.7);
+
+  --avatar-crop-stage: #0b0c0f;
+  --avatar-crop-ring: rgba(255, 255, 255, 0.8);
+  --avatar-crop-shade: rgba(0, 0, 0, 0.6);
+
+  --pro-badge-ink: #c9cbfd;
+  --pro-badge-bg: rgba(139, 143, 247, 0.08);
+  --pro-badge-border: rgba(162, 166, 251, 0.45);
+
+  --avatar-overlay: rgba(0, 0, 0, 0.5);
+
+  --select-bg: #0e0e11;
+  --select-bg-open: #16161f;
+  --select-border: #232329;
+  --select-border-hover: #2e2e38;
+  --select-border-disabled: #16161b;
+  --select-text-disabled: #3e3e47;
+  --select-menu-bg: #131319;
+  --select-item-hover-bg: #1e1e28;
+  --select-key-bg: #24242f;
+
+  --shadow-color-soft: rgba(0, 0, 0, 0.2);
+  --shadow-color: rgba(0, 0, 0, 0.32);
+  --shadow-color-strong: rgba(0, 0, 0, 0.55);
+  --shadow-highlight: rgba(255, 255, 255, 0.04);
+
+  --destructive: #ef4444;
+  --destructive-hover: #dc2626;
+  --destructive-icon-bg: rgba(239, 68, 68, 0.12);
+  --destructive-subtle-bg: rgba(239, 68, 68, 0.08);
+  --destructive-border: rgba(239, 68, 68, 0.25);
+  --scrollbar-color: #6e7681;
+
+
+  --badge-enterprise-bg: rgb(28, 28, 34);
+  --badge-enterprise-text: #ffffff;
+
+  --badge-ref-bg: #{rgba($accent-primary, 0.16)};
+  --badge-ref-text: #{shade($accent-primary, 5%, 5%)};
+  --badge-ref-border: #{rgba($accent-primary, 0.32)};
+
+  --badge-draft-bg: rgba(251, 191, 36, 0.14);
+  --badge-draft-text: #fbbf24;
+  --badge-draft-border: rgba(251, 191, 36, 0.32);
+
+  --discount-badge-bg: rgba(91, 192, 138, 0.35);
+  --discount-badge-text: #dff7ea;
+  --plan-highlight-glow: #{rgba($accent-solid, 0.5)};
+
+  --border-hover: #3d4452;
+
+  --color-blue: #3b82f6;
+  --color-blue-light: #60a5fa;
+  --color-blue-overlay: rgba(59, 130, 246, 0.1);
+  --color-blue-border: rgba(59, 130, 246, 0.18);
+
+  --method-get: #10b981;
+  --method-post: #3b82f6;
+  --method-put: #a855f7;
+  --method-patch: #f97316;
+  --method-delete: #ef4444;
+  --method-get-bg: rgba(52, 211, 153, 0.12);
+  --method-post-bg: rgba(59, 130, 246, 0.12);
+  --method-put-bg: rgba(168, 85, 247, 0.12);
+  --method-patch-bg: rgba(249, 115, 22, 0.12);
+  --method-delete-bg: rgba(239, 68, 68, 0.12);
+
+  --color-cyan: #06b6d4;
+
+  --color-green: rgb(34, 197, 94);
+  --color-green-overlay-light: rgba(34, 197, 94, 0.1);
+  --color-success: rgb(34, 197, 94);
+  --color-success-bg: rgba(34, 197, 94, 0.1);
+  --color-success-border: rgba(34, 197, 94, 0.25);
+
+  --toast-success: #5fa97f;
+  --toast-error: #e0666f;
+  --toast-warning: #c0a82e;
+  --toast-accent: #{shade($accent-primary)};
+
+  --color-amber: #fbbf24;
+  --color-amber-overlay: rgba(245, 158, 11, 0.8);
+  --color-amber-bg: rgba(251, 191, 36, 0.1);
+  --color-amber-border: rgba(251, 191, 36, 0.35);
+
+  --color-red-light: #f87171;
+  --color-red-light-overlay: rgba(248, 113, 113, 0.1);
+
+  --color-cosmic-blue-overlay: rgba(102, 126, 234, 0.3);
+  --color-cosmic-blue-light: rgba(102, 126, 234, 0.1);
+
+
+  --color-gray-overlay: rgba(107, 114, 128, 0.1);
+
+
+
+  --color-light-gray: #f3f4f6;
+  --color-light-gray-text: #6b7280;
+  --color-light-gray-text-2: #9ca3af;
+
+  --brand-github: #e6edf3;
+  --brand-gitlab: #fc6d26;
+
+  --logo-body: #ffffff;
+  --logo-net: #000000;
+
+  --color-seperator: var(--border-default);
+
+  --avatar-green: #3c6e5a;
+  --avatar-brown: #6e4b3c;
+  --avatar-blue: #3c566e;
+  --avatar-violet: #4b3c6e;
+  --avatar-rose: #6e3c55;
+  --avatar-teal: #3c6e6a;
+  --avatar-initials: #ffffff;
+
+  --presence-0: #f2c14e;
+  --presence-ink-0: #1a1404;
+  --presence-1: #ee7bb0;
+  --presence-ink-1: #1f0a14;
+  --presence-2: #4cc9b0;
+  --presence-ink-2: #04201a;
+  --presence-3: #7aa7f5;
+  --presence-ink-3: #061226;
+  --presence-4: #f59e5b;
+  --presence-ink-4: #231004;
+  --presence-5: #b89cf7;
+  --presence-ink-5: #140a2a;
+  --presence-6: #8bd17c;
+  --presence-ink-6: #0b1f06;
+  --presence-7: #f08a8a;
+  --presence-ink-7: #2a0808;
+}

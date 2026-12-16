@@ -1,0 +1,26 @@
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+}
+
+.tintedGeneric {
+  color: var(--choice-generic-icon);
+  background: var(--choice-generic-icon-bg);
+  border-color: var(--choice-generic-icon-border);
+}
+
+.textMark {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+:global([data-theme="dark"]) .darkMark {
+  fill: currentColor;
+}

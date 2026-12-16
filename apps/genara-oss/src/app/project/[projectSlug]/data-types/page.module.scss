@@ -1,0 +1,188 @@
+@use "../../../../styles/page-layout.scss" as page;
+@use "../../../../styles/filter-chips.scss" as chips;
+
+.container {
+  @include page.container;
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  button {
+    white-space: nowrap;
+  }
+
+  :global(.cta-button) {
+    border: 1px solid transparent;
+  }
+}
+
+.tabs {
+  margin-bottom: 20px;
+}
+
+.panel {
+  outline: none;
+}
+
+.sectionContainer {
+  margin-bottom: 32px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+$control-height: 38px;
+
+.filtersSection {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+
+  .searchWrapper {
+    flex: 1 1 140px;
+    min-width: 140px;
+    max-width: 300px;
+  }
+}
+
+.styleFilter {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 140px;
+}
+
+.filtersRight {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.clearButton {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: $control-height;
+  padding: 0 12px;
+  background: transparent;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  box-sizing: border-box;
+  transition: all 0.2s ease;
+
+  &:hover {
+    border-color: var(--destructive);
+    color: var(--destructive);
+  }
+}
+
+.viewToggle {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: $control-height;
+  padding: 3px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+
+.viewButton {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 0 9px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+.viewButtonActive {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.list {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.listEmpty {
+  padding: 40px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.emptyText {
+  color: var(--text-muted);
+}
+
+.errorText {
+  color: var(--destructive);
+}
+
+@media (max-width: 1023px) {
+  .filtersSection {
+    .searchWrapper {
+      flex: 1 1 100%;
+    }
+  }
+
+  .viewButton {
+    padding: 0 12px;
+  }
+}
+
+@media (max-width: 767px) {
+  .statusChips {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+}
+
+.viewToggle {
+  @include chips.group;
+}
+
+.viewButton {
+  @include chips.chip(md);
+}
+
+.viewButtonActive {
+  @include chips.chip-active;
+}

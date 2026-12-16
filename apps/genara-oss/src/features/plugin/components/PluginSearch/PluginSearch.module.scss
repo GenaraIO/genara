@@ -1,0 +1,61 @@
+.search {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.key {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12px;
+}
+
+.shortcut {
+  margin-left: auto;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.tip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.tipMark {
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 4px;
+  background: var(--bg-elevated);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.example {
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--accent-primary);
+    color: var(--text-primary);
+  }
+}

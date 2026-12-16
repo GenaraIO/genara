@@ -1,0 +1,115 @@
+.trigger {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.content {
+  position: fixed;
+  z-index: var(--z-dropdown);
+  min-width: 180px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  box-shadow:
+    0 10px 15px -3px var(--shadow-color),
+    0 4px 6px -2px var(--shadow-color-soft);
+  padding: 4px;
+  animation: fadeIn 0.1s ease-out;
+  outline: none;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: var(--ctx-item-padding, 7px 10px);
+  border-radius: var(--ctx-item-radius, 6px);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+  user-select: none;
+
+  &:hover:not(.disabled),
+  &:focus-visible {
+    outline: none;
+    background: var(--ctx-item-hover-bg, var(--bg-elevated));
+    color: var(--text-primary);
+  }
+
+  &.destructive {
+    color: var(--destructive);
+
+    &:hover:not(.disabled),
+    &:focus-visible {
+      background: var(--ctx-item-destructive-hover-bg, var(--destructive-subtle-bg));
+      color: var(--destructive);
+    }
+  }
+
+  &.disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.itemIcon {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: inherit;
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+.itemLabel {
+  flex: 1;
+}
+
+.itemTrailing {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding-left: 12px;
+}
+
+.shortcut {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-left: auto;
+  padding-left: 16px;
+}
+
+.separator {
+  height: 1px;
+  background: var(--border-default);
+  margin: 4px 0;
+}
+
+.label {
+  padding: 6px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  user-select: none;
+}

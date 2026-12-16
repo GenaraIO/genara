@@ -1,0 +1,201 @@
+@use "../../../../styles/filter-chips.scss" as chips;
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 34px;
+}
+
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+}
+
+.segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+.segmentActive {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.editor {
+  display: flex;
+  min-height: 260px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: border-color 0.15s;
+
+  &:focus-within {
+    border-color: var(--accent-primary);
+  }
+}
+
+.dropTarget {
+  border-color: var(--accent-primary);
+}
+
+.gutter {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 44px;
+  padding: 16px 0;
+  border-right: 1px solid var(--border-muted);
+  overflow: hidden;
+  text-align: right;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-muted);
+
+  span {
+    padding-right: 12px;
+    font-family: inherit;
+  }
+}
+
+.code {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.highlight,
+.textarea {
+  margin: 0;
+  padding: 16px;
+  border: none;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre;
+  overflow: auto;
+  tab-size: 2;
+  text-rendering: auto;
+  font-variant-ligatures: none;
+  font-kerning: none;
+}
+
+.highlight {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--text-secondary);
+
+  span {
+    font-family: inherit;
+    font-size: inherit;
+    letter-spacing: inherit;
+  }
+}
+
+.textarea {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 260px;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--text-primary);
+  outline: none;
+  resize: none;
+}
+
+.comment {
+  color: var(--text-muted);
+}
+
+.tokenKey {
+  color: var(--color-blue-light);
+}
+
+.tokenOperator {
+  color: var(--text-muted);
+}
+
+.tokenValue {
+  color: var(--text-secondary);
+}
+
+.dropZone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 260px;
+  padding: 32px;
+  background: var(--bg-secondary);
+  border: 1px dashed var(--border-hover);
+  border-radius: 12px;
+  text-align: center;
+  transition: border-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--accent-primary);
+  }
+}
+
+.dropZoneIcon {
+  color: var(--text-muted);
+}
+
+.dropZoneTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.dropZoneHint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.hiddenFileInput {
+  display: none;
+}
+
+.segmented {
+  @include chips.group;
+}
+
+.segment {
+  @include chips.chip;
+}
+
+.segmentActive {
+  @include chips.chip-active;
+}

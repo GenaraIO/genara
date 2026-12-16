@@ -1,0 +1,84 @@
+.checkboxLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  cursor: pointer;
+  user-select: none;
+  position: relative;
+}
+
+.checkboxInput {
+  position: absolute;
+  opacity: 0;
+  cursor: pointer;
+  width: 0;
+  height: 0;
+}
+
+.checkmark {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--border-default);
+  border-radius: 4px;
+  position: relative;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.checkboxInput:checked + .checkmark {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+
+  &::after {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 2px;
+    width: 4px;
+    height: 8px;
+    border: solid var(--text-on-accent);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+}
+
+.checkboxInput:focus-visible + .checkmark {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.checkboxInput:disabled {
+  cursor: not-allowed;
+}
+
+.checkboxLabel:has(.checkboxInput:disabled) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.label {
+  display: inline;
+}
+
+.checkboxInput:indeterminate + .checkmark {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+
+  &::after {
+    content: "";
+    position: absolute;
+    width: 8px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--text-on-accent);
+  }
+}
+
+.checkboxLabel:hover .checkboxInput:not(:checked):not(:disabled) + .checkmark {
+  border-color: var(--border-hover);
+}

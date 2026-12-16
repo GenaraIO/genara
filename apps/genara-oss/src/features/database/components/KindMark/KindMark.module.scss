@@ -1,0 +1,48 @@
+.mark {
+  align-items: center;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  border-radius: 7px;
+  display: inline-grid;
+  flex-shrink: 0;
+  font-family: var(--font-geist-mono), monospace;
+  font-weight: 500;
+  justify-content: center;
+  place-items: center;
+}
+
+.small {
+  border-radius: 5px;
+  font-size: 9.5px;
+  height: 20px;
+  width: 20px;
+}
+
+.medium {
+  font-size: 10.5px;
+  height: 28px;
+  width: 28px;
+}
+
+.large {
+  border-radius: 8px;
+  font-size: 12px;
+  height: 34px;
+  width: 34px;
+}
+
+.relational {
+  color: var(--color-blue-light);
+}
+
+.keyvalue {
+  color: var(--color-amber);
+}
+
+.collection {
+  color: var(--color-green);
+}
+
+.vector {
+  color: var(--color-purple-light);
+}

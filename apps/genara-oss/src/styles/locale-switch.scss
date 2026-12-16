@@ -1,0 +1,50 @@
+@keyframes locale-switch-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+
+body::after {
+  inset: 0;
+  z-index: calc(var(--z-tooltip) + 1);
+  background: var(--bg-primary);
+}
+
+body::before {
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  z-index: calc(var(--z-tooltip) + 2);
+  border: 2.5px solid var(--border-default);
+  border-top-color: var(--accent-primary);
+  border-radius: 50%;
+  animation: locale-switch-spin 0.7s linear infinite;
+}
+
+html[data-locale-switch] body::before,
+html[data-locale-switch] body::after {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  body::after {
+    transition: none;
+  }
+
+  body::before {
+    animation-duration: 2s;
+  }
+}

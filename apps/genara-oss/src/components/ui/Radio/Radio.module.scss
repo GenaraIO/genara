@@ -1,0 +1,73 @@
+.root {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.input {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.indicator {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--border-default);
+  border-radius: 50%;
+  transition: border-color 0.2s ease;
+}
+
+.input:checked + .indicator {
+  border-color: var(--accent-solid);
+
+  &::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-solid);
+  }
+}
+
+.input:checked + .destructive {
+  border-color: var(--destructive);
+
+  &::after {
+    background: var(--destructive);
+  }
+}
+
+.input:focus-visible + .indicator {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.input:disabled {
+  cursor: not-allowed;
+}
+
+.root:has(.input:disabled) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.root:hover .input:not(:checked):not(:disabled) + .indicator {
+  border-color: var(--accent-primary);
+}
+
+.label {
+  display: inline;
+}

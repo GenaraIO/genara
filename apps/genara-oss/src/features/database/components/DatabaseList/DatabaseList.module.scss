@@ -1,0 +1,333 @@
+@use "../../../../styles/page-layout.scss" as page;
+@use "../../../../styles/list-table.scss" as list;
+
+.page {
+  @include page.container;
+  min-width: 0;
+}
+
+.content {
+  container: databases / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.search {
+  flex: 1 1 120px;
+  min-width: 0;
+  max-width: 320px;
+}
+
+.error {
+  color: var(--destructive);
+  font-size: 13px;
+  margin: 0;
+}
+
+.empty {
+  color: var(--text-muted);
+  font-size: 13px;
+  margin: 0;
+}
+
+.table {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.head {
+  display: none;
+}
+
+.row {
+  @include list.card;
+  display: grid;
+  column-gap: 16px;
+  row-gap: 6px;
+  padding: 14px 16px;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.nameLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.nameMark {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.name {
+  @include list.name;
+}
+
+.description {
+  @include list.description;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.engine {
+  display: flex;
+  min-width: 0;
+}
+
+.chip {
+  @include list.chip;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 6px;
+  min-width: 0;
+}
+
+.size {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.count {
+  @include list.count;
+}
+
+.users {
+  display: flex;
+  min-width: 0;
+}
+
+.talks {
+  @include list.detail;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.talkLine {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+}
+
+.write,
+.read {
+  flex-shrink: 0;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 11px;
+}
+
+.write {
+  color: var(--badge-draft-text);
+}
+
+.read {
+  color: var(--color-cyan);
+}
+
+.none {
+  @include list.muted;
+  font-size: 13px;
+}
+
+.truncate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.updated {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.time {
+  @include list.time;
+}
+
+.menu {
+  display: none;
+  justify-content: flex-end;
+}
+
+.menuButton {
+  @include list.menu-button;
+}
+
+.footnote {
+  color: var(--text-muted);
+  font-size: 12px;
+  margin: -8px 0 0;
+}
+
+@container databases (max-width: 599px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name name"
+      "desc desc"
+      "meta updated";
+  }
+
+  .main {
+    display: contents;
+  }
+
+  .nameLine {
+    grid-area: name;
+  }
+
+  .description {
+    grid-area: desc;
+  }
+
+  .engine {
+    display: none;
+  }
+
+  .meta {
+    grid-area: meta;
+  }
+
+  .talks {
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: 10px;
+  }
+
+  .updated {
+    grid-area: updated;
+    align-self: end;
+  }
+}
+
+@container databases (min-width: 600px) {
+  .table {
+    @include list.frame;
+    gap: 0;
+  }
+
+  .row {
+    @include list.framed-row;
+  }
+
+  .head + .row {
+    border-top: none;
+  }
+
+  .menu {
+    display: flex;
+  }
+
+  .nameMark {
+    display: none;
+  }
+}
+
+@container databases (min-width: 600px) and (max-width: 1079px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "name chip menu"
+      "desc chip menu"
+      "meta updated updated";
+  }
+
+  .main {
+    display: contents;
+  }
+
+  .nameLine {
+    grid-area: name;
+  }
+
+  .description {
+    grid-area: desc;
+  }
+
+  .engine {
+    grid-area: chip;
+    align-self: start;
+  }
+
+  .menu {
+    grid-area: menu;
+    align-self: start;
+  }
+
+  .meta {
+    grid-area: meta;
+    margin-top: 6px;
+  }
+
+  .talks {
+    flex-direction: row;
+    column-gap: 10px;
+  }
+
+  .updated {
+    grid-area: updated;
+    align-self: end;
+  }
+}
+
+@container databases (min-width: 1080px) {
+  .head,
+  .row {
+    grid-template-columns:
+      minmax(200px, 2.2fr) minmax(150px, 1fr) minmax(120px, 0.9fr) minmax(160px, 1.4fr)
+      minmax(90px, 0.7fr) 32px;
+    column-gap: 20px;
+  }
+
+  .head {
+    @include list.head;
+    display: grid;
+    padding: 12px 20px;
+  }
+
+  .row {
+    align-items: center;
+    padding: 16px 20px;
+  }
+
+  .meta {
+    display: contents;
+  }
+
+  .size {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .updated {
+    justify-content: flex-start;
+  }
+}

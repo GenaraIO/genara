@@ -1,0 +1,4728 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`tool surface tools 1`] = `
+[
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Adds steps and/or arrows to a workflow; a link end is an index into this call's steps or the id of an existing element.",
+    "inputSchema": {
+      "properties": {
+        "links": {
+          "items": {
+            "properties": {
+              "access": {
+                "description": "Only on an arrow into a database: what the service of from may do there. Defaults to readwrite.",
+                "enum": [
+                  "read",
+                  "readwrite",
+                ],
+                "type": "string",
+              },
+              "from": {
+                "anyOf": [
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer",
+                  },
+                  {
+                    "type": "string",
+                  },
+                ],
+                "description": "Index into this call's steps, or the id of an element already in the workflow. A name that one step or drawn element has (an actor's name, a reference as given) works too.",
+              },
+              "to": {
+                "anyOf": [
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer",
+                  },
+                  {
+                    "type": "string",
+                  },
+                ],
+                "description": "Same as from. An arrow means: from calls or triggers to.",
+              },
+            },
+            "required": [
+              "from",
+              "to",
+            ],
+            "type": "object",
+          },
+          "maxItems": 200,
+          "type": "array",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "steps": {
+          "items": {
+            "anyOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "endpoint",
+                    "type": "string",
+                  },
+                  "refId": {
+                    "description": "Endpoint id from list_endpoints, or "METHOD /path" when only one endpoint has it.",
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "kind",
+                  "refId",
+                ],
+                "type": "object",
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "process",
+                    "type": "string",
+                  },
+                  "refId": {
+                    "description": "Process id or name.",
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "kind",
+                  "refId",
+                ],
+                "type": "object",
+              },
+              {
+                "properties": {
+                  "eventType": {
+                    "description": "Defaults to start.",
+                    "enum": [
+                      "start",
+                      "intermediate",
+                      "end",
+                    ],
+                    "type": "string",
+                  },
+                  "kind": {
+                    "const": "event",
+                    "type": "string",
+                  },
+                  "refId": {
+                    "description": "Event id or name.",
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "kind",
+                  "refId",
+                ],
+                "type": "object",
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "actor",
+                    "type": "string",
+                  },
+                  "name": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "kind",
+                  "name",
+                ],
+                "type": "object",
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "cronJob",
+                    "type": "string",
+                  },
+                  "refId": {
+                    "description": "Cron job id or name. Its arrows to processes say what it starts.",
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "kind",
+                  "refId",
+                ],
+                "type": "object",
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "database",
+                    "type": "string",
+                  },
+                  "refId": {
+                    "description": "Database id or name.",
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "kind",
+                  "refId",
+                ],
+                "type": "object",
+              },
+              {
+                "properties": {
+                  "endpointKey": {
+                    "description": "An endpoint the tool's plugin declares (see list_catalog_plugins, externalTool.endpoints); omit for the tool as a whole.",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$",
+                    "type": "string",
+                  },
+                  "kind": {
+                    "const": "externalTool",
+                    "type": "string",
+                  },
+                  "refId": {
+                    "description": "Tool id or name.",
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "kind",
+                  "refId",
+                ],
+                "type": "object",
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "service",
+                    "type": "string",
+                  },
+                  "refId": {
+                    "description": "Service id or name. A whole service: an actor's arrow makes it public, another service's arrow allows that service to call it.",
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "kind",
+                  "refId",
+                ],
+                "type": "object",
+              },
+            ],
+          },
+          "maxItems": 100,
+          "type": "array",
+        },
+        "workflowId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "workflowId",
+      ],
+      "type": "object",
+    },
+    "name": "add_workflow_steps",
+    "title": "Add steps and arrows to a workflow",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "Whether an entry can be deleted, and what holds it if not. The delete tools run this check themselves — use it to answer before promising a deletion.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "type": "string",
+        },
+        "kind": {
+          "enum": [
+            "service",
+            "data_type",
+            "endpoint",
+            "enum",
+          ],
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "serviceId": {
+          "description": "Required when kind is "endpoint".",
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "kind",
+        "id",
+      ],
+      "type": "object",
+    },
+    "name": "check_references",
+    "title": "Check what references an entry",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Adds cron jobs: a name, a schedule and a time zone each. Then draw one in a workflow as a cron job step with arrows to the processes it starts.",
+    "inputSchema": {
+      "properties": {
+        "cronJobs": {
+          "description": "The cron jobs to add, one or many.",
+          "items": {
+            "properties": {
+              "description": {
+                "maxLength": 500,
+                "type": "string",
+              },
+              "name": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string",
+              },
+              "schedule": {
+                "description": "Five-field cron: minute hour day-of-month month day-of-week.",
+                "type": "string",
+              },
+              "timezone": {
+                "description": "IANA zone such as Europe/Berlin. Defaults to UTC.",
+                "maxLength": 64,
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+              "schedule",
+            ],
+            "type": "object",
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "cronJobs",
+      ],
+      "type": "object",
+    },
+    "name": "create_cron_job",
+    "title": "Create cron jobs",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Adds data types in list order (each name a valid identifier). A type a field or base names must exist or come earlier in the list.",
+    "inputSchema": {
+      "properties": {
+        "dataTypes": {
+          "description": "The data types to add, one or many.",
+          "items": {
+            "properties": {
+              "baseTypeIds": {
+                "description": "Data types this type is based on, by id or name, highest priority first. It inherits their fields; on a shared field name the earlier base wins and the type's own field wins over both.",
+                "items": {
+                  "type": "string",
+                },
+                "maxItems": 20,
+                "type": "array",
+              },
+              "description": {
+                "maxLength": 500,
+                "type": "string",
+              },
+              "fields": {
+                "items": {
+                  "properties": {
+                    "constraints": {
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "endsWith": {
+                              "description": "Text the value must end with, matched literally.",
+                              "maxLength": 200,
+                              "type": "string",
+                            },
+                            "exclusiveMaximum": {
+                              "type": "number",
+                            },
+                            "exclusiveMinimum": {
+                              "type": "number",
+                            },
+                            "format": {
+                              "enum": [
+                                "email",
+                                "uuid",
+                                "url",
+                                "date-time",
+                                "date",
+                                "time",
+                                "ipv4",
+                                "ipv6",
+                                "hostname",
+                              ],
+                              "type": "string",
+                            },
+                            "includes": {
+                              "description": "Text the value must contain, matched literally.",
+                              "maxLength": 200,
+                              "type": "string",
+                            },
+                            "maxItems": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer",
+                            },
+                            "maxLength": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer",
+                            },
+                            "maximum": {
+                              "type": "number",
+                            },
+                            "minItems": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer",
+                            },
+                            "minLength": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer",
+                            },
+                            "minimum": {
+                              "type": "number",
+                            },
+                            "multipleOf": {
+                              "exclusiveMinimum": 0,
+                              "type": "number",
+                            },
+                            "pattern": {
+                              "description": "A regular expression the text must match.",
+                              "maxLength": 500,
+                              "type": "string",
+                            },
+                            "startsWith": {
+                              "description": "Text the value must start with, matched literally.",
+                              "maxLength": 200,
+                              "type": "string",
+                            },
+                            "uniqueItems": {
+                              "type": "boolean",
+                            },
+                          },
+                          "type": "object",
+                        },
+                        {
+                          "type": "null",
+                        },
+                      ],
+                      "description": "Validation as JSON Schema keywords; text rules for text types, number rules for numbers, item rules for arrays. A DATE field takes only format "date": a date without a time of day. They stay when the declaration style changes; a style that cannot render one leaves it out. Omit to keep the stored ones, null clears them.",
+                    },
+                    "description": {
+                      "maxLength": 500,
+                      "type": "string",
+                    },
+                    "enumId": {
+                      "description": "An enum id or name: the field takes its values from it. Omit to keep the stored one, null clears it (and enumValues).",
+                      "type": [
+                        "string",
+                        "null",
+                      ],
+                    },
+                    "enumValues": {
+                      "anyOf": [
+                        {
+                          "items": {
+                            "anyOf": [
+                              {
+                                "maxLength": 100,
+                                "minLength": 1,
+                                "type": "string",
+                              },
+                              {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer",
+                              },
+                            ],
+                          },
+                          "maxItems": 200,
+                          "minItems": 1,
+                          "type": "array",
+                        },
+                        {
+                          "type": "null",
+                        },
+                      ],
+                      "description": "A subset of the enum's values this field allows; omit for all of them.",
+                    },
+                    "isArray": {
+                      "type": "boolean",
+                    },
+                    "isNullable": {
+                      "description": "true: the value may be null, apart from may be absent. Omit to keep the stored one; new fields default to false.",
+                      "type": "boolean",
+                    },
+                    "isRequired": {
+                      "description": "false: the field may be absent.",
+                      "type": "boolean",
+                    },
+                    "name": {
+                      "description": "Field name, a valid identifier (letters, digits, underscore).",
+                      "type": "string",
+                    },
+                    "ruleSetId": {
+                      "description": "A rule set id or name; its field type must be this field's type. The field follows the set, and its own constraints apply on top. Omit to keep the stored set, null leaves it.",
+                      "type": [
+                        "string",
+                        "null",
+                      ],
+                    },
+                    "type": {
+                      "description": "A NAME, not an id: either a predefined type from list_field_types or another data type of the same project.",
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "name",
+                    "type",
+                    "isRequired",
+                    "isArray",
+                  ],
+                  "type": "object",
+                },
+                "type": "array",
+              },
+              "name": {
+                "maxLength": 100,
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+            ],
+            "type": "object",
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "dataTypes",
+      ],
+      "type": "object",
+    },
+    "name": "create_data_type",
+    "title": "Create data types",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Adds databases (lower-case letters, digits, dashes). No service uses one until a workflow arrow connects it.",
+    "inputSchema": {
+      "properties": {
+        "databases": {
+          "description": "The databases to add, one or many.",
+          "items": {
+            "properties": {
+              "description": {
+                "maxLength": 500,
+                "type": "string",
+              },
+              "kind": {
+                "description": "What it holds: relational (tables), collection (documents), keyvalue or vector. Defaults to relational.",
+                "enum": [
+                  "relational",
+                  "collection",
+                  "keyvalue",
+                  "vector",
+                ],
+                "type": "string",
+              },
+              "name": {
+                "maxLength": 63,
+                "minLength": 2,
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+            ],
+            "type": "object",
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "databases",
+      ],
+      "type": "object",
+    },
+    "name": "create_database",
+    "title": "Create databases",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Adds endpoints, each to a service by id or name. path starts with "/" and writes parameters as :name (not {id}); body and form types only for POST, PUT, PATCH.",
+    "inputSchema": {
+      "properties": {
+        "endpoints": {
+          "description": "The endpoints to add, one or many.",
+          "items": {
+            "properties": {
+              "bodyDatatypeId": {
+                "description": "Only for POST, PUT and PATCH.",
+                "type": "string",
+              },
+              "description": {
+                "description": "Start with who may call it: public, signed-in users, or internal (service-to-service) only.",
+                "maxLength": 500,
+                "type": "string",
+              },
+              "formDatatypeId": {
+                "description": "Only for POST, PUT and PATCH.",
+                "type": "string",
+              },
+              "headerDatatypeId": {
+                "type": "string",
+              },
+              "method": {
+                "description": "Defaults to GET; send it for every other method.",
+                "enum": [
+                  "GET",
+                  "POST",
+                  "PUT",
+                  "DELETE",
+                  "PATCH",
+                  "HEAD",
+                  "OPTIONS",
+                ],
+                "type": "string",
+              },
+              "name": {
+                "description": "Left out: "METHOD /path", such as "DELETE /:id".",
+                "maxLength": 100,
+                "type": "string",
+              },
+              "path": {
+                "description": "Relative to the service baseUrl and starting with "/". A parameter is its OWN segment written as :name — /:id/manifest, /:userId/tracks/:trackId. Curly braces are rejected.",
+                "maxLength": 300,
+                "type": "string",
+              },
+              "pathParamDatatypeId": {
+                "description": "Its fields are the :name segments of path, such as a field id for /:id.",
+                "type": "string",
+              },
+              "queryParamDatatypeId": {
+                "description": "A data type id or name, as are the other *DatatypeId fields.",
+                "type": "string",
+              },
+              "responseDataTypes": {
+                "items": {
+                  "properties": {
+                    "dataTypeId": {
+                      "description": "A data type id or name, or with isPredefinedDataType the name of a predefined type such as STRING or INTEGER (see list_field_types). Leave it out for a response without a body, such as 204.",
+                      "type": "string",
+                    },
+                    "httpStatusCode": {
+                      "maximum": 599,
+                      "minimum": 100,
+                      "type": "integer",
+                    },
+                    "isArray": {
+                      "type": "boolean",
+                    },
+                    "isPredefinedDataType": {
+                      "description": "True when dataTypeId names a predefined type: the endpoint then answers with that plain value, a list of it with isArray.",
+                      "type": "boolean",
+                    },
+                  },
+                  "required": [
+                    "httpStatusCode",
+                  ],
+                  "type": "object",
+                },
+                "type": "array",
+              },
+              "serviceId": {
+                "description": "A service id or name.",
+                "type": "string",
+              },
+            },
+            "required": [
+              "serviceId",
+              "path",
+            ],
+            "type": "object",
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "endpoints",
+      ],
+      "type": "object",
+    },
+    "name": "create_endpoint",
+    "title": "Create endpoints",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Adds enums: kind string or number, members with a unique name and value. The value is the identity. Reference one with enumId.",
+    "inputSchema": {
+      "properties": {
+        "enums": {
+          "description": "The enums to add, one or many.",
+          "items": {
+            "properties": {
+              "description": {
+                "maxLength": 500,
+                "type": "string",
+              },
+              "kind": {
+                "description": "string stores text (column type text), number stores whole numbers (column type integer or bigint).",
+                "enum": [
+                  "string",
+                  "number",
+                ],
+                "type": "string",
+              },
+              "members": {
+                "items": {
+                  "properties": {
+                    "description": {
+                      "maxLength": 500,
+                      "type": "string",
+                    },
+                    "name": {
+                      "description": "The member's name in generated code, e.g. Login; letters, digits, spaces, dashes, dots, underscores.",
+                      "maxLength": 100,
+                      "type": "string",
+                    },
+                    "value": {
+                      "anyOf": [
+                        {
+                          "maxLength": 100,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer",
+                        },
+                      ],
+                      "description": "What is stored and sent: text for a string enum, a whole number for a number enum. Unique in the enum.",
+                    },
+                  },
+                  "required": [
+                    "name",
+                    "value",
+                  ],
+                  "type": "object",
+                },
+                "maxItems": 200,
+                "minItems": 1,
+                "type": "array",
+              },
+              "name": {
+                "maxLength": 100,
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+              "kind",
+              "members",
+            ],
+            "type": "object",
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "enums",
+      ],
+      "type": "object",
+    },
+    "name": "create_enum",
+    "title": "Create enums",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Adds variables. A plaintext \`value\` is stored in CLEAR TEXT and shown to every browser: a credential is kind "secret" (no value in Genara, the deployment supplies it) or kind "file" with fileName.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "variables": {
+          "description": "The variables to add, one or many.",
+          "items": {
+            "properties": {
+              "appliesToFutureServices": {
+                "description": "Defaults to true: services added later carry this key too.",
+                "type": "boolean",
+              },
+              "fileName": {
+                "description": "A file only: the file name it is mounted as, no path (for example private_key).",
+                "maxLength": 100,
+                "type": "string",
+              },
+              "key": {
+                "maxLength": 128,
+                "type": "string",
+              },
+              "kind": {
+                "description": "Defaults to plaintext. A secret or a file carries no value and no overrides.",
+                "enum": [
+                  "plaintext",
+                  "secret",
+                  "file",
+                ],
+                "type": "string",
+              },
+              "masked": {
+                "description": "Plaintext only: hide the value in the UI. Not encryption.",
+                "type": "boolean",
+              },
+              "overrides": {
+                "additionalProperties": {
+                  "maxLength": 8192,
+                  "type": "string",
+                },
+                "description": "Per-service value, keyed by service id or name. A service listed here carries the key.",
+                "propertyNames": {
+                  "type": "string",
+                },
+                "type": "object",
+              },
+              "serviceIds": {
+                "description": "Services by id or name.",
+                "items": {
+                  "type": "string",
+                },
+                "maxItems": 200,
+                "type": "array",
+              },
+              "value": {
+                "description": "Omit for a variable without a project default.",
+                "maxLength": 8192,
+                "type": "string",
+              },
+            },
+            "required": [
+              "key",
+            ],
+            "type": "object",
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "projectId",
+        "variables",
+      ],
+      "type": "object",
+    },
+    "name": "create_environment_variable",
+    "title": "Create environment variables",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Adds events (name by subject, e.g. user.deleted; payloadDataTypeId a data type id or name). A workflow draws who emits and who consumes one.",
+    "inputSchema": {
+      "properties": {
+        "events": {
+          "description": "The events to add, one or many.",
+          "items": {
+            "properties": {
+              "description": {
+                "maxLength": 500,
+                "type": "string",
+              },
+              "name": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string",
+              },
+              "payloadDataTypeId": {
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+              "payloadDataTypeId",
+            ],
+            "type": "object",
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "events",
+      ],
+      "type": "object",
+    },
+    "name": "create_event",
+    "title": "Create events",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Adds external tools (lower-case letters, digits, dashes; unique among the services). One does nothing until a plugin is installed on it and a workflow draws an arrow.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "tools": {
+          "description": "The tools to add, one or many.",
+          "items": {
+            "properties": {
+              "description": {
+                "maxLength": 500,
+                "type": "string",
+              },
+              "name": {
+                "maxLength": 63,
+                "minLength": 2,
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+            ],
+            "type": "object",
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "projectId",
+        "tools",
+      ],
+      "type": "object",
+    },
+    "name": "create_external_tool",
+    "title": "Create external tools",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Adds processes, each to one service by id or name: an internal operation described in text. Anything callable from outside is an endpoint.",
+    "inputSchema": {
+      "properties": {
+        "processes": {
+          "description": "The processes to add, one or many.",
+          "items": {
+            "properties": {
+              "description": {
+                "maxLength": 500,
+                "type": "string",
+              },
+              "name": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string",
+              },
+              "serviceId": {
+                "description": "A service id or name.",
+                "type": "string",
+              },
+            },
+            "required": [
+              "serviceId",
+              "name",
+              "description",
+            ],
+            "type": "object",
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "processes",
+      ],
+      "type": "object",
+    },
+    "name": "create_process",
+    "title": "Create processes",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Creates a project and returns its id. slug defaults to the hyphenated name and cannot be changed.",
+    "inputSchema": {
+      "properties": {
+        "architecture": {
+          "description": "Defaults to microservice.",
+          "enum": [
+            "microservice",
+            "monolith",
+            "serverless",
+            "event-driven",
+          ],
+          "type": "string",
+        },
+        "description": {
+          "maxLength": 1000,
+          "type": "string",
+        },
+        "name": {
+          "maxLength": 200,
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "slug": {
+          "description": "Defaults to the name, slugified.",
+          "maxLength": 200,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string",
+        },
+        "template": {
+          "description": "Defaults to blank.",
+          "enum": [
+            "blank",
+            "portfolio-pulse",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "name",
+      ],
+      "type": "object",
+    },
+    "name": "create_project",
+    "title": "Create a project",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Adds rule sets. Give fields a set's id or name as ruleSetId to make them follow it.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "ruleSets": {
+          "description": "The rule sets to add, one or many.",
+          "items": {
+            "properties": {
+              "constraints": {
+                "description": "The rules, as JSON Schema keywords like a field's constraints.",
+                "properties": {
+                  "endsWith": {
+                    "description": "Text the value must end with, matched literally.",
+                    "maxLength": 200,
+                    "type": "string",
+                  },
+                  "exclusiveMaximum": {
+                    "type": "number",
+                  },
+                  "exclusiveMinimum": {
+                    "type": "number",
+                  },
+                  "format": {
+                    "enum": [
+                      "email",
+                      "uuid",
+                      "url",
+                      "date-time",
+                      "date",
+                      "time",
+                      "ipv4",
+                      "ipv6",
+                      "hostname",
+                    ],
+                    "type": "string",
+                  },
+                  "includes": {
+                    "description": "Text the value must contain, matched literally.",
+                    "maxLength": 200,
+                    "type": "string",
+                  },
+                  "maxItems": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer",
+                  },
+                  "maxLength": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer",
+                  },
+                  "maximum": {
+                    "type": "number",
+                  },
+                  "minItems": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer",
+                  },
+                  "minLength": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer",
+                  },
+                  "minimum": {
+                    "type": "number",
+                  },
+                  "multipleOf": {
+                    "exclusiveMinimum": 0,
+                    "type": "number",
+                  },
+                  "pattern": {
+                    "description": "A regular expression the text must match.",
+                    "maxLength": 500,
+                    "type": "string",
+                  },
+                  "startsWith": {
+                    "description": "Text the value must start with, matched literally.",
+                    "maxLength": 200,
+                    "type": "string",
+                  },
+                  "uniqueItems": {
+                    "type": "boolean",
+                  },
+                },
+                "type": "object",
+              },
+              "description": {
+                "anyOf": [
+                  {
+                    "maxLength": 500,
+                    "type": "string",
+                  },
+                  {
+                    "type": "null",
+                  },
+                ],
+              },
+              "fieldType": {
+                "description": "The field type the set is for, as list_data_types names it (e.g. STRING, or a data type's name); only fields of this type can follow it.",
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string",
+              },
+              "name": {
+                "description": "Unique in the project, case does not count.",
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string",
+              },
+              "suggestFor": {
+                "description": "Field names the editor offers this set for first; empty means never.",
+                "items": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string",
+                },
+                "maxItems": 20,
+                "type": "array",
+              },
+            },
+            "required": [
+              "name",
+              "fieldType",
+              "constraints",
+            ],
+            "type": "object",
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "projectId",
+        "ruleSets",
+      ],
+      "type": "object",
+    },
+    "name": "create_rule_set",
+    "title": "Create rule sets",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Adds services to a project. baseUrl must start with "/" (e.g. /api/playback) — an endpoint has no prefix to hang under without it.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "services": {
+          "description": "The services to add, one or many.",
+          "items": {
+            "properties": {
+              "baseUrl": {
+                "maxLength": 200,
+                "type": "string",
+              },
+              "description": {
+                "maxLength": 500,
+                "type": "string",
+              },
+              "name": {
+                "maxLength": 100,
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+            ],
+            "type": "object",
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "projectId",
+        "services",
+      ],
+      "type": "object",
+    },
+    "name": "create_service",
+    "title": "Create services",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Adds tables to relational databases, in order; a foreign key may name a table of this call. A key into another database is only a logical reference (no onDelete).",
+    "inputSchema": {
+      "properties": {
+        "databaseId": {
+          "description": "A database id or name for every table that names none.",
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "tables": {
+          "description": "The tables to add, one or many.",
+          "items": {
+            "properties": {
+              "columns": {
+                "items": {
+                  "properties": {
+                    "default": {
+                      "description": "A database default such as now() or 0.",
+                      "maxLength": 200,
+                      "type": "string",
+                    },
+                    "description": {
+                      "anyOf": [
+                        {
+                          "maxLength": 500,
+                          "type": "string",
+                        },
+                        {
+                          "type": "null",
+                        },
+                      ],
+                      "description": "On replace_table: left out keeps the stored description of the column with the same id, null clears it.",
+                    },
+                    "enumId": {
+                      "description": "An enum id or name: the column takes its values from it, as a CHECK. Type text for a string enum, integer or bigint for a number enum.",
+                      "type": "string",
+                    },
+                    "enumValues": {
+                      "description": "A subset of the enum's values this column allows; omit for all of them.",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "maxLength": 100,
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                        ],
+                      },
+                      "maxItems": 200,
+                      "minItems": 1,
+                      "type": "array",
+                    },
+                    "id": {
+                      "description": "The column's id. Left out, a column keeps the stored id of its name (replace_table) or gets a new one. foreignKeys and indexes may name columns by name instead.",
+                      "pattern": "^[a-zA-Z0-9\\-_]+$",
+                      "type": "string",
+                    },
+                    "listType": {
+                      "description": "A list type an installed persistence plugin offers, as <pluginId>/<id>. Without one, a list is a table of its own.",
+                      "type": "string",
+                    },
+                    "name": {
+                      "description": "Lower-case SQL identifier (snake_case): letter or underscore first, then letters, digits, underscores; 63 at most. camelCase is renamed (bookId becomes book_id).",
+                      "type": "string",
+                    },
+                    "nullable": {
+                      "type": "boolean",
+                    },
+                    "primaryKey": {
+                      "description": "Every column with primaryKey forms the key; at least one, never nullable.",
+                      "type": "boolean",
+                    },
+                    "type": {
+                      "description": "One of text, uuid, integer, bigint, boolean, decimal, float8 (double precision), timestamptz, date, jsonb, bytea.",
+                      "type": "string",
+                    },
+                    "unique": {
+                      "description": "true: no two rows share a value here, such as an email or ISBN; short for a one-column unique index.",
+                      "type": "boolean",
+                    },
+                  },
+                  "required": [
+                    "name",
+                    "type",
+                  ],
+                  "type": "object",
+                },
+                "minItems": 1,
+                "type": "array",
+              },
+              "databaseId": {
+                "description": "A database id or name; left out, the databaseId next to tables.",
+                "type": "string",
+              },
+              "description": {
+                "maxLength": 500,
+                "type": "string",
+              },
+              "foreignKeys": {
+                "default": [],
+                "items": {
+                  "properties": {
+                    "columnIds": {
+                      "description": "Own columns, by id or name.",
+                      "items": {
+                        "type": "string",
+                      },
+                      "minItems": 1,
+                      "type": "array",
+                    },
+                    "onDelete": {
+                      "description": "Only inside one database; a reference into another database is logical and takes none.",
+                      "enum": [
+                        "Cascade",
+                        "Restrict",
+                        "NoAction",
+                        "SetNull",
+                      ],
+                      "type": "string",
+                    },
+                    "targetColumnIds": {
+                      "description": "The target's whole primary key in column order, by id or name; left out, the target's primary key.",
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
+                    },
+                    "targetTableId": {
+                      "description": "The target table, by id from list_tables or by its name, in this or another database.",
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "columnIds",
+                    "targetTableId",
+                  ],
+                  "type": "object",
+                },
+                "type": "array",
+              },
+              "indexes": {
+                "description": "Unique constraints and indexes.",
+                "items": {
+                  "properties": {
+                    "columns": {
+                      "description": "Own columns in index order.",
+                      "items": {
+                        "properties": {
+                          "columnId": {
+                            "description": "An own column, by id or name.",
+                            "type": "string",
+                          },
+                          "direction": {
+                            "description": "Defaults to asc.",
+                            "enum": [
+                              "asc",
+                              "desc",
+                            ],
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "columnId",
+                        ],
+                        "type": "object",
+                      },
+                      "minItems": 1,
+                      "type": "array",
+                    },
+                    "name": {
+                      "description": "Optional index name, a lower-case SQL identifier; unique in the table.",
+                      "type": "string",
+                    },
+                    "unique": {
+                      "description": "true makes it a unique constraint.",
+                      "type": "boolean",
+                    },
+                  },
+                  "required": [
+                    "unique",
+                    "columns",
+                  ],
+                  "type": "object",
+                },
+                "type": "array",
+              },
+              "name": {
+                "maxLength": 63,
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+              "columns",
+            ],
+            "type": "object",
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "projectId",
+        "tables",
+      ],
+      "type": "object",
+    },
+    "name": "create_table",
+    "title": "Create tables",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Creates workflows from steps (endpoint, process, event, cron job or service by id or name, or a named actor) and arrows; without links, actors point at every endpoint step.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "workflows": {
+          "description": "The workflows to create, one or many.",
+          "items": {
+            "properties": {
+              "description": {
+                "maxLength": 500,
+                "type": "string",
+              },
+              "links": {
+                "items": {
+                  "properties": {
+                    "access": {
+                      "description": "Only on an arrow into a database: what the service of from may do there. Defaults to readwrite.",
+                      "enum": [
+                        "read",
+                        "readwrite",
+                      ],
+                      "type": "string",
+                    },
+                    "from": {
+                      "anyOf": [
+                        {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer",
+                        },
+                        {
+                          "type": "string",
+                        },
+                      ],
+                      "description": "Index into this call's steps, or the id of an element already in the workflow. A name that one step or drawn element has (an actor's name, a reference as given) works too.",
+                    },
+                    "to": {
+                      "anyOf": [
+                        {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer",
+                        },
+                        {
+                          "type": "string",
+                        },
+                      ],
+                      "description": "Same as from. An arrow means: from calls or triggers to.",
+                    },
+                  },
+                  "required": [
+                    "from",
+                    "to",
+                  ],
+                  "type": "object",
+                },
+                "maxItems": 200,
+                "type": "array",
+              },
+              "name": {
+                "maxLength": 100,
+                "type": "string",
+              },
+              "steps": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "kind": {
+                          "const": "endpoint",
+                          "type": "string",
+                        },
+                        "refId": {
+                          "description": "Endpoint id from list_endpoints, or "METHOD /path" when only one endpoint has it.",
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "kind",
+                        "refId",
+                      ],
+                      "type": "object",
+                    },
+                    {
+                      "properties": {
+                        "kind": {
+                          "const": "process",
+                          "type": "string",
+                        },
+                        "refId": {
+                          "description": "Process id or name.",
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "kind",
+                        "refId",
+                      ],
+                      "type": "object",
+                    },
+                    {
+                      "properties": {
+                        "eventType": {
+                          "description": "Defaults to start.",
+                          "enum": [
+                            "start",
+                            "intermediate",
+                            "end",
+                          ],
+                          "type": "string",
+                        },
+                        "kind": {
+                          "const": "event",
+                          "type": "string",
+                        },
+                        "refId": {
+                          "description": "Event id or name.",
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "kind",
+                        "refId",
+                      ],
+                      "type": "object",
+                    },
+                    {
+                      "properties": {
+                        "kind": {
+                          "const": "actor",
+                          "type": "string",
+                        },
+                        "name": {
+                          "maxLength": 100,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "kind",
+                        "name",
+                      ],
+                      "type": "object",
+                    },
+                    {
+                      "properties": {
+                        "kind": {
+                          "const": "cronJob",
+                          "type": "string",
+                        },
+                        "refId": {
+                          "description": "Cron job id or name. Its arrows to processes say what it starts.",
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "kind",
+                        "refId",
+                      ],
+                      "type": "object",
+                    },
+                    {
+                      "properties": {
+                        "kind": {
+                          "const": "database",
+                          "type": "string",
+                        },
+                        "refId": {
+                          "description": "Database id or name.",
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "kind",
+                        "refId",
+                      ],
+                      "type": "object",
+                    },
+                    {
+                      "properties": {
+                        "endpointKey": {
+                          "description": "An endpoint the tool's plugin declares (see list_catalog_plugins, externalTool.endpoints); omit for the tool as a whole.",
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$",
+                          "type": "string",
+                        },
+                        "kind": {
+                          "const": "externalTool",
+                          "type": "string",
+                        },
+                        "refId": {
+                          "description": "Tool id or name.",
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "kind",
+                        "refId",
+                      ],
+                      "type": "object",
+                    },
+                    {
+                      "properties": {
+                        "kind": {
+                          "const": "service",
+                          "type": "string",
+                        },
+                        "refId": {
+                          "description": "Service id or name. A whole service: an actor's arrow makes it public, another service's arrow allows that service to call it.",
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "kind",
+                        "refId",
+                      ],
+                      "type": "object",
+                    },
+                  ],
+                },
+                "maxItems": 100,
+                "type": "array",
+              },
+            },
+            "required": [
+              "name",
+            ],
+            "type": "object",
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "projectId",
+        "workflows",
+      ],
+      "type": "object",
+    },
+    "name": "create_workflow",
+    "title": "Create workflows",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Removes a cron job. Refuses while a workflow still draws it.",
+    "inputSchema": {
+      "properties": {
+        "cronJobId": {
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "cronJobId",
+      ],
+      "type": "object",
+    },
+    "name": "delete_cron_job",
+    "title": "Delete a cron job",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Removes a data type; refuses while fields, endpoints or events reference it (clear an endpoint's responseDataTypes first).",
+    "inputSchema": {
+      "properties": {
+        "dataTypeId": {
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "dataTypeId",
+      ],
+      "type": "object",
+    },
+    "name": "delete_data_type",
+    "title": "Delete a data type",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Removes a database. Refused while it still has tables or appears in a workflow.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "id",
+      ],
+      "type": "object",
+    },
+    "name": "delete_database",
+    "title": "Delete a database",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Removes an endpoint; refuses while referenced (clear its responseDataTypes with update_endpoint first).",
+    "inputSchema": {
+      "properties": {
+        "endpointId": {
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "serviceId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "serviceId",
+        "endpointId",
+      ],
+      "type": "object",
+    },
+    "name": "delete_endpoint",
+    "title": "Delete an endpoint",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Removes an enum. Refuses with the referencing columns and fields when something still names it.",
+    "inputSchema": {
+      "properties": {
+        "enumId": {
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "enumId",
+      ],
+      "type": "object",
+    },
+    "name": "delete_enum",
+    "title": "Delete an enum",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Removes a variable and its value; no reference check, so delete only what the user named.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "variableId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "variableId",
+      ],
+      "type": "object",
+    },
+    "name": "delete_environment_variable",
+    "title": "Delete an environment variable",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Removes an event. Refuses with the referencing entries when something still points at it.",
+    "inputSchema": {
+      "properties": {
+        "eventId": {
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "eventId",
+      ],
+      "type": "object",
+    },
+    "name": "delete_event",
+    "title": "Delete an event",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Removes an external tool. Refused while it appears in a workflow or a plugin is installed on it.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "id",
+      ],
+      "type": "object",
+    },
+    "name": "delete_external_tool",
+    "title": "Delete an external tool",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Removes a process; give its serviceId. Refuses with the referencing entries when something still points at it.",
+    "inputSchema": {
+      "properties": {
+        "processId": {
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "serviceId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "serviceId",
+        "processId",
+      ],
+      "type": "object",
+    },
+    "name": "delete_process",
+    "title": "Delete a process",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Deletes a whole project with everything in it. The owner can restore it for a grace period, after which it is gone for good. Ask the user before calling this.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "delete_project",
+    "title": "Delete a project",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Removes a rule set. No rule is lost: every field that followed it keeps the set's rules as its own.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "ruleSetId": {
+          "description": "A rule set id from list_rule_sets.",
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "ruleSetId",
+      ],
+      "type": "object",
+    },
+    "name": "delete_rule_set",
+    "title": "Delete a rule set",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Removes a service; refuses while something references it. cascade true also removes its endpoints, processes and workflow steps (cannot be undone).",
+    "inputSchema": {
+      "properties": {
+        "cascade": {
+          "description": "Delete the service with everything it owns instead of refusing while something points at it.",
+          "type": "boolean",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "serviceId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "serviceId",
+      ],
+      "type": "object",
+    },
+    "name": "delete_service",
+    "title": "Delete a service",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Removes a table. Refused while another table still has a foreign key to it.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "tableId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "tableId",
+      ],
+      "type": "object",
+    },
+    "name": "delete_table",
+    "title": "Delete a table",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Deletes a workflow with its steps and arrows. Nothing references a workflow, and the endpoints it drew stay. Ask the user before calling this.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "workflowId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "workflowId",
+      ],
+      "type": "object",
+    },
+    "name": "delete_workflow",
+    "title": "Delete a workflow",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Starts generating the whole project as a ZIP and returns its exportId at once; poll get_export with it.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "export_project",
+    "title": "Export a project as ZIP",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "Status, phase and error code of one export; a ready export names its file count (the ZIP is downloaded on the export page) and keeps runOutput for an hour.",
+    "inputSchema": {
+      "properties": {
+        "exportId": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "exportId",
+      ],
+      "type": "object",
+    },
+    "name": "get_export",
+    "title": "Read an export",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "Name, slug, description and architecture of one project.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "get_project",
+    "title": "Read a project",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "The full state the entity had at one version, plus who made it and when. Versions come from list_versions.",
+    "inputSchema": {
+      "properties": {
+        "entityId": {
+          "description": "Id of the entity, as the list tool for its kind shows it. A deleted entity keeps its id and its versions.",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        "entityType": {
+          "description": "What kind of thing the id names, e.g. SERVICE, ENDPOINT, DATA_TYPE, TABLE, WORKFLOW.",
+          "enum": [
+            "SERVICE",
+            "ENDPOINT",
+            "DATA_TYPE",
+            "PROJECT",
+            "ENVIRONMENT_VARIABLE",
+            "RELATION",
+            "TABLE",
+            "COLLECTION",
+            "DATABASE",
+            "EXTERNAL_TOOL",
+            "ENUM",
+            "EVENT",
+            "PROCESS",
+            "CRON_JOB",
+            "WORKFLOW",
+            "PLUGIN",
+          ],
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "version": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "required": [
+        "projectId",
+        "entityType",
+        "entityId",
+        "version",
+      ],
+      "type": "object",
+    },
+    "name": "get_version",
+    "title": "Read one version of an entity",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "Steps and arrows of a workflow; \`missing\` marks a step whose endpoint, process or event was deleted.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "workflowId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "workflowId",
+      ],
+      "type": "object",
+    },
+    "name": "get_workflow",
+    "title": "Read a workflow",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "The full description of a tool whose own description is short. Without topic: the tools that have one.",
+    "inputSchema": {
+      "properties": {
+        "topic": {
+          "description": "A tool name.",
+          "maxLength": 100,
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "help",
+    "title": "Full text of a tool",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "readOnlyHint": false,
+    },
+    "description": "Re-places the steps in columns by call depth; moves nodes only.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "workflowId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "workflowId",
+      ],
+      "type": "object",
+    },
+    "name": "layout_workflow",
+    "title": "Lay out a workflow",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "The plugins you can install: a summary without a filter; query or ids give full entries with the options update_plugin can set.",
+    "inputSchema": {
+      "properties": {
+        "ids": {
+          "description": "Exact plugin ids, e.g. ["genara/nestjs"].",
+          "items": {
+            "maxLength": 128,
+            "minLength": 5,
+            "type": "string",
+          },
+          "maxItems": 50,
+          "type": "array",
+        },
+        "query": {
+          "description": "Words that must all appear in the id, name or description, e.g. "sqlite" or "nestjs validation".",
+          "maxLength": 200,
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "view": {
+          "description": "summary: id, name, version, first sentence; full: every key. Default: full with a filter, summary without.",
+          "enum": [
+            "summary",
+            "full",
+          ],
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "list_catalog_plugins",
+    "title": "List the plugin catalog",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "Cron jobs: a five-field schedule and a time zone. A workflow cron job step with arrows to processes says what it starts.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "list_cron_jobs",
+    "title": "List cron jobs",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "The data types of a project. The full view lists every field and gets large; view "summary" gives one line per type with its field count and what uses it. search turns a name into its id.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "view": {
+          "description": ""full" (default) lists every field with ids; "summary" is one short line per type and says what uses it.",
+          "enum": [
+            "full",
+            "summary",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "list_data_types",
+    "title": "List data types",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "The databases of a project (kind relational, collection, keyvalue or vector) with the services connected to them and their access level.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "list_databases",
+    "title": "List databases",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "The endpoints of one service of a project.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "serviceId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "serviceId",
+      ],
+      "type": "object",
+    },
+    "name": "list_endpoints",
+    "title": "List endpoints",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "The enums of a project (kind string or number, members with name and stored value); columns and data type fields reference one by enumId.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "list_enums",
+    "title": "List enums",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "Key, kind, service assignment and id of each variable. VALUES ARE NEVER RETURNED.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "list_environment_variables",
+    "title": "List environment variables",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "The events of a project, each with its payload data type id (resolve it with list_data_types). Their ids go into workflow steps of kind event.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "list_events",
+    "title": "List events",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "The external tools of a project (tools we only run, e.g. GitLab CE). A plugin installed on one (update_plugin toolIds) gives it the rest.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "list_external_tools",
+    "title": "List external tools",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "The predefined type names a data type field may use. Any other data type of the same project is also a valid field type, by name.",
+    "inputSchema": {
+      "properties": {
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "list_field_types",
+    "title": "List predefined field types",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "The project's change feed, newest first (who, what, when, field diff). Filter by entityType (with entityId) or actorId; limit 1-500, default 100.",
+    "inputSchema": {
+      "properties": {
+        "actorId": {
+          "description": "Only changes made by this user id.",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        "entityId": {
+          "description": "Id of the entity, as the list tool for its kind shows it. A deleted entity keeps its id and its versions.",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        "entityType": {
+          "description": "What kind of thing the id names, e.g. SERVICE, ENDPOINT, DATA_TYPE, TABLE, WORKFLOW.",
+          "enum": [
+            "SERVICE",
+            "ENDPOINT",
+            "DATA_TYPE",
+            "PROJECT",
+            "ENVIRONMENT_VARIABLE",
+            "RELATION",
+            "TABLE",
+            "COLLECTION",
+            "DATABASE",
+            "EXTERNAL_TOOL",
+            "ENUM",
+            "EVENT",
+            "PROCESS",
+            "CRON_JOB",
+            "WORKFLOW",
+            "PLUGIN",
+          ],
+          "type": "string",
+        },
+        "limit": {
+          "maximum": 500,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "list_history",
+    "title": "List the change history of a project",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "Every published version of a catalog plugin, newest first; yanked: true means new installations are refused.",
+    "inputSchema": {
+      "properties": {
+        "pluginId": {
+          "maxLength": 128,
+          "minLength": 5,
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "pluginId",
+      ],
+      "type": "object",
+    },
+    "name": "list_plugin_versions",
+    "title": "List the versions of a plugin",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "The plugins installed in a project: id, enabled, scoped services (empty means every service), config and serviceConfig.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "list_plugins",
+    "title": "List installed plugins",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "Processes: internal operations described in text, each on one service (not callable from outside). Without serviceId the whole project.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "serviceId": {
+          "description": "Only this service's processes. Omit for the whole project.",
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "list_processes",
+    "title": "List processes",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "Every project of this installation.",
+    "inputSchema": {
+      "properties": {
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "list_projects",
+    "title": "List projects",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "The rule sets of a project: validation rules for one field type that fields follow (ruleSetId). usedBy names the fields.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "list_rule_sets",
+    "title": "List rule sets",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "Which service calls which, derived from the workflow arrows.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "list_service_dependencies",
+    "title": "List service dependencies",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "The services of a project with their description and base URL; enough to summarize them. The ids go to list_endpoints.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "list_services",
+    "title": "List services",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "Advice on a project's tables (columns that point nowhere, repeated columns, lists in a cell, ...); nothing is changed. Apply a hint's fixes with replace_table or create_table.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "list_table_design_hints",
+    "title": "List table design hints",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "The tables of a project (relational databases only), each with its databaseId.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "list_tables",
+    "title": "List tables",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "Every stored version of one entity, newest first. Read one with get_version, bring it back with restore_version.",
+    "inputSchema": {
+      "properties": {
+        "entityId": {
+          "description": "Id of the entity, as the list tool for its kind shows it. A deleted entity keeps its id and its versions.",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        "entityType": {
+          "description": "What kind of thing the id names, e.g. SERVICE, ENDPOINT, DATA_TYPE, TABLE, WORKFLOW.",
+          "enum": [
+            "SERVICE",
+            "ENDPOINT",
+            "DATA_TYPE",
+            "PROJECT",
+            "ENVIRONMENT_VARIABLE",
+            "RELATION",
+            "TABLE",
+            "COLLECTION",
+            "DATABASE",
+            "EXTERNAL_TOOL",
+            "ENUM",
+            "EVENT",
+            "PROCESS",
+            "CRON_JOB",
+            "WORKFLOW",
+            "PLUGIN",
+          ],
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "entityType",
+        "entityId",
+      ],
+      "type": "object",
+    },
+    "name": "list_versions",
+    "title": "List the versions of one entity",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "The workflows of a project with the number of steps and arrows in each. get_workflow reads one.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "list_workflows",
+    "title": "List workflows",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Removes one plugin installation (path or pin from list_plugins). An enabled plugin goes too: enabled plugins that build on it are switched off first (alsoDisabled).",
+    "inputSchema": {
+      "properties": {
+        "pluginId": {
+          "maxLength": 128,
+          "minLength": 5,
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "pluginId",
+      ],
+      "type": "object",
+    },
+    "name": "remove_plugin",
+    "title": "Remove a plugin from a project",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Removes steps (with their arrows) and/or single arrows by the ids get_workflow returns; endpoints, processes and events stay.",
+    "inputSchema": {
+      "properties": {
+        "connectorIds": {
+          "items": {
+            "type": "string",
+          },
+          "maxItems": 200,
+          "type": "array",
+        },
+        "elementIds": {
+          "items": {
+            "type": "string",
+          },
+          "maxItems": 200,
+          "type": "array",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "workflowId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "workflowId",
+      ],
+      "type": "object",
+    },
+    "name": "remove_workflow_elements",
+    "title": "Remove steps or arrows from a workflow",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "readOnlyHint": false,
+    },
+    "description": "Changes one table; what you leave out stays. WARNING: \`columns\` REPLACES the whole column list (foreignKeys and indexes too when given): read the table with list_tables first.",
+    "inputSchema": {
+      "properties": {
+        "columns": {
+          "description": "Replaces the whole column list when given; every column is sent in full, only a left-out description is kept per column id.",
+          "items": {
+            "properties": {
+              "default": {
+                "description": "A database default such as now() or 0.",
+                "maxLength": 200,
+                "type": "string",
+              },
+              "description": {
+                "anyOf": [
+                  {
+                    "maxLength": 500,
+                    "type": "string",
+                  },
+                  {
+                    "type": "null",
+                  },
+                ],
+                "description": "On replace_table: left out keeps the stored description of the column with the same id, null clears it.",
+              },
+              "enumId": {
+                "description": "An enum id or name: the column takes its values from it, as a CHECK. Type text for a string enum, integer or bigint for a number enum.",
+                "type": "string",
+              },
+              "enumValues": {
+                "description": "A subset of the enum's values this column allows; omit for all of them.",
+                "items": {
+                  "anyOf": [
+                    {
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                  ],
+                },
+                "maxItems": 200,
+                "minItems": 1,
+                "type": "array",
+              },
+              "id": {
+                "description": "The column's id. Left out, a column keeps the stored id of its name (replace_table) or gets a new one. foreignKeys and indexes may name columns by name instead.",
+                "pattern": "^[a-zA-Z0-9\\-_]+$",
+                "type": "string",
+              },
+              "listType": {
+                "description": "A list type an installed persistence plugin offers, as <pluginId>/<id>. Without one, a list is a table of its own.",
+                "type": "string",
+              },
+              "name": {
+                "description": "Lower-case SQL identifier (snake_case): letter or underscore first, then letters, digits, underscores; 63 at most. camelCase is renamed (bookId becomes book_id).",
+                "type": "string",
+              },
+              "nullable": {
+                "type": "boolean",
+              },
+              "primaryKey": {
+                "description": "Every column with primaryKey forms the key; at least one, never nullable.",
+                "type": "boolean",
+              },
+              "type": {
+                "description": "One of text, uuid, integer, bigint, boolean, decimal, float8 (double precision), timestamptz, date, jsonb, bytea.",
+                "type": "string",
+              },
+              "unique": {
+                "description": "true: no two rows share a value here, such as an email or ISBN; short for a one-column unique index.",
+                "type": "boolean",
+              },
+            },
+            "required": [
+              "name",
+              "type",
+            ],
+            "type": "object",
+          },
+          "minItems": 1,
+          "type": "array",
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+          "description": "null clears the description.",
+        },
+        "foreignKeys": {
+          "description": "Replaces all foreign keys when given; [] removes them.",
+          "items": {
+            "properties": {
+              "columnIds": {
+                "description": "Own columns, by id or name.",
+                "items": {
+                  "type": "string",
+                },
+                "minItems": 1,
+                "type": "array",
+              },
+              "onDelete": {
+                "description": "Only inside one database; a reference into another database is logical and takes none.",
+                "enum": [
+                  "Cascade",
+                  "Restrict",
+                  "NoAction",
+                  "SetNull",
+                ],
+                "type": "string",
+              },
+              "targetColumnIds": {
+                "description": "The target's whole primary key in column order, by id or name; left out, the target's primary key.",
+                "items": {
+                  "type": "string",
+                },
+                "type": "array",
+              },
+              "targetTableId": {
+                "description": "The target table, by id from list_tables or by its name, in this or another database.",
+                "type": "string",
+              },
+            },
+            "required": [
+              "columnIds",
+              "targetTableId",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+        "indexes": {
+          "description": "Replaces all indexes when given; [] removes them.",
+          "items": {
+            "properties": {
+              "columns": {
+                "description": "Own columns in index order.",
+                "items": {
+                  "properties": {
+                    "columnId": {
+                      "description": "An own column, by id or name.",
+                      "type": "string",
+                    },
+                    "direction": {
+                      "description": "Defaults to asc.",
+                      "enum": [
+                        "asc",
+                        "desc",
+                      ],
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "columnId",
+                  ],
+                  "type": "object",
+                },
+                "minItems": 1,
+                "type": "array",
+              },
+              "name": {
+                "description": "Optional index name, a lower-case SQL identifier; unique in the table.",
+                "type": "string",
+              },
+              "unique": {
+                "description": "true makes it a unique constraint.",
+                "type": "boolean",
+              },
+            },
+            "required": [
+              "unique",
+              "columns",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+        "name": {
+          "maxLength": 63,
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "tableId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "tableId",
+      ],
+      "type": "object",
+    },
+    "name": "replace_table",
+    "title": "Replace a table",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "readOnlyHint": false,
+    },
+    "description": "Writes an earlier version back as the current state, recorded as a new REVERTED version; refused for the newest version and a PROJECT.",
+    "inputSchema": {
+      "properties": {
+        "entityId": {
+          "description": "Id of the entity, as the list tool for its kind shows it. A deleted entity keeps its id and its versions.",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        "entityType": {
+          "description": "What kind of thing the id names, e.g. SERVICE, ENDPOINT, DATA_TYPE, TABLE, WORKFLOW.",
+          "enum": [
+            "SERVICE",
+            "ENDPOINT",
+            "DATA_TYPE",
+            "PROJECT",
+            "ENVIRONMENT_VARIABLE",
+            "RELATION",
+            "TABLE",
+            "COLLECTION",
+            "DATABASE",
+            "EXTERNAL_TOOL",
+            "ENUM",
+            "EVENT",
+            "PROCESS",
+            "CRON_JOB",
+            "WORKFLOW",
+            "PLUGIN",
+          ],
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "version": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "required": [
+        "projectId",
+        "entityType",
+        "entityId",
+        "version",
+      ],
+      "type": "object",
+    },
+    "name": "restore_version",
+    "title": "Restore an entity to an earlier version",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "Substring search over the names of services, endpoints, data types, variables, workflows, events and processes; returns ids and names only.",
+    "inputSchema": {
+      "properties": {
+        "projectId": {
+          "type": "string",
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "query",
+      ],
+      "type": "object",
+    },
+    "name": "search",
+    "title": "Find entries by name",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "readOnlyHint": false,
+    },
+    "description": "Changes name, description, schedule or time zone of one cron job. Send only the fields that change.",
+    "inputSchema": {
+      "properties": {
+        "cronJobId": {
+          "type": "string",
+        },
+        "description": {
+          "maxLength": 500,
+          "type": "string",
+        },
+        "name": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "schedule": {
+          "description": "Five-field cron: minute hour day-of-month month day-of-week.",
+          "type": "string",
+        },
+        "timezone": {
+          "maxLength": 64,
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "cronJobId",
+      ],
+      "type": "object",
+    },
+    "name": "update_cron_job",
+    "title": "Update a cron job",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "readOnlyHint": false,
+    },
+    "description": "Changes one data type. WARNING: \`fields\` REPLACES the whole field list — read the type with list_data_types first and send every field you want to keep. Omit \`fields\` to leave them untouched.",
+    "inputSchema": {
+      "properties": {
+        "baseTypeIds": {
+          "description": "Data types this type is based on, by id or name, highest priority first. REPLACES the stored list. It inherits their fields; on a shared field name the earlier base wins and the type's own field wins over both.",
+          "items": {
+            "type": "string",
+          },
+          "maxItems": 20,
+          "type": "array",
+        },
+        "dataTypeId": {
+          "type": "string",
+        },
+        "description": {
+          "maxLength": 500,
+          "type": "string",
+        },
+        "fields": {
+          "items": {
+            "properties": {
+              "constraints": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "endsWith": {
+                        "description": "Text the value must end with, matched literally.",
+                        "maxLength": 200,
+                        "type": "string",
+                      },
+                      "exclusiveMaximum": {
+                        "type": "number",
+                      },
+                      "exclusiveMinimum": {
+                        "type": "number",
+                      },
+                      "format": {
+                        "enum": [
+                          "email",
+                          "uuid",
+                          "url",
+                          "date-time",
+                          "date",
+                          "time",
+                          "ipv4",
+                          "ipv6",
+                          "hostname",
+                        ],
+                        "type": "string",
+                      },
+                      "includes": {
+                        "description": "Text the value must contain, matched literally.",
+                        "maxLength": 200,
+                        "type": "string",
+                      },
+                      "maxItems": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer",
+                      },
+                      "maxLength": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer",
+                      },
+                      "maximum": {
+                        "type": "number",
+                      },
+                      "minItems": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer",
+                      },
+                      "minLength": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer",
+                      },
+                      "minimum": {
+                        "type": "number",
+                      },
+                      "multipleOf": {
+                        "exclusiveMinimum": 0,
+                        "type": "number",
+                      },
+                      "pattern": {
+                        "description": "A regular expression the text must match.",
+                        "maxLength": 500,
+                        "type": "string",
+                      },
+                      "startsWith": {
+                        "description": "Text the value must start with, matched literally.",
+                        "maxLength": 200,
+                        "type": "string",
+                      },
+                      "uniqueItems": {
+                        "type": "boolean",
+                      },
+                    },
+                    "type": "object",
+                  },
+                  {
+                    "type": "null",
+                  },
+                ],
+                "description": "Validation as JSON Schema keywords; text rules for text types, number rules for numbers, item rules for arrays. A DATE field takes only format "date": a date without a time of day. They stay when the declaration style changes; a style that cannot render one leaves it out. Omit to keep the stored ones, null clears them.",
+              },
+              "description": {
+                "maxLength": 500,
+                "type": "string",
+              },
+              "enumId": {
+                "description": "An enum id or name: the field takes its values from it. Omit to keep the stored one, null clears it (and enumValues).",
+                "type": [
+                  "string",
+                  "null",
+                ],
+              },
+              "enumValues": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "maxLength": 100,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer",
+                        },
+                      ],
+                    },
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "type": "array",
+                  },
+                  {
+                    "type": "null",
+                  },
+                ],
+                "description": "A subset of the enum's values this field allows; omit for all of them.",
+              },
+              "isArray": {
+                "type": "boolean",
+              },
+              "isNullable": {
+                "description": "true: the value may be null, apart from may be absent. Omit to keep the stored one; new fields default to false.",
+                "type": "boolean",
+              },
+              "isRequired": {
+                "description": "false: the field may be absent.",
+                "type": "boolean",
+              },
+              "name": {
+                "description": "Field name, a valid identifier (letters, digits, underscore).",
+                "type": "string",
+              },
+              "ruleSetId": {
+                "description": "A rule set id or name; its field type must be this field's type. The field follows the set, and its own constraints apply on top. Omit to keep the stored set, null leaves it.",
+                "type": [
+                  "string",
+                  "null",
+                ],
+              },
+              "type": {
+                "description": "A NAME, not an id: either a predefined type from list_field_types or another data type of the same project.",
+                "type": "string",
+              },
+            },
+            "required": [
+              "name",
+              "type",
+              "isRequired",
+              "isArray",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+        "name": {
+          "maxLength": 100,
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "dataTypeId",
+      ],
+      "type": "object",
+    },
+    "name": "update_data_type",
+    "title": "Update a data type",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "readOnlyHint": false,
+    },
+    "description": "Changes one endpoint. Send only the fields that change. \`responseDataTypes\` replaces the response list.",
+    "inputSchema": {
+      "properties": {
+        "bodyDatatypeId": {
+          "description": "Only for POST, PUT and PATCH.",
+          "type": "string",
+        },
+        "description": {
+          "description": "Start with who may call it: public, signed-in users, or internal (service-to-service) only.",
+          "maxLength": 500,
+          "type": "string",
+        },
+        "endpointId": {
+          "type": "string",
+        },
+        "formDatatypeId": {
+          "description": "Only for POST, PUT and PATCH.",
+          "type": "string",
+        },
+        "headerDatatypeId": {
+          "type": "string",
+        },
+        "method": {
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "DELETE",
+            "PATCH",
+            "HEAD",
+            "OPTIONS",
+          ],
+          "type": "string",
+        },
+        "name": {
+          "maxLength": 100,
+          "type": "string",
+        },
+        "path": {
+          "description": "Relative to the service baseUrl and starting with "/". A parameter is its OWN segment written as :name — /:id/manifest, /:userId/tracks/:trackId. Curly braces are rejected.",
+          "maxLength": 300,
+          "type": "string",
+        },
+        "pathParamDatatypeId": {
+          "description": "Its fields are the :name segments of path, such as a field id for /:id.",
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "queryParamDatatypeId": {
+          "description": "A data type id or name, as are the other *DatatypeId fields.",
+          "type": "string",
+        },
+        "responseDataTypes": {
+          "items": {
+            "properties": {
+              "dataTypeId": {
+                "description": "A data type id or name, or with isPredefinedDataType the name of a predefined type such as STRING or INTEGER (see list_field_types). Leave it out for a response without a body, such as 204.",
+                "type": "string",
+              },
+              "httpStatusCode": {
+                "maximum": 599,
+                "minimum": 100,
+                "type": "integer",
+              },
+              "isArray": {
+                "type": "boolean",
+              },
+              "isPredefinedDataType": {
+                "description": "True when dataTypeId names a predefined type: the endpoint then answers with that plain value, a list of it with isArray.",
+                "type": "boolean",
+              },
+            },
+            "required": [
+              "httpStatusCode",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "serviceId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "serviceId",
+        "endpointId",
+      ],
+      "type": "object",
+    },
+    "name": "update_endpoint",
+    "title": "Update an endpoint",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "readOnlyHint": false,
+    },
+    "description": "Changes one enum. WARNING: \`members\` REPLACES the whole list: read it with list_enums first. Refused when a column or field would no longer fit.",
+    "inputSchema": {
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+        },
+        "enumId": {
+          "type": "string",
+        },
+        "kind": {
+          "description": "string stores text (column type text), number stores whole numbers (column type integer or bigint).",
+          "enum": [
+            "string",
+            "number",
+          ],
+          "type": "string",
+        },
+        "members": {
+          "description": "Replaces the whole member list when given.",
+          "items": {
+            "properties": {
+              "description": {
+                "maxLength": 500,
+                "type": "string",
+              },
+              "name": {
+                "description": "The member's name in generated code, e.g. Login; letters, digits, spaces, dashes, dots, underscores.",
+                "maxLength": 100,
+                "type": "string",
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer",
+                  },
+                ],
+                "description": "What is stored and sent: text for a string enum, a whole number for a number enum. Unique in the enum.",
+              },
+            },
+            "required": [
+              "name",
+              "value",
+            ],
+            "type": "object",
+          },
+          "maxItems": 200,
+          "minItems": 1,
+          "type": "array",
+        },
+        "name": {
+          "maxLength": 100,
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "enumId",
+      ],
+      "type": "object",
+    },
+    "name": "update_enum",
+    "title": "Update an enum",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "readOnlyHint": false,
+    },
+    "description": "Changes one variable; send only what changes. WARNING: serviceIds and overrides REPLACE the stored assignments, and serviceIds alone DROPS every per-service value.",
+    "inputSchema": {
+      "properties": {
+        "appliesToFutureServices": {
+          "type": "boolean",
+        },
+        "fileName": {
+          "maxLength": 100,
+          "type": "string",
+        },
+        "key": {
+          "maxLength": 128,
+          "type": "string",
+        },
+        "kind": {
+          "enum": [
+            "plaintext",
+            "secret",
+            "file",
+          ],
+          "type": "string",
+        },
+        "masked": {
+          "type": "boolean",
+        },
+        "overrides": {
+          "additionalProperties": {
+            "maxLength": 8192,
+            "type": "string",
+          },
+          "propertyNames": {
+            "type": "string",
+          },
+          "type": "object",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "serviceIds": {
+          "items": {
+            "type": "string",
+          },
+          "maxItems": 200,
+          "type": "array",
+        },
+        "value": {
+          "maxLength": 8192,
+          "type": "string",
+        },
+        "variableId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "variableId",
+      ],
+      "type": "object",
+    },
+    "name": "update_environment_variable",
+    "title": "Update an environment variable",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "readOnlyHint": false,
+    },
+    "description": "Changes name, description or payload data type of one event. Send only the fields that change.",
+    "inputSchema": {
+      "properties": {
+        "description": {
+          "maxLength": 500,
+          "type": "string",
+        },
+        "eventId": {
+          "type": "string",
+        },
+        "name": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        "payloadDataTypeId": {
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "eventId",
+      ],
+      "type": "object",
+    },
+    "name": "update_event",
+    "title": "Update an event",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "readOnlyHint": false,
+    },
+    "description": "Renames an external tool or changes its description; send only what changes.",
+    "inputSchema": {
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+        },
+        "id": {
+          "description": "Tool id from list_external_tools.",
+          "type": "string",
+        },
+        "name": {
+          "maxLength": 63,
+          "minLength": 2,
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "id",
+      ],
+      "type": "object",
+    },
+    "name": "update_external_tool",
+    "title": "Update an external tool",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "readOnlyHint": false,
+    },
+    "description": "Enables, disables, scopes (serviceIds, jobIds, databaseIds, toolIds) or configures one catalog plugin from list_catalog_plugins: config patches options, version pins a release.",
+    "inputSchema": {
+      "properties": {
+        "config": {
+          "additionalProperties": false,
+          "properties": {
+            "options": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "boolean",
+                  },
+                  {
+                    "type": "number",
+                  },
+                  {
+                    "type": "string",
+                  },
+                  {
+                    "items": {
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "maxItems": 100,
+                    "type": "array",
+                  },
+                  {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "name": {
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                          "type": "string",
+                        },
+                        "serviceIds": {
+                          "items": {
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "maxItems": 200,
+                          "minItems": 1,
+                          "type": "array",
+                        },
+                      },
+                      "required": [
+                        "name",
+                        "serviceIds",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 20,
+                    "type": "array",
+                  },
+                  {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "databaseIds": {
+                          "items": {
+                            "minLength": 1,
+                            "type": "string",
+                          },
+                          "maxItems": 200,
+                          "minItems": 1,
+                          "type": "array",
+                        },
+                        "name": {
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "name",
+                        "databaseIds",
+                      ],
+                      "type": "object",
+                    },
+                    "maxItems": 20,
+                    "type": "array",
+                  },
+                ],
+              },
+              "propertyNames": {
+                "minLength": 1,
+                "type": "string",
+              },
+              "type": "object",
+            },
+            "rules": {
+              "additionalProperties": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                ],
+                "type": "string",
+              },
+              "propertyNames": {
+                "minLength": 1,
+                "type": "string",
+              },
+              "type": "object",
+            },
+          },
+          "type": "object",
+        },
+        "cronJobIds": {
+          "items": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "maxItems": 200,
+          "type": "array",
+        },
+        "databaseIds": {
+          "items": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "maxItems": 200,
+          "type": "array",
+        },
+        "enabled": {
+          "type": "boolean",
+        },
+        "pluginId": {
+          "maxLength": 128,
+          "minLength": 5,
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "serviceConfig": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "options": {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "boolean",
+                    },
+                    {
+                      "type": "number",
+                    },
+                    {
+                      "type": "string",
+                    },
+                    {
+                      "items": {
+                        "minLength": 1,
+                        "type": "string",
+                      },
+                      "maxItems": 100,
+                      "type": "array",
+                    },
+                    {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "name": {
+                            "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                            "type": "string",
+                          },
+                          "serviceIds": {
+                            "items": {
+                              "minLength": 1,
+                              "type": "string",
+                            },
+                            "maxItems": 200,
+                            "minItems": 1,
+                            "type": "array",
+                          },
+                        },
+                        "required": [
+                          "name",
+                          "serviceIds",
+                        ],
+                        "type": "object",
+                      },
+                      "maxItems": 20,
+                      "type": "array",
+                    },
+                    {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "databaseIds": {
+                            "items": {
+                              "minLength": 1,
+                              "type": "string",
+                            },
+                            "maxItems": 200,
+                            "minItems": 1,
+                            "type": "array",
+                          },
+                          "name": {
+                            "pattern": "^[a-z][a-z0-9-]{0,39}$",
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "name",
+                          "databaseIds",
+                        ],
+                        "type": "object",
+                      },
+                      "maxItems": 20,
+                      "type": "array",
+                    },
+                  ],
+                },
+                "propertyNames": {
+                  "minLength": 1,
+                  "type": "string",
+                },
+                "type": "object",
+              },
+              "rules": {
+                "additionalProperties": {
+                  "enum": [
+                    "off",
+                    "warn",
+                    "error",
+                  ],
+                  "type": "string",
+                },
+                "propertyNames": {
+                  "minLength": 1,
+                  "type": "string",
+                },
+                "type": "object",
+              },
+            },
+            "type": "object",
+          },
+          "propertyNames": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "type": "object",
+        },
+        "serviceIds": {
+          "items": {
+            "type": "string",
+          },
+          "maxItems": 200,
+          "type": "array",
+        },
+        "toolIds": {
+          "items": {
+            "minLength": 1,
+            "type": "string",
+          },
+          "maxItems": 200,
+          "type": "array",
+        },
+        "version": {
+          "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$",
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "pluginId",
+      ],
+      "type": "object",
+    },
+    "name": "update_plugin",
+    "title": "Enable, disable, scope or configure a plugin",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "readOnlyHint": false,
+    },
+    "description": "Changes name or description of one process. Give its serviceId and only the fields that change.",
+    "inputSchema": {
+      "properties": {
+        "description": {
+          "maxLength": 500,
+          "type": "string",
+        },
+        "name": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        "processId": {
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "serviceId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "serviceId",
+        "processId",
+      ],
+      "type": "object",
+    },
+    "name": "update_process",
+    "title": "Update a process",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "readOnlyHint": false,
+    },
+    "description": "Changes the name or the description of the project. Send only the fields that change. The address (slug) cannot be changed from here.",
+    "inputSchema": {
+      "properties": {
+        "description": {
+          "maxLength": 1000,
+          "type": "string",
+        },
+        "name": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+      ],
+      "type": "object",
+    },
+    "name": "update_project",
+    "title": "Update a project",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "readOnlyHint": false,
+    },
+    "description": "Changes a rule set for every field that follows it; constraints and suggestFor replace the stored ones.",
+    "inputSchema": {
+      "properties": {
+        "constraints": {
+          "description": "The rules, as JSON Schema keywords like a field's constraints.",
+          "properties": {
+            "endsWith": {
+              "description": "Text the value must end with, matched literally.",
+              "maxLength": 200,
+              "type": "string",
+            },
+            "exclusiveMaximum": {
+              "type": "number",
+            },
+            "exclusiveMinimum": {
+              "type": "number",
+            },
+            "format": {
+              "enum": [
+                "email",
+                "uuid",
+                "url",
+                "date-time",
+                "date",
+                "time",
+                "ipv4",
+                "ipv6",
+                "hostname",
+              ],
+              "type": "string",
+            },
+            "includes": {
+              "description": "Text the value must contain, matched literally.",
+              "maxLength": 200,
+              "type": "string",
+            },
+            "maxItems": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer",
+            },
+            "maxLength": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer",
+            },
+            "maximum": {
+              "type": "number",
+            },
+            "minItems": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer",
+            },
+            "minLength": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer",
+            },
+            "minimum": {
+              "type": "number",
+            },
+            "multipleOf": {
+              "exclusiveMinimum": 0,
+              "type": "number",
+            },
+            "pattern": {
+              "description": "A regular expression the text must match.",
+              "maxLength": 500,
+              "type": "string",
+            },
+            "startsWith": {
+              "description": "Text the value must start with, matched literally.",
+              "maxLength": 200,
+              "type": "string",
+            },
+            "uniqueItems": {
+              "type": "boolean",
+            },
+          },
+          "type": "object",
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string",
+            },
+            {
+              "type": "null",
+            },
+          ],
+        },
+        "fieldType": {
+          "description": "The field type the set is for, as list_data_types names it (e.g. STRING, or a data type's name); only fields of this type can follow it.",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        "name": {
+          "description": "Unique in the project, case does not count.",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "ruleSetId": {
+          "description": "A rule set id from list_rule_sets.",
+          "type": "string",
+        },
+        "suggestFor": {
+          "description": "Field names the editor offers this set for first; empty means never.",
+          "items": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string",
+          },
+          "maxItems": 20,
+          "type": "array",
+        },
+      },
+      "required": [
+        "projectId",
+        "ruleSetId",
+      ],
+      "type": "object",
+    },
+    "name": "update_rule_set",
+    "title": "Update a rule set",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "readOnlyHint": false,
+    },
+    "description": "Changes name, description or baseUrl of one service. Send only the fields that change. Which plugins generate it is set on the project's plugins, not here.",
+    "inputSchema": {
+      "properties": {
+        "baseUrl": {
+          "maxLength": 200,
+          "type": "string",
+        },
+        "description": {
+          "maxLength": 500,
+          "type": "string",
+        },
+        "name": {
+          "maxLength": 100,
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "serviceId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "serviceId",
+      ],
+      "type": "object",
+    },
+    "name": "update_service",
+    "title": "Update a service",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "readOnlyHint": false,
+    },
+    "description": "Changes name or description of one workflow. Steps and arrows change through add_workflow_steps and remove_workflow_elements.",
+    "inputSchema": {
+      "properties": {
+        "description": {
+          "maxLength": 500,
+          "type": "string",
+        },
+        "name": {
+          "maxLength": 100,
+          "type": "string",
+        },
+        "projectId": {
+          "type": "string",
+        },
+        "responseFormat": {
+          "enum": [
+            "concise",
+            "detailed",
+          ],
+          "type": "string",
+        },
+        "workflowId": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "projectId",
+        "workflowId",
+      ],
+      "type": "object",
+    },
+    "name": "update_workflow",
+    "title": "Rename a workflow",
+  },
+  {
+    "annotations": {
+      "readOnlyHint": true,
+    },
+    "description": "Genara OSS has one person and no accounts: every tool may read and write everything.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object",
+    },
+    "name": "whoami",
+    "title": "Local user",
+  },
+]
+`;
+
+exports[`tool surface server instructions 1`] = `"Ids come from list_projects, list_services and search; never invent one. A tool description is kept short: help(topic: tool name) returns the full text of those that have one. Most tools take responseFormat: "concise" answers with ids, names and what a follow-up call needs, without descriptions, timestamps or nested detail; the default "detailed" answers in full. Prefer "concise" to find an id, check that something exists, count or list names; use "detailed" when the answer says what something does or is for, since only detailed has descriptions, and read the one entry in "detailed" right before update_data_type or replace_table, because concise drops nested detail such as field constraints. An answer is JSON or, when that is clearly shorter, TOON: a list of like objects reads \`name[count]{key1,key2}:\` followed by one comma-separated row per item; null in a row means the field is not set, so leave it out when you write. list_endpoints and list_processes need a serviceId, so call list_services first. Every create_ tool takes a list, one element or many, and answers per element in input order; a failing element does not stop the rest. A reference in a create may be an id or the name of an element that already exists, so create services before the endpoints that name them. A column takes unique: true for a unique value. list_data_types can be very large on a big project: view "summary" answers overviews and unused types in one small call, search finds one type, and the full list can be read from the saved result file in pieces. update_data_type replaces the whole field list: read the type first and send every field you keep. A data type or endpoint that is still referenced cannot be deleted: check_references names what holds it; for an endpoint, clear its responseDataTypes with update_endpoint first. Only the workflow actor "World" makes an endpoint public; an actor with any other name is just a named caller. projectId is a project id or slug from list_projects."`;

@@ -1,0 +1,44 @@
+# Nur auf dem Default-Branch, wie libraries/permission-contract.
+# Name der Einheit steht nur hier; Job-Namen leiten sich ab (mcp-core:test, mcp-core:mark-deployed).
+spec:
+  inputs:
+    unit:
+      default: mcp-core
+---
+
+workflow:
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+include:
+  - local: '.gitlab-ci-bun-base.yml'
+    inputs:
+      unit: $[[ inputs.unit ]]
+
+stages:
+  - test
+
+variables:
+  BUN_PROJECT_PATH: services/genara-oss/packages/mcp-core
+
+"$[[ inputs.unit ]]:test":
+  stage: test
+  image: oven/bun:${BUN_VERSION}
+  extends: .cd-into-bun-project
+  script:
+    # Workspace-Lib project-specification-ts: dist/ ist git-ignored, ohne Bau findet der Link nichts.
+    - sh "$CI_PROJECT_DIR/utils/libs-build.sh" .
+    # Eigenes bun.lock: frozen, sonst merkt die Pipeline keinen nicht nachgezogenen Lock.
+    - !reference [.bun-install-frozen, script]
+    - !reference [.bun-lint-ci, script]
+    - !reference [.bun-typecheck, script]
+    # coverageThreshold = 1.0 in bunfig.toml: gerissene Coverage = Exit 1.
+    - bun run test:ci --reporter=junit --reporter-outfile=junit.xml
+  coverage: '/All files\s*\|\s*[\d.]+\s*\|\s*([\d.]+)/'
+  artifacts:
+    when: always
+    reports:
+      junit: "$BUN_PROJECT_PATH/junit.xml"
+
+# Kein build/publish: mcp-server (Workspace) und genara-oss (file:) bauen den Kern selbst.
+# mark-deployed kommt aus .gitlab-ci-bun-base.yml.

@@ -1,0 +1,75 @@
+.button-default {
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  padding: 12px 24px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  transition: all 0.2s ease;
+  justify-content: center;
+  gap: 0.5rem;
+
+  &:active {
+    opacity: 0.8;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.cta-button {
+  @extend .button-default;
+  color: var(--text-on-accent);
+  background-color: var(--accent-solid);
+  &:hover {
+    background-color: var(--accent-solid-light-hover);
+  }
+}
+
+.secondary-button {
+  @extend .button-default;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+
+  &:hover {
+    border-color: var(--accent-primary);
+  }
+}
+
+.medium-button {
+  @extend .button-default;
+  padding: 9px 22px;
+  font-size: 0.8125rem;
+}
+
+.small-button {
+  @extend .button-default;
+  padding: 7px 12px;
+  font-size: 0.75rem;
+}
+
+.danger-button {
+  @extend .button-default;
+  background-color: var(--destructive);
+  color: var(--text-on-accent);
+  font-weight: 600;
+
+  &:hover:not(:disabled) {
+    background-color: var(--destructive-hover);
+  }
+}
+
+.danger-outline-button {
+  @extend .button-default;
+  background-color: transparent;
+  border: 1px solid var(--destructive-border);
+  color: var(--destructive);
+
+  &:hover:not(:disabled) {
+    background-color: var(--destructive-icon-bg);
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "io.genara.monorepo-base",
+  "version": "1.9.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@genara-io/sdk": "^0.9.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  }
+}

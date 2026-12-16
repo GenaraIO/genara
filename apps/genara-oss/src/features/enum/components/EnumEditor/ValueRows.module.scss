@@ -1,0 +1,145 @@
+.frame {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  background: var(--bg-secondary);
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) 20px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-top: 1px solid transparent;
+  border-bottom: 1px solid transparent;
+
+  @media (max-width: 640px) {
+    grid-template-columns: 14px minmax(0, 1fr) minmax(0, 1fr) 20px;
+
+    .descriptionCell {
+      display: none;
+    }
+  }
+}
+
+.head {
+  padding-top: 9px;
+  padding-bottom: 9px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.dragging {
+  opacity: 0.5;
+}
+
+.grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  color: var(--text-muted);
+  cursor: grab;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+.cellInput {
+  padding: 4px 9px;
+  font-size: 12.5px;
+}
+
+.mono {
+  font-family: var(--font-geist-mono), monospace;
+}
+
+.descriptionInput {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  text-overflow: ellipsis;
+
+  &::placeholder {
+    color: var(--text-muted);
+  }
+
+  &:hover {
+    border-color: var(--border-default);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--accent-primary);
+    color: var(--text-primary);
+  }
+}
+
+.menuButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    color: var(--text-primary);
+  }
+}
+
+.addRow {
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+}
+
+.addIcon {
+  color: var(--text-muted);
+}
+
+.addInput {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+  background: var(--field-bg);
+  color: var(--text-primary);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12.5px;
+
+  &::placeholder {
+    color: var(--text-muted);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px var(--color-purple-lighter);
+  }
+}
+
+.addButton {
+  white-space: nowrap;
+}

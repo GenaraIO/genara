@@ -1,0 +1,234 @@
+.matrix {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.search {
+  width: 260px;
+  max-width: 100%;
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.toggleAll {
+  margin-left: auto;
+}
+
+.scroll {
+  height: max(460px, calc(100vh - 290px));
+  overflow: auto;
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  background: var(--bg-secondary);
+  isolation: isolate;
+}
+
+.table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.corner,
+.callerHead {
+  position: sticky;
+  top: 0;
+  height: 58px;
+  border-bottom: 1px solid var(--border-default);
+  background: var(--bg-inset);
+}
+
+.corner {
+  left: 0;
+  z-index: 3;
+  width: 300px;
+  min-width: 300px;
+  max-width: 300px;
+  padding: 0 16px;
+  border-right: 1px solid var(--border-default);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 9.5px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.callerHead {
+  z-index: 2;
+  width: 120px;
+  min-width: 120px;
+  padding: 0;
+  border-right: 1px solid var(--border-muted);
+}
+
+.callerButton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  height: 100%;
+  padding: 0 8px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--bg-row-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: -2px;
+  }
+}
+
+.callerName {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+
+.callerKind {
+  font-size: 10px;
+  white-space: nowrap;
+  color: var(--accent-primary);
+}
+
+.callerCount {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.groupRow {
+  background: var(--bg-inset);
+}
+
+.groupCell,
+.endpointCell {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  border-right: 1px solid var(--border-default);
+  font-weight: 400;
+  text-align: left;
+}
+
+.groupCell {
+  height: 42px;
+  padding: 0;
+  border-bottom: 1px solid var(--border-muted);
+  background: var(--bg-inset);
+}
+
+.groupToggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 0 16px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: -2px;
+  }
+}
+
+.groupName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.groupCount {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.endpointCell {
+  height: 36px;
+  padding: 0 16px 0 36px;
+  border-bottom: 1px solid var(--border-muted);
+  background: var(--bg-secondary);
+}
+
+.endpointLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.endpointPath {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.cell {
+  border-right: 1px solid var(--border-muted);
+  border-bottom: 1px solid var(--border-muted);
+  text-align: center;
+}
+
+.check,
+.groupCheck {
+  justify-content: center;
+}
+
+.groupCheck {
+  gap: 6px;
+}
+
+.partial {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}

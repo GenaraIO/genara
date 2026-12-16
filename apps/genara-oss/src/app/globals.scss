@@ -1,0 +1,74 @@
+@use "../components/layout/Header/Header.module.scss" as header;
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  font-family:
+    var(--font-geist-sans),
+    system-ui,
+    -apple-system,
+    sans-serif;
+}
+
+:root {
+  line-height: 1.5;
+  font-weight: 400;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  color: var(--text-primary);
+  overflow: hidden;
+  min-height: 100vh;
+  min-width: 360px;
+}
+
+a {
+  text-decoration: none;
+}
+
+div {
+  scrollbar-color: var(--scrollbar-color) transparent;
+}
+
+code {
+  -webkit-user-select: all;
+  user-select: all;
+}
+
+pre code {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.layout-children {
+  height: 100vh;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  background-color: var(--bg-primary);
+}
+
+body:has(header) .layout-children {
+  height: calc(100vh - header.$HeaderHeight);
+}
+
+html[data-assistant="open"] .layout-children {
+  padding-right: var(--assistant-width, 340px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

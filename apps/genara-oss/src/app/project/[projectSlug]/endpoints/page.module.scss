@@ -1,0 +1,476 @@
+@use "../../../../styles/http-methods.scss";
+@use "../../../../styles/page-layout.scss" as page;
+@use "../../../../styles/filter-chips.scss" as chips;
+
+.container {
+  @include page.container;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.errorText {
+  color: var(--destructive);
+  margin-bottom: 16px;
+}
+
+$control-height: 38px;
+
+.filtersSection {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+
+  .searchWrapper {
+    flex: 0 1 300px;
+    min-width: 180px;
+  }
+}
+
+.filterSelect {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 140px;
+}
+
+.filtersRight {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.hiddenCount {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.filterButton {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 12px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 13px;
+  cursor: pointer;
+  font-weight: 500;
+  white-space: nowrap;
+  box-sizing: border-box;
+  transition: all 0.2s ease;
+
+  &:hover {
+    border-color: var(--accent-primary);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    border-color: var(--border-default);
+  }
+}
+
+.clearButton {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: $control-height;
+  padding: 0 12px;
+  background: transparent;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  box-sizing: border-box;
+  transition: all 0.2s ease;
+
+  &:hover {
+    border-color: var(--destructive);
+    color: var(--destructive);
+  }
+}
+
+.table {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 14px;
+  overflow: hidden;
+
+  a {
+    text-decoration: none;
+    color: inherit;
+  }
+}
+
+.tableHeader {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) minmax(0, 200px) minmax(0, 170px);
+  column-gap: 20px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.tableHeaderCell {
+  color: var(--text-muted);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tableRow {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) minmax(0, 200px) minmax(0, 170px);
+  column-gap: 20px;
+  align-items: center;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-default);
+  cursor: pointer;
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: var(--bg-row-hover);
+  }
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.selecting .tableHeader,
+.selecting .tableRow {
+  grid-template-columns: 20px 70px minmax(0, 1fr) minmax(0, 200px) minmax(0, 170px);
+}
+
+.rowChecked,
+.rowChecked:hover {
+  background: var(--color-purple-lighter);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+}
+
+.selectToggle {
+  height: $control-height;
+  white-space: nowrap;
+}
+
+.pathCell {
+  min-width: 0;
+  color: var(--text-primary);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.nameCell {
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.serviceCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: 13px;
+
+  svg {
+    flex-shrink: 0;
+    color: var(--text-muted);
+  }
+}
+
+.serviceName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emptyState {
+  padding: 48px;
+  text-align: center;
+
+  p {
+    color: var(--text-secondary);
+    margin: 0;
+  }
+}
+
+.groupBar {
+  display: flex;
+  height: $control-height;
+  align-items: center;
+  gap: 8px;
+}
+
+.groupBarLabel {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  height: $control-height;
+  padding: 3px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+
+.segment {
+  padding: 0 12px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    color: var(--text-primary);
+    background: var(--bg-elevated);
+  }
+}
+
+.segmentActive,
+.segmentActive:hover {
+  background: var(--color-purple-overlay);
+  box-shadow: inset 0 0 0 1px var(--badge-ref-border);
+  color: var(--text-primary);
+}
+
+.groupHeader {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: 38px;
+  padding: 0 20px;
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border-default);
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: var(--bg-row-hover);
+  }
+}
+
+.groupToggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: -2px;
+    border-radius: 4px;
+  }
+}
+
+.groupIcon {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.groupName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.groupNameMono {
+  font-family: var(--font-geist-mono), monospace;
+}
+
+.groupCount {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 1023px) {
+  .filtersSection {
+    .searchWrapper {
+      flex: 1 1 100%;
+    }
+  }
+
+  .tableHeader,
+  .tableRow {
+    gap: 16px;
+  }
+
+  .pathCell,
+  .nameCell,
+  .serviceCell {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .groupHeader {
+    height: 44px;
+  }
+}
+
+@media (max-width: 767px) {
+  .filterWrapper {
+    flex: 1 1 0;
+
+    > .filterButton {
+      justify-content: space-between;
+      width: 100%;
+    }
+  }
+
+  .serviceDropdown {
+    left: auto;
+    right: 0;
+    max-width: calc(100vw - 40px);
+  }
+
+  .filtersRight {
+    flex-wrap: wrap;
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .groupBar {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .groupBarLabel {
+    display: none;
+  }
+
+  .selectToggle {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+
+  .selectLabel {
+    display: none;
+  }
+
+  .segmented {
+    flex: 1;
+  }
+
+  .segment {
+    flex: 1;
+  }
+
+  .toggleAllButton {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+
+  .toggleAllLabel {
+    display: none;
+  }
+
+  .tableHeader {
+    display: none;
+  }
+
+  .tableRow {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "method path path"
+      "method name service";
+    gap: 4px 12px;
+    align-items: start;
+    padding: 12px 14px;
+  }
+
+  .selecting .tableRow {
+    grid-template-columns: 20px 64px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "check method path path"
+      "check method name service";
+  }
+
+  .check {
+    grid-area: check;
+    align-items: flex-start;
+    padding-top: 2px;
+  }
+
+  .methodBadge {
+    grid-area: method;
+    justify-self: start;
+  }
+
+  .pathCell {
+    grid-area: path;
+  }
+
+  .nameCell {
+    grid-area: name;
+    font-size: 13px;
+  }
+
+  .serviceCell {
+    grid-area: service;
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+}
+
+.segmented {
+  @include chips.group;
+}
+
+.segment {
+  @include chips.chip(md);
+}
+
+.segmentActive,
+.segmentActive:hover {
+  @include chips.chip-active;
+}

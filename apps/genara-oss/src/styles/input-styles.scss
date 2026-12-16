@@ -1,0 +1,28 @@
+.base-input {
+  width: 100%;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  padding: 10px 12px;
+  color: var(--text-primary);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s ease;
+  font-family: inherit;
+
+  &:focus {
+    border-color: var(--accent-primary);
+  }
+}
+
+.input-secondary {
+  background-color: var(--bg-primary) !important;
+}
+
+.text-area--default {
+  background-color: var(--bg-primary) !important;
+  min-height: 100px;
+  border-radius: 12px;
+  padding: 10px 12px !important;
+  resize: vertical;
+}

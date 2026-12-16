@@ -1,0 +1,119 @@
+@use "../../../components/layout/Header/Header.module.scss" as header;
+
+$drawer-max: 1023px;
+$mobile-max: 767px;
+
+.layoutContainer {
+  background-color: var(--bg-secondary);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.mainContainer {
+  display: flex;
+  flex-direction: row;
+  flex: 1;
+  max-height: calc(100vh - header.$HeaderHeight);
+  max-height: calc(100dvh - header.$HeaderHeight);
+  min-height: 0;
+  overflow: hidden;
+
+  @media (max-width: $drawer-max) {
+    position: relative;
+    isolation: isolate;
+  }
+}
+
+.sidebar {
+  background: var(--bg-secondary);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  --sidebar-collapse-duration: 0.3s;
+  transition: width var(--sidebar-collapse-duration) ease;
+  width: 240px;
+
+  &.collapsed,
+  :global(html[data-sidebar="collapsed"]) & {
+    width: 60px;
+  }
+
+  @media (max-width: $drawer-max) {
+    &,
+    &.collapsed,
+    :global(html[data-sidebar="collapsed"]) & {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: var(--z-sticky);
+      width: 60px;
+    }
+
+    &[data-drawer="open"],
+    :global(html[data-sidebar="collapsed"]) &[data-drawer="open"] {
+      width: 260px;
+      box-shadow: 0 10px 30px var(--shadow-color);
+    }
+  }
+
+  @media (max-width: $mobile-max) {
+    &,
+    &.collapsed,
+    :global(html[data-sidebar="collapsed"]) & {
+      width: 0;
+    }
+
+    &[data-drawer="open"],
+    :global(html[data-sidebar="collapsed"]) &[data-drawer="open"] {
+      width: min(280px, 85vw);
+    }
+  }
+}
+
+.drawerBackdrop {
+  display: none;
+
+  @media (max-width: $drawer-max) {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: var(--z-docked);
+    border: none;
+    padding: 0;
+    background: var(--modal-backdrop);
+    cursor: pointer;
+  }
+}
+
+.unavailable {
+  background-color: var(--bg-primary);
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.content {
+  background-color: var(--bg-primary);
+  border-top: 1px solid var(--border-default);
+  border-left: 1px solid var(--border-default);
+  border-top-left-radius: 18px;
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+
+  @media (max-width: $drawer-max) {
+    margin-left: 60px;
+  }
+
+  @media (max-width: $mobile-max) {
+    margin-left: 0;
+    border-left: none;
+    border-top-left-radius: 0;
+  }
+}

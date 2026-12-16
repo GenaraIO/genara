@@ -1,0 +1,141 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { getPluginCacheDir } from '../home';
+import { readCredentials } from '../cli/config';
+
+export const DEFAULT_REGISTRY_URL = 'https://registry.genara.io';
+
+export type RegistryErrorCode = 'ERR_REGISTRY_NOT_CONFIGURED' | 'ERR_REGISTRY_UNAVAILABLE' | 'ERR_REGISTRY_REJECTED' | 'ERR_REGISTRY_BAD_ANSWER';
+
+export class RegistryError extends Error {
+  constructor(
+    readonly code: RegistryErrorCode,
+    message: string,
+    readonly status = 502,
+  ) {
+    super(message);
+  }
+}
+
+// Replaceable so a test never reaches the network.
+export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+
+const realFetch: FetchLike = (input, init) => fetch(input, init);
+
+let fetchImpl: FetchLike = realFetch;
+
+export const setRegistryFetch = (impl: FetchLike | null): void => {
+  fetchImpl = impl ?? realFetch;
+};
+
+/** The registry base without a trailing slash; an empty GENARA_REGISTRY_URL switches the registry off. */
+export function getRegistryUrl(): string | null {
+  const configured = process.env.GENARA_REGISTRY_URL;
+  if (configured === undefined) return DEFAULT_REGISTRY_URL;
+  // Trailing slashes only.
+  const trimmed = configured.trim().replace(/\/+$/, '');
+  return trimmed === '' ? null : trimmed;
+}
+
+export type CatalogRow = Record<string, unknown> & { id: string; version: string; path?: string; artifactId?: string };
+export type VersionRow = { version: string; publishedAt: string; yanked: boolean; deprecationNote?: string | null };
+export type ArtifactPackage = { packageVersion: number; manifest: Record<string, unknown> & { id: string; version: string }; bundle: { formatVersion: number; entry: string; files: Record<string, string> } };
+
+/** The registry's own error code (ERR_ARTIFACT_VERSION_NOT_A_BUMP …) and the fields it names, when the body carries them. */
+async function readErrorCode(response: Response): Promise<string | null> {
+  try {
+    const body = (await response.json()) as { code?: unknown; details?: unknown };
+    if (typeof body.code !== 'string') return null;
+    const details = (Array.isArray(body.details) ? body.details : [])
+      .map((detail: { field?: unknown; code?: unknown }) => [detail.field, detail.code].filter((part) => typeof part === 'string').join(' '))
+      .filter((line: string) => line !== '');
+    return details.length > 0 ? `${body.code} (${details.join('; ')})` : body.code;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * GENARA_REGISTRY_TOKEN first (CI); else what `genara login` stored: a PAT as bearer, a session as the front-door cookie.
+ * registry.genara.io is the same front door as app.genara.io, so the login credentials are its credentials.
+ */
+export function buildRegistryAuth(): Record<string, string> {
+  const token = process.env.GENARA_REGISTRY_TOKEN?.trim();
+  if (token) return { authorization: `Bearer ${token}` };
+  const credentials = readCredentials();
+  if (credentials?.pat) return { authorization: `Bearer ${credentials.pat}` };
+  if (credentials?.sessionId) return { cookie: `__Host-sessionId=${credentials.sessionId}` };
+  return {};
+}
+
+/** Where a read goes: the signed-in route with credentials, else /public, which lists only listed and seeded plugins. */
+export const buildReadRoute = (route: string, auth: Record<string, string> = buildRegistryAuth()): string =>
+  Object.keys(auth).length > 0 ? route : `/public${route}`;
+
+async function requestRegistry(route: string, init: RequestInit = {}): Promise<unknown> {
+  const base = getRegistryUrl();
+  if (!base) throw new RegistryError('ERR_REGISTRY_NOT_CONFIGURED', 'GENARA_REGISTRY_URL is empty.', 503);
+  let response: Response;
+  try {
+    response = await fetchImpl(`${base}${route}`, {
+      ...init,
+      headers: { 'content-type': 'application/json', ...buildRegistryAuth(), ...(init.headers ?? {}) },
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (error) {
+    throw new RegistryError('ERR_REGISTRY_UNAVAILABLE', `Registry ${base} is not reachable: ${error instanceof Error ? error.message : String(error)}`, 503);
+  }
+  if (!response.ok) {
+    const code = response.status >= 500 ? 'ERR_REGISTRY_UNAVAILABLE' : 'ERR_REGISTRY_REJECTED';
+    const reason = await readErrorCode(response);
+    throw new RegistryError(code, `Registry ${base} answered ${response.status} for ${route}${reason ? `: ${reason}` : ''}.`, response.status === 404 ? 404 : response.status >= 500 ? 503 : 502);
+  }
+  try {
+    return await response.json();
+  } catch {
+    throw new RegistryError('ERR_REGISTRY_BAD_ANSWER', `Registry answered ${route} with something that is not JSON.`);
+  }
+}
+
+const encodePin = (pin: string): string => pin.split('/').map(encodeURIComponent).join('/');
+
+export async function readRegistryCatalog(): Promise<CatalogRow[]> {
+  const rows = await requestRegistry(buildReadRoute('/catalog'));
+  if (!Array.isArray(rows)) throw new RegistryError('ERR_REGISTRY_BAD_ANSWER', 'The registry catalog is not a list.');
+  return rows.filter((row): row is CatalogRow => typeof row === 'object' && row !== null && typeof (row as CatalogRow).id === 'string' && typeof (row as CatalogRow).version === 'string');
+}
+
+export async function readRegistryVersions(pin: string): Promise<VersionRow[]> {
+  const rows = await requestRegistry(buildReadRoute(`/artifacts/${encodePin(pin)}`));
+  if (!Array.isArray(rows)) throw new RegistryError('ERR_REGISTRY_BAD_ANSWER', 'The version list is not a list.');
+  return rows as VersionRow[];
+}
+
+const cacheFile = (pluginPath: string, version: string): string => path.join(getPluginCacheDir(), ...pluginPath.split('/'), version, 'artifact.json');
+
+export function readCachedArtifact(pluginPath: string, version: string): ArtifactPackage | null {
+  const file = cacheFile(pluginPath, version);
+  if (!existsSync(file)) return null;
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')) as ArtifactPackage;
+  } catch {
+    return null;
+  }
+}
+
+/** One pinned version: the cache under GENARA_HOME first, then the registry, whose answer is cached. */
+export async function readRegistryArtifact(pin: string, pluginPath: string, version: string): Promise<ArtifactPackage> {
+  const cached = readCachedArtifact(pluginPath, version);
+  if (cached) return cached;
+  const pkg = (await requestRegistry(buildReadRoute(`/artifacts/${encodePin(pin)}/${encodeURIComponent(version)}`))) as ArtifactPackage;
+  if (!pkg || typeof pkg !== 'object' || !pkg.manifest || !pkg.bundle) throw new RegistryError('ERR_REGISTRY_BAD_ANSWER', 'The artifact has no manifest or bundle.');
+  const file = cacheFile(pluginPath, version);
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(pkg), 'utf8');
+  return pkg;
+}
+
+/** Pushes one plugin to the registry; only ever called on an explicit publish. */
+export async function publishRegistryArtifact(manifest: { id: string; version: string }, bundle: unknown): Promise<{ artifactId: string; path: string; version: string }> {
+  return (await requestRegistry('/publish', { method: 'POST', body: JSON.stringify({ version: manifest.version, manifest, bundle }) })) as { artifactId: string; path: string; version: string };
+}

@@ -1,0 +1,239 @@
+import type { ChangeSet } from '@genara-io/sdk';
+import type { Credentials } from './config';
+import { CliError, parseRetryAfter } from './errors';
+
+export const DEFAULT_API_BASE = process.env.GENARA_API_BASE ?? 'https://app.genara.io';
+
+// Behind the front door, every backend hangs under one origin at its own `exposedAt` prefix.
+// A local stack runs them on separate ports instead, so both roots can be pointed elsewhere.
+export const authRoot = (apiBase: string): string =>
+  process.env.GENARA_AUTH_URL?.replace(/\/$/, '') ?? `${apiBase}/api/auth-service`;
+
+export const codegenRoot = (apiBase: string): string =>
+  process.env.GENARA_CODEGEN_URL?.replace(/\/$/, '') ?? `${apiBase}/api/code-generator-service`;
+
+/** The server's answer to a sync: the current spec and the edits from the previous render to it. */
+export type SyncResult = { spec: unknown; changeSet: ChangeSet };
+
+/** Raw bodies past this length are cut; a JSON body is parsed whole first, so the cut never breaks it. */
+const MAX_RAW_BODY_CHARS = 300;
+
+/** The plugin lines of a failed render that say what went wrong, as `plugin: line`. */
+const collectRenderErrors = (params: unknown): string[] => {
+  const logs = (params as { logs?: unknown } | null | undefined)?.logs;
+  if (typeof logs !== 'object' || logs === null) return [];
+  return Object.entries(logs).flatMap(([plugin, lines]) =>
+    Array.isArray(lines) ? lines.filter((line): line is string => typeof line === 'string' && line.startsWith('error')).map((line) => `${plugin}: ${line}`) : [],
+  );
+};
+
+/** The error code and detail of a JSON error body, or the raw text when the body is not one. */
+export function formatErrorBody(text: string): { code: string | null; text: string } {
+  const raw = text.slice(0, MAX_RAW_BODY_CHARS);
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return { code: null, text: raw };
+  }
+  if (typeof body !== 'object' || body === null) return { code: null, text: raw };
+  const { code, detail, message, params } = body as { code?: unknown; detail?: unknown; message?: unknown; params?: unknown };
+  const extra = [detail, message].find((value): value is string => typeof value === 'string' && value !== code);
+  if (typeof code !== 'string') return { code: null, text: extra ?? raw };
+  const lines = [extra ? `${code}: ${extra}` : code, ...collectRenderErrors(params)];
+  return { code, text: lines.join('\n  ') };
+}
+
+/** The next step for the failures a user can fix; null when there is nothing to suggest. */
+export function pickErrorHint(what: string, status: number, code: string | null): string | null {
+  if (status === 429) return 'The platform allows only a few syncs in a short time. Wait a few minutes, then run `genara run`.';
+  if (code === 'ERR_PROJECT_NOT_FOUND') return 'Check the link with `genara link --list` and the platform address.';
+  if (code === 'ERR_EXPORT_ACCESS_UNENFORCED') return 'A service has access rules that no plugin enforces. Add an auth guard plugin for it on the platform.';
+  if (code === 'ERR_RENDER_FAILED') return 'A plugin failed on the current spec; the lines above name it. Fix the project on the platform, the next change syncs again.';
+  if (code === 'ERR_VALIDATION' && what === 'sync') return 'The platform refused .genara/spec.json, the base of the last sync. Delete that file and run again; the next sync starts over.';
+  return null;
+}
+
+/** The JSON body of a successful answer; an HTML page or other text means the address points elsewhere. */
+async function readJson<T>(response: Response): Promise<T> {
+  const text = await response.text();
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    const type = response.headers.get('content-type') ?? 'no content type';
+    throw new CliError('http_error', `${response.url} answered ${response.status} with ${type}, not JSON`, 'Check the address: GENARA_API_BASE or a GENARA_*_URL points at something that is not the Genara API.');
+  }
+}
+
+const failed = async (response: Response, what: string): Promise<never> => {
+  const body = formatErrorBody(await response.text().catch(() => ''));
+  // The guard names the scope it wanted in this header, and only there: the body stays a code.
+  const scope = response.headers.get('www-authenticate');
+  const tail = scope === null ? body.text : `${body.text} [${scope}]`;
+  const message = `${what} failed (${response.status}): ${tail}`;
+  const details = { status: response.status, retryAfterMs: parseRetryAfter(response.headers.get('retry-after')) };
+  if (response.status === 401) throw new CliError('not_logged_in', message, 'Run `genara login` again; the session or token is no longer valid.', details);
+  throw new CliError('http_error', message, pickErrorHint(what, response.status, body.code) ?? undefined, details);
+};
+
+export async function login(
+  apiBase: string,
+  email: string,
+  password: string,
+): Promise<{ userId: string; email: string; sessionId: string }> {
+  const response = await fetch(`${authRoot(apiBase)}/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password, userAgent: 'genara-cli' }),
+  });
+  if (!response.ok) await failed(response, 'login');
+  return await readJson<{ userId: string; email: string; sessionId: string }>(response);
+}
+
+// A PAT rides as a bearer straight through to token-service /authz.
+// This is §10's one exception to "client authorization is discarded" (auth seam [ext_authz]). It needs no cookie exchange.
+// Every other credential (browser/password login) is a session id, sent as the front-door cookie.
+const authed = (credentials: Credentials): HeadersInit =>
+  credentials.pat
+    ? { authorization: `Bearer ${credentials.pat}`, 'content-type': 'application/json' }
+    : { cookie: `__Host-sessionId=${credentials.sessionId}`, 'content-type': 'application/json' };
+
+export const projectRoot = (apiBase: string): string =>
+  process.env.GENARA_PROJECT_URL?.replace(/\/$/, '') ?? `${apiBase}/api/project-service`;
+
+export const pluginRoot = (apiBase: string): string =>
+  process.env.GENARA_PLUGIN_URL?.replace(/\/$/, '') ?? `${apiBase}/api/plugin-service`;
+
+/** The latest published version per plugin path (genara/zod), as the registry serves it to this caller. */
+export async function fetchCatalogVersions(credentials: Credentials): Promise<Map<string, string>> {
+  const response = await fetch(`${pluginRoot(credentials.apiBase)}/catalog`, {
+    headers: authed(credentials),
+  });
+  if (!response.ok) await failed(response, 'catalog');
+  const entries = await readJson<{ path?: unknown; version?: unknown }[]>(response);
+  return new Map(
+    entries.flatMap((entry) =>
+      typeof entry.path === 'string' && typeof entry.version === 'string'
+        ? [[entry.path, entry.version] as const]
+        : [],
+    ),
+  );
+}
+
+/** Publishes one plugin under the namespace its path names; the registry checks the publish right there. */
+export async function publishArtifact(
+  credentials: Credentials,
+  manifest: { id: string; version: string },
+  bundle: unknown,
+): Promise<{ artifactId: string; path: string; version: string }> {
+  const response = await fetch(`${pluginRoot(credentials.apiBase)}/publish`, {
+    method: 'POST',
+    headers: authed(credentials),
+    body: JSON.stringify({ version: manifest.version, manifest, bundle }),
+  });
+  if (!response.ok) await failed(response, `publish ${manifest.id}@${manifest.version}`);
+  return await readJson<{ artifactId: string; path: string; version: string }>(response);
+}
+
+/**
+ * Redeems the one-time code the loopback page posted for a session (RFC 7636 PKCE). Sending the
+ * verifier here is what makes the code worthless to whatever received the loopback POST alone.
+ */
+export async function exchangeCliLoginCode(
+  apiBase: string,
+  code: string,
+  codeVerifier: string,
+): Promise<{ userId: string; email: string; sessionId: string }> {
+  const response = await fetch(`${authRoot(apiBase)}/cli-login/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ code, codeVerifier }),
+  });
+  if (!response.ok) await failed(response, 'CLI login code exchange');
+  return await readJson<{ userId: string; email: string; sessionId: string }>(response);
+}
+
+/** Renders previousSpec and the current spec upstream and returns the change between them. */
+export async function fetchSync(
+  credentials: Credentials,
+  projectId: string,
+  previousSpec?: unknown,
+  serviceIds?: string[],
+): Promise<SyncResult> {
+  const body = {
+    ...(previousSpec !== undefined ? { previousSpec } : {}),
+    ...(serviceIds?.length ? { serviceIds } : {}),
+  };
+  const response = await fetch(`${codegenRoot(credentials.apiBase)}/${encodeURIComponent(projectId)}/sync`, {
+    method: 'POST',
+    headers: authed(credentials),
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) await failed(response, 'sync');
+  return await readJson<SyncResult>(response);
+}
+
+/**
+ * Calls onTick for every change of the project until the server ends the stream (it does so after
+ * ~55 s, before the route timeout) or the request is aborted. Heartbeat comments carry no data.
+ */
+export async function streamChanges(
+  credentials: Credentials,
+  projectId: string,
+  onTick: () => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const response = await fetch(`${projectRoot(credentials.apiBase)}/${encodeURIComponent(projectId)}/changes/stream`, {
+    headers: { ...authed(credentials), accept: 'text/event-stream' },
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok || !response.body) await failed(response, 'change stream');
+
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+    buffer += decoder.decode(chunk, { stream: true });
+    for (let end = buffer.indexOf('\n\n'); end !== -1; end = buffer.indexOf('\n\n')) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      if (block.split('\n').some((line) => line.startsWith('data:'))) onTick();
+    }
+  }
+}
+
+/** A project as the platform lists it: enough to show and to bind. */
+export type ProjectSummary = { id: string; name: string; slug: string };
+
+const PROJECT_PAGE_SIZE = 100;
+const PROJECT_PAGE_LIMIT = 50;
+
+const readProjectRows = (value: unknown): ProjectSummary[] => {
+  const rows = (value as { data?: unknown }).data;
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap((row: { id?: unknown; name?: unknown; slug?: unknown }) =>
+    typeof row.id === 'string' ? [{ id: row.id, name: typeof row.name === 'string' ? row.name : row.id, slug: typeof row.slug === 'string' ? row.slug : '' }] : [],
+  );
+};
+
+/** Every project the caller can open on the platform, page by page. */
+export async function fetchProjects(credentials: Credentials): Promise<ProjectSummary[]> {
+  const projects: ProjectSummary[] = [];
+  for (let page = 1; page <= PROJECT_PAGE_LIMIT; page += 1) {
+    const response = await fetch(`${projectRoot(credentials.apiBase)}?page=${page}&limit=${PROJECT_PAGE_SIZE}`, { headers: authed(credentials) });
+    if (!response.ok) await failed(response, 'project list');
+    const body = await readJson<{ total?: unknown }>(response);
+    const rows = readProjectRows(body);
+    projects.push(...rows);
+    if (rows.length === 0 || projects.length >= Number(body.total ?? 0)) break;
+  }
+  return projects;
+}
+
+/** One project by id, as the platform shows it. */
+export async function fetchProject(credentials: Credentials, projectId: string): Promise<ProjectSummary> {
+  const response = await fetch(`${projectRoot(credentials.apiBase)}/${encodeURIComponent(projectId)}`, { headers: authed(credentials) });
+  if (!response.ok) await failed(response, 'project');
+  const [project] = readProjectRows({ data: [await readJson<unknown>(response)] });
+  if (!project) throw new CliError('http_error', `project ${projectId}: the answer carries no id`);
+  return project;
+}

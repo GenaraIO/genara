@@ -1,0 +1,189 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.group {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.groupTitle {
+  padding: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.groupHint {
+  margin: 4px 0 16px;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.radio {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.preview {
+  display: block;
+  aspect-ratio: 16 / 10;
+  border-radius: 10px;
+  border: 1px solid var(--border-default);
+  overflow: hidden;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  .option:hover & {
+    border-color: var(--border-hover);
+  }
+
+  .optionSelected &,
+  .optionSelected:hover & {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px var(--color-purple-light);
+  }
+
+  .radio:focus-visible + & {
+    box-shadow: 0 0 0 3px var(--color-cosmic-blue-overlay);
+  }
+}
+
+.window {
+  display: flex;
+  gap: 8%;
+  width: 100%;
+  height: 100%;
+  padding: 9% 0 0 9%;
+  background: var(--bg-primary);
+}
+
+.windowRail {
+  flex: 0 0 18%;
+  border-radius: 5px 5px 0 0;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-bottom: none;
+}
+
+.windowMain {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 9%;
+  padding: 7% 9% 0 7%;
+  border-radius: 5px 0 0 0;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  border-right: none;
+  border-bottom: none;
+}
+
+.windowBar {
+  height: 14%;
+  border-radius: 3px;
+  background: var(--bg-elevated);
+}
+
+.windowLine {
+  height: 7%;
+  border-radius: 3px;
+  background: var(--text-muted);
+  opacity: 0.5;
+}
+
+.windowLineShort {
+  width: 60%;
+}
+
+.windowAccent {
+  width: 34%;
+  height: 12%;
+  border-radius: 3px;
+  background: var(--accent-primary);
+}
+
+.split {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.splitDark {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.optionLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+
+  .optionSelected & {
+    color: var(--accent-secondary);
+  }
+}
+
+.optionHint {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.languageOption {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-default);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover {
+    border-color: var(--border-hover);
+  }
+
+  &.optionSelected,
+  &.optionSelected:hover {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px var(--color-purple-light);
+  }
+
+  &:has(.radio:focus-visible) {
+    box-shadow: 0 0 0 3px var(--color-cosmic-blue-overlay);
+  }
+}

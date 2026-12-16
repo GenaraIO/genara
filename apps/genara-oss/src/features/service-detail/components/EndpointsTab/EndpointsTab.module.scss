@@ -1,0 +1,7 @@
+.toolbarSearch {
+  width: 240px;
+}
+
+.endpointGrid {
+  grid-template-columns: 72px minmax(0, 1fr) minmax(0, 200px) minmax(0, 180px) 64px;
+}

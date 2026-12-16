@@ -1,0 +1,16 @@
+@use "../../../../styles/page-layout.scss" as page;
+
+.container {
+  @include page.container;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.stateText {
+  color: var(--text-muted);
+}
+
+.errorText {
+  color: var(--destructive);
+}

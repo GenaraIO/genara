@@ -1,0 +1,93 @@
+@use "../../../../styles/filter-chips.scss" as chips;
+
+.wrapper {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+
+  @media (max-width: 1023px) {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+}
+
+.group {
+  background: var(--bg-inset);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+}
+
+.autoActive {
+  border-color: var(--color-amber);
+}
+
+.option {
+  align-items: center;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 0.75rem;
+  gap: 5px;
+  padding: 4px 9px;
+
+  @media (max-width: 1023px) {
+    min-height: 36px;
+    padding: 4px 12px;
+  }
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+.selected {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.autoActive .selected {
+  background: var(--color-amber-bg);
+  color: var(--color-amber);
+}
+
+.compact .option {
+  padding: 4px 7px;
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  @media (max-width: 1023px) {
+    white-space: normal;
+  }
+}
+
+.group {
+  @include chips.group;
+}
+
+.option {
+  @include chips.chip;
+}
+
+.selected {
+  @include chips.chip-active;
+}
+
+.autoActive .selected,
+.autoActive .selected:hover:not(:disabled) {
+  background: var(--color-amber-bg);
+  border-color: var(--color-amber);
+  color: var(--color-amber);
+}

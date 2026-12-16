@@ -1,0 +1,78 @@
+.diff {
+  border: 1px solid var(--border-default);
+  border-radius: 11px;
+  background: var(--bg-secondary);
+  overflow: hidden;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border-muted);
+  background: var(--bg-inset);
+}
+
+.target {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.counts {
+  flex-shrink: 0;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.lines {
+  padding: 11px 0;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 13px;
+  line-height: 2.05;
+}
+
+.line {
+  display: flex;
+  gap: 10px;
+  padding: 0 14px;
+}
+
+.symbol {
+  flex-shrink: 0;
+  width: 10px;
+}
+
+.text {
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.lineAdd {
+  background: var(--color-green-overlay-light);
+  color: var(--color-success);
+}
+
+.lineRemove {
+  background: var(--color-red-light-overlay);
+  color: var(--color-red-light);
+}
+
+.lineChange {
+  color: var(--text-secondary);
+}
+
+.empty {
+  margin: 0;
+  padding: 16px 14px;
+  font-size: 14px;
+  color: var(--text-muted);
+}

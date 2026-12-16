@@ -1,0 +1,110 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { getDb } from './db';
+
+export type NewProject = { name: string; slug?: string; description?: string; architecture?: string; folder?: string };
+
+// A URL name: lowercase letters and digits joined by single dashes, at most 60 characters; empty names become "project".
+const NON_SLUG_RUN = /[^a-z0-9]+/g;
+const EDGE_DASHES = /^-+|-+$/g;
+
+export function buildSlug(name: string): string {
+  const slug = name.toLowerCase().replace(NON_SLUG_RUN, '-').replace(EDGE_DASHES, '').slice(0, 60).replace(EDGE_DASHES, '');
+  return slug === '' ? 'project' : slug;
+}
+
+// The first free slug: the plain one, then -2, -3 and so on.
+export async function pickFreeSlug(name: string): Promise<string> {
+  const base = buildSlug(name);
+  const taken = new Set((await getDb().project.findMany({ where: { slug: { startsWith: base } }, select: { slug: true } })).map((row) => row.slug));
+  if (!taken.has(base)) return base;
+  let counter = 2;
+  while (taken.has(`${base}-${counter}`)) counter += 1;
+  return `${base}-${counter}`;
+}
+
+// Project folders hold only the pointer file; the model itself lives in the SQLite file.
+export async function createProject(input: NewProject) {
+  const folder = resolve(input.folder ?? input.name);
+  const now = new Date();
+  const id = randomUUID();
+  await mkdir(resolve(folder, '.genara'), { recursive: true });
+  await writeFile(resolve(folder, '.genara', 'project.json'), `${JSON.stringify({ projectId: id }, null, 2)}\n`);
+  return getDb().project.create({
+    data: { id, name: input.name, slug: input.slug ?? (await pickFreeSlug(input.name)), description: input.description || null, ...(input.architecture ? { architecture: input.architecture } : {}), folder_path: folder, created_at: now, updated_at: now },
+  });
+}
+
+export async function listProjectRows() {
+  const projects = await getDb().project.findMany({
+    where: { deleted_at: null },
+    orderBy: { created_at: 'desc' },
+    include: { _count: { select: { service: true, endpoint: true, data_type: true, database_table: true, workflow: true } } },
+  });
+  return projects.map((project) => ({
+    name: project.name,
+    href: `/projects/${project.id}`,
+    folder: project.folder_path,
+    services: project._count.service,
+    endpoints: project._count.endpoint,
+    dataTypes: project._count.data_type,
+    tables: project._count.database_table,
+    workflows: project._count.workflow,
+  }));
+}
+
+export async function readProjectSummary(projectId: string) {
+  const project = await getDb().project.findFirst({
+    where: { id: projectId, deleted_at: null },
+    include: { _count: { select: { service: true, endpoint: true, data_type: true, database_table: true, workflow: true } } },
+  });
+  if (!project) return null;
+  return {
+    name: project.name,
+    description: project.description,
+    folder: project.folder_path,
+    services: project._count.service,
+    endpoints: project._count.endpoint,
+    dataTypes: project._count.data_type,
+    tables: project._count.database_table,
+    workflows: project._count.workflow,
+    pages: [`/projects/${project.id}/services`, `/projects/${project.id}/endpoints`, `/projects/${project.id}/data-types`, `/projects/${project.id}/tables`, `/projects/${project.id}/workflows`, `/projects/${project.id}/history`],
+  };
+}
+
+export async function listServiceRows(projectId: string) {
+  const rows = await getDb().service.findMany({ where: { project_id: projectId }, orderBy: { name: 'asc' } });
+  return rows.map((row) => ({ name: row.name, description: row.description, baseUrl: row.base_url, delete: `/projects/${projectId}/services/${row.id}/delete` }));
+}
+
+export async function listEndpointRows(projectId: string) {
+  const rows = await getDb().endpoint.findMany({ where: { project_id: projectId }, include: { service: true }, orderBy: [{ service_id: 'asc' }, { path: 'asc' }] });
+  return rows.map((row) => ({ name: row.name, service: row.service.name, method: row.method, path: row.path, description: row.description, delete: `/projects/${projectId}/endpoints/${row.id}/delete` }));
+}
+
+export async function listDataTypeRows(projectId: string) {
+  const rows = await getDb().dataType.findMany({ where: { project_id: projectId }, include: { field: { orderBy: { name: 'asc' } } }, orderBy: { name: 'asc' } });
+  const names = new Map(rows.map((row) => [row.id, row.name]));
+  return rows.map((row) => ({
+    name: row.name,
+    description: row.description,
+    fields: row.field.map((field) => `${field.name}: ${names.get(field.data_type_id) ?? field.data_type_id}${field.is_array ? '[]' : ''}${field.is_required ? '!' : field.is_nullable ? '?' : ''}`).join(', '),
+    delete: `/projects/${projectId}/data-types/${row.id}/delete`,
+  }));
+}
+
+export async function listTableRows(projectId: string) {
+  const rows = await getDb().databaseTable.findMany({ where: { project_id: projectId }, orderBy: { name: 'asc' } });
+  return rows.map((row) => ({ name: row.name, description: row.description }));
+}
+
+export async function listWorkflowRows(projectId: string) {
+  const rows = await getDb().workflow.findMany({ where: { project_id: projectId }, orderBy: { name: 'asc' } });
+  return rows.map((row) => ({ name: row.name, description: row.description }));
+}
+
+export async function listVersionRows(projectId: string) {
+  const rows = await getDb().entityVersion.findMany({ where: { project_id: projectId }, orderBy: { created_at: 'desc' }, take: 100 });
+  return rows.map((row) => ({ entity: row.entity_type, entityId: row.entity_id, version: row.version, at: row.created_at }));
+}

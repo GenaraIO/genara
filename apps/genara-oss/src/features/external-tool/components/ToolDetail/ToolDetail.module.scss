@@ -1,0 +1,101 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 32px 40px;
+  min-width: 0;
+}
+
+.header {
+  align-items: flex-start;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.back {
+  align-items: center;
+  color: var(--text-muted);
+  display: inline-flex;
+  font-size: 13px;
+  gap: 4px;
+  text-decoration: none;
+  width: fit-content;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+.titleLine {
+  align-items: center;
+  color: var(--text-secondary);
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+}
+
+.title {
+  color: var(--title-color);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 22px;
+  font-weight: 600;
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lede {
+  color: var(--text-muted);
+  font-size: 13px;
+  margin: 0;
+}
+
+.tabs {
+  margin-bottom: 4px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 920px;
+  outline: none;
+  padding-top: 16px;
+}
+
+.grant {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.grantSelect {
+  flex: 0 1 320px;
+  min-width: 200px;
+}
+
+.grantKey {
+  flex: 0 1 260px;
+  min-width: 180px;
+}
+
+.cardAction {
+  margin-left: auto;
+}
+
+.error {
+  color: var(--destructive);
+  font-size: 13px;
+}

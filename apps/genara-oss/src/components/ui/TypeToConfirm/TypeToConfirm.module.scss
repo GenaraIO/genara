@@ -1,0 +1,22 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.label {
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  margin: 0;
+}
+
+.copyName {
+  background: var(--bg-elevated);
+  border-radius: 5px;
+  color: var(--text-primary);
+  cursor: text;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12px;
+  padding: 1px 6px;
+  user-select: all;
+}

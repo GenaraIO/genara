@@ -1,0 +1,143 @@
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const dir = mkdtempSync(join(tmpdir(), 'genara-oss-render-'));
+process.env.GENARA_DATA_DIR = dir;
+process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
+process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
+process.env.GENARA_HOME = join(dir, 'home');
+
+const PLUGINS = resolve(import.meta.dir, 'fixtures/plugins');
+const { prepareData } = await import('../server/data');
+const { call, createTestProject, bodyOf } = await import('../modeling/api-call');
+const { renderProjectToFolder } = await import('../../lib/spec/render');
+const { getDb } = await import('../../lib/db');
+const { setRegistryFetch } = await import('../../lib/plugins/registry');
+const { buildProgramBundle } = await import('../../lib/cli/publish');
+const { syncRenderCommand, PREVIOUS_PLUGINS_HINT } = await import('../../lib/cli/commands/render');
+const { buildProjectSpecification } = await import('../../lib/spec/export');
+
+let projectId = '';
+let folder = '';
+
+async function install(pluginPath: string, version: string, project = projectId): Promise<void> {
+  const now = new Date();
+  await getDb().pluginInstallation.create({ data: { id: `pi-${project}-${pluginPath}`, project_id: project, plugin_id: pluginPath, version, enabled: true, config: {}, service_ids: [], cron_job_ids: [], database_ids: [], tool_ids: [], created_at: now, updated_at: now } });
+}
+
+beforeAll(async () => {
+  await prepareData(['genara-db']);
+  const project = await createTestProject('Render Me');
+  projectId = project.id;
+  folder = (await getDb().project.findUniqueOrThrow({ where: { id: projectId } })).folder_path;
+  await install('genara/monorepo-base', '1.9.0');
+});
+
+describe('render into the project folder', () => {
+  it('writes files, then reports nothing changed, and keeps a hand edit', async () => {
+    const first = await renderProjectToFolder(projectId, { pluginsDir: PLUGINS });
+    expect(first.errors).toEqual([]);
+    expect(first.ok).toBe(true);
+    expect(first.written).toContain('.gitignore');
+    expect(existsSync(join(folder, '.genara', 'spec.json'))).toBe(true);
+    const second = await renderProjectToFolder(projectId, { pluginsDir: PLUGINS });
+    expect(second).toMatchObject({ ok: true, unchanged: true, written: [], deleted: [] });
+    writeFileSync(join(folder, '.gitignore'), `${readFileSync(join(folder, '.gitignore'), 'utf8')}\n# mine\n`);
+    const third = await renderProjectToFolder(projectId, { pluginsDir: PLUGINS });
+    expect(third.unchanged).toBe(true);
+    expect(readFileSync(join(folder, '.gitignore'), 'utf8')).toContain('# mine');
+  });
+
+  it('plans without writing and names a pinned plugin that is missing', async () => {
+    await call('POST', `project/${projectId}/services`, { name: 'api' });
+    const plan = await renderProjectToFolder(projectId, { pluginsDir: PLUGINS, dryRun: true });
+    expect(plan.dryRun).toBe(true);
+    const missing = await renderProjectToFolder(projectId, { pluginsDir: join(dir, 'empty') });
+    expect(bodyOf<unknown>({ body: missing.errors })).toEqual(expect.arrayContaining([expect.stringContaining('genara/monorepo-base')]));
+  });
+});
+
+const BASE = 'genara/monorepo-base';
+const NEXT = join(dir, 'next');
+const registryCalls: string[] = [];
+
+// The fixture as 2.0.0 with one more ignore line; the registry fake serves only 1.9.0.
+async function prepareNextVersion(): Promise<void> {
+  const target = join(NEXT, 'io.genara.monorepo-base');
+  cpSync(join(PLUGINS, 'io.genara.monorepo-base'), target, { recursive: true });
+  const manifest = JSON.parse(readFileSync(join(target, 'plugin.json'), 'utf8')) as Record<string, unknown>;
+  writeFileSync(join(target, 'plugin.json'), JSON.stringify({ ...manifest, version: '2.0.0' }));
+  writeFileSync(join(target, 'src/apply.ts'), readFileSync(join(target, 'src/apply.ts'), 'utf8').replace('node_modules/\n', 'node_modules/\n# next\n'));
+  const old = await buildProgramBundle(join(PLUGINS, 'io.genara.monorepo-base'));
+  setRegistryFetch(async (input) => {
+    registryCalls.push(input);
+    if (input.endsWith('/1.9.0')) return new Response(JSON.stringify({ packageVersion: 1, manifest: old.manifest, bundle: old.bundle }), { status: 200 });
+    return new Response('{}', { status: 404 });
+  });
+}
+
+function writeSnapshot(into: string, version: string): void {
+  mkdirSync(join(into, '.genara'), { recursive: true });
+  writeFileSync(join(into, '.genara', 'spec.json'), JSON.stringify({ plugins: [{ id: BASE, version, enabled: true, configuration: {}, serviceIds: [] }] }));
+}
+
+describe('render after a pin change', () => {
+  let pinnedId = '';
+  let pinnedFolder = '';
+
+  beforeAll(async () => {
+    await prepareNextVersion();
+    const project = await createTestProject('Pin Change');
+    pinnedId = project.id;
+    pinnedFolder = (await getDb().project.findUniqueOrThrow({ where: { id: pinnedId } })).folder_path;
+    await install(BASE, '1.9.0', pinnedId);
+  });
+
+  afterAll(() => setRegistryFetch(null));
+
+  it('names the old plugin version and the way by hand when it cannot be loaded', async () => {
+    writeSnapshot(pinnedFolder, '0.0.1');
+    const result = await renderProjectToFolder(pinnedId, { pluginsDir: PLUGINS });
+    expect(result.ok).toBe(false);
+    expect(result.errors).toEqual([expect.stringContaining(`previous render: ${BASE}@0.0.1: `)]);
+    expect(result.errors[0]).toEndWith(PREVIOUS_PLUGINS_HINT);
+  });
+
+  it('renders the old snapshot with the old version from the registry, not the local one, and keeps a hand edit', async () => {
+    rmSync(join(pinnedFolder, '.genara'), { recursive: true });
+    registryCalls.length = 0;
+    expect((await renderProjectToFolder(pinnedId, { pluginsDir: PLUGINS })).errors).toEqual([]);
+    expect(registryCalls).toEqual([]);
+    writeFileSync(join(pinnedFolder, '.gitignore'), `${readFileSync(join(pinnedFolder, '.gitignore'), 'utf8')}# mine\n`);
+    await getDb().pluginInstallation.update({ where: { id: `pi-${pinnedId}-${BASE}` }, data: { version: '2.0.0' } });
+    const result = await renderProjectToFolder(pinnedId, { pluginsDir: NEXT });
+    expect(result.errors).toEqual([]);
+    expect(result).toMatchObject({ ok: true, pluginSources: { [BASE]: 'local' } });
+    expect(result.merged).toContain('.gitignore');
+    // Only the request for the old version: a path that ends in /1.9.0.
+    expect(registryCalls).toEqual([expect.stringMatching(/\/1\.9\.0$/)]);
+    const text = readFileSync(join(pinnedFolder, '.gitignore'), 'utf8');
+    expect(text).toContain('# next');
+    expect(text).toContain('# mine');
+  });
+
+  it('does the same for a spec file synced into a folder', async () => {
+    const into = join(dir, 'synced');
+    const spec = JSON.parse(JSON.stringify(await buildProjectSpecification(pinnedId))) as { plugins: { version: string }[] };
+    const specFile = join(dir, 'spec.json');
+    writeFileSync(specFile, JSON.stringify({ ...spec, plugins: spec.plugins.map((entry) => ({ ...entry, version: '1.9.0' })) }));
+    // A copy: the sync links node_modules into the plugins directory it is given.
+    const old = join(dir, 'old');
+    cpSync(PLUGINS, old, { recursive: true });
+    expect((await syncRenderCommand({ spec: specFile, plugins: old, into })).errors).toEqual([]);
+    writeFileSync(specFile, JSON.stringify(spec));
+    const result = await syncRenderCommand({ spec: specFile, plugins: NEXT, archives: [], into });
+    expect(result.errors).toEqual([]);
+    expect(readFileSync(join(into, '.gitignore'), 'utf8')).toContain('# next');
+    writeSnapshot(into, '0.0.1');
+    const missing = await syncRenderCommand({ spec: specFile, plugins: NEXT, into });
+    expect(missing.errors).toEqual([expect.stringContaining(`previous render: ${BASE}@0.0.1: `)]);
+  });
+});
