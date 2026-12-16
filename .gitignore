@@ -22,3 +22,6 @@ coverage/
 .next/
 next-env.d.ts
 /data/
+
+# bun build temp files
+*.bun-build
