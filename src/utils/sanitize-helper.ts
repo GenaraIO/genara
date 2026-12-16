@@ -7,7 +7,7 @@ import {
   SAFE_VERSION_CHARS,
   SAFE_ENDPOINT_PATH_CHARS,
   SAFE_SLUG_CHARS,
-} from "@genara-io/sdk-spec";
+} from "@genara-io/model";
 
 export { SAFE_PATH_CHARS, SAFE_VERSION_CHARS, SAFE_ENDPOINT_PATH_CHARS, SAFE_SLUG_CHARS };
 

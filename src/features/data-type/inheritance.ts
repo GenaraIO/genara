@@ -4,7 +4,7 @@ import {
   type InheritedField,
   type ResolvedInheritance,
   type ShadowedField,
-} from "@genara-io/sdk-spec";
+} from "@genara-io/model";
 import type { DataTypeResponse, DataTypeResponseField } from "@/schemas/data-type";
 import type { PrefilledField } from "./types";
 

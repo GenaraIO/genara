@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
-import type { FileStore } from '@genara-io/sdk';
-import type { ProjectSpecification } from '@genara-io/sdk-spec';
+import type { FileStore } from '@genara-io/plugin-sdk';
+import type { ProjectSpecification } from '@genara-io/model';
 import { getDb } from '../db';
 import { loadPreviousPlugins, syncRenderSpec, type SyncResult } from '../cli/commands/render';
 import { DiskStore } from '../cli/disk-store';

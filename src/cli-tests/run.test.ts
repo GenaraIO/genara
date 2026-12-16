@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { diffRenders, sha256, type ChangeOp } from '@genara-io/sdk';
+import { diffRenders, sha256, type ChangeOp } from '@genara-io/plugin-sdk';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DiskStore } from '../../lib/cli/disk-store';

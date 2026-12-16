@@ -1,4 +1,4 @@
-import type { FieldConstraints } from "@genara-io/sdk-spec";
+import type { FieldConstraints } from "@genara-io/model";
 import { normalizeSuggestNames } from "../../model";
 import type { RuleSet, RuleSetInput, RuleSetPatch } from "../../types";
 

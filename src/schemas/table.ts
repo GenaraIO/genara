@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { COLUMN_TYPES, FOREIGN_KEY_ON_DELETE, INDEX_DIRECTIONS } from "@genara-io/sdk-spec";
+import { COLUMN_TYPES, FOREIGN_KEY_ON_DELETE, INDEX_DIRECTIONS } from "@genara-io/model";
 import { enumValueSchema } from "./enum";
 
 export const columnSchema = z.object({

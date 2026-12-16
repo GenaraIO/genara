@@ -1,4 +1,4 @@
-import type { CollectionField, EnumDefinition, Table } from '@genara-io/sdk-spec';
+import type { CollectionField, EnumDefinition, Table } from '@genara-io/model';
 import { toSnapshot, type Snapshot } from '../../../lib/history';
 import { hasCollectionReference, hasTableReference } from '../../../lib/modeling/collections';
 import { findEnumUsages, type EnumShape } from '../../../lib/modeling/enum-usages';

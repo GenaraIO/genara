@@ -1,4 +1,4 @@
-import type { FieldConstraints } from "@genara-io/sdk/declaration";
+import type { FieldConstraints } from "@genara-io/plugin-sdk/declaration";
 import type { EnumValue } from "@/schemas/enum";
 
 export interface Field {

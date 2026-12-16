@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { collectEnumIssues, ENUM_KINDS, namePattern, type EnumDefinition } from '@genara-io/sdk-spec';
+import { collectEnumIssues, ENUM_KINDS, namePattern, type EnumDefinition } from '@genara-io/model';
 import { getDb } from '../../../lib/db';
 import { recordVersion } from '../../../lib/history';
 import { findBrokenUsages, findEnumUsages, type EnumShape, type EnumUsage } from '../../../lib/modeling/enum-usages';

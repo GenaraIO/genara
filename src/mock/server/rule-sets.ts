@@ -1,5 +1,5 @@
 import type { ZodType } from "zod";
-import type { FieldConstraints } from "@genara-io/sdk-spec";
+import type { FieldConstraints } from "@genara-io/model";
 import {
   attachRuleSetFieldsSchema,
   createRuleSetSchema,

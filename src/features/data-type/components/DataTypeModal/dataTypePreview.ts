@@ -16,7 +16,7 @@ import {
   type FieldConstraints,
   type PreviewStyleRef,
   type SkippedConstraint,
-} from "@genara-io/sdk/declaration";
+} from "@genara-io/plugin-sdk/declaration";
 import type { ContributedDeclarationStyle, PluginCatalogStatus } from "@/features/plugin";
 import { translate, type ErrorCode } from "@/i18n";
 import type { DeclarationRef } from "@/schemas/data-type";

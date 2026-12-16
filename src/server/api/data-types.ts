@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { collectEnumFieldIssues, detectInheritanceCycle, type EnumDefinition } from '@genara-io/sdk-spec';
+import { collectEnumFieldIssues, detectInheritanceCycle, type EnumDefinition } from '@genara-io/model';
 import { getDb } from '../../../lib/db';
 import { recordVersion } from '../../../lib/history';
 import { isPredefinedType, PREDEFINED_TYPES } from '../../../lib/modeling/predefined';

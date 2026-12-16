@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   COLLECTION_ISSUES, collectionIssues, type Collection, type CollectionField, type DatabaseEngine, type DatabaseKind, type EnumDefinition,
-} from '@genara-io/sdk-spec';
+} from '@genara-io/model';
 import { getDb } from '../../../lib/db';
 import { recordVersion } from '../../../lib/history';
 import { dropCollectionReferences, hasCollectionReference } from '../../../lib/modeling/collections';

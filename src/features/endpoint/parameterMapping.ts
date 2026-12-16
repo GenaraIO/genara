@@ -1,7 +1,7 @@
 import {
   ParameterLocation,
   parameterLocationFields,
-} from "@genara-io/sdk-spec";
+} from "@genara-io/model";
 import type { EndpointParameterDataTypeIds } from "./types";
 
 //TODO: look into this

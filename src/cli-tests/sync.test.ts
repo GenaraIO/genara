@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { diffRenders, sha256 } from '@genara-io/sdk';
+import { diffRenders, sha256 } from '@genara-io/plugin-sdk';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';

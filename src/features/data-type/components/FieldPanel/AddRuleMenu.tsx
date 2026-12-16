@@ -2,7 +2,7 @@
 
 import { Fragment, useState, type KeyboardEvent } from "react";
 import { ListChecks, Plus, Search } from "lucide-react";
-import type { ConstraintName, FieldConstraints } from "@genara-io/sdk/declaration";
+import type { ConstraintName, FieldConstraints } from "@genara-io/plugin-sdk/declaration";
 import { ContextMenu, useContextMenuClose } from "@/components/ui";
 import type { RuleSet } from "@/features/rule-set";
 import { useT } from "@/i18n";

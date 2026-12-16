@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { detectInheritanceCycle } from '@genara-io/sdk-spec';
+import { detectInheritanceCycle } from '@genara-io/model';
 import { getDb } from '../../../lib/db';
 import { recordVersion, toSnapshot, type Snapshot } from '../../../lib/history';
 import { buildDataTypeView, buildEndpointView, buildServiceView } from '../../../lib/modeling/views';

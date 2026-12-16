@@ -1,4 +1,4 @@
-import { ProjectSpecificationSchema, type ProjectSpecification } from '@genara-io/sdk-spec';
+import { ProjectSpecificationSchema, type ProjectSpecification } from '@genara-io/model';
 import { getDb } from '../db';
 import { buildProjectSpecification, type RawProjectGraph } from './build';
 

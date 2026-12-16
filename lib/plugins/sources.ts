@@ -1,8 +1,8 @@
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
-import { compareVersions, parseManifestV2, parseVersion, type LoadedPlugin, type PluginManifestV2 } from '@genara-io/sdk';
-import { loadPluginFromBundle } from '@genara-io/sdk/runtime';
+import { compareVersions, parseManifestV2, parseVersion, type LoadedPlugin, type PluginManifestV2 } from '@genara-io/plugin-sdk';
+import { loadPluginFromBundle } from '@genara-io/plugin-sdk/runtime';
 import { getGenaraHome } from '../home';
 import { readArchive, type PluginArchive } from '../cli/plugin-archive';
 import { buildProgramBundle } from '../cli/publish';
@@ -162,10 +162,12 @@ export async function loadDirectorySource(source: LocalSource, nodeModules: stri
 // A bare import of the host packages inside a bundle: from or import( , then @knochengesichters1/name or @genara-io/name with an optional subpath, or typescript.
 const HOST_IMPORT = /(\bfrom\s*|\bimport\s*\(\s*)(["'])((?:@(?:knochengesichters1|genara-io)\/[a-z-]+|typescript)(?:\/[A-Za-z/-]+)?)\2/g;
 
-// Bundles built before the rename import the SDK under its old names; the same code ships under the new ones.
+// Bundles built before a rename import the SDK under an older name; the same code ships under the current ones.
 const LEGACY_HOST_PACKAGES: Record<string, string> = {
-  '@knochengesichters1/plugin-sdk': '@genara-io/sdk',
-  '@knochengesichters1/project-specification-ts': '@genara-io/sdk-spec',
+  '@knochengesichters1/plugin-sdk': '@genara-io/plugin-sdk',
+  '@knochengesichters1/project-specification-ts': '@genara-io/model',
+  '@genara-io/sdk': '@genara-io/plugin-sdk',
+  '@genara-io/sdk-spec': '@genara-io/model',
 };
 
 /** The specifier under the current package name; a specifier that was never renamed comes back as it is. */

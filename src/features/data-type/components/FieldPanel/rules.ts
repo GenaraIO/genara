@@ -9,7 +9,7 @@ import {
   type FieldConstraints,
   type PatternIssue,
   type SkippedConstraint,
-} from "@genara-io/sdk/declaration";
+} from "@genara-io/plugin-sdk/declaration";
 
 export type RuleGroup = "length" | "format" | "pattern" | "text" | "number" | "array";
 export type RuleKind = (typeof CONSTRAINTS)[ConstraintName]["value"];

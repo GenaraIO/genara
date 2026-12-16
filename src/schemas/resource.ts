@@ -1,4 +1,4 @@
-import { DATABASE_KINDS } from "@genara-io/sdk-spec";
+import { DATABASE_KINDS } from "@genara-io/model";
 import { z } from "zod";
 
 export const accessLevelSchema = z.enum(["read", "readwrite"]);

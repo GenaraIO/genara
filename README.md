@@ -212,8 +212,8 @@ The SDK packages live beside the app in this repository and are built first by `
 
 | Path | What it is |
 | --- | --- |
-| `packages/sdk` | `@genara-io/sdk`: the plugin SDK. [Writing a plugin](packages/sdk/AUTHORING.md). |
-| `packages/sdk-spec` | `@genara-io/sdk-spec`: the project specification, schemas and types. |
+| `packages/plugin-sdk` | `@genara-io/plugin-sdk`: the plugin SDK. [Writing a plugin](packages/plugin-sdk/AUTHORING.md). |
+| `packages/model` | `@genara-io/model`: the project specification, schemas and types. |
 
 They will be published to npm before the first release.
 

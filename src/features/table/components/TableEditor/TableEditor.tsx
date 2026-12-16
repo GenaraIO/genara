@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { EnumValuesDialog, EnumValuesIconButton, buildEnumTypeValue, listEnumColumnTypes, listEnumMembers, readEnumTypeValue } from "@/features/enum";
 import { findListTypes, usePlugins, type ListTypeOffer } from "@/features/plugin";
 import { Link2, MoreHorizontal, Plus, Trash2 } from "lucide-react";
-import { COLUMN_TYPES, FOREIGN_KEY_ON_DELETE, listColumnNames } from "@genara-io/sdk-spec";
+import { COLUMN_TYPES, FOREIGN_KEY_ON_DELETE, listColumnNames } from "@genara-io/model";
 import { ContextMenu, Select, Textbox } from "@/components/ui";
 import { errorText, translate, useT } from "@/i18n";
 import { toast } from "@/store/toastStore";

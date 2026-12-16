@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { applyChangeSet, diffRenders, sha256, type ChangeOp, type ChangeSet, type FileStore } from '@genara-io/sdk';
+import { applyChangeSet, diffRenders, sha256, type ChangeOp, type ChangeSet, type FileStore } from '@genara-io/plugin-sdk';
 import { buildCommandFormatters, pickFormatter, type CommandFormatter, type FormatSetup, type FormatterLookup, type MissingFormatter } from './formatter';
 
 /** The render as the server made it, unformatted: the base each later change applies to. */

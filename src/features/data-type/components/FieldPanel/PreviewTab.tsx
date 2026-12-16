@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, Check, Copy } from "lucide-react";
-import type { DeclarationContributor } from "@genara-io/sdk/declaration";
+import type { DeclarationContributor } from "@genara-io/plugin-sdk/declaration";
 import { errorText, useT } from "@/i18n";
 import {
   generatePreview,

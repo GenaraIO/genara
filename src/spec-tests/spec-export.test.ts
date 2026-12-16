@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ProjectSpecificationSchema } from '@genara-io/sdk-spec';
+import { ProjectSpecificationSchema } from '@genara-io/model';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-oss-spec-export-'));
 process.env.GENARA_DATA_DIR = dir;

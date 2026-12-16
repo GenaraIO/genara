@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { diffRenders, MemoryStore, renderProject, SPEC_SNAPSHOT_PATH, type FileStore, type FileTree, type LoadedPlugin } from '@genara-io/sdk';
-import { linkNodeModules, loadPluginFromBundle, loadPluginsFrom } from '@genara-io/sdk/runtime';
-import type { ProjectSpecification } from '@genara-io/sdk-spec';
+import { diffRenders, MemoryStore, renderProject, SPEC_SNAPSHOT_PATH, type FileStore, type FileTree, type LoadedPlugin } from '@genara-io/plugin-sdk';
+import { linkNodeModules, loadPluginFromBundle, loadPluginsFrom } from '@genara-io/plugin-sdk/runtime';
+import type { ProjectSpecification } from '@genara-io/model';
 import { collectPluginWarnings, type PluginWarning } from '../../plugins/plugin-warnings';
 import { findNodeModules, loadPluginSet, scanLocalPath, type WantedPlugin } from '../../plugins/sources';
 import { DiskStore } from '../disk-store';

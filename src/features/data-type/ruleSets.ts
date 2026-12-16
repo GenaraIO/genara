@@ -1,4 +1,4 @@
-import type { FieldConstraints } from "@genara-io/sdk/declaration";
+import type { FieldConstraints } from "@genara-io/plugin-sdk/declaration";
 import { mergeRuleSetConstraints, type RuleSet } from "@/features/rule-set";
 
 export type RuleSetLookup = ReadonlyMap<string, RuleSet>;

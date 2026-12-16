@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { parseManifestV2, type PluginManifestV2 } from '@genara-io/sdk';
+import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import {
   DECLARATION_PLACEHOLDERS,
   DEFAULT_LANGUAGE,
@@ -8,7 +8,7 @@ import {
   previewDeclaration,
   type DeclarationLintIssue,
   type PreviewField,
-} from '@genara-io/sdk/declaration';
+} from '@genara-io/plugin-sdk/declaration';
 
 // What `genara plugin dev` renders: the plugin's modelDeclaration against fixed demo types, with
 // the same renderer the generator and the frontend use. Pure — server.ts adds watch and serve.

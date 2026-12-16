@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ENUM_KINDS } from "@genara-io/sdk-spec";
+import { ENUM_KINDS } from "@genara-io/model";
 
 export { ENUM_KINDS };
 

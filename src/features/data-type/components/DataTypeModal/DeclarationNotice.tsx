@@ -1,7 +1,7 @@
 "use client";
 
 import { TriangleAlert } from "lucide-react";
-import type { DeclarationNotice as Notice } from "@genara-io/sdk/declaration";
+import type { DeclarationNotice as Notice } from "@genara-io/plugin-sdk/declaration";
 import { useT } from "@/i18n";
 import styles from "./ConstraintNotice.module.scss";
 

@@ -1,4 +1,4 @@
-import { fieldPaths, type CollectionField, type Table } from '@genara-io/sdk-spec';
+import { fieldPaths, type CollectionField, type Table } from '@genara-io/model';
 
 export const hasCollectionReference = (fields: CollectionField[], id: string): boolean =>
   [...fieldPaths(fields).values()].some((field) => field.reference?.kind === 'collection' && field.reference.targetId === id);

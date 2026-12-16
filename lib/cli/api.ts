@@ -1,4 +1,4 @@
-import type { ChangeSet } from '@genara-io/sdk';
+import type { ChangeSet } from '@genara-io/plugin-sdk';
 import type { Credentials } from './config';
 import { CliError, parseRetryAfter } from './errors';
 

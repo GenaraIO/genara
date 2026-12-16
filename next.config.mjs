@@ -10,8 +10,8 @@ const nextConfig = {
     'class-transformer',
     'class-validator',
     'reflect-metadata',
-    '@genara-io/sdk',
-    '@genara-io/sdk-spec',
+    '@genara-io/plugin-sdk',
+    '@genara-io/model',
     'typescript',
   ],
 };

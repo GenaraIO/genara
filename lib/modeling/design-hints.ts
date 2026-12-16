@@ -1,4 +1,4 @@
-import { listColumnNames, listEnumColumnTypes, type EnumDefinition, type Table } from '@genara-io/sdk-spec';
+import { listColumnNames, listEnumColumnTypes, type EnumDefinition, type Table } from '@genara-io/model';
 
 type Column = Table['columns'][number];
 type ColumnType = Column['type'];

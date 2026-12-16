@@ -3,7 +3,7 @@ import type {
   TypeMapping,
   TypeMappings as DeclarationTypeMappings,
   ScopeKind,
-} from "@genara-io/sdk/declaration";
+} from "@genara-io/plugin-sdk/declaration";
 import type { PluginOptionValue, RuleSeverity } from "@/schemas/plugin";
 
 export type {

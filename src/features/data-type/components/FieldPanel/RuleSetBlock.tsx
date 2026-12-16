@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, ArrowUpRight, ListChecks } from "lucide-react";
-import type { ConstraintName } from "@genara-io/sdk/declaration";
+import type { ConstraintName } from "@genara-io/plugin-sdk/declaration";
 import { Tooltip } from "@/components/ui";
 import type { RuleSet } from "@/features/rule-set";
 import { useT } from "@/i18n";

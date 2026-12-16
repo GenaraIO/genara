@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { AUTHENTICATED_ACTOR_REF, effectiveAccess, rolePattern, type AccessLevel, type EffectiveAccess } from '@genara-io/sdk-spec';
+import { AUTHENTICATED_ACTOR_REF, effectiveAccess, rolePattern, type AccessLevel, type EffectiveAccess } from '@genara-io/model';
 import { getDb } from '../../../lib/db';
 import { collectActorNames, readGraph, type Fields, type WorkflowGraph } from '../../../lib/modeling/workflow-graph';
 import type { Prisma, PrismaClient } from '../../../prisma/genara-db/generated/prisma/client';

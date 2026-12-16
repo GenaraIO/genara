@@ -3,7 +3,7 @@ import { safeStringSchema } from "@/utils/sanitize-helper";
 import { isValidTypeScriptIdentifier } from "@/utils/typeScriptIdentifier";
 import { descriptionSchema, nameSchema } from "./common";
 import { enumValueSchema, type EnumValue } from "./enum";
-import { FieldConstraintsSchema, type FieldConstraints } from "@genara-io/sdk-spec";
+import { FieldConstraintsSchema, type FieldConstraints } from "@genara-io/model";
 
 // The spec's own check, reported as one code: its messages are prose, the form shows codes.
 export const fieldConstraintsSchema = z.custom<FieldConstraints>(

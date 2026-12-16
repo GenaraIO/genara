@@ -1,4 +1,4 @@
-import type { FieldConstraints } from "@genara-io/sdk-spec";
+import type { FieldConstraints } from "@genara-io/model";
 import type { RuleSetResponse } from "@/schemas/rule-set";
 
 export type RuleSet = RuleSetResponse;

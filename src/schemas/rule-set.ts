@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { FieldConstraints } from "@genara-io/sdk-spec";
+import type { FieldConstraints } from "@genara-io/model";
 import { descriptionSchema, nameSchema } from "./common";
 import { fieldConstraintsSchema } from "./data-type";
 

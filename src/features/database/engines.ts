@@ -1,4 +1,4 @@
-import type { DatabaseKind } from "@genara-io/sdk-spec";
+import type { DatabaseKind } from "@genara-io/model";
 import type { Plugin, UpdatePluginRequest } from "@/features/plugin";
 
 export type EngineOffer = {

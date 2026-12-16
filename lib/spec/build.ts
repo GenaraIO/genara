@@ -1,5 +1,5 @@
 // Pure builder: the raw rows of one project in, the specification the render kernel reads out (same rules as code-generator-service).
-import { AUTHENTICATED_ACTOR_REF, effectiveAccess, resolveInheritedFields, type Collection, type FieldConstraints, type DatabaseEngine, type DatabaseKind, type DocumentValidation, type EnumDefinition, type ProjectSpecification, type Table } from '@genara-io/sdk-spec';
+import { AUTHENTICATED_ACTOR_REF, effectiveAccess, resolveInheritedFields, type Collection, type FieldConstraints, type DatabaseEngine, type DatabaseKind, type DocumentValidation, type EnumDefinition, type ProjectSpecification, type Table } from '@genara-io/model';
 
 export interface RawProjectGraph {
   id: string;

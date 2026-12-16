@@ -1,4 +1,4 @@
-import { TABLE_ISSUES, primaryKeyIdsOf, tableIssues, type DatabaseKind, type Table } from "@genara-io/sdk-spec";
+import { TABLE_ISSUES, primaryKeyIdsOf, tableIssues, type DatabaseKind, type Table } from "@genara-io/model";
 import { translate, type ErrorCode } from "@/i18n";
 import type { SelectOption } from "@/components/ui";
 import { collectEnumColumnIssues, listEnumColumnTypes } from "@/features/enum/model";

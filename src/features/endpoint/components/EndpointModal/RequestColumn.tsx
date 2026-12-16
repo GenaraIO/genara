@@ -1,4 +1,4 @@
-import { ParameterLocation } from "@genara-io/sdk-spec";
+import { ParameterLocation } from "@genara-io/model";
 import { ArrowRight, Lock, Plus, X } from "lucide-react";
 import styles from "./EndpointModal.module.scss";
 import { parameterLocationLabel, REQUEST_LOCATIONS, locationState } from "./endpointParameters";

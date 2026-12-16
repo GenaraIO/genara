@@ -9,7 +9,7 @@ import {
   type ConstraintFormat,
   type ConstraintName,
   type FieldConstraints,
-} from "@genara-io/sdk/declaration";
+} from "@genara-io/plugin-sdk/declaration";
 import { Textbox, Tooltip } from "@/components/ui";
 import { mergeRuleSetConstraints, pickSuggestedRuleSets, type RuleSet } from "@/features/rule-set";
 import { translate, useT } from "@/i18n";

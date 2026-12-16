@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
-import type { FieldConstraints } from "@genara-io/sdk-spec";
+import type { FieldConstraints } from "@genara-io/model";
 import { Select, Textbox, type SelectOption } from "@/components/ui";
 import {
   findApplicableConstraints,

@@ -4,7 +4,7 @@ import {
   type ConstraintName,
   type FieldConstraints,
   type PatternIssueCode,
-} from "@genara-io/sdk/declaration";
+} from "@genara-io/plugin-sdk/declaration";
 import { useT } from "@/i18n";
 import type { ConstraintIssue } from "../DataTypeModal/dataTypePreview";
 import { hasRuleValue, isConstraintFormat } from "./rules";

@@ -1,6 +1,6 @@
-import { MemoryStore, renderProject } from '@genara-io/sdk';
-import { MINI_SPEC } from '@genara-io/sdk/testing/mini-spec';
-import type { ProjectSpecification } from '@genara-io/sdk-spec';
+import { MemoryStore, renderProject } from '@genara-io/plugin-sdk';
+import { MINI_SPEC } from '@genara-io/plugin-sdk/testing/mini-spec';
+import type { ProjectSpecification } from '@genara-io/model';
 import { listLocalSources, loadPluginSet, readCatalog } from './sources';
 
 export type PluginPreview = {

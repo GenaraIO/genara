@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useModalDraft } from "@/components/ui";
-import { ParameterLocation } from "@genara-io/sdk-spec";
+import { ParameterLocation } from "@genara-io/model";
 import {
   PARAMETER_LOCATIONS,
   gluedPathParams,

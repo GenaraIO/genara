@@ -1,4 +1,4 @@
-import type { DeclarationContributor } from "@genara-io/sdk/declaration";
+import type { DeclarationContributor } from "@genara-io/plugin-sdk/declaration";
 import { pickInstalledManifest } from "./pins";
 import { isInstalled } from "./presentation";
 import type {

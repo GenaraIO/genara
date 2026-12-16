@@ -11,7 +11,7 @@ import type {
   RuleSeverity,
   UpdatePluginRequest,
 } from "./types";
-import { resolveScope, type ScopeKind } from "@genara-io/sdk/declaration";
+import { resolveScope, type ScopeKind } from "@genara-io/plugin-sdk/declaration";
 import { hasMessage, translate, type MessageKey } from "@/i18n";
 
 // v2 makes `category` optional, so "no category" is a bucket of its own, not a blank label.

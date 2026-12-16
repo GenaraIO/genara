@@ -1,5 +1,5 @@
 import * as Y from 'yjs';
-import type { AccessLevel } from '@genara-io/sdk-spec';
+import type { AccessLevel } from '@genara-io/model';
 
 export type Fields = Record<string, unknown>;
 // The canvas as it is stored and saved: elements and connectors by id, each a plain object.

@@ -1,0 +1,58 @@
+{
+  "name": "@genara-io/model",
+  "version": "19.2.3",
+  "description": "This project contains zod schemas and types for Genara project specifications and other specifications",
+  "homepage": "https://github.com/genara-io/genara/tree/main/packages/model#readme",
+  "bugs": {
+    "url": "https://github.com/genara-io/genara/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/genara-io/genara.git",
+    "directory": "packages/model"
+  },
+  "license": "SEE LICENSE IN LICENSE.md",
+  "author": "Raphael Schütz, Temesgen Abebe",
+  "type": "module",
+  "main": "dist/index.cjs",
+  "scripts": {
+    "build": "bunup --format esm,cjs --dts",
+    "test": "bun test",
+    "lint": "eslint .",
+    "lint:ci": "eslint .",
+    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.14",
+    "bunup": "^0.16.32",
+    "eslint": "^9.39.5",
+    "prettier": "^3.6.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.20.0"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "typescript",
+    "library"
+  ],
+  "private": false
+}

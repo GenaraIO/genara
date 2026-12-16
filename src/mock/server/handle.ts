@@ -1,4 +1,4 @@
-import { resolveKind } from "@genara-io/sdk-spec";
+import { resolveKind } from "@genara-io/model";
 import { z, type ZodType } from "zod";
 import { flattenFields } from "@/features/collection/model/fields";
 import type { ActivityEntityType, EntityVersion, ProjectResponse } from "@/features/project";

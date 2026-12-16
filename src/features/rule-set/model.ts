@@ -1,4 +1,4 @@
-import type { FieldConstraints } from "@genara-io/sdk-spec";
+import type { FieldConstraints } from "@genara-io/model";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import type { RuleSet } from "./types";
 

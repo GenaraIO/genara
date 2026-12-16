@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ScopeKind } from "@genara-io/sdk/declaration";
+import type { ScopeKind } from "@genara-io/plugin-sdk/declaration";
 import PluginDatabaseScope, { type ScopeDatabase } from "../PluginDatabaseScope/PluginDatabaseScope";
 import PluginCronJobScope, { type ScopeCronJob } from "../PluginCronJobScope/PluginCronJobScope";
 import PluginServiceScope, { type ScopeService } from "../PluginServiceScope/PluginServiceScope";

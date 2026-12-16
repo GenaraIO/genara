@@ -20,7 +20,7 @@ import {
   declarationContributors,
 } from "./contributions";
 import { buildPinKey, listOutdatedPins } from "./pins";
-import type { DeclarationContributor } from "@genara-io/sdk/declaration";
+import type { DeclarationContributor } from "@genara-io/plugin-sdk/declaration";
 import type {
   ContributedDataType,
   ContributedDeclarationStyle,

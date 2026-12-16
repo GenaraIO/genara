@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { DatabaseSchema, resolveKind, type CollectionField, type DatabaseEngine, type DatabaseKind, type Table } from '@genara-io/sdk-spec';
+import { DatabaseSchema, resolveKind, type CollectionField, type DatabaseEngine, type DatabaseKind, type Table } from '@genara-io/model';
 import { getDb } from '../../../lib/db';
 import { recordVersion } from '../../../lib/history';
 import { dropCollectionReferences } from '../../../lib/modeling/collections';

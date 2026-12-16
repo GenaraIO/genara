@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Modal, Textbox } from "@/components/ui";
 import { useT } from "@/i18n";
-import { ParameterLocation } from "@genara-io/sdk-spec";
+import { ParameterLocation } from "@genara-io/model";
 import styles from "./EndpointModal.module.scss";
 import { DataTypeModal } from "@/features/data-type";
 import { ServiceModal } from "@/features/service";

@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { parseManifestV2, type PluginManifestV2 } from '@genara-io/sdk';
+import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 
 const execFileAsync = promisify(execFile);
 

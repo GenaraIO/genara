@@ -19,8 +19,8 @@ const writePackage = (name: string, files: Record<string, string>, manifest: Rec
 
 beforeAll(() => {
   process.env.GENARA_HOME = path.join(root, 'home');
-  writePackage('@genara-io/sdk', { 'index.js': 'export const sdkName = "new-sdk";', 'runtime.js': 'export const runtimeName = "new-runtime";' }, { type: 'module', main: 'index.js', exports: { '.': './index.js', './runtime': './runtime.js' } });
-  writePackage('@genara-io/sdk-spec', { 'index.js': 'export const specName = "new-spec";' }, { type: 'module', main: 'index.js' });
+  writePackage('@genara-io/plugin-sdk', { 'index.js': 'export const sdkName = "new-sdk";', 'runtime.js': 'export const runtimeName = "new-runtime";' }, { type: 'module', main: 'index.js', exports: { '.': './index.js', './runtime': './runtime.js' } });
+  writePackage('@genara-io/model', { 'index.js': 'export const specName = "new-spec";' }, { type: 'module', main: 'index.js' });
 });
 
 afterAll(() => {
@@ -35,14 +35,17 @@ const buildBundle = (source: string) => ({ formatVersion: 4 as const, entry: 'di
 const readBundleSource = (bundle: { files: Record<string, string> }) => Buffer.from(bundle.files['dist/plugin.js']!, 'base64').toString('utf8');
 
 describe('renameLegacyHostPackage', () => {
-  it('maps both old SDK names, with or without a subpath', () => {
-    expect(renameLegacyHostPackage('@knochengesichters1/plugin-sdk')).toBe('@genara-io/sdk');
-    expect(renameLegacyHostPackage('@knochengesichters1/plugin-sdk/runtime')).toBe('@genara-io/sdk/runtime');
-    expect(renameLegacyHostPackage('@knochengesichters1/project-specification-ts')).toBe('@genara-io/sdk-spec');
+  it('maps every old SDK name, with or without a subpath', () => {
+    expect(renameLegacyHostPackage('@knochengesichters1/plugin-sdk')).toBe('@genara-io/plugin-sdk');
+    expect(renameLegacyHostPackage('@knochengesichters1/plugin-sdk/runtime')).toBe('@genara-io/plugin-sdk/runtime');
+    expect(renameLegacyHostPackage('@knochengesichters1/project-specification-ts')).toBe('@genara-io/model');
+    expect(renameLegacyHostPackage('@genara-io/sdk')).toBe('@genara-io/plugin-sdk');
+    expect(renameLegacyHostPackage('@genara-io/sdk/testing')).toBe('@genara-io/plugin-sdk/testing');
+    expect(renameLegacyHostPackage('@genara-io/sdk-spec')).toBe('@genara-io/model');
   });
 
   it('leaves new names, other packages and name prefixes alone', () => {
-    expect(renameLegacyHostPackage('@genara-io/sdk')).toBe('@genara-io/sdk');
+    expect(renameLegacyHostPackage('@genara-io/plugin-sdk')).toBe('@genara-io/plugin-sdk');
     expect(renameLegacyHostPackage('@knochengesichters1/genarajs')).toBe('@knochengesichters1/genarajs');
     expect(renameLegacyHostPackage('@knochengesichters1/plugin-sdk-compat')).toBe('@knochengesichters1/plugin-sdk-compat');
   });
@@ -51,19 +54,19 @@ describe('renameLegacyHostPackage', () => {
 describe('pinHostImports', () => {
   it('points old and new SDK names at the installed new packages, as file URLs', () => {
     const old = buildBundle(
-      'import { a } from "@knochengesichters1/plugin-sdk";\nimport { b } from \'@knochengesichters1/plugin-sdk/runtime\';\nconst c = await import("@knochengesichters1/project-specification-ts");\nimport { d } from "@genara-io/sdk";',
+      'import { a } from "@knochengesichters1/plugin-sdk";\nimport { b } from \'@knochengesichters1/plugin-sdk/runtime\';\nconst c = await import("@knochengesichters1/project-specification-ts");\nimport { d } from "@genara-io/plugin-sdk";',
     );
     const text = readBundleSource(pinHostImports(old, nodeModules));
     expect(text).not.toContain('@knochengesichters1');
-    expect(text).toContain(`file://${path.join(nodeModules, '@genara-io/sdk/index.js')}`);
-    expect(text).toContain(`file://${path.join(nodeModules, '@genara-io/sdk/runtime.js')}`);
-    expect(text).toContain(`file://${path.join(nodeModules, '@genara-io/sdk-spec/index.js')}`);
+    expect(text).toContain(`file://${path.join(nodeModules, '@genara-io/plugin-sdk/index.js')}`);
+    expect(text).toContain(`file://${path.join(nodeModules, '@genara-io/plugin-sdk/runtime.js')}`);
+    expect(text).toContain(`file://${path.join(nodeModules, '@genara-io/model/index.js')}`);
   });
 
   it('renames an old name to the new one when the package cannot be resolved, and keeps unknown packages', () => {
     const bundle = buildBundle('import { a } from "@knochengesichters1/plugin-sdk/missing";\nimport { b } from "@knochengesichters1/genarajs";');
     const text = readBundleSource(pinHostImports(bundle, path.join(root, 'empty')));
-    expect(text).toContain('from "@genara-io/sdk/missing"');
+    expect(text).toContain('from "@genara-io/plugin-sdk/missing"');
     expect(text).toContain('from "@knochengesichters1/genarajs"');
   });
 

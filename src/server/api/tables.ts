@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { tableIssues, type DatabaseEngine, type DatabaseKind, type EnumDefinition, type Table } from '@genara-io/sdk-spec';
+import { tableIssues, type DatabaseEngine, type DatabaseKind, type EnumDefinition, type Table } from '@genara-io/model';
 import { getDb } from '../../../lib/db';
 import { recordVersion } from '../../../lib/history';
 import { listDesignHints } from '../../../lib/modeling/design-hints';

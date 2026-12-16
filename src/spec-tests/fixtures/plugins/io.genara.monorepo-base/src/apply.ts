@@ -1,4 +1,4 @@
-import { definePlugin } from '@genara-io/sdk';
+import { definePlugin } from '@genara-io/plugin-sdk';
 
 const GITIGNORE = `# dependencies
 node_modules/

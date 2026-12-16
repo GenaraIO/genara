@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { renderProjectEnum } from "@genara-io/sdk/declaration";
+import { renderProjectEnum } from "@genara-io/plugin-sdk/declaration";
 import { Select } from "@/components/ui";
 import { highlightLines, type TokenKind } from "@/features/data-type";
 import { useT } from "@/i18n";

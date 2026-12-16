@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isCronSchedule, isTimeZone } from "@genara-io/sdk-spec";
+import { isCronSchedule, isTimeZone } from "@genara-io/model";
 import { nameSchema } from "./common";
 import { freeTextSchema } from "@/utils/sanitize-helper";
 

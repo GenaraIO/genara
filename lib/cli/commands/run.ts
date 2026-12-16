@@ -1,4 +1,4 @@
-import { SPEC_SNAPSHOT_PATH, type ChangeOp } from '@genara-io/sdk';
+import { SPEC_SNAPSHOT_PATH, type ChangeOp } from '@genara-io/plugin-sdk';
 import { fetchSync } from '../api';
 import { CliError } from '../errors';
 import { requireCredentials, requireProjectState } from '../config';

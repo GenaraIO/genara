@@ -1,6 +1,6 @@
 "use client";
 
-import { isCronSchedule } from "@genara-io/sdk-spec";
+import { isCronSchedule } from "@genara-io/model";
 import { Modal, Select, Textbox } from "@/components/ui";
 import { useEntityForm } from "@/features/drafts";
 import { translate, useT } from "@/i18n";

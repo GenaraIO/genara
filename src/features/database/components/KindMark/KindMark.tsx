@@ -1,4 +1,4 @@
-import type { DatabaseKind } from "@genara-io/sdk-spec";
+import type { DatabaseKind } from "@genara-io/model";
 import { kindInfo } from "../../kinds";
 import styles from "./KindMark.module.scss";
 

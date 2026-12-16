@@ -1,4 +1,4 @@
-import { resolveKind, type DatabaseKind } from "@genara-io/sdk-spec";
+import { resolveKind, type DatabaseKind } from "@genara-io/model";
 import { translate, type MessageKey } from "@/i18n";
 
 export type KindInfo = {

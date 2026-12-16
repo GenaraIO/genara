@@ -1,4 +1,4 @@
-import { DEFAULT_LANGUAGE } from "@genara-io/sdk/declaration";
+import { DEFAULT_LANGUAGE } from "@genara-io/plugin-sdk/declaration";
 import { appliesToServices } from "./presentation";
 import { covers, servicePlugins, type ServiceScopePlugin } from "./serviceScope";
 import type { Plugin, PluginManifest } from "./types";

@@ -1,4 +1,4 @@
-import { ParameterLocation } from "@genara-io/sdk-spec";
+import { ParameterLocation } from "@genara-io/model";
 import { hasMessage, translate, type MessageKey } from "@/i18n";
 
 export const parameterLocationLabel = (location: ParameterLocation): string =>

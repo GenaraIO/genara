@@ -5,7 +5,7 @@ import {
   type ChangeSet,
   type Conflict,
   type FileStore,
-} from '@genara-io/sdk';
+} from '@genara-io/plugin-sdk';
 
 /** Delivered agent tasks belong to the user once written: never removed. */
 export const KEPT_PREFIX = 'genara/tasks/';

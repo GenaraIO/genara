@@ -1,5 +1,5 @@
-import { canonicalJson, parseManifestV2, sha256, type PluginManifestV2 } from '@genara-io/sdk';
-import type { ProgramBundle } from '@genara-io/sdk/runtime';
+import { canonicalJson, parseManifestV2, sha256, type PluginManifestV2 } from '@genara-io/plugin-sdk';
+import type { ProgramBundle } from '@genara-io/plugin-sdk/runtime';
 
 /** One plugin as a single file: manifest, built program and the checksum of both. */
 export type PluginArchive = { archiveFormat: 1; manifest: PluginManifestV2; bundle: ProgramBundle; sha256: string };

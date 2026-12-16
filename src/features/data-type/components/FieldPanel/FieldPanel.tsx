@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, ChevronUp, Eye, X } from "lucide-react";
-import type { ConstraintFormat, ConstraintName } from "@genara-io/sdk/declaration";
+import type { ConstraintFormat, ConstraintName } from "@genara-io/plugin-sdk/declaration";
 import { Select, Switch, Tabs, Textbox, type SelectOption } from "@/components/ui";
 import { useT } from "@/i18n";
 import { dataTypeFieldSchema } from "@/schemas/data-type";

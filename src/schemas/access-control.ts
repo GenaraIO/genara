@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { rolePattern } from "@genara-io/sdk-spec";
+import { rolePattern } from "@genara-io/model";
 
 export const accessActorTypeSchema = z.enum(["SERVICE", "NAMED_ACTOR", "ROLE", "AUTHENTICATED"]);
 

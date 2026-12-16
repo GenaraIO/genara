@@ -5,7 +5,7 @@ import {
   type CollectionField,
   type Column,
   type EnumDefinition,
-} from '@genara-io/sdk-spec';
+} from '@genara-io/model';
 import type { Prisma } from '../../prisma/genara-db/generated/prisma/client';
 
 export type EnumShape = Pick<EnumDefinition, 'name' | 'kind' | 'members'>;

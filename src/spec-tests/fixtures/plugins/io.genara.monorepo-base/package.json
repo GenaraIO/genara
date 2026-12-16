@@ -7,7 +7,7 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@genara-io/sdk": "^0.9.0"
+    "@genara-io/plugin-sdk": "^0.9.0"
   },
   "devDependencies": {
     "@types/bun": "latest"
