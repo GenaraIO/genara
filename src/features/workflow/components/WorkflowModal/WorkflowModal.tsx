@@ -1,7 +1,6 @@
 "use client";
 
 import { Modal, Textbox } from "@/components/ui";
-import { AssistantFieldButton, useAssistantField } from "@/features/assistant";
 import { useEntityForm } from "@/features/drafts";
 import { translate, useT } from "@/i18n";
 import { fieldLimits } from "@/utils/validation";
@@ -27,17 +26,6 @@ export default function WorkflowModal({ projectId, workflow, onClose, onSaved }:
   });
   const [name, setName] = form.draft.field("name", workflow?.name ?? "");
   const [description, setDescription] = form.draft.field("description", workflow?.description ?? "");
-
-  useAssistantField({ id: "workflow.name", label: t("assistant.name"), group: t("assistant.group"), value: name, onChange: setName });
-  useAssistantField({
-    id: "workflow.description",
-    label: t("assistant.description"),
-    group: t("assistant.group"),
-    description: t("assistant.descriptionHint"),
-    value: description,
-    onChange: setDescription,
-    multiline: true,
-  });
 
   const save = async () => {
     const data = { name: name.trim(), description: description.trim() || undefined };
@@ -74,7 +62,6 @@ export default function WorkflowModal({ projectId, workflow, onClose, onSaved }:
             <Textbox.Counter limit={LIMITS.name} />
           </Textbox.Root>
           <Textbox.Root label={t("modal.description")} isOptionalLabel errorText={form.fieldErrors.description}>
-            <AssistantFieldButton fieldId="workflow.description" label={t("assistant.button")} />
             <Textbox.TextArea
               rows={4}
               className="input-secondary"

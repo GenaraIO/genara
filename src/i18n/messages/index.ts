@@ -1,8 +1,6 @@
 import type { Locale } from "../locale";
 import enCommon from "./en/common.json";
 import deCommon from "./de/common.json";
-import enAssistant from "./en/assistant.json";
-import deAssistant from "./de/assistant.json";
 import enEnum from "./en/enum.json";
 import deEnum from "./de/enum.json";
 import enSearch from "./en/search.json";
@@ -63,7 +61,6 @@ import enRuleSets from "./en/ruleSets.json";
 import deRuleSets from "./de/ruleSets.json";
 
 const en = {
-  assistant: enAssistant,
   enum: enEnum,
   search: enSearch,
   service: enService,
@@ -100,7 +97,6 @@ export type Messages = typeof en;
 type Catalog = { [N in keyof Messages]?: Partial<Record<keyof Messages[N], string>> };
 
 const de: Catalog = {
-  assistant: deAssistant,
   enum: deEnum,
   search: deSearch,
   service: deService,

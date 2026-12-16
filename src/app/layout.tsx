@@ -10,7 +10,6 @@ import '../styles/locale-switch.scss';
 import '@xyflow/react/dist/style.css';
 
 import { HeaderWrapper } from '@/components/layout';
-import { AssistantDock } from '@/features/assistant';
 import { SidebarStateScript } from '@/components/SidebarStateScript';
 import { LocaleSwitchScript } from '@/components/LocaleSwitchScript';
 import ThemeInitializer from '@/components/ThemeInitializer';
@@ -75,9 +74,6 @@ export default async function RootLayout({
             </ErrorBoundary>
             <div className="layout-children">{children}</div>
             <Toaster />
-            <ErrorBoundary label="Assistant" variant="toast">
-              <AssistantDock />
-            </ErrorBoundary>
           </Providers>
         </LocaleProvider>
       </body>

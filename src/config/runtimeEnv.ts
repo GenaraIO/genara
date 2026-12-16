@@ -5,7 +5,6 @@ export type PublicEnv = {
   CODE_GENERATOR_URL: string;
   HISTORY_SERVICE_URL: string;
   PLUGIN_SERVICE_URL: string;
-  MCP_SERVER_URL: string;
   USE_MOCK: boolean;
   // Empty skips Sentry.init() entirely: init without a DSN only stops sending, not instrumenting.
   SENTRY_DSN: string;
@@ -19,7 +18,6 @@ const LOCAL_FALLBACKS = {
   CODE_GENERATOR_URL: "/api/generator",
   HISTORY_SERVICE_URL: "/api/history",
   PLUGIN_SERVICE_URL: "/api/plugin",
-  MCP_SERVER_URL: "/api/mcp",
 } as const;
 
 // Without these a mock-mode request reaches a real port and answers with login HTML.
@@ -28,7 +26,6 @@ const MOCK_FALLBACKS: Record<keyof typeof LOCAL_FALLBACKS, string> = {
   CODE_GENERATOR_URL: "/mock-api/generator",
   HISTORY_SERVICE_URL: "/mock-api/history",
   PLUGIN_SERVICE_URL: "/mock-api/plugin",
-  MCP_SERVER_URL: "/mock-api/mcp",
 };
 
 // Dev only, plus `next build`, whose prerender pass has no runtime env yet. Never mock mode itself.
@@ -62,7 +59,6 @@ function resolve(source: string, raw: Partial<Record<string, unknown>>): PublicE
     CODE_GENERATOR_URL: url("CODE_GENERATOR_URL"),
     HISTORY_SERVICE_URL: url("HISTORY_SERVICE_URL"),
     PLUGIN_SERVICE_URL: url("PLUGIN_SERVICE_URL"),
-    MCP_SERVER_URL: url("MCP_SERVER_URL"),
     USE_MOCK,
     ...resolveSentry(raw),
   };
@@ -117,7 +113,6 @@ export function getTracePropagationTargets(): string[] {
     env.CODE_GENERATOR_URL,
     env.HISTORY_SERVICE_URL,
     env.PLUGIN_SERVICE_URL,
-    env.MCP_SERVER_URL,
   ];
   const origins = new Set<string>();
   for (const url of urls) {

@@ -5,7 +5,6 @@ import { AppModule } from '../app.module';
 import { DATABASES, prepareData } from './data';
 import { CliServiceService } from '../cli-service/cli-service.service';
 import { HistoryServiceService } from '../history-service/history-service.service';
-import { McpServiceService } from '../mcp-service/mcp-service.service';
 import { PluginServiceService } from '../plugin-service/plugin-service.service';
 import { ProjectServiceService } from '../project-service/project-service.service';
 import { UiServiceService } from '../ui-service/ui-service.service';
@@ -21,7 +20,6 @@ async function start(): Promise<INestApplicationContext> {
   holder.genaraServices = {
     CliServiceService: app.get(CliServiceService),
     HistoryServiceService: app.get(HistoryServiceService),
-    McpServiceService: app.get(McpServiceService),
     PluginServiceService: app.get(PluginServiceService),
     ProjectServiceService: app.get(ProjectServiceService),
     UiServiceService: app.get(UiServiceService),

@@ -1,7 +1,6 @@
 "use client";
 
 import { Modal, Select, Textbox } from "@/components/ui";
-import { AssistantFieldButton, useAssistantField } from "@/features/assistant";
 import { useDataTypes } from "@/features/data-type";
 import { useEntityForm } from "@/features/drafts";
 import { translate, useT } from "@/i18n";
@@ -31,24 +30,6 @@ export default function EventModal({ projectId, event, onClose }: Props) {
   const [name, setName] = form.draft.field("name", event?.name ?? "");
   const [description, setDescription] = form.draft.field("description", event?.description ?? "");
   const [payloadDataTypeId, setPayloadDataTypeId] = form.draft.field("payloadDataTypeId", event?.payloadDataTypeId ?? "");
-
-  useAssistantField({ id: "event.name", label: t("assistant.name"), group: t("assistant.group"), value: name, onChange: setName });
-  useAssistantField({
-    id: "event.description",
-    label: t("assistant.description"),
-    group: t("assistant.group"),
-    description: t("assistant.descriptionHint"),
-    value: description,
-    onChange: setDescription,
-    multiline: true,
-  });
-  useAssistantField({
-    id: "event.payloadDataType",
-    label: t("assistant.payload"),
-    group: t("assistant.group"),
-    description: t("assistant.payloadHint"),
-    value: dataTypes.find((dataType) => dataType.id === payloadDataTypeId)?.name ?? "",
-  });
 
   const save = async () => {
     const data = { name: name.trim(), description: description.trim() || undefined, payloadDataTypeId };
@@ -82,7 +63,6 @@ export default function EventModal({ projectId, event, onClose }: Props) {
             <Textbox.Counter limit={LIMITS.name} />
           </Textbox.Root>
           <Textbox.Root label={t("description")} isOptionalLabel errorText={form.fieldErrors.description}>
-            <AssistantFieldButton fieldId="event.description" label={t("assistant.button")} />
             <Textbox.TextArea
               rows={5}
               className="input-secondary"

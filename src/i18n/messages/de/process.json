@@ -1,9 +1,4 @@
 {
-  "assistant.name": "Name des Prozesses",
-  "assistant.group": "Prozess",
-  "assistant.description": "Beschreibung des Prozesses",
-  "assistant.descriptionHint": "Ein oder zwei Sätze dazu, was dieser Prozess macht.",
-  "assistant.button": "die Beschreibung des Prozesses",
   "toast.saved": "Prozess „{name}“ gespeichert",
   "toast.created": "Prozess „{name}“ angelegt",
   "eyebrow.edit": "PROZESS BEARBEITEN",

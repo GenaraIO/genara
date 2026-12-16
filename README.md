@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Model your backend offline. Generate it with plugins.</strong><br>
-  A local-first modeling studio with an MCP server, an AI assistant and a plugin-based code generator.
+  A local-first modeling studio with a plugin-based code generator and a command line for people and agents.
 </p>
 
 <p align="center">
@@ -34,8 +34,8 @@ edits stay. Everything runs on your machine. There is no account and no cloud.
 ## Why you might like it
 
 - **One source of truth.** The model lives in one SQLite file. The code is a view of it.
-- **Your AI gets a real interface.** Claude Code, Cursor and the built-in assistant edit the same
-  model you see in the browser.
+- **Your AI gets a real interface.** The command line reads and edits the same model you see in
+  the browser, with `--json` and stable exit codes.
 - **Plugins, not templates.** Load them from disk or from the public registry. Write your own.
 - **Offline and private.** Your model, your key, your folders. Nothing leaves the machine unless
   you point it at a model provider.
@@ -76,38 +76,23 @@ a generated file by hand and render again: your lines stay, and a clash lands in
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/endpoints.png" alt="Endpoints"><br><sub><b>Endpoints.</b> Every route of every service.</sub></td>
-    <td width="50%"><img src="docs/images/assistant.png" alt="AI assistant"><br><sub><b>Assistant.</b> Reads and edits your model.</sub></td>
+    <td width="50%"></td>
   </tr>
 </table>
 
 ## Connect your AI
 
-**Claude Code, Cursor and other MCP clients.** One line:
-
-```sh
-claude mcp add --transport http genara http://127.0.0.1:3000/api/mcp
-```
-
-The server offers 78 tools to read and change the model. It needs no login and accepts only
-loopback origins.
-
-**The built-in assistant.** Open the settings, pick a provider and a model, and paste a key if the
-provider needs one. It works with a local model (Ollama, vLLM) or a remote one. Anything that
-speaks the OpenAI chat API will do.
-
-The key is written to `~/.genara/model.json` with mode `0600`. The browser never sees it. The
-program forwards the chat to your provider and streams the answer back.
-
-Genara OSS is meant for a trusted machine. The key sits on disk in plain text, like an SSH key.
+The command line is the interface for agents. Every command takes `--json`, never asks a question
+without a terminal, and ends with a stable exit code. Commands for each part of the model
+(`genara service`, `genara endpoint`, `genara data-type`, ...) are the next step; until then an
+agent drives the model through the studio's REST routes under `/api/*`.
 
 ## How it works
 
 ```mermaid
 flowchart LR
   UI[Modeling UI] --> API["/api/*"]
-  MCP[MCP clients] --> API
-  AI[AI assistant] --> MCP
-  CLI[CLI] --> API
+  CLI[CLI, for people and agents] --> API
   API --> DB[(SQLite)]
   DB --> SPEC[Specification]
   SPEC --> R[Render]
@@ -121,9 +106,9 @@ module, and modules call each other as plain functions. There is no network betw
 | What | Where | Override |
 | --- | --- | --- |
 | Model database | `~/.genara/data/genara-db.db` | `GENARA_DATA_DIR` |
-| Projects made in the UI or over MCP | `~/Genara/<project>/` with a `.genara/` folder | `GENARA_PROJECTS_DIR` |
+| Projects made in the UI | `~/Genara/<project>/` with a `.genara/` folder | `GENARA_PROJECTS_DIR` |
 | Projects made with `genara init` | `./<project>/` in the current directory | `--folder` |
-| Model connection, plugin cache | `~/.genara/` | `GENARA_HOME` |
+| Plugin cache, platform login | `~/.genara/` | `GENARA_HOME` |
 | Plugin registry | `https://registry.genara.io` | `GENARA_REGISTRY_URL` |
 
 ## Install from npm
@@ -160,8 +145,6 @@ genara link                      # pick a project of the Genara platform with th
 genara login --pat <token>       # sign in to the Genara platform
 genara publish ./plugins         # push local plugins to the registry
 genara plugin pack|trust|dev     # build, trust and preview a plugin
-genara mcp                       # the MCP server on stdio, for Claude Code, Cursor and other clients
-genara tool list                 # every MCP tool as a command: tool <name> --help, tool <name> --field value
 genara help [command]            # every option, with examples
 ```
 
@@ -177,9 +160,8 @@ ask a question when there is no terminal. See [docs/CLI.md](docs/CLI.md) for the
 | Workflows and access rules | Working |
 | Environment variables, rule sets, external tools, search | Working |
 | History and restore | Working |
-| Render from the database, plugins from disk and registry | Working; the registry needs `genara login` or `GENARA_REGISTRY_TOKEN` |
-| MCP server, 78 tools; `genara mcp` on stdio and `genara tool` from the shell | Working |
-| AI assistant and model proxy | Working |
+| Render from the database, plugins from disk and registry | Working; reading the registry needs no login |
+| CLI commands for each part of the model, for agents | Planned |
 | CLI: `login`, `link`, `run`, `watch` against the Genara platform | Working, tested against a fake server only |
 | Registry plugins ask for trust before they run | Planned |
 | Public SDK for plugin authors | Planned |
@@ -219,7 +201,7 @@ bun run build        # Next.js app plus one executable in dist/
 | --- | --- |
 | `src/app/` | The UI routes and the `/api/*` entrance |
 | `src/server/api/` | One module per part of the model, on the database |
-| `lib/` | Data access, history, spec export, render, MCP, CLI |
+| `lib/` | Data access, history, spec export, render, CLI |
 | `prisma/genara-db/` | Prisma schema and client of the SQLite database |
 | `databases/genara-db/` | SQLite migrations, applied at startup |
 | `genara/CONTRACT.md` | The model as one Markdown file. Do not edit it by hand. |
@@ -232,7 +214,6 @@ The SDK packages live beside the app in this repository and are built first by `
 | --- | --- |
 | `packages/sdk` | `@genara-io/sdk`: the plugin SDK. [Writing a plugin](packages/sdk/AUTHORING.md). |
 | `packages/sdk-spec` | `@genara-io/sdk-spec`: the project specification, schemas and types. |
-| `packages/mcp-core` | `@genara-io/mcp-core`: the MCP tools behind one backend interface. |
 
 They will be published to npm before the first release.
 

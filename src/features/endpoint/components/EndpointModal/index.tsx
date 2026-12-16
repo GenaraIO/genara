@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Modal, Textbox } from "@/components/ui";
-import { AssistantFieldButton, useAssistantField } from "@/features/assistant";
 import { useT } from "@/i18n";
 import { ParameterLocation } from "@genara-io/sdk-spec";
 import styles from "./EndpointModal.module.scss";
@@ -33,24 +32,6 @@ export default function EndpointModal({ projectId, endpoint, initialServiceId = 
   const t = useT("endpoint");
   const form = useEndpointForm({ projectId, endpoint, initialServiceId, onClose });
   const [confirmDelete, setConfirmDelete] = useState(false);
-
-  useAssistantField({
-    id: "endpoint.name",
-    label: t("assistant.name"),
-    group: t("assistant.group"),
-    value: form.name,
-    onChange: form.setName,
-  });
-  useAssistantField({
-    id: "endpoint.description",
-    label: t("assistant.description"),
-    group: t("assistant.group"),
-    description: t("assistant.descriptionHint"),
-    value: form.description,
-    onChange: form.setDescription,
-    multiline: true,
-  });
-
 
   const submitLabel = form.isSubmitting
     ? form.isEdit
@@ -100,7 +81,6 @@ export default function EndpointModal({ projectId, endpoint, initialServiceId = 
                   </div>
                   <div className={styles.descriptionField}>
                     <Textbox.Root label={t("description")} isOptionalLabel>
-                      <AssistantFieldButton fieldId="endpoint.description" label={t("assistant.button")} />
                       <Textbox.TextArea
                         rows={5}
                         id="endpoint-description"

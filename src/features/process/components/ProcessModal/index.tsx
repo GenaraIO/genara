@@ -1,7 +1,6 @@
 "use client";
 
 import { Modal, Select, Textbox } from "@/components/ui";
-import { AssistantFieldButton, useAssistantField } from "@/features/assistant";
 import { useEntityForm } from "@/features/drafts";
 import { useServices } from "@/features/service";
 import { translate, useT } from "@/i18n";
@@ -35,17 +34,6 @@ export default function ProcessModal({ projectId, serviceId, process, onClose }:
   const [name, setName] = form.draft.field("name", process?.name ?? "");
   const [description, setDescription] = form.draft.field("description", process?.description ?? "");
   const owner = serviceId ? { serviceId } : savedOwner ?? ownerFromKey(pickedOwner);
-
-  useAssistantField({ id: "process.name", label: t("assistant.name"), group: t("assistant.group"), value: name, onChange: setName });
-  useAssistantField({
-    id: "process.description",
-    label: t("assistant.description"),
-    group: t("assistant.group"),
-    description: t("assistant.descriptionHint"),
-    value: description,
-    onChange: setDescription,
-    multiline: true,
-  });
 
   const save = async () => {
     const data = { name: name.trim(), description: description.trim() };
@@ -93,7 +81,6 @@ export default function ProcessModal({ projectId, serviceId, process, onClose }:
             <Textbox.Counter limit={LIMITS.name} />
           </Textbox.Root>
           <Textbox.Root label={t("description")} isOptionalLabel errorText={form.fieldErrors.description}>
-            <AssistantFieldButton fieldId="process.description" label={t("assistant.button")} />
             <Textbox.TextArea
               rows={5}
               className="input-secondary"

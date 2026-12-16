@@ -130,10 +130,3 @@ test('the overview lists commands, global options and the exit code table', () =
   expect(formatHelp('nothing', names)).toBeUndefined();
   expect(formatHelp('link', names)).toContain('genara link');
 });
-
-test('a passthrough command keeps unknown options as given and answers --help itself', () => {
-  const spec: CommandSpec = { name: 'tool', summary: '', description: '', positionals: [{ name: 'name', field: 'tool', description: '' }], options: [], examples: [], passthrough: true };
-  expect(parseOptions(['create_service', '--project-id', 'p', '--dry-run', '--n=3', '--json'], spec)).toEqual({ flags: { 'project-id': 'p', 'dry-run': true, n: '3', json: true }, positionals: ['create_service'] });
-  const parsed = parseInvocation(['tool', 'create_service', '--help'], [spec], ['tool']);
-  expect(parsed).toEqual({ kind: 'command', command: 'tool', flags: { help: true, tool: 'create_service' } });
-});

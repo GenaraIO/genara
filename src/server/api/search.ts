@@ -51,7 +51,7 @@ export async function handleSearch(request: ApiRequest, project: ProjectRow): Pr
   const scopeText = request.query.get('scope');
   const scope = scopeText === null || scopeText === 'all' ? undefined : searchResultTypeSchema.safeParse(scopeText);
   if (query.length > QUERY_MAX || (scope && !scope.success)) return failure(400, 'ERR_VALIDATION');
-  // A blank query without a scope stays empty: the quick search and the assistant rely on that.
+  // A blank query without a scope stays empty: the quick search relies on that.
   if (!query && scopeText === null) return ok([]);
   const types = scope?.success ? [scope.data] : searchResultTypeSchema.options;
   const find: Find = { take: pickLimit(query, scope !== undefined), ...(query ? { contains: { contains: query } } : { orderBy: { updated_at: 'desc' } }) };

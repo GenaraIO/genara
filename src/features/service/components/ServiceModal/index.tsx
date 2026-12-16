@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { X } from "lucide-react";
-import { AssistantFieldButton, useAssistantField } from "@/features/assistant";
 import styles from "./ServiceModal.module.scss";
 import FrameworkPicker from "./FrameworkPicker";
 import { Textbox, useModalDialog, useModalDraft } from "@/components/ui";
@@ -128,23 +127,6 @@ export default function ServiceModal({
 
   const t = useT("service");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  useAssistantField({
-    id: "service.name",
-    label: t("assistant.name"),
-    group: t("assistant.group"),
-    value: name,
-    onChange: setName,
-  });
-  useAssistantField({
-    id: "service.description",
-    label: t("assistant.description"),
-    group: t("assistant.group"),
-    description: t("assistant.descriptionHint"),
-    value: description,
-    onChange: setDescription,
-    multiline: true,
-  });
 
   // A framework the project lacks is installed for this service only, its new hard dependencies too.
   const installFramework = async (id: string) => {
@@ -273,7 +255,6 @@ export default function ServiceModal({
 
             <div className={styles.fullRow}>
               <Textbox.Root label={t("description")} isOptionalLabel errorText={fieldErrors.description}>
-                <AssistantFieldButton fieldId="service.description" label={t("assistant.button")} />
                 <Textbox.TextArea
                   rows={3}
                   className="input-secondary"

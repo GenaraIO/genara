@@ -1,9 +1,4 @@
 {
-  "assistant.name": "Name des Services",
-  "assistant.group": "Service",
-  "assistant.description": "Beschreibung des Services",
-  "assistant.descriptionHint": "Ein oder zwei Sätze dazu, wofür dieser Service zuständig ist.",
-  "assistant.button": "die Beschreibung des Services",
   "toast.saved": "Service „{name}“ gespeichert",
   "toast.created": "Service „{name}“ angelegt",
   "eyebrow.edit": "SERVICE BEARBEITEN",

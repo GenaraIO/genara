@@ -58,9 +58,6 @@ body:has(header) .layout-children {
   height: calc(100vh - header.$HeaderHeight);
 }
 
-html[data-assistant="open"] .layout-children {
-  padding-right: var(--assistant-width, 340px);
-}
 
 @media (prefers-reduced-motion: reduce) {
   *,

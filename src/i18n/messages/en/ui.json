@@ -62,7 +62,6 @@
   "references.collection-reference": "Collections with a reference to it",
   "references.process": "Processes",
   "references.variable-association": "Variable associations",
-  "boundary.Assistant": "Assistant",
   "boundary.Account settings": "Account settings",
   "select.navigate": "navigate",
   "select.choose": "select",

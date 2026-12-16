@@ -1,10 +1,9 @@
 "use client";
 
 import { type ReactNode, useRef } from "react";
-import { ArrowLeft, ChevronRight, Palette, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, Palette, Trash2, X } from "lucide-react";
 import { ErrorBoundary, useModalDialog } from "@/components/ui";
 import { useT, type MessageKey } from "@/i18n";
-import { AssistantSettings } from "@/features/assistant";
 import { ProjectTrash } from "@/features/project";
 import { useSettingsSection } from "@/store/settingsModalStore";
 import AppearanceSection from "../AppearanceSection/AppearanceSection";
@@ -21,17 +20,6 @@ const SECTIONS: Section[] = [
     id: "appearance",
     icon: <Palette size={17} />,
     render: () => <AppearanceSection />,
-  },
-  {
-    id: "assistant",
-    icon: <Sparkles size={17} />,
-    render: () => (
-      <div className={styles.cardStack}>
-        <AssistantSettings.Connection />
-        <AssistantSettings.Behaviour />
-        <AssistantSettings.Servers />
-      </div>
-    ),
   },
   {
     id: "trash",

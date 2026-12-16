@@ -12,14 +12,12 @@ import {
   useProject,
   useProjectAddress,
 } from "@/features/project";
-import { useAssistantScope } from "@/features/assistant";
 import { PluginPageSkeleton } from "@/features/plugin";
 import { SIDEBAR_DRAWER_QUERY, useLayoutStore } from "@/store/layoutStore";
 import { NavigationItem } from "@/components/layout/SidebarNavigation/SidebarNavigation";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import { useT, type Translate } from "@/i18n";
 import {
-  Bot,
   House,
   Layers,
   Cylinder,
@@ -58,13 +56,6 @@ const buildNavigationItems = (
     category: "main",
     pathname: ROUTES.projectOverview(ref),
     icon: <House size={18} />,
-  },
-  {
-    id: "assistant",
-    label: t("nav.assistant"),
-    category: "main",
-    pathname: ROUTES.projectAssistant(ref),
-    icon: <Bot size={18} />,
   },
   {
     id: "services",
@@ -195,13 +186,6 @@ export default function ProjectLayout({ children, params }: ProjectLayoutProps) 
   const address = useProjectAddress(projectSlug);
   const projectId = address.projectId;
   const { error: projectError, isPending: projectPending } = useProject(projectId);
-
-  const setAssistantProject = useAssistantScope((state) => state.setProjectId);
-
-  useEffect(() => {
-    setAssistantProject(projectId);
-    return () => setAssistantProject("");
-  }, [projectId, setAssistantProject]);
 
   useEffect(() => setDrawerOpen(false), [pathname, setDrawerOpen]);
 

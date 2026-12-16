@@ -1,9 +1,4 @@
 {
-  "assistant.name": "Process name",
-  "assistant.group": "process",
-  "assistant.description": "Process description",
-  "assistant.descriptionHint": "One or two sentences on what this process does.",
-  "assistant.button": "the process description",
   "toast.saved": "Process \"{name}\" saved",
   "toast.created": "Process \"{name}\" created",
   "eyebrow.edit": "EDIT PROCESS",

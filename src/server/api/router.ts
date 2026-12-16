@@ -9,8 +9,6 @@ import { handleEvents } from './events';
 import { handleExternalTools } from './external-tools';
 import { handleGeneratorRoutes } from './generator-routes';
 import { handleHistory } from './history';
-import { handleMcpServerRoutes } from './mcp-server-routes';
-import { handleModelRoutes } from './model-routes';
 import { handlePluginRoutes } from './plugin-routes';
 import { listProjectProcesses } from './processes';
 import { handleProjectExport } from './project-export-routes';
@@ -68,7 +66,5 @@ export async function handleApiRequest(request: ApiRequest): Promise<ApiResponse
   if (service === 'history') return (await handleHistory(scoped)) ?? notAvailable();
   if (service === 'plugin') return (await handlePluginRoutes(scoped)) ?? notAvailable();
   if (service === 'generator') return (await handleGeneratorRoutes(scoped)) ?? notAvailable();
-  if (service === 'model') return (await handleModelRoutes(scoped)) ?? notAvailable();
-  if (service === 'mcp-servers') return (await handleMcpServerRoutes(scoped)) ?? notAvailable();
   return notAvailable();
 }

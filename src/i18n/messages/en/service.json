@@ -1,9 +1,4 @@
 {
-  "assistant.name": "Service name",
-  "assistant.group": "service",
-  "assistant.description": "Service description",
-  "assistant.descriptionHint": "One or two sentences on what this service is responsible for.",
-  "assistant.button": "the service description",
   "toast.saved": "Service \"{name}\" saved",
   "toast.created": "Service \"{name}\" created",
   "eyebrow.edit": "EDIT SERVICE",

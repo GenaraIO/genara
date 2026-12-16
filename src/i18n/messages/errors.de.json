@@ -751,15 +751,6 @@
     "ERR_MODEL_UNREACHABLE": "Der KI-Server unter der gespeicherten Adresse hat nicht geantwortet.",
     "ERR_MODEL_REQUEST_INVALID": "Die Anfrage an das Modell muss ein JSON-Objekt sein.",
     "ERR_CLIENT_ASSISTANT_CONNECTION_SAVE_FAILED": "Wir konnten die Modellverbindung nicht speichern. Bitte versuche es erneut.",
-    "ERR_MCP_SERVER_NOT_FOUND": "Dieser MCP-Server ist hier nicht gespeichert.",
-    "ERR_MCP_SERVER_DISABLED": "Dieser MCP-Server ist ausgeschaltet.",
-    "ERR_MCP_SERVER_UNREACHABLE": "Der MCP-Server unter der gespeicherten Adresse hat nicht geantwortet.",
-    "ERR_MCP_SERVER_NAME_INVALID": "Gib dem Server einen Namen mit höchstens 200 Zeichen.",
-    "ERR_MCP_SERVER_URL_INVALID": "Das ist keine gültige MCP-Adresse. Sie sollte so aussehen: http://127.0.0.1:8009/mcp.",
-    "ERR_MCP_HEADER_NAME_INVALID": "Das ist kein gültiger Header-Name.",
-    "ERR_MCP_HEADER_NAME_RESERVED": "Diesen Header setzt das Programm selbst.",
-    "ERR_MCP_HEADER_VALUE_INVALID": "Ein Header-Wert darf nicht leer sein, nicht länger als 8000 Zeichen und keinen Zeilenumbruch enthalten.",
-    "ERR_MCP_HEADERS_TOO_MANY": "Ein Server kann höchstens 50 Header haben.",
     "ERR_CLIENT_ASSISTANT_MCP_SAVE_FAILED": "Wir konnten den MCP-Server nicht speichern. Bitte versuche es erneut."
   }
 }

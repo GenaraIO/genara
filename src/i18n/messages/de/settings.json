@@ -33,8 +33,6 @@
   "section.integrations.lead": "Melde dich dort an, wo dein Code liegt. Eine Verbindung gehört dir, nicht dem Workspace. Genara nutzt sie, wenn du ein Repository importierst oder generierten Code zurückpushst.",
   "section.ai-model": "KI-Modell",
   "section.ai-model.lead": "Das Modell, mit dem der Genara-KI-Agent in deinem Namen arbeitet: dein eigener Anbieter, Endpoint und Schlüssel. Genara speichert den Schlüssel verschlüsselt und zeigt ihn nie wieder an.",
-  "section.assistant": "Assistent",
-  "section.assistant.lead": "Der Assistent im Chat-Panel dieser Website. Die Modellverbindung liegt auf diesem Rechner. Verhalten und MCP-Server gelten für alle deine Projekte und liegen nur in diesem Browser.",
   "section.activity": "Aktivität",
   "section.activity.lead": "Anmeldungen, Passwortänderungen und Sicherheitsanfragen zu deinem Konto – auch solche, die du vielleicht nicht kennst.",
   "section.trash": "Papierkorb",

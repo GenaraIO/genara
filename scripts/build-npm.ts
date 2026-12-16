@@ -15,16 +15,14 @@ const writeJson = (file: string, value: unknown): void => writeFileSync(file, `$
 const app = readJson('package.json');
 const sdk = readJson('packages/sdk/package.json');
 const spec = readJson('packages/sdk-spec/package.json');
-const core = readJson('packages/mcp-core/package.json');
 const shared = { version: app.version, license: 'SEE LICENSE IN LICENSE.md', engines: { node: '>=24' }, repository: { type: 'git', url: 'git+https://github.com/genara-io/genara.git' } };
 
-// --local: the three workspace packages as file: links for a global install from this checkout (`npm i -g dist/npm/cli`),
+// --local: the two workspace packages as file: links for a global install from this checkout (`npm i -g dist/npm/cli`),
 // since they are not on npm yet. Without it, the ranges a publish needs.
 const local = process.argv.includes('--local');
 const depend = (dir: string, version: string): string => (local ? `file:${resolve(root, dir)}` : `^${version}`);
 const SDK = depend('packages/sdk', sdk.version);
 const SPEC = depend('packages/sdk-spec', spec.version);
-const CORE = depend('packages/mcp-core', core.version);
 
 if (!existsSync(join(root, '.next', 'standalone', 'server.js'))) throw new Error('run `bun run build` first: .next/standalone/server.js is missing');
 rmSync(out, { recursive: true, force: true });
@@ -46,7 +44,6 @@ writeJson(join(cli, 'package.json'), {
   dependencies: {
     '@genara-io/sdk': SDK,
     '@genara-io/sdk-spec': SPEC,
-    '@genara-io/mcp-core': CORE,
     typescript: app.devDependencies.typescript,
   },
 });
@@ -90,15 +87,15 @@ writeFileSync(
   ].join('\n'),
 );
 chmodSync(join(studio, 'bin/genara-studio.js'), 0o755);
-const { '@genara-io/mcp-core': _core, ...runtime } = app.dependencies as Record<string, string>;
+const runtime = app.dependencies as Record<string, string>;
 writeJson(join(studio, 'package.json'), {
   name: '@genara-io/studio',
   ...shared,
-  description: 'The Genara studio: the local modeling web app with its MCP server, AI assistant and code generator.',
+  description: 'The Genara studio: the local modeling web app with its code generator.',
   bin: { 'genara-studio': 'bin/genara-studio.js' },
   scripts: { postinstall: 'node scripts/link-externals.cjs' },
   files: ['bin', 'scripts', 'server.js', '.next', 'databases', 'public', 'README.md', 'LICENSE.md'],
-  dependencies: { ...runtime, '@genara-io/mcp-core': CORE, '@genara-io/sdk': SDK, '@genara-io/sdk-spec': SPEC },
+  dependencies: { ...runtime, '@genara-io/sdk': SDK, '@genara-io/sdk-spec': SPEC },
 });
 cpSync(join(root, 'LICENSE.md'), join(studio, 'LICENSE.md'));
 cpSync(join(root, 'README.md'), join(studio, 'README.md'));

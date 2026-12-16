@@ -33,8 +33,6 @@
   "section.integrations.lead": "Sign in to the places your code lives. A connection belongs to you, not to the workspace. Genara uses it when you import a repository or push generated code back.",
   "section.ai-model": "AI model",
   "section.ai-model.lead": "The model the Genara AI agent works with on your behalf: your own provider, endpoint and key. Genara stores the key encrypted and never shows it again.",
-  "section.assistant": "Assistant",
-  "section.assistant.lead": "The assistant in this website's chat panel. The model connection is saved on this computer. Behaviour and MCP servers apply to all your projects and stay in this browser.",
   "section.activity": "Activity",
   "section.activity.lead": "Sign-ins, password changes and security requests on your account — including ones you may not recognise.",
   "section.trash": "Trash",

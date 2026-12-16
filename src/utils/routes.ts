@@ -38,7 +38,6 @@ export const ROUTES = {
   projectHistoryChange: (ref: ProjectRef, changeId: string) =>
     `/project/${ref}/history/${encodeURIComponent(changeId)}`,
   projectHistoryCompare: (ref: ProjectRef) => `/project/${ref}/history/compare`,
-  projectAssistant: (ref: ProjectRef) => `/project/${ref}/assistant`,
   projectSettings: (ref: ProjectRef) => `/project/${ref}/settings`,
   projectPlugins: (ref: ProjectRef) => `/project/${ref}/plugins`,
   projectPluginsBrowse: (ref: ProjectRef, filter: { category?: string; framework?: string }) => {

@@ -1,11 +1,4 @@
 {
-  "assistant.name": "Event name",
-  "assistant.group": "event",
-  "assistant.description": "Event description",
-  "assistant.descriptionHint": "One or two sentences on when this event fires.",
-  "assistant.payload": "Payload data type",
-  "assistant.payloadHint": "The data type this event carries.",
-  "assistant.button": "the event description",
   "toast.saved": "Event \"{name}\" saved",
   "toast.created": "Event \"{name}\" created",
   "eyebrow.edit": "EDIT EVENT",

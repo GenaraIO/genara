@@ -1,9 +1,4 @@
 {
-  "assistant.name": "Name des Workflows",
-  "assistant.group": "Workflow",
-  "assistant.description": "Beschreibung des Workflows",
-  "assistant.descriptionHint": "Ein oder zwei Sätze dazu, was dieser Workflow beschreibt.",
-  "assistant.button": "die Beschreibung des Workflows",
   "toast.saved": "Workflow „{name}“ gespeichert",
   "toast.created": "Workflow „{name}“ angelegt",
   "modal.editLabel": "Workflow bearbeiten",

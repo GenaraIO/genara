@@ -7,8 +7,6 @@ import { formatProjectLines, runLink } from '../../lib/cli/commands/link';
 import { loginCommand } from '../../lib/cli/commands/login';
 import { assertNoConflicts, confirmFormatCommands, runOnce } from '../../lib/cli/commands/run';
 import { watchCommand } from '../../lib/cli/commands/watch';
-import { toolCommand } from '../../lib/cli/commands/tool';
-import { mcpCommand } from '../../lib/cli/commands/mcp';
 import { assertCommandLine, CliError, isNetworkText } from '../../lib/cli/errors';
 import { isColor, isJson, isYes, printOutput, writeLine, type Flags } from '../../lib/cli/output';
 import type { FormatCommand } from '../../lib/cli/formatter';
@@ -173,8 +171,6 @@ export const CLI_COMMANDS: Record<string, (flags: Flags) => Promise<void>> = {
   init: runInit,
   link: runLinkCommand,
   login: runLogin,
-  mcp: () => mcpCommand(),
-  tool: (flags) => toolCommand(flags),
   'plugin dev': runPluginDev,
   'plugin pack': runPluginPack,
   'plugin trust': runPluginTrust,

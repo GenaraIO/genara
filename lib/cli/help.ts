@@ -5,32 +5,6 @@ const PROJECT_FOLDER_NOTE = 'The folder is created under the current directory u
 
 export const COMMAND_SPECS: CommandSpec[] = [
   {
-    name: 'mcp',
-    summary: 'start the MCP server on stdio, for an editor or agent',
-    description:
-      'The same tools as the web app at /api/mcp, spoken over stdin and stdout. Put {"command":"genara","args":["mcp"]} into the MCP settings of Claude Code, Cursor or any other client. Installed from npm it starts the studio for the session; GENARA_STUDIO_URL points it at a studio that already runs.',
-    positionals: [],
-    options: [],
-    examples: ['genara mcp', 'GENARA_STUDIO_URL=http://127.0.0.1:3000 genara mcp'],
-  },
-  {
-    name: 'tool',
-    summary: 'list and call the tools of the MCP server from the shell',
-    description:
-      'Every tool of `genara mcp` as a command. `tool list` names them, `tool <name> --help` shows the fields, `tool <name> --field value` calls one. A list or object field takes JSON; --input takes the whole argument object as JSON or @file. Installed from npm it talks to the studio; GENARA_STUDIO_URL points it at a studio that already runs.',
-    positionals: [{ name: 'name', field: 'tool', description: 'Tool name, or `list`.' }],
-    options: [{ name: 'input', kind: 'string', value: 'json|@file', description: 'The arguments as one JSON object, or @file with it; --field options override its fields.' }],
-    examples: [
-      'genara tool list',
-      'genara tool create_service --help',
-      'genara tool list_services --projectId shop',
-      "genara tool create_service --projectId shop --services '[{\"name\":\"orders\"}]'",
-      'genara tool create_data_type --input @orders.json --json',
-    ],
-    exits: [`${EXIT.error}  the tool refused the call (its message says why)`],
-    passthrough: true,
-  },
-  {
     name: 'serve',
     summary: 'start the web app on this machine',
     description: 'Starts the Genara web app. It listens on 127.0.0.1 only unless --host says otherwise.',

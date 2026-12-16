@@ -17,8 +17,6 @@ export type CommandSpec = {
   examples: string[];
   /** Exit codes beyond the common ones that this command can end with. */
   exits?: string[];
-  /** Options the spec does not name are kept as given (`tool`, whose fields come from the tool's schema). */
-  passthrough?: boolean;
 };
 
 export type FlagValue = string | boolean | string[];
@@ -81,13 +79,6 @@ export function parseOptions(words: string[], spec: CommandSpec): { flags: Recor
     }
     const match = LONG_OPTION.exec(word);
     const option = match ? known.get(match[1]!) : undefined;
-    if (match && !option && spec.passthrough) {
-      const next = words[index + 1];
-      const takesNext = match[2] === undefined && next !== undefined && !isOption(next);
-      flags[match[1]!] = match[2] ?? (takesNext ? next : true);
-      if (takesNext) index += 1;
-      continue;
-    }
     if (!match || !option) {
       const name = match?.[1] ?? word;
       const near = findClosest(name, [...known.keys()]);
@@ -176,8 +167,7 @@ export function parseInvocation(input: string[], specs: CommandSpec[], names: st
   }
   const spec = specs.find((entry) => entry.name === matched.name) ?? { name: matched.name, summary: '', description: '', positionals: [], options: [], examples: [] };
   const { flags, positionals } = parseOptions(matched.rest, spec);
-  // A passthrough command answers --help itself: `tool create_service --help` is help for that tool.
-  if (flags.help === true && !spec.passthrough) return { kind: 'help', topic: matched.name };
+  if (flags.help === true) return { kind: 'help', topic: matched.name };
   assignPositionals(positionals, spec, flags);
   return { kind: matched.name === 'serve' ? 'serve' : 'command', command: matched.name, flags };
 }

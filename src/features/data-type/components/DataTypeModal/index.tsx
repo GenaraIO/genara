@@ -5,7 +5,6 @@ import { useParams } from "next/navigation";
 import { ChevronDown, ChevronLeft, ChevronUp, Trash2, X } from "lucide-react";
 import styles from "./DataTypeModal.module.scss";
 import { Modal, Textbox } from "@/components/ui";
-import { AssistantFieldButton, useAssistantField } from "@/features/assistant";
 import { useDataTypeMutations, useDataTypes } from "../../hooks";
 import DeleteDataTypeDialog from "../DeleteDataTypeDialog/DeleteDataTypeDialog";
 import { useFieldTypeOptions } from "../../fieldTypes";
@@ -160,24 +159,6 @@ export default function DataTypeModal({
   const storedStylePlugin = dataType?.declarationStylePlugin ?? undefined;
   const [picked, setPicked] = useState<DeclarationStyleRef | null>(null);
   const [declarationError, setDeclarationError] = useState("");
-
-  useAssistantField({
-    id: "data-type.name",
-    label: t("assistant.name"),
-    group: t("assistant.group"),
-    value: name,
-    onChange: setName,
-  });
-  useAssistantField({
-    id: "data-type.description",
-    label: t("assistant.description"),
-    group: t("assistant.group"),
-    description: t("assistant.descriptionHint"),
-    value: description,
-    onChange: setDescription,
-    multiline: true,
-  });
-
 
   const { typeOptions, vocabularyValues, pluginTypeOwners } = useFieldTypeOptions(
     projectId,
@@ -589,7 +570,6 @@ export default function DataTypeModal({
 
       <div className={styles.descriptionField}>
         <Textbox.Root label={t("basics.description")} isOptionalLabel>
-          <AssistantFieldButton fieldId="data-type.description" label={t("assistant.button")} />
           <Textbox.TextArea
             rows={1}
             className={`input-secondary ${styles.descriptionInput}`}

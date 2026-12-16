@@ -3,7 +3,7 @@ import path from 'node:path';
 import { diffRenders, MemoryStore, renderProject, SPEC_SNAPSHOT_PATH, type FileStore, type FileTree, type LoadedPlugin } from '@genara-io/sdk';
 import { linkNodeModules, loadPluginFromBundle, loadPluginsFrom } from '@genara-io/sdk/runtime';
 import type { ProjectSpecification } from '@genara-io/sdk-spec';
-import { collectPluginWarnings, type PluginWarning } from '@genara-io/mcp-core';
+import { collectPluginWarnings, type PluginWarning } from '../../plugins/plugin-warnings';
 import { findNodeModules, loadPluginSet, scanLocalPath, type WantedPlugin } from '../../plugins/sources';
 import { DiskStore } from '../disk-store';
 import { formatChangeSet, formatHints, writeRenderCopies } from '../format-sync';

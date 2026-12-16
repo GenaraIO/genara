@@ -305,31 +305,6 @@ model LocalPlugin {
   @@map("local_plugin")
 }
 
-/// MCP servers the assistant connects to, through the server proxy. Their headers live in mcp_server_header and never reach the browser.
-model McpServer {
-  id String @id
-  name String
-  /// Streamable HTTP endpoint of the MCP server
-  url String
-  enabled Boolean @default(true)
-  created_at DateTime
-  updated_at DateTime
-  mcp_server_header McpServerHeader[] @relation("mcp_server_header_server_id_fkey")
-
-  @@map("mcp_server")
-}
-
-/// HTTP headers the proxy sends to an MCP server, such as Authorization. Values stay on the server; the API returns only the names.
-model McpServerHeader {
-  server_id String
-  name String
-  value String
-  mcp_server McpServer @relation("mcp_server_header_server_id_fkey", fields: [server_id], references: [id], onDelete: Cascade)
-
-  @@id([server_id, name])
-  @@map("mcp_server_header")
-}
-
 /// Installation of a plugin in a project: version, options, selection of services, jobs, databases and tools.
 model PluginInstallation {
   id String @id

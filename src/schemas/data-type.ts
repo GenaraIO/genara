@@ -104,7 +104,7 @@ export const createDataTypeSchema = z
       "ERR_DATA_TYPE_NAME_INVALID_IDENTIFIER",
     ),
     description: descriptionSchema(),
-    // Legacy, for callers without the plugin catalog (the assistant); `declaration` wins.
+    // Legacy, for callers without the plugin catalog; `declaration` wins.
     declarationStyle: declarationStyleSchema.optional(),
     declaration: declarationSchema.optional(),
     // The bases in priority order; an empty list removes every base. project-service checks existence and cycles.

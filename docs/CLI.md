@@ -56,34 +56,6 @@ Codes you may meet: `usage`, `unknown_command`, `unknown_option`, `missing_value
 
 ## Commands
 
-### mcp
-
-Starts the MCP server on stdin and stdout, the same tools the web app serves at `/api/mcp`. For an
-editor or agent: put `{"command":"genara","args":["mcp"]}` into its MCP settings. Installed from npm it
-starts the studio for the session; `GENARA_STUDIO_URL` points it at a studio that already runs.
-
-```sh
-genara mcp
-GENARA_STUDIO_URL=http://127.0.0.1:3000 genara mcp
-```
-
-### tool
-
-Every tool of `genara mcp` from the shell. `tool list` names them, `tool <name> --help` shows the fields
-with their kinds, `tool <name> --field value` calls one. A number or boolean field is parsed; a list or
-object field takes JSON (a list of strings also takes `a,b`). `--input` takes the whole argument object
-as JSON or `@file`; `--field` options override its fields. `--json` prints the answer as JSON (the tools
-answer in TOON when that is shorter; the command parses it back). A refused call ends with exit 1 and the
-tool's message.
-
-```sh
-genara tool list
-genara tool create_service --help
-genara tool list_services --projectId shop --json
-genara tool create_service --projectId shop --services '[{"name":"orders","baseUrl":"/orders"}]'
-genara tool create_data_type --input @orders.json
-```
-
 ### serve
 
 Starts the web app on `127.0.0.1`.
@@ -99,7 +71,7 @@ Options: `--port <n>` (default 3000, or `PORT`), `--host <address>` (default `12
 
 Creates a local project in the database and a folder with its pointer file.
 The folder is `./<name>` in the current directory, or the one `--folder` names.
-`GENARA_PROJECTS_DIR` applies only to projects made in the web app or over MCP.
+`GENARA_PROJECTS_DIR` applies only to projects made in the web app.
 
 ```sh
 genara init shop
@@ -276,7 +248,7 @@ Agent: review the archive first, then pass `--yes`. Without a terminal and witho
 | `GENARA_API_BASE` | Address of the platform. Default `https://app.genara.io`. |
 | `GENARA_HOME` | Folder for the login, plugin cache and trust list. Default `~/.genara`. |
 | `GENARA_DATA_DIR` | Folder of the database. |
-| `GENARA_PROJECTS_DIR` | Folder for projects made in the web app or over MCP. `init` uses the current directory. |
+| `GENARA_PROJECTS_DIR` | Folder for projects made in the web app. `init` uses the current directory. |
 | `GENARA_REGISTRY_URL`, `GENARA_REGISTRY_TOKEN` | Plugin registry and its token; without the token the login credentials apply. |
 | `GENARA_EMAIL`, `GENARA_PASSWORD` | Used by `login --password`. |
 | `NO_COLOR` | Plain text. |

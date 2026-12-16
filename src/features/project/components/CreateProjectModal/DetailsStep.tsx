@@ -1,7 +1,6 @@
 "use client";
 
 import { Textbox } from "@/components/ui";
-import { AssistantFieldButton, useAssistantField } from "@/features/assistant";
 import type { FormErrors } from "./types";
 import { CreateProjectInput, projectSchema } from "@/schemas/project";
 import { fieldLimits } from "@/utils/validation";
@@ -18,23 +17,6 @@ interface DetailsStepProps {
 
 export default function DetailsStep({ projectData: form, errors, onChange }: DetailsStepProps) {
   const t = useT("project");
-
-  useAssistantField({
-    id: "project.name",
-    label: t("field.name"),
-    group: t("assistantGroup"),
-    value: form.name,
-    onChange: (value) => onChange("name", value),
-  });
-  useAssistantField({
-    id: "project.description",
-    label: t("field.description"),
-    group: t("assistantGroup"),
-    description: t("field.descriptionHint"),
-    value: form.description ?? "",
-    onChange: (value) => onChange("description", value),
-    multiline: true,
-  });
 
   return (
     <>
@@ -64,7 +46,6 @@ export default function DetailsStep({ projectData: form, errors, onChange }: Det
         label={t("create.descriptionLabel")}
         isOptionalLabel
         errorText={errors.description}>
-        <AssistantFieldButton fieldId="project.description" label={t("create.descriptionAssist")} />
         <Textbox.TextArea
           className="base-input text-area--default"
           rows={8}
