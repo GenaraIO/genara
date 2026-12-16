@@ -1,6 +1,6 @@
 # Genara OSS — architecture
 
-Genara OSS: one program, one CLI. cli-service (commands) and ui-service (genara serve, website on localhost), plus mcp-service for AI clients without login. One service per specification element, project-service for project metadata, history-service for the history. Everything lives in one SQLite file (genara-db). Projects are folders in the file system. plugin-service is a proxy to the public registry of genara.io.
+Genara OSS: one program, one CLI. cli-service (commands) and ui-service (genara serve, website on localhost); the CLI is the interface for AI agents. One service per specification element, project-service for project metadata, history-service for the history. Everything lives in one SQLite file (genara-db). Projects are folders in the file system. plugin-service is a proxy to the public registry of genara.io.
 
 _Generated from the specification; edits here are overwritten on the next export._
 
@@ -37,14 +37,6 @@ Change history/versions (:3004, historydb). Public under /api/history-service. C
 | POST | `/record` | RecordHistory | 201 RecordHistoryResult |
 | GET | `/version` | — | 200 HistoryListVersionsResponse |
 | GET | `/versions` | — | 200 HistoryListVersionsResponse[] |
-
-### mcp-service
-
-MCP interface for AI clients, without authentication: runs locally for one user. Calls the same specification services as the frontend.
-
-| Method | Path | Body | Responds with |
-| --- | --- | --- | --- |
-| POST | `/mcp` | — | — |
 
 ### plugin-service
 
@@ -1610,7 +1602,6 @@ flowchart LR
   cliService[cli-service] --> projectService[project-service]
   cliService[cli-service] --> uiService[ui-service]
   historyService[history-service] --> projectService[project-service]
-  mcpService[mcp-service] --> projectService[project-service]
   projectService[project-service] --> historyService[history-service]
   projectService[project-service] --> pluginService[plugin-service]
   uiService[ui-service] --> historyService[history-service]

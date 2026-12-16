@@ -1,6 +1,6 @@
 # Contract: Genara OSS
 
-Genara OSS: one program, one CLI. cli-service (commands) and ui-service (genara serve, website on localhost), plus mcp-service for AI clients without login. One service per specification element, project-service for project metadata, history-service for the history. Everything lives in one SQLite file (genara-db). Projects are folders in the file system. plugin-service is a proxy to the public registry of genara.io.
+Genara OSS: one program, one CLI. cli-service (commands) and ui-service (genara serve, website on localhost); the CLI is the interface for AI agents. One service per specification element, project-service for project metadata, history-service for the history. Everything lives in one SQLite file (genara-db). Projects are folders in the file system. plugin-service is a proxy to the public registry of genara.io.
 
 This file is written from the specification on every sync. It is the single source of truth.
 To change it, change the specification, not this file.
@@ -70,18 +70,6 @@ Change history/versions (:3004, historydb). Public under /api/history-service. C
 - historydb Zielversion lesen: Reads the target version of the entity from historydb (entityVersion) before project-service restores it through apply-restore.
 - NATS Kontolöschung history-service: Fetches user.deleted from its own durable on USER and pseudonymizes the entries of the account in historydb.
 - NATS Projektänderung aufzeichnen: Fetches project.change from its own durable on PROJECT, writes the entry to historydb and triggers the notification of the collaborators. The old stream HISTORY (history.record) still runs empty.
-
-### mcp-service (`/mcp-service`)
-
-MCP interface for AI clients, without authentication: runs locally for one user. Calls the same specification services as the frontend.
-
-**Endpoints**
-
-- `POST /mcp-service/mcp` (mcp) — Public, local only. MCP Streamable HTTP. Callers: AI clients on the same machine. → project-service, plugin-service, history-service.
-
-**Processes**
-
-—
 
 ### plugin-service (`/plugin-service`)
 

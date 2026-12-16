@@ -9,7 +9,7 @@ follow CONSTITUTION.md when it exists.
 ## The specification
 
 - Project: Genara OSS
-- Services: cli-service, history-service, mcp-service, plugin-service, project-service, ui-service
+- Services: cli-service, history-service, plugin-service, project-service, ui-service
 - Data types: AccessMatrix, AccessMatrixActor, AccessMatrixEndpoints, AccessMatrixEntries, AnyBundle, ArtifactPackage, ArtifactPackageManifest, ArtifactRef, ContributedFile, ContributionsResult, ContributionsResultDataTypes, ContributionsResultDeclarations, CreateDataType, CreateDataTypeDeclaration, CreateDataTypeFields, CreateEndpoint, CreateEndpointResponseBody, CreateEndpointResponseDataTypes, CreateEvent, CreateProcess, CreateProjectRequest, CreateProjectResponse, CreateService, CreateVariable, CreateWorkflow, DataTypeContribution, DataTypeField, DataTypeRecord, Declaration, DeclarationPreviewSpec, DeclarationStyleContribution, DeleteProjectResponse, DerivationRow, EndpointBodyRef, EndpointRecord, EndpointResponseAssociationRow, EnvironmentVariableRow, EventRecord, FieldRow, FindProjectRequest, FindProjectResponse, FindProjectResponseData, GetProjectResponse, GetVersion, HistoryListFeedResponse, HistoryListVersionsResponse, HistoryRestoreResponse, InitArgs, LinkArgs, ListFeed, ListVersions, LoginArgs, ModelDeclarationContribution, PluginConfig, PluginContributes, PluginContributionEntry, PluginDevArgs, PluginInstallationRow, PluginManifest, PluginOption, PluginOptionValues, PluginPackArgs, PluginParams, PluginRule, PluginTrustArgs, PredefinedDataTypeResponse, ProcessRecord, ProjectGraphResponse, ProjectRef, ProjectUpsertEntryResponse, PublishArgs, PublishArtifact, PublishedVersion, PurgeProjectParams, PurgeProjectResult, RecordHistory, RecordHistoryResult, ReferenceGroup, ReferenceItem, RenderArgs, ResponseDataType, RestoreBody, RestoreParams, SearchQuery, ServeArgs, ServiceDependency, ServiceDependencyWorkflows, ServiceRecord, StoredInstallation, UpdateDataType, UpdateDataTypeDeclaration, UpdateDataTypeFields, UpdateEndpoint, UpdateEndpointResponseBody, UpdateEndpointResponseDataTypes, UpdateEvent, UpdatePlugin, UpdatePluginConfig, UpdateProcess, UpdateProjectRequest, UpdateProjectResponse, UpdateService, UpdateVariable, UpdateWorkflow, UpsertAccessEntry, VariableRecord, VariableServiceAssociationRow, WorkflowElementView, WorkflowElementViewPosition, WorkflowPalette, WorkflowPaletteEntry, WorkflowRow, WorkflowState, WorkflowViewConnectors
 
 ## Endpoints
@@ -164,7 +164,6 @@ follow CONSTITUTION.md when it exists.
 - `POST /link` (genara link)
 - `POST /local` (registerLocalPlugin)
 - `POST /login` (genara login)
-- `POST /mcp` (mcp)
 - `POST /plugin/dev` (genara plugin dev)
 - `POST /plugin/pack` (genara plugin pack)
 - `POST /plugin/trust` (genara plugin trust)
