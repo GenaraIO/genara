@@ -717,13 +717,6 @@
     "ERR_LOGO_DIMENSIONS_TOO_LARGE": "Dieses Bild ist zu groß. Erlaubt sind höchstens 4096 × 4096 Pixel.",
     "ERR_CLIENT_ORG_PROFILE_SAVE_FAILED": "Das Profil der Organisation ließ sich nicht speichern.",
     "ERR_CLIENT_ORG_PROFILE_LOAD_FAILED": "Das Profil der Organisation ließ sich nicht laden.",
-    "ERR_ORG_BLOCK_NOTE_TOO_LONG": "Die Notiz darf höchstens 500 Zeichen lang sein.",
-    "ERR_MODEL_BASE_URL_INVALID": "Das ist keine gültige Adresse. Sie sollte so aussehen: http://127.0.0.1:11434/v1.",
-    "ERR_MODEL_NAME_INVALID": "Der Modellname ist zu lang.",
-    "ERR_MODEL_KEY_INVALID": "Der API-Key ist zu lang.",
-    "ERR_MODEL_PROVIDER_INVALID": "Diesen Anbieter gibt es nicht.",
-    "ERR_MODEL_NOT_CONFIGURED": "Es ist noch keine Modellverbindung gespeichert.",
-    "ERR_MODEL_UNREACHABLE": "Der KI-Server unter der gespeicherten Adresse hat nicht geantwortet.",
-    "ERR_MODEL_REQUEST_INVALID": "Die Anfrage an das Modell muss ein JSON-Objekt sein."
+    "ERR_ORG_BLOCK_NOTE_TOO_LONG": "Die Notiz darf höchstens 500 Zeichen lang sein."
   }
 }

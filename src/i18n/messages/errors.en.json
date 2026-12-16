@@ -706,13 +706,6 @@
     "ERR_LOGO_DIMENSIONS_TOO_LARGE": "That image is too big. The limit is 4096 by 4096 pixels.",
     "ERR_CLIENT_ORG_PROFILE_SAVE_FAILED": "The organization's profile couldn't be saved.",
     "ERR_CLIENT_ORG_PROFILE_LOAD_FAILED": "The organization's profile couldn't be loaded.",
-    "ERR_ORG_BLOCK_NOTE_TOO_LONG": "The note can be at most 500 characters long.",
-    "ERR_MODEL_BASE_URL_INVALID": "That isn't a valid address. It should look like http://127.0.0.1:11434/v1.",
-    "ERR_MODEL_NAME_INVALID": "The model name is too long.",
-    "ERR_MODEL_KEY_INVALID": "The API key is too long.",
-    "ERR_MODEL_PROVIDER_INVALID": "That provider is not known.",
-    "ERR_MODEL_NOT_CONFIGURED": "No model connection is saved yet.",
-    "ERR_MODEL_UNREACHABLE": "The AI server at the saved address didn't answer.",
-    "ERR_MODEL_REQUEST_INVALID": "The request to the model has to be a JSON object."
+    "ERR_ORG_BLOCK_NOTE_TOO_LONG": "The note can be at most 500 characters long."
   }
 }
