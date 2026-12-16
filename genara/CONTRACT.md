@@ -44,23 +44,23 @@ Change history/versions (:3004, historydb). Public under /api/history-service. C
 
 **Endpoints**
 
-- `DELETE /history-service/:projectId` (purgeProject) — Internal. Callers: project-service, after the grace period ends. Deletes the history of the project from genara-db.
+- `DELETE /history-service/:projectId` (purgeProject) — Internal. Deletes the history of the project from genara-db after the grace period ends.
   - takes: path PurgeProjectParams
   - answers: 200 PurgeProjectResult
-- `GET /history-service/:projectId/changes/stream` (changesStream) — Internal. Callers: ui-service, cli-service. Server-Sent Events: reports every saved change to the project, so open pages and genara watch reload.
-- `POST /history-service/:projectId/history/:entityType/:entityId/restore` (restore) — Internal. Callers: ui-service, cli-service, mcp-service. Restores an earlier version: calls the update endpoint of the respective specification service (data-type-service, endpoint-service …) with the old state.
+- `GET /history-service/:projectId/changes/stream` (changesStream) — Internal. Server-Sent Events: reports every saved change to the project, so open pages and genara watch reload.
+- `POST /history-service/:projectId/history/:entityType/:entityId/restore` (restore) — Internal. Restores an earlier version: calls the update endpoint of the respective specification service (data-type-service, endpoint-service …) with the old state.
   - takes: body RestoreBody; path RestoreParams
   - answers: 200 HistoryRestoreResponse
-- `GET /history-service/feed` (listFeed) — Internal. Callers: ui-service, cli-service, mcp-service. The change feed of a project, from genara-db.
+- `GET /history-service/feed` (listFeed) — Internal. The change feed of a project, from genara-db.
   - takes: query ListFeed
   - answers: 200 HistoryListFeedResponse[]
-- `POST /history-service/record` (record) — Internal. Callers: project-service. Records every model change in genara-db, per project. No recipient list, no notification.
+- `POST /history-service/record` (record) — Internal. Records every model change in genara-db, per project. No recipient list, no notification.
   - takes: body RecordHistory
   - answers: 201 RecordHistoryResult
-- `GET /history-service/version` (getVersion) — Internal. Callers: ui-service, cli-service, mcp-service. One version with its state.
+- `GET /history-service/version` (getVersion) — Internal. One version with its state.
   - takes: query GetVersion
   - answers: 200 HistoryListVersionsResponse
-- `GET /history-service/versions` (listVersions) — Internal. Callers: ui-service, cli-service, mcp-service. The versions of an element.
+- `GET /history-service/versions` (listVersions) — Internal. The versions of an element.
   - takes: query ListVersions
   - answers: 200 HistoryListVersionsResponse[]
 
@@ -77,22 +77,22 @@ Proxy in front of the public plugin registry that genara.io operates. The genara
 
 **Endpoints**
 
-- `GET /plugin-service/artifact-lookup` (artifactLookup) — Auth: ext_authz (session or PAT). Callers: genara-cli, project-service, mcp-server. Proxy: resolves the display path of a plugin (genara/zod), even a yanked-only one, into its pin (namespaceId/name).
-- `GET /plugin-service/artifacts/:namespaceId/:name` (artifactVersions) — Auth: ext_authz (session or PAT). Callers: edge-proxy, project-service (PluginApiService.listVersions). All published versions of a plugin with yank flag; the pin is namespaceId/name.
-- `GET /plugin-service/artifacts/:namespaceId/:name/:version` (artifact) — One artifact of a version, found by its pin (namespaceId/name). Auth: ext_authz (session or PAT). Callers: genara-cli, edge-proxy. Proxy: fetches the bundle from the public registry (genara-registry).
+- `GET /plugin-service/artifact-lookup` (artifactLookup) — Auth: ext_authz (session or PAT). Proxy: resolves the display path of a plugin (genara/zod), even a yanked-only one, into its pin (namespaceId/name).
+- `GET /plugin-service/artifacts/:namespaceId/:name` (artifactVersions) — Auth: ext_authz (session or PAT). All published versions of a plugin with yank flag; the pin is namespaceId/name.
+- `GET /plugin-service/artifacts/:namespaceId/:name/:version` (artifact) — One artifact of a version, found by its pin (namespaceId/name). Auth: ext_authz (session or PAT). Proxy: fetches the bundle from the public registry (genara-registry).
   - takes: path ArtifactRef
   - answers: 200 ArtifactPackage
-- `PATCH /plugin-service/artifacts/:namespaceId/:name/:version` (updateArtifactVersion) — Auth: ext_authz (session or PAT). Callers: edge-proxy. Yanks a version or marks it as deprecated (deprecate); only whoever has withdraw on the namespace may do this. A yanked version keeps its pins but takes no new ones.
-- `GET /plugin-service/artifacts/:namespaceId/:name/maintainer` (artifactMaintainer) — Auth: ext_authz (session or PAT). Callers: edge-proxy. Whether the person may maintain the plugin (withdraw right on the namespace, permission-service registry-may). The plugin page then shows the yank buttons.
-- `GET /plugin-service/catalog` (catalog) — Auth: ext_authz (session or PAT). Callers: project-service, edge-proxy, genara-cli. Proxy: forwards to the public registry (genara-registry).
+- `PATCH /plugin-service/artifacts/:namespaceId/:name/:version` (updateArtifactVersion) — Auth: ext_authz (session or PAT). Yanks a version or marks it as deprecated (deprecate); only whoever has withdraw on the namespace may do this. A yanked version keeps its pins but takes no new ones.
+- `GET /plugin-service/artifacts/:namespaceId/:name/maintainer` (artifactMaintainer) — Auth: ext_authz (session or PAT). Whether the person may maintain the plugin (withdraw right on the namespace, permission-service registry-may). The plugin page then shows the yank buttons.
+- `GET /plugin-service/catalog` (catalog) — Auth: ext_authz (session or PAT). Proxy: forwards to the public registry (genara-registry).
   - answers: 200 PluginManifest[]
-- `GET /plugin-service/contributions` (contributions) — Auth: ext_authz (session or PAT). Callers: genara-cli, edge-proxy. Proxy: the contributions of the plugins of a project (types a plugin supplies to others) from the public registry.
+- `GET /plugin-service/contributions` (contributions) — Auth: ext_authz (session or PAT). Proxy: the contributions of the plugins of a project (types a plugin supplies to others) from the public registry.
   - takes: query ProjectRef
   - answers: 200 ContributionsResult
-- `GET /plugin-service/local` (listLocalPlugins) — Internal. Callers: ui-service, cli-service. The locations of the local plugins on disk, from genara-db.
-- `POST /plugin-service/local` (registerLocalPlugin) — Internal. Callers: ui-service, cli-service. Remembers the location of a local plugin (directory or archive) in genara-db.
-- `DELETE /plugin-service/local/:id` (removeLocalPlugin) — Internal. Callers: ui-service, cli-service. Forgets the location of a local plugin.
-- `POST /plugin-service/publish` (publish) — Auth: ext_authz (session or PAT). Callers: genara-cli (genara publish), edge-proxy. Proxy: publishes to the public registry (genara-registry), which checks the right on the namespace.
+- `GET /plugin-service/local` (listLocalPlugins) — Internal. The locations of the local plugins on disk, from genara-db.
+- `POST /plugin-service/local` (registerLocalPlugin) — Internal. Remembers the location of a local plugin (directory or archive) in genara-db.
+- `DELETE /plugin-service/local/:id` (removeLocalPlugin) — Internal. Forgets the location of a local plugin.
+- `POST /plugin-service/publish` (publish) — Auth: ext_authz (session or PAT). Proxy: publishes to the public registry (genara-registry), which checks the right on the namespace.
   - takes: body PublishArtifact
   - answers: 201 PublishedVersion
 
@@ -106,136 +106,136 @@ The specification of a project and its meta information: name, address, folder i
 
 **Endpoints**
 
-- `GET /project-service/` (findProjects) — Internal. Callers: ui-service, cli-service, mcp-service. All projects of this installation.
+- `GET /project-service/` (findProjects) — Internal. All projects of this installation.
   - answers: 200 FindProjectResponse
-- `POST /project-service/` (createProject) — Internal. Callers: ui-service, cli-service, mcp-service. Creates the project and the folder with .genara; entry in genara-db. Reports to history-service /record.
+- `POST /project-service/` (createProject) — Internal. Creates the project and the folder with .genara; entry in genara-db. Reports to history-service /record.
   - takes: body CreateProjectRequest
   - answers: 201 CreateProjectResponse
-- `DELETE /project-service/:projectId` (deleteProject) — Internal. Callers: ui-service, cli-service, mcp-service. Soft delete with a grace period; then history-service DELETE /:projectId. The folder on disk stays.
+- `DELETE /project-service/:projectId` (deleteProject) — Internal. Soft delete with a grace period; then history-service DELETE /:projectId. The folder on disk stays.
   - answers: 200 DeleteProjectResponse
-- `GET /project-service/:projectId` (getProject) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `GET /project-service/:projectId` (getProject) — Internal.
   - answers: 200 GetProjectResponse
-- `PATCH /project-service/:projectId` (updateProject) — Internal. Callers: ui-service, cli-service. Name and description.
+- `PATCH /project-service/:projectId` (updateProject) — Internal. Name and description.
   - takes: body UpdateProjectRequest
   - answers: 200 UpdateProjectResponse
-- `PUT /project-service/:projectId/access-control/entries` (upsertAccessEntry) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `PUT /project-service/:projectId/access-control/entries` (upsertAccessEntry) — Internal.
   - takes: body UpsertAccessEntry
-- `DELETE /project-service/:projectId/access-control/entries/:id` (removeAccessEntry) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `GET /project-service/:projectId/access-control/matrix` (getAccessMatrix) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `GET /project-service/:projectId/buckets` (listBuckets) — Internal. Callers: ui-service, cli-service, mcp-service. Buckets with the services that reach them through workflow arrows.
-- `POST /project-service/:projectId/buckets` (createBucket) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `DELETE /project-service/:projectId/buckets/:id` (deleteBucket) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `GET /project-service/:projectId/buckets/:id` (getBucket) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `PATCH /project-service/:projectId/buckets/:id` (updateBucket) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `POST /project-service/:projectId/buckets/:id/links` (linkBucket) — Internal. Callers: ui-service, cli-service, mcp-service. Connects a service to the bucket (read or readwrite).
-- `DELETE /project-service/:projectId/buckets/:id/links/:serviceId` (unlinkBucket) — Internal. Callers: ui-service, cli-service, mcp-service. Revokes the access of the service.
-- `GET /project-service/:projectId/collections` (listCollections) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `POST /project-service/:projectId/collections` (createCollection) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `DELETE /project-service/:projectId/collections/:id` (deleteCollection) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `GET /project-service/:projectId/collections/:id` (getCollection) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `PUT /project-service/:projectId/collections/:id` (replaceCollection) — Internal. Callers: ui-service, cli-service, mcp-service. Replaces the collection. Reports to history-service /record.
-- `GET /project-service/:projectId/cron-jobs` (listCronJobs) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `POST /project-service/:projectId/cron-jobs` (createCronJob) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `DELETE /project-service/:projectId/cron-jobs/:id` (deleteCronJob) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `GET /project-service/:projectId/cron-jobs/:id` (getCronJob) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `PATCH /project-service/:projectId/cron-jobs/:id` (updateCronJob) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `GET /project-service/:projectId/cron-jobs/:id/can-delete` (canDeleteCronJob) — Internal. Callers: ui-service, cli-service, mcp-service. Workflow steps and plugin assignments that block the deletion.
-- `GET /project-service/:projectId/data-types` (listDataTypes) — Internal. Callers: ui-service, cli-service, mcp-service. All data types of the project with fields.
-- `POST /project-service/:projectId/data-types` (createDataType) — Internal. Callers: ui-service, cli-service, mcp-service. Writes to genara-db and reports to history-service /record.
+- `DELETE /project-service/:projectId/access-control/entries/:id` (removeAccessEntry) — Internal.
+- `GET /project-service/:projectId/access-control/matrix` (getAccessMatrix) — Internal.
+- `GET /project-service/:projectId/buckets` (listBuckets) — Internal. Buckets with the services that reach them through workflow arrows.
+- `POST /project-service/:projectId/buckets` (createBucket) — Internal. Reports to history-service /record.
+- `DELETE /project-service/:projectId/buckets/:id` (deleteBucket) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/buckets/:id` (getBucket) — Internal.
+- `PATCH /project-service/:projectId/buckets/:id` (updateBucket) — Internal. Reports to history-service /record.
+- `POST /project-service/:projectId/buckets/:id/links` (linkBucket) — Internal. Connects a service to the bucket (read or readwrite).
+- `DELETE /project-service/:projectId/buckets/:id/links/:serviceId` (unlinkBucket) — Internal. Revokes the access of the service.
+- `GET /project-service/:projectId/collections` (listCollections) — Internal.
+- `POST /project-service/:projectId/collections` (createCollection) — Internal. Reports to history-service /record.
+- `DELETE /project-service/:projectId/collections/:id` (deleteCollection) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/collections/:id` (getCollection) — Internal.
+- `PUT /project-service/:projectId/collections/:id` (replaceCollection) — Internal. Replaces the collection. Reports to history-service /record.
+- `GET /project-service/:projectId/cron-jobs` (listCronJobs) — Internal.
+- `POST /project-service/:projectId/cron-jobs` (createCronJob) — Internal. Reports to history-service /record.
+- `DELETE /project-service/:projectId/cron-jobs/:id` (deleteCronJob) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/cron-jobs/:id` (getCronJob) — Internal.
+- `PATCH /project-service/:projectId/cron-jobs/:id` (updateCronJob) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/cron-jobs/:id/can-delete` (canDeleteCronJob) — Internal. Workflow steps and plugin assignments that block the deletion.
+- `GET /project-service/:projectId/data-types` (listDataTypes) — Internal. All data types of the project with fields.
+- `POST /project-service/:projectId/data-types` (createDataType) — Internal. Writes to genara-db and reports to history-service /record.
   - takes: body CreateDataType
-- `DELETE /project-service/:projectId/data-types/:id` (deleteDataType) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `GET /project-service/:projectId/data-types/:id` (getDataType) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `PATCH /project-service/:projectId/data-types/:id` (updateDataType) — Internal. Callers: ui-service, cli-service, mcp-service. Replaces the field list; reports to history-service /record.
+- `DELETE /project-service/:projectId/data-types/:id` (deleteDataType) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/data-types/:id` (getDataType) — Internal.
+- `PATCH /project-service/:projectId/data-types/:id` (updateDataType) — Internal. Replaces the field list; reports to history-service /record.
   - takes: body UpdateDataType
-- `GET /project-service/:projectId/data-types/:id/can-delete` (canDeleteDataType) — Internal. Callers: ui-service, cli-service, mcp-service. What blocks the deletion.
-- `GET /project-service/:projectId/data-types/references` (dataTypeReferences) — Internal. Callers: ui-service, cli-service, mcp-service. Who uses which data type.
-- `GET /project-service/:projectId/databases` (listDatabases) — Internal. Callers: ui-service, cli-service, mcp-service. Databases with kind, engine and the services that reach them through workflow arrows.
-- `POST /project-service/:projectId/databases` (createDatabase) — Internal. Callers: ui-service, cli-service, mcp-service. Kind relational, collection, keyvalue or vector. Reports to history-service /record.
-- `DELETE /project-service/:projectId/databases/:id` (deleteDatabase) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `GET /project-service/:projectId/databases/:id` (getDatabase) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `PATCH /project-service/:projectId/databases/:id` (updateDatabase) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `POST /project-service/:projectId/databases/:id/links` (linkDatabase) — Internal. Callers: ui-service, cli-service, mcp-service. Connects a service to the database (read or readwrite) through the workflow “Accesses of <service>”.
-- `DELETE /project-service/:projectId/databases/:id/links/:serviceId` (unlinkDatabase) — Internal. Callers: ui-service, cli-service, mcp-service. Revokes the access of the service.
-- `GET /project-service/:projectId/enums` (listEnums) — Internal. Callers: ui-service, cli-service, mcp-service. The enums of the project.
-- `POST /project-service/:projectId/enums` (createEnum) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `DELETE /project-service/:projectId/enums/:id` (deleteEnum) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `GET /project-service/:projectId/enums/:id` (getEnum) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `PATCH /project-service/:projectId/enums/:id` (updateEnum) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `GET /project-service/:projectId/enums/:id/can-delete` (canDeleteEnum) — Internal. Callers: ui-service, cli-service, mcp-service. Which fields and columns still use the enum.
-- `GET /project-service/:projectId/events` (listEvents) — Internal. Callers: ui-service, cli-service, mcp-service. The events of the project.
-- `POST /project-service/:projectId/events` (createEvent) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/data-types/:id/can-delete` (canDeleteDataType) — Internal. What blocks the deletion.
+- `GET /project-service/:projectId/data-types/references` (dataTypeReferences) — Internal. Who uses which data type.
+- `GET /project-service/:projectId/databases` (listDatabases) — Internal. Databases with kind, engine and the services that reach them through workflow arrows.
+- `POST /project-service/:projectId/databases` (createDatabase) — Internal. Kind relational, collection, keyvalue or vector. Reports to history-service /record.
+- `DELETE /project-service/:projectId/databases/:id` (deleteDatabase) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/databases/:id` (getDatabase) — Internal.
+- `PATCH /project-service/:projectId/databases/:id` (updateDatabase) — Internal. Reports to history-service /record.
+- `POST /project-service/:projectId/databases/:id/links` (linkDatabase) — Internal. Connects a service to the database (read or readwrite) through the workflow “Accesses of <service>”.
+- `DELETE /project-service/:projectId/databases/:id/links/:serviceId` (unlinkDatabase) — Internal. Revokes the access of the service.
+- `GET /project-service/:projectId/enums` (listEnums) — Internal. The enums of the project.
+- `POST /project-service/:projectId/enums` (createEnum) — Internal. Reports to history-service /record.
+- `DELETE /project-service/:projectId/enums/:id` (deleteEnum) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/enums/:id` (getEnum) — Internal.
+- `PATCH /project-service/:projectId/enums/:id` (updateEnum) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/enums/:id/can-delete` (canDeleteEnum) — Internal. Which fields and columns still use the enum.
+- `GET /project-service/:projectId/events` (listEvents) — Internal. The events of the project.
+- `POST /project-service/:projectId/events` (createEvent) — Internal. Reports to history-service /record.
   - takes: body CreateEvent
-- `DELETE /project-service/:projectId/events/:id` (deleteEvent) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `GET /project-service/:projectId/events/:id` (getEvent) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `PATCH /project-service/:projectId/events/:id` (updateEvent) — Internal. Callers: ui-service, cli-service. Reports to history-service /record.
+- `DELETE /project-service/:projectId/events/:id` (deleteEvent) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/events/:id` (getEvent) — Internal.
+- `PATCH /project-service/:projectId/events/:id` (updateEvent) — Internal. Reports to history-service /record.
   - takes: body UpdateEvent
-- `GET /project-service/:projectId/events/:id/can-delete` (canDeleteEvent) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `GET /project-service/:projectId/external-tools` (listExternalTools) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `POST /project-service/:projectId/external-tools` (createExternalTool) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `DELETE /project-service/:projectId/external-tools/:id` (deleteExternalTool) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `GET /project-service/:projectId/external-tools/:id` (getExternalTool) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `PATCH /project-service/:projectId/external-tools/:id` (updateExternalTool) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `GET /project-service/:projectId/git-target` (getGitTarget) — Internal. Callers: ui-service, cli-service. The git target of the project (repository and branch).
-- `PUT /project-service/:projectId/git-target` (putGitTarget) — Internal. Callers: ui-service, cli-service. Sets the git target of the project.
-- `GET /project-service/:projectId/graph` (getProjectGraph) — Public, local only. Callers: cli-service (genara run, watch), mcp-service. Builds the full project graph for rendering: reads the elements from genara-db.
+- `GET /project-service/:projectId/events/:id/can-delete` (canDeleteEvent) — Internal.
+- `GET /project-service/:projectId/external-tools` (listExternalTools) — Internal.
+- `POST /project-service/:projectId/external-tools` (createExternalTool) — Internal. Reports to history-service /record.
+- `DELETE /project-service/:projectId/external-tools/:id` (deleteExternalTool) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/external-tools/:id` (getExternalTool) — Internal.
+- `PATCH /project-service/:projectId/external-tools/:id` (updateExternalTool) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/git-target` (getGitTarget) — Internal. The git target of the project (repository and branch).
+- `PUT /project-service/:projectId/git-target` (putGitTarget) — Internal. Sets the git target of the project.
+- `GET /project-service/:projectId/graph` (getProjectGraph) — Public, local only. Builds the full project graph for rendering: reads the elements from genara-db.
   - answers: 200 ProjectGraphResponse
-- `GET /project-service/:projectId/plugins` (pluginsOverview) — Internal. Callers: ui-service, cli-service, mcp-service. Catalog from the registry (plugin-service /catalog) plus the installations of the project from genara-db.
-- `PATCH /project-service/:projectId/plugins/:namespaceId/:name` (updatePlugin) — Internal. Callers: ui-service, cli-service, mcp-service. Changes the installation of a plugin in the project (on/off, version, options); writes to genara-db.
+- `GET /project-service/:projectId/plugins` (pluginsOverview) — Internal. Catalog from the registry (plugin-service /catalog) plus the installations of the project from genara-db.
+- `PATCH /project-service/:projectId/plugins/:namespaceId/:name` (updatePlugin) — Internal. Changes the installation of a plugin in the project (on/off, version, options); writes to genara-db.
   - takes: body UpdatePlugin; path PluginParams
-- `POST /project-service/:projectId/restore` (restoreProject) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `GET /project-service/:projectId/search` (search) — Internal. Callers: ui-service, cli-service, mcp-service. Search across the names of all elements of a project.
+- `POST /project-service/:projectId/restore` (restoreProject) — Internal.
+- `GET /project-service/:projectId/search` (search) — Internal. Search across the names of all elements of a project.
   - takes: query SearchQuery
-- `GET /project-service/:projectId/services` (listServices) — Internal. Callers: ui-service, cli-service, mcp-service. The services of the specification.
-- `POST /project-service/:projectId/services` (createService) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/services` (listServices) — Internal. The services of the specification.
+- `POST /project-service/:projectId/services` (createService) — Internal. Reports to history-service /record.
   - takes: body CreateService
-- `DELETE /project-service/:projectId/services/:id` (deleteService) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `GET /project-service/:projectId/services/:id` (getService) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `PATCH /project-service/:projectId/services/:id` (updateService) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `DELETE /project-service/:projectId/services/:id` (deleteService) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/services/:id` (getService) — Internal.
+- `PATCH /project-service/:projectId/services/:id` (updateService) — Internal. Reports to history-service /record.
   - takes: body UpdateService
-- `GET /project-service/:projectId/services/:id/can-delete` (canDeleteService) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `GET /project-service/:projectId/services/:serviceId/endpoints` (listEndpoints) — Internal. Callers: ui-service, cli-service, mcp-service. The endpoints of a service.
-- `POST /project-service/:projectId/services/:serviceId/endpoints` (createEndpoint) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/services/:id/can-delete` (canDeleteService) — Internal.
+- `GET /project-service/:projectId/services/:serviceId/endpoints` (listEndpoints) — Internal. The endpoints of a service.
+- `POST /project-service/:projectId/services/:serviceId/endpoints` (createEndpoint) — Internal. Reports to history-service /record.
   - takes: body CreateEndpoint
-- `DELETE /project-service/:projectId/services/:serviceId/endpoints/:id` (deleteEndpoint) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `GET /project-service/:projectId/services/:serviceId/endpoints/:id` (getEndpoint) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `PATCH /project-service/:projectId/services/:serviceId/endpoints/:id` (updateEndpoint) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `DELETE /project-service/:projectId/services/:serviceId/endpoints/:id` (deleteEndpoint) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/services/:serviceId/endpoints/:id` (getEndpoint) — Internal.
+- `PATCH /project-service/:projectId/services/:serviceId/endpoints/:id` (updateEndpoint) — Internal. Reports to history-service /record.
   - takes: body UpdateEndpoint
-- `GET /project-service/:projectId/services/:serviceId/endpoints/:id/can-delete` (canDeleteEndpoint) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `GET /project-service/:projectId/services/:serviceId/endpoints/:id/lineage` (endpointLineage) — Internal. Callers: ui-service, cli-service, mcp-service. Who calls the endpoint in workflows and what it calls.
-- `GET /project-service/:projectId/services/:serviceId/processes` (listProcesses) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `POST /project-service/:projectId/services/:serviceId/processes` (createProcess) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `GET /project-service/:projectId/services/:serviceId/endpoints/:id/can-delete` (canDeleteEndpoint) — Internal.
+- `GET /project-service/:projectId/services/:serviceId/endpoints/:id/lineage` (endpointLineage) — Internal. Who calls the endpoint in workflows and what it calls.
+- `GET /project-service/:projectId/services/:serviceId/processes` (listProcesses) — Internal.
+- `POST /project-service/:projectId/services/:serviceId/processes` (createProcess) — Internal. Reports to history-service /record.
   - takes: body CreateProcess
-- `DELETE /project-service/:projectId/services/:serviceId/processes/:id` (deleteProcess) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `GET /project-service/:projectId/services/:serviceId/processes/:id` (getProcess) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `PATCH /project-service/:projectId/services/:serviceId/processes/:id` (updateProcess) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
+- `DELETE /project-service/:projectId/services/:serviceId/processes/:id` (deleteProcess) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/services/:serviceId/processes/:id` (getProcess) — Internal.
+- `PATCH /project-service/:projectId/services/:serviceId/processes/:id` (updateProcess) — Internal. Reports to history-service /record.
   - takes: body UpdateProcess
-- `GET /project-service/:projectId/services/:serviceId/processes/:id/can-delete` (canDeleteProcess) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `GET /project-service/:projectId/tables` (listTables) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `POST /project-service/:projectId/tables` (createTable) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `DELETE /project-service/:projectId/tables/:id` (deleteTable) — Internal. Callers: ui-service, cli-service, mcp-service. Reports to history-service /record.
-- `GET /project-service/:projectId/tables/:id` (getTable) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `PUT /project-service/:projectId/tables/:id` (replaceTable) — Internal. Callers: ui-service, cli-service, mcp-service. Replaces the table (saving in the form). Reports to history-service /record.
-- `GET /project-service/:projectId/variables` (listVariables) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `POST /project-service/:projectId/variables` (createVariable) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `GET /project-service/:projectId/services/:serviceId/processes/:id/can-delete` (canDeleteProcess) — Internal.
+- `GET /project-service/:projectId/tables` (listTables) — Internal.
+- `POST /project-service/:projectId/tables` (createTable) — Internal. Reports to history-service /record.
+- `DELETE /project-service/:projectId/tables/:id` (deleteTable) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/tables/:id` (getTable) — Internal.
+- `PUT /project-service/:projectId/tables/:id` (replaceTable) — Internal. Replaces the table (saving in the form). Reports to history-service /record.
+- `GET /project-service/:projectId/variables` (listVariables) — Internal.
+- `POST /project-service/:projectId/variables` (createVariable) — Internal.
   - takes: body CreateVariable
-- `DELETE /project-service/:projectId/variables/:id` (deleteVariable) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `GET /project-service/:projectId/variables/:id` (getVariable) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `PATCH /project-service/:projectId/variables/:id` (updateVariable) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `DELETE /project-service/:projectId/variables/:id` (deleteVariable) — Internal.
+- `GET /project-service/:projectId/variables/:id` (getVariable) — Internal.
+- `PATCH /project-service/:projectId/variables/:id` (updateVariable) — Internal.
   - takes: body UpdateVariable
-- `POST /project-service/:projectId/variables/import` (importVariables) — Internal. Callers: ui-service, cli-service, mcp-service. Reads variables from a .env file, without values.
-- `GET /project-service/:projectId/workflows` (listWorkflows) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `POST /project-service/:projectId/workflows` (createWorkflow) — Internal. Callers: ui-service, cli-service, mcp-service.
+- `POST /project-service/:projectId/variables/import` (importVariables) — Internal. Reads variables from a .env file, without values.
+- `GET /project-service/:projectId/workflows` (listWorkflows) — Internal.
+- `POST /project-service/:projectId/workflows` (createWorkflow) — Internal.
   - takes: body CreateWorkflow
-- `DELETE /project-service/:projectId/workflows/:id` (deleteWorkflow) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `GET /project-service/:projectId/workflows/:id` (getWorkflow) — Internal. Callers: ui-service, cli-service, mcp-service.
-- `PATCH /project-service/:projectId/workflows/:id` (updateWorkflow) — Internal. Callers: ui-service, cli-service, mcp-service. Name and description.
+- `DELETE /project-service/:projectId/workflows/:id` (deleteWorkflow) — Internal.
+- `GET /project-service/:projectId/workflows/:id` (getWorkflow) — Internal.
+- `PATCH /project-service/:projectId/workflows/:id` (updateWorkflow) — Internal. Name and description.
   - takes: body UpdateWorkflow
-- `GET /project-service/:projectId/workflows/:id/canvas` (getWorkflowCanvas) — Internal. Callers: ui-service, cli-service, mcp-service. The canvas as JSON with the version that a write must name (canvasVersion).
-- `PUT /project-service/:projectId/workflows/:id/canvas` (saveWorkflowCanvas) — Internal. Callers: ui-service, cli-service, mcp-service. Saves the canvas with a version lock (canvasVersion, up to 2 MB). A mismatch returns 409. Reports to history-service /record.
-- `GET /project-service/:projectId/workflows/palette` (workflowPalette) — Internal. Callers: ui-service, cli-service, mcp-service. Node labels for the canvas.
-- `GET /project-service/:projectId/workflows/service-dependencies` (serviceDependencies) — Internal. Callers: ui-service, cli-service, mcp-service. Service dependencies derived from the arrows of all workflows.
-- `GET /project-service/predefined-data-types` (predefinedDataTypes) — Internal. Callers: ui-service, cli-service, mcp-service. The predefined field types (STRING, INTEGER …).
-- `GET /project-service/resolve/:ownerUserId/:slug` (resolveSlug) — Internal. Callers: ui-service, cli-service, mcp-service. Address to project ID.
+- `GET /project-service/:projectId/workflows/:id/canvas` (getWorkflowCanvas) — Internal. The canvas as JSON with the version that a write must name (canvasVersion).
+- `PUT /project-service/:projectId/workflows/:id/canvas` (saveWorkflowCanvas) — Internal. Saves the canvas with a version lock (canvasVersion, up to 2 MB). A mismatch returns 409. Reports to history-service /record.
+- `GET /project-service/:projectId/workflows/palette` (workflowPalette) — Internal. Node labels for the canvas.
+- `GET /project-service/:projectId/workflows/service-dependencies` (serviceDependencies) — Internal. Service dependencies derived from the arrows of all workflows.
+- `GET /project-service/predefined-data-types` (predefinedDataTypes) — Internal. The predefined field types (STRING, INTEGER …).
+- `GET /project-service/resolve/:ownerUserId/:slug` (resolveSlug) — Internal. Address to project ID.
 
 **Processes**
 
