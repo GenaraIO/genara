@@ -13,8 +13,8 @@ const readJson = (file: string): Record<string, any> => JSON.parse(readFileSync(
 const writeJson = (file: string, value: unknown): void => writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 
 const app = readJson('package.json');
-const sdk = readJson('../../libraries/plugin-sdk/package.json');
-const spec = readJson('../../libraries/project-specification-ts/package.json');
+const sdk = readJson('packages/sdk/package.json');
+const spec = readJson('packages/sdk-spec/package.json');
 const core = readJson('packages/mcp-core/package.json');
 const shared = { version: app.version, license: 'SEE LICENSE IN LICENSE.md', engines: { node: '>=24' }, repository: { type: 'git', url: 'git+https://github.com/genara-io/genara.git' } };
 
@@ -22,8 +22,8 @@ const shared = { version: app.version, license: 'SEE LICENSE IN LICENSE.md', eng
 // since they are not on npm yet. Without it, the ranges a publish needs.
 const local = process.argv.includes('--local');
 const depend = (dir: string, version: string): string => (local ? `file:${resolve(root, dir)}` : `^${version}`);
-const SDK = depend('../../libraries/plugin-sdk', sdk.version);
-const SPEC = depend('../../libraries/project-specification-ts', spec.version);
+const SDK = depend('packages/sdk', sdk.version);
+const SPEC = depend('packages/sdk-spec', spec.version);
 const CORE = depend('packages/mcp-core', core.version);
 
 if (!existsSync(join(root, '.next', 'standalone', 'server.js'))) throw new Error('run `bun run build` first: .next/standalone/server.js is missing');
