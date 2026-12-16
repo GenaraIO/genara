@@ -1,4 +1,4 @@
-import { SPEC_SNAPSHOT_PATH, type FileStore } from '@genara-io/plugin-sdk';
+import { SPEC_SNAPSHOT_PATH, type FileStore } from '@genara-io/engine';
 
 /** The spec of the last applied sync; absent before the first one. */
 export const readSpecSnapshot = (store: FileStore): unknown => {

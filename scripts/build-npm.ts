@@ -14,6 +14,9 @@ const writeJson = (file: string, value: unknown): void => writeFileSync(file, `$
 
 const app = readJson('package.json');
 const sdk = readJson('packages/plugin-sdk/package.json');
+const declaration = readJson('packages/declaration/package.json');
+const engine = readJson('packages/engine/package.json');
+const testing = readJson('packages/plugin-testing/package.json');
 const spec = readJson('packages/model/package.json');
 const shared = { version: app.version, license: 'SEE LICENSE IN LICENSE.md', engines: { node: '>=24' }, repository: { type: 'git', url: 'git+https://github.com/genara-io/genara.git' } };
 
@@ -22,6 +25,12 @@ const shared = { version: app.version, license: 'SEE LICENSE IN LICENSE.md', eng
 const local = process.argv.includes('--local');
 const depend = (dir: string, version: string): string => (local ? `file:${resolve(root, dir)}` : `^${version}`);
 const SDK = depend('packages/plugin-sdk', sdk.version);
+const hostPackages = {
+  '@genara-io/declaration': depend('packages/declaration', declaration.version),
+  '@genara-io/plugin-sdk': SDK,
+  '@genara-io/engine': depend('packages/engine', engine.version),
+  '@genara-io/plugin-testing': depend('packages/plugin-testing', testing.version),
+};
 const SPEC = depend('packages/model', spec.version);
 
 if (!existsSync(join(root, '.next', 'standalone', 'server.js'))) throw new Error('run `bun run build` first: .next/standalone/server.js is missing');
@@ -42,7 +51,7 @@ writeJson(join(cli, 'package.json'), {
   bin: { genara: 'dist/cli.js' },
   files: ['dist', 'README.md', 'LICENSE.md'],
   dependencies: {
-    '@genara-io/plugin-sdk': SDK,
+    ...hostPackages,
     '@genara-io/model': SPEC,
     typescript: app.devDependencies.typescript,
   },
@@ -95,7 +104,7 @@ writeJson(join(studio, 'package.json'), {
   bin: { 'genara-studio': 'bin/genara-studio.js' },
   scripts: { postinstall: 'node scripts/link-externals.cjs' },
   files: ['bin', 'scripts', 'server.js', '.next', 'databases', 'public', 'README.md', 'LICENSE.md'],
-  dependencies: { ...runtime, '@genara-io/plugin-sdk': SDK, '@genara-io/model': SPEC },
+  dependencies: { ...runtime, ...hostPackages, '@genara-io/model': SPEC },
 });
 cpSync(join(root, 'LICENSE.md'), join(studio, 'LICENSE.md'));
 cpSync(join(root, 'README.md'), join(studio, 'README.md'));

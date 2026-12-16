@@ -10,7 +10,7 @@ import {
   type EndpointSource,
   type SourceEndpoint,
 } from '../src/endpoints/index.js';
-import { MINI_SPEC } from '../src/testing/mini-spec.js';
+import { MINI_SPEC } from './fixtures/mini-spec.js';
 
 const endpoint = (over: Partial<SourceEndpoint> = {}): SourceEndpoint => ({
   name: 'getInvoice',

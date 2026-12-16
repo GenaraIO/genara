@@ -1,5 +1,4 @@
-import { formatPythonImports, wrapPythonCall } from '../declaration/languages/python/format.js';
-import { PYTHON } from '../declaration/languages/python/index.js';
+import { formatPythonImports, PYTHON, wrapPythonCall } from '@genara-io/declaration';
 import { createWriter, type CodeWriter, type ImportEntry, type WriterLanguage } from './core.js';
 
 export type PythonUseOptions = {

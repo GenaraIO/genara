@@ -14,7 +14,7 @@ import {
   type EndpointSpec,
   type FieldSpec,
   type ProjectSpec,
-} from '../spec.js';
+} from '@genara-io/declaration';
 
 export type RenderContext = {
   spec: ProjectSpec;

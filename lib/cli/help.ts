@@ -1,5 +1,6 @@
 import { GLOBAL_OPTIONS, type CommandSpec, type OptionSpec } from './args';
 import { EXIT } from './errors';
+import { buildResourceSpecs, findResource, formatResourceOverview, isResourceCommand, RESOURCES, VERBS } from './resources';
 
 const PROJECT_FOLDER_NOTE = 'The folder is created under the current directory unless --folder is given.';
 
@@ -124,6 +125,7 @@ export const COMMAND_SPECS: CommandSpec[] = [
     examples: ['genara plugin trust my.genara-plugin.json', 'genara plugin trust my.genara-plugin.json --yes --json'],
     exits: [`${EXIT.usage}  no terminal to ask in and no --yes`, `${EXIT.error}  you declined`],
   },
+  ...buildResourceSpecs(),
 ];
 
 const EXIT_ROWS: [number, string][] = [
@@ -149,8 +151,11 @@ export function formatOverview(names: string[]): string {
     'Usage: genara <command> [arguments] [options]',
     '',
     'Commands:',
-    ...names.map((name) => `  ${name.padEnd(14)}${summaries.get(name) ?? ''}`.trimEnd()),
+    ...names.filter((name) => !isResourceCommand(name)).map((name) => `  ${name.padEnd(14)}${summaries.get(name) ?? ''}`.trimEnd()),
     '  help          show this list, or `help <command>`',
+    '',
+    `Resources (each with ${VERBS.join(', ')}):`,
+    ...RESOURCES.filter((resource) => names.includes(`${resource.noun} list`)).map((resource) => `  ${resource.noun.padEnd(16)}${resource.summary}`),
     '',
     'Global options:',
     ...GLOBAL_OPTIONS.map(formatOptionLine),
@@ -190,6 +195,8 @@ export function formatCommandHelp(spec: CommandSpec): string {
 /** Help text for a topic: null is the overview; an unknown topic is undefined. */
 export function formatHelp(topic: string | null, names: string[]): string | undefined {
   if (topic === null) return formatOverview(names);
+  const resource = findResource(topic);
+  if (resource && names.includes(`${topic} list`)) return formatResourceOverview(resource);
   const spec = COMMAND_SPECS.find((entry) => entry.name === topic);
   return spec ? formatCommandHelp(spec) : undefined;
 }

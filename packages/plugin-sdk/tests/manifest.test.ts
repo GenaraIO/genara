@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  checkTextValue,
-  compileTextPattern,
-  configSchemaFor,
-  defaultConfig,
-  engineRange,
-  mergeConfig,
-  parseManifestV2,
-  pluginManifestV2Schema,
-} from '../src/manifest';
+import { checkTextValue, compileTextPattern, engineRange, parseManifestV2, pluginManifestV2Schema } from '../src/manifest';
+import { configSchemaFor, defaultConfig, mergeConfig } from '../src/manifest-config';
 
 const base = {
   manifestVersion: 2,

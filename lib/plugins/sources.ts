@@ -1,8 +1,9 @@
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
-import { compareVersions, parseManifestV2, parseVersion, type LoadedPlugin, type PluginManifestV2 } from '@genara-io/plugin-sdk';
-import { loadPluginFromBundle } from '@genara-io/plugin-sdk/runtime';
+import { compareVersions, parseManifestV2, parseVersion, type PluginManifestV2 } from '@genara-io/plugin-sdk';
+import { type LoadedPlugin } from '@genara-io/engine';
+import { loadPluginFromBundle } from '@genara-io/engine/runtime';
 import { getGenaraHome } from '../home';
 import { readArchive, type PluginArchive } from '../cli/plugin-archive';
 import { buildProgramBundle } from '../cli/publish';

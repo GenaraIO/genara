@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { withDatabase } from '../src/testing/harness.js';
-import { MINI_SPEC } from '../src/testing/mini-spec.js';
+import { withDatabase } from './fixtures/spec-helpers.js';
+import { MINI_SPEC } from './fixtures/mini-spec.js';
 import type { ProjectSpecification } from '@genara-io/model';
 import { pickMigratedDatabases, pruneMigratedDatabases } from '../src/migrated-databases.js';
 import type { DatabaseFile } from '../src/apps.js';

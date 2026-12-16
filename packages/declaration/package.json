@@ -1,0 +1,43 @@
+{
+  "name": "@genara-io/declaration",
+  "version": "0.1.0",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "description": "Model declarations for Genara plugins: field constraints, pattern checks, the TypeScript, Python and Go profiles, previews and enum rendering.",
+  "homepage": "https://github.com/genara-io/genara/tree/main/packages/declaration#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/genara-io/genara.git",
+    "directory": "packages/declaration"
+  },
+  "private": false,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "test": "bun test",
+    "test:ci": "bun test --coverage --reporter=junit --reporter-outfile=junit.xml",
+    "test:watch": "bun test --watch",
+    "lint": "eslint src tests",
+    "lint:ci": "eslint src tests",
+    "build": "bunup src/index.ts --format esm --dts.splitting",
+    "typecheck": "bunx tsc --noEmit"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@types/bun": "latest",
+    "bunup": "^0.16.32",
+    "eslint": "^9.0.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.0.1",
+    "zod": "^4.6.7"
+  }
+}

@@ -2,8 +2,8 @@ import {
   builtinDeclarationStyleIds,
   findBuiltinLanguage,
   isBuiltinDeclarationStyle,
-} from './declaration/preview.js';
-import { DEFAULT_LANGUAGE } from './declaration/languages/index.js';
+  DEFAULT_LANGUAGE,
+} from '@genara-io/declaration';
 import type { PluginManifestV2 } from './manifest.js';
 
 // Re-exported so callers keep one import for the style vocabulary; the tables themselves live

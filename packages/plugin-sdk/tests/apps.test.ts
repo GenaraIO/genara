@@ -4,8 +4,8 @@ import type { PluginContext } from '../src/context.js';
 import { buildAppGraph, buildAppUnits, buildDatabaseFiles, ciFileOf, mergeDatabaseFiles, SERVICES_LAYOUT_FROM } from '../src/apps.js';
 import { collectLinks, mapToolEdges, mergeUses } from '../src/apps.js';
 import { buildGraph } from '../src/graph.js';
-import { withDatabase } from '../src/testing/harness.js';
-import { MINI_SPEC } from '../src/testing/mini-spec.js';
+import { withDatabase } from './fixtures/spec-helpers.js';
+import { MINI_SPEC } from './fixtures/mini-spec.js';
 
 const now = new Date('2026-01-01T00:00:00.000Z');
 const stamps = { createdAt: now, updatedAt: now };

@@ -52,7 +52,7 @@ export default defineManifest({
 
 ```ts
 // tests/manifest.test.ts
-import { assertManifestInSync } from "@genara-io/plugin-sdk/testing";
+import { assertManifestInSync } from "@genara-io/plugin-testing";
 test("plugin.json is up to date", async () => {
   await assertManifestInSync(`${import.meta.dir}/..`);
 });
@@ -193,14 +193,14 @@ Rules the orchestrator enforces or records:
 ## The mandatory test
 
 Without a green `assertDeterministic` nothing is published.
-The harness is in `@genara-io/plugin-sdk/testing` (`runStack`, `assertDeterministic`, `stubSpec`, `diffSnapshots`, `assertManifestInSync`).
-The fixture `MINI_SPEC` comes from `@genara-io/plugin-sdk/testing/mini-spec`.
+The harness is the devDependency `@genara-io/plugin-testing` (`runStack`, `assertDeterministic`, `stubSpec`, `diffSnapshots`, `assertManifestInSync`).
+The fixture `MINI_SPEC` comes from `@genara-io/plugin-testing/mini-spec`.
 Template: `plugins/io.genara.health/tests/apply.test.ts`.
 
 ```ts
 import { MemoryStore, parseManifestV2 } from "@genara-io/plugin-sdk";
-import { assertDeterministic, runStack, stubSpec, type StackInput } from "@genara-io/plugin-sdk/testing";
-import { MINI_SPEC } from "@genara-io/plugin-sdk/testing/mini-spec";
+import { assertDeterministic, runStack, stubSpec, type StackInput } from "@genara-io/plugin-testing";
+import { MINI_SPEC } from "@genara-io/plugin-testing/mini-spec";
 import baseManifest from "io.genara.monorepo-base/plugin.json";
 import baseModule from "io.genara.monorepo-base/src/apply";
 import nestManifest from "io.genara.nestjs/plugin.json";

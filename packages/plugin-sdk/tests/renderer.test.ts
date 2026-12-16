@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
 import { renderBundle, type RenderContext } from '../src/render/renderer';
-import { DEMO_SPEC } from '../src/testing/demo-spec';
+import { DEMO_SPEC } from './fixtures/demo-spec';
 
 // The rendering engine: every generated file comes out of here, and every node kind is a
 // promise a plugin author writes against. What a directive DOES is the contract -- a `lines`

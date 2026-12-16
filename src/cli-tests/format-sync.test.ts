@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { applyChangeSet, diffRenders, MemoryStore, sha256, type ChangeOp, type FileStore } from '@genara-io/plugin-sdk';
+import { sha256 } from '@genara-io/plugin-sdk';
+import { applyChangeSet, diffRenders, MemoryStore, type ChangeOp, type FileStore } from '@genara-io/engine';
 import { formatChangeSet, formatHints, RENDER_COPY_DIR, writeRenderCopies } from '../../lib/cli/format-sync';
 import { pickFormatter, type FormatterLookup } from '../../lib/cli/formatter';
 

@@ -10,7 +10,7 @@ import {
   runManifestCli,
   writeManifestFile,
 } from '../src/manifest-file';
-import { assertManifestInSync } from '../src/testing/harness';
+import { assertManifestInSync } from '../src/manifest-file';
 
 const sdk = path.resolve(import.meta.dir, '../src/manifest.ts');
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { fill, fillStrict, HELPER_NAMES, HELPERS } from '../src/render/placeholders';
 import { declaredPaths, matches, type ContentNode } from '../src/render/directives';
 import { fileConflicts, renderBundle, type RenderContext } from '../src/render/renderer';
-import { DEMO_SPEC } from '../src/testing/demo-spec';
+import { DEMO_SPEC } from './fixtures/demo-spec';
 
 const context = (options: Record<string, unknown> = {}): RenderContext => ({
   spec: DEMO_SPEC,

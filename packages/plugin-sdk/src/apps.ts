@@ -1,6 +1,6 @@
 import type { AccessLevel, DatabaseKind } from '@genara-io/model';
 import type { DatabaseGroup, PluginContext, ServiceGroup } from './context.js';
-import { mergeConfig } from './manifest.js';
+import { mergeConfig } from './manifest-config.js';
 import { satisfies } from './semver.js';
 import { HELPERS } from './render/placeholders.js';
 import { databaseLayout, type PhysicalResource, type ResourceUse } from './databases.js';

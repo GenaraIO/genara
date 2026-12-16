@@ -161,7 +161,7 @@ ask a question when there is no terminal. See [docs/CLI.md](docs/CLI.md) for the
 | Environment variables, rule sets, external tools, search | Working |
 | History and restore | Working |
 | Render from the database, plugins from disk and registry | Working; reading the registry needs no login |
-| CLI commands for each part of the model, for agents | Planned |
+| CLI: `genara <noun> <verb>` with list, get, create, update, delete for projects, services, endpoints and twelve more resources | Working, against the local database |
 | CLI: `login`, `link`, `run`, `watch` against the Genara platform | Working, tested against a fake server only |
 | Registry plugins ask for trust before they run | Planned |
 | Public SDK for plugin authors | Planned |
@@ -212,7 +212,10 @@ The SDK packages live beside the app in this repository and are built first by `
 
 | Path | What it is |
 | --- | --- |
+| `packages/declaration` | `@genara-io/declaration`: model declarations, constraints and language profiles. |
 | `packages/plugin-sdk` | `@genara-io/plugin-sdk`: the plugin SDK. [Writing a plugin](packages/plugin-sdk/AUTHORING.md). |
+| `packages/engine` | `@genara-io/engine`: the generation kernel and plugin loader the hosts run. |
+| `packages/plugin-testing` | `@genara-io/plugin-testing`: the test harness and `MINI_SPEC`. |
 | `packages/model` | `@genara-io/model`: the project specification, schemas and types. |
 
 They will be published to npm before the first release.

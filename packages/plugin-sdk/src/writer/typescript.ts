@@ -1,4 +1,4 @@
-import { TYPESCRIPT } from '../declaration/languages/typescript/index.js';
+import { TYPESCRIPT } from '@genara-io/declaration';
 import { createWriter, type CodeWriter, type ImportEntry, type ImportForm, type WriterLanguage } from './core.js';
 
 /** Prettier's default `printWidth`. */

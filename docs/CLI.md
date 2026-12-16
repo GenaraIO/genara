@@ -240,6 +240,41 @@ genara plugin trust my.genara-plugin.json --yes --json
 
 Agent: review the archive first, then pass `--yes`. Without a terminal and without `--yes`, the exit code is 2.
 
+### Resources: `<noun> list|get|create|update|delete`
+
+Every part of a local project as a command, against the local database. The nouns are `projects`,
+`services`, `endpoints`, `processes`, `data-types`, `enums`, `events`, `cron-jobs`, `databases`,
+`tables`, `collections`, `variables`, `rule-sets`, `external-tools` and `workflows`. Each has the five
+verbs; `genara help <noun>` lists them, `genara <noun> <verb> --help` shows the options.
+
+```sh
+genara projects list
+genara services create --project shop --set name=orders --set baseUrl=/orders
+genara services list --project shop
+genara endpoints create --project shop --service <id> --set name="List orders" --set method=GET --set path=/orders
+genara data-types create --project shop --data @order.json --json
+genara services update --project shop <id> --set description="the orders"
+genara services delete --project shop <id>
+genara services delete --project shop <id> --cascade
+```
+
+- `--project <slug|id>` names the project; without it the command takes the project this folder is
+  linked to (`.genara/project.json`). `projects` needs none.
+- `endpoints` and `processes` belong to a service: `--service <id>`. `processes list` without
+  `--service` lists every process of the project.
+- The fields of `create` and `update` come from `--data` (a JSON object, or `@file` with one) and
+  `--set key=value` on top. A value that parses as JSON is taken as such (`42`, `true`, `["a"]`,
+  `{"a":1}`); other text stays a string. The API checks the fields and names each refused one.
+- `list` prints a table of the main columns; `get` prints every field as `key: value`. `--json` prints
+  the records as the API answers them.
+- `delete` stops when something still points at the record and lists what, with exit code 1. `--cascade`
+  deletes it together with everything listed, and only with the list the first call answered: when the
+  project changed in between, the command stops again.
+
+Installed from npm the commands start the studio for the length of one command, as `render` does; from a
+checkout they run in the process. `search`, access rules, plugin installations and exports are not
+resources here: use `genara tool` for them.
+
 ## Environment
 
 | Variable | Meaning |

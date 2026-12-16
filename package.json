@@ -19,12 +19,14 @@
     "serve": "next dev -H 127.0.0.1",
     "serve:prod": "node dist/app/server.js",
     "build:npm": "bun scripts/build-npm.ts",
-    "build:packages": "for p in packages/model packages/plugin-sdk; do (cd $p && bun run build) || exit 1; done",
+    "build:packages": "for p in packages/model packages/declaration packages/plugin-sdk packages/engine packages/plugin-testing; do (cd $p && bun run build) || exit 1; done",
     "smoke": "cd \"$(mktemp -d)\" && \"$OLDPWD/dist/genara-oss\" help >/dev/null && echo smoke: the program runs from an empty folder"
   },
   "dependencies": {
-    "@genara-io/plugin-sdk": "^0.11.0",
+    "@genara-io/engine": "^0.1.0",
     "@genara-io/model": "^19.1.0",
+    "@genara-io/plugin-sdk": "^0.12.0",
+    "@genara-io/plugin-testing": "^0.1.0",
     "@libsql/client": "^0.17.0",
     "@modelcontextprotocol/server": "2.3.1",
     "@nestjs/common": "^12.0.1",

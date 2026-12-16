@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { FileStore } from '@genara-io/plugin-sdk';
+import type { FileStore } from '@genara-io/engine';
 
 const SKIPPED = new Set(['node_modules', '.git', 'dist', 'coverage']);
 

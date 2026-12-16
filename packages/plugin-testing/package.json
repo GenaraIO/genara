@@ -1,0 +1,52 @@
+{
+  "name": "@genara-io/plugin-testing",
+  "version": "0.1.0",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "description": "Test harness for Genara plugins: run a stack in memory, assert determinism, seed specs with databases and buckets, the mini spec.",
+  "homepage": "https://github.com/genara-io/genara/tree/main/packages/plugin-testing#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/genara-io/genara.git",
+    "directory": "packages/plugin-testing"
+  },
+  "private": false,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./mini-spec": {
+      "types": "./dist/mini-spec.d.ts",
+      "default": "./dist/mini-spec.js"
+    }
+  },
+  "scripts": {
+    "test": "bun test",
+    "test:ci": "bun test --coverage --reporter=junit --reporter-outfile=junit.xml",
+    "test:watch": "bun test --watch",
+    "lint": "eslint src tests",
+    "lint:ci": "eslint src tests",
+    "build": "bunup src/index.ts src/mini-spec.ts --format esm --dts.splitting",
+    "typecheck": "bunx tsc --noEmit"
+  },
+  "dependencies": {
+    "@genara-io/engine": "^0.1.0",
+    "@genara-io/model": "^19.1.0",
+    "@genara-io/plugin-sdk": "^0.12.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@types/bun": "latest",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "bunup": "^0.16.32",
+    "eslint": "^9.0.0",
+    "typescript-eslint": "^8.0.1"
+  }
+}

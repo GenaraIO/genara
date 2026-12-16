@@ -200,8 +200,8 @@ describe('the graph with a plugin declaring contributes.databaseLayout', () => {
 
 describe('withDatabase (testing harness)', () => {
   it('connects a service to a new database through a workflow arrow', async () => {
-    const { withDatabase } = await import('../src/testing/harness.js');
-    const { MINI_SPEC } = await import('../src/testing/mini-spec.js');
+    const { withDatabase } = await import('./fixtures/spec-helpers.js');
+    const { MINI_SPEC } = await import('./fixtures/mini-spec.js');
     const specData = withDatabase(MINI_SPEC, 'svc-api', 'billingdb', 'read');
     expect(databaseLayout(specData)).toEqual([
       { id: 'db-billingdb', name: 'billingdb', kind: 'relational', engine: 'postgresql', services: [{ serviceId: 'svc-api', name: 'billing-api', level: 'read' }] },
@@ -214,8 +214,8 @@ describe('withDatabase (testing harness)', () => {
   });
 
   it('withBucket connects a service to a new bucket the same way', async () => {
-    const { withBucket } = await import('../src/testing/harness.js');
-    const { MINI_SPEC } = await import('../src/testing/mini-spec.js');
+    const { withBucket } = await import('./fixtures/spec-helpers.js');
+    const { MINI_SPEC } = await import('./fixtures/mini-spec.js');
     expect(bucketLayout(withBucket(MINI_SPEC, 'svc-api', 'files'))).toEqual([
       { id: 't-files', name: 'files', services: [{ serviceId: 'svc-api', name: 'billing-api', level: 'readwrite' }] },
     ]);

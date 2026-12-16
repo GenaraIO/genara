@@ -7,6 +7,9 @@ import { formatProjectLines, runLink } from '../../lib/cli/commands/link';
 import { loginCommand } from '../../lib/cli/commands/login';
 import { assertNoConflicts, confirmFormatCommands, runOnce } from '../../lib/cli/commands/run';
 import { watchCommand } from '../../lib/cli/commands/watch';
+import { runResourceCommand } from '../../lib/cli/commands/resources';
+import { RESOURCES, VERBS } from '../../lib/cli/resources';
+import { openResourceLink } from './resource-api';
 import { assertCommandLine, CliError, isNetworkText } from '../../lib/cli/errors';
 import { isColor, isJson, isYes, printOutput, writeLine, type Flags } from '../../lib/cli/output';
 import type { FormatCommand } from '../../lib/cli/formatter';
@@ -166,6 +169,23 @@ async function runWatch(flags: Flags): Promise<void> {
   await watchCommand(process.cwd(), { onPull: isJson(flags) ? (outcome) => writeLine(JSON.stringify({ event: 'pull', ...outcome })) : undefined });
 }
 
+// `genara <noun> <verb>` for every resource: one link to the project API per command, closed when it ends.
+const RESOURCE_COMMANDS: Record<string, (flags: Flags) => Promise<void>> = Object.fromEntries(
+  RESOURCES.flatMap((resource) =>
+    VERBS.map((verb) => [
+      `${resource.noun} ${verb}`,
+      async (flags: Flags) => {
+        const link = await openResourceLink();
+        try {
+          await runResourceCommand(resource, verb, flags, { call: link.call });
+        } finally {
+          link.close();
+        }
+      },
+    ]),
+  ),
+);
+
 /** Every command word of the command line and what runs it; none of them needs the Nest app. */
 export const CLI_COMMANDS: Record<string, (flags: Flags) => Promise<void>> = {
   init: runInit,
@@ -178,4 +198,5 @@ export const CLI_COMMANDS: Record<string, (flags: Flags) => Promise<void>> = {
   render: runRender,
   run: runRun,
   watch: runWatch,
+  ...RESOURCE_COMMANDS,
 };
