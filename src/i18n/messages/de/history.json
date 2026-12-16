@@ -71,7 +71,7 @@
   "row.openChange": "Änderung öffnen",
   "row.you": "Du",
   "row.token": "Über das Zugriffstoken „{token}“",
-  "row.tokenHint": "Kam von einem Werkzeug, nicht aus dem Browser: dem MCP-Server, dem CLI oder einem Skript, das sich mit diesem Token anmeldet.",
+  "row.tokenHint": "Kam von einem Werkzeug, nicht aus dem Browser: dem CLI oder einem Skript, das sich mit diesem Token anmeldet.",
   "row.view": "Änderung ansehen",
   "notSet": "nicht gesetzt",
   "page.you": "Du",

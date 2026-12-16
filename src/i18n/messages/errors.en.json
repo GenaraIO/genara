@@ -713,6 +713,6 @@
     "ERR_MODEL_PROVIDER_INVALID": "That provider is not known.",
     "ERR_MODEL_NOT_CONFIGURED": "No model connection is saved yet.",
     "ERR_MODEL_UNREACHABLE": "The AI server at the saved address didn't answer.",
-    "ERR_MODEL_REQUEST_INVALID": "The request to the model has to be a JSON object.",
+    "ERR_MODEL_REQUEST_INVALID": "The request to the model has to be a JSON object."
   }
 }

@@ -71,7 +71,7 @@
   "row.openChange": "Open change",
   "row.you": "You",
   "row.token": "Through the access token \"{token}\"",
-  "row.tokenHint": "Made by a tool, not in the browser: the MCP server, the CLI or a script that signs in with this token.",
+  "row.tokenHint": "Made by a tool, not in the browser: the CLI or a script that signs in with this token.",
   "row.view": "View change",
   "notSet": "not set",
   "page.you": "You",
