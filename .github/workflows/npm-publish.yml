@@ -1,0 +1,105 @@
+# Publishes the workspace packages under packages/ to npm.
+#
+# A package is published when its version in package.json is not on npm yet. So a release is: bump the version
+# in packages/<name>/package.json, merge to main, done. Packages whose version is already on npm are skipped,
+# which makes the workflow safe to run again. Dependents follow their dependencies in PACKAGES below, so a
+# bumped @genara-io/model is on npm before @genara-io/plugin-sdk, which depends on it, is published.
+#
+# Authentication is npm trusted publishing (OIDC): no token, no secret. For each package, on npmjs.com under
+# Settings > Trusted Publisher, register GitHub Actions with this repository and the workflow file name
+# npm-publish.yml. A package has to exist on npm before it can be configured, so the first version of a new
+# package is published by hand (npm publish --access public in its folder, with the 2FA code); every later
+# version comes from here.
+name: Publish packages to npm
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/*/package.json'
+      - '.github/workflows/npm-publish.yml'
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Build, test and show what would be published, without publishing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+# One publish at a time: two runs racing on the same version would both try to publish it.
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+env:
+  # Dependency order: genarajs and model depend on none of the others.
+  PACKAGES: packages/genarajs packages/model packages/declaration packages/plugin-sdk packages/engine packages/plugin-testing
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      # npm publish runs through node's npm: it writes the provenance attestation and talks to the registry.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@latest
+
+      - run: bun install --frozen-lockfile
+
+      - name: Build the packages
+        run: bun run build:packages
+
+      - name: Test the packages
+        run: |
+          set -euo pipefail
+          for dir in $PACKAGES; do
+            echo "::group::$dir"
+            (cd "$dir" && bun test)
+            echo "::endgroup::"
+          done
+
+      - name: Publish the versions npm lacks
+        env:
+          DRY_RUN: ${{ inputs.dry-run == true }}
+        run: |
+          set -euo pipefail
+          published=""
+          skipped=""
+          for dir in $PACKAGES; do
+            name=$(jq -r .name "$dir/package.json")
+            version=$(jq -r .version "$dir/package.json")
+            # Prints the version when it exists on npm, nothing (or an error) when the package or version is missing.
+            on_npm=$(npm view "$name@$version" version 2>/dev/null || true)
+            if [ "$on_npm" = "$version" ]; then
+              echo "$name@$version is on npm already, skipped"
+              skipped="$skipped $name@$version"
+              continue
+            fi
+            flags="--access public --provenance"
+            if [ "$DRY_RUN" = "true" ]; then flags="$flags --dry-run"; fi
+            echo "::group::npm publish $name@$version"
+            (cd "$dir" && npm publish $flags)
+            echo "::endgroup::"
+            published="$published $name@$version"
+          done
+          {
+            echo "## npm publish"
+            [ "$DRY_RUN" = "true" ] && echo "_dry run: nothing was published_"
+            echo
+            echo "Published:${published:- nothing}"
+            echo
+            echo "Already on npm:${skipped:- nothing}"
+          } >> "$GITHUB_STEP_SUMMARY"
