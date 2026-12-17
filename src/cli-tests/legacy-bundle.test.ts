@@ -46,7 +46,7 @@ describe('renameLegacyHostPackage', () => {
 
   it('leaves new names, other packages and name prefixes alone', () => {
     expect(renameLegacyHostPackage('@genara-io/plugin-sdk')).toBe('@genara-io/plugin-sdk');
-    expect(renameLegacyHostPackage('@knochengesichters1/genarajs')).toBe('@knochengesichters1/genarajs');
+    expect(renameLegacyHostPackage('@knochengesichters1/genarajs')).toBe('@genara-io/genarajs');
     expect(renameLegacyHostPackage('@knochengesichters1/plugin-sdk-compat')).toBe('@knochengesichters1/plugin-sdk-compat');
   });
 });
@@ -64,10 +64,11 @@ describe('pinHostImports', () => {
   });
 
   it('renames an old name to the new one when the package cannot be resolved, and keeps unknown packages', () => {
-    const bundle = buildBundle('import { a } from "@knochengesichters1/plugin-sdk/missing";\nimport { b } from "@knochengesichters1/genarajs";');
+    const bundle = buildBundle('import { a } from "@knochengesichters1/plugin-sdk/missing";\nimport { b } from "@knochengesichters1/genarajs";\nimport { c } from "@knochengesichters1/other";');
     const text = readBundleSource(pinHostImports(bundle, path.join(root, 'empty')));
     expect(text).toContain('from "@genara-io/plugin-sdk/missing"');
-    expect(text).toContain('from "@knochengesichters1/genarajs"');
+    expect(text).toContain('from "@genara-io/genarajs"');
+    expect(text).toContain('from "@knochengesichters1/other"');
   });
 
   it('leaves files that are not JavaScript untouched', () => {

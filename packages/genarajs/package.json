@@ -1,11 +1,15 @@
 {
-  "name": "@knochengesichters1/genarajs",
+  "name": "@genara-io/genarajs",
   "version": "0.2.5",
   "description": "Templating engine for Genara: renders a project tree from a template, with components for case conversion, conditionals, loops and regex-backed reverse formatting.",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "homepage": "https://github.com/genara-io/genara/tree/main/packages/genarajs#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://gitlab.com/knochengesichters1/templify/libaries/templifyjs.git"
+    "url": "git+https://github.com/genara-io/genara.git",
+    "directory": "packages/genarajs"
   },
+  "private": false,
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "engines": {

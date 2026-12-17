@@ -1,4 +1,4 @@
-import { camelCase, kebabCase, pascalCase, genara, genaraFor } from "@knochengesichters1/genarajs";
+import { camelCase, kebabCase, pascalCase, genara, genaraFor } from "@genara-io/genarajs";
 import {
   type DataType,
   type Field,

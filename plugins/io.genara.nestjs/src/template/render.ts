@@ -9,7 +9,7 @@ import {
   genara as t,
   genara,
   kebabCase,
-} from "@knochengesichters1/genarajs";
+} from "@genara-io/genarajs";
 import { declarationFor } from "./declaration";
 import { requestDTO } from "./dto";
 import { projectController } from "./controller";

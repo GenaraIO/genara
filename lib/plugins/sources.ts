@@ -127,7 +127,7 @@ function findAncestorModules(start: string): string | null {
   }
 }
 
-const hasSdk = (nodeModules: string): boolean => existsSync(path.join(nodeModules, '@genara-io', 'sdk')) || existsSync(path.join(nodeModules, '@knochengesichters1', 'plugin-sdk'));
+const hasSdk = (nodeModules: string): boolean => existsSync(path.join(nodeModules, '@genara-io', 'plugin-sdk'));
 
 /** The node_modules bare imports of a plugin bundle resolve through; GENARA_NODE_MODULES wins, else the first one found upward. */
 export function findNodeModules(): string {
@@ -169,6 +169,7 @@ const LEGACY_HOST_PACKAGES: Record<string, string> = {
   '@knochengesichters1/project-specification-ts': '@genara-io/model',
   '@genara-io/sdk': '@genara-io/plugin-sdk',
   '@genara-io/sdk-spec': '@genara-io/model',
+  '@knochengesichters1/genarajs': '@genara-io/genarajs',
 };
 
 /** The specifier under the current package name; a specifier that was never renamed comes back as it is. */

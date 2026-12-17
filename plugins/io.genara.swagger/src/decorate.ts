@@ -1,5 +1,5 @@
 import { applyDecorators, readElements, resolveServiceEndpoints, type EndpointSource, type PluginContext, type ResolvedEndpoint, type ResolvedResponse } from '@genara-io/plugin-sdk';
-import { kebabCase, pascalCase } from '@knochengesichters1/genarajs';
+import { kebabCase, pascalCase } from '@genara-io/genarajs';
 import { addImport } from './add-import.js';
 import { inUnit, type Unit } from './units.js';
 

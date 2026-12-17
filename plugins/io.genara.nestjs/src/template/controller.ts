@@ -1,5 +1,5 @@
-import { camelCase, kebabCase, pascalCase } from "@knochengesichters1/genarajs";
-import { genara, genaraFor, userCode } from "@knochengesichters1/genarajs";
+import { camelCase, kebabCase, pascalCase } from "@genara-io/genarajs";
+import { genara, genaraFor, userCode } from "@genara-io/genarajs";
 import { resolveServiceEndpoints, type PathSegment, type ResolvedDataType, type ResolvedEndpoint } from "@genara-io/plugin-sdk";
 import { TYPESCRIPT } from "@genara-io/plugin-sdk/declaration";
 import {

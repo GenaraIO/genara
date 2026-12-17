@@ -82,7 +82,7 @@
       },
     },
     "packages/genarajs": {
-      "name": "@knochengesichters1/genarajs",
+      "name": "@genara-io/genarajs",
       "version": "0.2.5",
       "devDependencies": {
         "@types/bun": "latest",
@@ -110,7 +110,7 @@
       "name": "@genara-io/plugin-sdk",
       "version": "0.12.0",
       "bin": {
-        "genara-plugin-manifest": "./bin/genara-plugin-manifest",
+        "genara-plugin-manifest": "bin/genara-plugin-manifest",
       },
       "dependencies": {
         "@genara-io/declaration": "^0.1.0",
@@ -153,6 +153,17 @@
         "eslint": "^9.39.5",
         "typescript": "^6.0.3",
         "typescript-eslint": "^8.46.4",
+      },
+    },
+    "plugins/catalog-checks": {
+      "name": "genara-catalog-checks",
+      "dependencies": {
+        "@genara-io/plugin-sdk": "^0.12.0",
+      },
+      "devDependencies": {
+        "@genara-io/engine": "^0.1.0",
+        "@genara-io/plugin-testing": "^0.1.0",
+        "@types/bun": "1.4.4",
       },
     },
     "plugins/io.genara.agent-tasks": {
@@ -715,6 +726,8 @@
 
     "@genara-io/engine": ["@genara-io/engine@workspace:packages/engine"],
 
+    "@genara-io/genarajs": ["@genara-io/genarajs@workspace:packages/genarajs"],
+
     "@genara-io/model": ["@genara-io/model@workspace:packages/model"],
 
     "@genara-io/plugin-sdk": ["@genara-io/plugin-sdk@workspace:packages/plugin-sdk"],
@@ -820,8 +833,6 @@
     "@isaacs/nonrecursive-glob-match": ["@isaacs/nonrecursive-glob-match@1.1.0", "", {}, "sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw=="],
 
     "@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.6.0", "", {}, "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw=="],
-
-    "@knochengesichters1/genarajs": ["@knochengesichters1/genarajs@workspace:packages/genarajs"],
 
     "@libsql/client": ["@libsql/client@0.17.4", "", { "dependencies": { "@libsql/core": "^0.17.4", "@libsql/hrana-client": "^0.10.0", "js-base64": "^3.7.5", "libsql": "^0.5.28", "promise-limit": "^2.7.0" } }, "sha512-lYayFWasDV78A+TjlEhr6ubb3odBV6OHjb+wdp8VQcyWWAEIjuwbCHaraEUS4m4yWoo0BvZo96It4VdzZRmRWw=="],
 
@@ -1469,6 +1480,8 @@
 
     "function-bind": ["function-bind@1.1.2", "", {}, "sha512-7XHNxH7qX9xG5mIwxkhumTox/MIRNcOgDrxWsMt2pAr23WHp6MrRlN7FBSFpCpr+oVO0F744iUgR82nJMfG2SA=="],
 
+    "genara-catalog-checks": ["genara-catalog-checks@workspace:plugins/catalog-checks"],
+
     "genara-plugin-catalog": ["genara-plugin-catalog@workspace:plugins"],
 
     "generate-function": ["generate-function@2.3.1", "", { "dependencies": { "is-property": "^1.0.2" } }, "sha512-eeB5GfMNeevm/GRYq20ShmsaGcmI81kIX2K9XQx5miC8KdHaC6Jm0qQ8ZNeGOi7wYB8OsdxKs+Y2oVuTFuVwKQ=="],
@@ -2001,6 +2014,8 @@
 
     "form-data/mime-types": ["mime-types@2.1.35", "", { "dependencies": { "mime-db": "1.52.0" } }, "sha512-ZDY+bPm5zTTF+YpCrAU9nK0UgICYPT0QtT1NZWFv4s++TNkcgVaT0g6+4R2uI4MjQjzysHB1zxuWL50hzaeXiw=="],
 
+    "genara-catalog-checks/@types/bun": ["@types/bun@1.4.4", "", { "dependencies": { "bun-types": "1.4.4" } }, "sha512-9wkRDXUXK124pEnAutE6n/l18j+i9GC5IAHK8TmX/2nlySETmky0OU6yL5U8pW1AoKh++AN9auDCr647BfurjQ=="],
+
     "io.genara.nestjs/typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
 
     "io.genara.swagger/typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
@@ -2032,6 +2047,8 @@
     "eslint/minimatch/brace-expansion": ["brace-expansion@1.1.22", "", { "dependencies": { "balanced-match": "^1.0.0", "concat-map": "0.0.1" } }, "sha512-CKLDTuSsN0+r1ThM0WkzzBI7dnPI6xEGfa/JnVYIK9JNBA1N1NyPwXVHor//NKD/y3sDxp764sZdLhFK7pH8XQ=="],
 
     "form-data/mime-types/mime-db": ["mime-db@1.52.0", "", {}, "sha512-sPU4uV7dYlvtWJxwwxHD0PuihVNiE7TyAbQ5SWxDCB9mUYvOgroQOwYQQOKPJ8CIbE+1ETVlOoK1UC2nU3gYvg=="],
+
+    "genara-catalog-checks/@types/bun/bun-types": ["bun-types@1.4.4", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-yjrJh5oGX7mMPKGd19YXyIjmEuj4G4zNC30bs7PM9Az7NQ3ndF3j6hbeRdvJTRQEhJ/FYQwW0a2moweEi2hMxQ=="],
 
     "multer/type-is/media-typer": ["media-typer@0.3.0", "", {}, "sha512-dq+qelQ9akHpcOl/gUVRTxVIOkAJ1wR3QAvb4RsVjS8oVoFjDGTc679wJYmUmknUF5HwMLOgb5O+a3KxfWapPQ=="],
 

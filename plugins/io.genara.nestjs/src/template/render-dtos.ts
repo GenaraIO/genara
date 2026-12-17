@@ -3,7 +3,7 @@ import {
   type DataType,
   type ProjectSpecification,
 } from "@genara-io/model";
-import { GenaraFolder as Folder, GenaraFile as File, genara as t, kebabCase } from "@knochengesichters1/genarajs";
+import { GenaraFolder as Folder, GenaraFile as File, genara as t, kebabCase } from "@genara-io/genarajs";
 import { declarationFor } from "./declaration";
 import { requestDTO } from "./dto";
 import { assertInputVersion, type PluginInput } from "./plugin-input";
