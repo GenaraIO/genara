@@ -1,0 +1,44 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/swagger",
+  "version": "1.20.0",
+  "displayName": "Swagger / OpenAPI",
+  "icon": "swagger",
+  "description": "Adds OpenAPI document generation and the Swagger UI to a generated NestJS service.",
+  "vendor": "Genara",
+  "category": "api",
+  "docsUrl": "https://docs.nestjs.com/openapi/introduction",
+  "engines": { "genara": "^2.6.0", "spec": "^12.0.0" },
+  "main": "src/apply.ts",
+  "ownedPaths": [
+    "services/*/src/swagger.ts",
+    "services/*/package.json",
+    "services/*/src/main.ts",
+    "services/*/src/**/*.controller.ts"
+  ],
+  "dependencies": { "genara/nestjs": ">=0.7.0 <0.11.0" },
+  "extends": {},
+  "compatibleWith": {},
+  "conflictsWith": [],
+  "target": "project",
+  "scope": ["service"],
+  "contributes": {
+    "detect": { "files": ["package.json"], "dependencies": ["@nestjs/swagger"] },
+    "options": [
+      {
+        "kind": "boolean",
+        "key": "exposeUi",
+        "label": "Serve the Swagger UI",
+        "description": "Off serves only the machine-readable document at <path>-json; the browser UI is an extra surface on an internal service.",
+        "default": true
+      }
+    ]
+  },
+  "recognizes": {
+    "kind": "decorator",
+    "module": "@nestjs/swagger",
+    "optionalMarkers": ["ApiPropertyOptional"],
+    "optionKeys": { "required": "required", "isArray": "isArray", "type": "type" }
+  },
+  "migratesFrom": []
+}

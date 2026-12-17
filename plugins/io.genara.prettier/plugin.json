@@ -1,0 +1,44 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/prettier",
+  "version": "1.18.0",
+  "displayName": "Prettier",
+  "icon": "prettier",
+  "description": "Formatting for a generated service: .prettierrc from options, ignore file, format script.",
+  "vendor": "Genara",
+  "category": "code-quality",
+  "docsUrl": "https://prettier.io/docs/en/options.html",
+  "engines": { "genara": "^2.6.0", "spec": "^12.0.0" },
+  "main": "src/apply.ts",
+  "ownedPaths": [
+    "services/*/.prettierrc",
+    "services/*/.prettierignore",
+    "services/*/package.json"
+  ],
+  "dependencies": { "genara/nestjs": ">=0.7.0 <0.11.0" },
+  "extends": {},
+  "compatibleWith": { "genara/eslint": "^1.0.0" },
+  "conflictsWith": [],
+  "target": "project",
+  "scope": ["service"],
+  "contributes": {
+    "detect": { "files": ["package.json"], "dependencies": ["prettier"] },
+    "options": [
+      { "key": "semi", "label": "Semicolons", "kind": "boolean", "default": true },
+      { "key": "singleQuote", "label": "Single quotes", "kind": "boolean", "default": true },
+      { "key": "tabWidth", "label": "Tab width", "kind": "number", "default": 2, "min": 1, "max": 8 },
+      {
+        "key": "trailingComma",
+        "label": "Trailing commas",
+        "kind": "enum",
+        "default": "all",
+        "values": [
+          { "value": "all", "label": "Everywhere" },
+          { "value": "es5", "label": "ES5 positions" },
+          { "value": "none", "label": "None" }
+        ]
+      }
+    ]
+  },
+  "migratesFrom": ["prettier"]
+}

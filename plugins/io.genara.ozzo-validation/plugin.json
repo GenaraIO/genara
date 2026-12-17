@@ -1,0 +1,258 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/ozzo-validation",
+  "version": "0.6.0",
+  "displayName": "Go ozzo-validation",
+  "icon": "list-checks",
+  "description": "Generates each data type as a plain Go struct with a Validate() method: the rules as ozzo-validation code instead of tags. Gin calls Validate after the bind.",
+  "vendor": "Genara",
+  "category": "validation",
+  "docsUrl": "https://pkg.go.dev/github.com/go-ozzo/ozzo-validation/v4",
+  "engines": {
+    "genara": "^2.6.0",
+    "spec": "^12.0.0"
+  },
+  "main": "src/apply.ts",
+  "ownedPaths": [],
+  "dependencies": {},
+  "extends": {},
+  "compatibleWith": {},
+  "conflictsWith": [
+    "genara/go-ozzo-validation"
+  ],
+  "target": "service",
+  "contributes": {
+    "detect": {
+      "files": [
+        "go.mod"
+      ],
+      "dependencies": [
+        "github.com/go-ozzo/ozzo-validation/v4"
+      ]
+    },
+    "typeMappings": {
+      "STRING": {
+        "go+ozzo": {
+          "type": "string"
+        }
+      },
+      "NUMBER": {
+        "go+ozzo": {
+          "type": "decimal.Decimal",
+          "imports": [
+            "github.com/shopspring/decimal"
+          ]
+        }
+      },
+      "BOOLEAN": {
+        "go+ozzo": {
+          "type": "bool"
+        }
+      },
+      "DATE": {
+        "go+ozzo": {
+          "type": "time.Time",
+          "imports": [
+            "time"
+          ]
+        }
+      },
+      "BIGINT": {
+        "go+ozzo": {
+          "type": "int64"
+        }
+      },
+      "UNKNOWN": {
+        "go+ozzo": {
+          "type": "any"
+        }
+      },
+      "INTEGER": {
+        "go+ozzo": {
+          "type": "int32"
+        }
+      },
+      "DOUBLE": {
+        "go+ozzo": {
+          "type": "float64"
+        }
+      }
+    },
+    "constraintMappings": {
+      "format:email": {
+        "go+ozzo": {
+          "annotation": "is.EmailFormat",
+          "annotationArgs": "",
+          "eachAnnotationArgs": ""
+        }
+      },
+      "format:uuid": {
+        "go+ozzo": {
+          "annotation": "is.UUID",
+          "annotationArgs": "",
+          "eachAnnotationArgs": ""
+        }
+      },
+      "format:url": {
+        "go+ozzo": {
+          "annotation": "is.URL",
+          "annotationArgs": "",
+          "eachAnnotationArgs": ""
+        }
+      },
+      "format:ipv4": {
+        "go+ozzo": {
+          "annotation": "is.IPv4",
+          "annotationArgs": "",
+          "eachAnnotationArgs": ""
+        }
+      },
+      "format:ipv6": {
+        "go+ozzo": {
+          "annotation": "is.IPv6",
+          "annotationArgs": "",
+          "eachAnnotationArgs": ""
+        }
+      },
+      "format:hostname": {
+        "go+ozzo": {
+          "annotation": "is.Host",
+          "annotationArgs": "",
+          "eachAnnotationArgs": ""
+        }
+      },
+      "format:date": {
+        "go+ozzo": {
+          "annotation": "validation.Date",
+          "annotationArgs": "",
+          "eachAnnotationArgs": ""
+        }
+      },
+      "format:date-time": {
+        "go+ozzo": {
+          "annotation": "validation.Date",
+          "annotationArgs": "",
+          "eachAnnotationArgs": ""
+        }
+      },
+      "format:time": {
+        "go+ozzo": {
+          "annotation": "validation.Date",
+          "annotationArgs": "",
+          "eachAnnotationArgs": ""
+        }
+      },
+      "minLength": {
+        "go+ozzo": {
+          "annotation": "validation.RuneLength",
+          "annotationArgs": "{value}",
+          "eachAnnotationArgs": "{value}"
+        }
+      },
+      "maxLength": {
+        "go+ozzo": {
+          "annotation": "validation.RuneLength",
+          "annotationArgs": "{value}",
+          "eachAnnotationArgs": "{value}"
+        }
+      },
+      "pattern": {
+        "go+ozzo": {
+          "annotation": "validation.Match",
+          "annotationArgs": "",
+          "eachAnnotationArgs": ""
+        }
+      },
+      "startsWith": {
+        "go+ozzo": {
+          "annotation": "validation.Match",
+          "annotationArgs": "",
+          "eachAnnotationArgs": ""
+        }
+      },
+      "endsWith": {
+        "go+ozzo": {
+          "annotation": "validation.Match",
+          "annotationArgs": "",
+          "eachAnnotationArgs": ""
+        }
+      },
+      "includes": {
+        "go+ozzo": {
+          "annotation": "validation.Match",
+          "annotationArgs": "",
+          "eachAnnotationArgs": ""
+        }
+      },
+      "minimum": {
+        "go+ozzo": {
+          "annotation": "validation.Min",
+          "annotationArgs": "{value}",
+          "eachAnnotationArgs": "{value}"
+        }
+      },
+      "maximum": {
+        "go+ozzo": {
+          "annotation": "validation.Max",
+          "annotationArgs": "{value}",
+          "eachAnnotationArgs": "{value}"
+        }
+      },
+      "exclusiveMinimum": {
+        "go+ozzo": {
+          "annotation": "validation.Min",
+          "annotationArgs": "{value}",
+          "eachAnnotationArgs": "{value}"
+        }
+      },
+      "exclusiveMaximum": {
+        "go+ozzo": {
+          "annotation": "validation.Max",
+          "annotationArgs": "{value}",
+          "eachAnnotationArgs": "{value}"
+        }
+      },
+      "minItems": {
+        "go+ozzo": {
+          "annotation": "validation.Length",
+          "annotationArgs": "{value}",
+          "eachAnnotationArgs": "{value}"
+        }
+      },
+      "maxItems": {
+        "go+ozzo": {
+          "annotation": "validation.Length",
+          "annotationArgs": "{value}",
+          "eachAnnotationArgs": "{value}"
+        }
+      },
+      "uniqueItems": {
+        "go+ozzo": {
+          "annotation": "uniqueItems",
+          "annotationArgs": "",
+          "eachAnnotationArgs": ""
+        }
+      }
+    },
+    "modelDeclaration": {
+      "id": "ozzo",
+      "strategy": "ozzo",
+      "language": "go",
+      "header": "type {TypeName} struct {",
+      "footer": "}",
+      "fieldLine": "\t{name} {type} `json:\"{value}{optional}\" form:\"{value}\"`",
+      "emptyBody": "",
+      "optionalMarker": ",omitempty",
+      "nullableTemplate": "*{type}"
+    },
+    "declarationStyles": [
+      {
+        "id": "ozzo",
+        "label": "ozzo-validation rules",
+        "description": "A plain Go struct with a Validate() method; the rules are code, not tags.",
+        "badge": "OZZO"
+      }
+    ]
+  },
+  "migratesFrom": []
+}

@@ -1,0 +1,37 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/dockerfile",
+  "version": "1.28.0",
+  "displayName": "Dockerfile",
+  "icon": "docker",
+  "description": "Distroless container build per service from the framework plugin’s runtime profile, plus the image/manifest/scan CI jobs when gitlab-ci is installed.",
+  "vendor": "Genara",
+  "category": "infrastructure",
+  "engines": {
+    "genara": "^2.6.0",
+    "spec": "^12.0.0"
+  },
+  "main": "src/apply.ts",
+  "ownedPaths": [
+    "services/*/Dockerfile",
+    "services/*/.dockerignore",
+    "services/.gitlab-ci-service-base.yml",
+    "services/*/.gitlab-ci.yml",
+    "Dockerfile",
+    ".dockerignore",
+    "ci/*.gitlab-ci.yml"
+  ],
+  "dependencies": {},
+  "extends": {
+    "genara/nestjs": ">=0.7.0 <0.11.0",
+    "genara/fastapi": "^1.2.0",
+    "genara/gitlab-ci-yml": "^1.0.0",
+    "genara/prisma": ">=1.0.0 <5.0.0"
+  },
+  "compatibleWith": {},
+  "conflictsWith": [],
+  "target": "project",
+  "scope": ["service"],
+  "contributes": {},
+  "migratesFrom": []
+}

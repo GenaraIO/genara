@@ -1,0 +1,42 @@
+{
+  "name": "@knochengesichters1/genarajs",
+  "version": "0.2.5",
+  "description": "Templating engine for Genara: renders a project tree from a template, with components for case conversion, conditionals, loops and regex-backed reverse formatting.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://gitlab.com/knochengesichters1/templify/libaries/templifyjs.git"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "overrides": {
+    "js-yaml": "4.3.2",
+    "cross-spawn": "^7.1.2"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "bunup": "^0.16.32",
+    "eslint": "^9.18.0",
+    "typescript-eslint": "^8.20.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "bunup",
+    "test": "bun test",
+    "lint": "eslint .",
+    "lint:ci": "eslint .",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "type": "module",
+  "types": "./dist/index.d.ts"
+}

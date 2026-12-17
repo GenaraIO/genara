@@ -1,0 +1,143 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/nestjs",
+  "version": "0.10.0",
+  "displayName": "NestJS",
+  "icon": "nestjs",
+  "description": "NestJS apps for the services of a project. Each service is its own app, or you group services into one app: a module per service, direct calls inside the group and a controller only for what an actor calls. One group with every service is the whole project as one app. Every app gets health routes and, when it has variables, a zod schema of them checked at boot.",
+  "vendor": "Genara",
+  "category": "framework",
+  "engines": {
+    "genara": "^2.6.0",
+    "spec": "^12.0.0"
+  },
+  "main": "src/apply.ts",
+  "ownedPaths": [
+    "services/*/nest-cli.json",
+    "services/*/src/decorators/cookies-dto.decorator.ts",
+    "services/*/.gitignore",
+    "services/*/CLAUDE.md",
+    "services/*/tsconfig.json",
+    "services/*/tsconfig.build.json",
+    "services/*/src/main.ts",
+    "services/*/src/pipes/schema-validation.pipe.ts",
+    "services/*/src/app.module.ts",
+    "services/*/README.md",
+    "services/*/.env-example",
+    "services/*/src/*.guard.ts",
+    "services/*/src/*.service.ts",
+    "services/*/package.json",
+    "services/*/src/*.controller.ts",
+    "services/*/src/dto/*.dto.ts",
+    "services/*/src/*/*.ts"
+  ],
+  "dependencies": {},
+  "extends": {},
+  "compatibleWith": {},
+  "conflictsWith": [
+    "genara/health",
+    "genara/env-config"
+  ],
+  "target": "project",
+  "scope": ["service"],
+  "contributes": {
+    "runtime": {
+      "language": "typescript",
+      "detect": {
+        "files": [
+          "package.json"
+        ],
+        "dependencies": [
+          "@nestjs/core"
+        ]
+      },
+      "toolchain": {
+        "name": "bun",
+        "image": "oven/bun:1.3.14",
+        "install": [
+          "bun install --frozen-lockfile"
+        ]
+      },
+      "test": {
+        "run": [
+          "bun test --isolate --coverage --reporter=junit --reporter-outfile=junit-unit.xml src/"
+        ],
+        "junit": "junit-unit.xml",
+        "coverage": "All files\\s*\\|\\s*[\\d.]+\\s*\\|\\s*([\\d.]+)"
+      },
+      "build": {
+        "run": [
+          "bun run build",
+          "rm -rf node_modules && bun install --frozen-lockfile --production"
+        ],
+        "artifacts": [
+          "dist/",
+          "node_modules/"
+        ]
+      },
+      "container": {
+        "strategy": "dockerfile",
+        "image": "gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe",
+        "env": {
+          "NODE_ENV": "production"
+        },
+        "copy": [
+          {
+            "source": "node_modules",
+            "target": "./node_modules"
+          },
+          {
+            "source": "package.json",
+            "target": "./"
+          },
+          {
+            "source": "dist",
+            "target": "./dist"
+          }
+        ],
+        "cmd": [
+          "dist/src/main"
+        ],
+        "ignore": [
+          ".git",
+          ".gitignore",
+          "test",
+          "tests",
+          "*.log",
+          "Dockerfile",
+          ".dockerignore",
+          ".env",
+          ".env.*",
+          "docker-compose*.yaml",
+          "README.md",
+          "coverage"
+        ]
+      }
+    },
+    "options": [
+      {
+        "key": "groups",
+        "label": "App groups",
+        "description": "Services that share one app. A service in no group is its own app; every app lives in services/<name>, a group under its name.",
+        "kind": "serviceGroups",
+        "default": [],
+        "maxGroups": 20
+      },
+      {
+        "kind": "boolean",
+        "key": "health",
+        "label": "Health routes",
+        "description": "A HealthModule in every app with GET /health, so an orchestrator can tell a booting app from a dead one. Off writes none.",
+        "default": true
+      },
+      {
+        "kind": "boolean",
+        "key": "readiness",
+        "label": "Separate readiness route",
+        "description": "Adds GET /ready next to /health; off keeps only the liveness route.",
+        "default": true
+      }
+    ]
+  },
+  "migratesFrom": []
+}

@@ -1,0 +1,28 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/k3s",
+  "version": "1.14.0",
+  "displayName": "k3s",
+  "icon": "terraform",
+  "description": "Provisions machines and the k3s cluster as an OpenTofu root under operator-config/remote-server, plus the ordered genesis checklist GENESIS.md at the repository root.",
+  "vendor": "Genara",
+  "category": "infrastructure",
+  "engines": { "genara": "^2.6.0", "spec": "^12.0.0" },
+  "main": "src/apply.ts",
+  "ownedPaths": [
+    "operator-config/remote-server/versions.tf",
+    "operator-config/remote-server/variables.tf",
+    "operator-config/remote-server/nodes.tf",
+    "operator-config/remote-server/main.tf",
+    "operator-config/remote-server/outputs.tf",
+    "operator-config/remote-server/terraform.tfvars.example",
+    "GENESIS.md"
+  ],
+  "dependencies": {},
+  "extends": {},
+  "compatibleWith": {},
+  "conflictsWith": ["genara/terraform-node"],
+  "target": "project",
+  "contributes": {},
+  "migratesFrom": []
+}

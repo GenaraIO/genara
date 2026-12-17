@@ -1,0 +1,200 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/sqlmodel",
+  "version": "1.18.0",
+  "displayName": "SQLModel",
+  "icon": "table-2",
+  "description": "Generates each data type as a SQLModel model — the base a SQLModel table builds on, without being one.",
+  "vendor": "Genara",
+  "category": "validation",
+  "docsUrl": "https://sqlmodel.tiangolo.com/",
+  "engines": {
+    "genara": "^2.6.0",
+    "spec": "^12.0.0"
+  },
+  "main": "src/apply.ts",
+  "ownedPaths": [
+    "services/*/requirements.txt"
+  ],
+  "dependencies": {},
+  "extends": {},
+  "compatibleWith": {
+    "genara/pydantic": "^1.0.0"
+  },
+  "conflictsWith": [],
+  "target": "service",
+  "contributes": {
+    "detect": {
+      "files": [
+        "pyproject.toml",
+        "requirements.txt"
+      ],
+      "dependencies": [
+        "sqlmodel"
+      ]
+    },
+    "typeMappings": {
+      "STRING": {
+        "python+sqlmodel": {
+          "type": "str"
+        }
+      },
+      "NUMBER": {
+        "python+sqlmodel": {
+          "type": "float"
+        }
+      },
+      "BOOLEAN": {
+        "python+sqlmodel": {
+          "type": "bool"
+        }
+      },
+      "DATE": {
+        "python+sqlmodel": {
+          "type": "datetime",
+          "imports": [
+            "from datetime import datetime"
+          ]
+        }
+      },
+      "BIGINT": {
+        "python+sqlmodel": {
+          "type": "int"
+        }
+      },
+      "UNKNOWN": {
+        "python+sqlmodel": {
+          "type": "Any",
+          "imports": [
+            "from typing import Any"
+          ]
+        }
+      },
+      "INTEGER": {
+        "python+sqlmodel": {
+          "type": "int"
+        }
+      },
+      "DOUBLE": {
+        "python+sqlmodel": {
+          "type": "float"
+        }
+      }
+    },
+    "constraintMappings": {
+      "format:email": {
+        "python+sqlmodel": {
+          "type": "EmailStr",
+          "imports": [
+            "from pydantic import EmailStr"
+          ]
+        }
+      },
+      "format:uuid": {
+        "python+sqlmodel": {
+          "type": "UUID",
+          "imports": [
+            "from uuid import UUID"
+          ]
+        }
+      },
+      "format:url": {
+        "python+sqlmodel": {
+          "type": "AnyUrl",
+          "imports": [
+            "from pydantic import AnyUrl"
+          ]
+        }
+      }
+    },
+    "modelDeclaration": {
+      "id": "sqlmodel",
+      "strategy": "sqlmodel",
+      "language": "python",
+      "imports": [
+        "from sqlmodel import SQLModel"
+      ],
+      "header": "class {TypeName}(SQLModel):",
+      "footer": "",
+      "fieldLine": "    {name}: {type}",
+      "emptyBody": "    pass",
+      "arrayTemplate": "list[{type}]",
+      "optionalTemplate": "{type} | None = None",
+      "nullableTemplate": "{type} | None",
+      "nullishTemplate": "{type} | None = None",
+      "aliasTemplate": "Annotated[{type}, Field(alias={alias})]",
+      "aliasImports": [
+        "from typing import Annotated",
+        "from pydantic import ConfigDict, Field"
+      ],
+      "aliasConfig": "    model_config = ConfigDict(validate_by_name=True, serialize_by_alias=True)",
+      "validation": "schema",
+      "schemaExpression": "{TypeName}"
+    },
+    "declarationStyles": [
+      {
+        "id": "sqlmodel",
+        "label": "SQLModel model",
+        "description": "A Python class that validates at runtime; a table can inherit from it.",
+        "badge": "SQLMODEL",
+        "imports": [
+          "from sqlmodel import SQLModel"
+        ]
+      }
+    ]
+  },
+  "recognizes": {
+    "kind": "annotation",
+    "module": "sqlmodel",
+    "objectFns": [
+      "SQLModel"
+    ],
+    "optionalMarkers": [
+      "None",
+      "Optional"
+    ],
+    "arrayMarkers": [
+      "list",
+      "List",
+      "Sequence",
+      "Iterable",
+      "Collection",
+      "set",
+      "Set",
+      "frozenset"
+    ],
+    "preferOnRead": {
+      "int": "INTEGER",
+      "float": "NUMBER"
+    },
+    "alsoReads": {
+      "date": "DATE",
+      "UUID": "STRING",
+      "EmailStr": "STRING",
+      "Decimal": "NUMBER",
+      "object": "UNKNOWN",
+      "bytes": "UNKNOWN",
+      "AnyUrl": "STRING"
+    },
+    "formats": {
+      "EmailStr": "email",
+      "UUID": "uuid",
+      "AnyUrl": "url",
+      "date": "date"
+    },
+    "unmappable": [
+      "min_length",
+      "max_length",
+      "ge",
+      "le",
+      "pattern",
+      "primary_key",
+      "foreign_key",
+      "index",
+      "unique",
+      "sa_column",
+      "sa_relationship_kwargs"
+    ]
+  },
+  "migratesFrom": []
+}

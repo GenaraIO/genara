@@ -1,0 +1,259 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/valibot",
+  "version": "1.23.0",
+  "displayName": "Valibot",
+  "icon": "braces",
+  "description": "Generates each data type as a valibot schema plus its inferred type.",
+  "vendor": "Genara",
+  "category": "validation",
+  "docsUrl": "https://valibot.dev/",
+  "engines": {
+    "genara": "^2.6.0",
+    "spec": "^12.0.0"
+  },
+  "main": "src/apply.ts",
+  "ownedPaths": [
+    "services/*/package.json"
+  ],
+  "dependencies": {
+    "genara/nestjs": ">=0.7.0 <0.11.0"
+  },
+  "extends": {},
+  "compatibleWith": {
+    "genara/zod": "^1.0.0",
+    "genara/class-validator": "^1.0.0"
+  },
+  "conflictsWith": [],
+  "target": "project",
+  "scope": ["service"],
+  "contributes": {
+    "detect": { "files": ["package.json"], "dependencies": ["valibot"] },
+    "typeMappings": {
+      "STRING": {
+        "typescript+valibot": {
+          "type": "v.string()"
+        }
+      },
+      "NUMBER": {
+        "typescript+valibot": {
+          "type": "v.number()"
+        }
+      },
+      "BOOLEAN": {
+        "typescript+valibot": {
+          "type": "v.boolean()"
+        }
+      },
+      "DATE": {
+        "typescript+valibot": {
+          "type": "v.pipe(v.string(), v.isoTimestamp(), v.toDate())"
+        }
+      },
+      "BIGINT": {
+        "typescript+valibot": {
+          "type": "v.bigint()"
+        }
+      },
+      "UNKNOWN": {
+        "typescript+valibot": {
+          "type": "v.unknown()"
+        }
+      },
+      "INTEGER": {
+        "typescript+valibot": {
+          "type": "v.pipe(v.number(), v.integer())"
+        }
+      },
+      "DOUBLE": {
+        "typescript+valibot": {
+          "type": "v.number()"
+        }
+      }
+    },
+    "constraintMappings": {
+      "minLength": {
+        "typescript+valibot": {
+          "check": "v.minLength({value})"
+        }
+      },
+      "maxLength": {
+        "typescript+valibot": {
+          "check": "v.maxLength({value})"
+        }
+      },
+      "pattern": {
+        "typescript+valibot": {
+          "check": "v.regex({value})"
+        }
+      },
+      "startsWith": {
+        "typescript+valibot": {
+          "check": "v.startsWith({value})"
+        }
+      },
+      "endsWith": {
+        "typescript+valibot": {
+          "check": "v.endsWith({value})"
+        }
+      },
+      "includes": {
+        "typescript+valibot": {
+          "check": "v.includes({value})"
+        }
+      },
+      "format:email": {
+        "typescript+valibot": {
+          "check": "v.email()"
+        }
+      },
+      "format:uuid": {
+        "typescript+valibot": {
+          "check": "v.uuid()"
+        }
+      },
+      "format:url": {
+        "typescript+valibot": {
+          "check": "v.url()"
+        }
+      },
+      "format:date-time": {
+        "typescript+valibot": {
+          "check": "v.isoTimestamp()"
+        }
+      },
+      "format:date": {
+        "typescript+valibot": {
+          "check": "v.isoDate()"
+        }
+      },
+      "format:time": {
+        "typescript+valibot": {
+          "check": "v.regex(/^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]+)?)?$/u)"
+        }
+      },
+      "format:ipv4": {
+        "typescript+valibot": {
+          "check": "v.ipv4()"
+        }
+      },
+      "format:ipv6": {
+        "typescript+valibot": {
+          "check": "v.ipv6()"
+        }
+      },
+      "minimum": {
+        "typescript+valibot": {
+          "check": "v.minValue({value})"
+        }
+      },
+      "maximum": {
+        "typescript+valibot": {
+          "check": "v.maxValue({value})"
+        }
+      },
+      "exclusiveMinimum": {
+        "typescript+valibot": {
+          "check": "v.gtValue({value})"
+        }
+      },
+      "exclusiveMaximum": {
+        "typescript+valibot": {
+          "check": "v.ltValue({value})"
+        }
+      },
+      "multipleOf": {
+        "typescript+valibot": {
+          "check": "v.multipleOf({value})"
+        }
+      },
+      "minItems": {
+        "typescript+valibot": {
+          "check": "v.minLength({value})"
+        }
+      },
+      "maxItems": {
+        "typescript+valibot": {
+          "check": "v.maxLength({value})"
+        }
+      },
+      "uniqueItems": {
+        "typescript+valibot": {
+          "check": "v.check((items) => new Set(items.map((item) => JSON.stringify(item, (_key, value) => (typeof value === 'bigint' ? String(value) : value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]])) : value)))).size === items.length, 'Items must be unique')"
+        }
+      }
+    },
+    "modelDeclaration": {
+      "id": "valibot",
+      "strategy": "valibot",
+      "imports": [
+        "import * as v from 'valibot';"
+      ],
+      "header": "export const {typeName}Schema = v.object({",
+      "footer": "});\n\nexport type {TypeName} = v.InferOutput<typeof {typeName}Schema>;",
+      "fieldLine": "  {name}: {type},",
+      "emptyBody": "",
+      "arrayTemplate": "v.array({type})",
+      "optionalTemplate": "v.optional({type})",
+      "nullableTemplate": "v.nullable({type})",
+      "nullishTemplate": "v.nullish({type})",
+      "constraintTemplate": "v.pipe({type}, {checks})",
+      "validation": "schema",
+      "schemaExpression": "{typeName}Schema"
+    },
+    "declarationStyles": [
+      {
+        "id": "valibot",
+        "label": "Valibot schema",
+        "description": "A runtime schema built from modular actions; the TypeScript type is inferred from it.",
+        "badge": "VALIBOT",
+        "imports": [
+          "import * as v from 'valibot';"
+        ]
+      }
+    ]
+  },
+  "recognizes": {
+    "kind": "chain",
+    "module": "valibot",
+    "root": "v",
+    "objectFns": [
+      "object",
+      "strictObject",
+      "looseObject"
+    ],
+    "optionalMarkers": [
+      "optional",
+      "nullish"
+    ],
+    "nullableMarkers": [
+      "nullable",
+      "nullish"
+    ],
+    "arrayMarkers": [
+      "array"
+    ],
+    "pipeFn": "pipe",
+    "constantSuffix": "Schema",
+    "dtoFactories": [],
+    "preferOnRead": {
+      "v.number()": "NUMBER"
+    },
+    "alsoReads": {
+      "any": "UNKNOWN",
+      "picklist": "STRING",
+      "literal": "STRING",
+      "date": "DATE"
+    },
+    "refinements": {
+      "integer": "INTEGER",
+      "email": "EMAIL",
+      "isoDate": "DATE",
+      "toDate": "DATE"
+    },
+    "formats": {
+      "isoDate": "date"
+    }
+  },
+  "migratesFrom": []
+}

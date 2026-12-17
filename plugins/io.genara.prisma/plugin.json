@@ -1,0 +1,99 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/prisma",
+  "version": "4.21.0",
+  "displayName": "Prisma",
+  "icon": "prisma",
+  "description": "Prisma client for a JS or TS service: a schema.prisma of the PostgreSQL database of genara/postgresql the workflows connect it to (one client per database when there are several, also for a group of services), or of each SQLite file of genara/sqlite. The client is a plain module, or a provider in a genara/nestjs app. With the option migrations Prisma also deploys the SQL of the databases: migrate image, pipeline and drift gate.",
+  "vendor": "Genara",
+  "category": "persistence",
+  "docsUrl": "https://www.prisma.io/docs",
+  "engines": {
+    "genara": "^2.6.0",
+    "spec": "^12.0.0"
+  },
+  "main": "src/apply.ts",
+  "ownedPaths": [
+    "services/*/prisma/schema.prisma",
+    "services/*/prisma.config.ts",
+    "services/*/src/prisma.service.ts",
+    "services/*/package.json",
+    "services/*/src/app.module.ts",
+    "services/*/src/*.service.ts",
+    "services/*/prisma/*/schema.prisma",
+    "services/*/.env-example",
+    "services/*/src/persistence.module.ts",
+    "services/*/src/prisma.ts",
+    "services/*/src/*.prisma.ts",
+    "services/*/src/*/*.service.ts",
+    "services/*/.env.example",
+    "databases/*/prisma/schema.prisma",
+    "databases/*/prisma.config.ts",
+    "databases/*/package.json",
+    "databases/*/README.md",
+    "databases/*/Dockerfile.migrate",
+    "databases/*/.gitlab-ci.yml",
+    "services/.gitlab-ci-service-base.yml"
+  ],
+  "dependencies": {},
+  "extends": {
+    "genara/nestjs": ">=0.7.0 <0.11.0",
+    "genara/postgresql": "^2.17.0",
+    "genara/sqlite": ">=0.1.0 <0.6.0",
+    "genara/gitlab-ci-yml": "^1.7.0"
+  },
+  "compatibleWith": {},
+  "conflictsWith": ["genara/prisma-migrations", "genara/monolith-postgres"],
+  "target": "project",
+  "scope": ["service", "database"],
+  "contributes": {
+    "options": [
+      {
+        "kind": "boolean",
+        "key": "migrations",
+        "label": "Prisma deploys the migrations",
+        "description": "Prisma applies the SQL of genara/postgresql and genara/sqlite with prisma migrate deploy: a migrate image per database, with genara/gitlab-ci-yml its pipeline and a drift gate. Off, the psql or sqlite3 script of the database plugin applies it.",
+        "default": true
+      },
+      {
+        "kind": "boolean",
+        "key": "deriveMigrations",
+        "label": "Derive missing migrations in CI",
+        "description": "Adds a manual job that writes the SQL the drift gate found into migrations/ and pushes it back. Needs the CI variable MIGRATIONS_PUSH_TOKEN.",
+        "default": false
+      },
+      {
+        "kind": "enum",
+        "key": "postgresMajor",
+        "label": "Postgres major for the CI database",
+        "description": "The sidecar the migrations are deployed to before the schema is compared against it.",
+        "default": "16",
+        "values": [
+          { "value": "16", "label": "Postgres 16" },
+          { "value": "17", "label": "Postgres 17" }
+        ]
+      }
+    ],
+    "detect": { "files": ["package.json"], "dependencies": ["@prisma/client", "prisma"] },
+    "persistence": [
+      {
+        "id": "postgresql",
+        "scope": "relational",
+        "binding": "database",
+        "name": "PostgreSQL",
+        "mark": "Pg",
+        "description": "Relational tables in PostgreSQL, reached through a generated Prisma client with migrations owned by the database.",
+        "tags": [
+          "jsonb",
+          "arrays",
+          "foreign keys"
+        ],
+        "library": {
+          "name": "Prisma",
+          "detail": "schema.prisma · prisma migrate"
+        }
+      }
+    ]
+  },
+  "migratesFrom": []
+}

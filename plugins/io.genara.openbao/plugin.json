@@ -1,0 +1,74 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/openbao",
+  "version": "1.21.0",
+  "displayName": "OpenBao",
+  "icon": "openbao",
+  "description": "Delivers declared secrets: KV paths, read policies and the service_secrets HCL on the OpenTofu side, the ESO wiring in the chart, and per service whether values arrive as environment variables or as files under /run/secrets.",
+  "vendor": "Genara",
+  "category": "secrets",
+  "engines": {
+    "genara": "^2.6.0",
+    "spec": "^12.0.0"
+  },
+  "main": "src/apply.ts",
+  "ownedPaths": [
+    "deployment-config/state/service-secrets.json",
+    "deployment-config/state/openbao.tf",
+    "deployment-config/state/openbao-variables.tf",
+    "deployment-config/state/openbao-providers.tf",
+    "deployment-config/app/templates/secrets.yaml",
+    "deployment-config/app/values-secrets.yaml",
+    "deployment-config/state/GENESIS-CHECKLISTE.md",
+    "deployment-config/state/versions.tf",
+    "deployment-config/app/templates/registry-pull.yaml"
+  ],
+  "dependencies": {},
+  "extends": {
+    "genara/helm": "^1.26.0",
+    "genara/opentofu": "^1.0.0"
+  },
+  "compatibleWith": {},
+  "conflictsWith": ["genara/openbao-secrets"],
+  "target": "project",
+  "contributes": {
+    "options": [
+      {
+        "kind": "enum",
+        "key": "delivery",
+        "label": "Secret delivery",
+        "description": "How a service receives its secrets: as environment variables, or as one file per key under /run/secrets (SECRETS_DIR is set for the generated env loader). Set it per service.",
+        "default": "env",
+        "values": [
+          {
+            "value": "env",
+            "label": "Environment variables"
+          },
+          {
+            "value": "file",
+            "label": "Files under /run/secrets"
+          }
+        ]
+      },
+      {
+        "kind": "boolean",
+        "key": "registryPull",
+        "label": "Registry pull secret from OpenBao",
+        "description": "Delivers the image pull secret through External Secrets instead of a hand-made one: a registry-pull service account and SecretStore, the ExternalSecret that builds the dockerconfigjson, and the token Role the operator needs. The KV entry secret/backend/registry-pull (dockerconfigjson) is a value only a person can supply, see the state checklist.",
+        "default": false
+      },
+      {
+        "kind": "texts",
+        "key": "secretPaths",
+        "label": "Secrets from another KV path",
+        "description": "A secret the platform keeps outside backend/<service>, such as an OIDC client secret. One entry per secret: <service>.<ENV_NAME>=<kv path>[#<property>]. The chart reads it from there, the service's role may read that path, and the state root does not generate it.",
+        "default": [],
+        "pattern": "[a-z][a-z0-9-]*\\.[A-Z][A-Z0-9_]*=[A-Za-z0-9_][A-Za-z0-9_./-]*(#[A-Za-z0-9_][A-Za-z0-9_.-]*)?",
+        "maxLength": 200,
+        "placeholder": "auth-service.OIDC_CLIENT_SECRET=oidc-clients/auth-service#clientSecret",
+        "maxEntries": 50
+      }
+    ]
+  },
+  "migratesFrom": []
+}

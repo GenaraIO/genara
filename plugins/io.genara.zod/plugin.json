@@ -1,0 +1,319 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/zod",
+  "version": "1.26.0",
+  "displayName": "Zod",
+  "icon": "zod",
+  "description": "Generates each data type as a zod schema plus its inferred type, instead of a class with decorators.",
+  "vendor": "Genara",
+  "category": "validation",
+  "docsUrl": "https://zod.dev/",
+  "engines": {
+    "genara": "^2.6.0",
+    "spec": "^12.0.0"
+  },
+  "main": "src/apply.ts",
+  "ownedPaths": [
+    "services/*/package.json"
+  ],
+  "dependencies": {
+    "genara/nestjs": ">=0.7.0 <0.11.0"
+  },
+  "extends": {},
+  "compatibleWith": {
+    "genara/class-validator": "^1.0.0"
+  },
+  "conflictsWith": [],
+  "target": "project",
+  "scope": [
+    "service"
+  ],
+  "contributes": {
+    "detect": {
+      "files": [
+        "package.json"
+      ],
+      "dependencies": [
+        "zod"
+      ]
+    },
+    "typeMappings": {
+      "STRING": {
+        "typescript+zod": {
+          "type": "z.string()"
+        }
+      },
+      "NUMBER": {
+        "typescript+zod": {
+          "type": "z.number()"
+        }
+      },
+      "BOOLEAN": {
+        "typescript+zod": {
+          "type": "z.boolean()"
+        }
+      },
+      "DATE": {
+        "typescript+zod": {
+          "type": "z.iso.datetime({ offset: true }).transform((value) => new Date(value))"
+        }
+      },
+      "BIGINT": {
+        "typescript+zod": {
+          "type": "z.bigint()"
+        }
+      },
+      "UNKNOWN": {
+        "typescript+zod": {
+          "type": "z.unknown()"
+        }
+      },
+      "INTEGER": {
+        "typescript+zod": {
+          "type": "z.number().int()"
+        }
+      },
+      "DOUBLE": {
+        "typescript+zod": {
+          "type": "z.number()"
+        }
+      }
+    },
+    "constraintMappings": {
+      "minLength": {
+        "typescript+zod": {
+          "check": ".min({value})"
+        }
+      },
+      "maxLength": {
+        "typescript+zod": {
+          "check": ".max({value})"
+        }
+      },
+      "pattern": {
+        "typescript+zod": {
+          "check": ".regex({value})"
+        }
+      },
+      "startsWith": {
+        "typescript+zod": {
+          "check": ".startsWith({value})"
+        }
+      },
+      "endsWith": {
+        "typescript+zod": {
+          "check": ".endsWith({value})"
+        }
+      },
+      "includes": {
+        "typescript+zod": {
+          "check": ".includes({value})"
+        }
+      },
+      "format:email": {
+        "typescript+zod": {
+          "type": "z.email()"
+        }
+      },
+      "format:uuid": {
+        "typescript+zod": {
+          "type": "z.uuid()"
+        }
+      },
+      "format:url": {
+        "typescript+zod": {
+          "type": "z.url()"
+        }
+      },
+      "format:date-time": {
+        "typescript+zod": {
+          "type": "z.iso.datetime({ offset: true })"
+        }
+      },
+      "format:date": {
+        "typescript+zod": {
+          "type": "z.iso.date()"
+        }
+      },
+      "format:time": {
+        "typescript+zod": {
+          "type": "z.iso.time()"
+        }
+      },
+      "format:ipv4": {
+        "typescript+zod": {
+          "type": "z.ipv4()"
+        }
+      },
+      "format:ipv6": {
+        "typescript+zod": {
+          "type": "z.ipv6()"
+        }
+      },
+      "format:hostname": {
+        "typescript+zod": {
+          "type": "z.hostname()"
+        }
+      },
+      "minimum": {
+        "typescript+zod": {
+          "check": ".gte({value})"
+        }
+      },
+      "maximum": {
+        "typescript+zod": {
+          "check": ".lte({value})"
+        }
+      },
+      "exclusiveMinimum": {
+        "typescript+zod": {
+          "check": ".gt({value})"
+        }
+      },
+      "exclusiveMaximum": {
+        "typescript+zod": {
+          "check": ".lt({value})"
+        }
+      },
+      "multipleOf": {
+        "typescript+zod": {
+          "check": ".multipleOf({value})"
+        }
+      },
+      "minItems": {
+        "typescript+zod": {
+          "check": ".min({value})"
+        }
+      },
+      "maxItems": {
+        "typescript+zod": {
+          "check": ".max({value})"
+        }
+      },
+      "uniqueItems": {
+        "typescript+zod": {
+          "check": ".refine((items) => new Set(items.map((item) => JSON.stringify(item, (_key, value) => (typeof value === 'bigint' ? String(value) : value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]])) : value)))).size === items.length, { error: 'Items must be unique' })"
+        }
+      }
+    },
+    "modelDeclaration": {
+      "id": "zod",
+      "strategy": "zod",
+      "imports": [
+        "import { z } from 'zod';"
+      ],
+      "header": "export const {typeName}Schema = z.object({",
+      "footer": "});\n\nexport type {TypeName} = z.infer<typeof {typeName}Schema>;",
+      "fieldLine": "  {name}: {type},",
+      "emptyBody": "",
+      "arrayTemplate": "z.array({type})",
+      "optionalTemplate": "{type}.optional()",
+      "nullableTemplate": "{type}.nullable()",
+      "nullishTemplate": "{type}.nullish()",
+      "constraintTemplate": "{type}{checks}",
+      "constraintSeparator": "",
+      "validation": "schema",
+      "schemaExpression": "{typeName}Schema"
+    },
+    "declarationStyles": [
+      {
+        "id": "zod",
+        "label": "Zod schema",
+        "description": "A runtime schema; the TypeScript type is inferred from it.",
+        "badge": "ZOD",
+        "imports": [
+          "import { z } from 'zod';"
+        ]
+      }
+    ]
+  },
+  "recognizes": {
+    "kind": "chain",
+    "module": "zod",
+    "root": "z",
+    "objectFns": [
+      "object",
+      "strictObject",
+      "looseObject"
+    ],
+    "namespaces": [
+      "iso",
+      "coerce"
+    ],
+    "optionalMarkers": [
+      "optional",
+      "nullish"
+    ],
+    "nullableMarkers": [
+      "nullable",
+      "nullish"
+    ],
+    "arrayMarkers": [
+      "array"
+    ],
+    "constantSuffix": "Schema",
+    "dtoFactories": [
+      "createZodDto"
+    ],
+    "preferOnRead": {
+      "z.number()": "NUMBER"
+    },
+    "alsoReads": {
+      "any": "UNKNOWN",
+      "enum": "STRING",
+      "literal": "STRING",
+      "iso.date": "DATE",
+      "iso.datetime": "DATE",
+      "int": "INTEGER",
+      "int32": "INTEGER",
+      "uint32": "INTEGER",
+      "int64": "BIGINT",
+      "uint64": "BIGINT",
+      "float32": "NUMBER",
+      "float64": "NUMBER",
+      "coerce.string": "STRING",
+      "coerce.number": "NUMBER",
+      "coerce.boolean": "BOOLEAN",
+      "coerce.bigint": "BIGINT",
+      "coerce.date": "DATE",
+      "date": "DATE",
+      "email": "EMAIL",
+      "base64": "STRING",
+      "base64url": "STRING",
+      "cidrv4": "STRING",
+      "cidrv6": "STRING",
+      "creditCard": "STRING",
+      "cuid": "STRING",
+      "cuid2": "STRING",
+      "e164": "STRING",
+      "emoji": "STRING",
+      "guid": "STRING",
+      "hex": "STRING",
+      "hostname": "STRING",
+      "httpUrl": "STRING",
+      "iban": "STRING",
+      "ipv4": "STRING",
+      "ipv6": "STRING",
+      "iso.duration": "STRING",
+      "iso.time": "STRING",
+      "jwt": "STRING",
+      "ksuid": "STRING",
+      "mac": "STRING",
+      "nanoid": "STRING",
+      "ulid": "STRING",
+      "url": "STRING",
+      "uuid": "STRING",
+      "uuidv4": "STRING",
+      "uuidv6": "STRING",
+      "uuidv7": "STRING",
+      "xid": "STRING"
+    },
+    "refinements": {
+      "int": "INTEGER",
+      "email": "EMAIL"
+    },
+    "formats": {
+      "iso.date": "date"
+    }
+  }
+}

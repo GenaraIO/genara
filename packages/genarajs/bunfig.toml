@@ -1,0 +1,16 @@
+[install]
+# Two days minimum age for third-party packages (see /bunfig.toml); repeated here because bunfig does not inherit.
+minimumReleaseAge = 172800
+
+[test]
+# Always collect coverage and fail the run below 100%.
+coverage = true
+# Falle: die schliessende Klammer nach `throw`/`return` zaehlt bei bun als eigene,
+# unerreichbare Zeile — 100% braucht klammerlosen Code an genau diesen Stellen
+# (open-20260809T060900Z-bun-zaehlt-unerreichbare-klammern-...).
+coverageThreshold = 1.0
+# Only production code counts toward coverage, not the test files themselves.
+coverageSkipTestFiles = true
+# Dynamically-imported test fixtures live in mkdtemp dirs (genara-*); ignore them.
+coveragePathIgnorePatterns = ["**/genara-*/**"]
+coverageReporter = ["text", "lcov"]

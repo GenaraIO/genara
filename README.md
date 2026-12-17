@@ -164,7 +164,8 @@ ask a question when there is no terminal. See [docs/CLI.md](docs/CLI.md) for the
 | CLI: `genara <noun> <verb>` with list, get, create, update, delete for projects, services, endpoints and twelve more resources | Working, against the local database |
 | CLI: `login`, `link`, `run`, `watch` against the Genara platform | Working, tested against a fake server only |
 | Registry plugins ask for trust before they run | Planned |
-| Public SDK for plugin authors | Planned |
+| Public SDK for plugin authors | In this repository under `packages/`, not on npm yet |
+| Plugins: 36 under `plugins/`, each with its tests | Working; `cd plugins && bun test` |
 | ZIP download of a render | Planned |
 
 The UI has been opened in a real browser, but not clicked through end to end. Expect rough edges.
@@ -207,6 +208,8 @@ bun run build        # Next.js app plus one executable in dist/
 | `genara/CONTRACT.md` | The model as one Markdown file. Do not edit it by hand. |
 | `.genara/spec.json` | The specification this tree was rendered from |
 | `.genara/render/` | The rendered files before formatting: the base the next sync formats and diffs against |
+| `plugins/` | The 36 plugins Genara ships: the stack this tree is rendered with, and the examples for plugin authors |
+| `packages/` | The SDK packages and `genarajs`, the template engine the nestjs and swagger plugins use |
 
 The SDK packages live beside the app in this repository and are built first by `bun run build`:
 

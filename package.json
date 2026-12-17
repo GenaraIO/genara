@@ -19,8 +19,9 @@
     "serve": "next dev -H 127.0.0.1",
     "serve:prod": "node dist/app/server.js",
     "build:npm": "bun scripts/build-npm.ts",
-    "build:packages": "for p in packages/model packages/declaration packages/plugin-sdk packages/engine packages/plugin-testing; do (cd $p && bun run build) || exit 1; done",
-    "smoke": "cd \"$(mktemp -d)\" && \"$OLDPWD/dist/genara-oss\" help >/dev/null && echo smoke: the program runs from an empty folder"
+    "build:packages": "for p in packages/genarajs packages/model packages/declaration packages/plugin-sdk packages/engine packages/plugin-testing; do (cd $p && bun run build) || exit 1; done",
+    "smoke": "cd \"$(mktemp -d)\" && \"$OLDPWD/dist/genara-oss\" help >/dev/null && echo smoke: the program runs from an empty folder",
+    "render": "bun src/cli/main.ts render --plugins ./plugins --into . --spec"
   },
   "dependencies": {
     "@genara-io/engine": "^0.1.0",
@@ -67,7 +68,9 @@
     "typescript": "^6.0.3"
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "plugins",
+    "plugins/*"
   ],
   "overrides": {
     "cross-spawn": "^7.1.2",

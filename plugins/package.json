@@ -1,0 +1,16 @@
+{
+  "name": "genara-plugin-catalog",
+  "private": true,
+  "description": "The plugins Genara ships, as examples for plugin authors and as the stack this repository renders itself with.",
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.46.4"
+  },
+  "scripts": {
+    "test": "for d in io.genara.*/; do echo \"\u2500\u2500 $d\"; (cd \"$d\" && bun test --isolate) || exit 1; done",
+    "typecheck": "for d in io.genara.*/; do (cd \"$d\" && bun run typecheck) || exit 1; done",
+    "lint": "for d in io.genara.*/; do (cd \"$d\" && bun run lint) || exit 1; done"
+  }
+}

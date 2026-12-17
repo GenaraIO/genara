@@ -1,0 +1,109 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/helm",
+  "version": "1.43.0",
+  "displayName": "Helm Chart",
+  "icon": "helm",
+  "description": "Generates the deployment Helm chart (workloads, identity, secrets wiring, routes) from the spec.",
+  "vendor": "Genara",
+  "category": "deployment",
+  "engines": {
+    "genara": "^2.6.0",
+    "spec": "^12.0.0"
+  },
+  "main": "src/apply.ts",
+  "ownedPaths": [
+    "deployment-config/app/Chart.yaml",
+    "deployment-config/app/values.yaml",
+    "deployment-config/app/templates/_helpers.tpl",
+    "deployment-config/app/templates/namespace.yaml",
+    "deployment-config/app/templates/workloads.yaml",
+    "deployment-config/app/templates/identity.yaml",
+    "deployment-config/app/templates/httproutes.yaml",
+    "deployment-config/app/templates/postgres.yaml",
+    "deployment-config/app/templates/migration-jobs.yaml",
+    "deployment-config/app/GUARANTEES.md",
+    "deployment-config/app/STATEFUL.md",
+    "deployment-config/app/GENESIS-CHECKLISTE.md",
+    "services/*/.gitlab-ci.yml",
+    "jobs/*/.gitlab-ci.yml",
+    "ci/*.gitlab-ci.yml"
+  ],
+  "dependencies": {},
+  "extends": { "genara/nestjs": ">=0.7.0 <0.11.0",
+    "genara/prisma": "^4.0.0",
+    "genara/dockerfile": "^1.0.0",
+    "genara/gitlab-ci-yml": "^1.0.0",
+    "genara/postgresql": "^2.17.0",
+    "genara/goose": ">=0.2.0 <0.8.0",
+    "genara/alembic": ">=0.6.0 <0.12.0"
+  },
+  "compatibleWith": {},
+  "conflictsWith": ["genara/helm-chart"],
+  "target": "project",
+  "contributes": {
+    "options": [
+      {
+        "kind": "number",
+        "key": "basePort",
+        "label": "First container port",
+        "description": "Ports are assigned from here in name-sorted order. The specification carries no port, and inventing a spec field for it would leak deployment detail into the model.",
+        "default": 3000,
+        "min": 1024,
+        "max": 60000
+      },
+      {
+        "kind": "number",
+        "key": "replicas",
+        "label": "Replicas per workload",
+        "description": "Above 1 the chart also renders pod anti-affinity, so the node failure the second replica is meant to survive is not still a total outage.",
+        "default": 1,
+        "min": 1,
+        "max": 10
+      },
+      {
+        "kind": "boolean",
+        "key": "postgresBackup",
+        "label": "Back up PostgreSQL",
+        "description": "Daily base backup plus WAL archive of the project cluster into the platform's object store (CloudNativePG with the barman-cloud plugin). Needs the platform's objectStore values and the plugin installed in the cluster.",
+        "default": false
+      },
+      {
+        "kind": "number",
+        "key": "postgresBackupHour",
+        "label": "Backup hour (UTC)",
+        "description": "Hour of the daily base backup. Pick one that does not meet other jobs on the same object store.",
+        "default": 3,
+        "min": 0,
+        "max": 23
+      },
+      {
+        "kind": "number",
+        "key": "postgresBackupRetentionDays",
+        "label": "Backup retention (days)",
+        "description": "Backups older than this are removed by the barman-cloud retention policy.",
+        "default": 30,
+        "min": 1,
+        "max": 3650
+      },
+      {
+        "kind": "enum",
+        "key": "postgresCertificates",
+        "label": "PostgreSQL server certificates",
+        "description": "cnpg: CloudNativePG creates and rotates its own CA, as before. openbao: cert-manager issues the server and replication certificates from the ClusterIssuer openbao-cnpg and the cluster trusts the client CA in the secret pki-root-trust, so clients verify against the platform CA.",
+        "default": "cnpg",
+        "values": [
+          {
+            "value": "cnpg",
+            "label": "CloudNativePG's own CA"
+          },
+          {
+            "value": "openbao",
+            "label": "OpenBao PKI (platform issuer)"
+          }
+        ]
+      }
+    ]
+  },
+  "migratesFrom": []
+}

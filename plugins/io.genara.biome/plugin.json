@@ -1,0 +1,42 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/biome",
+  "version": "0.2.0",
+  "displayName": "Biome",
+  "icon": "biome",
+  "description": "Formatting for a generated service with Biome: biome.json from options, format script. Formatting only; linting stays with ESLint.",
+  "vendor": "Genara",
+  "category": "code-quality",
+  "docsUrl": "https://biomejs.dev/reference/configuration/",
+  "engines": { "genara": "^2.6.0", "spec": "^12.0.0" },
+  "main": "src/apply.ts",
+  "ownedPaths": [
+    "services/*/biome.json",
+    "services/*/package.json"
+  ],
+  "dependencies": { "genara/nestjs": ">=0.7.0 <0.11.0" },
+  "extends": {},
+  "compatibleWith": { "genara/eslint": "^1.0.0" },
+  "conflictsWith": ["genara/prettier"],
+  "target": "project",
+  "scope": ["service"],
+  "contributes": {
+    "detect": { "files": ["package.json"], "dependencies": ["@biomejs/biome"] },
+    "options": [
+      { "key": "semicolons", "label": "Semicolons", "kind": "boolean", "default": true },
+      { "key": "singleQuote", "label": "Single quotes", "kind": "boolean", "default": true },
+      { "key": "indentWidth", "label": "Indent width", "kind": "number", "default": 2, "min": 1, "max": 8 },
+      {
+        "key": "trailingCommas",
+        "label": "Trailing commas",
+        "kind": "enum",
+        "default": "all",
+        "values": [
+          { "value": "all", "label": "Everywhere" },
+          { "value": "es5", "label": "ES5 positions" },
+          { "value": "none", "label": "None" }
+        ]
+      }
+    ]
+  }
+}

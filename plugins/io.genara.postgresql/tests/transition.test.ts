@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'bun:test';
+import { parseManifestV2, type PluginContext, type PluginManifestV2 } from '@genara-io/plugin-sdk';
+import { MemoryStore, transitionStack } from '@genara-io/engine';
+import { runStack, stubSpec } from '@genara-io/plugin-testing';
+import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
+import type { Table } from '@genara-io/model';
+import manifestJson from '../plugin.json';
+import module from '../src/apply';
+import { buildMigrationName, renderTransition } from '../src/transition';
+
+type ProjectSpecification = PluginContext['specData'];
+
+// The statements below were run against PostgreSQL (PGlite 0.6.3) with rows in the tables; the result matched a fresh 0_init.
+const kind = { name: 'Kind', kind: 'string', members: [{ name: 'Login', value: 'login' }, { name: 'Logout', value: 'logout' }] };
+const level = { name: 'Level', kind: 'number', members: [{ name: 'Low', value: 1 }, { name: 'High', value: 2 }, { name: 'Top', value: 3 }] };
+const enums = { 'e-kind': kind, 'e-level': level };
+
+const column = (name: string, extra: object = {}) => ({ id: `c-${name}`, name, type: 'text', ...extra });
+const table = (name: string, columns: object[], extra: object = {}): Table =>
+  ({ databaseId: 'd1', name, columns: [{ id: 'c-id', name: 'id', type: 'uuid', primaryKey: true }, ...columns], foreignKeys: [], ...extra }) as unknown as Table;
+
+const users = table('users', [column('email'), column('nick', { nullable: true })], { description: 'People' });
+const activityColumns = [column('kind', { enumId: 'e-kind', default: "'login'" }), column('note', { nullable: true }), column('level', { type: 'integer', enumId: 'e-level', enumValues: [1, 2] })];
+const activity = table('activity', activityColumns);
+const orders = table('orders', [column('user_id', { type: 'uuid' })], { foreignKeys: [{ columnIds: ['c-user_id'], targetTableId: 't-users', targetColumnIds: ['c-id'] }] });
+const before = { 't-users': users, 't-activity': activity, 't-orders': orders };
+
+const diff = (now: Record<string, Table>, newEnums: object = enums, old: Record<string, Table> = before, oldEnums: object = enums) => renderTransition(['d1'], old, now, oldEnums as never, newEnums as never);
+
+describe('renderTransition', () => {
+  it('writes nothing when no table changed', () => {
+    expect(diff(before)).toBe('');
+  });
+
+  it('creates everything on an empty start and drops a table with its foreign keys first', () => {
+    const fresh = diff(before, enums, {});
+    expect(fresh).toContain('CREATE TYPE "Kind" AS ENUM');
+    expect(fresh).toContain('CREATE TABLE "users"');
+    expect(fresh).toContain(`COMMENT ON TABLE "users" IS 'People';`);
+    expect(fresh).toContain('ADD CONSTRAINT "orders_user_id_fkey"');
+    const sql = diff({ 't-activity': activity, 't-orders': { ...orders, foreignKeys: [] } });
+    expect(sql.indexOf('DROP CONSTRAINT "orders_user_id_fkey"')).toBeLessThan(sql.indexOf('DROP TABLE "users"'));
+  });
+
+  it('alters a column in place: NOT NULL, type, default', () => {
+    const sql = diff({ ...before, 't-users': table('users', [column('email', { default: "'x'" }), column('nick', { type: 'integer' })], { description: 'People' }) });
+    expect(sql).toContain('ALTER TABLE "users" ALTER COLUMN "nick" SET DATA TYPE INTEGER USING ("nick"::INTEGER);');
+    expect(sql).toContain('ALTER TABLE "users" ALTER COLUMN "nick" SET NOT NULL;');
+    expect(sql).toContain(`ALTER TABLE "users" ALTER COLUMN "email" SET DEFAULT 'x';`);
+    expect(diff(before, enums, { ...before, 't-users': table('users', [column('email', { default: "'x'" }), column('nick', { nullable: true })], { description: 'People' }) })).toContain(
+      'ALTER TABLE "users" ALTER COLUMN "email" DROP DEFAULT;',
+    );
+  });
+
+  it('renames a column by its id, and swaps two names through a parking name', () => {
+    expect(diff({ ...before, 't-users': table('users', [{ ...column('email'), name: 'mail' }, column('nick', { nullable: true })], { description: 'People' }) })).toContain('RENAME COLUMN "email" TO "mail";');
+    const swap = diff({ ...before, 't-users': table('users', [{ ...column('email'), name: 'nick' }, { ...column('nick', { nullable: true }), name: 'email' }], { description: 'People' }) });
+    expect(swap).toContain('RENAME COLUMN "email" TO "_genara_rename_0";');
+    expect(swap).toContain('RENAME COLUMN "_genara_rename_1" TO "email";');
+  });
+
+  it('renames a table and its key, and swaps two tables', () => {
+    const sql = diff({ ...before, 't-users': { ...users, name: 'accounts' } });
+    expect(sql).toContain('ALTER TABLE "users" RENAME TO "accounts";');
+    expect(sql).toContain('ALTER INDEX "users_pkey" RENAME TO "accounts_pkey";');
+    expect(sql).toContain('REFERENCES "accounts"("id")');
+    const swap = diff({ ...before, 't-users': { ...users, name: 'orders' }, 't-orders': { ...orders, name: 'users' } });
+    expect(swap).toContain('ALTER TABLE "orders" RENAME TO "_genara_rename_1";');
+    expect(swap).toContain('ALTER INDEX "_genara_rename_0" RENAME TO "orders_pkey";');
+  });
+
+  it('moves the columns of a changed enum type to the new type and drops the old one', () => {
+    const sql = diff(before, { ...enums, 'e-kind': { ...kind, members: [...kind.members, { name: 'Reset', value: 'reset' }] } });
+    expect(sql).toContain('ALTER TYPE "Kind" RENAME TO "Kind_old";');
+    expect(sql).toContain(`CREATE TYPE "Kind" AS ENUM ('login', 'logout', 'reset');`);
+    expect(sql).toContain('ALTER TABLE "activity" ALTER COLUMN "kind" DROP DEFAULT;');
+    expect(sql).toContain('ALTER TABLE "activity" ALTER COLUMN "kind" SET DATA TYPE "Kind" USING ("kind"::text::"Kind");');
+    expect(sql).toContain(`ALTER TABLE "activity" ALTER COLUMN "kind" SET DEFAULT 'login';`);
+    expect(sql.trimEnd().endsWith('DROP TYPE "Kind_old";')).toBe(true);
+  });
+
+  it('casts a list column of an enum through text[] and drops an enum no column uses', () => {
+    const tags = (enumId?: string) => table('users', [column('email'), column('nick', { nullable: true }), column('kinds', { listType: 'genara/postgresql/array', ...(enumId ? { enumId } : {}) })], { description: 'People' });
+    expect(diff({ ...before, 't-users': tags('e-kind') }, enums, { ...before, 't-users': tags() })).toContain('USING ("kinds"::text[]::"Kind"[]);');
+    expect(diff({ 't-users': users }, enums)).toContain('DROP TYPE "Kind";');
+  });
+
+  it('replaces the CHECK of a number enum when its values change', () => {
+    const sql = diff({ ...before, 't-activity': table('activity', [...activityColumns.slice(0, 2), column('level', { type: 'integer', enumId: 'e-level' })]) });
+    expect(sql).toContain('ALTER TABLE "activity" DROP CONSTRAINT "activity_level_check";');
+    expect(sql).toContain('ALTER TABLE "activity" ADD CONSTRAINT "activity_level_check" CHECK ("level" IN (1, 2, 3));');
+  });
+
+  it('drops and re-adds a key and the foreign keys that point at it', () => {
+    const keyed = { ...users, columns: [{ id: 'c-id', name: 'id', type: 'uuid' }, column('email', { primaryKey: true }), column('nick', { nullable: true })] } as unknown as Table;
+    const byMail = table('orders', [column('user_id')], { foreignKeys: [{ columnIds: ['c-user_id'], targetTableId: 't-users', targetColumnIds: ['c-email'] }] });
+    const sql = diff({ ...before, 't-users': keyed, 't-orders': byMail });
+    expect(sql.indexOf('DROP CONSTRAINT "orders_user_id_fkey"')).toBeLessThan(sql.indexOf('DROP CONSTRAINT "users_pkey"'));
+    expect(sql).toContain('ALTER TABLE "users" ADD CONSTRAINT "users_pkey" PRIMARY KEY ("email");');
+    expect(sql.indexOf('PRIMARY KEY ("email")')).toBeLessThan(sql.indexOf('REFERENCES "users"("email")'));
+  });
+
+  it('drops an index before its column, adds new columns and indexes, and keeps an unchanged index', () => {
+    const indexed = { ...users, indexes: [{ name: 'users_email_key', unique: true, columns: [{ columnId: 'c-email' }] }] } as unknown as Table;
+    expect(diff({ ...before, 't-users': indexed })).toContain('CREATE UNIQUE INDEX "users_email_key" ON "users"("email");');
+    const dropped = diff({ ...before, 't-users': table('users', [column('nick', { nullable: true })], { description: 'People' }) }, enums, { ...before, 't-users': indexed });
+    expect(dropped.indexOf('DROP INDEX "users_email_key";')).toBeLessThan(dropped.indexOf('DROP COLUMN "email";'));
+    const added = diff({ ...before, 't-users': { ...indexed, columns: [...indexed.columns, column('score', { type: 'integer', default: '0' })] } as Table }, enums, { ...before, 't-users': indexed });
+    expect(added).toContain('ALTER TABLE "users" ADD COLUMN "score" INTEGER NOT NULL DEFAULT 0;');
+    expect(added).not.toContain('users_email_key');
+  });
+
+  it('sets, changes and clears comments', () => {
+    const sql = diff({ ...before, 't-users': table('users', [column('email', { description: "it's" }), column('nick', { nullable: true })]) });
+    expect(sql).toContain(`COMMENT ON COLUMN "users"."email" IS 'it''s';`);
+    expect(sql).toContain('COMMENT ON TABLE "users" IS NULL;');
+  });
+});
+
+describe('buildMigrationName', () => {
+  it('is the same for the same step and sorts after an earlier one', () => {
+    const first = buildMigrationName('2026-11-25T08:00:00.000Z', 'A');
+    expect(first).toBe(buildMigrationName('2026-11-25T08:00:00.000Z', 'A'));
+    // Exactly the 14 digits of the time, then _genara_ and 8 hex digits.
+    expect(first).toMatch(/^20261125080000_genara_[0-9a-f]{8}$/);
+    expect(buildMigrationName('2026-11-26T08:00:00.000Z', 'A') > first).toBe(true);
+    expect(first > '0_init').toBe(true);
+    expect(buildMigrationName('2026-11-25T08:00:00.000Z', 'B')).not.toBe(first);
+  });
+
+  it('falls back to zeros for a time it cannot read', () => {
+    // A name that starts with 14 zeros.
+    expect(buildMigrationName('not a date', 'A')).toMatch(/^00000000000000_genara_/);
+  });
+});
+
+const load = (raw: unknown): PluginManifestV2 => {
+  const parsed = parseManifestV2(raw);
+  if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+  return parsed.manifest;
+};
+const now = new Date('2026-11-25T08:00:00.000Z');
+const specOf = (tables: Record<string, Table>, updatedAt = now): ProjectSpecification =>
+  ({ ...MINI_SPEC, updatedAt, databases: { d1: { name: 'appdb', engine: 'postgresql', createdAt: now, updatedAt: now } }, tables, enums }) as unknown as ProjectSpecification;
+const plugins = () => [{ manifest: load(manifestJson), module }];
+const step = (from: ProjectSpecification | null, to: ProjectSpecification) => transitionStack({ before: from, plugins: plugins(), services: [], spec: stubSpec(), specData: to });
+
+describe('the plugin', () => {
+  it('writes no migration in a render, so a sync never rewrites one the project ran', async () => {
+    const store = new MemoryStore();
+    const result = await runStack(store, { plugins: plugins(), services: [], spec: stubSpec(), specData: specOf(before) });
+    expect(result.errors).toEqual([]);
+    expect(store.list().some((path) => path.endsWith('migration.sql'))).toBe(false);
+    expect(store.read('databases/appdb/migrations/migration_lock.toml')).toContain('provider = "postgresql"');
+  });
+
+  it('appends 0_init when the project starts', async () => {
+    const result = await step(null, specOf(before));
+    expect(result.errors).toEqual([]);
+    expect(result.files.map((file) => file.path)).toEqual(['databases/appdb/migrations/0_init/migration.sql']);
+    expect(result.files[0]!.content).toContain('CREATE TYPE "Kind"');
+  });
+
+  it('appends one migration for a step, named after the time of the spec, and none when nothing changed', async () => {
+    const later = new Date('2026-11-26T09:30:00.000Z');
+    const result = await step(specOf(before), specOf({ ...before, 't-activity': table('activity', [...activityColumns.slice(0, 1), column('note'), activityColumns[2]!]) }, later));
+    expect(result.errors).toEqual([]);
+    expect(result.files).toHaveLength(1);
+    // Only a folder of the step time plus 8 hex digits, holding migration.sql.
+    expect(result.files[0]!.path).toMatch(/^databases\/appdb\/migrations\/20261126093000_genara_[0-9a-f]{8}\/migration\.sql$/);
+    expect(result.files[0]!.content).toContain('ALTER COLUMN "note" SET NOT NULL');
+    expect((await step(specOf(before), specOf(before, later))).files).toEqual([]);
+  });
+});

@@ -1,0 +1,304 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/class-validator",
+  "version": "1.22.0",
+  "displayName": "class-validator",
+  "icon": "file-check",
+  "description": "Generates each data type as a class with class-validator decorators; class-transformer turns JSON values such as dates into their types first.",
+  "vendor": "Genara",
+  "category": "validation",
+  "docsUrl": "https://github.com/typestack/class-validator",
+  "engines": {
+    "genara": "^2.6.0",
+    "spec": "^12.0.0"
+  },
+  "main": "src/apply.ts",
+  "ownedPaths": [],
+  "dependencies": {
+    "genara/nestjs": ">=0.7.0 <0.11.0"
+  },
+  "extends": {},
+  "compatibleWith": {
+    "genara/zod": "^1.0.0"
+  },
+  "conflictsWith": [],
+  "target": "project",
+  "scope": ["service"],
+  "contributes": {
+    "detect": {
+      "files": [
+        "package.json"
+      ],
+      "dependencies": [
+        "class-validator"
+      ]
+    },
+    "modelDeclaration": {
+      "id": "class-validator",
+      "strategy": "class-validator",
+      "header": "export class {TypeName} {",
+      "footer": "}",
+      "fieldLine": "{annotations}  {name}{optional}: {type};",
+      "emptyBody": "",
+      "annotationImport": "class-validator",
+      "optionalMarker": "?",
+      "arrayAnnotation": "IsArray",
+      "optionalAnnotation": "IsOptional",
+      "nullableTemplate": "{type} | null",
+      "nullableAnnotation": "ValidateIf",
+      "nullableAnnotationArgument": "(_object, value) => value !== null",
+      "enumAnnotation": "IsEnum",
+      "validation": "class-validator"
+    },
+    "typeMappings": {
+      "STRING": {
+        "typescript+class-validator": {
+          "annotations": [
+            "IsString"
+          ]
+        }
+      },
+      "NUMBER": {
+        "typescript+class-validator": {
+          "annotations": [
+            "IsNumber"
+          ]
+        }
+      },
+      "BOOLEAN": {
+        "typescript+class-validator": {
+          "annotations": [
+            "IsBoolean"
+          ]
+        }
+      },
+      "DATE": {
+        "typescript+class-validator": {
+          "annotations": [
+            "IsDate"
+          ],
+          "externalAnnotations": [
+            {
+              "name": "Type",
+              "argument": "() => Date"
+            }
+          ],
+          "imports": [
+            "import { Type } from 'class-transformer';"
+          ]
+        }
+      },
+      "INTEGER": {
+        "typescript+class-validator": {
+          "annotations": [
+            "IsInt"
+          ]
+        }
+      },
+      "DOUBLE": {
+        "typescript+class-validator": {
+          "annotations": [
+            "IsNumber"
+          ]
+        }
+      }
+    },
+    "constraintMappings": {
+      "minLength": {
+        "typescript+class-validator": {
+          "annotation": "MinLength",
+          "annotationArgs": "{value}",
+          "eachAnnotationArgs": "{value}, { each: true }"
+        }
+      },
+      "maxLength": {
+        "typescript+class-validator": {
+          "annotation": "MaxLength",
+          "annotationArgs": "{value}",
+          "eachAnnotationArgs": "{value}, { each: true }"
+        }
+      },
+      "pattern": {
+        "typescript+class-validator": {
+          "annotation": "Matches",
+          "annotationArgs": "{value}",
+          "eachAnnotationArgs": "{value}, { each: true }"
+        }
+      },
+      "startsWith": {
+        "typescript+class-validator": {
+          "annotation": "Matches",
+          "annotationArgs": "{regex}",
+          "eachAnnotationArgs": "{regex}, { each: true }"
+        }
+      },
+      "endsWith": {
+        "typescript+class-validator": {
+          "annotation": "Matches",
+          "annotationArgs": "{regex}",
+          "eachAnnotationArgs": "{regex}, { each: true }"
+        }
+      },
+      "includes": {
+        "typescript+class-validator": {
+          "annotation": "Contains",
+          "annotationArgs": "{value}",
+          "eachAnnotationArgs": "{value}, { each: true }"
+        }
+      },
+      "format:email": {
+        "typescript+class-validator": {
+          "annotation": "IsEmail",
+          "eachAnnotationArgs": "{}, { each: true }"
+        }
+      },
+      "format:uuid": {
+        "typescript+class-validator": {
+          "annotation": "IsUUID",
+          "eachAnnotationArgs": "undefined, { each: true }"
+        }
+      },
+      "format:url": {
+        "typescript+class-validator": {
+          "annotation": "IsUrl",
+          "eachAnnotationArgs": "{}, { each: true }"
+        }
+      },
+      "format:date-time": {
+        "typescript+class-validator": {
+          "annotation": "IsRFC3339",
+          "eachAnnotationArgs": "{ each: true }"
+        }
+      },
+      "format:date": {
+        "typescript+class-validator": {
+          "annotation": "Matches",
+          "annotationArgs": "/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/u",
+          "eachAnnotationArgs": "/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/u, { each: true }"
+        }
+      },
+      "format:time": {
+        "typescript+class-validator": {
+          "annotation": "Matches",
+          "annotationArgs": "/^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]+)?)?$/u",
+          "eachAnnotationArgs": "/^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]+)?)?$/u, { each: true }"
+        }
+      },
+      "format:ipv4": {
+        "typescript+class-validator": {
+          "annotation": "IsIP",
+          "annotationArgs": "'4'",
+          "eachAnnotationArgs": "'4', { each: true }"
+        }
+      },
+      "format:ipv6": {
+        "typescript+class-validator": {
+          "annotation": "IsIP",
+          "annotationArgs": "'6'",
+          "eachAnnotationArgs": "'6', { each: true }"
+        }
+      },
+      "format:hostname": {
+        "typescript+class-validator": {
+          "annotation": "IsFQDN",
+          "annotationArgs": "{ require_tld: false }",
+          "eachAnnotationArgs": "{ require_tld: false }, { each: true }"
+        }
+      },
+      "minimum": {
+        "typescript+class-validator": {
+          "annotation": "Min",
+          "annotationArgs": "{value}",
+          "eachAnnotationArgs": "{value}, { each: true }"
+        }
+      },
+      "maximum": {
+        "typescript+class-validator": {
+          "annotation": "Max",
+          "annotationArgs": "{value}",
+          "eachAnnotationArgs": "{value}, { each: true }"
+        }
+      },
+      "multipleOf": {
+        "typescript+class-validator": {
+          "annotation": "IsDivisibleBy",
+          "annotationArgs": "{value}",
+          "eachAnnotationArgs": "{value}, { each: true }"
+        }
+      },
+      "minItems": {
+        "typescript+class-validator": {
+          "annotation": "ArrayMinSize",
+          "annotationArgs": "{value}"
+        }
+      },
+      "maxItems": {
+        "typescript+class-validator": {
+          "annotation": "ArrayMaxSize",
+          "annotationArgs": "{value}"
+        }
+      },
+      "uniqueItems": {
+        "typescript+class-validator": {
+          "annotation": "ArrayUnique"
+        }
+      }
+    },
+    "declarationStyles": [
+      {
+        "id": "class-validator",
+        "label": "Class with decorators",
+        "description": "A class whose fields carry class-validator decorators; validated by the global pipe.",
+        "badge": "CV"
+      }
+    ]
+  },
+  "recognizes": {
+    "kind": "decorator",
+    "module": "class-validator",
+    "optionalMarkers": [
+      "IsOptional"
+    ],
+    "arrayMarkers": [
+      "IsArray"
+    ],
+    "alsoReads": {
+      "IsString": "STRING",
+      "IsNumber": "NUMBER",
+      "IsInt": "INTEGER",
+      "IsBoolean": "BOOLEAN",
+      "IsDate": "DATE",
+      "IsDateString": "DATE",
+      "IsEmail": "STRING",
+      "IsUUID": "STRING",
+      "IsUrl": "STRING",
+      "IsEnum": "STRING"
+    },
+    "formats": {
+      "IsEmail": "email",
+      "IsUUID": "uuid",
+      "IsUrl": "url"
+    },
+    "patternFormats": {
+      "/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/u": "date",
+      "/^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]+)?)?$/u": "time"
+    },
+    "unmappable": [
+      "Min",
+      "Max",
+      "MinLength",
+      "MaxLength",
+      "Length",
+      "Matches",
+      "IsPositive",
+      "IsNegative",
+      "ArrayMinSize",
+      "ArrayMaxSize",
+      "ValidateNested",
+      "Validate"
+    ]
+  },
+  "migratesFrom": [
+    "class-validator"
+  ]
+}

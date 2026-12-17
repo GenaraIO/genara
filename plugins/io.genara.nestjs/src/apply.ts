@@ -1,0 +1,44 @@
+import { definePlugin, type PluginContext, type ServiceGroup } from '@genara-io/plugin-sdk';
+import { writeEnvConfig } from './env-config.js';
+import { applyGroup } from './group/apply-group.js';
+import { writeHealth } from './health.js';
+import { applyStandalone } from './standalone.js';
+import { referenceOf } from './units.js';
+
+type Service = PluginContext['specData']['services'][string];
+
+export type Unit =
+  | { kind: 'service'; dir: string; service: Service }
+  | { kind: 'group'; name: string; dir: string; services: Service[] };
+
+/** The apps one run writes: a group per configured group in services/<name>, every other service on its own. */
+export function buildUnits(services: Service[], groups: ServiceGroup[]): Unit[] {
+  const byId = new Map(services.map((service) => [service.id!, service]));
+  const grouped = new Set<string>();
+  const units: Unit[] = [];
+  for (const group of groups) {
+    const members = group.serviceIds.flatMap((id) => byId.get(id) ?? []).sort((left, right) => left.name.localeCompare(right.name));
+    if (members.length === 0) continue;
+    for (const member of members) grouped.add(member.id!);
+    units.push({ kind: 'group', name: group.name, dir: `services/${group.name}`, services: members });
+  }
+  for (const service of services) if (!grouped.has(service.id!)) units.push({ kind: 'service', dir: `services/${service.name}`, service });
+  return units;
+}
+
+export default definePlugin({
+  async apply(ctx) {
+    // The scope of this installation: empty means every service, otherwise the other services belong to other framework plugins.
+    const scope = referenceOf(ctx, 'genara/nestjs')?.serviceIds ?? [];
+    const services = Object.values(ctx.specData.services ?? {})
+      .filter((service) => Boolean(service.id) && (scope.length === 0 || scope.includes(service.id!)))
+      .sort((left, right) => left.name.localeCompare(right.name));
+    const groups = (ctx.config.options.groups ?? []) as ServiceGroup[];
+    for (const unit of buildUnits(services, groups)) {
+      if (unit.kind === 'service') await applyStandalone(ctx, unit.service.id!, unit.dir);
+      else await applyGroup(ctx, unit.dir, unit.services);
+    }
+    await writeHealth(ctx);
+    await writeEnvConfig(ctx);
+  },
+});

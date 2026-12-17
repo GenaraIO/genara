@@ -1,0 +1,150 @@
+import { defineManifest } from '@genara-io/plugin-sdk';
+
+export const manifestSource = defineManifest({
+  manifestVersion: 2,
+  id: 'genara/pgvector',
+  version: '0.10.0',
+  displayName: 'pgvector',
+  icon: 'postgresql',
+  description:
+    'Runs PostgreSQL with the pgvector extension as an external tool: a StatefulSet with the upstream image and a volume, an identity, a Service for the SQL port and the network rules its workflow arrows draw. Dimension, vector type, metric and index are configured here and become an items table in the init script. With genara/nestjs, every NestJS app with an arrow to the tool gets a typed client in its app module.',
+  vendor: 'Genara',
+  category: 'infrastructure',
+  docsUrl: 'https://github.com/pgvector/pgvector',
+  engines: { genara: '^2.6.0', spec: '^12.0.0' },
+  main: 'src/apply.ts',
+  ownedPaths: [
+    'deployment-config/app/templates/tools-pgvector.yaml',
+    'deployment-config/tools/*.pgvector.sql',
+    'deployment-config/app/GENESIS-CHECKLISTE.md',
+    'services/*/src/*.pgvector.service.ts',
+    'services/*/.env-example',
+    'services/*/package.json',
+    'services/*/src/app.module.ts',
+  ],
+  dependencies: {
+    'genara/helm': '^1.30.0',
+  },
+  // Soft: the clients go into the NestJS apps; a project without NestJS still gets the tool.
+  extends: { 'genara/nestjs': '>=0.7.0 <0.11.0' },
+  compatibleWith: {},
+  conflictsWith: ['genara/pgvector-nestjs'],
+  target: 'project',
+  scope: ['service', 'tool'],
+  contributes: {
+    externalTool: {
+      name: 'pgvector',
+      description: 'The vector store. A workflow arrow may name its SQL port (sql), or the tool as a whole.',
+      endpoints: [{ key: 'sql', name: 'SQL', description: 'Port 5432: PostgreSQL with the vector extension.' }],
+    },
+    options: [
+      {
+        kind: 'text',
+        key: 'image',
+        label: 'Image',
+        description: 'The upstream image with a fixed tag, never latest: the plugin version and this tag together say what runs.',
+        default: 'pgvector/pgvector:0.8.7-pg18',
+        // An image reference: a repository path, a colon and a tag (letters, digits, dot, dash, underscore); no digest, no bare name.
+        pattern: '[a-z0-9][a-z0-9./_-]*:[A-Za-z0-9._-]+',
+        maxLength: 200,
+        placeholder: 'pgvector/pgvector:0.8.7-pg18',
+      },
+      {
+        kind: 'text',
+        key: 'storage',
+        label: 'Storage',
+        description: 'The size of the volume that holds the data directory, as a Kubernetes quantity.',
+        default: '10Gi',
+        // A Kubernetes storage quantity: a positive whole number and a binary unit.
+        pattern: '[1-9][0-9]*(Mi|Gi|Ti)',
+        maxLength: 12,
+        placeholder: '10Gi',
+      },
+      {
+        kind: 'text',
+        key: 'memory',
+        label: 'Memory',
+        description: 'The memory the container requests and is limited to. An HNSW index is built in memory, so size it for the vectors it covers.',
+        default: '1Gi',
+        // A Kubernetes memory quantity: a positive whole number and a binary unit.
+        pattern: '[1-9][0-9]*(Mi|Gi|Ti)',
+        maxLength: 12,
+        placeholder: '1Gi',
+      },
+      {
+        kind: 'number',
+        key: 'dimension',
+        label: 'Dimension',
+        description: 'How many numbers each vector holds, fixed by the embedding model. At most 2000 for vector and 4000 for halfvec, the limits of an index.',
+        default: 1536,
+        min: 1,
+        max: 4000,
+      },
+      {
+        kind: 'enum',
+        key: 'vectorType',
+        label: 'Vector type',
+        description: 'vector stores each number in 4 bytes, halfvec in 2 bytes: half the size, a little less exact.',
+        default: 'vector',
+        values: [
+          { value: 'vector', label: 'vector (4 bytes per number)' },
+          { value: 'halfvec', label: 'halfvec (2 bytes per number)' },
+        ],
+      },
+      {
+        kind: 'enum',
+        key: 'metric',
+        label: 'Distance metric',
+        description: 'How closeness is measured; the index is built for this metric, so a query has to use the matching operator.',
+        default: 'cosine',
+        values: [
+          { value: 'cosine', label: 'Cosine distance (<=>)' },
+          { value: 'l2', label: 'Euclidean distance (<->)' },
+          { value: 'ip', label: 'Negative inner product (<#>)' },
+          { value: 'l1', label: 'Manhattan distance (<+>)' },
+        ],
+      },
+      {
+        kind: 'enum',
+        key: 'index',
+        label: 'Index',
+        description: 'hnsw: better recall, slower to build, more memory. ivfflat: quicker to build, less memory, lower recall, best created once the table has data. none: exact search over every row.',
+        default: 'hnsw',
+        values: [
+          { value: 'hnsw', label: 'HNSW' },
+          { value: 'ivfflat', label: 'IVFFlat' },
+          { value: 'none', label: 'No index (exact search)' },
+        ],
+      },
+      {
+        kind: 'number',
+        key: 'hnswM',
+        label: 'HNSW connections (m)',
+        description: 'The maximum number of connections per layer of the HNSW graph.',
+        default: 16,
+        min: 2,
+        max: 100,
+      },
+      {
+        kind: 'number',
+        key: 'hnswEfConstruction',
+        label: 'HNSW candidate list (ef_construction)',
+        description: 'The size of the dynamic candidate list while the HNSW graph is built; at least twice m.',
+        default: 64,
+        min: 4,
+        max: 1000,
+      },
+      {
+        kind: 'number',
+        key: 'ivfLists',
+        label: 'IVFFlat lists',
+        description: 'The number of lists of the IVFFlat index; rows / 1000 is a place to start up to a million rows.',
+        default: 100,
+        min: 1,
+        max: 32768,
+      },
+    ],
+  },
+});
+
+export default manifestSource;

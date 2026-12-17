@@ -1,0 +1,93 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/valkey",
+  "version": "0.10.0",
+  "displayName": "Valkey",
+  "icon": "database-zap",
+  "description": "Runs Valkey, the BSD-licensed Redis fork, as an external tool: a StatefulSet with the upstream image and a volume, every capability dropped, a Service for the Redis protocol port and the network rules its workflow arrows draw. Install it on a tool of the project. With genara/nestjs, every NestJS app with an arrow to the tool gets an ioredis client in its app module, reading <TOOL>_URL.",
+  "vendor": "Genara",
+  "category": "infrastructure",
+  "docsUrl": "https://valkey.io/docs/",
+  "engines": {
+    "genara": "^2.6.0",
+    "spec": "^12.0.0"
+  },
+  "main": "src/apply.ts",
+  "ownedPaths": [
+    "deployment-config/app/templates/tools-valkey.yaml",
+    "deployment-config/tools/*.valkey.acl.sh",
+    "deployment-config/app/GENESIS-CHECKLISTE.md",
+    "services/*/src/*.valkey.service.ts",
+    "services/*/.env-example",
+    "services/*/package.json",
+    "services/*/src/app.module.ts"
+  ],
+  "dependencies": {
+    "genara/helm": "^1.30.0"
+  },
+  "extends": {
+    "genara/nestjs": ">=0.7.0 <0.11.0"
+  },
+  "compatibleWith": {},
+  "conflictsWith": [
+    "genara/valkey-nestjs",
+    "genara/redis"
+  ],
+  "target": "project",
+  "scope": [
+    "service",
+    "tool"
+  ],
+  "contributes": {
+    "externalTool": {
+      "name": "Valkey",
+      "description": "The key-value store. A workflow arrow may name its Redis protocol port (resp), or the tool as a whole.",
+      "endpoints": [
+        {
+          "key": "resp",
+          "name": "Redis protocol",
+          "description": "Port 6379: commands, pub/sub and streams over RESP."
+        }
+      ]
+    },
+    "options": [
+      {
+        "kind": "text",
+        "key": "image",
+        "label": "Image",
+        "description": "The upstream image with a fixed tag, never latest, and optionally its digest: the plugin version and this reference together say what runs.",
+        "default": "valkey/valkey:9.1.4-alpine@sha256:56729e68bdda139cbd3f6a2538683dc3523325fc5711ea1a379938f1b37893f0",
+        "pattern": "[a-z0-9][a-z0-9./_-]*:[A-Za-z0-9._-]+(@sha256:[0-9a-f]{64})?",
+        "maxLength": 200,
+        "placeholder": "valkey/valkey:9.1.4-alpine"
+      },
+      {
+        "kind": "text",
+        "key": "storage",
+        "label": "Storage",
+        "description": "The size of the volume that holds the append-only file, as a Kubernetes quantity.",
+        "default": "5Gi",
+        "pattern": "[1-9][0-9]*(Mi|Gi|Ti)",
+        "maxLength": 12,
+        "placeholder": "5Gi"
+      },
+      {
+        "kind": "text",
+        "key": "memory",
+        "label": "Memory",
+        "description": "The memory the container requests and is limited to; Valkey keeps its data in memory, so size it for the data set.",
+        "default": "256Mi",
+        "pattern": "[1-9][0-9]*(Mi|Gi|Ti)",
+        "maxLength": 12,
+        "placeholder": "256Mi"
+      },
+      {
+        "kind": "boolean",
+        "key": "persistence",
+        "label": "Keep the keys across a restart",
+        "description": "On, Valkey writes an append-only file to the volume and replays it at start. Off, the volume stays empty and a restart starts from nothing, which is right for a pure cache.",
+        "default": true
+      }
+    ]
+  }
+}

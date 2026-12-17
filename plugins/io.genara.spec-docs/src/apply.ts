@@ -1,0 +1,142 @@
+import { definePlugin, HELPERS, type PluginContext } from '@genara-io/plugin-sdk';
+
+const byName = <T extends { name: string }>(entries: Record<string, T> | undefined): T[] =>
+  Object.values(entries ?? {}).sort((a, b) => a.name.localeCompare(b.name));
+
+const cell = (value: string | undefined): string => (value ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+
+function typeName(ctx: PluginContext, id: string | undefined): string {
+  const type = id ? (ctx.specData.dataTypes ?? {})[id] : undefined;
+  return type ? type.name : '—';
+}
+
+function renderServices(ctx: PluginContext): string[] {
+  const endpoints = Object.values(ctx.specData.endpoints ?? {});
+  const responses = Object.values(ctx.specData.endpointResponseDataTypeAssociations ?? {});
+  const lines: string[] = ['## Services', ''];
+
+  for (const service of byName(ctx.specData.services)) {
+    const own = endpoints
+      .filter((endpoint) => endpoint.serviceId === service.id)
+      .sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
+
+    lines.push(`### ${service.name}`, '');
+    if (service.description) lines.push(cell(service.description), '');
+    if (own.length === 0) {
+      lines.push('_No endpoints._', '');
+      continue;
+    }
+    lines.push('| Method | Path | Body | Responds with |', '| --- | --- | --- | --- |');
+    for (const endpoint of own) {
+      const answers = responses
+        .filter((entry) => entry.endpointId === endpoint.id)
+        .sort((a, b) => a.httpStatusCode - b.httpStatusCode)
+        .map((entry) => `${entry.httpStatusCode} ${typeName(ctx, entry.dataTypeId)}${entry.isArray ? '[]' : ''}`)
+        .join(', ');
+      lines.push(`| ${endpoint.method} | \`${endpoint.path}\` | ${typeName(ctx, endpoint.bodyDatatypeId)} | ${answers || '—'} |`);
+    }
+    lines.push('');
+  }
+  return lines;
+}
+
+function renderDataTypes(ctx: PluginContext): string[] {
+  const fields = Object.values(ctx.specData.fields ?? {});
+  const types = byName(ctx.specData.dataTypes).filter((type) => !type.isPredefined);
+  if (types.length === 0) return [];
+
+  const lines: string[] = ['## Data types', ''];
+  for (const type of types) {
+    lines.push(`### ${type.name}`, '');
+    if (type.description) lines.push(cell(type.description), '');
+    lines.push('| Field | Type | Required |', '| --- | --- | --- |');
+    for (const field of fields.filter((f) => f.parentDataTypeId === type.id).sort((a, b) => a.name.localeCompare(b.name))) {
+      lines.push(`| ${field.name} | ${typeName(ctx, field.dataTypeId)}${field.isArray ? '[]' : ''} | ${field.isRequired ? 'yes' : 'no'} |`);
+    }
+    lines.push('');
+  }
+  return lines;
+}
+
+function renderEvents(ctx: PluginContext): string[] {
+  const events = byName(ctx.specData.events);
+  if (events.length === 0) return [];
+  return [
+    '## Events',
+    '',
+    '| Event | Payload |',
+    '| --- | --- |',
+    ...events.map((event) => `| ${event.name} | ${typeName(ctx, event.payloadDataTypeId)} |`),
+    '',
+  ];
+}
+
+// Who may call whom, from the access-control list: one edge per allowed service→endpoint grant.
+function renderAccess(ctx: PluginContext): string[] {
+  const services = ctx.specData.services ?? {};
+  const endpoints = ctx.specData.endpoints ?? {};
+  const edges = new Set<string>();
+  for (const entry of Object.values(ctx.specData.accessControlAllowList ?? {})) {
+    if (!entry.allowed || entry.actorType !== 'SERVICE') continue;
+    const caller = services[entry.actorRef]?.name;
+    const callee = services[endpoints[entry.endpointId]?.serviceId ?? '']?.name;
+    if (caller && callee) edges.add(`  ${HELPERS.camel(caller)}[${caller}] --> ${HELPERS.camel(callee)}[${callee}]`);
+  }
+  if (edges.size === 0) return [];
+  return ['## Who calls whom', '', '```mermaid', 'flowchart LR', ...[...edges].sort(), '```', ''];
+}
+
+// Which token roles may call an endpoint, from the ROLE and AUTHENTICATED entries of the access-control list.
+// AUTHENTICATED with allowed false is the deny-all marker: alone it closes the endpoint for everyone.
+function renderRoles(ctx: PluginContext): string[] {
+  const services = ctx.specData.services ?? {};
+  const endpoints = ctx.specData.endpoints ?? {};
+  const rows = new Map<string, { roles: Set<string>; anyToken: boolean; closed: boolean }>();
+  for (const entry of Object.values(ctx.specData.accessControlAllowList ?? {})) {
+    const endpoint = endpoints[entry.endpointId];
+    const counts = entry.actorType === 'AUTHENTICATED' || (entry.actorType === 'ROLE' && entry.allowed);
+    if (!counts || !endpoint) continue;
+    const service = services[endpoint.serviceId]?.name ?? endpoint.serviceId;
+    const key = `| ${cell(service)} | ${endpoint.method} | \`${endpoint.path}\``;
+    const row = rows.get(key) ?? { roles: new Set<string>(), anyToken: false, closed: false };
+    if (entry.actorType === 'ROLE') row.roles.add(entry.actorRef);
+    else if (entry.allowed) row.anyToken = true;
+    else row.closed = true;
+    rows.set(key, row);
+  }
+  if (rows.size === 0) return [];
+  const describe = (row: { roles: Set<string>; anyToken: boolean; closed: boolean }): string => {
+    const allowed = [...[...row.roles].sort().map((name) => `\`${name}\``), ...(row.anyToken ? ['any valid token'] : [])];
+    return allowed.length > 0 ? allowed.join(', ') : 'nobody (closed)';
+  };
+  const lines = [...rows.entries()].map(([key, row]) => `${key} | ${describe(row)} |`).sort();
+  return [
+    '## Roles',
+    '',
+    'A caller whose token carries one of these roles may call the endpoint. "any valid token" lets every signed-in caller in; "nobody (closed)" marks an endpoint closed until someone allows callers.',
+    '',
+    '| Service | Method | Path | Roles |',
+    '| --- | --- | --- | --- |',
+    ...lines,
+    '',
+  ];
+}
+
+export default definePlugin({
+  async apply(ctx) {
+    const { name, description } = ctx.specData;
+    const lines = [
+      `# ${name} — architecture`,
+      '',
+      ...(description ? [description, ''] : []),
+      '_Generated from the specification; edits here are overwritten on the next export._',
+      '',
+      ...renderServices(ctx),
+      ...renderDataTypes(ctx),
+      ...renderEvents(ctx),
+      ...renderAccess(ctx),
+      ...renderRoles(ctx),
+    ];
+    await ctx.workspace.write('docs/ARCHITECTURE.md', `${lines.join('\n').replace(/\n+$/, '')}\n`);
+  },
+});

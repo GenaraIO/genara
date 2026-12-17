@@ -1,0 +1,290 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/pydantic",
+  "version": "1.20.0",
+  "displayName": "Pydantic",
+  "icon": "pydantic",
+  "description": "Generates each data type as a Pydantic BaseModel — the first declaration style outside TypeScript.",
+  "vendor": "Genara",
+  "category": "validation",
+  "docsUrl": "https://docs.pydantic.dev/",
+  "engines": {
+    "genara": "^2.6.0",
+    "spec": "^12.0.0"
+  },
+  "main": "src/apply.ts",
+  "ownedPaths": [
+    "services/*/requirements.txt"
+  ],
+  "dependencies": {},
+  "extends": {},
+  "compatibleWith": {},
+  "conflictsWith": [],
+  "target": "service",
+  "contributes": {
+    "detect": {
+      "files": [
+        "pyproject.toml",
+        "requirements.txt"
+      ],
+      "dependencies": [
+        "pydantic",
+        "fastapi"
+      ]
+    },
+    "typeMappings": {
+      "STRING": {
+        "python+pydantic": {
+          "type": "str"
+        }
+      },
+      "NUMBER": {
+        "python+pydantic": {
+          "type": "float"
+        }
+      },
+      "BOOLEAN": {
+        "python+pydantic": {
+          "type": "bool"
+        }
+      },
+      "DATE": {
+        "python+pydantic": {
+          "type": "datetime",
+          "imports": [
+            "from datetime import datetime"
+          ]
+        }
+      },
+      "BIGINT": {
+        "python+pydantic": {
+          "type": "int"
+        }
+      },
+      "UNKNOWN": {
+        "python+pydantic": {
+          "type": "Any",
+          "imports": [
+            "from typing import Any"
+          ]
+        }
+      },
+      "INTEGER": {
+        "python+pydantic": {
+          "type": "int"
+        }
+      },
+      "DOUBLE": {
+        "python+pydantic": {
+          "type": "float"
+        }
+      }
+    },
+    "constraintMappings": {
+      "minLength": {
+        "python+pydantic": {
+          "check": "min_length={value}",
+          "imports": [
+            "from typing import Annotated",
+            "from pydantic import Field"
+          ]
+        }
+      },
+      "maxLength": {
+        "python+pydantic": {
+          "check": "max_length={value}",
+          "imports": [
+            "from typing import Annotated",
+            "from pydantic import Field"
+          ]
+        }
+      },
+      "pattern": {
+        "python+pydantic": {
+          "check": "pattern={value}",
+          "imports": [
+            "from typing import Annotated",
+            "from pydantic import Field"
+          ]
+        }
+      },
+      "format:email": {
+        "python+pydantic": {
+          "type": "EmailStr",
+          "imports": [
+            "from pydantic import EmailStr"
+          ]
+        }
+      },
+      "format:uuid": {
+        "python+pydantic": {
+          "type": "UUID",
+          "imports": [
+            "from uuid import UUID"
+          ]
+        }
+      },
+      "format:url": {
+        "python+pydantic": {
+          "type": "AnyUrl",
+          "imports": [
+            "from pydantic import AnyUrl"
+          ]
+        }
+      },
+      "minimum": {
+        "python+pydantic": {
+          "check": "ge={value}",
+          "imports": [
+            "from typing import Annotated",
+            "from pydantic import Field"
+          ]
+        }
+      },
+      "maximum": {
+        "python+pydantic": {
+          "check": "le={value}",
+          "imports": [
+            "from typing import Annotated",
+            "from pydantic import Field"
+          ]
+        }
+      },
+      "exclusiveMinimum": {
+        "python+pydantic": {
+          "check": "gt={value}",
+          "imports": [
+            "from typing import Annotated",
+            "from pydantic import Field"
+          ]
+        }
+      },
+      "exclusiveMaximum": {
+        "python+pydantic": {
+          "check": "lt={value}",
+          "imports": [
+            "from typing import Annotated",
+            "from pydantic import Field"
+          ]
+        }
+      },
+      "multipleOf": {
+        "python+pydantic": {
+          "check": "multiple_of={value}",
+          "imports": [
+            "from typing import Annotated",
+            "from pydantic import Field"
+          ]
+        }
+      },
+      "minItems": {
+        "python+pydantic": {
+          "check": "min_length={value}",
+          "imports": [
+            "from typing import Annotated",
+            "from pydantic import Field"
+          ]
+        }
+      },
+      "maxItems": {
+        "python+pydantic": {
+          "check": "max_length={value}",
+          "imports": [
+            "from typing import Annotated",
+            "from pydantic import Field"
+          ]
+        }
+      }
+    },
+    "modelDeclaration": {
+      "id": "pydantic",
+      "strategy": "pydantic",
+      "language": "python",
+      "imports": [
+        "from pydantic import BaseModel"
+      ],
+      "header": "class {TypeName}(BaseModel):",
+      "footer": "",
+      "fieldLine": "    {name}: {type}",
+      "emptyBody": "    pass",
+      "arrayTemplate": "list[{type}]",
+      "optionalTemplate": "{type} | None = None",
+      "nullableTemplate": "{type} | None",
+      "nullishTemplate": "{type} | None = None",
+      "constraintTemplate": "Annotated[{type}, Field({checks})]",
+      "aliasTemplate": "Annotated[{type}, Field(alias={alias})]",
+      "aliasImports": [
+        "from typing import Annotated",
+        "from pydantic import ConfigDict, Field"
+      ],
+      "aliasConfig": "    model_config = ConfigDict(validate_by_name=True, serialize_by_alias=True)",
+      "validation": "schema",
+      "schemaExpression": "{TypeName}"
+    },
+    "declarationStyles": [
+      {
+        "id": "pydantic",
+        "label": "Pydantic model",
+        "description": "A Python class that validates at runtime; the type annotation IS the schema.",
+        "badge": "PYDANTIC",
+        "imports": [
+          "from pydantic import BaseModel"
+        ]
+      }
+    ]
+  },
+  "recognizes": {
+    "kind": "annotation",
+    "module": "pydantic",
+    "objectFns": [
+      "BaseModel",
+      "RootModel"
+    ],
+    "optionalMarkers": [
+      "None",
+      "Optional"
+    ],
+    "arrayMarkers": [
+      "list",
+      "List",
+      "Sequence",
+      "Iterable",
+      "Collection",
+      "set",
+      "Set",
+      "frozenset"
+    ],
+    "preferOnRead": {
+      "int": "INTEGER",
+      "float": "NUMBER"
+    },
+    "alsoReads": {
+      "date": "DATE",
+      "UUID": "STRING",
+      "EmailStr": "STRING",
+      "Decimal": "NUMBER",
+      "object": "UNKNOWN",
+      "bytes": "UNKNOWN",
+      "AnyUrl": "STRING"
+    },
+    "formats": {
+      "EmailStr": "email",
+      "UUID": "uuid",
+      "AnyUrl": "url",
+      "date": "date"
+    },
+    "unmappable": [
+      "min_length",
+      "max_length",
+      "ge",
+      "gt",
+      "le",
+      "lt",
+      "multiple_of",
+      "pattern",
+      "max_digits",
+      "decimal_places"
+    ]
+  },
+  "migratesFrom": []
+}
