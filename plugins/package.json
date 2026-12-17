@@ -9,8 +9,8 @@
     "typescript-eslint": "^8.46.4"
   },
   "scripts": {
-    "test": "for d in io.genara.*/; do echo \"\u2500\u2500 $d\"; (cd \"$d\" && bun test --isolate) || exit 1; done",
-    "typecheck": "for d in io.genara.*/; do (cd \"$d\" && bun run typecheck) || exit 1; done",
-    "lint": "for d in io.genara.*/; do (cd \"$d\" && bun run lint) || exit 1; done"
+    "test": "for d in io.genara.*/ catalog-checks/; do echo \"\u2500\u2500 $d\"; (cd \"$d\" && bun test --isolate) || exit 1; done",
+    "typecheck": "for d in io.genara.*/ catalog-checks/; do (cd \"$d\" && bun run typecheck) || exit 1; done",
+    "lint": "for d in io.genara.*/ catalog-checks/; do if ! grep -q '\"lint\"' \"$d/package.json\"; then echo \"\u2500\u2500 $d: no lint script, skipped\"; continue; fi; (cd \"$d\" && bun run lint) || exit 1; done"
   }
 }
