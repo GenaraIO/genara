@@ -14,7 +14,9 @@ const program = (entry: string, extra: Record<string, string> = {}): ProgramBund
 });
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'sdk-runtime-'));
-const options = { runRoot: path.join(scratch, 'run'), nodeModules: path.join(process.cwd(), 'node_modules') };
+// The node_modules that zod resolves from: the package's own, or the workspace root's when dependencies are hoisted.
+const nodeModules = path.dirname(path.dirname(Bun.resolveSync('zod/package.json', import.meta.dir)));
+const options = { runRoot: path.join(scratch, 'run'), nodeModules };
 
 afterAll(() => {
   rmSync(scratch, { recursive: true, force: true });

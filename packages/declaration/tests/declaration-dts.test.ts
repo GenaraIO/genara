@@ -42,7 +42,9 @@ it('the built declarations still check placeholders', async () => {
     }),
   );
 
-  const { code, output } = await run([path.join(root, 'node_modules', '.bin', 'tsc'), '-p', 'tsconfig.json'], work);
+  // Resolved, not a fixed node_modules/.bin path: the workspace hoists typescript to the root node_modules.
+  const tsc = Bun.resolveSync('typescript/bin/tsc', root);
+  const { code, output } = await run([process.execPath, tsc, '-p', 'tsconfig.json'], work);
   expect(code).not.toBe(0);
   expect(output).not.toContain('dist/');
   expect(output).not.toContain('probe.ts(2,');

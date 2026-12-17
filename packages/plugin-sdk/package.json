@@ -13,7 +13,7 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {
-    "genara-plugin-manifest": "./bin/genara-plugin-manifest"
+    "genara-plugin-manifest": "bin/genara-plugin-manifest"
   },
   "files": [
     "dist",
