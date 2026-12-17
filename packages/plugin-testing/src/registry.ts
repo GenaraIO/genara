@@ -169,7 +169,7 @@ export async function loadRegistryPlugin(row: Omit<RegistryPin, 'id'>, options: 
 }
 
 /** A plugin with its manifest dependencies, dependencies first, each once: the order a stack runs in. */
-export async function loadRegistryStack(pins: RegistryPin[], id: string, options: RegistryLoadOptions = {}, seen = new Set<string>()): Promise<LoadedPlugin[]> {
+export async function loadRegistryStack(pins: RegistryPin[], id: string, options: RegistryLoadOptions = {}, seen: Set<string> = new Set<string>()): Promise<LoadedPlugin[]> {
   if (seen.has(id)) return [];
   seen.add(id);
   const pin = findRegistryPin(pins, id);
