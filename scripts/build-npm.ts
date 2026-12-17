@@ -17,6 +17,7 @@ const sdk = readJson('packages/plugin-sdk/package.json');
 const declaration = readJson('packages/declaration/package.json');
 const engine = readJson('packages/engine/package.json');
 const testing = readJson('packages/plugin-testing/package.json');
+const genarajs = readJson('packages/genarajs/package.json');
 const spec = readJson('packages/model/package.json');
 const shared = { version: app.version, license: 'SEE LICENSE IN LICENSE.md', engines: { node: '>=24' }, repository: { type: 'git', url: 'git+https://github.com/genara-io/genara.git' } };
 
@@ -30,6 +31,8 @@ const hostPackages = {
   '@genara-io/plugin-sdk': SDK,
   '@genara-io/engine': depend('packages/engine', engine.version),
   '@genara-io/plugin-testing': depend('packages/plugin-testing', testing.version),
+  // Plugin bundles keep @genara-io/* external, and the nestjs and swagger plugins import genarajs.
+  '@genara-io/genarajs': depend('packages/genarajs', genarajs.version),
 };
 const SPEC = depend('packages/model', spec.version);
 
