@@ -35,6 +35,21 @@ export default defineConfig({
 });
 `;
 
+// In the app, where node_modules resolve prisma/config; the config in databases/<file>/ only works in its migrate image.
+const migrateConfig = (file: string, up: string): string => `import { defineConfig } from "prisma/config";
+
+export default defineConfig({
+  schema: "${up}databases/${file}/prisma/schema.prisma",
+  migrations: {
+    path: "${up}databases/${file}/prisma/migrations",
+  },
+  datasource: {
+    url: process.env["${envKey(file)}"],
+  },
+});
+`;
+const migrateConfigPath = (file: string): string => `prisma.${file}.migrate.config.ts`;
+
 // With one file in the project the plain DATABASE_URL is read too; with several it would be ambiguous.
 // SQLite makes the file but not its folder, so the folder is made first (the migration script does the same).
 const clientService = (file: string, single: boolean): string => `import { mkdirSync } from 'node:fs';
@@ -154,6 +169,7 @@ export async function applySqlite(ctx: PluginContext, unit: Unit, files: Databas
 
   // Up to the project root, where databases/<file>/ lives.
   const up = `${unit.dir.split('/').map(() => '..').join('/')}/`;
+  for (const name of viaPrisma ? names : []) await ctx.workspace.write(at(migrateConfigPath(name)), migrateConfig(name, up));
   await ctx.workspace.mergeJson(at('package.json'), {
     ...PACKAGE_PATCH,
     scripts: {
@@ -161,11 +177,11 @@ export async function applySqlite(ctx: PluginContext, unit: Unit, files: Databas
       // A fresh checkout has no generated client, and the build and the tests import it.
       prebuild: 'bun run prisma:generate',
       pretest: 'bun run prisma:generate',
-      // With the option migrations Prisma replaces the sqlite3 script with prisma migrate deploy over the SQL next to the schema in databases/<file>/prisma.
+      // With the option migrations Prisma replaces the sqlite3 script with prisma migrate deploy over the SQL in databases/<file>/prisma.
       'db:migrate': names
         .map((name) =>
           viaPrisma
-            ? `mkdir -p data && ${envKey(name)}="\${${envKey(name)}:-${defaultUrl(name)}}" prisma migrate deploy --config ${up}databases/${name}/prisma.config.ts`
+            ? `mkdir -p data && ${envKey(name)}="\${${envKey(name)}:-${defaultUrl(name)}}" prisma migrate deploy --config ${migrateConfigPath(name)}`
             : `sh ${up}databases/${name}/migrate.sh`,
         )
         .join(' && '),

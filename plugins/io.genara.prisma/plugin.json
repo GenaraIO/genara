@@ -27,6 +27,7 @@
     "services/*/src/*.prisma.ts",
     "services/*/src/*/*.service.ts",
     "services/*/.env.example",
+    "services/*/prisma.*.migrate.config.ts",
     "databases/*/prisma/schema.prisma",
     "databases/*/prisma.config.ts",
     "databases/*/package.json",

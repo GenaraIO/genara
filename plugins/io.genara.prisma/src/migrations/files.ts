@@ -209,7 +209,7 @@ export const SQLITE_SCHEMA = `datasource db {
 }
 `;
 
-/** The config of the deploy: the file comes from the env key of its group, the key io.genara.helm and io.genara.docker-compose set. */
+/** The config of the migrate image, which installs prisma next to it; the file comes from the env key io.genara.helm and io.genara.docker-compose set. */
 export const buildSqliteConfig = (file: string): string => `import { defineConfig } from "prisma/config";
 
 export default defineConfig({
