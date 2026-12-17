@@ -7,9 +7,11 @@ import {
   buildReadRoute,
   buildRegistryAuth,
   DEFAULT_REGISTRY_URL,
+  findHostNodeModules,
   findRegistryPin,
   getGenaraHome,
   getRegistryUrl,
+  loadPinnedPlugin,
   loadRegistryPlugin,
   loadRegistryStack,
   readRegistryArtifact,
@@ -251,5 +253,50 @@ describe('bundles built under an older SDK name', () => {
     expect(out.files['data.json']).toBe(files['data.json']);
     const plain = { 'plugin.js': base64('export default {};') };
     expect(renameLegacyImports({ formatVersion: 4, entry: 'plugin.js', files: plain }).files).toEqual(plain);
+  });
+});
+
+describe('the host node_modules', () => {
+  it('is the nearest one above the start that holds @genara-io/plugin-sdk', () => {
+    mkdirSync(path.join(home, 'node_modules', '@genara-io', 'plugin-sdk'), { recursive: true });
+    mkdirSync(path.join(home, 'unit', 'node_modules', '@types'), { recursive: true });
+    expect(findHostNodeModules(path.join(home, 'unit'))).toBe(path.join(home, 'node_modules'));
+  });
+
+  it("is the start's own when none above holds the SDK", () => {
+    const lone = mkdtempSync(path.join(tmpdir(), 'genara-lone-'));
+    try {
+      expect(findHostNodeModules(lone)).toBe(path.join(lone, 'node_modules'));
+    } finally {
+      rmSync(lone, { recursive: true, force: true });
+    }
+  });
+
+  it('defaults to the working directory', () => {
+    expect(findHostNodeModules()).toBe(findHostNodeModules(process.cwd()));
+  });
+});
+
+describe('a plugin from a pin file', () => {
+  it('loads the pinned version once, with the node_modules found from the pin file', async () => {
+    mkdirSync(path.join(home, 'node_modules', '@genara-io', 'plugin-sdk'), { recursive: true });
+    const pinsFile = path.join(home, 'pins.json');
+    writeFileSync(pinsFile, JSON.stringify({ 'genara/zod': '1.0.0' }));
+    fake({ '/public/catalog': [{ ...row('genara/zod'), version: '2.0.0' }], '/public/artifacts/ns-1/zod/1.0.0': artifact('genara/zod') });
+    const first = await loadPinnedPlugin(pinsFile, 'genara/zod');
+    const second = await loadPinnedPlugin(pinsFile, 'genara/zod');
+    expect(first).toBe(second);
+    expect(first.manifest.version).toBe('1.0.0');
+    expect(seen.map((entry) => entry.url.replace(DEFAULT_REGISTRY_URL, ''))).toEqual(['/public/catalog', '/public/artifacts/ns-1/zod/1.0.0']);
+    expect(existsSync(path.join(home, 'node_modules', '.cache', 'genara-plugin-run'))).toBe(true);
+  });
+
+  it('takes a given node_modules and names a plugin the file does not pin', async () => {
+    const pinsFile = path.join(home, 'other-pins.json');
+    writeFileSync(pinsFile, JSON.stringify({ 'genara/zod': '1.0.0' }));
+    fake({ '/public/catalog': [row('genara/zod')], '/public/artifacts/ns-1/zod/1.0.0': artifact('genara/zod') });
+    const plugin = await loadPinnedPlugin(pinsFile, 'genara/zod', { nodeModules: path.join(home, 'nm') });
+    expect(plugin.manifest.id).toBe('genara/zod');
+    await expect(loadPinnedPlugin(pinsFile, 'genara/none')).rejects.toThrow('plugin genara/none is not in the registry catalog');
   });
 });

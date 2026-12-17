@@ -122,9 +122,17 @@ export async function readRegistryArtifact(row: Omit<RegistryPin, 'id'>): Promis
 }
 
 export type RegistryLoadOptions = {
-  /** The node_modules the bundle's bare imports (the SDK, the template engine) resolve through; default: the working directory's. */
+  /** The node_modules the bundle's bare imports (the SDK, the template engine) resolve through; default: findHostNodeModules(). */
   nodeModules?: string;
 };
+
+/** The nearest node_modules at or above a directory that holds @genara-io/plugin-sdk; a hoisted workspace keeps it at its root. */
+export function findHostNodeModules(start: string = process.cwd()): string {
+  for (let dir = path.resolve(start); ; dir = path.dirname(dir)) {
+    if (existsSync(path.join(dir, 'node_modules', '@genara-io', 'plugin-sdk'))) return path.join(dir, 'node_modules');
+    if (path.dirname(dir) === dir) return path.join(path.resolve(start), 'node_modules');
+  }
+}
 
 // A bare import inside a bundle: from or import( , then a quoted @knochengesichters1/name or @genara-io/name with an optional subpath.
 const HOST_IMPORT = /(\bfrom\s*|\bimport\s*\(\s*)(["'])(@(?:knochengesichters1|genara-io)\/[a-z-]+(?:\/[A-Za-z/-]+)?)\2/g;
@@ -161,7 +169,7 @@ const buildRunRoot = (nodeModules: string): string => path.join(nodeModules, '.c
 
 /** The plugin behind a catalog row, unpacked and imported; apply() runs in this process. */
 export async function loadRegistryPlugin(row: Omit<RegistryPin, 'id'>, options: RegistryLoadOptions = {}): Promise<LoadedPlugin> {
-  const nodeModules = options.nodeModules ?? path.join(process.cwd(), 'node_modules');
+  const nodeModules = options.nodeModules ?? findHostNodeModules();
   const artifact = await readRegistryArtifact(row);
   const parsed = parseManifestV2(artifact.manifest);
   if (!parsed.ok) throw new Error(`${row.path}@${row.version}: ${parsed.errors.join('\n')}`);
@@ -179,4 +187,24 @@ export async function loadRegistryStack(pins: RegistryPin[], id: string, options
     dependencies.push(...(await loadRegistryStack(pins, dependency, options, seen)));
   }
   return [...dependencies, await loadRegistryPlugin(pin, options)];
+}
+
+const pinFiles = new Map<string, Promise<RegistryPin[]>>();
+const pinned = new Map<string, Promise<LoadedPlugin>>();
+
+/** One plugin at the version a pin file names (plugin id to version, JSON); each file and plugin is read once per process. */
+export function loadPinnedPlugin(pinsFile: string, id: string, options: RegistryLoadOptions = {}): Promise<LoadedPlugin> {
+  const file = path.resolve(pinsFile);
+  const key = `${file}#${id}`;
+  let plugin = pinned.get(key);
+  if (!plugin) {
+    let pins = pinFiles.get(file);
+    if (!pins) {
+      pins = resolveRegistryPins(JSON.parse(readFileSync(file, 'utf8')) as Record<string, string>);
+      pinFiles.set(file, pins);
+    }
+    plugin = pins.then((list) => loadRegistryPlugin(findRegistryPin(list, id), { nodeModules: options.nodeModules ?? findHostNodeModules(path.dirname(file)) }));
+    pinned.set(key, plugin);
+  }
+  return plugin;
 }
