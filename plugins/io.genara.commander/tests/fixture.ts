@@ -1,0 +1,51 @@
+import type { ProjectSpecification } from '@genara-io/model';
+import { parseManifestV2 } from '@genara-io/plugin-sdk';
+import type { StackInput } from '@genara-io/plugin-testing';
+import manifestJson from '../plugin.json';
+import module from '../src/apply';
+
+const at = '2026-01-01T00:00:00.000Z';
+const field = (id: string, parent: string, name: string, dataTypeId: string, description: string, extra: Record<string, unknown> = {}) => ({
+  [id]: { id, name, parentDataTypeId: parent, dataTypeId, description, isRequired: false, isArray: false, createdAt: `2026-01-01T00:00:0${id.slice(-1)}.000Z`, updatedAt: at, ...extra },
+});
+
+/** A command line service with two commands and a REST service with a nested resource. */
+export const SPEC: Partial<ProjectSpecification> = {
+  name: 'Tools',
+  services: {
+    cli: { id: 'cli', name: 'tool-cli', baseUrl: '/tool-cli', createdAt: at, updatedAt: at },
+    api: { id: 'api', name: 'shop-service', baseUrl: '/shop-service', createdAt: at, updatedAt: at },
+  } as never,
+  dataTypes: {
+    packArgs: { id: 'packArgs', name: 'PackArgs', createdAt: at, updatedAt: at },
+    orderBody: { id: 'orderBody', name: 'OrderBody', createdAt: at, updatedAt: at },
+  } as never,
+  fields: {
+    ...field('f1', 'packArgs', 'dir', 'STRING', 'Plugin directory, default .'),
+    ...field('f2', 'packArgs', 'out', 'STRING', '--out: archive file'),
+    ...field('f3', 'packArgs', 'level', 'INTEGER', '--level: compression level'),
+    ...field('f4', 'packArgs', 'dryRun', 'BOOLEAN', '--dry-run: write nothing'),
+    ...field('f5', 'orderBody', 'total', 'DOUBLE', 'Total amount', { isRequired: true }),
+    ...field('f6', 'orderBody', 'items', 'STRING', 'Item ids', { isArray: true }),
+  } as never,
+  endpoints: {
+    e1: { id: 'e1', serviceId: 'cli', name: 'genara plugin pack', method: 'POST', path: '/plugin/pack', bodyDatatypeId: 'packArgs', description: 'Builds a plugin archive.' },
+    e2: { id: 'e2', serviceId: 'cli', name: 'genara run', method: 'POST', path: '/run', description: 'Pulls once.' },
+    e3: { id: 'e3', serviceId: 'api', name: 'listOrders', method: 'GET', path: '/:shopId/orders' },
+    e4: { id: 'e4', serviceId: 'api', name: 'createOrder', method: 'POST', path: '/:shopId/orders', bodyDatatypeId: 'orderBody' },
+    e5: { id: 'e5', serviceId: 'api', name: 'getOrder', method: 'GET', path: '/:shopId/orders/:id' },
+    e6: { id: 'e6', serviceId: 'api', name: 'cancelOrder', method: 'POST', path: '/:shopId/orders/:id/cancel' },
+    e7: { id: 'e7', serviceId: 'api', name: 'findShops', method: 'GET', path: '/' },
+  } as never,
+  plugins: [{ id: 'genara/commander', version: '0.1.0', enabled: true, serviceIds: ['cli'], configuration: { rules: {}, options: { clients: [{ name: 'shop-cli', serviceIds: ['api'] }], binPrefix: '' } } }] as never,
+};
+
+const parsed = parseManifestV2(manifestJson);
+if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+export const MANIFEST = parsed.manifest;
+
+export const stack = (specData: Partial<ProjectSpecification> = SPEC): StackInput => ({
+  plugins: [{ manifest: MANIFEST, module }],
+  services: [{ id: 'cli' }, { id: 'api' }],
+  specData,
+});

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { HTTP_METHODS } from "@/utils/constants";
-import { urlPathSchema } from "@/utils/sanitize-helper";
+import { HTTP_METHODS } from "../utils/constants";
+import { urlPathSchema } from "../utils/sanitize-helper";
 import { descriptionSchema, nameSchema, optionalIdSchema } from "./common";
 
 export const httpMethodSchema = z.enum(HTTP_METHODS, {

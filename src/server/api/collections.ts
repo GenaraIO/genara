@@ -7,7 +7,7 @@ import { recordVersion } from '../../../lib/history';
 import { dropCollectionReferences, hasCollectionReference } from '../../../lib/modeling/collections';
 import { buildCollectionView } from '../../../lib/modeling/views';
 import { Prisma } from '../../../prisma/genara-db/generated/prisma/client';
-import { collectionBodySchema, createCollectionRequestSchema } from '@/schemas/collection';
+import { collectionBodySchema, createCollectionRequestSchema } from '../../schemas/collection';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { buildBlocked, buildCanDelete, checkDeletePlan, failure, isCascade, validateBody, type CanDelete, type ProjectRow } from './support';
 

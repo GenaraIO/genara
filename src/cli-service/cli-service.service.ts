@@ -1,5 +1,5 @@
 import { Injectable, Inject, forwardRef, NotImplementedException } from '@nestjs/common';
-import type { Flags } from '../../lib/cli/output';
+import type { Flags } from '../../cli/kit/src/output';
 import { InitArgs } from '../dto/init-args.dto';
 import { LinkArgs } from '../dto/link-args.dto';
 import { LoginArgs } from '../dto/login-args.dto';
@@ -13,12 +13,14 @@ import { HistoryServiceService } from '../history-service/history-service.servic
 import { PluginServiceService } from '../plugin-service/plugin-service.service';
 import { ProjectServiceService } from '../project-service/project-service.service';
 import { UiServiceService } from '../ui-service/ui-service.service';
-import { CLI_COMMANDS } from './cli-commands';
 
 type Relation<T> = T;
 
-// The command bodies live in cli-commands.ts without Nest, so the command line runs them directly.
-const run = (command: string, body: unknown): Promise<void> => CLI_COMMANDS[command]!(body as Flags);
+// The commands run in the `genara` command line and its extensions, each its own npm package: the web app carries none of them.
+const run = async (command: string, body: unknown): Promise<void> => {
+  void body;
+  throw new NotImplementedException(`genara ${command} runs on the command line only: \`genara ${command} --help\` says which extension brings it.`);
+};
 
 @Injectable()
 export class CliServiceService {
@@ -66,7 +68,8 @@ export class CliServiceService {
   }
 
   async genaraServe(body: ServeArgs): Promise<void> {
-    throw new NotImplementedException('POST /serve');
+    void body;
+    return run('serve', body);
   }
 
   async genaraWatch(body: Flags = {}): Promise<void> {

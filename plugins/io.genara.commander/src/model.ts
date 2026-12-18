@@ -1,0 +1,259 @@
+import type { PluginContext } from '@genara-io/plugin-sdk';
+
+// The command line apps one run writes, read off the spec: no file content here, only names, words and fields.
+
+type Spec = PluginContext['specData'];
+type Endpoint = NonNullable<Spec['endpoints']>[string];
+type Field = NonNullable<Spec['fields']>[string];
+
+export type ValueKind = 'string' | 'number' | 'boolean' | 'json';
+
+/** One input of a command: an option `--flag`, or a positional argument. */
+export type InputModel = {
+  /** The key in the args object: the field name. */
+  key: string;
+  /** The word on the command line: kebab-case of the field name. */
+  flag: string;
+  description: string;
+  kind: ValueKind;
+  array: boolean;
+  required: boolean;
+};
+
+/** For a REST client command: the call it makes. */
+export type CallModel = {
+  method: string;
+  /** The full path with the service's base URL, `:name` for each path parameter. */
+  path: string;
+  /** Path parameters, in path order, with the input key that fills each. */
+  params: { name: string; key: string }[];
+  /** The input keys sent as query and as body. */
+  query: string[];
+  body: string[];
+  /** A body type with no modeled fields: the command takes --data <json> instead. */
+  freeBody: boolean;
+};
+
+export type CommandModel = {
+  /** The words after the program name: ['plugin', 'dev'] or ['services', 'list']. */
+  words: string[];
+  /** The file name in src/commands and src/handlers. */
+  file: string;
+  /** The function name of the handler and the stem of the args type. */
+  symbol: string;
+  argsType: string;
+  description: string;
+  arguments: InputModel[];
+  options: InputModel[];
+  call?: CallModel;
+};
+
+export type AppModel = { name: string; dir: string; mode: 'commands' | 'client'; commands: CommandModel[] };
+
+const words = (text: string): string[] =>
+  text
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[^A-Za-z0-9]+/g, ' ')
+    .trim()
+    .toLowerCase()
+    .split(' ')
+    .filter(Boolean);
+
+export const kebab = (text: string): string => words(text).join('-');
+export const camel = (text: string): string =>
+  words(text)
+    .map((word, index) => (index === 0 ? word : word[0]!.toUpperCase() + word.slice(1)))
+    .join('') || 'command';
+export const pascal = (text: string): string => {
+  const value = camel(text);
+  return value[0]!.toUpperCase() + value.slice(1);
+};
+
+const KINDS: Record<string, ValueKind> = { STRING: 'string', INTEGER: 'number', DOUBLE: 'number', FLOAT: 'number', NUMBER: 'number', BOOLEAN: 'boolean' };
+
+// Fields keep the order they were modeled in; the id breaks ties, so the output never depends on object key order.
+const fieldsOf = (spec: Spec, dataTypeId: string | undefined): Field[] =>
+  dataTypeId
+    ? Object.values(spec.fields ?? {})
+        .filter((field) => field.parentDataTypeId === dataTypeId)
+        .sort((left, right) => String(left.createdAt ?? '').localeCompare(String(right.createdAt ?? '')) || String(left.id ?? left.name).localeCompare(String(right.id ?? right.name)))
+    : [];
+
+// The modeling convention of a command line: a description `--name: text` makes the field an option, any other a positional argument.
+const OPTION_NOTE = /^--[a-z0-9-]+:\s*/i;
+
+function toInput(field: Field): InputModel & { positional: boolean } {
+  const description = (field.description ?? '').trim();
+  return {
+    key: field.name,
+    flag: kebab(field.name),
+    description: description.replace(OPTION_NOTE, ''),
+    kind: field.enumId ? 'string' : (KINDS[field.dataTypeId] ?? 'json'),
+    array: field.isArray === true,
+    required: field.isRequired === true,
+    positional: description !== '' && !OPTION_NOTE.test(description),
+  };
+}
+
+/**
+ * Splits inputs into positional arguments and options so that commander accepts them: required arguments before
+ * optional ones, at most one list and only at the end, never a boolean. Whatever does not fit becomes an option.
+ */
+function placeInputs(inputs: (InputModel & { positional: boolean })[]): { arguments: InputModel[]; options: InputModel[] } {
+  const strip = ({ positional: _positional, ...input }: InputModel & { positional: boolean }): InputModel => input;
+  const candidates = inputs.filter((input) => input.positional && input.kind !== 'boolean');
+  const ordered = [...candidates.filter((input) => input.required), ...candidates.filter((input) => !input.required)];
+  const placed: InputModel[] = [];
+  for (const input of ordered) {
+    const last = placed.at(-1);
+    if (last?.array) break;
+    if (last && !last.required && input.required) break;
+    placed.push(strip(input));
+  }
+  const keys = new Set(placed.map((input) => input.key));
+  return { arguments: placed, options: inputs.filter((input) => !keys.has(input.key)).map(strip) };
+}
+
+const endpointsOf = (spec: Spec, serviceIds: string[]): Endpoint[] =>
+  Object.values(spec.endpoints ?? {})
+    .filter((endpoint) => serviceIds.includes(endpoint.serviceId))
+    .sort((left, right) => left.path.localeCompare(right.path) || left.method.localeCompare(right.method) || String(left.id ?? left.name).localeCompare(String(right.id ?? right.name)));
+
+const staticSegments = (path: string): string[] => path.split('/').filter((segment) => segment !== '' && !segment.startsWith(':'));
+
+/** A command of a command line service: its endpoint's path are the words, its body and query fields the inputs. */
+export function buildOwnCommand(spec: Spec, endpoint: Endpoint): CommandModel {
+  const segments = staticSegments(endpoint.path).map(kebab);
+  const commandWords = segments.length > 0 ? segments : [kebab(endpoint.name)];
+  const inputs = [...fieldsOf(spec, endpoint.bodyDatatypeId), ...fieldsOf(spec, endpoint.queryParamDatatypeId)].map(toInput);
+  const symbol = camel(commandWords.join(' '));
+  return {
+    words: commandWords,
+    file: commandWords.join('-'),
+    symbol,
+    argsType: `${pascal(symbol)}Args`,
+    description: (endpoint.description ?? endpoint.name).split('\n')[0]!.trim(),
+    ...placeInputs(inputs),
+  };
+}
+
+const singular = (word: string): string =>
+  word.endsWith('ies') ? `${word.slice(0, -3)}y` : /(ss|x|ch|sh)es$/.test(word) ? word.slice(0, -2) : word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word;
+const plural = (word: string): string => (word.endsWith('s') ? word : word.endsWith('y') ? `${word.slice(0, -1)}ies` : `${word}s`);
+
+// A path parameter as an input: projectId is --project, a trailing :id is the positional <id>.
+const paramKey = (name: string): string => (name === 'id' ? 'id' : name.replace(/Id$/, '') || name);
+
+// What an endpoint's name says, as the verb of a command: findProjects lists, addX creates.
+const SYNONYMS: Record<string, string> = { find: 'list', list: 'list', add: 'create', create: 'create', remove: 'delete', delete: 'delete', patch: 'update', update: 'update', get: 'get', replace: 'replace' };
+const BY_METHOD: Record<string, string> = { GET: 'get', POST: 'create', PATCH: 'update', PUT: 'replace', DELETE: 'delete' };
+
+/**
+ * A command that calls one REST endpoint, as `<noun> <verb>`. The noun is the last static segment of the path, or the
+ * service's own resource for its root. A last segment after an item of a noun the endpoint's name mentions is an action
+ * on it (`services/:id/can-delete` of canDeleteService is `services can-delete <id>`). The verb comes from the name.
+ */
+export function buildClientCommand(spec: Spec, endpoint: Endpoint, serviceName: string, baseUrl: string): CommandModel {
+  const segments = endpoint.path.split('/').filter(Boolean);
+  const statics = segments.map((segment, index) => ({ segment, index })).filter((entry) => !entry.segment.startsWith(':'));
+  const nameWords = words(endpoint.name);
+  // A name mentions a segment when it holds each of its words, in the singular or the plural.
+  const mentions = (segment: string): boolean => words(singular(segment)).every((word) => nameWords.includes(word) || nameWords.includes(plural(word)));
+  let nounEntry = statics.at(-1);
+  let action: string | undefined;
+  const previous = statics.at(-2);
+  if (nounEntry && previous && mentions(previous.segment)) {
+    action = nounEntry.segment;
+    nounEntry = previous;
+  }
+  const stem = serviceName.replace(/-service$/, '');
+  const noun = kebab(nounEntry?.segment ?? plural(stem));
+  const params = segments.flatMap((segment, index) => (segment.startsWith(':') ? [{ name: segment.slice(1), index }] : []));
+  // Parameters up to the noun scope it (options); those after it name the item (positional arguments). At the root of a
+  // service without a segment of its own, the last parameter is the item.
+  const nounIndex = nounEntry?.index ?? (params.length > 0 ? params.at(-1)!.index - 1 : -1);
+  const scopeParams = params.filter((param) => param.index <= nounIndex).map((param) => param.name);
+  const itemParams = params.filter((param) => param.index > nounIndex).map((param) => param.name);
+  const isRoute = action === undefined && (itemParams.length <= 1);
+
+  const skip = new Set([...words(noun), ...words(singular(noun)), ...words(stem), ...words(plural(stem)), ...params.flatMap((param) => words(param.name))]);
+  const named = nameWords.filter((word) => !skip.has(word));
+  const method = endpoint.method.toUpperCase();
+  let verb: string | undefined;
+  if (action !== undefined) verb = named.length > 0 ? named.join('-') : kebab(action);
+  else if (named.length > 0) verb = named.length === 1 && SYNONYMS[named[0]!] ? SYNONYMS[named[0]!] : named.join('-');
+  else if (isRoute && noun.endsWith('s')) verb = itemParams.length === 0 && method === 'GET' ? 'list' : BY_METHOD[method];
+  const commandWords = verb === undefined || verb === noun ? [noun] : [noun, verb];
+
+  const paramInput = (name: string, positional: boolean): InputModel & { positional: boolean } => ({
+    key: paramKey(name),
+    flag: kebab(paramKey(name)),
+    description: `${name} in the path`,
+    kind: 'string',
+    array: false,
+    required: true,
+    positional,
+  });
+  const body = fieldsOf(spec, endpoint.bodyDatatypeId).map(toInput).map((input) => ({ ...input, positional: false }));
+  const query = fieldsOf(spec, endpoint.queryParamDatatypeId).map(toInput).map((input) => ({ ...input, positional: false, required: false }));
+  const freeBody = body.length === 0 && ['POST', 'PUT', 'PATCH'].includes(method);
+  const data: (InputModel & { positional: boolean })[] = freeBody ? [{ key: 'data', flag: 'data', description: 'The request body as JSON, or @file with it.', kind: 'json', array: false, required: false, positional: false }] : [];
+  const inputs = [...scopeParams.map((name) => paramInput(name, false)), ...itemParams.map((name) => paramInput(name, true)), ...body, ...query, ...data];
+  // Two inputs with one key would overwrite each other; the path parameter wins.
+  const unique = inputs.filter((input, index) => inputs.findIndex((other) => other.key === input.key) === index);
+  const symbol = camel(commandWords.join(' '));
+  return {
+    words: commandWords,
+    file: commandWords.join('-'),
+    symbol,
+    argsType: `${pascal(symbol)}Args`,
+    description: (endpoint.description ?? endpoint.name).split('\n')[0]!.trim(),
+    ...placeInputs(unique),
+    call: {
+      method,
+      path: `${baseUrl.replace(/\/$/, '')}${endpoint.path === '/' ? '' : endpoint.path}` || '/',
+      params: params.map((param) => ({ name: param.name, key: paramKey(param.name) })),
+      query: query.map((input) => input.key),
+      body: body.map((input) => input.key),
+      freeBody,
+    },
+  };
+}
+
+/** Two commands with the same words: the later ones get the words of their endpoint's name instead. */
+function dedupe(commands: { command: CommandModel; endpoint: Endpoint }[]): CommandModel[] {
+  const seen = new Set<string>();
+  return commands.map(({ command, endpoint }) => {
+    if (!seen.has(command.file)) {
+      seen.add(command.file);
+      return command;
+    }
+    const fallback = [command.words[0]!, kebab(endpoint.name)];
+    let file = fallback.join('-');
+    for (let index = 2; seen.has(file); index += 1) file = `${fallback.join('-')}-${index}`;
+    seen.add(file);
+    const symbol = camel(file);
+    return { ...command, words: file === fallback.join('-') ? fallback : [...fallback.slice(0, -1), file.slice(fallback[0]!.length + 1)], file, symbol, argsType: `${pascal(symbol)}Args` };
+  });
+}
+
+export type ClientGroup = { name: string; serviceIds: string[] };
+
+/** The apps of one run: each command line service in scope with its own endpoints, then each client group. */
+export function buildApps(spec: Spec, scope: string[], clients: ClientGroup[]): AppModel[] {
+  const services = spec.services ?? {};
+  const apps: AppModel[] = [];
+  for (const id of [...scope].sort((left, right) => (services[left]?.name ?? '').localeCompare(services[right]?.name ?? ''))) {
+    const service = services[id];
+    if (!service) continue;
+    const endpoints = endpointsOf(spec, [id]);
+    apps.push({ name: kebab(service.name), dir: `services/${kebab(service.name)}`, mode: 'commands', commands: dedupe(endpoints.map((endpoint) => ({ endpoint, command: buildOwnCommand(spec, endpoint) }))) });
+  }
+  for (const group of [...clients].sort((left, right) => left.name.localeCompare(right.name))) {
+    const members = group.serviceIds.filter((id) => services[id]).sort((left, right) => services[left]!.name.localeCompare(services[right]!.name));
+    if (members.length === 0) continue;
+    const commands = members.flatMap((id) => endpointsOf(spec, [id]).map((endpoint) => ({ endpoint, command: buildClientCommand(spec, endpoint, services[id]!.name, services[id]!.baseUrl ?? `/${services[id]!.name}`) })));
+    apps.push({ name: kebab(group.name), dir: `services/${kebab(group.name)}`, mode: 'client', commands: dedupe(commands) });
+  }
+  return apps;
+}

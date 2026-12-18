@@ -1,0 +1,17 @@
+{
+  "name": "@genara-io/cli-edit-cloud",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Genara extension to edit platform projects from the command line.",
+  "type": "module",
+  "bin": {
+    "genara-cloud": "dist/bin/genara-cloud.js"
+  },
+  "genara": {
+    "summary": "edit platform projects: genara cloud <noun> <verb> (needs genara login)",
+    "commands": [
+      "cloud"
+    ],
+    "source": "src/main.ts"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@genara-io/cli-serve",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Genara extension with the web app and the local database: serve, init.",
+  "type": "module",
+  "bin": {
+    "genara-serve": "dist/bin/genara-serve.js",
+    "genara-init": "dist/bin/genara-init.js"
+  },
+  "genara": {
+    "summary": "the web app and the local database: serve, init",
+    "commands": [
+      "serve",
+      "init"
+    ],
+    "source": "src/main.ts"
+  }
+}

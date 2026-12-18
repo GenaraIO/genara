@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createClient } from '@libsql/client';
 
 // Database env key of the SQLite plugin: the name in capitals, dashes as underscores, then _DATABASE_URL.
@@ -10,10 +11,19 @@ export const DATABASES: string[] = ['genara-db'];
 
 const dataDir = (): string => process.env.GENARA_DATA_DIR ?? join(homedir(), '.genara', 'data');
 
-// The studio package (GENARA_APP_DIR, set by its bin), next to the executable after a build, or the working tree during development.
+// The first databases/ folder from the working directory upward: the dev server runs in frontend/, the folder is at the root.
+function findDatabasesUpward(start = process.cwd()): string | null {
+  for (let dir = start; ; dir = dirname(dir)) {
+    if (existsSync(join(dir, 'databases'))) return join(dir, 'databases');
+    if (dirname(dir) === dir) return null;
+  }
+}
+
+// GENARA_APP_DIR (the serve extension sets it to its shipped web app), the checkout this file lives in, or upward from the working
+// directory: the dev server runs in frontend/, the folder is at the root.
 function findMigrationsRoot(): string {
-  const candidates = [process.env.GENARA_APP_DIR && join(process.env.GENARA_APP_DIR, 'databases'), join(dirname(process.execPath), 'app', 'databases')];
-  return candidates.find((dir): dir is string => Boolean(dir) && existsSync(dir!)) ?? join(process.cwd(), 'databases');
+  const candidates = [process.env.GENARA_APP_DIR && join(process.env.GENARA_APP_DIR, 'databases'), join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'databases')];
+  return candidates.find((dir): dir is string => Boolean(dir) && existsSync(dir!)) ?? findDatabasesUpward() ?? join(process.cwd(), 'databases');
 }
 
 // Every database file lives in the data folder; each migration runs once and is remembered in the file.

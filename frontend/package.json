@@ -1,0 +1,39 @@
+{
+  "name": "@genara/frontend",
+  "version": "1.0.0",
+  "description": "The Genara studio: the web app (Next.js) for modeling a backend. Its /api routes run the backend in src/ in the same process.",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1",
+    "build": "next build",
+    "start": "node .next/standalone/frontend/server.js",
+    "test": "bun test ./src",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@genara-io/model": "^19.1.0",
+    "@genara-io/plugin-sdk": "^0.12.0",
+    "@tanstack/react-query": "5.101.4",
+    "@xyflow/react": "12.8.6",
+    "axios": "1.20.0",
+    "highlight.js": "11.11.2",
+    "lowlight": "3.3.0",
+    "lucide-react": "0.542.0",
+    "next": "16.4.6",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
+    "sass": "1.90.0",
+    "simple-icons": "16.24.1",
+    "yjs": "13.6.33",
+    "zod": "4.6.7",
+    "zustand": "5.0.16"
+  },
+  "devDependencies": {
+    "@types/react": "19.0.14",
+    "@types/react-dom": "19.0.6",
+    "@types/bun": "^1.4.2",
+    "@types/node": "^22.10.7",
+    "typescript": "^6.0.3"
+  }
+}

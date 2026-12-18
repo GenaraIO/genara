@@ -4,7 +4,7 @@ import { getDb } from '../../../lib/db';
 import { recordVersion, toSnapshot, type Snapshot } from '../../../lib/history';
 import { buildDataTypeView, buildEndpointView, buildServiceView } from '../../../lib/modeling/views';
 import { Prisma, type EntityVersion } from '../../../prisma/genara-db/generated/prisma/client';
-import { restoreVersionSchema } from '@/schemas/common';
+import { restoreVersionSchema } from '../../schemas/common';
 import { modelingRestorers, readModelingSnapshot } from './history-modeling';
 import { conflict, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { failure, findLiveProject, validateBody, type ProjectRow } from './support';

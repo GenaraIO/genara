@@ -3,7 +3,7 @@ import { getDb } from '../../../lib/db';
 import { recordVersion } from '../../../lib/history';
 import { buildDataTypeView, buildRuleSetSnapshot, buildRuleSetView, type RuleSetUsageView } from '../../../lib/modeling/views';
 import { Prisma, type RuleSet } from '../../../prisma/genara-db/generated/prisma/client';
-import { attachRuleSetFieldsSchema, createRuleSetSchema, updateRuleSetSchema } from '@/schemas/rule-set';
+import { attachRuleSetFieldsSchema, createRuleSetSchema, updateRuleSetSchema } from '../../schemas/rule-set';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { buildCanDelete, failure, validateBody, type CanDelete, type ProjectRow } from './support';
 

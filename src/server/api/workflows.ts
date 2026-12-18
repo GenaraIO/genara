@@ -3,7 +3,7 @@ import { getDb } from '../../../lib/db';
 import { recordVersion } from '../../../lib/history';
 import { buildWorkflowSnapshot, buildWorkflowView } from '../../../lib/modeling/views';
 import { buildCanvasState, buildPalette, buildServiceDependencies, hasForeignProcessArrow, readGraph } from '../../../lib/modeling/workflow-graph';
-import { createWorkflowSchema, updateWorkflowSchema } from '@/schemas/workflow';
+import { createWorkflowSchema, updateWorkflowSchema } from '../../schemas/workflow';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { failure, validateBody, type ProjectRow } from './support';
 import { createWorkflowRow, readProjectGraphs, readWorkflowLabels, writeCanvas } from './workflow-support';

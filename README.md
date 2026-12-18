@@ -49,8 +49,8 @@ packages first and then this app:
 
 ```sh
 bun install
-bun run build
-./dist/genara-oss serve          # http://127.0.0.1:3000
+bun run serve                    # http://127.0.0.1:3000, the web app with hot reload
+bun run genara help              # the command line from source, every extension included
 ```
 
 Create a project, add a service, a data type and an endpoint. Switch on a few plugins. Then
@@ -113,27 +113,33 @@ module, and modules call each other as plain functions. There is no network betw
 
 ## Install from npm
 
-Two packages, both for Node 24, no Bun needed on your machine:
+The command line is a small core plus extensions, each its own package for Node 24, like kubectl and its
+plugins. Install the parts you need:
 
 ```sh
-npm install -g @genara-io/cli      # the command line: genara
-npm install -g @genara-io/studio   # the web app: genara-studio, and what `genara init`, `render --project` and `serve` start
+npm install -g @genara-io/cli         # genara: help, the installer, and the dispatch to the extensions
+genara extension install serve        # serve, init: the web app and the local database
+genara extension install edit-local   # services list, endpoints create, ...: edit local projects
+genara extension install cloud        # login, link, run, watch, publish: the Genara platform
+genara extension install edit-cloud   # cloud services list, ...: edit platform projects
+genara extension install plugin       # render, plugin dev|pack|trust: plugin authoring
 ```
 
-`genara publish`, `genara plugin pack` and `genara render` with a plugin folder build the plugin program with
+`genara help` lists what is installed and the install line of what is not; [docs/CLI.md](docs/CLI.md) has every
+command. Rendering with a plugin folder, `genara publish` and `genara plugin pack` build the plugin program with
 Bun; they look for it on the PATH or in `GENARA_BUN`. `genara plugin dev` runs under Bun only.
-Both packages are built with `bun run build && bun run build:npm` into `dist/npm/`.
 
-From this checkout, before the packages are on npm, install them globally as links into `dist/npm/`:
+`bun run build` builds the web app and every package into `dist/npm/<name>`. From this checkout, before a release
+is on npm, pack and install them:
 
 ```sh
-bun run build && bun run build:npm --local
-npm install -g ./dist/npm/studio ./dist/npm/cli
+bun run build:app && bun scripts/build-cli.ts --local
+cd "$(mktemp -d)" && for p in core serve edit-local; do npm pack "$OLDPWD/dist/npm/$p"; done
+npm install -g ./*.tgz
 ```
 
-`--local` points the `@genara-io/*` dependencies at the workspace folders, and npm links a folder outside a
-project instead of copying it, so a rebuild is live at once. `bun install -g` does not work here: it links the
-workspace packages but not their own dependencies.
+`--local` points the `@genara-io/*` dependencies at the workspace folders. Install the packed files, not the
+folders: npm links a folder instead of installing its dependencies.
 
 ## The command line
 
@@ -193,16 +199,19 @@ guide will follow with the first release.
 ```sh
 bun install
 bun run prisma:generate
-bun test src
+bun run test         # backend, lib and command line tests, then the frontend's
 bun run serve        # dev server with hot reload
-bun run build        # Next.js app plus one executable in dist/
+bun run genara help  # the command line from source
+bun run build        # the frontend's Next.js app, then every command line package into dist/npm/
 ```
 
 | Path | What it is |
 | --- | --- |
-| `src/app/` | The UI routes and the `/api/*` entrance |
+| `frontend/` | The web app (Next.js): the UI routes and the `/api/*` entrance, which runs the backend in `src/` in the same process |
+| `src/` | The backend: the Nest services and the schemas the frontend shares |
+| `cli/` | The command line: `core` (`genara`), the extensions `cloud`, `serve`, `edit-local`, `edit-cloud`, `plugin`, and `kit`, the framework bundled into each |
 | `src/server/api/` | One module per part of the model, on the database |
-| `lib/` | Data access, history, spec export, render, CLI |
+| `lib/` | Data access, history, spec export, render, sync, plugin loading |
 | `prisma/genara-db/` | Prisma schema and client of the SQLite database |
 | `databases/genara-db/` | SQLite migrations, applied at startup |
 | `genara/CONTRACT.md` | The model as one Markdown file. Do not edit it by hand. |

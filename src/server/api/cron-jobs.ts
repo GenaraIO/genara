@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { getDb } from '../../../lib/db';
 import { recordVersion } from '../../../lib/history';
 import { buildCronJobView } from '../../../lib/modeling/views';
-import { createCronJobSchema, updateCronJobSchema } from '@/schemas/process';
+import { createCronJobSchema, updateCronJobSchema } from '../../schemas/process';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { cutDrawnElements } from './workflow-support';
 import { failure, readDrawnCanDelete, refuseDrawnDelete, validateBody, type ProjectRow } from './support';

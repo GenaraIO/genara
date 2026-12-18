@@ -20,7 +20,6 @@
       "bun",
       "bun-types/test-globals"
     ],
-    "jsx": "react-jsx",
     "lib": [
       "dom",
       "dom.iterable",
@@ -29,28 +28,17 @@
     "moduleResolution": "bundler",
     "isolatedModules": true,
     "noEmit": true,
-    "plugins": [
-      {
-        "name": "next"
-      }
-    ],
-    "allowJs": true,
     "strict": true,
-    "resolveJsonModule": true,
-    "paths": {
-      "@/*": [
-        "./src/*"
-      ]
-    }
+    "resolveJsonModule": true
   },
   "include": [
-    "next-env.d.ts",
     "src",
-    ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    "lib",
+    "cli"
   ],
   "exclude": [
     "node_modules",
-    "dist"
+    "dist",
+    "frontend"
   ]
 }

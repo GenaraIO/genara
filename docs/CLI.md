@@ -1,7 +1,30 @@
 # Genara command line
 
-The program `dist/genara-oss` is the web app and the command line in one file.
-The examples call it `genara`. Put a link or an alias with that name on your PATH.
+`genara` is a small core. Each command comes from an extension, an executable `genara-<word>` on the PATH,
+the way kubectl runs its plugins. Install only the extensions you need:
+
+| Package | Commands |
+| --- | --- |
+| `@genara-io/cli` | `genara` itself: `help`, `extension list`, and the dispatch to the extensions |
+| `@genara-io/cli-cloud` | `login`, `link`, `run`, `watch`, `publish`: the Genara platform |
+| `@genara-io/cli-serve` | `serve`, `init`: the web app and the local database |
+| `@genara-io/cli-edit-local` | `<noun> list\|get\|create\|update\|delete` on local projects (needs cli-serve) |
+| `@genara-io/cli-edit-cloud` | `cloud <noun> list\|get\|create\|update\|delete` on platform projects (needs `genara login`) |
+| `@genara-io/cli-plugin` | `render`, `plugin dev`, `plugin pack`, `plugin trust`: plugin authoring |
+
+```sh
+npm install -g @genara-io/cli         # the core, once
+genara extension install cloud        # then only what you need: cloud, serve, edit-local, edit-cloud, plugin
+genara extension list --all           # what is installed, where, and what is not
+genara extension upgrade              # every official extension to its latest version
+genara extension uninstall cloud
+```
+
+`extension install` runs npm, or bun when genara itself was installed with bun (`GENARA_PACKAGE_MANAGER=npm|bun`
+decides instead). It also takes any npm package that brings `genara-<word>` executables. A command whose extension is
+missing names the install command; in a terminal it offers to install it right away. `genara <a> <b> ...` runs `genara-<a>-<b>`
+when there is one, else `genara-<a>` with `<b> ...`, so anyone can add a command by putting an executable
+`genara-<word>` on the PATH. From a checkout, `bun run genara <command>` runs the extensions from source.
 
 Every command works for people and for scripts or AI agents.
 The command never asks a question when there is no terminal. It ends with an exit code instead.
@@ -25,7 +48,7 @@ An unknown command names the nearest command.
 ## Help
 
 ```sh
-genara help                 # all commands, global options, exit codes
+genara help                 # the installed extensions with their commands, the missing ones, exit codes
 genara help plugin pack     # purpose, arguments, every option, examples, exit codes
 genara link --help          # the same
 ```
@@ -57,6 +80,8 @@ Codes you may meet: `usage`, `unknown_command`, `unknown_option`, `missing_value
 ## Commands
 
 ### serve
+
+From `@genara-io/cli-serve`, which carries the built web app.
 
 Starts the web app on `127.0.0.1`.
 
@@ -271,9 +296,10 @@ genara services delete --project shop <id> --cascade
   deletes it together with everything listed, and only with the list the first call answered: when the
   project changed in between, the command stops again.
 
-Installed from npm the commands start the studio for the length of one command, as `render` does; from a
-checkout they run in the process. `search`, access rules, plugin installations and exports are not
-resources here: use `genara tool` for them.
+The local commands reach the database through `genara serve api`, a hidden command of cli-serve that answers one
+JSON request per line; only cli-serve carries the database. `genara cloud <noun> <verb>` takes the same options and
+sends the same calls to the project service of the platform, with the login of `genara login`.
+`search`, access rules, plugin installations and exports are not resources here: use the web app for them.
 
 ## Environment
 

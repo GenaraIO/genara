@@ -1,0 +1,228 @@
+import { afterAll, afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { sha256 } from '@genara-io/plugin-sdk';
+import { diffRenders, type ChangeOp } from '@genara-io/engine';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { DiskStore } from '../sync/disk-store';
+import { CONFLICT_HINT } from '../sync/sync';
+
+let answer: { spec: unknown; changeSet: { ops: ChangeOp[] } } = { spec: {}, changeSet: { ops: [] } };
+const requests: { path: string; auth: string | null; body: Record<string, unknown> }[] = [];
+const fake = Bun.serve({
+  hostname: '127.0.0.1',
+  port: 0,
+  async fetch(request) {
+    requests.push({ path: new URL(request.url).pathname, auth: request.headers.get('authorization'), body: (await request.json()) as Record<string, unknown> });
+    return Response.json(answer);
+  },
+});
+
+const env = { ...process.env };
+const { confirmFormatCommands, runOnce, runCommand } = await import('../../cli/cloud/src/run');
+const { writeProjectState } = await import('../config');
+
+const roots: string[] = [];
+const freshRoot = () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'genara-run-'));
+  roots.push(root);
+  return root;
+};
+const tree = (entries: Record<string, string>) => new Map(Object.entries(entries));
+let logs: string[] = [];
+let logSpy: ReturnType<typeof spyOn>;
+
+const link = (root: string, state: { projectId: string; serviceIds?: string[] } = { projectId: 'p-1' }): string => {
+  writeProjectState(root, state);
+  return root;
+};
+
+beforeEach(() => {
+  requests.length = 0;
+  process.env.GENARA_PAT = 'genara_pat_test';
+  process.env.GENARA_API_BASE = `http://127.0.0.1:${fake.port}`;
+  logs = [];
+  logSpy = spyOn(console, 'log').mockImplementation((line: string) => {
+    logs.push(line);
+  });
+});
+
+afterAll(() => {
+  fake.stop(true);
+});
+
+afterEach(() => {
+  process.env = { ...env };
+  logSpy.mockRestore();
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+describe('runOnce', () => {
+  it('first sync: sends no previous spec, writes the creates and the snapshot from the response', async () => {
+    const root = link(freshRoot());
+    answer = {
+      spec: { v: 1 },
+      changeSet: {
+        ops: [
+          { op: 'create', path: 'src/main.ts', content: 'export default 1;\n' },
+          { op: 'create', path: '.genara/spec.json', content: '{"v":"normalized"}' },
+        ],
+      },
+    };
+
+    const outcome = await runOnce(root);
+
+    expect(outcome).toEqual({ changed: 1, written: ['src/main.ts'], deleted: [], merged: [], conflicts: [] });
+    expect(requests[0]).toEqual({ path: '/api/code-generator-service/p-1/sync', auth: 'Bearer genara_pat_test', body: {} });
+    const store = new DiskStore(root);
+    expect(store.read('src/main.ts')).toBe('export default 1;\n');
+    expect(store.read('.genara/spec.json')).toBe('{"v":1}');
+    expect(logs.at(-1)).toBe('1 changed');
+  });
+
+  it('sends the last spec and the linked services, and applies the edits', async () => {
+    const root = link(freshRoot(), { projectId: 'p-1', serviceIds: ['s-1'] });
+    const store = new DiskStore(root);
+    store.write('.genara/spec.json', '{"v":1}');
+    store.write('src/a.ts', 'line 1\nline 2\n\nmine\n');
+    store.write('src/gone.ts', 'old\n');
+    answer = {
+      spec: { v: 2 },
+      changeSet: diffRenders(
+        tree({ 'src/a.ts': 'line 1\nline 2\n', 'src/gone.ts': 'old\n', '.genara/spec.json': '{"v":1}' }),
+        tree({ 'src/a.ts': 'line 1\nline two\n', '.genara/spec.json': '{"v":2}' }),
+      ),
+    };
+
+    expect(await runOnce(root)).toMatchObject({ changed: 2, written: ['src/a.ts'], deleted: ['src/gone.ts'] });
+
+    expect(requests[0]!.body).toEqual({ previousSpec: { v: 1 }, serviceIds: ['s-1'] });
+    expect(store.read('src/a.ts')).toBe('line 1\nline two\n\nmine\n');
+    expect(store.read('src/gone.ts')).toBeNull();
+    expect(store.read('.genara/spec.json')).toBe('{"v":2}');
+    expect(logs).toContain('  merged    src/a.ts (your edits kept)');
+    expect(logs).not.toContain('  written   src/a.ts');
+    expect(logs).toContain('  deleted   src/gone.ts');
+  });
+
+  // The base moves on even so: the .rej keeps what did not apply.
+  it('writes a .rej next to a conflicting file and still advances the snapshot', async () => {
+    const root = link(freshRoot());
+    const store = new DiskStore(root);
+    store.write('.genara/spec.json', 'not json');
+    store.write('src/a.ts', 'rewritten by hand\n');
+    answer = {
+      spec: { v: 2 },
+      changeSet: {
+        ops: [
+          { op: 'edit', path: 'src/a.ts', expectedSha256: sha256('x\n'), edits: [{ search: 'x\n', replace: 'y\n' }] },
+          { op: 'rename', from: '.genara/spec.json', to: '.genara/old.json', expectedSha256: 'h' },
+          { op: 'rename', from: 'src/b.ts', to: 'src/c.ts', expectedSha256: 'h' },
+        ],
+      },
+    };
+
+    expect(await runOnce(root)).toMatchObject({ changed: 0, conflicts: ['src/a.ts', 'src/b.ts'] });
+
+    expect(requests[0]!.body.previousSpec).toBeUndefined();
+    expect(store.read('src/a.ts')).toBe('rewritten by hand\n');
+    expect(store.read('src/a.ts.rej')).toContain('-x\n+y');
+    expect(store.read('src/b.ts.rej')).toBe('renamed upstream: src/b.ts -> src/c.ts\n');
+    expect(store.read('.genara/spec.json')).toBe('{"v":2}');
+    expect(logs).toContain('  conflict  src/a.ts (see src/a.ts.rej)');
+    expect(logs.at(-2)).toBe('nothing changed, 2 conflict(s)');
+    expect(logs.at(-1)).toBe(CONFLICT_HINT);
+  });
+
+  it('runCommand runs one sync', async () => {
+    answer = { spec: {}, changeSet: { ops: [] } };
+
+    await runCommand(link(freshRoot()));
+
+    expect(requests).toHaveLength(1);
+  });
+
+  it('runCommand ends a run with conflicts in the conflict error', async () => {
+    const root = link(freshRoot());
+    new DiskStore(root).write('src/a.ts', 'by hand\n');
+    answer = { spec: {}, changeSet: { ops: [{ op: 'edit', path: 'src/a.ts', expectedSha256: sha256('x\n'), edits: [{ search: 'x\n', replace: 'y\n' }] }] } };
+
+    await expect(runCommand(root)).rejects.toMatchObject({ code: 'conflict', exit: 4 });
+  });
+
+  it('answers not logged in without calling the platform', async () => {
+    delete process.env.GENARA_PAT;
+    process.env.GENARA_CREDENTIALS_FILE = path.join(freshRoot(), 'none.json');
+
+    await expect(runOnce(link(freshRoot()))).rejects.toMatchObject({ code: 'not_logged_in', exit: 3 });
+    expect(requests).toHaveLength(0);
+  });
+});
+
+describe('runOnce with a formatter', () => {
+  it('keeps the unformatted render and says when the declared formatter is not installed', async () => {
+    const root = link(freshRoot());
+    writeFileSync(path.join(root, 'package.json'), JSON.stringify({ devDependencies: { prettier: '^3.4.2' } }));
+    answer = { spec: { v: 1 }, changeSet: { ops: [{ op: 'create', path: 'src/main.ts', content: 'export default 1;\n' }] } };
+
+    await runOnce(root);
+
+    const store = new DiskStore(root);
+    expect(store.read('.genara/render/src/main.ts')).toBe('export default 1;\n');
+    expect(logs.at(-1)).toBe('hint: ./package.json declares prettier, but it is not installed; synced files stay unformatted until `bun install` runs there.');
+  });
+});
+
+describe('format commands', () => {
+  const linkWithFormat = (root: string): string => {
+    writeFileSync(path.join(root, '.genara', 'project.json'), JSON.stringify({ projectId: 'p-1', format: [{ files: '**/*.py', command: ['tr', 'a-z', 'A-Z'] }] }));
+    process.env.GENARA_TRUST_FILE = path.join(root, 'trusted.json');
+    return root;
+  };
+
+  it('formats with the project command once it is allowed, and asks nobody when nobody can answer', async () => {
+    const root = linkWithFormat(link(freshRoot()));
+    answer = { spec: { v: 1 }, changeSet: { ops: [{ op: 'create', path: 'app/main.py', content: 'x = 1\n' }] } };
+
+    await confirmFormatCommands(root);
+    await runOnce(root);
+    expect(new DiskStore(root).read('app/main.py')).toBe('x = 1\n');
+    expect(logs.at(-1)).toContain('has not allowed');
+
+    let asked = 0;
+    await confirmFormatCommands(root, async () => (asked++, false));
+    await confirmFormatCommands(root, async () => (asked++, true));
+    await confirmFormatCommands(root, async () => (asked++, true));
+    expect(asked).toBe(2);
+
+    answer = { spec: { v: 2 }, changeSet: { ops: [{ op: 'create', path: 'app/other.py', content: 'y = 2\n' }] } };
+    await runOnce(root);
+    expect(new DiskStore(root).read('app/other.py')).toBe('Y = 2\n');
+  });
+});
+
+describe('formatSyncResult', () => {
+  it('ends with the conflict hint when files conflict, and without it otherwise', async () => {
+    const { formatSyncResult } = await import('../sync/render');
+    const base = { ok: false, written: [], deleted: [], merged: [], logs: {}, errors: [], serviceIds: [] };
+    expect(formatSyncResult({ ...base, conflicts: ['a.ts'] }).at(-1)).toBe(CONFLICT_HINT);
+    expect(formatSyncResult({ ...base, ok: true, conflicts: [] })).toEqual(['nothing changed']);
+    // A merged file is listed once, as merged.
+    expect(formatSyncResult({ ...base, ok: true, conflicts: [], written: ['a.ts', 'b.ts'], merged: ['a.ts'] })).toEqual([
+      '  written   b.ts',
+      '  merged    a.ts (your edits kept)',
+      '2 changed',
+    ]);
+    expect(formatSyncResult({ ...base, ok: true, conflicts: [], hints: ['hint: x'] }).at(-1)).toBe('hint: x');
+  });
+});
+
+describe('render warnings', () => {
+  it('puts what the plugins warned about first and formats one line per warning', async () => {
+    const { formatWarnings, putWarningsFirst } = await import('../sync/render');
+    const shown = putWarningsFirst({ ok: true, logs: { 'genara/nestjs': ['info: 2 module(s)', 'warn: 0 route(s) reachable'] } });
+    expect(Object.keys(shown)).toEqual(['warnings', 'ok', 'logs']);
+    expect(shown.warnings).toEqual([{ plugin: 'genara/nestjs', message: '0 route(s) reachable' }]);
+    expect(formatWarnings(shown.warnings)).toEqual(['warning genara/nestjs: 0 route(s) reachable']);
+  });
+});

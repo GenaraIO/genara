@@ -15,8 +15,8 @@ const { call, createTestProject, bodyOf } = await import('../modeling/api-call')
 const { renderProjectToFolder } = await import('../../lib/spec/render');
 const { getDb } = await import('../../lib/db');
 const { setRegistryFetch } = await import('../../lib/plugins/registry');
-const { buildProgramBundle } = await import('../../lib/cli/publish');
-const { syncRenderCommand, PREVIOUS_PLUGINS_HINT } = await import('../../lib/cli/commands/render');
+const { buildProgramBundle } = await import('../../lib/plugins/bundle');
+const { syncRenderCommand, PREVIOUS_PLUGINS_HINT } = await import('../../lib/sync/render');
 const { buildProjectSpecification } = await import('../../lib/spec/export');
 
 let projectId = '';

@@ -5,9 +5,9 @@ import { compareVersions, parseManifestV2, parseVersion, type PluginManifestV2 }
 import { type LoadedPlugin } from '@genara-io/engine';
 import { loadPluginFromBundle } from '@genara-io/engine/runtime';
 import { getGenaraHome } from '../home';
-import { readArchive, type PluginArchive } from '../cli/plugin-archive';
-import { buildProgramBundle } from '../cli/publish';
-import { isTrusted } from '../cli/trust';
+import { readArchive, type PluginArchive } from './archive';
+import { buildProgramBundle } from './bundle';
+import { isTrusted } from './trust';
 import { buildArtifactId } from './pins';
 import { readRegistryArtifact, readRegistryCatalog, readRegistryVersions, RegistryError, type CatalogRow, type VersionRow } from './registry';
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { safeStringSchema } from "@/utils/sanitize-helper";
-import { isValidTypeScriptIdentifier } from "@/utils/typeScriptIdentifier";
+import { safeStringSchema } from "../utils/sanitize-helper";
+import { isValidTypeScriptIdentifier } from "../utils/typeScriptIdentifier";
 import { descriptionSchema, nameSchema } from "./common";
 import { enumValueSchema, type EnumValue } from "./enum";
 import { FieldConstraintsSchema, type FieldConstraints } from "@genara-io/model";

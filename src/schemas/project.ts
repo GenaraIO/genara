@@ -1,5 +1,5 @@
-import { ARCHITECTURES, PROJECT_TEMPLATES } from "@/utils/constants";
-import { boundedSafeString } from "@/utils/sanitize-helper";
+import { ARCHITECTURES, PROJECT_TEMPLATES } from "../utils/constants";
+import { boundedSafeString } from "../utils/sanitize-helper";
 import { descriptionSchema, nameSchema } from "./common";
 import { z } from "zod";
 

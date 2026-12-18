@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { urlPathSchema } from "@/utils/sanitize-helper";
+import { urlPathSchema } from "../utils/sanitize-helper";
 import { descriptionSchema, nameSchema } from "./common";
 
 

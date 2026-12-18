@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { getDb } from '../../../lib/db';
 import { recordVersion } from '../../../lib/history';
 import { buildProcessView } from '../../../lib/modeling/views';
-import { createProcessSchema, updateProcessSchema } from '@/schemas/process';
+import { createProcessSchema, updateProcessSchema } from '../../schemas/process';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { cutDrawnElements } from './workflow-support';
 import { failure, readDrawnCanDelete, refuseDrawnDelete, validateBody, type ProjectRow } from './support';

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { getDb } from '../../../lib/db';
 import { recordVersion } from '../../../lib/history';
 import { buildEndpointView, buildServiceView } from '../../../lib/modeling/views';
-import { createServiceSchema, updateServiceSchema } from '@/schemas/service';
+import { createServiceSchema, updateServiceSchema } from '../../schemas/service';
 import { handleEndpoints } from './endpoints';
 import { handleProcesses } from './processes';
 import { conflict, created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';

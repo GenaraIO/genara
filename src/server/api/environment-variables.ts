@@ -5,7 +5,7 @@ import { recordVersion } from '../../../lib/history';
 import { buildEnvironmentVariableSnapshot, buildEnvironmentVariableView } from '../../../lib/modeling/views';
 import { keepsValue, mergeServiceIds, resolveStoredKind, type VariableKind } from '../../../lib/modeling/variables';
 import type { Prisma } from '../../../prisma/genara-db/generated/prisma/client';
-import { envFileNameSchema, envKeySchema, envKindSchema, envValueSchema } from '@/schemas/environment-variable';
+import { envFileNameSchema, envKeySchema, envKindSchema, envValueSchema } from '../../schemas/environment-variable';
 import { created, notFound, ok, refused, type ApiRequest, type ApiResponse } from './respond';
 import { failure, validateBody, type ProjectRow } from './support';
 

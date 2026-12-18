@@ -1,0 +1,7 @@
+{
+  "name": "@genara-io/cli-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Internal: the framework the Genara extensions are built with; bundled into each, never published.",
+  "type": "module"
+}

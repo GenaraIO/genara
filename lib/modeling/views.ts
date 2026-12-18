@@ -2,9 +2,9 @@ import type {
   CronJob, DataType, Database, DatabaseCollection, DatabaseTable, Derivation, Endpoint, EndpointResponseAssociation, EnumDefinition, Event, Field, Process, Service,
 } from '../../prisma/genara-db/generated/prisma/client';
 import type { EnvironmentVariables, ExternalTool, RuleSet, VariableServiceAssociation } from '../../prisma/genara-db/generated/prisma/client';
-import type { CollectionResponse } from '@/schemas/collection';
-import type { EnumResponse } from '@/schemas/enum';
-import type { TableResponse } from '@/schemas/table';
+import type { CollectionResponse } from '../../src/schemas/collection';
+import type { EnumResponse } from '../../src/schemas/enum';
+import type { TableResponse } from '../../src/schemas/table';
 import type { Workflow } from '../../prisma/genara-db/generated/prisma/client';
 import { buildConnectorViews, buildElementViews, readGraph, type WorkflowLabels } from './workflow-graph';
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { boundedSafeString, INVISIBLE_CONTROL_CHARS } from "@/utils/sanitize-helper";
+import { boundedSafeString, INVISIBLE_CONTROL_CHARS } from "../utils/sanitize-helper";
 
 export const ENV_VALUE_MAX_LENGTH = 8192;
 

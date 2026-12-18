@@ -16,26 +16,14 @@
         "@nestjs/platform-express": "^12.0.1",
         "@prisma/adapter-libsql": "^7.8.0",
         "@prisma/client": "^7.8.0",
-        "@tanstack/react-query": "5.101.4",
-        "@xyflow/react": "12.8.6",
-        "axios": "1.20.0",
         "class-transformer": "^0.5.1",
         "class-validator": "^0.15.1",
         "dotenv": "^17.2.2",
-        "highlight.js": "11.11.2",
-        "lowlight": "3.3.0",
-        "lucide-react": "0.542.0",
-        "next": "16.4.6",
         "prisma": "^7.8.0",
-        "react": "19.1.10",
-        "react-dom": "19.1.10",
         "reflect-metadata": "^0.2.2",
         "rxjs": "^7.8.1",
-        "sass": "1.90.0",
-        "simple-icons": "16.24.1",
         "yjs": "13.6.33",
         "zod": "4.6.7",
-        "zustand": "5.0.16",
       },
       "devDependencies": {
         "@nestjs/cli": "^12.0.0",
@@ -43,6 +31,33 @@
         "@nestjs/testing": "^12.0.1",
         "@types/bun": "^1.4.2",
         "@types/express": "^5.0.0",
+        "@types/node": "^22.10.7",
+        "typescript": "^6.0.3",
+      },
+    },
+    "frontend": {
+      "name": "@genara/frontend",
+      "version": "1.0.0",
+      "dependencies": {
+        "@genara-io/model": "^19.1.0",
+        "@genara-io/plugin-sdk": "^0.12.0",
+        "@tanstack/react-query": "5.101.4",
+        "@xyflow/react": "12.8.6",
+        "axios": "1.20.0",
+        "highlight.js": "11.11.2",
+        "lowlight": "3.3.0",
+        "lucide-react": "0.542.0",
+        "next": "16.4.6",
+        "react": "19.1.10",
+        "react-dom": "19.1.10",
+        "sass": "1.90.0",
+        "simple-icons": "16.24.1",
+        "yjs": "13.6.33",
+        "zod": "4.6.7",
+        "zustand": "5.0.16",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.2",
         "@types/node": "^22.10.7",
         "@types/react": "19.0.14",
         "@types/react-dom": "19.0.6",
@@ -202,6 +217,18 @@
         "@genara-io/plugin-testing": "^0.1.0",
         "@types/bun": "latest",
         "io.genara.nestjs": "workspace:*",
+      },
+    },
+    "plugins/io.genara.commander": {
+      "name": "io.genara.commander",
+      "version": "0.1.0",
+      "dependencies": {
+        "@genara-io/plugin-sdk": "^0.12.0",
+      },
+      "devDependencies": {
+        "@genara-io/engine": "^0.1.0",
+        "@genara-io/plugin-testing": "^0.1.0",
+        "@types/bun": "latest",
       },
     },
     "plugins/io.genara.constitution-md": {
@@ -700,7 +727,7 @@
 
     "@emnapi/core": ["@emnapi/core@2.0.0-beta.3", "", { "dependencies": { "@emnapi/wasi-threads": "2.2.0", "tslib": "^2.4.0" } }, "sha512-KA+gOBtbifRATmUa/Gpf5C2B2EJ0r4brHUT3XSgACeHREcuiObXH56xd+B3fFsEFbUT04VBEe6MuZiCtMp0tQg=="],
 
-    "@emnapi/runtime": ["@emnapi/runtime@1.11.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA=="],
+    "@emnapi/runtime": ["@emnapi/runtime@2.0.0-beta.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-ayb/PyyLzpwRyFVxeC0uoEHu59QlB1iWGcGsOpXQcaB/Dc+uGfBmNmpCHp3HmTT0t8lSsMmg3j7+tdJW/TlHjQ=="],
 
     "@emnapi/wasi-threads": ["@emnapi/wasi-threads@2.2.0", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw=="],
 
@@ -733,6 +760,8 @@
     "@genara-io/plugin-sdk": ["@genara-io/plugin-sdk@workspace:packages/plugin-sdk"],
 
     "@genara-io/plugin-testing": ["@genara-io/plugin-testing@workspace:packages/plugin-testing"],
+
+    "@genara/frontend": ["@genara/frontend@workspace:frontend"],
 
     "@humanfs/core": ["@humanfs/core@0.19.2", "", { "dependencies": { "@humanfs/types": "^0.15.0" } }, "sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA=="],
 
@@ -1544,6 +1573,8 @@
 
     "io.genara.class-validator": ["io.genara.class-validator@workspace:plugins/io.genara.class-validator"],
 
+    "io.genara.commander": ["io.genara.commander@workspace:plugins/io.genara.commander"],
+
     "io.genara.constitution-md": ["io.genara.constitution-md@workspace:plugins/io.genara.constitution-md"],
 
     "io.genara.contract-md": ["io.genara.contract-md@workspace:plugins/io.genara.contract-md"],
@@ -1988,7 +2019,7 @@
 
     "@eslint/eslintrc/strip-json-comments": ["strip-json-comments@3.1.1", "", {}, "sha512-6fPc+R4ihwqP6N/aIv2f1gMH8lOVtWQHoqC4yK6oSDVVocumAsfCqjkXnqiYMhmMwS/mEHLp7Vehlt3ql6lEig=="],
 
-    "@oxc-resolver/binding-wasm32-wasi/@emnapi/runtime": ["@emnapi/runtime@2.0.0-beta.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-ayb/PyyLzpwRyFVxeC0uoEHu59QlB1iWGcGsOpXQcaB/Dc+uGfBmNmpCHp3HmTT0t8lSsMmg3j7+tdJW/TlHjQ=="],
+    "@img/sharp-wasm32/@emnapi/runtime": ["@emnapi/runtime@1.11.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA=="],
 
     "@parcel/watcher/detect-libc": ["detect-libc@2.1.2", "", {}, "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ=="],
 

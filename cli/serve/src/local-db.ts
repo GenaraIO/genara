@@ -1,0 +1,11 @@
+import type { PrismaClient } from '../../../prisma/genara-db/generated/prisma/client';
+
+/**
+ * Opens the local database for one command: the data folder, the migrations, then the client.
+ * Imported lazily so that a command without a database never loads the SQLite driver.
+ */
+export async function openLocalDb(): Promise<PrismaClient> {
+  const [{ DATABASES, prepareData }, { getDb }] = await Promise.all([import('../../../src/server/data'), import('../../../lib/db')]);
+  await prepareData(DATABASES);
+  return getDb();
+}

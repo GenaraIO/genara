@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { ErrorCode } from "@/i18n";
-import { boundedSafeString, freeTextSchema } from "@/utils/sanitize-helper";
+import type { ErrorCode } from "./error-code";
+import { boundedSafeString, freeTextSchema } from "../utils/sanitize-helper";
 
 // Every schema `message` is an ERR_* code; wording is resolved in zodFieldErrors/apiErrorMessage.
 export const nameSchema = (max: number, requiredCode: ErrorCode, tooLongCode: ErrorCode) =>

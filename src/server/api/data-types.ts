@@ -5,7 +5,7 @@ import { recordVersion } from '../../../lib/history';
 import { isPredefinedType, PREDEFINED_TYPES } from '../../../lib/modeling/predefined';
 import { buildDataTypeView, buildEndpointView } from '../../../lib/modeling/views';
 import { Prisma } from '../../../prisma/genara-db/generated/prisma/client';
-import { createDataTypeRequestSchema, updateDataTypeSchema, type DataTypeField } from '@/schemas/data-type';
+import { createDataTypeRequestSchema, updateDataTypeSchema, type DataTypeField } from '../../schemas/data-type';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { cutDrawnElements } from './workflow-support';
 import { buildBlocked, buildCanDelete, checkDeletePlan, failure, findDrawingWorkflows, isCascade, validateBody, type CanDelete, type ProjectRow } from './support';

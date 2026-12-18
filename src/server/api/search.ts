@@ -1,5 +1,5 @@
 import { getDb } from '../../../lib/db';
-import { searchResultsResponseSchema, searchResultTypeSchema, type SearchResult, type SearchResultType } from '@/schemas/search';
+import { searchResultsResponseSchema, searchResultTypeSchema, type SearchResult, type SearchResultType } from '../../schemas/search';
 import { ok, type ApiRequest, type ApiResponse } from './respond';
 import { failure, type ProjectRow } from './support';
 

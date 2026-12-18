@@ -2,8 +2,8 @@ import { mkdirSync } from 'node:fs';
 import type { FileStore } from '@genara-io/engine';
 import type { ProjectSpecification } from '@genara-io/model';
 import { getDb } from '../db';
-import { loadPreviousPlugins, syncRenderSpec, type SyncResult } from '../cli/commands/render';
-import { DiskStore } from '../cli/disk-store';
+import { loadPreviousPlugins, syncRenderSpec, type SyncResult } from '../sync/render';
+import { DiskStore } from '../sync/disk-store';
 import { listLocalSources, loadPluginSet, scanLocalPath, type LocalSource } from '../plugins/sources';
 import { buildProjectSpecification } from './export';
 

@@ -25,3 +25,6 @@ next-env.d.ts
 
 # bun build temp files
 *.bun-build
+
+# typescript incremental build info
+*.tsbuildinfo

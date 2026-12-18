@@ -84,6 +84,7 @@ export const PLUGIN_ICONS = [
   "springsecurity",
   "sqlalchemy",
   "sqlite",
+  "square-terminal",
   "swagger",
   "table-2",
   "tags",

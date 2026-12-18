@@ -5,7 +5,7 @@ import { recordVersion } from '../../../lib/history';
 import { dropCollectionReferences } from '../../../lib/modeling/collections';
 import { buildCollectionView, buildDatabaseSnapshot, buildTableView } from '../../../lib/modeling/views';
 import { Prisma, type Database } from '../../../prisma/genara-db/generated/prisma/client';
-import { resourceBodySchema } from '@/schemas/resource';
+import { resourceBodySchema } from '../../schemas/resource';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { cutDrawnElements } from './workflow-support';
 import { buildBlocked, buildCanDelete, checkDeletePlan, failure, findDrawingWorkflows, isCascade, validateBody, type CanDelete, type ProjectRow } from './support';

@@ -1,7 +1,19 @@
-import type { MockRequest, MockResponse } from '@/mock/server/handle';
+export type ApiResponse = {
+  status: number;
+  body?: unknown;
+  redirect?: string;
+  // Takes precedence over `body` in the route handler.
+  bytes?: Uint8Array;
+  contentType?: string;
+};
 
-export type ApiRequest = MockRequest;
-export type ApiResponse = MockResponse;
+export type ApiRequest = {
+  method: string;
+  segments: string[];
+  query: URLSearchParams;
+  body: Record<string, unknown>;
+  file?: { bytes: Uint8Array; type: string };
+};
 
 export const ok = (body?: unknown): ApiResponse => ({ status: body === undefined ? 204 : 200, body });
 export const created = (body: unknown): ApiResponse => ({ status: 201, body });

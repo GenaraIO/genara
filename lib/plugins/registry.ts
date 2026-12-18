@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { getPluginCacheDir } from '../home';
-import { readCredentials } from '../cli/config';
+import { readCredentials } from '../config';
 
 export const DEFAULT_REGISTRY_URL = 'https://registry.genara.io';
 

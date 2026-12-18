@@ -1,0 +1,19 @@
+{
+  "name": "@genara-io/cli-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Genara extension for plugin authors: plugin dev, pack, trust, and render.",
+  "type": "module",
+  "bin": {
+    "genara-render": "dist/bin/genara-render.js",
+    "genara-plugin": "dist/bin/genara-plugin.js"
+  },
+  "genara": {
+    "summary": "plugin authoring: preview, pack and trust plugins, render a spec file offline",
+    "commands": [
+      "render",
+      "plugin"
+    ],
+    "source": "src/main.ts"
+  }
+}

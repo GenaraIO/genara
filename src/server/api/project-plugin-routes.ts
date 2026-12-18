@@ -3,7 +3,7 @@ import type { Prisma } from '../../../prisma/genara-db/generated/prisma/client';
 import { getDb } from '../../../lib/db';
 import { buildArtifactId } from '../../../lib/plugins/pins';
 import { listPluginVersions, readCatalog, resolvePluginPath } from '../../../lib/plugins/sources';
-import { updatePluginSchema } from '@/schemas/plugin';
+import { updatePluginSchema } from '../../schemas/plugin';
 import { failRegistry } from './plugin-routes';
 import { notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { failure, validateBody, type ProjectRow } from './support';

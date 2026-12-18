@@ -7,7 +7,7 @@ import { listDesignHints } from '../../../lib/modeling/design-hints';
 import { hasTableReference } from '../../../lib/modeling/collections';
 import { buildTableView } from '../../../lib/modeling/views';
 import { Prisma } from '../../../prisma/genara-db/generated/prisma/client';
-import { columnSchema, foreignKeySchema, indexSchema, tableDesignDraftSchema } from '@/schemas/table';
+import { columnSchema, foreignKeySchema, indexSchema, tableDesignDraftSchema } from '../../schemas/table';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { buildBlocked, buildCanDelete, checkDeletePlan, failure, isCascade, validateBody, type CanDelete, type ProjectRow } from './support';
 

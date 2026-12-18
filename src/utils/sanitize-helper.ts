@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ErrorCode } from "@/i18n";
+import type { ErrorCode } from "../schemas/error-code";
 
 // Re-exported, never hand-copied: a stale copy once accepted `#` that the server rejected.
 import {

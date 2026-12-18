@@ -15,10 +15,21 @@ const { prepareData } = await import('../server/data');
 const { call, createTestProject } = await import('../modeling/api-call');
 const { getDb } = await import('../../lib/db');
 const { setRegistryFetch } = await import('../../lib/plugins/registry');
-const { CliServiceService } = await import('../cli-service/cli-service.service');
+const [{ extension: serve }, { extension: plugin }, { extension: cloud }] = await Promise.all([
+  import('../../cli/serve/src/main'),
+  import('../../cli/plugin/src/main'),
+  import('../../cli/cloud/src/main'),
+]);
 
-const service = new CliServiceService(undefined as never, undefined as never, undefined as never, undefined as never);
-const cli = service as unknown as Record<string, (flags: Record<string, unknown>) => Promise<void>>;
+// The command bodies as the extensions run them; `genara render --project` hands over to `genara serve render-project`.
+type Extension = typeof serve;
+const command = (extension: Extension, name: string) => extension.commands.find((entry) => entry.spec.name === name)!.run;
+const cli = {
+  genaraRender: command(serve, 'serve render-project'),
+  genaraPluginPack: command(plugin, 'plugin pack'),
+  genaraPluginTrust: command(plugin, 'plugin trust'),
+  genaraPublish: command(cloud, 'publish'),
+};
 
 async function capture(run: () => Promise<void>): Promise<string> {
   const log = spyOn(console, 'log').mockImplementation(() => undefined);

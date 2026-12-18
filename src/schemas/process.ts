@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isCronSchedule, isTimeZone } from "@genara-io/model";
 import { nameSchema } from "./common";
-import { freeTextSchema } from "@/utils/sanitize-helper";
+import { freeTextSchema } from "../utils/sanitize-helper";
 
 // Not optional, unlike other entities: project-service's Process requires it ("" is fine).
 const processDescription = freeTextSchema(500, "ERR_CLIENT_DESCRIPTION_TOO_LONG");

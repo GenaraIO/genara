@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { getDb } from '../../../lib/db';
 import { recordVersion } from '../../../lib/history';
 import { buildEndpointView, buildWorkflowView } from '../../../lib/modeling/views';
-import { createEndpointSchema, updateEndpointSchema, type ResponseDataType } from '@/schemas/endpoint';
+import { createEndpointSchema, updateEndpointSchema, type ResponseDataType } from '../../schemas/endpoint';
 import { conflict, created, notFound, ok, refused, type ApiRequest, type ApiResponse } from './respond';
 import { cutDrawnElements, readWorkflowLabels } from './workflow-support';
 import { buildBlocked, buildCanDelete, checkDeletePlan, failure, findDrawingWorkflows, isCascade, validateBody, type CanDelete, type ProjectRow } from './support';
