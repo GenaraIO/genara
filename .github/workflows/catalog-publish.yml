@@ -1,0 +1,128 @@
+# Publishes the plugins under plugins/ to the Genara catalog at registry.genara.io.
+#
+# A plugin is published when its version in plugin.json is not in the registry yet; `genara publish` compares
+# against /catalog and skips unchanged versions itself. So a release is: bump the version, merge to main, done.
+# Runs only on main: the registry accepts genara/* only from the catalog owner.
+#
+# Secret GENARA_CATALOG_PAT: a PAT of the catalog owner, scope plugin-service:write only. The CLI reads it as
+# GENARA_REGISTRY_TOKEN (packages/core/src/plugins/registry.ts). Without the secret the publish job is skipped,
+# not red. Forks get no secrets, so a fork run is skipped as well.
+name: Publish plugins to the catalog
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'plugins/**'
+      - '.github/workflows/catalog-publish.yml'
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Test and bundle every plugin, show what would be published, upload nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One publish at a time: two runs racing on the same version would both try to publish it.
+concurrency:
+  group: catalog-publish
+  cancel-in-progress: false
+
+jobs:
+  # Secrets are not allowed in `if:`, and jobs.<id>.if sees neither env nor secrets. This job turns the
+  # secret into an output the next job can test (docs.github.com, read 2026-12-19).
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+    steps:
+      - id: mode
+        env:
+          HAS_TOKEN: ${{ secrets.GENARA_CATALOG_PAT != '' }}
+          DRY_RUN: ${{ inputs.dry-run == true }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then mode=dry-run
+          elif [ "$REF" != "refs/heads/main" ]; then mode=skip; echo "::notice::Publishing runs only on main, this is $REF."
+          elif [ "$HAS_TOKEN" != "true" ]; then mode=skip; echo "::notice::Secret GENARA_CATALOG_PAT is not set, nothing published."
+          else mode=publish
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: gate
+    if: needs.gate.outputs.mode != 'skip'
+    runs-on: ubuntu-latest
+    # The retry below waits up to 30 minutes for a new plugin-service.
+    timeout-minutes: 60
+    env:
+      # Set explicitly, so a changed CLI default never publishes somewhere else.
+      GENARA_REGISTRY_URL: https://registry.genara.io
+      MODE: ${{ needs.gate.outputs.mode }}
+    steps:
+      # Pinned by commit SHA, unlike npm-publish.yml: this job holds a write token for the catalog.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - run: bun install --frozen-lockfile
+
+      # The plugins and the bundler import @genara-io/plugin-sdk from its dist.
+      - name: Build the packages
+        run: bun run build:packages
+
+      - name: Test the plugins
+        run: cd plugins && bun run test
+
+      # Same comparison as `genara publish`, without the upload. With the secret, /catalog lists unlisted
+      # plugins too; without it the public catalog does, and an unlisted plugin shows as "would publish".
+      - name: Show what would be published
+        if: env.MODE == 'dry-run'
+        env:
+          GENARA_REGISTRY_TOKEN: ${{ secrets.GENARA_CATALOG_PAT }}
+        run: |
+          set -o pipefail
+          cat > "$RUNNER_TEMP/dry-run.ts" <<'EOF'
+          const root = process.env.GITHUB_WORKSPACE!;
+          const { discoverProgramDirs, buildProgramBundle } = await import(`${root}/packages/core/src/plugins/bundle.ts`);
+          const { readRegistryCatalog, getRegistryUrl } = await import(`${root}/packages/core/src/plugins/registry.ts`);
+          const live = new Map((await readRegistryCatalog()).map((row: { path?: string; id: string; version: string }) => [row.path ?? row.id, row.version]));
+          let failed = 0;
+          console.log(`dry run against ${getRegistryUrl()}, nothing is uploaded`);
+          for (const dir of discoverProgramDirs(`${root}/plugins`)) {
+            try {
+              const { manifest } = await buildProgramBundle(dir);
+              const state = live.get(manifest.id) === manifest.version ? 'unchanged' : `would publish (registry: ${live.get(manifest.id) ?? 'none'})`;
+              console.log(`  ${manifest.id}@${manifest.version} ${state}`);
+            } catch (error) {
+              failed++;
+              console.log(`  failed ${dir}: ${error instanceof Error ? error.message : String(error)}`);
+            }
+          }
+          if (failed > 0) process.exit(1);
+          EOF
+          bun "$RUNNER_TEMP/dry-run.ts" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # A new manifest field is known only to a redeployed plugin-service (monorepo, ArgoCD, 10-20 min).
+      # - Until then the old one refuses with "Unrecognized key": wait, retry, at most 30 times 60 s.
+      # - Any other error stops at once. Unchanged versions are skipped on the next attempt.
+      - name: Publish the versions the registry lacks
+        if: env.MODE == 'publish'
+        env:
+          GENARA_REGISTRY_TOKEN: ${{ secrets.GENARA_CATALOG_PAT }}
+        run: |
+          attempt=1
+          until bun services/cli-cloud/src/main.ts publish plugins > "$RUNNER_TEMP/publish.log" 2>&1; do
+            cat "$RUNNER_TEMP/publish.log"
+            # Fixed text of zod's refusal of an unknown field; any other message is a real error.
+            grep -qF "Unrecognized key" "$RUNNER_TEMP/publish.log" || exit 1
+            if [ "$attempt" -ge 30 ]; then echo "::error::plugin-service still lacks the new manifest fields after 30 attempts"; exit 1; fi
+            attempt=$((attempt + 1))
+            echo "plugin-service still runs the old SDK, attempt $attempt/30 in 60 s"
+            sleep 60
+          done
+          cat "$RUNNER_TEMP/publish.log" | tee -a "$GITHUB_STEP_SUMMARY"
