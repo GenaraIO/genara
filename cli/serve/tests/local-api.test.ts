@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { openLocalApi } from '../../kit/src/serve-link';
+import { openLocalApi } from '../../../packages/cli-kit/src/serve-link';
 import { serveApiLines } from '../src/local-api';
 
 describe('genara serve api', () => {

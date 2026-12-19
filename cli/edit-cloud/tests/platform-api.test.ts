@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { callPlatformProjectApi } from '../../kit/src/platform';
+import { callPlatformProjectApi } from '../../../packages/cli-kit/src/platform';
 
 const seen: { method: string; path: string; auth: string | null; body: string }[] = [];
 const fake = Bun.serve({

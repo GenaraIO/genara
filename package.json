@@ -6,24 +6,22 @@
   "license": "SEE LICENSE IN LICENSE.md",
   "scripts": {
     "build": "bun run build:app && bun scripts/build-cli.ts",
-    "start": "nest start",
-    "start:dev": "nest start --watch",
-    "start:prod": "node dist/src/main",
-    "test": "bun test ./src ./lib ./cli && cd frontend && bun run test",
-    "typecheck": "tsc --noEmit -p . && cd frontend && bun run typecheck",
-    "prisma:generate": "prisma generate --schema prisma/genara-db/schema.prisma",
+    "test": "bun test ./packages/core ./packages/cli-kit ./services ./cli && cd packages/frontend && bun run test",
+    "typecheck": "tsc --noEmit -p . && cd packages/frontend && bun run typecheck",
+    "prisma:generate": "prisma generate --schema services/genara-oss/prisma/genara-db/schema.prisma",
     "prebuild": "bun run build:packages && bun run prisma:generate",
     "pretest": "bun run build:packages && bun run prisma:generate",
     "db:migrate": "mkdir -p data && GENARA_DB_DATABASE_URL=\"${GENARA_DB_DATABASE_URL:-file:./data/genara-db.db}\" prisma migrate deploy --config databases/genara-db/prisma.config.ts",
-    "dev": "cd frontend && bun run dev",
-    "serve": "cd frontend && bun run dev",
-    "serve:prod": "cd frontend && bun run start",
+    "dev": "cd packages/frontend && bun run dev",
+    "serve": "cd packages/frontend && bun run dev",
+    "serve:prod": "cd packages/frontend && bun run start",
     "build:packages": "for p in packages/genarajs packages/model packages/declaration packages/plugin-sdk packages/engine packages/plugin-testing; do (cd $p && bun run build) || exit 1; done",
     "smoke": "cd \"$(mktemp -d)\" && node \"$OLDPWD/dist/npm/core/dist/bin/genara.js\" help >/dev/null && echo smoke: genara runs from an empty folder",
     "render": "bun cli/core/src/main.ts render --plugins ./plugins --into . --spec",
-    "build:app": "cd frontend && bun run build",
+    "build:app": "cd packages/frontend && bun run build",
     "build:cli": "bun scripts/build-cli.ts",
-    "genara": "bun cli/core/src/main.ts"
+    "genara": "bun cli/core/src/main.ts",
+    "start": "cd services/genara-oss && nest start"
   },
   "dependencies": {
     "@genara-io/engine": "^0.1.0",
@@ -56,8 +54,8 @@
     "typescript": "^6.0.3"
   },
   "workspaces": [
-    "frontend",
     "packages/*",
+    "services/*",
     "plugins",
     "plugins/*"
   ],

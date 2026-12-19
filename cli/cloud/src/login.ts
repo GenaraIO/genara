@@ -1,9 +1,9 @@
 import { createInterface } from 'node:readline/promises';
-import { DEFAULT_API_BASE, authRoot, exchangeCliLoginCode, login, pluginRoot } from '../../kit/src/platform';
+import { DEFAULT_API_BASE, authRoot, exchangeCliLoginCode, login, pluginRoot } from '../../../packages/cli-kit/src/platform';
 import { machineLabel, openBrowser, startLoopbackServer } from './browser-login';
-import { deleteCredentials, writeCredentials } from '../../../lib/config';
-import { CliError } from '../../../lib/errors';
-import { assertTerminal } from '../../kit/src/prompt';
+import { deleteCredentials, writeCredentials } from '../../../packages/core/src/config';
+import { CliError } from '../../../packages/core/src/errors';
+import { assertTerminal } from '../../../packages/cli-kit/src/prompt';
 
 const PAT_PREFIX = 'genara_pat_';
 

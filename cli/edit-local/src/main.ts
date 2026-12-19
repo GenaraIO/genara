@@ -1,7 +1,7 @@
-import { runExtension, type Extension, type ExtensionCommand } from '../../kit/src/extension';
-import { runResourceCommand } from '../../kit/src/resource-command';
-import { buildResourceSpec, findResource, formatResourceOverview, RESOURCES, VERBS } from '../../kit/src/resources';
-import { openLocalApi } from '../../kit/src/serve-link';
+import { runExtension, type Extension, type ExtensionCommand } from '../../../packages/cli-kit/src/extension';
+import { runResourceCommand } from '../../../packages/cli-kit/src/resource-command';
+import { buildResourceSpec, findResource, formatResourceOverview, RESOURCES, VERBS } from '../../../packages/cli-kit/src/resources';
+import { openLocalApi } from '../../../packages/cli-kit/src/serve-link';
 
 // `genara <noun> <verb>` on the local projects: every call goes to `genara serve api`, which holds the database.
 

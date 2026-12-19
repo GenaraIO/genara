@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { listWords, type Extension } from '../../kit/src/extension';
+import { listWords, type Extension } from '../../../packages/cli-kit/src/extension';
 import { CATALOG } from '../src/catalog';
 
 // The words a package declares are the executables npm installs, the core's catalog, and what the extension answers:

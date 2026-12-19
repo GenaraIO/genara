@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { findProject, formatProjectLines, linkCommand, runLink } from '../src/link';
-import { readProjectState, writeProjectState } from '../../../lib/config';
+import { readProjectState, writeProjectState } from '../../../packages/core/src/config';
 
 const roots: string[] = [];
 const env = { ...process.env };

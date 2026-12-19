@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-import { classifyError, CliError } from '../../../lib/errors';
-import { findClosest } from '../../kit/src/args';
-import { runInherited } from '../../kit/src/child';
-import { findExtensions, resolveExtension, type FoundExtension } from '../../kit/src/discovery';
-import { formatCommonTail } from '../../kit/src/help';
-import { applyOutputMode, printOutput, reportError, type Flags } from '../../kit/src/output';
+import { classifyError, CliError } from '../../../packages/core/src/errors';
+import { findClosest } from '../../../packages/cli-kit/src/args';
+import { runInherited } from '../../../packages/cli-kit/src/child';
+import { findExtensions, resolveExtension, type FoundExtension } from '../../../packages/cli-kit/src/discovery';
+import { formatCommonTail } from '../../../packages/cli-kit/src/help';
+import { applyOutputMode, printOutput, reportError, type Flags } from '../../../packages/cli-kit/src/output';
 import { CATALOG, findCatalogEntry, type CatalogEntry } from './catalog';
 import { changeExtensions, resolvePackages, type InstallAction, type Runner } from './install';
-import { askYesNo } from '../../kit/src/flags';
+import { askYesNo } from '../../../packages/cli-kit/src/flags';
 
 // The core `genara`: it knows no commands of its own beyond help and `extension list`. Every other word runs the
 // extension that answers it, an executable genara-<word> on the PATH, as kubectl runs kubectl-<name>.

@@ -1,7 +1,7 @@
-import { fetchProjects, type ProjectSummary } from '../../kit/src/platform';
-import { requireCredentials, readCredentials, readProjectState, writeProjectState } from '../../../lib/config';
-import { CliError } from '../../../lib/errors';
-import { assertTerminal, promptSelect, type PromptInput, type PromptOutput } from '../../kit/src/prompt';
+import { fetchProjects, type ProjectSummary } from '../../../packages/cli-kit/src/platform';
+import { requireCredentials, readCredentials, readProjectState, writeProjectState } from '../../../packages/core/src/config';
+import { CliError } from '../../../packages/core/src/errors';
+import { assertTerminal, promptSelect, type PromptInput, type PromptOutput } from '../../../packages/cli-kit/src/prompt';
 
 export function linkCommand(root: string, projectId: string, serviceIds: string[] = [], project?: ProjectSummary): void {
   // The format commands belong to the folder, not the project: linking anew keeps them.

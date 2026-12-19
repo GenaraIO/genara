@@ -1,8 +1,8 @@
-import { requireCredentials } from '../../../lib/config';
-import { runExtension, type Extension, type ExtensionCommand } from '../../kit/src/extension';
-import { callPlatformProjectApi } from '../../kit/src/platform';
-import { runResourceCommand } from '../../kit/src/resource-command';
-import { buildResourceSpec, findResource, formatResourceOverview, RESOURCES, VERBS } from '../../kit/src/resources';
+import { requireCredentials } from '../../../packages/core/src/config';
+import { runExtension, type Extension, type ExtensionCommand } from '../../../packages/cli-kit/src/extension';
+import { callPlatformProjectApi } from '../../../packages/cli-kit/src/platform';
+import { runResourceCommand } from '../../../packages/cli-kit/src/resource-command';
+import { buildResourceSpec, findResource, formatResourceOverview, RESOURCES, VERBS } from '../../../packages/cli-kit/src/resources';
 
 // `genara cloud <noun> <verb>` on the projects of the platform, with the login of `genara login`.
 

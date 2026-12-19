@@ -1,0 +1,6 @@
+{
+  "name": "@genara-io/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The business logic the local app and the platform share: the database access, projects, the modeling API, spec import and export, plugins and the render with sync."
+}

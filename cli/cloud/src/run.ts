@@ -1,12 +1,12 @@
 import { SPEC_SNAPSHOT_PATH, type ChangeOp } from '@genara-io/engine';
-import { fetchSync } from '../../kit/src/platform';
-import { CliError } from '../../../lib/errors';
-import { requireCredentials, requireProjectState } from '../../../lib/config';
-import { DiskStore } from '../../../lib/sync/disk-store';
-import { formatChangeSet, formatHints, writeRenderCopies } from '../../../lib/sync/format-sync';
-import { allowFormatCommands, readFormatSetup, type FormatCommand } from '../../../lib/sync/formatter';
-import { readSpecSnapshot, writeSpecSnapshot } from '../../../lib/sync/spec-snapshot';
-import { applyDiff, CONFLICT_HINT, rejects } from '../../../lib/sync/sync';
+import { fetchSync } from '../../../packages/cli-kit/src/platform';
+import { CliError } from '../../../packages/core/src/errors';
+import { requireCredentials, requireProjectState } from '../../../packages/core/src/config';
+import { DiskStore } from '../../../packages/core/src/sync/disk-store';
+import { formatChangeSet, formatHints, writeRenderCopies } from '../../../packages/core/src/sync/format-sync';
+import { allowFormatCommands, readFormatSetup, type FormatCommand } from '../../../packages/core/src/sync/formatter';
+import { readSpecSnapshot, writeSpecSnapshot } from '../../../packages/core/src/sync/spec-snapshot';
+import { applyDiff, CONFLICT_HINT, rejects } from '../../../packages/core/src/sync/sync';
 
 export type RunOutcome = { changed: number; written: string[]; deleted: string[]; merged: string[]; conflicts: string[] };
 

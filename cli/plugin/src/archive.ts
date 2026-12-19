@@ -1,8 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { buildProgramBundle } from '../../../lib/plugins/bundle';
-import { localPin, packArchive, readArchive } from '../../../lib/plugins/archive';
-import { isTrusted, trust } from '../../../lib/plugins/trust';
+import { buildProgramBundle } from '../../../packages/core/src/plugins/bundle';
+import { localPin, packArchive, readArchive } from '../../../packages/core/src/plugins/archive';
+import { isTrusted, trust } from '../../../packages/core/src/plugins/trust';
 
 export type PackResult = { id: string; version: string; pin: string; file: string };
 

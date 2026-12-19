@@ -1,0 +1,79 @@
+import { createHash } from 'node:crypto';
+import type { ZodType } from 'zod';
+import { getDb } from '../../db';
+import { findDrawingRows } from './workflow-support';
+import type { ApiRequest, ApiResponse } from './respond';
+
+export type ReferenceGroup = { type: string; label: string; items: { id: string; label: string }[] };
+export type CanDelete = { canDelete: boolean; planHash: string; references: ReferenceGroup[]; kept?: ReferenceGroup[] };
+
+export const failure = (status: number, code: string, params?: Record<string, unknown>): ApiResponse => ({
+  status,
+  body: { statusCode: status, code, ...(params ? { params } : {}) },
+});
+
+/** Field errors in the shape the forms read: one entry per failing path, the zod message is the code. */
+export function validateBody<T>(schema: ZodType<T>, body: unknown, code = 'ERR_VALIDATION'): { value: T } | { response: ApiResponse } {
+  const result = schema.safeParse(body);
+  if (result.success) return { value: result.data };
+  // A module with its own code reports every message that is no code of its own as that code.
+  const details = result.error.issues
+    .filter((issue) => issue.path.length > 0)
+    .map((issue) => ({ field: issue.path.join('.'), code: code === 'ERR_VALIDATION' || issue.message.startsWith('ERR_') ? issue.message : code }));
+  return { response: { status: 400, body: { statusCode: 400, code, details } } };
+}
+
+// A path segment names a project by slug or by id.
+export const findLiveProject = (key: string) => getDb().project.findFirst({ where: { OR: [{ slug: key }, { id: key }], deleted_at: null } });
+
+export type ProjectRow = NonNullable<Awaited<ReturnType<typeof findLiveProject>>>;
+
+/** The fingerprint a cascade delete carries back, so it only runs on the list the user saw. */
+export function buildPlanHash(references: ReferenceGroup[]): string {
+  const lines = references.flatMap((group) => group.items.map((item) => `${group.type}:${item.id}`)).sort();
+  return createHash('sha256').update(lines.join('\n')).digest('hex');
+}
+
+export function buildCanDelete(groups: ReferenceGroup[], kept: ReferenceGroup[] = []): CanDelete {
+  const references = groups.filter((group) => group.items.length > 0);
+  const keptGroups = kept.filter((group) => group.items.length > 0);
+  return { canDelete: references.length === 0, planHash: buildPlanHash(references), references, ...(keptGroups.length > 0 ? { kept: keptGroups } : {}) };
+}
+
+/** Null when the cascade may run: it needs the plan of the check the caller saw. */
+export function checkDeletePlan(check: CanDelete, plan: string | null): ApiResponse | null {
+  if (plan === null) return failure(400, 'ERR_DELETE_PLAN_REQUIRED');
+  if (plan !== check.planHash) return failure(409, 'ERR_DELETE_PLAN_CHANGED', { references: check.references, planHash: check.planHash });
+  return null;
+}
+
+export const buildBlocked = (code: string, check: CanDelete): ApiResponse => failure(409, code, { references: check.references, planHash: check.planHash });
+
+export const isCascade = (request: ApiRequest): boolean => request.query.get('cascade') === 'true';
+
+/** The workflows whose canvas holds an element that points at one of the ids. */
+export const findDrawingWorkflows = (projectId: string, ids: string[]): Promise<{ id: string; name: string }[]> => findDrawingRows(getDb(), projectId, ids);
+
+// The first of "<base>-copy", "<base>-copy-2", ... not taken, the base cut so the whole fits the limit.
+export function pickCopyName(base: string, taken: ReadonlySet<string>, max: number): string {
+  const build = (attempt: number): string => {
+    const suffix = attempt === 1 ? '-copy' : `-copy-${attempt}`;
+    return `${base.slice(0, max - suffix.length)}${suffix}`;
+  };
+  let attempt = 1;
+  while (taken.has(build(attempt))) attempt += 1;
+  return build(attempt);
+}
+
+/** The check of an entity only workflows can hold: the ones whose canvas draws it. */
+export async function readDrawnCanDelete(projectId: string, id: string): Promise<CanDelete> {
+  const drawing = await findDrawingWorkflows(projectId, [id]);
+  return buildCanDelete([{ type: 'workflow', label: 'Workflows', items: drawing.map((row) => ({ id: row.id, label: row.name })) }]);
+}
+
+/** Null when the delete may go on: nothing draws the entity, or a cascade carries the plan of the check; the caller then cuts the elements out. */
+export function refuseDrawnDelete(request: ApiRequest, check: CanDelete, blockedCode: string): ApiResponse | null {
+  if (check.canDelete) return null;
+  if (!isCascade(request)) return buildBlocked(blockedCode, check);
+  return checkDeletePlan(check, request.query.get('plan'));
+}

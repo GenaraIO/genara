@@ -24,7 +24,7 @@ const writeJson = (file: string, value: unknown): void => writeFileSync(file, `$
 const args = process.argv.slice(2);
 const local = args.includes('--local');
 // Every folder under cli/ with a package.json is a package; kit is the shared code bundled into them.
-const ALL = readdirSync(join(root, 'cli')).filter((dir) => dir !== 'kit' && existsSync(join(root, 'cli', dir, 'package.json')));
+const ALL = readdirSync(join(root, 'cli')).filter((dir) => existsSync(join(root, 'cli', dir, 'package.json')));
 const names = args.filter((arg) => !arg.startsWith('--'));
 const selected = names.length > 0 ? names : ALL;
 for (const name of selected) if (!ALL.includes(name)) throw new Error(`no cli package ${name}; one of ${ALL.join(', ')}`);
@@ -37,7 +37,7 @@ const workspace = new Map(readdirSync(join(root, 'packages')).flatMap((dir) => {
   return [[json.name as string, local ? `file:${join(root, 'packages', dir)}` : `^${json.version}`] as const];
 }));
 const app = readJson(join(root, 'package.json'));
-const frontend = readJson(join(root, 'frontend', 'package.json'));
+const frontend = readJson(join(root, 'packages', 'frontend', 'package.json'));
 const declared: Record<string, string> = { ...app.devDependencies, ...frontend.dependencies, ...app.dependencies };
 function pickVersion(pkg: string): string {
   const range = workspace.get(pkg) ?? declared[pkg];
@@ -79,16 +79,16 @@ const shared = { license: 'SEE LICENSE IN LICENSE.md', engines: { node: '>=24' }
 // The web app for the serve package: the standalone server without its traced node_modules (npm never packs those; the
 // package's dependencies stand in), the static files, the migrations, and the hashed externals to link at start.
 function copyWebApp(target: string): string[] {
-  const standalone = join(root, 'frontend', '.next', 'standalone');
-  if (!existsSync(join(standalone, 'frontend', 'server.js'))) throw new Error('the serve package needs the built web app: run `bun run build:app` first');
+  const standalone = join(root, 'packages', 'frontend', '.next', 'standalone');
+  if (!existsSync(join(standalone, 'packages', 'frontend', 'server.js'))) throw new Error('the serve package needs the built web app: run `bun run build:app` first');
   const appDir = join(target, 'app');
-  const nextDir = join(standalone, 'frontend', '.next');
+  const nextDir = join(standalone, 'packages', 'frontend', '.next');
   mkdirSync(join(appDir, 'frontend'), { recursive: true });
-  cpSync(join(standalone, 'frontend', 'server.js'), join(appDir, 'frontend', 'server.js'));
-  cpSync(join(standalone, 'frontend', 'package.json'), join(appDir, 'frontend', 'package.json'));
+  cpSync(join(standalone, 'packages', 'frontend', 'server.js'), join(appDir, 'frontend', 'server.js'));
+  cpSync(join(standalone, 'packages', 'frontend', 'package.json'), join(appDir, 'frontend', 'package.json'));
   cpSync(nextDir, join(appDir, 'frontend', '.next'), { recursive: true, filter: (source) => !source.startsWith(join(nextDir, 'node_modules')) });
-  cpSync(join(root, 'frontend', '.next', 'static'), join(appDir, 'frontend', '.next', 'static'), { recursive: true });
-  if (existsSync(join(root, 'frontend', 'public'))) cpSync(join(root, 'frontend', 'public'), join(appDir, 'frontend', 'public'), { recursive: true });
+  cpSync(join(root, 'packages', 'frontend', '.next', 'static'), join(appDir, 'frontend', '.next', 'static'), { recursive: true });
+  if (existsSync(join(root, 'packages', 'frontend', 'public'))) cpSync(join(root, 'packages', 'frontend', 'public'), join(appDir, 'frontend', 'public'), { recursive: true });
   cpSync(join(root, 'databases'), join(appDir, 'databases'), { recursive: true });
   const links: { alias: string; package: string }[] = [];
   const walk = (dir: string, prefix: string): void => {
@@ -121,7 +121,7 @@ for (const name of selected) {
     entry,
     name === 'core'
       ? `import { main } from ${JSON.stringify(join(source, 'src', 'main.ts'))};\nexport async function run(argv: string[]): Promise<void> { process.exitCode = await main(argv); }\n`
-      : `import { extension } from ${JSON.stringify(join(source, 'src', 'main.ts'))};\nimport { runExtension } from ${JSON.stringify(join(root, 'cli', 'kit', 'src', 'extension.ts'))};\nexport const run = (word: string, argv: string[]): Promise<void> => runExtension(extension, [word, ...argv]);\n`,
+      : `import { extension } from ${JSON.stringify(join(source, 'src', 'main.ts'))};\nimport { runExtension } from ${JSON.stringify(join(root, 'packages', 'cli-kit', 'src', 'extension.ts'))};\nexport const run = (word: string, argv: string[]): Promise<void> => runExtension(extension, [word, ...argv]);\n`,
   );
   // --splitting keeps the lazy imports lazy, so a command that needs no database never loads its driver.
   await $`bun build ${entry} --target node --format esm --splitting --packages external --outdir ${join(target, 'dist')} --entry-naming main.js`.cwd(root).quiet();

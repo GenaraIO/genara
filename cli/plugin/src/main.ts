@@ -1,10 +1,10 @@
-import { CliError, EXIT } from '../../../lib/errors';
-import { formatSyncResult, formatWarnings, putWarningsFirst, renderCommand, syncRenderCommand } from '../../../lib/sync/render';
-import { runExtension, type Extension } from '../../kit/src/extension';
-import { askYesNo, readFlag, readList } from '../../kit/src/flags';
-import { isJson, isYes, printOutput, type Flags } from '../../kit/src/output';
-import { buildRenderError } from '../../kit/src/render-output';
-import { runServeCommand } from '../../kit/src/serve-link';
+import { CliError, EXIT } from '../../../packages/core/src/errors';
+import { formatSyncResult, formatWarnings, putWarningsFirst, renderCommand, syncRenderCommand } from '../../../packages/core/src/sync/render';
+import { runExtension, type Extension } from '../../../packages/cli-kit/src/extension';
+import { askYesNo, readFlag, readList } from '../../../packages/cli-kit/src/flags';
+import { isJson, isYes, printOutput, type Flags } from '../../../packages/cli-kit/src/output';
+import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
+import { runServeCommand } from '../../../packages/cli-kit/src/serve-link';
 import { pluginPackCommand, pluginTrustCommand } from './archive';
 import { pluginDevCommand } from './dev';
 

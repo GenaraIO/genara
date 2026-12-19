@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { getRegistryUrl, publishRegistryArtifact, readRegistryCatalog } from '../../../lib/plugins/registry';
-import { buildProgramBundle, discoverProgramDirs } from '../../../lib/plugins/bundle';
+import { getRegistryUrl, publishRegistryArtifact, readRegistryCatalog } from '../../../packages/core/src/plugins/registry';
+import { buildProgramBundle, discoverProgramDirs } from '../../../packages/core/src/plugins/bundle';
 
 export type PublishResult = { ok: boolean; root: string; registry: string | null; published: string[]; unchanged: string[]; failed: string[] };
 

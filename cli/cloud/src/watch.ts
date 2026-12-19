@@ -1,6 +1,6 @@
-import { fetchProject, streamChanges } from '../../kit/src/platform';
-import { requireCredentials, requireProjectState, type Credentials } from '../../../lib/config';
-import { CliError } from '../../../lib/errors';
+import { fetchProject, streamChanges } from '../../../packages/cli-kit/src/platform';
+import { requireCredentials, requireProjectState, type Credentials } from '../../../packages/core/src/config';
+import { CliError } from '../../../packages/core/src/errors';
 import { runOnce, type RunOutcome } from './run';
 
 /** Local wall-clock time as HH:MM:SS, so a long watch shows when each sync ran. */

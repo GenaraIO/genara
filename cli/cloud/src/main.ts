@@ -1,7 +1,7 @@
-import { assertCommandLine, CliError, EXIT, isNetworkText } from '../../../lib/errors';
-import { buildFormatQuestion, readFlag, readList } from '../../kit/src/flags';
-import { runExtension, type Extension } from '../../kit/src/extension';
-import { isColor, isJson, printOutput, writeLine, type Flags } from '../../kit/src/output';
+import { assertCommandLine, CliError, EXIT, isNetworkText } from '../../../packages/core/src/errors';
+import { buildFormatQuestion, readFlag, readList } from '../../../packages/cli-kit/src/flags';
+import { runExtension, type Extension } from '../../../packages/cli-kit/src/extension';
+import { isColor, isJson, printOutput, writeLine, type Flags } from '../../../packages/cli-kit/src/output';
 import { formatProjectLines, runLink } from './link';
 import { loginCommand } from './login';
 import { publishCommand } from './publish';

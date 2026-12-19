@@ -1,5 +1,5 @@
 import { createInterface } from "node:readline";
-import type { ResourceAnswer, ResourceCall } from "../../kit/src/resources";
+import type { ResourceAnswer, ResourceCall } from "../../../packages/cli-kit/src/resources";
 import { openLocalDb } from "./local-db";
 
 // The database opens once per process, on the first call.
@@ -10,7 +10,7 @@ export async function callLocalApi(
   request: ResourceCall,
 ): Promise<ResourceAnswer> {
   await (dbReady ??= openLocalDb());
-  const { handleApiRequest } = await import("../../../src/server/api/router");
+  const { handleApiRequest } = await import("../../../packages/core/src/server/api/router");
   const answer = await handleApiRequest({
     method: request.method,
     segments: request.segments,

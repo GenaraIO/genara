@@ -1,13 +1,13 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { CliError, EXIT } from '../../../lib/errors';
-import { formatSyncResult, formatWarnings, putWarningsFirst } from '../../../lib/sync/render';
-import { runInherited } from '../../kit/src/child';
-import { findCheckoutRoot } from '../../kit/src/discovery';
-import { runExtension, type Extension } from '../../kit/src/extension';
-import { readFlag, readList } from '../../kit/src/flags';
-import { printOutput, type Flags } from '../../kit/src/output';
-import { buildRenderError } from '../../kit/src/render-output';
+import { CliError, EXIT } from '../../../packages/core/src/errors';
+import { formatSyncResult, formatWarnings, putWarningsFirst } from '../../../packages/core/src/sync/render';
+import { runInherited } from '../../../packages/cli-kit/src/child';
+import { findCheckoutRoot } from '../../../packages/cli-kit/src/discovery';
+import { runExtension, type Extension } from '../../../packages/cli-kit/src/extension';
+import { readFlag, readList } from '../../../packages/cli-kit/src/flags';
+import { printOutput, type Flags } from '../../../packages/cli-kit/src/output';
+import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
 import { serveApiLines } from './local-api';
 import { importLocalProject, initLocalProject, renderLocalProject } from './local-project';
 import { findAppDir, findBuiltServer, findNodeBinary, linkExternals, useBuiltApp } from './server-process';
@@ -21,7 +21,7 @@ async function runServe(flags: Flags): Promise<void> {
   const host = readFlag(flags, 'host') ?? process.env.HOST ?? '127.0.0.1';
   const built = findBuiltServer();
   const root = findCheckoutRoot();
-  const frontend = root && path.join(root, 'frontend');
+  const frontend = root && path.join(root, 'packages', 'frontend');
   if (!built && !(frontend && existsSync(frontend))) throw new CliError('usage', 'this installation carries no web app', 'Reinstall it: genara extension install serve, or set GENARA_APP_DIR to a built web app.');
   if (!built) {
     process.exitCode = await runInherited(['bunx', 'next', 'dev', '-H', host, '-p', port], { cwd: frontend!, forwardSignals: true });

@@ -35,34 +35,13 @@
         "typescript": "^6.0.3",
       },
     },
-    "frontend": {
-      "name": "@genara/frontend",
-      "version": "1.0.0",
-      "dependencies": {
-        "@genara-io/model": "^19.1.0",
-        "@genara-io/plugin-sdk": "^0.12.0",
-        "@tanstack/react-query": "5.101.4",
-        "@xyflow/react": "12.8.6",
-        "axios": "1.20.0",
-        "highlight.js": "11.11.2",
-        "lowlight": "3.3.0",
-        "lucide-react": "0.542.0",
-        "next": "16.4.6",
-        "react": "19.1.10",
-        "react-dom": "19.1.10",
-        "sass": "1.90.0",
-        "simple-icons": "16.24.1",
-        "yjs": "13.6.33",
-        "zod": "4.6.7",
-        "zustand": "5.0.16",
-      },
-      "devDependencies": {
-        "@types/bun": "^1.4.2",
-        "@types/node": "^22.10.7",
-        "@types/react": "19.0.14",
-        "@types/react-dom": "19.0.6",
-        "typescript": "^6.0.3",
-      },
+    "packages/cli-kit": {
+      "name": "@genara-io/cli-kit",
+      "version": "0.1.0",
+    },
+    "packages/core": {
+      "name": "@genara-io/core",
+      "version": "0.1.0",
     },
     "packages/declaration": {
       "name": "@genara-io/declaration",
@@ -94,6 +73,35 @@
         "bunup": "^0.16.32",
         "eslint": "^9.0.0",
         "typescript-eslint": "^8.0.1",
+      },
+    },
+    "packages/frontend": {
+      "name": "@genara/frontend",
+      "version": "1.0.0",
+      "dependencies": {
+        "@genara-io/model": "^19.1.0",
+        "@genara-io/plugin-sdk": "^0.12.0",
+        "@tanstack/react-query": "5.101.4",
+        "@xyflow/react": "12.8.6",
+        "axios": "1.20.0",
+        "highlight.js": "11.11.2",
+        "lowlight": "3.3.0",
+        "lucide-react": "0.542.0",
+        "next": "16.4.6",
+        "react": "19.1.10",
+        "react-dom": "19.1.10",
+        "sass": "1.90.0",
+        "simple-icons": "16.24.1",
+        "yjs": "13.6.33",
+        "zod": "4.6.7",
+        "zustand": "5.0.16",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.2",
+        "@types/node": "^22.10.7",
+        "@types/react": "19.0.14",
+        "@types/react-dom": "19.0.6",
+        "typescript": "^6.0.3",
       },
     },
     "packages/genarajs": {
@@ -682,6 +690,32 @@
         "io.genara.nestjs": "workspace:*",
       },
     },
+    "services/genara-oss": {
+      "name": "genara-oss",
+      "version": "1.0.0",
+      "dependencies": {
+        "@nestjs/common": "^12.0.1",
+        "@nestjs/core": "^12.0.1",
+        "@nestjs/platform-express": "^12.0.1",
+        "@prisma/adapter-libsql": "^7.8.0",
+        "@prisma/client": "^7.8.0",
+        "class-transformer": "^0.5.1",
+        "class-validator": "^0.15.1",
+        "dotenv": "^17.2.2",
+        "prisma": "^7.8.0",
+        "reflect-metadata": "^0.2.2",
+        "rxjs": "^7.8.1",
+      },
+      "devDependencies": {
+        "@nestjs/cli": "^12.0.0",
+        "@nestjs/schematics": "^12.0.1",
+        "@nestjs/testing": "^12.0.1",
+        "@types/bun": "^1.4.2",
+        "@types/express": "^5.0.0",
+        "@types/node": "^22.10.7",
+        "typescript": "^6.0.3",
+      },
+    },
   },
   "trustedDependencies": [
     "sharp",
@@ -749,6 +783,10 @@
 
     "@eslint/plugin-kit": ["@eslint/plugin-kit@0.4.1", "", { "dependencies": { "@eslint/core": "^0.17.0", "levn": "^0.4.1" } }, "sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA=="],
 
+    "@genara-io/cli-kit": ["@genara-io/cli-kit@workspace:packages/cli-kit"],
+
+    "@genara-io/core": ["@genara-io/core@workspace:packages/core"],
+
     "@genara-io/declaration": ["@genara-io/declaration@workspace:packages/declaration"],
 
     "@genara-io/engine": ["@genara-io/engine@workspace:packages/engine"],
@@ -761,7 +799,7 @@
 
     "@genara-io/plugin-testing": ["@genara-io/plugin-testing@workspace:packages/plugin-testing"],
 
-    "@genara/frontend": ["@genara/frontend@workspace:frontend"],
+    "@genara/frontend": ["@genara/frontend@workspace:packages/frontend"],
 
     "@humanfs/core": ["@humanfs/core@0.19.2", "", { "dependencies": { "@humanfs/types": "^0.15.0" } }, "sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA=="],
 
@@ -1510,6 +1548,8 @@
     "function-bind": ["function-bind@1.1.2", "", {}, "sha512-7XHNxH7qX9xG5mIwxkhumTox/MIRNcOgDrxWsMt2pAr23WHp6MrRlN7FBSFpCpr+oVO0F744iUgR82nJMfG2SA=="],
 
     "genara-catalog-checks": ["genara-catalog-checks@workspace:plugins/catalog-checks"],
+
+    "genara-oss": ["genara-oss@workspace:services/genara-oss"],
 
     "genara-plugin-catalog": ["genara-plugin-catalog@workspace:plugins"],
 

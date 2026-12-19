@@ -1,0 +1,40 @@
+{
+  "name": "genara-oss",
+  "version": "1.0.0",
+  "description": "Genara OSS: one program, one CLI. cli-service (commands) and ui-service (genara serve, website on localhost); the CLI is the interface for AI agents. One service per specification element, project-service for project metadata, history-service for the history. Everything lives in one SQLite file (genara-db). Projects are folders in the file system. plugin-service is a proxy to the public registry of genara.io.",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "nest build",
+    "start": "nest start",
+    "start:dev": "nest start --watch",
+    "start:prod": "node dist/src/main",
+    "test": "bun test src",
+    "prisma:generate": "prisma generate --schema prisma/genara-db/schema.prisma",
+    "prebuild": "bun run prisma:generate",
+    "pretest": "bun run prisma:generate",
+    "db:migrate": "mkdir -p data && GENARA_DB_DATABASE_URL=\"${GENARA_DB_DATABASE_URL:-file:./data/genara-db.db}\" prisma migrate deploy --config prisma.genara-db.migrate.config.ts"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.0.1",
+    "@nestjs/core": "^12.0.1",
+    "@nestjs/platform-express": "^12.0.1",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "dotenv": "^17.2.2",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1",
+    "@prisma/adapter-libsql": "^7.8.0",
+    "@prisma/client": "^7.8.0",
+    "prisma": "^7.8.0"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^12.0.0",
+    "@nestjs/schematics": "^12.0.1",
+    "@nestjs/testing": "^12.0.1",
+    "@types/bun": "^1.4.2",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.7",
+    "typescript": "^6.0.3"
+  }
+}

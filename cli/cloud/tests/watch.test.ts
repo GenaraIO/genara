@@ -13,7 +13,7 @@ const streamChanges = mock(async (_c: unknown, _p: string, onTick: () => void, s
 
 const env = { ...process.env };
 const watch = await import('../src/watch');
-const { writeProjectState } = await import('../../../lib/config');
+const { writeProjectState } = await import('../../../packages/core/src/config');
 
 const runOnce = mock(async () => ({ changed: 1, written: [], deleted: [], merged: [], conflicts: [] }));
 
@@ -125,7 +125,7 @@ describe('watchCommand', () => {
 
   // The change is not lost: the failed pull runs again until it goes through.
   it('retries a failed pull after the backoff and reports the stale window', async () => {
-    const { CliError } = await import('../../../lib/errors');
+    const { CliError } = await import('../../../packages/core/src/errors');
     runOnce.mockRejectedValueOnce(new CliError('http_error', 'sync failed (500): x'));
     const lines: string[] = [];
     const realLog = console.log;
@@ -145,7 +145,7 @@ describe('watchCommand', () => {
   });
 
   it('waits what a 429 asked for, never less than a second', async () => {
-    const { CliError } = await import('../../../lib/errors');
+    const { CliError } = await import('../../../packages/core/src/errors');
     runOnce.mockRejectedValueOnce(new CliError('http_error', 'sync failed (429): x', undefined, { status: 429, retryAfterMs: 5 }));
     runOnce.mockRejectedValueOnce(new CliError('http_error', 'sync failed (429): x', undefined, { status: 429, retryAfterMs: 60_000 }));
 
@@ -171,7 +171,7 @@ describe('watchCommand', () => {
 
 describe('pullRetryAfter', () => {
   it('takes the server wait, floors it at a second, else doubles from the base up to the cap', async () => {
-    const { CliError } = await import('../../../lib/errors');
+    const { CliError } = await import('../../../packages/core/src/errors');
     expect(watch.pullRetryAfter(new CliError('http_error', 'x', undefined, { retryAfterMs: 30_000 }), 0, 5000)).toBe(30_000);
     expect(watch.pullRetryAfter(new CliError('http_error', 'x', undefined, { retryAfterMs: 0 }), 0, 5000)).toBe(1000);
     expect(watch.pullRetryAfter(new Error('x'), 0, 5000)).toBe(5000);
@@ -245,7 +245,7 @@ describe('watch output', () => {
   });
 
   it('adds the hint of a CLI error to the error line', async () => {
-    const { CliError } = await import('../../../lib/errors');
+    const { CliError } = await import('../../../packages/core/src/errors');
     expect(watch.formatPullError(new CliError('http_error', 'sync failed (429): x', 'Wait.'))).toBe('  sync failed (429): x\n  hint: Wait.');
     expect(watch.formatPullError(new CliError('http_error', 'sync failed (500): x'))).toBe('  sync failed (500): x');
     expect(watch.formatPullError('plain')).toBe('  plain');

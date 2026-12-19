@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CliError } from '../../../lib/errors';
+import { CliError } from '../../../packages/core/src/errors';
 
 // The built web app is the Next standalone output of frontend/: server.js under frontend/, beside it at the top the
 // node_modules it traced and the databases/ folder with the migrations. GENARA_APP_DIR names that top folder.

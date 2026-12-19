@@ -32,13 +32,15 @@
     "resolveJsonModule": true
   },
   "include": [
-    "src",
-    "lib",
+    "packages/core",
+    "packages/cli-kit",
+    "services",
     "cli"
   ],
   "exclude": [
     "node_modules",
     "dist",
-    "frontend"
+    "packages/frontend",
+    "services/*/dist"
   ]
 }

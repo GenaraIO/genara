@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { CliError } from '../../../lib/errors';
-import { runInherited } from '../../kit/src/child';
+import { CliError } from '../../../packages/core/src/errors';
+import { runInherited } from '../../../packages/cli-kit/src/child';
 import { CATALOG, findByName } from './catalog';
 
 // `genara extension install|uninstall|upgrade`: the extensions are npm packages installed globally beside the core,
