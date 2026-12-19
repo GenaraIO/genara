@@ -24,6 +24,10 @@ test('maps the local project paths under the project service, with the login and
 
   await callPlatformProjectApi(credentials, { method: 'GET', segments: ['project'], query: { limit: '200' } });
   expect(seen.at(-1)!.path).toBe('/api/project-service?limit=200');
+
+  // The rendered client calls the paths of the model, which name the service project-service.
+  await callPlatformProjectApi(credentials, { method: 'GET', segments: ['project-service', 'shop', 'services'] });
+  expect(seen.at(-1)!.path).toBe('/api/project-service/shop/services');
 });
 
 test('hands a refusal back as an answer, and a rejected login as an error', async () => {

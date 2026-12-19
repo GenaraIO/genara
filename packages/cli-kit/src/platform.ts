@@ -213,7 +213,8 @@ export async function fetchProject(credentials: Credentials, projectId: string):
  */
 export async function callPlatformProjectApi(credentials: Credentials, request: { method: string; segments: string[]; query?: Record<string, string>; body?: unknown }): Promise<{ status: number; body: unknown }> {
   const [first, ...rest] = request.segments;
-  const segments = first === 'project' ? rest : request.segments;
+  // The project root already names the service, as the model (project-service) or the UI (project) calls it.
+  const segments = first === 'project' || first === 'project-service' ? rest : request.segments;
   const query = request.query && Object.keys(request.query).length > 0 ? `?${new URLSearchParams(request.query)}` : '';
   const url = [projectRoot(credentials.apiBase), ...segments.map(encodeURIComponent)].join('/') + query;
   const response = await fetch(url, { method: request.method, headers: authed(credentials), body: request.body === undefined ? undefined : JSON.stringify(request.body) });
