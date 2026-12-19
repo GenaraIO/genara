@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/helm",
-  "version": "1.43.0",
+  "version": "1.44.0",
   "displayName": "Helm Chart",
   "icon": "helm",
   "description": "Generates the deployment Helm chart (workloads, identity, secrets wiring, routes) from the spec.",
@@ -35,7 +35,7 @@
     "genara/dockerfile": "^1.0.0",
     "genara/gitlab-ci-yml": "^1.0.0",
     "genara/postgresql": "^2.17.0",
-    "genara/goose": ">=0.2.0 <0.8.0",
+    "genara/goose": ">=0.2.0 <0.9.0",
     "genara/alembic": ">=0.6.0 <0.12.0"
   },
   "compatibleWith": {},
