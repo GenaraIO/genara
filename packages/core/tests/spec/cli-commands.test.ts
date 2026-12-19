@@ -15,20 +15,18 @@ const { prepareData } = await import('../../src/server/data');
 const { call, createTestProject } = await import('../modeling/api-call');
 const { getDb } = await import('../../src/db');
 const { setRegistryFetch } = await import('../../src/plugins/registry');
-const [{ extension: serve }, { extension: plugin }, { extension: cloud }] = await Promise.all([
-  import('../../../../cli/serve/src/main'),
-  import('../../../../cli/plugin/src/main'),
-  import('../../../../cli/cloud/src/main'),
+const [{ runRenderProject }, { runPluginPack, runPluginTrust }, { runPublish }] = await Promise.all([
+  import('../../../../services/cli-serve/src/extension'),
+  import('../../../../services/cli-plugin/src/extension'),
+  import('../../../../services/cli-cloud/src/extension'),
 ]);
 
 // The command bodies as the extensions run them; `genara render --project` hands over to `genara serve render-project`.
-type Extension = typeof serve;
-const command = (extension: Extension, name: string) => extension.commands.find((entry) => entry.spec.name === name)!.run;
 const cli = {
-  genaraRender: command(serve, 'serve render-project'),
-  genaraPluginPack: command(plugin, 'plugin pack'),
-  genaraPluginTrust: command(plugin, 'plugin trust'),
-  genaraPublish: command(cloud, 'publish'),
+  genaraRender: runRenderProject,
+  genaraPluginPack: runPluginPack,
+  genaraPluginTrust: runPluginTrust,
+  genaraPublish: runPublish,
 };
 
 async function capture(run: () => Promise<void>): Promise<string> {

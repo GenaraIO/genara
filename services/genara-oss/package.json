@@ -1,7 +1,7 @@
 {
   "name": "genara-oss",
   "version": "1.0.0",
-  "description": "Genara OSS: one program, one CLI. cli-service (commands) and ui-service (genara serve, website on localhost); the CLI is the interface for AI agents. One service per specification element, project-service for project metadata, history-service for the history. Everything lives in one SQLite file (genara-db). Projects are folders in the file system. plugin-service is a proxy to the public registry of genara.io.",
+  "description": "Genara OSS: the local Genara. ui-service is the web app (genara serve). The command line is the core genara with extensions, one service each: cli, cli-cloud, cli-serve, cli-plugin, and the REST clients cli-edit-local and cli-edit-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry. Everything lives in one SQLite file (genara-db).",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {

@@ -6,7 +6,7 @@
   "license": "SEE LICENSE IN LICENSE.md",
   "scripts": {
     "build": "bun run build:app && bun scripts/build-cli.ts",
-    "test": "bun test ./packages/core ./packages/cli-kit ./services ./cli && cd packages/frontend && bun run test",
+    "test": "bun test ./packages/core ./packages/cli-kit ./services && cd packages/frontend && bun run test",
     "typecheck": "tsc --noEmit -p . && cd packages/frontend && bun run typecheck",
     "prisma:generate": "prisma generate --schema services/genara-oss/prisma/genara-db/schema.prisma",
     "prebuild": "bun run build:packages && bun run prisma:generate",
@@ -16,11 +16,11 @@
     "serve": "cd packages/frontend && bun run dev",
     "serve:prod": "cd packages/frontend && bun run start",
     "build:packages": "for p in packages/genarajs packages/model packages/declaration packages/plugin-sdk packages/engine packages/plugin-testing; do (cd $p && bun run build) || exit 1; done",
-    "smoke": "cd \"$(mktemp -d)\" && node \"$OLDPWD/dist/npm/core/dist/bin/genara.js\" help >/dev/null && echo smoke: genara runs from an empty folder",
-    "render": "bun cli/core/src/main.ts render --plugins ./plugins --into . --spec",
+    "smoke": "cd \"$(mktemp -d)\" && node \"$OLDPWD/dist/npm/cli/dist/bin/genara.js\" help >/dev/null && echo smoke: genara runs from an empty folder",
+    "render": "bun services/cli/src/main.ts render --plugins ./plugins --into . --spec",
     "build:app": "cd packages/frontend && bun run build",
     "build:cli": "bun scripts/build-cli.ts",
-    "genara": "bun cli/core/src/main.ts",
+    "genara": "bun services/cli/src/main.ts",
     "start": "cd services/genara-oss && nest start"
   },
   "dependencies": {
@@ -37,6 +37,7 @@
     "@prisma/client": "^7.8.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
+    "commander": "^14.0.0",
     "dotenv": "^17.2.2",
     "prisma": "^7.8.0",
     "reflect-metadata": "^0.2.2",

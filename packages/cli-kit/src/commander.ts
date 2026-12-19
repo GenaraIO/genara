@@ -1,0 +1,131 @@
+import { CommanderError, type Command } from 'commander';
+import { classifyError, CliError, EXIT, markCommandLine } from '../../core/src/errors';
+import { applyOutputMode, reportError, type Flags } from './output';
+
+// What the command line programs rendered by genara/commander share, called from their src/setup.ts: the global options,
+// the flags the command code reads, and how a failure ends.
+
+const GLOBAL_OPTIONS: [flags: string, description: string][] = [
+  ['--json', 'print the result as JSON on stdout; errors become JSON on stderr'],
+  ['--yes', 'accept every confirmation'],
+  ['--quiet', 'print no progress lines'],
+  ['--no-color', 'plain text without colour'],
+];
+
+let current: Flags = {};
+
+/** The global options of the command that runs: json, yes, quiet and no-color as the command code reads them. */
+export const globalFlags = (): Flags => current;
+
+/** Every command of a program, the program first. */
+export const allCommands = (command: Command): Command[] => [command, ...command.commands.flatMap(allCommands)];
+
+/** The global options as words again, for a command that hands its work to another program. */
+export const globalWords = (flags: Flags = current): string[] =>
+  (['json', 'yes', 'quiet', 'no-color'] as const).filter((name) => flags[name] === true).map((name) => `--${name}`);
+
+/**
+ * Gives every command the global options and makes commander throw instead of exiting, so `report` decides the exit
+ * code. Before each action the options are read, the output mode is set and the run counts as a command line. A REST
+ * client prints nothing but its result: `silence: false` keeps console.log, which it prints the result with.
+ */
+export function addGlobalOptions(program: Command, options: { silence?: boolean } = {}): void {
+  for (const command of allCommands(program)) {
+    for (const [flags, description] of GLOBAL_OPTIONS) if (!command.options.some((option) => option.long === flags)) command.option(flags, description);
+    // A usage error is reported like every other error (report): a code, a hint, JSON under --json.
+    command.exitOverride().showHelpAfterError(false).configureOutput({ outputError: () => undefined });
+  }
+  program.hook('preAction', (_program, action) => {
+    const values = action.optsWithGlobals();
+    current = { json: values.json === true, yes: values.yes === true, quiet: values.quiet === true, 'no-color': values.color === false };
+    if (options.silence !== false) applyOutputMode(current);
+    markCommandLine();
+  });
+}
+
+const kebab = (key: string): string => key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+
+/** The flags the command code reads, from the args of a handler: each input under its name and its option word. */
+export function flagsOf(args: object): Flags {
+  const flags: Flags = { ...current };
+  for (const [key, value] of Object.entries(args)) {
+    if (value === undefined) continue;
+    flags[key] = value;
+    flags[kebab(key)] = value;
+  }
+  return flags;
+}
+
+const USAGE_CODES: Record<string, string> = {
+  'commander.unknownOption': 'unknown_option',
+  'commander.unknownCommand': 'unknown_command',
+  'commander.optionMissingArgument': 'missing_value',
+  'commander.missingMandatoryOptionValue': 'missing_value',
+};
+
+/** A usage error of commander as ours: its message without the "error:" and its "Did you mean" as the hint. */
+export function usageError(error: CommanderError, program = 'genara'): CliError {
+  const [line = '', ...rest] = error.message.replace(/^error:\s*/, '').split('\n');
+  const suggestion = rest.join(' ').match(/\((Did you mean [^)]*)\)/)?.[1];
+  return new CliError(USAGE_CODES[error.code] ?? 'usage', line.trim(), suggestion ?? `See \`${program} --help\`.`);
+}
+
+/**
+ * How a failed command ends: help and version are no failure, a usage error of commander and anything else become the
+ * message and hint, or a JSON line under --json. A usage error comes before the options were read: --json is looked up.
+ */
+export function report(error: unknown): number {
+  if (error instanceof CommanderError) {
+    if (error.code === 'commander.helpDisplayed' || error.code === 'commander.version' || error.exitCode === 0) return EXIT.ok;
+    return reportError(usageError(error), { ...current, json: current.json === true || process.argv.includes('--json') });
+  }
+  return reportError(classifyError(error), current);
+}
+
+/** Leaves a command out of the help: one other programs call, not people. */
+export function hideCommand(program: Command, words: string[]): void {
+  let command: Command | undefined = program;
+  for (const word of words) command = command?.commands.find((candidate) => candidate.name() === word);
+  if (command) (command as unknown as { _hidden: boolean })._hidden = true;
+}
+
+/** A call of a rendered REST client: the path of the model with its parameters filled in. */
+export type ApiRequest = { method: string; path: string; query?: Record<string, unknown>; body?: unknown };
+export type ApiCall = (request: { method: string; segments: string[]; query?: Record<string, string>; body?: unknown }) => Promise<{ status: number; body: unknown }>;
+
+/** The segments of the project API for a path of the model: the model names the service project-service, the API project. */
+export function segmentsOf(path: string): string[] {
+  const segments = path.split('/').filter(Boolean).map(decodeURIComponent);
+  if (segments[0] === 'project-service') segments[0] = 'project';
+  return segments;
+}
+
+const queryOf = (query: Record<string, unknown> | undefined): Record<string, string> | undefined => {
+  const entries = Object.entries(query ?? {}).filter(([, value]) => value !== undefined && value !== null);
+  return entries.length > 0 ? Object.fromEntries(entries.map(([key, value]) => [key, Array.isArray(value) ? value.join(',') : String(value)])) : undefined;
+};
+
+const CODES: Record<number, string> = { 400: 'usage', 401: 'not_logged_in', 403: 'forbidden', 404: 'not_found', 409: 'conflict', 422: 'usage' };
+
+/** A refused call as an error: the API's code and message, the status as its kind. */
+export function refusal(request: ApiRequest, answer: { status: number; body: unknown }): CliError {
+  const body = (answer.body ?? {}) as { code?: string; message?: string; error?: string; details?: { field?: string; code?: string }[] };
+  const details = (body.details ?? []).map((detail) => [detail.field, detail.code].filter(Boolean).join(': ')).join('; ');
+  const reason = [body.code, body.message ?? body.error, details].filter(Boolean).join(': ') || JSON.stringify(answer.body).slice(0, 300);
+  return new CliError(CODES[answer.status] ?? 'error', `${request.method} ${request.path} answered ${answer.status}: ${reason}`);
+}
+
+/** A transport for a rendered REST client over a call of the project API; a refused call throws. */
+export const apiTransport =
+  (call: ApiCall) =>
+  async (request: ApiRequest): Promise<unknown> => {
+    const answer = await call({ method: request.method, segments: segmentsOf(request.path), query: queryOf(request.query), body: request.body });
+    if (answer.status >= 400) throw refusal(request, answer);
+    return answer.body;
+  };
+
+/** Every --project of the program defaults to the project the folder is linked to, as .genara/project.json names it. */
+export function defaultProject(program: Command, projectId: string | undefined): void {
+  if (!projectId) return;
+  for (const command of allCommands(program)) if (command.options.some((option) => option.long === '--project')) command.setOptionValueWithSource('project', projectId, 'default');
+}

@@ -1,42 +1,88 @@
 # Contract: Genara OSS
 
-Genara OSS: one program, one CLI. cli-service (commands) and ui-service (genara serve, website on localhost); the CLI is the interface for AI agents. One service per specification element, project-service for project metadata, history-service for the history. Everything lives in one SQLite file (genara-db). Projects are folders in the file system. plugin-service is a proxy to the public registry of genara.io.
+Genara OSS: the local Genara. ui-service is the web app (genara serve). The command line is the core genara with extensions, one service each: cli, cli-cloud, cli-serve, cli-plugin, and the REST clients cli-edit-local and cli-edit-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry. Everything lives in one SQLite file (genara-db).
 
 This file is written from the specification on every sync. It is the single source of truth.
 To change it, change the specification, not this file.
 
 ## Services
 
-### cli-service (`/cli-service`)
+### cli (`/cli`)
 
-The commands of the genara binary in the terminal (init, login, link, run, watch, render, publish, plugin dev/pack/trust, serve). No HTTP: each command is an endpoint, arguments are the body. Calls project-service, plugin-service and the registry.
+The core program genara (@genara-io/cli): help, and genara extension list|install|uninstall|upgrade. Every other word runs the extension that answers it, an executable genara-<word> on the PATH, the way kubectl runs its plugins.
 
 **Endpoints**
 
-- `POST /cli-service/init` (genara init) — CLI command, no HTTP (proposed, not in the code yet): developer in the terminal. Turns the current folder into a project: creates .genara/project.json and registers the project in genara-db through project-service.
-  - takes: body InitArgs
-- `POST /cli-service/link` (genara link) — CLI command, no HTTP: developer in the terminal. Binds the directory to a project and optionally to single services; writes .genara/project.json. No network call.
-  - takes: body LinkArgs
-- `POST /cli-service/login` (genara login) — CLI command, no HTTP: developer in the terminal. Browser login through loopback redirect with PKCE (RFC 8252), --pat or --password for headless use. Saves the session in ~/.genara/credentials.json (0600). Calls auth-service /cli-login.
-  - takes: body LoginArgs
-- `POST /cli-service/plugin/dev` (genara plugin dev) — CLI command, no HTTP: plugin author in the terminal. Live preview of a declarative plugin on localhost (port 4321): re-renders against the demo specification when a file changes. Stop with Ctrl-C.
-  - takes: body PluginDevArgs
-- `POST /cli-service/plugin/pack` (genara plugin pack) — CLI command, no HTTP: plugin author in the terminal. Builds a plugin directory into an archive file (manifest, program, checksum): <id>-<version>.genara-plugin.json.
-  - takes: body PluginPackArgs
-- `POST /cli-service/plugin/trust` (genara plugin trust) — CLI command, no HTTP: plugin author in the terminal. Shows what an archive contains and, after confirmation, trusts exactly this build (checksum): writes ~/.genara/trusted-plugins.json. Without trust, genara render refuses the archive.
-  - takes: body PluginTrustArgs
-- `POST /cli-service/publish` (genara publish) — CLI command, no HTTP: plugin author in the terminal. Builds each catalog plugin with src/apply.ts into a bundle (format 4, --target node). Skips published versions. Publishes the rest through plugin-service /publish.
-  - takes: body PublishArgs
-- `POST /cli-service/render` (genara render) — CLI command, no HTTP: plugin author in the terminal. Renders a specification file offline with plugins from disk into an empty directory. Nothing leaves the machine; archives must be trusted first (genara plugin trust).
-  - takes: body RenderArgs
-- `POST /cli-service/run` (genara run) — CLI command, no HTTP: developer in the terminal, no arguments. One sync: fetches project graph, catalog, artifacts and contributions, renders locally, compares with .genara/spec.json and writes only the changes. Conflicts end up as <datei>.rej, own edits stay.
-- `POST /cli-service/serve` (genara serve) — CLI command, no HTTP (proposed, not in the code yet): developer in the terminal. Starts all local services and ui-service on localhost, like a Jupyter notebook. Stop with Ctrl-C.
-  - takes: body ServeArgs
-- `POST /cli-service/watch` (genara watch) — CLI command, no HTTP: developer in the terminal, no arguments. Runs once, then again on every specification change: listens to project-service /:projectId/changes/stream, batches bursts (300 ms), calls genara run. Wait time on errors up to 120 s.
+- `POST /cli/extension/install` (genara extension install) — install extensions Installs official extensions by name (cloud, serve, edit-local, edit-cloud, plugin) or any npm package, with npm or with bun when genara came with bun; GENARA_PACKAGE_MANAGER=npm|bun decides instead. Examples: genara extension install serve edit-local genara extension install @acme/genara-deploy
+  - takes: body ExtensionInstallArgs
+- `POST /cli/extension/list` (genara extension list) — the installed extensions, their packages and where they were found With --all the official extensions that are not installed are listed too. Examples: genara extension list genara extension list --all --json
+  - takes: body ExtensionListArgs
+- `POST /cli/extension/uninstall` (genara extension uninstall) — remove extensions Removes the packages of the named extensions. Examples: genara extension uninstall edit-cloud
+  - takes: body ExtensionUninstallArgs
+- `POST /cli/extension/upgrade` (genara extension upgrade) — move extensions to their latest version Without names every official extension that is installed. Examples: genara extension upgrade genara extension upgrade plugin
+  - takes: body ExtensionUpgradeArgs
+- `POST /cli/help` (genara help) — help for genara, a command or a group of commands genara help alone lists the installed extensions and their words; genara help <words> shows the help of the extension that answers them. Examples: genara help genara help render genara help services list
+  - takes: body HelpArgs
 
 **Processes**
 
-- Plugins lokal ausführen: The plugin kernel in the CLI. It loads the bundles, resolves the order and renders the specification and plugins into a file tree. Replaces the request to plugin-runner.
+—
+
+### cli-cloud (`/cli-cloud`)
+
+The extension @genara-io/cli-cloud: the Genara platform from the command line. Sign in, link a folder to a project, pull its renders once or continuously, publish plugins.
+
+**Endpoints**
+
+- `POST /cli-cloud/link` (genara link) — link this folder to a platform project Writes .genara/project.json with the project and, optionally, the services this folder renders. --list shows the projects. Examples: genara link genara link --list --json genara link shop genara link shop svc-1 svc-2
+  - takes: body LinkArgs
+- `POST /cli-cloud/login` (genara login) — sign in to the Genara platform Opens the browser to sign in, or takes a personal access token with --pat. --logout forgets the stored login. Examples: genara login genara login --pat genara_pat_abc... GENARA_PAT=genara_pat_abc... genara link --list --json genara login --logout
+  - takes: body LoginArgs
+- `POST /cli-cloud/publish` (genara publish) — publish the plugins of a catalog folder Packs and uploads every plugin of the folder whose version is not on the registry yet. Examples: genara publish genara publish ./plugins --json
+  - takes: body PublishArgs
+- `POST /cli-cloud/run` (genara run) — pull the render of the linked project once Applies the changes of the platform render to this folder, keeping your edits. Examples: genara run genara run --json genara run --yes
+- `POST /cli-cloud/watch` (genara watch) — pull every render of the linked project as it happens Runs until ctrl-c; retries with backoff when the platform cannot be reached. Examples: genara watch
+
+**Processes**
+
+—
+
+### cli-plugin (`/cli-plugin`)
+
+The extension @genara-io/cli-plugin: plugin authoring offline. genara render renders a project or a spec file with plugins; genara plugin dev|pack|trust preview, pack and trust a plugin.
+
+**Endpoints**
+
+- `POST /cli-plugin/plugin/dev` (genara plugin dev) — live preview of a declarative plugin Serves a preview page for the plugin and reloads it when files change. Stop with ctrl-c. Examples: genara plugin dev genara plugin dev ./my-plugin --with ../base --port 4321
+  - takes: body PluginDevArgs
+- `POST /cli-plugin/plugin/pack` (genara plugin pack) — build a plugin directory into one archive file Writes manifest, program and checksum into one .genara-plugin.json file. Examples: genara plugin pack ./my-plugin genara plugin pack ./my-plugin --out my.genara-plugin.json --json
+  - takes: body PluginPackArgs
+- `POST /cli-plugin/plugin/trust` (genara plugin trust) — review a plugin archive and trust it Shows what the archive is and asks for trust. Without trust, render refuses to run it. The program runs with your rights. Examples: genara plugin trust my.genara-plugin.json genara plugin trust my.genara-plugin.json --yes --json
+  - takes: body PluginTrustArgs
+- `POST /cli-plugin/render` (genara render) — render a project or a spec file with plugins, offline With --spec it renders a specification file into --out (empty) or --into (existing). With --project it renders a local project into its folder; that needs the serve extension. Examples: genara render --spec spec.json --plugins ./plugins --out ./out genara render --spec spec.json --into . genara render --project shop --plan --json
+  - takes: body RenderArgs
+
+**Processes**
+
+- Plugins lokal ausfuehren: The plugin kernel in the CLI. It loads the bundles, resolves the order and renders the specification and plugins into a file tree. Replaces the request to plugin-runner.
+
+### cli-serve (`/cli-serve`)
+
+The extension @genara-io/cli-serve: the web app on localhost and the local database. genara serve starts the app, genara init creates a project; the hidden serve api and serve render-project let the other extensions use the database.
+
+**Endpoints**
+
+- `POST /cli-serve/init` (genara init) — create a local project for a folder Creates a project in the local database and writes .genara/project.json into the folder. With --from-spec the project is the specification, every id kept. Examples: genara init shop genara init shop --folder ~/work/shop --json genara init --from-spec .genara/spec.json
+  - takes: body InitArgs
+- `POST /cli-serve/serve` (genara serve) — start the web app on localhost Starts the built web app with node, or next dev in a checkout. Stop with ctrl-c. Examples: genara serve genara serve --port 4000
+  - takes: body ServeArgs
+- `POST /cli-serve/serve/api` (genara serve api) — the local API over stdin and stdout, for the other extensions Reads one JSON request per line and writes one JSON answer per line, until stdin ends. Internal: genara-services and the rest call it.
+- `POST /cli-serve/serve/render-project` (genara serve render-project) — render a local project into its folder, for genara render --project Internal: the plugin extension calls it, since the project lives in the database of this extension.
+  - takes: body ServeRenderProjectArgs
+
+**Processes**
+
+—
 
 ### history-service (`/history-service`)
 
@@ -68,8 +114,8 @@ Change history/versions (:3004, historydb). Public under /api/history-service. C
 
 - historydb Feed lesen: Reads the change entries of the project from historydb.
 - historydb Zielversion lesen: Reads the target version of the entity from historydb (entityVersion) before project-service restores it through apply-restore.
-- NATS Kontolöschung history-service: Fetches user.deleted from its own durable on USER and pseudonymizes the entries of the account in historydb.
-- NATS Projektänderung aufzeichnen: Fetches project.change from its own durable on PROJECT, writes the entry to historydb and triggers the notification of the collaborators. The old stream HISTORY (history.record) still runs empty.
+- NATS Kontoloeschung history-service: Fetches user.deleted from its own durable on USER and pseudonymizes the entries of the account in historydb.
+- NATS Projektaenderung aufzeichnen: Fetches project.change from its own durable on PROJECT, writes the entry to historydb and triggers the notification of the collaborators. The old stream HISTORY (history.record) still runs empty.
 
 ### plugin-service (`/plugin-service`)
 
@@ -132,11 +178,13 @@ The specification of a project and its meta information: name, address, folder i
 - `GET /project-service/:projectId/collections` (listCollections) — Internal.
 - `POST /project-service/:projectId/collections` (createCollection) — Internal. Reports to history-service /record.
 - `DELETE /project-service/:projectId/collections/:id` (deleteCollection) — Internal. Reports to history-service /record.
+  - takes: query DeleteQuery
 - `GET /project-service/:projectId/collections/:id` (getCollection) — Internal.
 - `PUT /project-service/:projectId/collections/:id` (replaceCollection) — Internal. Replaces the collection. Reports to history-service /record.
 - `GET /project-service/:projectId/cron-jobs` (listCronJobs) — Internal.
 - `POST /project-service/:projectId/cron-jobs` (createCronJob) — Internal. Reports to history-service /record.
 - `DELETE /project-service/:projectId/cron-jobs/:id` (deleteCronJob) — Internal. Reports to history-service /record.
+  - takes: query DeleteQuery
 - `GET /project-service/:projectId/cron-jobs/:id` (getCronJob) — Internal.
 - `PATCH /project-service/:projectId/cron-jobs/:id` (updateCronJob) — Internal. Reports to history-service /record.
 - `GET /project-service/:projectId/cron-jobs/:id/can-delete` (canDeleteCronJob) — Internal. Workflow steps and plugin assignments that block the deletion.
@@ -144,6 +192,7 @@ The specification of a project and its meta information: name, address, folder i
 - `POST /project-service/:projectId/data-types` (createDataType) — Internal. Writes to genara-db and reports to history-service /record.
   - takes: body CreateDataType
 - `DELETE /project-service/:projectId/data-types/:id` (deleteDataType) — Internal. Reports to history-service /record.
+  - takes: query DeleteQuery
 - `GET /project-service/:projectId/data-types/:id` (getDataType) — Internal.
 - `PATCH /project-service/:projectId/data-types/:id` (updateDataType) — Internal. Replaces the field list; reports to history-service /record.
   - takes: body UpdateDataType
@@ -152,6 +201,7 @@ The specification of a project and its meta information: name, address, folder i
 - `GET /project-service/:projectId/databases` (listDatabases) — Internal. Databases with kind, engine and the services that reach them through workflow arrows.
 - `POST /project-service/:projectId/databases` (createDatabase) — Internal. Kind relational, collection, keyvalue or vector. Reports to history-service /record.
 - `DELETE /project-service/:projectId/databases/:id` (deleteDatabase) — Internal. Reports to history-service /record.
+  - takes: query DeleteQuery
 - `GET /project-service/:projectId/databases/:id` (getDatabase) — Internal.
 - `PATCH /project-service/:projectId/databases/:id` (updateDatabase) — Internal. Reports to history-service /record.
 - `POST /project-service/:projectId/databases/:id/links` (linkDatabase) — Internal. Connects a service to the database (read or readwrite) through the workflow “Accesses of <service>”.
@@ -166,6 +216,7 @@ The specification of a project and its meta information: name, address, folder i
 - `POST /project-service/:projectId/events` (createEvent) — Internal. Reports to history-service /record.
   - takes: body CreateEvent
 - `DELETE /project-service/:projectId/events/:id` (deleteEvent) — Internal. Reports to history-service /record.
+  - takes: query DeleteQuery
 - `GET /project-service/:projectId/events/:id` (getEvent) — Internal.
 - `PATCH /project-service/:projectId/events/:id` (updateEvent) — Internal. Reports to history-service /record.
   - takes: body UpdateEvent
@@ -183,12 +234,18 @@ The specification of a project and its meta information: name, address, folder i
 - `PATCH /project-service/:projectId/plugins/:namespaceId/:name` (updatePlugin) — Internal. Changes the installation of a plugin in the project (on/off, version, options); writes to genara-db.
   - takes: body UpdatePlugin; path PluginParams
 - `POST /project-service/:projectId/restore` (restoreProject) — Internal.
+- `GET /project-service/:projectId/rule-sets` (listRuleSets) — The rule sets of the project.
+- `POST /project-service/:projectId/rule-sets` (createRuleSet) — Creates a rule set: constraints for fields of one type.
+- `DELETE /project-service/:projectId/rule-sets/:id` (deleteRuleSet) — Deletes a rule set.
+- `GET /project-service/:projectId/rule-sets/:id` (getRuleSet) — One rule set.
+- `PATCH /project-service/:projectId/rule-sets/:id` (updateRuleSet) — Changes a rule set.
 - `GET /project-service/:projectId/search` (search) — Internal. Search across the names of all elements of a project.
   - takes: query SearchQuery
 - `GET /project-service/:projectId/services` (listServices) — Internal. The services of the specification.
 - `POST /project-service/:projectId/services` (createService) — Internal. Reports to history-service /record.
   - takes: body CreateService
 - `DELETE /project-service/:projectId/services/:id` (deleteService) — Internal. Reports to history-service /record.
+  - takes: query DeleteQuery
 - `GET /project-service/:projectId/services/:id` (getService) — Internal.
 - `PATCH /project-service/:projectId/services/:id` (updateService) — Internal. Reports to history-service /record.
   - takes: body UpdateService
@@ -197,6 +254,7 @@ The specification of a project and its meta information: name, address, folder i
 - `POST /project-service/:projectId/services/:serviceId/endpoints` (createEndpoint) — Internal. Reports to history-service /record.
   - takes: body CreateEndpoint
 - `DELETE /project-service/:projectId/services/:serviceId/endpoints/:id` (deleteEndpoint) — Internal. Reports to history-service /record.
+  - takes: query DeleteQuery
 - `GET /project-service/:projectId/services/:serviceId/endpoints/:id` (getEndpoint) — Internal.
 - `PATCH /project-service/:projectId/services/:serviceId/endpoints/:id` (updateEndpoint) — Internal. Reports to history-service /record.
   - takes: body UpdateEndpoint
@@ -206,6 +264,7 @@ The specification of a project and its meta information: name, address, folder i
 - `POST /project-service/:projectId/services/:serviceId/processes` (createProcess) — Internal. Reports to history-service /record.
   - takes: body CreateProcess
 - `DELETE /project-service/:projectId/services/:serviceId/processes/:id` (deleteProcess) — Internal. Reports to history-service /record.
+  - takes: query DeleteQuery
 - `GET /project-service/:projectId/services/:serviceId/processes/:id` (getProcess) — Internal.
 - `PATCH /project-service/:projectId/services/:serviceId/processes/:id` (updateProcess) — Internal. Reports to history-service /record.
   - takes: body UpdateProcess
@@ -213,6 +272,7 @@ The specification of a project and its meta information: name, address, folder i
 - `GET /project-service/:projectId/tables` (listTables) — Internal.
 - `POST /project-service/:projectId/tables` (createTable) — Internal. Reports to history-service /record.
 - `DELETE /project-service/:projectId/tables/:id` (deleteTable) — Internal. Reports to history-service /record.
+  - takes: query DeleteQuery
 - `GET /project-service/:projectId/tables/:id` (getTable) — Internal.
 - `PUT /project-service/:projectId/tables/:id` (replaceTable) — Internal. Replaces the table (saving in the form). Reports to history-service /record.
 - `GET /project-service/:projectId/variables` (listVariables) — Internal.
@@ -486,6 +546,9 @@ Starts the website on localhost with genara serve and serves the frontend. The f
 - **DeleteProjectResponse** — Source: services/project-service/src/dto/delete-project.dto.ts
   - `message`: STRING?
   - `success`: BOOLEAN
+- **DeleteQuery** — A delete that also removes what uses the element: cascade true and the planHash of its can-delete check as plan.
+  - `cascade`: BOOLEAN? — --cascade: also delete what uses it, as the can-delete check listed
+  - `plan`: STRING? — --plan: the planHash of that check
 - **DerivationRow** — Prisma row Derivation (dataTypeId inherits from baseDataTypeId), as GET /:projectId/graph returns it
   - `baseDataTypeId`: STRING
   - `createdAt`: STRING
@@ -536,6 +599,14 @@ Starts the website on localhost with genara serve and serves the frontend. The f
   - `payloadDataTypeId`: STRING
   - `projectId`: STRING
   - `updatedAt`: STRING
+- **ExtensionInstallArgs** — The arguments of `genara extension install`.
+  - `names`: STRING[] — extension names or npm packages
+- **ExtensionListArgs** — The arguments of `genara extension list`.
+  - `all`: BOOLEAN? — --all: add the official extensions that are not installed
+- **ExtensionUninstallArgs** — The arguments of `genara extension uninstall`.
+  - `names`: STRING[] — extension names or npm packages
+- **ExtensionUpgradeArgs** — The arguments of `genara extension upgrade`.
+  - `names`: STRING[]? — extension names or npm packages
 - **FieldRow** — Prisma row Field from services/project-service/prisma/schema.prisma, as GET /:projectId/graph returns it
   - `createdAt`: STRING
   - `dataTypeId`: STRING
@@ -580,6 +651,8 @@ Starts the website on localhost with genara serve and serves the frontend. The f
   - `entityType`: STRING
   - `projectId`: STRING
   - `version`: DOUBLE
+- **HelpArgs** — The arguments of `genara help`.
+  - `topic`: STRING[]? — the command words
 - **HistoryListFeedResponse** — Return type, derived by the TypeScript compiler from services/history-service — feed entry
   - `action`: STRING
   - `actorId`: STRING?
@@ -612,11 +685,14 @@ Starts the website on localhost with genara serve and serves the frontend. The f
   - `newVersion`: DOUBLE
   - `restoredFromVersion`: DOUBLE
   - `state`: UNKNOWN?
-- **InitArgs** — Arguments of genara init (proposed, not in the code yet).
-  - `name`: STRING? — Project name, default the folder name
-- **LinkArgs** — Arguments of genara link.
-  - `projectId`: STRING — Project to sync against
-  - `serviceIds`: STRING[]? — Limit the sync to these services
+- **InitArgs** — The arguments of `genara init`.
+  - `folder`: STRING? — --folder: project folder (default .)
+  - `fromSpec`: STRING? — --from-spec: a specification file to create the project from
+  - `name`: STRING? — project name (default the folder name)
+- **LinkArgs** — The arguments of `genara link`.
+  - `list`: BOOLEAN? — --list: list the projects instead
+  - `project`: STRING? — project slug or id
+  - `service`: STRING? — service ids this folder renders, comma-separated
 - **ListFeed** — Source: services/history-service/src/dto/list-feed.dto.ts
   - `actorId`: STRING?
   - `entityId`: STRING?
@@ -627,10 +703,11 @@ Starts the website on localhost with genara serve and serves the frontend. The f
   - `entityId`: STRING
   - `entityType`: STRING
   - `projectId`: STRING
-- **LoginArgs** — Arguments of genara login.
-  - `apiBase`: STRING? — API base URL, default https://app.genara.io (env GENARA_API_BASE)
-  - `password`: BOOLEAN? — --password: email and password instead of the browser; conflicts with --pat
-  - `pat`: BOOLEAN? — --pat: personal access token from GENARA_PAT or a prompt
+- **LoginArgs** — The arguments of `genara login`.
+  - `apiBase`: STRING? — platform address (default https://app.genara.io)
+  - `logout`: BOOLEAN? — --logout: forget the stored login
+  - `password`: BOOLEAN? — --password: sign in with e-mail and password
+  - `pat`: STRING? — --pat: a personal access token; without a value it is asked for
 - **ModelDeclarationContribution** — Return type, derived by the TypeScript compiler from services/plugin-service
   - `annotationImport`: STRING?
   - `arrayAnnotation`: STRING?
@@ -660,10 +737,10 @@ Starts the website on localhost with genara serve and serves the frontend. The f
   - `removePaths`: STRING[]
   - `scripts`: UNKNOWN
   - `serviceIds`: STRING[]
-- **PluginDevArgs** — Arguments of genara plugin dev.
-  - `dir`: STRING? — Plugin directory, default .
-  - `port`: INTEGER? — --port: port for the preview, default 4321
-  - `with`: STRING[]? — --with: another plugin that contributes types, repeatable
+- **PluginDevArgs** — The arguments of `genara plugin dev`.
+  - `dir`: STRING? — plugin directory (default .)
+  - `port`: STRING? — --port: port for the preview (default 4000)
+  - `with`: STRING[]? — --with: another plugin that contributes types
 - **PluginInstallationRow** — Prisma row PluginInstallation; config is a Json column, empty serviceIds means all services
   - `config`: UNKNOWN
   - `createdAt`: STRING
@@ -701,9 +778,9 @@ Starts the website on localhost with genara serve and serves the frontend. The f
 - **PluginOptionValues** — Return type, derived by the TypeScript compiler from services/plugin-service
   - `label`: STRING
   - `value`: STRING
-- **PluginPackArgs** — Arguments of genara plugin pack.
-  - `dir`: STRING? — Plugin directory, default .
-  - `out`: STRING? — --out: archive file, default <id>-<version>.genara-plugin.json
+- **PluginPackArgs** — The arguments of `genara plugin pack`.
+  - `dir`: STRING? — plugin directory (default .)
+  - `out`: STRING? — --out: archive file (default <id>-<version>.genara-plugin.json)
 - **PluginParams** — Source: services/project-service/src/plugins/dto/plugin-params.dto.ts
   - `pluginId`: STRING
   - `projectId`: STRING
@@ -713,8 +790,8 @@ Starts the website on localhost with genara serve and serves the frontend. The f
   - `docsUrl`: STRING?
   - `id`: STRING
   - `label`: STRING
-- **PluginTrustArgs** — Arguments of genara plugin trust.
-  - `archive`: STRING — Plugin archive file
+- **PluginTrustArgs** — The arguments of `genara plugin trust`.
+  - `archive`: STRING — plugin archive file
 - **PredefinedDataTypeResponse** — Source: services/project-service/src/predefined-data-types/dto/predefined-data-type.dto.ts
   - `createdAt`: STRING
   - `description`: STRING?
@@ -767,8 +844,8 @@ Starts the website on localhost with genara serve and serves the frontend. The f
   - `projectId`: STRING
   - `serviceId`: STRING?
   - `updatedAt`: STRING
-- **PublishArgs** — Arguments of genara publish.
-  - `catalogDir`: STRING? — Catalog directory, default plugins
+- **PublishArgs** — The arguments of `genara publish`.
+  - `catalogDir`: STRING? — catalog folder (default ./plugins)
 - **PublishArtifact** — Source: services/plugin-service/src/dto/publish-artifact.dto.ts
   - `bundle`: UNKNOWN?
   - `compatibility`: UNKNOWN?
@@ -807,12 +884,15 @@ Starts the website on localhost with genara serve and serves the frontend. The f
 - **ReferenceItem** — Return type, derived by the TypeScript compiler from services/project-service
   - `id`: STRING
   - `label`: STRING
-- **RenderArgs** — Options of genara render.
-  - `archive`: STRING[]? — --archive: plugin archive that replaces the plugin of the same id, repeatable
-  - `out`: STRING — --out: empty directory the files are written into
+- **RenderArgs** — The arguments of `genara render`.
+  - `archive`: STRING[]? — --archive: plugin archive that replaces the plugin of the same id
+  - `into`: STRING? — --into: existing folder to update, keeping your edits (with --spec)
+  - `out`: STRING? — --out: empty directory to write into (with --spec)
+  - `plan`: BOOLEAN? — --plan: with --project: show what would change and write nothing
   - `plugins`: STRING? — --plugins: directory with one folder per plugin
-  - `services`: STRING[]? — --services: comma-separated service ids to limit the render to
-  - `spec`: STRING — --spec: project specification as JSON file
+  - `project`: STRING? — --project: local project to render into its folder (needs the serve extension)
+  - `services`: STRING[]? — --services: limit the render to these service ids
+  - `spec`: STRING? — --spec: specification as JSON
 - **ResponseDataType** — Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
   - `dataTypeId`: STRING
   - `httpStatusCode`: DOUBLE
@@ -825,8 +905,15 @@ Starts the website on localhost with genara serve and serves the frontend. The f
   - `projectId`: STRING
 - **SearchQuery** — Source: services/project-service/src/search/dto/search-query.dto.ts
   - `q`: STRING?
-- **ServeArgs** — Options of genara serve (proposed, not in the code yet).
-  - `port`: INTEGER? — --port: port of the website on localhost
+- **ServeArgs** — The arguments of `genara serve`.
+  - `host`: STRING? — --host: address to listen on (default 127.0.0.1)
+  - `port`: STRING? — --port: port (default 3000)
+- **ServeRenderProjectArgs** — The arguments of `genara serve render-project`.
+  - `archive`: STRING[]? — --archive: plugin archive that replaces the plugin of the same id
+  - `plan`: BOOLEAN? — --plan: show what would change and write nothing
+  - `plugins`: STRING? — --plugins: directory with one folder per plugin
+  - `project`: STRING? — --project: local project, slug or id
+  - `services`: STRING[]? — --services: limit the render to these service ids
 - **ServiceDependency** — Return type, derived by the TypeScript compiler from services/project-service — derived from workflow arrows
   - `fromServiceId`: STRING
   - `toServiceId`: STRING
@@ -1034,12 +1121,12 @@ Starts the website on localhost with genara serve and serves the frontend. The f
 
 ## Workflows
 
-- Änderungsverlauf ansehen und wiederherstellen: As a developer, I see what changed in the project and restore an earlier version. history-service reads the feed from genara-db and plays the old version back through the update endpoint of the specification service.
+- Aenderungsverlauf ansehen und wiederherstellen: As a developer, I see what changed in the project and restore an earlier version. history-service reads the feed from genara-db and plays the old version back through the update endpoint of the specification service.
 - Mit der CLI anmelden: As a developer, I log in the genara-cli. It uses browser login with loopback redirect and PKCE, or PAT or password for headless use. The session then lives in ~/.genara/credentials.json.
-- Modell im Browser ändern: As a developer, I start the interface on localhost with genara serve and change a data type. The frontend calls project-service directly. It writes to genara-db and reports the change to history-service. The change stream keeps open pages up to date.
-- Per MCP das Modell ändern: As a developer, I let an AI client change the model through MCP. mcp-service (public, local only) calls the specification services. They write to genara-db and report to history-service. A canvas is written with its version; a mismatch returns 409.
+- Modell im Browser aendern: As a developer, I start the interface on localhost with genara serve and change a data type. The frontend calls project-service directly. It writes to genara-db and reports the change to history-service. The change stream keeps open pages up to date.
+- Per MCP das Modell aendern: As a developer, I let an AI client change the model through MCP. mcp-service (public, local only) calls the specification services. They write to genara-db and report to history-service. A canvas is written with its version; a mismatch returns 409.
 - Plugin lokal entwickeln: As a plugin author, I develop offline. plugin dev shows a live preview. plugin pack builds an archive. plugin trust trusts exactly this build. render renders a specification with it. Nothing leaves the machine.
-- Plugin-Katalog über die öffentliche Registry: plugin-service is a proxy: catalog, artifacts and publishing go to the public registry that genara.io operates. genara publish publishes through it.
+- Plugin-Katalog ueber die oeffentliche Registry: plugin-service is a proxy: catalog, artifacts and publishing go to the public registry that genara.io operates. genara publish publishes through it.
 - Plugins im Projekt verwalten: As a developer, I see the catalog of the public registry. I install a plugin in the project and remember local plugins. project-service keeps the installations of a project in genara-db and reads the catalog through plugin-service; plugin-service also remembers the locations of local plugins.
 - Projekt anlegen: As a developer, I create a project by calling genara init in a folder. project-service creates .genara/project.json in the folder, registers the project in genara-db and reports the change to history-service.
 - Projekt mit der CLI abgleichen: As a developer, I keep my code in line with the specification. link binds the folder. run fetches the project graph from project-service and plugins through plugin-service. It renders locally and writes only the changes to the folder. watch calls run on every specification change.

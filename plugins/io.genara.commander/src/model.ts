@@ -42,7 +42,9 @@ export type CommandModel = {
   /** The function name of the handler and the stem of the args type. */
   symbol: string;
   argsType: string;
+  /** The first line of the endpoint's description; the lines after it, if any, are `details` for the help. */
   description: string;
+  details: string;
   arguments: InputModel[];
   options: InputModel[];
   call?: CallModel;
@@ -132,10 +134,16 @@ export function buildOwnCommand(spec: Spec, endpoint: Endpoint): CommandModel {
     file: commandWords.join('-'),
     symbol,
     argsType: `${pascal(symbol)}Args`,
-    description: (endpoint.description ?? endpoint.name).split('\n')[0]!.trim(),
+    ...describe(endpoint),
     ...placeInputs(inputs),
   };
 }
+
+/** The summary line of an endpoint's description, and the rest of it for the help. */
+const describe = (endpoint: Endpoint): { description: string; details: string } => {
+  const [first = '', ...rest] = (endpoint.description || endpoint.name).split('\n');
+  return { description: first.trim(), details: rest.join('\n').trim() };
+};
 
 const singular = (word: string): string =>
   word.endsWith('ies') ? `${word.slice(0, -3)}y` : /(ss|x|ch|sh)es$/.test(word) ? word.slice(0, -2) : word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word;
@@ -207,7 +215,7 @@ export function buildClientCommand(spec: Spec, endpoint: Endpoint, serviceName: 
     file: commandWords.join('-'),
     symbol,
     argsType: `${pascal(symbol)}Args`,
-    description: (endpoint.description ?? endpoint.name).split('\n')[0]!.trim(),
+    ...describe(endpoint),
     ...placeInputs(unique),
     call: {
       method,
@@ -239,21 +247,47 @@ function dedupe(commands: { command: CommandModel; endpoint: Endpoint }[]): Comm
 
 export type ClientGroup = { name: string; serviceIds: string[] };
 
-/** The apps of one run: each command line service in scope with its own endpoints, then each client group. */
-export function buildApps(spec: Spec, scope: string[], clients: ClientGroup[]): AppModel[] {
+/** A copy of a client group's app under another name, its commands under one more word: `name=group:word`. */
+export type Variant = { name: string; group: string; word: string };
+
+export function parseVariants(entries: string[]): Variant[] {
+  return entries.flatMap((entry) => {
+    const match = /^\s*([^=\s]+)\s*=\s*([^:\s]+)\s*:\s*(\S+)\s*$/.exec(entry);
+    return match ? [{ name: kebab(match[1]!), group: kebab(match[2]!), word: kebab(match[3]!) }] : [];
+  });
+}
+
+/** The commands of an app under one more word in front: their files and symbols follow. */
+function lead(commands: CommandModel[], word: string): CommandModel[] {
+  return commands.map((command) => {
+    const symbol = camel(`${word} ${command.words.join(' ')}`);
+    return { ...command, words: [word, ...command.words], file: `${word}-${command.file}`, symbol, argsType: `${pascal(symbol)}Args` };
+  });
+}
+
+/** The apps of one run: each command line service in scope with its own endpoints, then each client group and its variants. */
+export function buildApps(spec: Spec, scope: string[], clients: ClientGroup[], variants: Variant[] = []): AppModel[] {
   const services = spec.services ?? {};
   const apps: AppModel[] = [];
   for (const id of [...scope].sort((left, right) => (services[left]?.name ?? '').localeCompare(services[right]?.name ?? ''))) {
     const service = services[id];
     if (!service) continue;
     const endpoints = endpointsOf(spec, [id]);
-    apps.push({ name: kebab(service.name), dir: `services/${kebab(service.name)}`, mode: 'commands', commands: dedupe(endpoints.map((endpoint) => ({ endpoint, command: buildOwnCommand(spec, endpoint) }))) });
+    const name = kebab(service.name);
+    apps.push({ name, dir: `services/${name}`, mode: 'commands', commands: dedupe(endpoints.map((endpoint) => ({ endpoint, command: buildOwnCommand(spec, endpoint) }))) });
   }
   for (const group of [...clients].sort((left, right) => left.name.localeCompare(right.name))) {
     const members = group.serviceIds.filter((id) => services[id]).sort((left, right) => services[left]!.name.localeCompare(services[right]!.name));
     if (members.length === 0) continue;
     const commands = members.flatMap((id) => endpointsOf(spec, [id]).map((endpoint) => ({ endpoint, command: buildClientCommand(spec, endpoint, services[id]!.name, services[id]!.baseUrl ?? `/${services[id]!.name}`) })));
-    apps.push({ name: kebab(group.name), dir: `services/${kebab(group.name)}`, mode: 'client', commands: dedupe(commands) });
+    const name = kebab(group.name);
+    apps.push({ name, dir: `services/${name}`, mode: 'client', commands: dedupe(commands) });
+  }
+  // A variant is a client of the same services, told apart by its word: a service may sit in one group only.
+  const clientApps = apps.filter((app) => app.mode === 'client');
+  for (const variant of [...variants].sort((left, right) => left.name.localeCompare(right.name))) {
+    const base = clientApps.find((app) => app.name === variant.group);
+    if (base && !apps.some((app) => app.name === variant.name)) apps.push({ name: variant.name, dir: `services/${variant.name}`, mode: 'client', commands: lead(base.commands, variant.word) });
   }
   return apps;
 }

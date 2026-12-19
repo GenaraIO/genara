@@ -129,12 +129,12 @@ genara extension install plugin       # render, plugin dev|pack|trust: plugin au
 command. Rendering with a plugin folder, `genara publish` and `genara plugin pack` build the plugin program with
 Bun; they look for it on the PATH or in `GENARA_BUN`. `genara plugin dev` runs under Bun only.
 
-`bun run build` builds the web app and every package into `dist/npm/<name>`. From this checkout, before a release
+`bun run build` builds the web app and every package into `dist/npm/<service>`. From this checkout, before a release
 is on npm, pack and install them:
 
 ```sh
 bun run build:app && bun scripts/build-cli.ts --local
-cd "$(mktemp -d)" && for p in core serve edit-local; do npm pack "$OLDPWD/dist/npm/$p"; done
+cd "$(mktemp -d)" && for p in cli cli-serve cli-edit-local; do npm pack "$OLDPWD/dist/npm/$p"; done
 npm install -g ./*.tgz
 ```
 
@@ -199,7 +199,7 @@ guide will follow with the first release.
 ```sh
 bun install
 bun run prisma:generate
-bun run test         # backend, lib and command line tests, then the frontend's
+bun run test         # core, command line and service tests, then the frontend's
 bun run serve        # dev server with hot reload
 bun run genara help  # the command line from source
 bun run build        # the frontend's Next.js app, then every command line package into dist/npm/
@@ -207,18 +207,27 @@ bun run build        # the frontend's Next.js app, then every command line packa
 
 | Path | What it is |
 | --- | --- |
-| `frontend/` | The web app (Next.js): the UI routes and the `/api/*` entrance, which runs the backend in `src/` in the same process |
-| `src/` | The backend: the Nest services and the schemas the frontend shares |
-| `cli/` | The command line: `core` (`genara`), the extensions `cloud`, `serve`, `edit-local`, `edit-cloud`, `plugin`, and `kit`, the framework bundled into each |
-| `src/server/api/` | One module per part of the model, on the database |
-| `lib/` | Data access, history, spec export, render, sync, plugin loading |
-| `prisma/genara-db/` | Prisma schema and client of the SQLite database |
+| `packages/core/` | The business logic the local app and the platform share: data access, the modeling API (`src/server/api/`, one module per part of the model), history, spec import and export, render, sync, plugin loading |
+| `packages/frontend/` | The web app (Next.js): the UI routes and the `/api/*` entrance, which runs `packages/core` and the Nest services in the same process |
+| `packages/cli-kit/` | What the command line programs share: discovery of the extensions, output, errors, the platform client, the commander setup |
+| `services/genara-oss/` | The Nest services (project-service, history-service, plugin-service, ui-service), rendered by genara/nestjs, with the Prisma schema and client |
+| `services/cli*/` | The command line, rendered by genara/commander from the model: `cli` (`genara`, the dispatcher), the extensions `cli-cloud`, `cli-serve`, `cli-plugin`, and the REST clients `cli-edit-local` and `cli-edit-cloud`. Your code is in `src/handlers/`, `src/setup.ts` and the files beside them |
 | `databases/genara-db/` | SQLite migrations, applied at startup |
 | `genara/CONTRACT.md` | The model as one Markdown file. Do not edit it by hand. |
 | `.genara/spec.json` | The specification this tree was rendered from |
 | `.genara/render/` | The rendered files before formatting: the base the next sync formats and diffs against |
 | `plugins/` | The 36 plugins Genara ships: the stack this tree is rendered with, and the examples for plugin authors |
-| `packages/` | The SDK packages and `genarajs`, the template engine the nestjs and swagger plugins use |
+| `packages/` | Beside the three above: the SDK packages and `genarajs`, the template engine the nestjs and swagger plugins use |
+
+This repository is modeled in Genara and rendered with its own plugins: the services, the Nest modules, the command
+line programs and the docs under `genara/` come from `.genara/spec.json`. To change the structure, change the model and
+render; code in handlers, `setup.ts` and every file the plugins do not own stays yours:
+
+```sh
+bun run genara init --from-spec .genara/spec.json         # once: the model as a local project, every id kept
+bun run genara services list                              # edit it with the CLI, or in the web app (bun run serve)
+bun run genara render --project genara-oss --plugins ./plugins
+```
 
 The SDK packages live beside the app in this repository and are built first by `bun run build`:
 

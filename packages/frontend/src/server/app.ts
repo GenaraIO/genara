@@ -3,7 +3,6 @@ import { NestFactory } from '@nestjs/core';
 import type { INestApplicationContext } from '@nestjs/common';
 import { AppModule } from '../../../../services/genara-oss/src/app.module';
 import { DATABASES, prepareData } from '../../../core/src/server/data';
-import { CliServiceService } from '../../../../services/genara-oss/src/cli-service/cli-service.service';
 import { HistoryServiceService } from '../../../../services/genara-oss/src/history-service/history-service.service';
 import { PluginServiceService } from '../../../../services/genara-oss/src/plugin-service/plugin-service.service';
 import { ProjectServiceService } from '../../../../services/genara-oss/src/project-service/project-service.service';
@@ -18,7 +17,6 @@ async function start(): Promise<INestApplicationContext> {
   await prepareData(DATABASES);
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
   holder.genaraServices = {
-    CliServiceService: app.get(CliServiceService),
     HistoryServiceService: app.get(HistoryServiceService),
     PluginServiceService: app.get(PluginServiceService),
     ProjectServiceService: app.get(ProjectServiceService),

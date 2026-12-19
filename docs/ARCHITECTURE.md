@@ -1,28 +1,56 @@
 # Genara OSS — architecture
 
-Genara OSS: one program, one CLI. cli-service (commands) and ui-service (genara serve, website on localhost); the CLI is the interface for AI agents. One service per specification element, project-service for project metadata, history-service for the history. Everything lives in one SQLite file (genara-db). Projects are folders in the file system. plugin-service is a proxy to the public registry of genara.io.
+Genara OSS: the local Genara. ui-service is the web app (genara serve). The command line is the core genara with extensions, one service each: cli, cli-cloud, cli-serve, cli-plugin, and the REST clients cli-edit-local and cli-edit-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry. Everything lives in one SQLite file (genara-db).
 
 _Generated from the specification; edits here are overwritten on the next export._
 
 ## Services
 
-### cli-service
+### cli
 
-The commands of the genara binary in the terminal (init, login, link, run, watch, render, publish, plugin dev/pack/trust, serve). No HTTP: each command is an endpoint, arguments are the body. Calls project-service, plugin-service and the registry.
+The core program genara (@genara-io/cli): help, and genara extension list\|install\|uninstall\|upgrade. Every other word runs the extension that answers it, an executable genara-<word> on the PATH, the way kubectl runs its plugins.
+
+| Method | Path | Body | Responds with |
+| --- | --- | --- | --- |
+| POST | `/extension/install` | ExtensionInstallArgs | — |
+| POST | `/extension/list` | ExtensionListArgs | — |
+| POST | `/extension/uninstall` | ExtensionUninstallArgs | — |
+| POST | `/extension/upgrade` | ExtensionUpgradeArgs | — |
+| POST | `/help` | HelpArgs | — |
+
+### cli-cloud
+
+The extension @genara-io/cli-cloud: the Genara platform from the command line. Sign in, link a folder to a project, pull its renders once or continuously, publish plugins.
+
+| Method | Path | Body | Responds with |
+| --- | --- | --- | --- |
+| POST | `/link` | LinkArgs | — |
+| POST | `/login` | LoginArgs | — |
+| POST | `/publish` | PublishArgs | — |
+| POST | `/run` | — | — |
+| POST | `/watch` | — | — |
+
+### cli-plugin
+
+The extension @genara-io/cli-plugin: plugin authoring offline. genara render renders a project or a spec file with plugins; genara plugin dev\|pack\|trust preview, pack and trust a plugin.
+
+| Method | Path | Body | Responds with |
+| --- | --- | --- | --- |
+| POST | `/plugin/dev` | PluginDevArgs | — |
+| POST | `/plugin/pack` | PluginPackArgs | — |
+| POST | `/plugin/trust` | PluginTrustArgs | — |
+| POST | `/render` | RenderArgs | — |
+
+### cli-serve
+
+The extension @genara-io/cli-serve: the web app on localhost and the local database. genara serve starts the app, genara init creates a project; the hidden serve api and serve render-project let the other extensions use the database.
 
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |
 | POST | `/init` | InitArgs | — |
-| POST | `/link` | LinkArgs | — |
-| POST | `/login` | LoginArgs | — |
-| POST | `/plugin/dev` | PluginDevArgs | — |
-| POST | `/plugin/pack` | PluginPackArgs | — |
-| POST | `/plugin/trust` | PluginTrustArgs | — |
-| POST | `/publish` | PublishArgs | — |
-| POST | `/render` | RenderArgs | — |
-| POST | `/run` | — | — |
 | POST | `/serve` | ServeArgs | — |
-| POST | `/watch` | — | — |
+| POST | `/serve/api` | — | — |
+| POST | `/serve/render-project` | ServeRenderProjectArgs | — |
 
 ### history-service
 
@@ -125,6 +153,11 @@ The specification of a project and its meta information: name, address, folder i
 | GET | `/:projectId/plugins` | — | — |
 | PATCH | `/:projectId/plugins/:namespaceId/:name` | UpdatePlugin | — |
 | POST | `/:projectId/restore` | — | — |
+| GET | `/:projectId/rule-sets` | — | — |
+| POST | `/:projectId/rule-sets` | — | — |
+| DELETE | `/:projectId/rule-sets/:id` | — | — |
+| GET | `/:projectId/rule-sets/:id` | — | — |
+| PATCH | `/:projectId/rule-sets/:id` | — | — |
 | GET | `/:projectId/search` | — | — |
 | GET | `/:projectId/services` | — | — |
 | POST | `/:projectId/services` | CreateService | — |
@@ -601,6 +634,15 @@ Source: services/project-service/src/dto/delete-project.dto.ts
 | message | STRING | no |
 | success | BOOLEAN | yes |
 
+### DeleteQuery
+
+A delete that also removes what uses the element: cascade true and the planHash of its can-delete check as plan.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| cascade | BOOLEAN | no |
+| plan | STRING | no |
+
 ### DerivationRow
 
 Prisma row Derivation (dataTypeId inherits from baseDataTypeId), as GET /:projectId/graph returns it
@@ -687,6 +729,38 @@ Return type, derived by the TypeScript compiler from services/project-service �
 | projectId | STRING | yes |
 | updatedAt | STRING | yes |
 
+### ExtensionInstallArgs
+
+The arguments of `genara extension install`.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| names | STRING[] | yes |
+
+### ExtensionListArgs
+
+The arguments of `genara extension list`.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| all | BOOLEAN | no |
+
+### ExtensionUninstallArgs
+
+The arguments of `genara extension uninstall`.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| names | STRING[] | yes |
+
+### ExtensionUpgradeArgs
+
+The arguments of `genara extension upgrade`.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| names | STRING[] | no |
+
 ### FieldRow
 
 Prisma row Field from services/project-service/prisma/schema.prisma, as GET /:projectId/graph returns it
@@ -767,6 +841,14 @@ Source: services/history-service/src/dto/entity-ref.dto.ts
 | projectId | STRING | yes |
 | version | DOUBLE | yes |
 
+### HelpArgs
+
+The arguments of `genara help`.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| topic | STRING[] | no |
+
 ### HistoryListFeedResponse
 
 Return type, derived by the TypeScript compiler from services/history-service — feed entry
@@ -819,20 +901,23 @@ Return type, derived by the TypeScript compiler from services/history-service
 
 ### InitArgs
 
-Arguments of genara init (proposed, not in the code yet).
+The arguments of `genara init`.
 
 | Field | Type | Required |
 | --- | --- | --- |
+| folder | STRING | no |
+| fromSpec | STRING | no |
 | name | STRING | no |
 
 ### LinkArgs
 
-Arguments of genara link.
+The arguments of `genara link`.
 
 | Field | Type | Required |
 | --- | --- | --- |
-| projectId | STRING | yes |
-| serviceIds | STRING[] | no |
+| list | BOOLEAN | no |
+| project | STRING | no |
+| service | STRING | no |
 
 ### ListFeed
 
@@ -858,13 +943,14 @@ Source: services/history-service/src/dto/entity-ref.dto.ts
 
 ### LoginArgs
 
-Arguments of genara login.
+The arguments of `genara login`.
 
 | Field | Type | Required |
 | --- | --- | --- |
 | apiBase | STRING | no |
+| logout | BOOLEAN | no |
 | password | BOOLEAN | no |
-| pat | BOOLEAN | no |
+| pat | STRING | no |
 
 ### ModelDeclarationContribution
 
@@ -921,12 +1007,12 @@ Return type, derived by the TypeScript compiler from services/plugin-service
 
 ### PluginDevArgs
 
-Arguments of genara plugin dev.
+The arguments of `genara plugin dev`.
 
 | Field | Type | Required |
 | --- | --- | --- |
 | dir | STRING | no |
-| port | INTEGER | no |
+| port | STRING | no |
 | with | STRING[] | no |
 
 ### PluginInstallationRow
@@ -992,7 +1078,7 @@ Return type, derived by the TypeScript compiler from services/plugin-service
 
 ### PluginPackArgs
 
-Arguments of genara plugin pack.
+The arguments of `genara plugin pack`.
 
 | Field | Type | Required |
 | --- | --- | --- |
@@ -1022,7 +1108,7 @@ Return type, derived by the TypeScript compiler from services/plugin-service
 
 ### PluginTrustArgs
 
-Arguments of genara plugin trust.
+The arguments of `genara plugin trust`.
 
 | Field | Type | Required |
 | --- | --- | --- |
@@ -1112,7 +1198,7 @@ Return type, derived by the TypeScript compiler from services/project-service �
 
 ### PublishArgs
 
-Arguments of genara publish.
+The arguments of `genara publish`.
 
 | Field | Type | Required |
 | --- | --- | --- |
@@ -1206,15 +1292,18 @@ Return type, derived by the TypeScript compiler from services/project-service
 
 ### RenderArgs
 
-Options of genara render.
+The arguments of `genara render`.
 
 | Field | Type | Required |
 | --- | --- | --- |
 | archive | STRING[] | no |
-| out | STRING | yes |
+| into | STRING | no |
+| out | STRING | no |
+| plan | BOOLEAN | no |
 | plugins | STRING | no |
+| project | STRING | no |
 | services | STRING[] | no |
-| spec | STRING | yes |
+| spec | STRING | no |
 
 ### ResponseDataType
 
@@ -1254,11 +1343,24 @@ Source: services/project-service/src/search/dto/search-query.dto.ts
 
 ### ServeArgs
 
-Options of genara serve (proposed, not in the code yet).
+The arguments of `genara serve`.
 
 | Field | Type | Required |
 | --- | --- | --- |
-| port | INTEGER | no |
+| host | STRING | no |
+| port | STRING | no |
+
+### ServeRenderProjectArgs
+
+The arguments of `genara serve render-project`.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| archive | STRING[] | no |
+| plan | BOOLEAN | no |
+| plugins | STRING | no |
+| project | STRING | no |
+| services | STRING[] | no |
 
 ### ServiceDependency
 
@@ -1597,10 +1699,11 @@ Return type, derived by the TypeScript compiler from services/project-service
 
 ```mermaid
 flowchart LR
-  cliService[cli-service] --> historyService[history-service]
-  cliService[cli-service] --> pluginService[plugin-service]
-  cliService[cli-service] --> projectService[project-service]
-  cliService[cli-service] --> uiService[ui-service]
+  cliCloud[cli-cloud] --> historyService[history-service]
+  cliCloud[cli-cloud] --> pluginService[plugin-service]
+  cliCloud[cli-cloud] --> projectService[project-service]
+  cliServe[cli-serve] --> projectService[project-service]
+  cliServe[cli-serve] --> uiService[ui-service]
   historyService[history-service] --> projectService[project-service]
   projectService[project-service] --> historyService[history-service]
   projectService[project-service] --> pluginService[plugin-service]

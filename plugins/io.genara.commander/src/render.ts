@@ -13,22 +13,28 @@ const tsType = (input: InputModel): string => {
   return input.array ? (input.kind === 'json' ? 'unknown[]' : `${base}[]`) : base;
 };
 
-/** The executables of an app: one named after it, or one per first command word under a prefix. */
-export function binsOf(app: AppModel, prefix: string): Record<string, string> {
-  if (!prefix) return { [app.name]: 'dist/main.js' };
-  const words = [...new Set(app.commands.map((command) => command.words[0]!))].sort();
-  return Object.fromEntries(words.map((word) => [`${prefix}-${word}`, `dist/bin/${word}.js`]));
-}
-
 export const firstWords = (app: AppModel): string[] => [...new Set(app.commands.map((command) => command.words[0]!))].sort();
 
-export function renderPackageJson(app: AppModel, prefix: string): Record<string, unknown> {
-  const entries = prefix ? 'src/main.ts src/bin/*.ts' : 'src/main.ts';
+/**
+ * The executables of an app: one named after it, or one per first command word under a prefix. The dispatcher app is
+ * the prefix itself (`genara`): it hands the words it has no command for to the `<prefix>-<word>` executables.
+ */
+export function binsOf(app: AppModel, prefix: string, dispatcher = ''): Record<string, string> {
+  if (!prefix) return { [app.name]: 'dist/main.js' };
+  if (app.name === dispatcher) return { [prefix]: 'dist/main.js' };
+  return Object.fromEntries(firstWords(app).map((word) => [`${prefix}-${word}`, `dist/bin/${word}.js`]));
+}
+
+/** With a prefix an app has one executable per first word, unless it is the dispatcher. */
+export const hasWordBins = (app: AppModel, prefix: string, dispatcher = ''): boolean => prefix !== '' && app.name !== dispatcher;
+
+export function renderPackageJson(app: AppModel, prefix: string, dispatcher = ''): Record<string, unknown> {
+  const entries = hasWordBins(app, prefix, dispatcher) ? 'src/main.ts src/bin/*.ts' : 'src/main.ts';
   return {
     name: app.name,
     private: true,
     type: 'module',
-    bin: binsOf(app, prefix),
+    bin: binsOf(app, prefix, dispatcher),
     scripts: {
       build: `bun build ${entries} --target node --root src --outdir dist`,
       start: 'bun src/main.ts',
@@ -65,13 +71,17 @@ export function renderProgram(app: AppModel, prefix = ''): string {
   return `${GENERATED}
 import { readFileSync } from 'node:fs';
 import { Command, InvalidArgumentError } from 'commander';
+import { report, setup } from './setup.js';
 ${imports.join('\n')}
 
-/** The command for a list of words, creating the group commands on the way: ['plugin', 'dev'] is \`plugin dev\`. */
+/**
+ * The command for a list of words, creating the group commands on the way: ['plugin', 'dev'] is \`plugin dev\`. A word
+ * that is a command already is reused, so \`serve\` can run on its own and hold \`serve api\`.
+ */
 export function commandFor(program: Command, words: string[]): Command {
   let parent = program;
-  for (const word of words.slice(0, -1)) parent = parent.commands.find((command) => command.name() === word) ?? parent.command(word);
-  return parent.command(words.at(-1)!);
+  for (const word of words) parent = parent.commands.find((command) => command.name() === word) ?? parent.command(word);
+  return parent;
 }
 
 /** A number option or argument; anything else is refused with the value named. */
@@ -91,15 +101,29 @@ export function parseJson(value: string): unknown {
   }
 }
 
+/** The program with every command, then what src/setup.ts adds to it. */
+/** A list option: each value parsed and added, a JSON array of values taken as a whole. */
+export function collect(parse: (value: string) => unknown) {
+  return (value: string, previous: unknown[] | undefined): unknown[] => {
+    const parsed = parse(value);
+    return [...(previous ?? []), ...(parse === parseJson && Array.isArray(parsed) ? parsed : [parsed])];
+  };
+}
+
 export function buildProgram(): Command {
   const program = new Command(${q(prefix || app.name)}).showHelpAfterError();
 ${app.commands.map((command) => `  ${camel(`register ${command.file}`)}(program);`).join('\n')}
+  setup(program);
   return program;
 }
 
-/** Runs one command line: the words after the program name. */
+/** Runs one command line: the words after the program name. A failed command ends with what src/setup.ts reports. */
 export async function run(argv: string[]): Promise<void> {
-  await buildProgram().parseAsync(argv, { from: 'user' });
+  try {
+    await buildProgram().parseAsync(argv, { from: 'user' });
+  } catch (error) {
+    process.exitCode = report(error);
+  }
 }
 `;
 }
@@ -135,7 +159,8 @@ const argumentWord = (input: InputModel): string => {
 
 function optionLine(input: InputModel): string {
   const value = input.kind === 'boolean' ? '' : input.kind === 'number' ? ` <number${input.array ? '...' : ''}>` : input.kind === 'json' ? ` <json${input.array ? '...' : ''}>` : ` <value${input.array ? '...' : ''}>`;
-  const parser = input.kind === 'number' && !input.array ? ', parseNumber' : input.kind === 'json' && !input.array ? ', parseJson' : '';
+  const single = input.kind === 'number' ? 'parseNumber' : input.kind === 'json' ? 'parseJson' : '';
+  const parser = !single ? '' : input.array ? `, collect(${single})` : `, ${single}`;
   const method = input.required && input.kind !== 'boolean' ? 'requiredOption' : 'option';
   return `    .${method}(${q(`--${input.flag}${value}`)}, ${q(input.description || input.key)}${parser})`;
 }
@@ -154,8 +179,9 @@ ${[...positional, ...options].join('\n')}
 const helpers = (command: CommandModel): string[] => {
   const inputs = command.options;
   return [
-    ...(inputs.some((input) => input.kind === 'number' && !input.array) ? ['parseNumber'] : []),
-    ...(inputs.some((input) => input.kind === 'json' && !input.array) ? ['parseJson'] : []),
+    ...(inputs.some((input) => input.kind === 'number' && input.array) || inputs.some((input) => input.kind === 'json' && input.array) ? ['collect'] : []),
+    ...(inputs.some((input) => input.kind === 'number') ? ['parseNumber'] : []),
+    ...(inputs.some((input) => input.kind === 'json') ? ['parseJson'] : []),
   ];
 };
 
@@ -170,6 +196,7 @@ export function renderCommand(command: CommandModel, mode: AppModel['mode']): st
   const definition = [
     `  commandFor(program, ${JSON.stringify(command.words)})`,
     `    .description(${q(command.description)})`,
+    ...(command.details ? [`    .addHelpText('after', ${q(`\n${command.details}`)})`] : []),
     ...command.arguments.map((input) => `    .argument(${q(argumentWord(input))}, ${q(input.description || input.key)})`),
     ...command.options.map(optionLine),
     collectArgs(command),
@@ -194,6 +221,27 @@ export function register(program: Command): void {
 ${definition.join('\n')}
 ${body}
     });
+}
+`;
+}
+
+/** The hook of an app that holds your code: what all commands share, and for a REST client how it reaches the API. */
+export function renderSetup(app: AppModel): string {
+  const client = app.mode === 'client';
+  return `import type { Command } from 'commander';
+
+/**
+ * Runs once every command is registered: add global options, hooks and help here${client ? ', and set the transport with setDefaultTransport from ./transport.js when the API is not reached over HTTP' : ''}.
+ * Your code goes here; the render keeps your edits.
+ */
+export function setup(program: Command): void {
+  void program;
+}
+
+/** A command failed: print it and return the exit code. */
+export function report(error: unknown): number {
+  console.error(error instanceof Error ? error.message : String(error));
+  return 1;
 }
 `;
 }
@@ -237,14 +285,20 @@ export function httpTransport(baseUrl = process.env.${app.name.toUpperCase().rep
   };
 }
 
-let current: Transport = httpTransport();
+let fallback: Transport = httpTransport();
+let current: Transport | undefined;
 
-/** Replaces how commands reach the API: another address, a login, or a link that is no HTTP at all. */
-export const setTransport = (transport: Transport): void => {
+/** How commands reach the API unless setTransport says otherwise: for src/setup.ts, when it is not this HTTP address. */
+export const setDefaultTransport = (transport: Transport): void => {
+  fallback = transport;
+};
+
+/** Replaces how commands reach the API: another address, a login, or a fake in a test. */
+export const setTransport = (transport: Transport | undefined): void => {
   current = transport;
 };
 
-export const call = (request: ApiRequest): Promise<unknown> => current(request);
+export const call = (request: ApiRequest): Promise<unknown> => (current ?? fallback)(request);
 
 export const print = (value: unknown): void => console.log(JSON.stringify(value, null, 2));
 `;

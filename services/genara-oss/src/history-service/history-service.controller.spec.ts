@@ -1,6 +1,13 @@
 import { HistoryServiceController } from './history-service.controller';
 
 describe('HistoryServiceController', () => {
+  it('changesStream hands the request to the service', async () => {
+    const service = { changesStream: jest.fn().mockResolvedValue(undefined) };
+    const controller = new HistoryServiceController(service as never);
+    await controller.changesStream();
+    expect(service.changesStream).toHaveBeenCalledTimes(1);
+  });
+
   it('listFeed hands the request to the service', async () => {
     const service = { listFeed: jest.fn().mockResolvedValue(undefined) };
     const controller = new HistoryServiceController(service as never);

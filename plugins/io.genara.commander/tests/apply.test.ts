@@ -1,3 +1,5 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import { MemoryStore } from '@genara-io/engine';
 import { assertDeterministic, runStack } from '@genara-io/plugin-testing';
@@ -22,10 +24,12 @@ describe('a command line service', () => {
     expect(pack).toContain('.option("--out <value>", "archive file")');
     expect(pack).toContain('.option("--level <number>", "compression level", parseNumber)');
     expect(pack).toContain('.option("--dry-run", "write nothing")');
+    expect(pack).toContain('.option("--weights <number...>", "one per file", collect(parseNumber))');
     expect(pack).toContain('"dryRun": options["dryRun"]');
     expect(store.read('services/tool-cli/src/handlers/plugin-pack.ts')).toContain('export async function pluginPack(args: PluginPackArgs)');
     expect(store.read('services/tool-cli/src/types.ts')).toContain('level?: number;');
     expect(store.read('services/tool-cli/src/commands/run.ts')).toContain('["run"]');
+    expect(store.read('services/tool-cli/src/commands/plugin.ts')).toContain(`.addHelpText('after', "\\nExamples:\\n  tool plugin")`);
     expect(store.read('services/tool-cli/src/transport.ts')).toBeNull();
   });
 
@@ -59,6 +63,63 @@ describe('a REST client group', () => {
     const store = await render({ ...SPEC, plugins } as never);
     expect(JSON.parse(store.read('services/shop-cli/package.json')!).bin).toEqual({ 'shop-orders': 'dist/bin/orders.js', 'shop-shops': 'dist/bin/shops.js' });
     expect(store.read('services/shop-cli/src/bin/orders.ts')).toContain('await run(["orders", ...process.argv.slice(2)]);');
+  });
+});
+
+describe('options', () => {
+  test('the dispatcher is the prefix itself; a variant is a second client under one more word', async () => {
+    const options = { clients: [{ name: 'shop-cli', serviceIds: ['api'] }], binPrefix: 'shop', dispatcher: 'tool-cli', variants: ['shop-cloud=shop-cli:cloud'] };
+    const plugins = [{ ...(SPEC.plugins as unknown as object[])[0]!, configuration: { rules: {}, options } }];
+    const store = await render({ ...SPEC, plugins } as never);
+    expect(JSON.parse(store.read('services/tool-cli/package.json')!).bin).toEqual({ shop: 'dist/main.js' });
+    expect(store.list().some((path) => path.startsWith('services/tool-cli/src/bin/'))).toBe(false);
+    expect(JSON.parse(store.read('services/shop-cli/package.json')!).bin).toEqual({ 'shop-orders': 'dist/bin/orders.js', 'shop-shops': 'dist/bin/shops.js' });
+    expect(JSON.parse(store.read('services/shop-cloud/package.json')!).bin).toEqual({ 'shop-cloud': 'dist/bin/cloud.js' });
+    expect(store.read('services/shop-cloud/src/commands/cloud-orders-list.ts')).toContain('commandFor(program, ["cloud","orders","list"])');
+    expect(store.read('services/shop-cloud/src/types.ts')).toContain('export interface CloudOrdersListArgs');
+    expect(store.read('services/shop-cloud/src/transport.ts')).toContain('SHOP_CLOUD_API_URL');
+  });
+});
+
+describe('the program', () => {
+  test('setup runs after the commands; a command can hold subcommands; a failure is reported', async () => {
+    const store = await render();
+    expect(store.read('services/tool-cli/src/setup.ts')).toContain('export function setup(program: Command): void');
+    const program = store.read('services/tool-cli/src/program.ts')!;
+    expect(program.indexOf('setup(program);')).toBeGreaterThan(program.indexOf('registerRun(program);'));
+    // Run the rendered app: commander resolves from this plugin's node_modules.
+    const dir = mkdtempSync(join(import.meta.dir, '.app-'));
+    try {
+      for (const path of store.list().filter((file) => file.startsWith('services/tool-cli/'))) {
+        const target = join(dir, path.slice('services/tool-cli/'.length));
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, store.read(path)!);
+      }
+      const program = (await import(join(dir, 'src/program.ts'))) as {
+        run: (argv: string[]) => Promise<void>;
+        collect: (parse: (value: string) => unknown) => (value: string, previous: unknown[] | undefined) => unknown[];
+        parseJson: (value: string) => unknown;
+        parseNumber: (value: string) => number;
+      };
+      const { run } = program;
+      // A list option collects its values parsed; a JSON array is the whole list.
+      expect(program.collect(program.parseNumber)('3', [1])).toEqual([1, 3]);
+      expect(program.collect(program.parseJson)('[{"a":1},{"b":2}]', undefined)).toEqual([{ a: 1 }, { b: 2 }]);
+      const errors: string[] = [];
+      const error = console.error;
+      console.error = (message: string) => errors.push(message);
+      try {
+        await run(['plugin']);
+        await run(['plugin', 'pack', './x']);
+      } finally {
+        console.error = error;
+      }
+      expect(errors).toEqual(['plugin is not implemented yet', 'plugin pack is not implemented yet']);
+      expect(process.exitCode).toBe(1);
+      process.exitCode = 0;
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

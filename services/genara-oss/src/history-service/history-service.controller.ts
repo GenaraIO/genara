@@ -11,6 +11,11 @@ import { HistoryServiceService } from './history-service.service';
 export class HistoryServiceController {
   constructor(private readonly service: HistoryServiceService) {}
 
+  @Get('/:projectId/changes/stream')
+  changesStream(): Promise<void> {
+    return this.service.changesStream();
+  }
+
   @Get('/feed')
   listFeed(@Query() query: ListFeed): Promise<HistoryListFeedResponse[]> {
     return this.service.listFeed(query);

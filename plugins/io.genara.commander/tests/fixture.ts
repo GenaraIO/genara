@@ -25,6 +25,7 @@ export const SPEC: Partial<ProjectSpecification> = {
     ...field('f2', 'packArgs', 'out', 'STRING', '--out: archive file'),
     ...field('f3', 'packArgs', 'level', 'INTEGER', '--level: compression level'),
     ...field('f4', 'packArgs', 'dryRun', 'BOOLEAN', '--dry-run: write nothing'),
+    ...field('f7', 'packArgs', 'weights', 'INTEGER', '--weights: one per file', { isArray: true }),
     ...field('f5', 'orderBody', 'total', 'DOUBLE', 'Total amount', { isRequired: true }),
     ...field('f6', 'orderBody', 'items', 'STRING', 'Item ids', { isArray: true }),
   } as never,
@@ -36,8 +37,9 @@ export const SPEC: Partial<ProjectSpecification> = {
     e5: { id: 'e5', serviceId: 'api', name: 'getOrder', method: 'GET', path: '/:shopId/orders/:id' },
     e6: { id: 'e6', serviceId: 'api', name: 'cancelOrder', method: 'POST', path: '/:shopId/orders/:id/cancel' },
     e7: { id: 'e7', serviceId: 'api', name: 'findShops', method: 'GET', path: '/' },
+    e8: { id: 'e8', serviceId: 'cli', name: 'genara plugin', method: 'POST', path: '/plugin', description: 'Lists the plugins.\nExamples:\n  tool plugin' },
   } as never,
-  plugins: [{ id: 'genara/commander', version: '0.1.0', enabled: true, serviceIds: ['cli'], configuration: { rules: {}, options: { clients: [{ name: 'shop-cli', serviceIds: ['api'] }], binPrefix: '' } } }] as never,
+  plugins: [{ id: 'genara/commander', version: '0.2.0', enabled: true, serviceIds: ['cli'], configuration: { rules: {}, options: { clients: [{ name: 'shop-cli', serviceIds: ['api'] }], binPrefix: '' } } }] as never,
 };
 
 const parsed = parseManifestV2(manifestJson);

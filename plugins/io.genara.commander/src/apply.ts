@@ -1,13 +1,15 @@
 import { definePlugin, type PluginContext, type ServiceGroup } from '@genara-io/plugin-sdk';
-import { buildApps } from './model.js';
+import { buildApps, parseVariants } from './model.js';
 import {
   firstWords,
+  hasWordBins,
   renderBin,
   renderCommand,
   renderHandler,
   renderMain,
   renderPackageJson,
   renderProgram,
+  renderSetup,
   renderTest,
   renderTransport,
   renderTsconfig,
@@ -28,14 +30,17 @@ export default definePlugin({
     const scope = referenceOf(ctx)?.serviceIds ?? [];
     const clients = (ctx.config.options.clients ?? []) as ServiceGroup[];
     const prefix = String(ctx.config.options.binPrefix ?? '');
-    for (const app of buildApps(ctx.specData, scope, clients)) {
+    const dispatcher = String(ctx.config.options.dispatcher ?? '');
+    const variants = parseVariants((ctx.config.options.variants ?? []) as string[]);
+    for (const app of buildApps(ctx.specData, scope, clients, variants)) {
       const at = (path: string): string => `${app.dir}/${path}`;
-      await ctx.workspace.mergeJson(at('package.json'), renderPackageJson(app, prefix) as never);
+      await ctx.workspace.mergeJson(at('package.json'), renderPackageJson(app, prefix, dispatcher) as never);
       await ctx.workspace.write(at('tsconfig.json'), renderTsconfig());
       await ctx.workspace.write(at('src/main.ts'), renderMain());
       await ctx.workspace.write(at('src/program.ts'), renderProgram(app, prefix));
       await ctx.workspace.write(at('src/types.ts'), renderTypes(app));
-      if (prefix) for (const word of firstWords(app)) await ctx.workspace.write(at(`src/bin/${word}.ts`), renderBin(word));
+      await ctx.workspace.write(at('src/setup.ts'), renderSetup(app));
+      if (hasWordBins(app, prefix, dispatcher)) for (const word of firstWords(app)) await ctx.workspace.write(at(`src/bin/${word}.ts`), renderBin(word));
       if (app.mode === 'client') await ctx.workspace.write(at('src/transport.ts'), renderTransport(app));
       for (const command of app.commands) {
         await ctx.workspace.write(at(`src/commands/${command.file}.ts`), renderCommand(command, app.mode));

@@ -17,6 +17,8 @@ let savedLog: typeof console.log | undefined;
 
 export function applyOutputMode(flags: Flags): void {
   if (!isJson(flags) && !isQuiet(flags)) return;
+  // A second call (a command that runs another one in-process) must not save the silenced console.log.
+  if (savedLog !== undefined) return;
   savedLog = console.log;
   console.log = () => undefined;
   console.info = () => undefined;

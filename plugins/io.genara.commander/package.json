@@ -1,6 +1,6 @@
 {
   "name": "io.genara.commander",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,6 +14,7 @@
   "devDependencies": {
     "@genara-io/engine": "^0.1.0",
     "@genara-io/plugin-testing": "^0.1.0",
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "commander": "^14.0.0"
   }
 }

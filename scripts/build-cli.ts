@@ -3,17 +3,18 @@ import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readF
 import { join, resolve } from 'node:path';
 import { $ } from 'bun';
 
-// Builds the npm packages of the command line into dist/npm/<name>, one per folder in cli/ (kit is bundled into each):
-//   core        @genara-io/cli             `genara`: help, `extension list`, and the dispatch to genara-<word>
-//   cloud       @genara-io/cli-cloud       login, link, run, watch, publish
-//   serve       @genara-io/cli-serve       serve, init, and the local database; carries the built web app in app/
-//   edit-local  @genara-io/cli-edit-local  <noun> <verb> on local projects, through `genara serve api`
-//   edit-cloud  @genara-io/cli-edit-cloud  cloud <noun> <verb> on platform projects
-//   plugin      @genara-io/cli-plugin      render, plugin dev|pack|trust
-// Each package is one node bundle with a small bin per command word; what the bundle still imports becomes its
-// dependencies. Nothing is published here: a person runs `npm publish` in each folder.
+// Builds the npm packages of the command line into dist/npm/<service>, one per command line service in services/ whose
+// package.json names its npm package under "genara" (genara/commander renders them; packages/cli-kit is bundled in):
+//   cli             @genara-io/cli             `genara`: help, `extension list`, and the dispatch to genara-<word>
+//   cli-cloud       @genara-io/cli-cloud       login, link, run, watch, publish
+//   cli-serve       @genara-io/cli-serve       serve, init, and the local database; carries the built web app in app/
+//   cli-edit-local  @genara-io/cli-edit-local  <noun> <verb> on local projects, through `genara serve api`
+//   cli-edit-cloud  @genara-io/cli-edit-cloud  cloud <noun> <verb> on platform projects
+//   cli-plugin      @genara-io/cli-plugin      render, plugin dev|pack|trust
+// Each package is one node bundle of the service's src/program.ts with a small bin per command word; what the bundle
+// still imports becomes its dependencies. Nothing is published here: a person runs `npm publish` in each folder.
 //
-//   bun scripts/build-cli.ts [--local] [names...]
+//   bun scripts/build-cli.ts [--local] [services...]
 // --local: the workspace packages as file: links to this checkout, for `npm i -g dist/npm/<name>` before they are on npm.
 
 const root = resolve(import.meta.dir, '..');
@@ -23,11 +24,11 @@ const writeJson = (file: string, value: unknown): void => writeFileSync(file, `$
 
 const args = process.argv.slice(2);
 const local = args.includes('--local');
-// Every folder under cli/ with a package.json is a package; kit is the shared code bundled into them.
-const ALL = readdirSync(join(root, 'cli')).filter((dir) => existsSync(join(root, 'cli', dir, 'package.json')));
-const names = args.filter((arg) => !arg.startsWith('--'));
+// Every service whose package.json names an npm package under "genara" is one; `cloud` stands for cli-cloud.
+const ALL = readdirSync(join(root, 'services')).filter((dir) => existsSync(join(root, 'services', dir, 'package.json')) && readJson(join(root, 'services', dir, 'package.json')).genara?.package);
+const names = args.filter((arg) => !arg.startsWith('--')).map((name) => (ALL.includes(name) ? name : `cli-${name}`));
 const selected = names.length > 0 ? names : ALL;
-for (const name of selected) if (!ALL.includes(name)) throw new Error(`no cli package ${name}; one of ${ALL.join(', ')}`);
+for (const name of selected) if (!ALL.includes(name)) throw new Error(`no command line service ${name}; one of ${ALL.join(', ')}`);
 
 // Where a dependency's version comes from: the workspace packages, then the declared ranges, then what is installed.
 const workspace = new Map(readdirSync(join(root, 'packages')).flatMap((dir) => {
@@ -57,7 +58,7 @@ const packageOf = (specifier: string): string | null => {
 // Every bare import a built file keeps: static, dynamic and re-exports.
 function listImports(dir: string): Set<string> {
   const found = new Set<string>();
-  const pattern = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)["']([^"'.\/][^"']*)["']/g;
+  const pattern = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)["']([^"'.\/\s:][^"'\s]*)["']/g;
   for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith('.js')) continue;
     const text = readFileSync(join(entry.parentPath, entry.name), 'utf8');
@@ -72,7 +73,7 @@ function listImports(dir: string): Set<string> {
 // The packages plugin programs import at run time: a package that renders with plugins installs them beside itself,
 // so one SDK serves the plugins and the host (findNodeModules looks for it there).
 const PLUGIN_HOST = ['@genara-io/declaration', '@genara-io/plugin-sdk', '@genara-io/engine', '@genara-io/plugin-testing', '@genara-io/genarajs', '@genara-io/model', 'typescript'];
-const RENDERS = new Set(['plugin', 'serve']);
+const RENDERS = new Set(['cli-plugin', 'cli-serve']);
 
 const shared = { license: 'SEE LICENSE IN LICENSE.md', engines: { node: '>=24' }, repository: { type: 'git', url: 'git+https://github.com/genara-io/genara.git' } };
 
@@ -109,56 +110,49 @@ function copyWebApp(target: string): string[] {
 }
 
 for (const name of selected) {
-  const source = join(root, 'cli', name);
+  const source = join(root, 'services', name);
   const manifest = readJson(join(source, 'package.json'));
+  const isCore = !manifest.genara.commands;
   const target = join(out, name);
   rmSync(target, { recursive: true, force: true });
   mkdirSync(join(target, 'dist', 'bin'), { recursive: true });
 
-  // One entry that exports run(); the bins call it with their word, so one bundle serves every word of the package.
-  const entry = join(target, 'entry.ts');
-  writeFileSync(
-    entry,
-    name === 'core'
-      ? `import { main } from ${JSON.stringify(join(source, 'src', 'main.ts'))};\nexport async function run(argv: string[]): Promise<void> { process.exitCode = await main(argv); }\n`
-      : `import { extension } from ${JSON.stringify(join(source, 'src', 'main.ts'))};\nimport { runExtension } from ${JSON.stringify(join(root, 'packages', 'cli-kit', 'src', 'extension.ts'))};\nexport const run = (word: string, argv: string[]): Promise<void> => runExtension(extension, [word, ...argv]);\n`,
-  );
+  // The program exports run(argv); the bins call it with their word, so one bundle serves every word of the package.
   // --splitting keeps the lazy imports lazy, so a command that needs no database never loads its driver.
-  await $`bun build ${entry} --target node --format esm --splitting --packages external --outdir ${join(target, 'dist')} --entry-naming main.js`.cwd(root).quiet();
-  rmSync(entry);
+  await $`bun build ${join(source, 'src', 'program.ts')} --target node --format esm --splitting --packages external --outdir ${join(target, 'dist')} --entry-naming main.js`.cwd(root).quiet();
 
-  const words: string[] = name === 'core' ? [] : manifest.genara.commands;
+  const words: string[] = isCore ? [] : manifest.genara.commands;
   const bin: Record<string, string> = {};
-  const writeBin = (command: string, call: string): void => {
+  const writeBin = (command: string, argv: string): void => {
     const file = join(target, 'dist', 'bin', `${command}.js`);
-    writeFileSync(file, `#!/usr/bin/env node\nimport { run } from '../main.js';\nawait ${call};\n`);
+    writeFileSync(file, `#!/usr/bin/env node\nimport { run } from '../main.js';\nawait run(${argv});\n`);
     chmodSync(file, 0o755);
     bin[command] = `dist/bin/${command}.js`;
   };
-  if (name === 'core') writeBin('genara', 'run(process.argv.slice(2))');
-  for (const word of words) writeBin(`genara-${word}`, `run(${JSON.stringify(word)}, process.argv.slice(2))`);
+  if (isCore) writeBin('genara', 'process.argv.slice(2)');
+  for (const word of words) writeBin(`genara-${word}`, `[${JSON.stringify(word)}, ...process.argv.slice(2)]`);
 
   const needed = listImports(join(target, 'dist'));
   if (RENDERS.has(name)) for (const pkg of PLUGIN_HOST) needed.add(pkg);
   const files = ['dist', 'README.md', 'LICENSE.md'];
-  if (name === 'serve') {
+  if (name === 'cli-serve') {
     for (const pkg of copyWebApp(target)) needed.add(pkg);
     files.push('app');
   }
   const dependencies = Object.fromEntries([...needed].sort().map((pkg) => [pkg, pickVersion(pkg)]));
   writeJson(join(target, 'package.json'), {
-    name: manifest.name,
+    name: manifest.genara.package,
     version: manifest.version,
     ...shared,
     description: manifest.description,
     type: 'module',
     bin,
     files,
-    ...(manifest.genara ? { genara: { summary: manifest.genara.summary, commands: words } } : {}),
+    ...(isCore ? {} : { genara: { summary: manifest.genara.summary, commands: words } }),
     dependencies,
   });
   cpSync(join(root, 'LICENSE.md'), join(target, 'LICENSE.md'));
   cpSync(join(root, 'docs', 'CLI.md'), join(target, 'README.md'));
-  console.log(`built ${manifest.name} in ${target}: ${Object.keys(bin).join(', ')}; ${Object.keys(dependencies).length} dependencies`);
+  console.log(`built ${manifest.genara.package} in ${target}: ${Object.keys(bin).join(', ')}; ${Object.keys(dependencies).length} dependencies`);
 }
 if (local) console.log('with file: links to the workspace packages of this checkout');

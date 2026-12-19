@@ -8,8 +8,8 @@ the way kubectl runs its plugins. Install only the extensions you need:
 | `@genara-io/cli` | `genara` itself: `help`, `extension list`, and the dispatch to the extensions |
 | `@genara-io/cli-cloud` | `login`, `link`, `run`, `watch`, `publish`: the Genara platform |
 | `@genara-io/cli-serve` | `serve`, `init`: the web app and the local database |
-| `@genara-io/cli-edit-local` | `<noun> list\|get\|create\|update\|delete` on local projects (needs cli-serve) |
-| `@genara-io/cli-edit-cloud` | `cloud <noun> list\|get\|create\|update\|delete` on platform projects (needs `genara login`) |
+| `@genara-io/cli-edit-local` | `<noun> <verb>` on local projects: `services list`, `endpoints create`, ... (needs cli-serve) |
+| `@genara-io/cli-edit-cloud` | `cloud <noun> <verb>` on platform projects (needs `genara login`) |
 | `@genara-io/cli-plugin` | `render`, `plugin dev`, `plugin pack`, `plugin trust`: plugin authoring |
 
 ```sh
@@ -265,41 +265,37 @@ genara plugin trust my.genara-plugin.json --yes --json
 
 Agent: review the archive first, then pass `--yes`. Without a terminal and without `--yes`, the exit code is 2.
 
-### Resources: `<noun> list|get|create|update|delete`
+### Resources: `<noun> <verb>`
 
-Every part of a local project as a command, against the local database. The nouns are `projects`,
-`services`, `endpoints`, `processes`, `data-types`, `enums`, `events`, `cron-jobs`, `databases`,
-`tables`, `collections`, `variables`, `rule-sets`, `external-tools` and `workflows`. Each has the five
-verbs; `genara help <noun>` lists them, `genara <noun> <verb> --help` shows the options.
+Every part of a local project as a command, against the local database. The commands are rendered from the REST
+endpoints of `project-service` in the model of Genara OSS (genara/commander): the noun is the last part of the path,
+the verb comes from the endpoint's name. `genara help` lists the nouns, `genara help <noun>` its verbs, and
+`genara <noun> <verb> --help` the options.
 
 ```sh
 genara projects list
-genara services create --project shop --set name=orders --set baseUrl=/orders
+genara services create --project shop --name orders --base-url /orders
 genara services list --project shop
-genara endpoints create --project shop --service <id> --set name="List orders" --set method=GET --set path=/orders
-genara data-types create --project shop --data @order.json --json
-genara services update --project shop <id> --set description="the orders"
-genara services delete --project shop <id>
-genara services delete --project shop <id> --cascade
+genara endpoints create --project shop --service <id> --name "List orders" --method GET --path /orders
+genara data-types create --project shop --name Order --fields '[{"name":"id","type":"STRING","isRequired":true,"isArray":false}]'
+genara services update <id> --project shop --description "the orders"
+genara services can-delete <id> --project shop
+genara services delete <id> --project shop --cascade --plan <planHash of can-delete>
 ```
 
 - `--project <slug|id>` names the project; without it the command takes the project this folder is
   linked to (`.genara/project.json`). `projects` needs none.
-- `endpoints` and `processes` belong to a service: `--service <id>`. `processes list` without
-  `--service` lists every process of the project.
-- The fields of `create` and `update` come from `--data` (a JSON object, or `@file` with one) and
-  `--set key=value` on top. A value that parses as JSON is taken as such (`42`, `true`, `["a"]`,
-  `{"a":1}`); other text stays a string. The API checks the fields and names each refused one.
-- `list` prints a table of the main columns; `get` prints every field as `key: value`. `--json` prints
-  the records as the API answers them.
-- `delete` stops when something still points at the record and lists what, with exit code 1. `--cascade`
-  deletes it together with everything listed, and only with the list the first call answered: when the
-  project changed in between, the command stops again.
+- `endpoints` and `processes` belong to a service: `--service <id>`.
+- Each modeled field of a body is an option; a JSON field takes JSON, or `@file` with it. A body without
+  modeled fields is `--data <json>`.
+- The answer is printed as the API gives it, as JSON. A refused call names the API's code and the refused fields.
+- `delete` stops when something still points at the record (exit code 4). `can-delete` lists what and answers a
+  `planHash`; `delete --cascade --plan <planHash>` deletes the record with everything listed, and only with that
+  list: when the project changed in between, the command stops again.
 
 The local commands reach the database through `genara serve api`, a hidden command of cli-serve that answers one
-JSON request per line; only cli-serve carries the database. `genara cloud <noun> <verb>` takes the same options and
+JSON request per line; only cli-serve carries the database. `genara cloud <noun> <verb>` has the same commands and
 sends the same calls to the project service of the platform, with the login of `genara login`.
-`search`, access rules, plugin installations and exports are not resources here: use the web app for them.
 
 ## Environment
 

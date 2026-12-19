@@ -9,6 +9,7 @@ import { CreateService } from '../dto/create-service.dto';
 import { CreateVariable } from '../dto/create-variable.dto';
 import { CreateWorkflow } from '../dto/create-workflow.dto';
 import { DeleteProjectResponse } from '../dto/delete-project-response.dto';
+import { DeleteQuery } from '../dto/delete-query.dto';
 import { FindProjectResponse } from '../dto/find-project-response.dto';
 import { GetProjectResponse } from '../dto/get-project-response.dto';
 import { PluginParams } from '../dto/plugin-params.dto';
@@ -111,6 +112,10 @@ export class ProjectServiceService {
     throw new NotImplementedException('POST /');
   }
 
+  async createRuleSet(): Promise<void> {
+    throw new NotImplementedException('POST /:projectId/rule-sets');
+  }
+
   async createService(body: CreateService): Promise<void> {
     throw new NotImplementedException('POST /:projectId/services');
   }
@@ -135,23 +140,23 @@ export class ProjectServiceService {
     throw new NotImplementedException('DELETE /:projectId/buckets/:id');
   }
 
-  async deleteCollection(): Promise<void> {
+  async deleteCollection(query: DeleteQuery): Promise<void> {
     throw new NotImplementedException('DELETE /:projectId/collections/:id');
   }
 
-  async deleteCronJob(): Promise<void> {
+  async deleteCronJob(query: DeleteQuery): Promise<void> {
     throw new NotImplementedException('DELETE /:projectId/cron-jobs/:id');
   }
 
-  async deleteDatabase(): Promise<void> {
+  async deleteDatabase(query: DeleteQuery): Promise<void> {
     throw new NotImplementedException('DELETE /:projectId/databases/:id');
   }
 
-  async deleteDataType(): Promise<void> {
+  async deleteDataType(query: DeleteQuery): Promise<void> {
     throw new NotImplementedException('DELETE /:projectId/data-types/:id');
   }
 
-  async deleteEndpoint(): Promise<void> {
+  async deleteEndpoint(query: DeleteQuery): Promise<void> {
     throw new NotImplementedException('DELETE /:projectId/services/:serviceId/endpoints/:id');
   }
 
@@ -159,7 +164,7 @@ export class ProjectServiceService {
     throw new NotImplementedException('DELETE /:projectId/enums/:id');
   }
 
-  async deleteEvent(): Promise<void> {
+  async deleteEvent(query: DeleteQuery): Promise<void> {
     throw new NotImplementedException('DELETE /:projectId/events/:id');
   }
 
@@ -167,7 +172,7 @@ export class ProjectServiceService {
     throw new NotImplementedException('DELETE /:projectId/external-tools/:id');
   }
 
-  async deleteProcess(): Promise<void> {
+  async deleteProcess(query: DeleteQuery): Promise<void> {
     throw new NotImplementedException('DELETE /:projectId/services/:serviceId/processes/:id');
   }
 
@@ -175,11 +180,15 @@ export class ProjectServiceService {
     throw new NotImplementedException('DELETE /:projectId');
   }
 
-  async deleteService(): Promise<void> {
+  async deleteRuleSet(): Promise<void> {
+    throw new NotImplementedException('DELETE /:projectId/rule-sets/:id');
+  }
+
+  async deleteService(query: DeleteQuery): Promise<void> {
     throw new NotImplementedException('DELETE /:projectId/services/:id');
   }
 
-  async deleteTable(): Promise<void> {
+  async deleteTable(query: DeleteQuery): Promise<void> {
     throw new NotImplementedException('DELETE /:projectId/tables/:id');
   }
 
@@ -255,6 +264,10 @@ export class ProjectServiceService {
     throw new NotImplementedException('GET /:projectId/graph');
   }
 
+  async getRuleSet(): Promise<void> {
+    throw new NotImplementedException('GET /:projectId/rule-sets/:id');
+  }
+
   async getService(): Promise<void> {
     throw new NotImplementedException('GET /:projectId/services/:id');
   }
@@ -325,6 +338,10 @@ export class ProjectServiceService {
 
   async listProcesses(): Promise<void> {
     throw new NotImplementedException('GET /:projectId/services/:serviceId/processes');
+  }
+
+  async listRuleSets(): Promise<void> {
+    throw new NotImplementedException('GET /:projectId/rule-sets');
   }
 
   async listServices(): Promise<void> {
@@ -437,6 +454,10 @@ export class ProjectServiceService {
 
   async updateProject(body: UpdateProjectRequest): Promise<UpdateProjectResponse> {
     throw new NotImplementedException('PATCH /:projectId');
+  }
+
+  async updateRuleSet(): Promise<void> {
+    throw new NotImplementedException('PATCH /:projectId/rule-sets/:id');
   }
 
   async updateService(body: UpdateService): Promise<void> {

@@ -34,8 +34,7 @@
   "include": [
     "packages/core",
     "packages/cli-kit",
-    "services",
-    "cli"
+    "services"
   ],
   "exclude": [
     "node_modules",

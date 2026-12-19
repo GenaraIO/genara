@@ -18,6 +18,7 @@
         "@prisma/client": "^7.8.0",
         "class-transformer": "^0.5.1",
         "class-validator": "^0.15.1",
+        "commander": "^14.0.0",
         "dotenv": "^17.2.2",
         "prisma": "^7.8.0",
         "reflect-metadata": "^0.2.2",
@@ -229,7 +230,7 @@
     },
     "plugins/io.genara.commander": {
       "name": "io.genara.commander",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "^0.12.0",
       },
@@ -237,6 +238,7 @@
         "@genara-io/engine": "^0.1.0",
         "@genara-io/plugin-testing": "^0.1.0",
         "@types/bun": "latest",
+        "commander": "^14.0.0",
       },
     },
     "plugins/io.genara.constitution-md": {
@@ -690,6 +692,68 @@
         "io.genara.nestjs": "workspace:*",
       },
     },
+    "services/cli": {
+      "name": "@genara-io/cli",
+      "version": "0.1.0",
+      "bin": {
+        "genara": "dist/bin/genara.js",
+      },
+    },
+    "services/cli-cloud": {
+      "name": "@genara-io/cli-cloud",
+      "version": "0.1.0",
+      "bin": {
+        "genara-login": "dist/bin/genara-login.js",
+        "genara-link": "dist/bin/genara-link.js",
+        "genara-run": "dist/bin/genara-run.js",
+        "genara-watch": "dist/bin/genara-watch.js",
+        "genara-publish": "dist/bin/genara-publish.js",
+      },
+    },
+    "services/cli-edit-cloud": {
+      "name": "@genara-io/cli-edit-cloud",
+      "version": "0.1.0",
+      "bin": {
+        "genara-cloud": "dist/bin/genara-cloud.js",
+      },
+    },
+    "services/cli-edit-local": {
+      "name": "@genara-io/cli-edit-local",
+      "version": "0.1.0",
+      "bin": {
+        "genara-projects": "dist/bin/genara-projects.js",
+        "genara-services": "dist/bin/genara-services.js",
+        "genara-endpoints": "dist/bin/genara-endpoints.js",
+        "genara-processes": "dist/bin/genara-processes.js",
+        "genara-data-types": "dist/bin/genara-data-types.js",
+        "genara-enums": "dist/bin/genara-enums.js",
+        "genara-events": "dist/bin/genara-events.js",
+        "genara-cron-jobs": "dist/bin/genara-cron-jobs.js",
+        "genara-databases": "dist/bin/genara-databases.js",
+        "genara-tables": "dist/bin/genara-tables.js",
+        "genara-collections": "dist/bin/genara-collections.js",
+        "genara-variables": "dist/bin/genara-variables.js",
+        "genara-rule-sets": "dist/bin/genara-rule-sets.js",
+        "genara-external-tools": "dist/bin/genara-external-tools.js",
+        "genara-workflows": "dist/bin/genara-workflows.js",
+      },
+    },
+    "services/cli-plugin": {
+      "name": "@genara-io/cli-plugin",
+      "version": "0.1.0",
+      "bin": {
+        "genara-render": "dist/bin/genara-render.js",
+        "genara-plugin": "dist/bin/genara-plugin.js",
+      },
+    },
+    "services/cli-serve": {
+      "name": "@genara-io/cli-serve",
+      "version": "0.1.0",
+      "bin": {
+        "genara-serve": "dist/bin/genara-serve.js",
+        "genara-init": "dist/bin/genara-init.js",
+      },
+    },
     "services/genara-oss": {
       "name": "genara-oss",
       "version": "1.0.0",
@@ -783,7 +847,19 @@
 
     "@eslint/plugin-kit": ["@eslint/plugin-kit@0.4.1", "", { "dependencies": { "@eslint/core": "^0.17.0", "levn": "^0.4.1" } }, "sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA=="],
 
+    "@genara-io/cli": ["@genara-io/cli@workspace:services/cli"],
+
+    "@genara-io/cli-cloud": ["@genara-io/cli-cloud@workspace:services/cli-cloud"],
+
+    "@genara-io/cli-edit-cloud": ["@genara-io/cli-edit-cloud@workspace:services/cli-edit-cloud"],
+
+    "@genara-io/cli-edit-local": ["@genara-io/cli-edit-local@workspace:services/cli-edit-local"],
+
     "@genara-io/cli-kit": ["@genara-io/cli-kit@workspace:packages/cli-kit"],
+
+    "@genara-io/cli-plugin": ["@genara-io/cli-plugin@workspace:services/cli-plugin"],
+
+    "@genara-io/cli-serve": ["@genara-io/cli-serve@workspace:services/cli-serve"],
 
     "@genara-io/core": ["@genara-io/core@workspace:packages/core"],
 
@@ -1359,7 +1435,7 @@
 
     "combined-stream": ["combined-stream@1.0.8", "", { "dependencies": { "delayed-stream": "~1.0.0" } }, "sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg=="],
 
-    "commander": ["commander@15.1.0", "", {}, "sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ=="],
+    "commander": ["commander@14.0.3", "", {}, "sha512-H+y0Jo/T1RZ9qPP4Eh1pkcQcLRglraJaSLoyOtHxu6AapkjWVCy2Sit1QQ4x3Dng8qDlSsZEet7g5Pq06MvTgw=="],
 
     "comment-json": ["comment-json@5.0.0", "", { "dependencies": { "array-timsort": "^1.0.3", "esprima": "^4.0.1" } }, "sha512-uiqLcOiVDJtBP8WGkZHEP+FZIhTzP1dxvn59EfoYUi9gqupjrBWVQkO2atDrbnKPwLeotFYDsuNb26uBMqB+hw=="],
 
@@ -2060,6 +2136,8 @@
     "@eslint/eslintrc/strip-json-comments": ["strip-json-comments@3.1.1", "", {}, "sha512-6fPc+R4ihwqP6N/aIv2f1gMH8lOVtWQHoqC4yK6oSDVVocumAsfCqjkXnqiYMhmMwS/mEHLp7Vehlt3ql6lEig=="],
 
     "@img/sharp-wasm32/@emnapi/runtime": ["@emnapi/runtime@1.11.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA=="],
+
+    "@nestjs/cli/commander": ["commander@15.1.0", "", {}, "sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ=="],
 
     "@parcel/watcher/detect-libc": ["detect-libc@2.1.2", "", {}, "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ=="],
 

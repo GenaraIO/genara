@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** What an extension's package.json says about it under "genara". */
-export type ExtensionManifest = { summary?: string; commands?: string[]; source?: string };
+export type ExtensionManifest = { package?: string; summary?: string; commands?: string[]; source?: string };
 
 /** An installed extension for one command word: the program to start, with the words it receives after it. */
 export type FoundExtension = {
@@ -75,22 +75,22 @@ export function scanPath(pathVariable = process.env.PATH ?? ''): FoundExtension[
   return [...found.values()];
 }
 
-/** The repository root when this file runs from source in a checkout, else null: a bundle in node_modules has no cli/ beside it. */
+/** The repository root when this file runs from source in a checkout, else null: a bundle in node_modules has no services/ above it. */
 export function findCheckoutRoot(own = fileURLToPath(import.meta.url)): string | null {
   if (!own.endsWith('.ts')) return null;
   const root = path.resolve(path.dirname(own), '..', '..', '..');
-  return existsSync(path.join(root, 'cli')) ? root : null;
+  return existsSync(path.join(root, 'services')) ? root : null;
 }
 
-/** The extensions of a checkout, run from their source with this runtime: cli/<name>/package.json with "genara". */
+/** The extensions of a checkout, run from their source with this runtime: services/<name>/package.json with "genara". */
 export function scanCheckout(root: string, runtime = process.execPath): FoundExtension[] {
-  const dir = path.join(root, 'cli');
+  const dir = path.join(root, 'services');
   return readdirSync(dir).flatMap((name) => {
     const json = readJson(path.join(dir, name, 'package.json'));
     const manifest = json?.genara as ExtensionManifest | undefined;
     if (!manifest?.source || !manifest.commands) return [];
     const source = path.join(dir, name, manifest.source);
-    return manifest.commands.map((word) => ({ word, command: [runtime, source, word], location: path.join(dir, name), package: String(json!.name), summary: manifest.summary }));
+    return manifest.commands.map((word) => ({ word, command: [runtime, source, word], location: path.join(dir, name), package: manifest.package ?? String(json!.name), summary: manifest.summary }));
   });
 }
 

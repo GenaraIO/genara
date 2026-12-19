@@ -1,0 +1,33 @@
+{
+  "name": "cli-serve",
+  "version": "0.1.0",
+  "description": "Genara extension with the web app and the local database: serve, init.",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "genara-init": "dist/bin/init.js",
+    "genara-serve": "dist/bin/serve.js"
+  },
+  "scripts": {
+    "build": "bun build src/main.ts src/bin/*.ts --target node --root src --outdir dist",
+    "start": "bun src/main.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "commander": "^14.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^6.0.3"
+  },
+  "genara": {
+    "package": "@genara-io/cli-serve",
+    "summary": "the web app and the local database: serve, init",
+    "commands": [
+      "init",
+      "serve"
+    ],
+    "source": "src/main.ts"
+  }
+}
