@@ -20,13 +20,19 @@ export function discoverProgramDirs(root: string): string[] {
 }
 
 /**
+ * The bun that builds: this process when it is bun (`bun …` or a compiled genara, which BUN_BE_BUN turns into bun), else
+ * the bun on the PATH. Under node (genara installed with npm) process.execPath is node, which cannot build.
+ */
+const findBun = (): string => (process.versions.bun ? process.execPath : 'bun');
+
+/**
  * --target node, not bun: the runtime that imports these bundles is the service image, and that
  * is distroless nodejs24 running `node dist/main`. A bun-targeted bundle dies there with
  * "__require is not a function" (measured 2026-09-02).
  */
 export async function buildProgramBundle(
   pluginDir: string,
-  bunBin = process.execPath,
+  bunBin = findBun(),
 ): Promise<{ manifest: PluginManifestV2; bundle: ProgramBundle }> {
   const parsed = parseManifestV2(
     JSON.parse(readFileSync(path.join(pluginDir, 'plugin.json'), 'utf8')),
@@ -57,7 +63,9 @@ export async function buildProgramBundle(
       'typescript',
       '--outfile',
       outFile,
-    ], { env: { ...process.env, BUN_BE_BUN: '1' } });
+    ], { env: { ...process.env, BUN_BE_BUN: '1' } }).catch((error: NodeJS.ErrnoException) => {
+      throw error.code === 'ENOENT' ? new Error(`building a plugin needs bun: ${bunBin} was not found (https://bun.sh)`) : error;
+    });
 
     const files: Record<string, string> = {
       'dist/plugin.js': readFileSync(outFile).toString('base64'),
