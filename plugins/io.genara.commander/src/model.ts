@@ -102,7 +102,11 @@ function toInput(field: Field): InputModel & { positional: boolean } {
  * optional ones, at most one list and only at the end, never a boolean. Whatever does not fit becomes an option.
  */
 function placeInputs(inputs: (InputModel & { positional: boolean })[]): { arguments: InputModel[]; options: InputModel[] } {
-  const strip = ({ positional: _positional, ...input }: InputModel & { positional: boolean }): InputModel => input;
+  const strip = (input: InputModel & { positional: boolean }): InputModel => {
+    const { positional, ...rest } = input;
+    void positional;
+    return rest;
+  };
   const candidates = inputs.filter((input) => input.positional && input.kind !== 'boolean');
   const ordered = [...candidates.filter((input) => input.required), ...candidates.filter((input) => !input.required)];
   const placed: InputModel[] = [];

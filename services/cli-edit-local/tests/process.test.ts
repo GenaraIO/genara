@@ -72,6 +72,14 @@ describe("the commands as a process against the local database", () => {
     expect(rows((await run(["services", "list", "--project", "shop", "--json"])).out)).toEqual([]);
   }, 60_000);
 
+  it("refuses a project description the specification cannot hold", async () => {
+    const long = await run(["projects", "create", "--name", "Long", "--slug", "long", "--description", "x".repeat(1001)]);
+    expect(long.code).not.toBe(0);
+    expect(long.err).toContain("ERR_PROJECT_DESCRIPTION_TOO_LONG");
+    const fits = await run(["projects", "create", "--name", "Fits", "--slug", "fits", "--description", "x".repeat(1000)]);
+    expect(fits.code).toBe(0);
+  }, 60_000);
+
   it("answers a noun without a verb and a wrong project with exit codes", async () => {
     expect((await run(["services"])).code).toBe(2);
     const missing = await run(["services", "list", "--project", "nope"]);

@@ -4,7 +4,7 @@ import { descriptionSchema, nameSchema } from "./common";
 import { z } from "zod";
 
 // Mirrors project-service's PROJECT_DESCRIPTION_MAX; every other description stays at 500.
-const PROJECT_DESCRIPTION_MAX = 1000;
+export const PROJECT_DESCRIPTION_MAX = 1000;
 
 const architectureValues = ARCHITECTURES.map((arch) => arch.id);
 const templateValues = PROJECT_TEMPLATES.map((template) => template.id);

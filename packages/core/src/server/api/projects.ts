@@ -3,9 +3,14 @@ import { join } from 'node:path';
 import { getDb } from '../../db';
 import { buildSlug, createProject, pickFreeSlug } from '../../projects';
 import { PREDEFINED_TYPES } from '../../modeling/predefined';
+import { PROJECT_DESCRIPTION_MAX } from '../../schemas/project';
 import { conflict, created, notFound, ok, readString, refused, type ApiRequest, type ApiResponse } from './respond';
 
 const NOT_FOUND = 'ERR_PROJECT_NOT_FOUND';
+
+// A description the specification cannot hold is refused here, not later by the render.
+const isTooLong = (description: unknown): boolean => typeof description === 'string' && description.trim().length > PROJECT_DESCRIPTION_MAX;
+const DESCRIPTION_TOO_LONG = refused('description', 'ERR_PROJECT_DESCRIPTION_TOO_LONG');
 const TRASH_DAYS = 21;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -42,6 +47,7 @@ async function listProjects(request: ApiRequest): Promise<ApiResponse> {
 async function createProjectFromRequest(request: ApiRequest): Promise<ApiResponse> {
   const name = readString(request.body.name).trim();
   if (name === '') return refused('name', 'ERR_PROJECT_NAME_REQUIRED');
+  if (isTooLong(request.body.description)) return DESCRIPTION_TOO_LONG;
   const wanted = readString(request.body.slug).trim();
   const slug = wanted === '' ? await pickFreeSlug(name) : buildSlug(wanted);
   if (await getDb().project.findFirst({ where: { slug }, select: { id: true } })) return conflict('slug', 'ERR_ALREADY_IN_USE');
@@ -56,6 +62,7 @@ async function createProjectFromRequest(request: ApiRequest): Promise<ApiRespons
 }
 
 async function updateProject(row: ProjectRow, body: ApiRequest['body']): Promise<ApiResponse> {
+  if (isTooLong(body.description)) return DESCRIPTION_TOO_LONG;
   const slug = readString(body.slug).trim();
   if (slug !== '' && slug !== row.slug) {
     if (buildSlug(slug) !== slug) return refused('slug', 'ERR_SLUG_INVALID');

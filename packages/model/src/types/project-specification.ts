@@ -32,7 +32,7 @@ import {
 import { EndpointResponseAssociation } from "./endpoint-response-association";
 import { VariableServiceAssociationValue } from "./variable-service-association-value";
 import {
-  descriptionType,
+  projectDescriptionType,
   idType,
   timestampType,
   type TimestampType,
@@ -311,7 +311,7 @@ export const ProjectSpecificationSchema: z.ZodObject<{
         SAFE_SLUG_CHARS,
         "Slug must be lowercase words separated by hyphens",
       ),
-    description: descriptionType,
+    description: projectDescriptionType,
     variables: z.record(idType, VariableSchema),
     dataTypes: z.record(idType, DataTypeSchema),
     derivations: z.record(idType, DerivationSchema),

@@ -13,6 +13,8 @@ const GLOBAL_OPTIONS: [flags: string, description: string][] = [
 ];
 
 let current: Flags = {};
+// The command whose parse failed: the hint of a usage error points at its help.
+let failing: Command | undefined;
 
 /** The global options of the command that runs: json, yes, quiet and no-color as the command code reads them. */
 export const globalFlags = (): Flags => current;
@@ -33,7 +35,12 @@ export function addGlobalOptions(program: Command, options: { silence?: boolean 
   for (const command of allCommands(program)) {
     for (const [flags, description] of GLOBAL_OPTIONS) if (!command.options.some((option) => option.long === flags)) command.option(flags, description);
     // A usage error is reported like every other error (report): a code, a hint, JSON under --json.
-    command.exitOverride().showHelpAfterError(false).configureOutput({ outputError: () => undefined });
+    command
+      .exitOverride((error) => {
+        failing = command;
+        throw error;
+      })
+      .showHelpAfterError(false).configureOutput({ outputError: () => undefined });
   }
   program.hook('preAction', (_program, action) => {
     const values = action.optsWithGlobals();
@@ -63,11 +70,18 @@ const USAGE_CODES: Record<string, string> = {
   'commander.missingMandatoryOptionValue': 'missing_value',
 };
 
-/** A usage error of commander as ours: its message without the "error:" and its "Did you mean" as the hint. */
-export function usageError(error: CommanderError, program = 'genara'): CliError {
+/** The words that call a command, the program's name first: `genara services delete`. */
+export function commandPath(command: Command): string {
+  const words: string[] = [];
+  for (let at: Command | null = command; at; at = at.parent) words.unshift(at.name());
+  return words.join(' ');
+}
+
+/** A usage error of commander as ours: its message without the "error:", its "Did you mean" or the failing command's help as the hint. */
+export function usageError(error: CommanderError, command = 'genara'): CliError {
   const [line = '', ...rest] = error.message.replace(/^error:\s*/, '').split('\n');
   const suggestion = rest.join(' ').match(/\((Did you mean [^)]*)\)/)?.[1];
-  return new CliError(USAGE_CODES[error.code] ?? 'usage', line.trim(), suggestion ?? `See \`${program} --help\`.`);
+  return new CliError(USAGE_CODES[error.code] ?? 'usage', line.trim(), suggestion ?? `See \`${command} --help\`.`);
 }
 
 /**
@@ -77,7 +91,7 @@ export function usageError(error: CommanderError, program = 'genara'): CliError 
 export function report(error: unknown): number {
   if (error instanceof CommanderError) {
     if (error.code === 'commander.helpDisplayed' || error.code === 'commander.version' || error.exitCode === 0) return EXIT.ok;
-    return reportError(usageError(error), { ...current, json: current.json === true || process.argv.includes('--json') });
+    return reportError(usageError(error, failing ? commandPath(failing) : undefined), { ...current, json: current.json === true || process.argv.includes('--json') });
   }
   return reportError(classifyError(error), current);
 }
@@ -93,12 +107,8 @@ export function hideCommand(program: Command, words: string[]): void {
 export type ApiRequest = { method: string; path: string; query?: Record<string, unknown>; body?: unknown };
 export type ApiCall = (request: { method: string; segments: string[]; query?: Record<string, string>; body?: unknown }) => Promise<{ status: number; body: unknown }>;
 
-/** The segments of the project API for a path of the model: the model names the service project-service, the API project. */
-export function segmentsOf(path: string): string[] {
-  const segments = path.split('/').filter(Boolean).map(decodeURIComponent);
-  if (segments[0] === 'project-service') segments[0] = 'project';
-  return segments;
-}
+/** The segments of the project API for a path of the model; the API knows its services by the model's names too. */
+const segmentsOf = (path: string): string[] => path.split('/').filter(Boolean).map(decodeURIComponent);
 
 const queryOf = (query: Record<string, unknown> | undefined): Record<string, string> | undefined => {
   const entries = Object.entries(query ?? {}).filter(([, value]) => value !== undefined && value !== null);

@@ -12,6 +12,13 @@ export const descriptionType: z.ZodOptional<z.ZodString> = z
   .max(500, "Description must be less than 500 characters")
   .optional();
 
+// A project says more about itself than any of its parts: its description holds twice as much, as the project service allows.
+export const projectDescriptionType: z.ZodOptional<z.ZodString> = z
+  .string()
+  .trim()
+  .max(1000, "Description must be less than 1000 characters")
+  .optional();
+
 export const idType: z.ZodString = z
   .string()
   .trim()

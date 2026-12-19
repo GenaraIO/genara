@@ -58,9 +58,13 @@ async function handleProjectArea(request: ApiRequest): Promise<ApiResponse | nul
   return handler({ ...request, segments: rest }, project);
 }
 
-/** One entrance for every service route of the UI; what no module answers says so instead of faking data. */
+/**
+ * One entrance for every service route of the UI; what no module answers says so instead of faking data. A service is
+ * named as the UI calls it (project) or as the model does (project-service).
+ */
 export async function handleApiRequest(request: ApiRequest): Promise<ApiResponse> {
-  const [service, ...segments] = request.segments;
+  const [named, ...segments] = request.segments;
+  const service = named?.replace(/-service$/, '');
   const scoped = { ...request, segments };
   if (service === 'project') return (await handleProjectRoot(scoped)) ?? (await handleProjectArea(scoped)) ?? notAvailable();
   if (service === 'history') return (await handleHistory(scoped)) ?? notAvailable();

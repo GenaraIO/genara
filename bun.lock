@@ -117,7 +117,7 @@
     },
     "packages/model": {
       "name": "@genara-io/model",
-      "version": "19.2.3",
+      "version": "19.3.0",
       "dependencies": {
         "zod": "^4.6.7",
       },
@@ -132,7 +132,7 @@
     },
     "packages/plugin-sdk": {
       "name": "@genara-io/plugin-sdk",
-      "version": "0.12.0",
+      "version": "0.12.1",
       "bin": {
         "genara-plugin-manifest": "bin/genara-plugin-manifest",
       },
@@ -232,7 +232,7 @@
       "name": "io.genara.commander",
       "version": "0.2.0",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.12.0",
+        "@genara-io/plugin-sdk": "^0.12.1",
       },
       "devDependencies": {
         "@genara-io/engine": "^0.1.0",
@@ -693,65 +693,118 @@
       },
     },
     "services/cli": {
-      "name": "@genara-io/cli",
+      "name": "cli",
       "version": "0.1.0",
       "bin": {
-        "genara": "dist/bin/genara.js",
+        "genara": "dist/main.js",
+      },
+      "dependencies": {
+        "commander": "^14.0.0",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^6.0.3",
       },
     },
     "services/cli-cloud": {
-      "name": "@genara-io/cli-cloud",
+      "name": "cli-cloud",
       "version": "0.1.0",
       "bin": {
-        "genara-login": "dist/bin/genara-login.js",
-        "genara-link": "dist/bin/genara-link.js",
-        "genara-run": "dist/bin/genara-run.js",
-        "genara-watch": "dist/bin/genara-watch.js",
-        "genara-publish": "dist/bin/genara-publish.js",
+        "genara-link": "dist/bin/link.js",
+        "genara-login": "dist/bin/login.js",
+        "genara-publish": "dist/bin/publish.js",
+        "genara-run": "dist/bin/run.js",
+        "genara-watch": "dist/bin/watch.js",
+      },
+      "dependencies": {
+        "commander": "^14.0.0",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^6.0.3",
       },
     },
     "services/cli-edit-cloud": {
-      "name": "@genara-io/cli-edit-cloud",
+      "name": "cli-edit-cloud",
       "version": "0.1.0",
       "bin": {
-        "genara-cloud": "dist/bin/genara-cloud.js",
+        "genara-cloud": "dist/bin/cloud.js",
+      },
+      "dependencies": {
+        "commander": "^14.0.0",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^6.0.3",
       },
     },
     "services/cli-edit-local": {
-      "name": "@genara-io/cli-edit-local",
+      "name": "cli-edit-local",
       "version": "0.1.0",
       "bin": {
-        "genara-projects": "dist/bin/genara-projects.js",
-        "genara-services": "dist/bin/genara-services.js",
-        "genara-endpoints": "dist/bin/genara-endpoints.js",
-        "genara-processes": "dist/bin/genara-processes.js",
-        "genara-data-types": "dist/bin/genara-data-types.js",
-        "genara-enums": "dist/bin/genara-enums.js",
-        "genara-events": "dist/bin/genara-events.js",
-        "genara-cron-jobs": "dist/bin/genara-cron-jobs.js",
-        "genara-databases": "dist/bin/genara-databases.js",
-        "genara-tables": "dist/bin/genara-tables.js",
-        "genara-collections": "dist/bin/genara-collections.js",
-        "genara-variables": "dist/bin/genara-variables.js",
-        "genara-rule-sets": "dist/bin/genara-rule-sets.js",
-        "genara-external-tools": "dist/bin/genara-external-tools.js",
-        "genara-workflows": "dist/bin/genara-workflows.js",
+        "genara-buckets": "dist/bin/buckets.js",
+        "genara-collections": "dist/bin/collections.js",
+        "genara-cron-jobs": "dist/bin/cron-jobs.js",
+        "genara-data-types": "dist/bin/data-types.js",
+        "genara-databases": "dist/bin/databases.js",
+        "genara-endpoints": "dist/bin/endpoints.js",
+        "genara-entries": "dist/bin/entries.js",
+        "genara-enums": "dist/bin/enums.js",
+        "genara-events": "dist/bin/events.js",
+        "genara-external-tools": "dist/bin/external-tools.js",
+        "genara-git-target": "dist/bin/git-target.js",
+        "genara-graph": "dist/bin/graph.js",
+        "genara-matrix": "dist/bin/matrix.js",
+        "genara-plugins": "dist/bin/plugins.js",
+        "genara-predefined-data-types": "dist/bin/predefined-data-types.js",
+        "genara-processes": "dist/bin/processes.js",
+        "genara-projects": "dist/bin/projects.js",
+        "genara-resolve": "dist/bin/resolve.js",
+        "genara-restore": "dist/bin/restore.js",
+        "genara-rule-sets": "dist/bin/rule-sets.js",
+        "genara-search": "dist/bin/search.js",
+        "genara-service-dependencies": "dist/bin/service-dependencies.js",
+        "genara-services": "dist/bin/services.js",
+        "genara-tables": "dist/bin/tables.js",
+        "genara-variables": "dist/bin/variables.js",
+        "genara-workflows": "dist/bin/workflows.js",
+      },
+      "dependencies": {
+        "commander": "^14.0.0",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^6.0.3",
       },
     },
     "services/cli-plugin": {
-      "name": "@genara-io/cli-plugin",
+      "name": "cli-plugin",
       "version": "0.1.0",
       "bin": {
-        "genara-render": "dist/bin/genara-render.js",
-        "genara-plugin": "dist/bin/genara-plugin.js",
+        "genara-plugin": "dist/bin/plugin.js",
+        "genara-render": "dist/bin/render.js",
+      },
+      "dependencies": {
+        "commander": "^14.0.0",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^6.0.3",
       },
     },
     "services/cli-serve": {
-      "name": "@genara-io/cli-serve",
+      "name": "cli-serve",
       "version": "0.1.0",
       "bin": {
-        "genara-serve": "dist/bin/genara-serve.js",
-        "genara-init": "dist/bin/genara-init.js",
+        "genara-init": "dist/bin/init.js",
+        "genara-serve": "dist/bin/serve.js",
+      },
+      "dependencies": {
+        "commander": "^14.0.0",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^6.0.3",
       },
     },
     "services/genara-oss": {
@@ -847,19 +900,7 @@
 
     "@eslint/plugin-kit": ["@eslint/plugin-kit@0.4.1", "", { "dependencies": { "@eslint/core": "^0.17.0", "levn": "^0.4.1" } }, "sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA=="],
 
-    "@genara-io/cli": ["@genara-io/cli@workspace:services/cli"],
-
-    "@genara-io/cli-cloud": ["@genara-io/cli-cloud@workspace:services/cli-cloud"],
-
-    "@genara-io/cli-edit-cloud": ["@genara-io/cli-edit-cloud@workspace:services/cli-edit-cloud"],
-
-    "@genara-io/cli-edit-local": ["@genara-io/cli-edit-local@workspace:services/cli-edit-local"],
-
     "@genara-io/cli-kit": ["@genara-io/cli-kit@workspace:packages/cli-kit"],
-
-    "@genara-io/cli-plugin": ["@genara-io/cli-plugin@workspace:services/cli-plugin"],
-
-    "@genara-io/cli-serve": ["@genara-io/cli-serve@workspace:services/cli-serve"],
 
     "@genara-io/core": ["@genara-io/core@workspace:packages/core"],
 
@@ -1417,7 +1458,19 @@
 
     "classnames": ["classnames@2.5.1", "", {}, "sha512-saHYOzhIQs6wy2sVxTM6bUDsQO4F50V9RQ22qBpEdCW+I+/Wmke2HOl6lS6dTpdxVhb88/I6+Hs+438c3lfUow=="],
 
+    "cli": ["cli@workspace:services/cli"],
+
+    "cli-cloud": ["cli-cloud@workspace:services/cli-cloud"],
+
     "cli-cursor": ["cli-cursor@5.0.0", "", { "dependencies": { "restore-cursor": "^5.0.0" } }, "sha512-aCj4O5wKyszjMmDT4tZj93kxyydN/K5zPWSCe6/0AV/AA1pqe5ZBIw0a2ZfPQV7lL5/yb5HsUreJ6UFAF1tEQw=="],
+
+    "cli-edit-cloud": ["cli-edit-cloud@workspace:services/cli-edit-cloud"],
+
+    "cli-edit-local": ["cli-edit-local@workspace:services/cli-edit-local"],
+
+    "cli-plugin": ["cli-plugin@workspace:services/cli-plugin"],
+
+    "cli-serve": ["cli-serve@workspace:services/cli-serve"],
 
     "cli-spinners": ["cli-spinners@3.4.0", "", {}, "sha512-bXfOC4QcT1tKXGorxL3wbJm6XJPDqEnij2gQ2m7ESQuE+/z9YFIWnl/5RpTiKWbMq3EVKR4fRLJGn6DVfu0mpw=="],
 
