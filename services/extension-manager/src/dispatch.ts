@@ -4,6 +4,7 @@ import { findClosest } from '../../../packages/cli-kit/src/args';
 import { runInherited } from '../../../packages/cli-kit/src/child';
 import { findExtensions, resolveExtension, type FoundExtension } from '../../../packages/cli-kit/src/discovery';
 import { formatCommonTail } from '../../../packages/cli-kit/src/help';
+import { wrapText } from '../../../packages/cli-kit/src/wrap';
 import { applyOutputMode, printOutput, reportError, type Flags } from '../../../packages/cli-kit/src/output';
 import { CATALOG, findCatalogEntry, type CatalogEntry } from './catalog';
 import { changeExtensions, resolvePackages, type InstallAction, type Runner } from './install';
@@ -15,6 +16,14 @@ import { askYesNo } from '../../../packages/cli-kit/src/flags';
 const HELP_WORDS = new Set(['help', '--help', '-h']);
 
 const readGlobalFlags = (argv: string[]): Flags => ({ json: argv.includes('--json'), quiet: argv.includes('--quiet') || argv.includes('-q'), 'no-color': argv.includes('--no-color') });
+
+const BUILT_IN: [string, string][] = [
+  ['help [command]', 'this overview, or the help of one command'],
+  ['extension list [--all]', 'the installed extensions and where they are; --all adds the official ones not installed'],
+  ['extension install <name...>', 'install extensions (npm, or bun when genara came with bun)'],
+  ['extension uninstall <name...>', 'remove them'],
+  ['extension upgrade [name...]', 'move them to the latest version; without names every official one installed'],
+];
 
 const installLine = (entry: CatalogEntry): string => `genara extension install ${entry.name}`;
 
@@ -29,20 +38,16 @@ export function formatOverview(extensions: Map<string, FoundExtension>): string 
   }
   const missing = CATALOG.filter((entry) => !byPackage.has(entry.package));
   return [
-    'genara: the Genara command line. Every command comes from an extension.',
+    'The Genara command line. Every command comes from an extension.',
     '',
     'Usage: genara <command> [options]',
     '',
     byPackage.size > 0 ? 'Installed extensions:' : 'No extension is installed.',
-    ...[...byPackage].flatMap(([pkg, entry]) => [`  ${pkg}${entry.summary ? `: ${entry.summary}` : ''}`, `    ${entry.words.join(', ')}`]),
+    ...[...byPackage].flatMap(([pkg, entry]) => [`  ${pkg}`, ...(entry.summary ? [`    ${entry.summary}`] : []), `    commands: ${entry.words.join(', ')}`]),
     '',
-    ...(missing.length > 0 ? ['Not installed:', ...missing.flatMap((entry) => [`  ${entry.name.padEnd(12)}${entry.summary}`, `    ${installLine(entry)}`]), ''] : []),
+    ...(missing.length > 0 ? ['Not installed:', ...missing.flatMap((entry) => [`  ${entry.name}`, `    ${entry.summary}`, `    ${installLine(entry)}`]), ''] : []),
     'Built in:',
-    '  help [command]          this overview, or the help of one command',
-    '  extension list [--all]  the installed extensions and where they are; --all adds the official ones not installed',
-    '  extension install <name...>    install extensions (npm, or bun when genara came with bun)',
-    '  extension uninstall <name...>  remove them',
-    '  extension upgrade [name...]    move them to the latest version; without names every official one installed',
+    ...BUILT_IN.map(([words, text]) => `  ${words.padEnd(31)}${text}`),
     '',
     ...formatCommonTail(),
     '',
@@ -85,13 +90,13 @@ export async function main(argv: string[], extensions: Map<string, FoundExtensio
     const words = argv.filter((word) => !word.startsWith('-'));
     // `genara`, `genara help`, `genara --help`: the overview. `genara help <command>`: that command's own help.
     if (argv.length === 0 || (HELP_WORDS.has(argv[0]!) && words.filter((word) => word !== 'help').length === 0)) {
-      console.log(formatOverview(extensions));
+      console.log(wrapText(formatOverview(extensions)));
       return 0;
     }
     if (argv[0] === 'help') {
       const topic = argv.slice(1).filter((word) => !word.startsWith('-'));
       if (topic[0] === 'extension') {
-        console.log('genara extension list [--all]        the installed extensions, their packages and where they were found\ngenara extension install <name...>   install extensions: ' + CATALOG.map((entry) => entry.name).join(', ') + ', or an npm package\ngenara extension uninstall <name...> remove them\ngenara extension upgrade [name...]   the latest versions; without names every official one installed\n\nExtensions are executables genara-<word> on the PATH. They are installed with npm, or with bun when genara came with bun;\nGENARA_PACKAGE_MANAGER=npm|bun decides instead.');
+        console.log(wrapText('genara extension list [--all]        the installed extensions, their packages and where they were found\ngenara extension install <name...>   install extensions: ' + CATALOG.map((entry) => entry.name).join(', ') + ', or an npm package\ngenara extension uninstall <name...> remove them\ngenara extension upgrade [name...]   the latest versions; without names every official one installed\n\nExtensions are executables genara-<word> on the PATH. They are installed with npm, or with bun when genara came with bun;\nGENARA_PACKAGE_MANAGER=npm|bun decides instead.'));
         return 0;
       }
       const found = resolveExtension(topic, extensions);

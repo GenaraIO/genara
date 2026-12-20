@@ -97,11 +97,14 @@ describe('cli commands', () => {
     expect(error?.hint).toContain('genara publish --scan');
   });
 
-  it('with --scan publishes every plugin below the folder, skips what genara refuses and never enters node_modules', async () => {
+  it('with --scan publishes every plugin below the folder, skips what genara refuses and never enters node_modules or tests', async () => {
     const root = join(dir, 'scan');
     cpSync(join(PLUGINS, 'io.genara.monorepo-base'), join(root, 'nested', 'base'), { recursive: true, filter: (source) => !source.includes('node_modules') });
     mkdirSync(join(root, 'other'), { recursive: true });
-    writeFileSync(join(root, 'other', 'plugin.json'), '{"name":"some other tool"}');
+    writeFileSync(join(root, 'other', 'plugin.json'), '{"manifestVersion":2,"name":"a broken plugin"}');
+    mkdirSync(join(root, 'i18n', 'de'), { recursive: true });
+    writeFileSync(join(root, 'i18n', 'de', 'plugin.json'), '{"title":"Plugins"}');
+    cpSync(join(PLUGINS, 'io.genara.monorepo-base'), join(root, 'tests', 'fixtures', 'base'), { recursive: true, filter: (source) => !source.includes('node_modules') });
     cpSync(join(PLUGINS, 'io.genara.monorepo-base'), join(root, 'node_modules', 'copy'), { recursive: true, filter: (source) => !source.includes('node_modules') });
     const posts: string[] = [];
     setRegistryFetch(async (input, init) => {

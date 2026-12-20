@@ -28,7 +28,8 @@ export function readPluginManifest(dir: string): PluginManifestRead {
 }
 
 /** Folders a scan never enters: installed packages, build output, version control and other hidden folders. */
-const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'coverage']);
+// Folders a scan never enters: installed packages, build output, and tests, whose fixtures are no plugins to publish.
+const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'tests', 'test', '__tests__', 'fixtures', '__fixtures__']);
 
 export type PluginScan = { plugins: string[]; skipped: { dir: string; reason: string }[] };
 
@@ -36,10 +37,20 @@ export type PluginScan = { plugins: string[]; skipped: { dir: string; reason: st
  * Every plugin below root, as npm finds packages: a folder with a plugin.json genara accepts. A plugin's own folders are
  * not searched (its test fixtures may carry plugin.json files); a plugin.json genara refuses is listed with the reason.
  */
+const declaresManifest = (file: string): boolean => {
+  try {
+    const raw: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    return typeof raw === 'object' && raw !== null && 'manifestVersion' in raw;
+  } catch {
+    return true;
+  }
+};
+
 export function scanPluginDirs(root: string): PluginScan {
   const scan: PluginScan = { plugins: [], skipped: [] };
   const visit = (dir: string): void => {
-    if (existsSync(path.join(dir, 'plugin.json'))) {
+    // A plugin.json without manifestVersion belongs to something else (translations, other tools): not reported.
+    if (existsSync(path.join(dir, 'plugin.json')) && declaresManifest(path.join(dir, 'plugin.json'))) {
       const read = readPluginManifest(dir);
       if (read.ok) {
         scan.plugins.push(dir);

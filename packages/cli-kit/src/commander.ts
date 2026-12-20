@@ -1,6 +1,7 @@
 import { CommanderError, type Command } from 'commander';
 import { classifyError, CliError, EXIT, markCommandLine } from '../../core/src/errors';
 import { applyOutputMode, reportError, type Flags } from './output';
+import { wrapText } from './wrap';
 
 // What the command line programs rendered by genara/commander share, called from their src/setup.ts: the global options,
 // the flags the command code reads, and how a failure ends.
@@ -40,7 +41,9 @@ export function addGlobalOptions(program: Command, options: { silence?: boolean 
         failing = command;
         throw error;
       })
-      .showHelpAfterError(false).configureOutput({ outputError: () => undefined });
+      .showHelpAfterError(false)
+      // The help and its text after (the description of the model) break at the terminal's width.
+      .configureOutput({ outputError: () => undefined, writeOut: (text) => process.stdout.write(wrapText(text)) });
   }
   program.hook('preAction', (_program, action) => {
     const values = action.optsWithGlobals();

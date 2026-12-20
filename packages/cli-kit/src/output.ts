@@ -1,4 +1,5 @@
 import { buildErrorPayload, type CliError } from '../../core/src/errors';
+import { terminalWidth, wrapText } from './wrap';
 
 export type Flags = Record<string, unknown>;
 
@@ -46,6 +47,6 @@ export function printOutput(flags: Flags, result: unknown, lines: string[], opti
 /** Writes the error for the caller (JSON line under --json) and returns the exit code to use. */
 export function reportError(error: CliError, flags: Flags): number {
   if (isJson(flags)) process.stderr.write(`${JSON.stringify(buildErrorPayload(error))}\n`);
-  else process.stderr.write(`genara: ${error.message}\n${error.hint ? `hint: ${error.hint}\n` : ''}`);
+  else process.stderr.write(wrapText(`genara: ${error.message}\n${error.hint ? `hint: ${error.hint}\n` : ''}`, terminalWidth(process.stderr)));
   return error.exit;
 }
