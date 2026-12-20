@@ -4,8 +4,10 @@ import { CliError, EXIT } from '../../../packages/core/src/errors';
 import { formatSyncResult, formatWarnings, putWarningsFirst } from '../../../packages/core/src/sync/render';
 import { runInherited } from '../../../packages/cli-kit/src/child';
 import { findCheckoutRoot } from '../../../packages/cli-kit/src/discovery';
-import { readFlag, readList } from '../../../packages/cli-kit/src/flags';
-import { printOutput, type Flags } from '../../../packages/cli-kit/src/output';
+import { askText, askYesNo, readFlag, readList } from '../../../packages/cli-kit/src/flags';
+import { isJson, isYes, printOutput, type Flags } from '../../../packages/cli-kit/src/output';
+import { hasTerminal } from '../../../packages/cli-kit/src/prompt';
+import { readProjectState } from '../../../packages/core/src/config';
 import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
 import { serveApiLines } from './local-api';
 import { importLocalProject, initLocalProject, renderLocalProject } from './local-project';
@@ -31,12 +33,50 @@ export async function runServe(flags: Flags): Promise<void> {
   process.exitCode = await runInherited([findNodeBinary(), built], { env: { ...process.env, PORT: port, HOSTNAME: host, GENARA_APP_DIR: appDir }, forwardSignals: true });
 }
 
-export async function runInit(flags: Flags): Promise<void> {
+/** How init asks; a test passes answers instead of a terminal. */
+export type InitQuestions = { text: (question: string, fallback: string) => Promise<string>; yes: (question: string) => Promise<boolean> };
+
+const TERMINAL: InitQuestions = { text: askText, yes: (question) => askYesNo(question, true) };
+
+/** The folder init suggests: where the user stands, unless that folder belongs to a project already. */
+export const suggestFolder = (cwd: string, name: string): string =>
+  readProjectState(cwd) ? `./${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'project'}` : '.';
+
+export type InitPlan = { name?: string; folder: string };
+
+/**
+ * What init creates. In a terminal it asks for what the command line left out (name, folder) and then whether to go
+ * on, as npm init does; with --yes, --json or without a terminal it takes the defaults: the folder where the user
+ * stands, named after it. Returns null when the user says no.
+ */
+export async function planInit(flags: Flags, cwd: string, questions: InitQuestions | undefined): Promise<InitPlan | null> {
+  const fromSpec = readFlag(flags, 'from-spec') !== undefined;
+  let name = readFlag(flags, 'name');
+  let folder = readFlag(flags, 'folder');
+  if (!questions) return { name: name ?? (fromSpec ? undefined : path.basename(path.resolve(cwd, folder ?? '.'))), folder: folder ?? '.' };
+  // From a specification the name comes from the spec unless given.
+  if (!fromSpec && name === undefined) name = await questions.text('Project name', path.basename(path.resolve(cwd, folder ?? '.')));
+  if (folder === undefined) folder = await questions.text('Folder', suggestFolder(cwd, name ?? 'project'));
+  const target = path.resolve(cwd, folder);
+  const linked = readProjectState(target);
+  console.log('');
+  console.log(`  Project  ${name ?? '(the name in the specification)'}`);
+  console.log(`  Folder   ${target}${existsSync(target) ? '' : ' (created)'}`);
+  if (linked) console.log(`  Note     the folder belongs to project ${linked.projectId}; it will belong to the new one`);
+  console.log('');
+  return (await questions.yes('Create it? [Y/n] ')) ? { name, folder } : null;
+}
+
+export async function runInit(flags: Flags, questions: InitQuestions | undefined = hasTerminal() && !isJson(flags) && !isYes(flags) ? TERMINAL : undefined): Promise<void> {
   useBuiltApp();
+  const plan = await planInit(flags, process.cwd(), questions);
+  if (!plan) {
+    console.log('Nothing created.');
+    return;
+  }
   const from = readFlag(flags, 'from-spec');
-  // From a specification the folder defaults to where the user stands: that is where `genara run` left it.
-  const project = from ? await importLocalProject(from, readFlag(flags, 'folder'), readFlag(flags, 'name')) : await initLocalProject(readFlag(flags, 'name') ?? 'new-project', readFlag(flags, 'folder'));
-  printOutput(flags, project, [`Created project ${project.name} in ${project.folder}`]);
+  const project = from ? await importLocalProject(from, plan.folder, plan.name) : await initLocalProject(plan.name!, plan.folder);
+  printOutput(flags, project, [`Created project ${project.name} in ${project.folder}`, ...(questions ? ['Next: `genara serve` opens it in the web app.'] : [])]);
 }
 
 export async function runApi(): Promise<void> {

@@ -18,12 +18,25 @@ export const readList = (flags: Flags, name: string): string[] | undefined => {
   return typeof value === 'string' ? value.split(',').map((entry) => entry.trim()).filter(Boolean) : undefined;
 };
 
-export async function askYesNo(question: string): Promise<boolean> {
+/** A yes/no question in the terminal; an empty answer is the default, no unless said otherwise. */
+export async function askYesNo(question: string, byDefault = false): Promise<boolean> {
   assertTerminal('Pass --yes to accept without asking.');
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
-    // Accepts y or yes in any case; anything else, including an empty line, is a no.
-    return /^y(es)?$/i.test((await rl.question(question)).trim());
+    const answer = (await rl.question(question)).trim();
+    return answer === '' ? byDefault : /^y(es)?$/i.test(answer);
+  } finally {
+    rl.close();
+  }
+}
+
+/** A line of text in the terminal, with a default that an empty answer takes: `Project name (shop): `. */
+export async function askText(question: string, fallback = ''): Promise<string> {
+  assertTerminal('Pass the value as an argument or option instead.');
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const answer = (await rl.question(fallback ? `${question} (${fallback}): ` : `${question}: `)).trim();
+    return answer === '' ? fallback : answer;
   } finally {
     rl.close();
   }

@@ -108,12 +108,15 @@ Options: `--port <n>` (default 3000, or `PORT`), `--host <address>` (default `12
 
 ### init
 
-Creates a local project in the database and a folder with its pointer file.
-The folder is `./<name>` in the current directory, or the one `--folder` names.
+Creates a local project in the database and writes its pointer file into the folder.
+In a terminal it asks for what the command line leaves out, each with a default Enter takes: the project name
+(the folder's name) and the folder (`.`, or `./<name>` when the current folder belongs to a project already),
+then shows what it will create and asks `Create it? [Y/n]`.
+With `--yes`, `--json` or without a terminal it asks nothing: the folder is `.` or `--folder`, the name its folder's.
 `GENARA_PROJECTS_DIR` applies only to projects made in the web app.
 
 ```sh
-genara init shop
+genara init                              # asks
 genara init shop --folder ~/work/shop --json
 ```
 
