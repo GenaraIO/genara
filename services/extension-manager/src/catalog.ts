@@ -14,12 +14,13 @@ export type CatalogEntry = { name: string; package: string; summary: string; wor
 type Manifest = { genara: { package: string; summary: string; commands: string[] } };
 const entry = (name: string, manifest: Manifest): CatalogEntry => ({ name, package: manifest.genara.package, summary: manifest.genara.summary, words: manifest.genara.commands });
 
+// In the order the overview lists their commands: the platform, the local app, editing, plugins.
 export const CATALOG: CatalogEntry[] = [
   entry('render-sync', renderSync),
   entry('local-workspace', localWorkspace),
-  entry('model-editor-local', modelEditorLocal),
   entry('model-editor-cloud', modelEditorCloud),
   entry('plugin-authoring', pluginAuthoring),
+  entry('model-editor-local', modelEditorLocal),
 ];
 
 export const findCatalogEntry = (word: string): CatalogEntry | undefined => CATALOG.find((candidate) => candidate.words.includes(word));

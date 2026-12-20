@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** What an extension's package.json says about it under "genara". */
-export type ExtensionManifest = { package?: string; summary?: string; commands?: string[]; source?: string };
+export type ExtensionManifest = { package?: string; summary?: string; commands?: string[]; source?: string; help?: Record<string, string> };
 
 /** An installed extension for one command word: the program to start, with the words it receives after it. */
 export type FoundExtension = {
@@ -16,6 +16,8 @@ export type FoundExtension = {
   /** The npm package, when the executable belongs to one. */
   package?: string;
   summary?: string;
+  /** One line on what the word does, for the overview. */
+  help?: string;
 };
 
 // An extension executable: genara-<word>, with the suffixes Windows puts on npm's shims.
@@ -69,7 +71,7 @@ export function scanPath(pathVariable = process.env.PATH ?? ''): FoundExtension[
       const file = path.join(dir, entry);
       if (!isExecutableFile(file)) continue;
       const owner = findPackageOf(file);
-      found.set(match[1]!, { word: match[1]!, command: [file], location: file, package: owner.name, summary: owner.manifest?.summary });
+      found.set(match[1]!, { word: match[1]!, command: [file], location: file, package: owner.name, summary: owner.manifest?.summary, help: owner.manifest?.help?.[match[1]!] });
     }
   }
   return [...found.values()];
@@ -82,6 +84,25 @@ export function findCheckoutRoot(own = fileURLToPath(import.meta.url)): string |
   return existsSync(path.join(root, 'services')) ? root : null;
 }
 
+// A word with more words below it lists them, up to this many; past it the overview shows the word alone.
+const MAX_LISTED = 6;
+
+/** The line a word's help shows: its description, else the words below it. From the built program or its rendered commands. */
+export function describeWord(description: string, below: string[]): string {
+  if (description) return description;
+  return below.length > 0 && below.length <= MAX_LISTED ? below.join(', ') : '';
+}
+
+// In a checkout the line comes from the rendered commands: src/commands/<word>.ts, or the files of the words below it.
+function describeFromSource(serviceDir: string, word: string): string {
+  const commands = path.join(serviceDir, 'src', 'commands');
+  const own = path.join(commands, `${word}.ts`);
+  const description = existsSync(own) ? (/\.description\(("(?:[^"\\]|\\.)*")\)/.exec(readFileSync(own, 'utf8'))?.[1] ?? '""') : '""';
+  const files = existsSync(commands) ? readdirSync(commands) : [];
+  const below = [...new Set(files.filter((file) => file.startsWith(`${word}-`)).map((file) => file.slice(word.length + 1).replace(/\.ts$/, '').split('-')[0]!))];
+  return describeWord(JSON.parse(description) as string, below.sort());
+}
+
 /** The extensions of a checkout, run from their source with this runtime: services/<name>/package.json with "genara". */
 export function scanCheckout(root: string, runtime = process.execPath): FoundExtension[] {
   const dir = path.join(root, 'services');
@@ -90,7 +111,8 @@ export function scanCheckout(root: string, runtime = process.execPath): FoundExt
     const manifest = json?.genara as ExtensionManifest | undefined;
     if (!manifest?.source || !manifest.commands) return [];
     const source = path.join(dir, name, manifest.source);
-    return manifest.commands.map((word) => ({ word, command: [runtime, source, word], location: path.join(dir, name), package: manifest.package ?? String(json!.name), summary: manifest.summary }));
+    const serviceDir = path.join(dir, name);
+    return manifest.commands.map((word) => ({ word, command: [runtime, source, word], location: serviceDir, package: manifest.package ?? String(json!.name), summary: manifest.summary, help: describeFromSource(serviceDir, word) }));
   });
 }
 

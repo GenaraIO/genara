@@ -18,40 +18,67 @@ const HELP_WORDS = new Set(['help', '--help', '-h']);
 const readGlobalFlags = (argv: string[]): Flags => ({ json: argv.includes('--json'), quiet: argv.includes('--quiet') || argv.includes('-q'), 'no-color': argv.includes('--no-color') });
 
 const BUILT_IN: [string, string][] = [
-  ['help [command]', 'this overview, or the help of one command'],
-  ['extension list [--all]', 'the installed extensions and where they are; --all adds the official ones not installed'],
-  ['extension install <name...>', 'install extensions (npm, or bun when genara came with bun)'],
-  ['extension uninstall <name...>', 'remove them'],
-  ['extension upgrade [name...]', 'move them to the latest version; without names every official one installed'],
+  ['extension', 'list, install, uninstall or upgrade extensions'],
+  ['help', 'this overview, or the help of a command: genara help <command>'],
 ];
 
 const installLine = (entry: CatalogEntry): string => `genara extension install ${entry.name}`;
 
-/** The overview: the installed extensions by package with their words, then the official ones not installed. */
+// A package with more words than this (the nouns of a model editor) is one block of words instead of a line per word.
+const MANY_WORDS = 8;
+const WORD_COLUMN = 16;
+
+const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * The overview, as kubectl and gh print theirs: every command with what it does, the commands of a model editor as
+ * one block, the global options, and at the end where more commands come from.
+ */
 export function formatOverview(extensions: Map<string, FoundExtension>): string {
-  const byPackage = new Map<string, { summary?: string; words: string[] }>();
+  const byPackage = new Map<string, { summary?: string; found: FoundExtension[] }>();
   for (const extension of extensions.values()) {
     const key = extension.package ?? extension.location;
-    const entry = byPackage.get(key) ?? { summary: extension.summary, words: [] };
-    entry.words.push(extension.word);
+    const entry = byPackage.get(key) ?? { summary: extension.summary, found: [] };
+    entry.found.push(extension);
     byPackage.set(key, entry);
   }
+  const rows: [string, string][] = [];
+  const blocks: string[] = [];
+  // The official extensions in the order one meets them (CATALOG), others after them.
+  const rank = (pkg: string): number => {
+    const index = CATALOG.findIndex((entry) => entry.package === pkg);
+    return index === -1 ? CATALOG.length : index;
+  };
+  const ordered = [...byPackage].sort(([left], [right]) => rank(left) - rank(right)).map(([, entry]) => entry);
+  for (const { summary, found } of ordered) {
+    if (found.length > MANY_WORDS) {
+      const title = capitalize((summary ?? 'more commands').split(':')[0]!.trim());
+      blocks.push('', `${title} (genara <noun> <verb>):`, `  ${found.map((extension) => extension.word).sort().join(', ')}`);
+      continue;
+    }
+    // In the order the package lists its words (the PATH finds them alphabetically); a package of one word says
+    // what the word does in its summary.
+    const words = CATALOG.find((entry) => entry.package === found[0]!.package)?.words ?? [];
+    const position = (word: string): number => (words.includes(word) ? words.indexOf(word) : words.length);
+    found.sort((left, right) => position(left.word) - position(right.word));
+    for (const extension of found) rows.push([extension.word, extension.help || (found.length === 1 ? (summary ?? '') : '')]);
+  }
+  rows.push(...BUILT_IN);
+  const width = Math.min(WORD_COLUMN, Math.max(...rows.map(([word]) => word.length)));
   const missing = CATALOG.filter((entry) => !byPackage.has(entry.package));
   return [
-    'The Genara command line. Every command comes from an extension.',
-    '',
     'Usage: genara <command> [options]',
     '',
-    byPackage.size > 0 ? 'Installed extensions:' : 'No extension is installed.',
-    ...[...byPackage].flatMap(([pkg, entry]) => [`  ${pkg}`, ...(entry.summary ? [`    ${entry.summary}`] : []), `    commands: ${entry.words.join(', ')}`]),
-    '',
-    ...(missing.length > 0 ? ['Not installed:', ...missing.flatMap((entry) => [`  ${entry.name}`, `    ${entry.summary}`, `    ${installLine(entry)}`]), ''] : []),
-    'Built in:',
-    ...BUILT_IN.map(([words, text]) => `  ${words.padEnd(31)}${text}`),
+    'Commands:',
+    ...rows.map(([word, text]) => `  ${word.padEnd(width)}  ${text}`.trimEnd()),
+    ...blocks,
     '',
     ...formatCommonTail(),
     '',
-    'Run `genara <command> --help` for the options and examples of one command.',
+    'Run `genara <command> --help` for the options and examples of a command.',
+    missing.length > 0
+      ? `More commands come as extensions, such as ${missing.map((entry) => entry.name).join(', ')}: \`genara extension install <name>\`.`
+      : 'More commands come as extensions: `genara extension list --all` shows the official ones.',
   ].join('\n');
 }
 

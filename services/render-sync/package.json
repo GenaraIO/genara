@@ -27,8 +27,8 @@
     "package": "@genara-io/render-sync",
     "summary": "the renders of a platform project: sign in, link a folder, pull renders",
     "commands": [
-      "link",
       "login",
+      "link",
       "run",
       "watch"
     ],

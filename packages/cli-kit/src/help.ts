@@ -17,11 +17,10 @@ const GLOBAL_LINES: [string, string][] = [
   ['--help', 'Show help for the command.'],
 ];
 
-/** Global options and exit codes: the tail of every overview. */
+/** Global options and exit codes: the tail of every overview, the exit codes in one line. */
 export const formatCommonTail = (): string[] => [
   'Global options:',
-  ...GLOBAL_LINES.map(([name, text]) => `  ${name}`.padEnd(26) + text),
+  ...GLOBAL_LINES.map(([name, text]) => `  ${name}`.padEnd(16) + text),
   '',
-  'Exit codes:',
-  ...EXIT_ROWS.map(([code, text]) => `  ${code}  ${text}`),
+  `Exit codes: ${EXIT_ROWS.map(([code, text]) => `${code} ${text.split(':')[0]}`).join(', ')}`,
 ];

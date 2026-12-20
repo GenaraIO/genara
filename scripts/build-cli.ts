@@ -2,6 +2,7 @@ import { builtinModules } from 'node:module';
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { $ } from 'bun';
+import { describeWord } from '../packages/cli-kit/src/discovery';
 
 // Builds the npm packages of the command line into dist/npm/<service>, one per command line service in services/ whose
 // package.json names its npm package under "genara" (genara/commander renders them; packages/cli-kit is bundled in):
@@ -122,6 +123,14 @@ for (const name of selected) {
   await $`bun build ${join(source, 'src', 'program.ts')} --target node --format esm --splitting --packages external --outdir ${join(target, 'dist')} --entry-naming main.js`.cwd(root).quiet();
 
   const words: string[] = isCore ? [] : manifest.genara.commands;
+  // One line per word for the overview of the core: the description of the program's command, else the words below it.
+  const help: Record<string, string> = {};
+  if (!isCore) {
+    const { buildProgram } = (await import(join(source, 'src', 'program.ts'))) as { buildProgram: () => import('commander').Command };
+    for (const command of buildProgram().commands) {
+      if (words.includes(command.name())) help[command.name()] = describeWord(command.description(), command.commands.map((below) => below.name()).sort());
+    }
+  }
   const bin: Record<string, string> = {};
   const writeBin = (command: string, argv: string): void => {
     const file = join(target, 'dist', 'bin', `${command}.js`);
@@ -148,7 +157,7 @@ for (const name of selected) {
     type: 'module',
     bin,
     files,
-    ...(isCore ? {} : { genara: { summary: manifest.genara.summary, commands: words } }),
+    ...(isCore ? {} : { genara: { summary: manifest.genara.summary, commands: words, help } }),
     dependencies,
   });
   cpSync(join(root, 'LICENSE.md'), join(target, 'LICENSE.md'));

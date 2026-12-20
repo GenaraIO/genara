@@ -54,9 +54,9 @@ describe('the command line as a process', () => {
     const result = await run(['help']);
 
     expect(result.code).toBe(0);
-    expect(result.out).toContain('Installed extensions:');
-    expect(result.out).toContain('@genara-io/render-sync');
-    expect(result.out).toContain('Exit codes:');
+    expect(result.out).toContain('Commands:');
+    expect(result.out).toMatch(/^ {2}login +sign in to the Genara platform$/m);
+    expect(result.out).toContain('Exit codes: 0 success');
   });
 
   it('runs help and the platform commands from a folder without tsconfig, node_modules or database', async () => {
@@ -64,7 +64,7 @@ describe('the command line as a process', () => {
     const list = await run(['link', '--list', '--json'], signedIn, bare);
 
     expect(help.code).toBe(0);
-    expect(help.out).toContain('Installed extensions:');
+    expect(help.out).toContain('Commands:');
     expect(list.code).toBe(0);
     expect(JSON.parse(list.out)).toEqual({ linked: false, projects });
     expect(existsSync(path.join(bare, 'data'))).toBe(false);
@@ -171,10 +171,21 @@ describe('dispatch without the extensions installed', () => {
     expect(text).toContain('genara serve');
   });
 
-  it('lists the official extensions that are missing in the overview', () => {
+  it('names the official extensions that are missing at the end of the overview', () => {
     const text = formatOverview(new Map());
-    expect(text).toContain('No extension is installed.');
-    for (const entry of CATALOG) expect(text).toContain(`genara extension install ${entry.name}`);
+    const last = text.split('\n').at(-1)!;
+    for (const entry of CATALOG) expect(last).toContain(entry.name);
+    expect(last).toContain('genara extension install <name>');
+  });
+
+  it('lists a command per line, in the order of the catalog, and the many words of a model editor as one block', () => {
+    const found = (word: string, pkg: string, help = '', summary = ''): [string, { word: string; command: string[]; location: string; package: string; help: string; summary: string }] => [word, { word, command: [], location: pkg, package: pkg, help, summary }];
+    const nouns = Array.from({ length: 10 }, (_, index) => found(`noun${index}`, '@genara-io/model-editor-local', 'list, get', 'edit local projects: services and the rest'));
+    const text = formatOverview(new Map([found('serve', '@genara-io/local-workspace', 'start the web app'), found('login', '@genara-io/render-sync', 'sign in'), found('cloud', '@genara-io/model-editor-cloud', '', 'edit platform projects'), ...nouns]));
+    const lines = text.split('\n');
+    expect(lines.slice(2, 6)).toEqual(['Commands:', '  login      sign in', '  serve      start the web app', '  cloud      edit platform projects']);
+    expect(text).toContain('Edit local projects (genara <noun> <verb>):\n  noun0, noun1,');
+    expect(text).not.toContain('  noun0  ');
   });
 });
 
