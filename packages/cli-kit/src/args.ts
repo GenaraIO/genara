@@ -21,8 +21,3 @@ export function findClosest(word: string, candidates: string[]): string | undefi
   const best = scored.sort((left, right) => left.distance - right.distance)[0];
   return best && best.distance <= Math.max(2, Math.floor(word.length / 3)) ? best.candidate : undefined;
 }
-
-const isOption = (word: string): boolean => word.startsWith('-') && word !== '-';
-
-// A long option with an optional =value: --name, --name=value. The name keeps letters, digits and dashes.
-const LONG_OPTION = /^--([A-Za-z][A-Za-z0-9-]*)(?:=(.*))?$/s;

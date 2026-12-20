@@ -21,9 +21,6 @@ let current: Flags = {};
 // The command whose parse failed: the hint of a usage error points at its help.
 let failing: Command | undefined;
 
-/** The global options of the command that runs: json, yes, quiet and no-color as the command code reads them. */
-export const globalFlags = (): Flags => current;
-
 /** Prints an answer of the API as the global options of the running command ask: short, --details or --json. */
 export const printAnswer = (value: unknown): void => printResult(value, current);
 
