@@ -1,5 +1,6 @@
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { isAbsolute, join } from 'node:path';
 import { getDb } from '../../db';
 import { buildSlug, createProject, pickFreeSlug } from '../../projects';
 import { PREDEFINED_TYPES } from '../../modeling/predefined';
@@ -14,7 +15,7 @@ const DESCRIPTION_TOO_LONG = refused('description', 'ERR_PROJECT_DESCRIPTION_TOO
 const TRASH_DAYS = 21;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-type ProjectRow = { id: string; name: string; slug: string; description: string | null; architecture: string; created_at: Date; updated_at: Date; deleted_at: Date | null };
+type ProjectRow = { id: string; name: string; slug: string; description: string | null; architecture: string; folder_path: string; created_at: Date; updated_at: Date; deleted_at: Date | null };
 
 const buildProjectResponse = (row: ProjectRow) => ({
   id: row.id,
@@ -22,6 +23,7 @@ const buildProjectResponse = (row: ProjectRow) => ({
   slug: row.slug,
   description: row.description ?? undefined,
   architecture: row.architecture,
+  folder: row.folder_path,
   tags: [] as string[],
   createdAt: row.created_at.toISOString(),
   updatedAt: row.updated_at.toISOString(),
@@ -32,6 +34,20 @@ const findProject = (key: string, deleted = false) =>
   getDb().project.findFirst({ where: { OR: [{ slug: key }, { id: key }], deleted_at: deleted ? { not: null } : null } });
 
 const projectsRoot = (): string => process.env.GENARA_PROJECTS_DIR ?? join(homedir(), 'Genara');
+
+/**
+ * The folder a new project goes to: the one asked for, `~` standing for the home, else <projects root>/<slug>.
+ * A relative path is refused (the server's working directory means nothing to the person), and so is a folder
+ * another project lives in already.
+ */
+function chooseFolder(asked: string, slug: string): { folder: string } | { refusal: ApiResponse } {
+  const wanted = asked.trim();
+  if (wanted === '') return { folder: join(projectsRoot(), slug) };
+  const folder = wanted === '~' ? homedir() : wanted.startsWith('~/') ? join(homedir(), wanted.slice(2)) : wanted;
+  if (!isAbsolute(folder)) return { refusal: refused('folder', 'ERR_PROJECT_FOLDER_NOT_ABSOLUTE') };
+  if (existsSync(join(folder, '.genara', 'project.json'))) return { refusal: conflict('folder', 'ERR_PROJECT_FOLDER_IN_USE') };
+  return { folder };
+}
 
 async function listProjects(request: ApiRequest): Promise<ApiResponse> {
   const page = Math.max(1, Number(request.query.get('page') ?? 1));
@@ -51,12 +67,14 @@ async function createProjectFromRequest(request: ApiRequest): Promise<ApiRespons
   const wanted = readString(request.body.slug).trim();
   const slug = wanted === '' ? await pickFreeSlug(name) : buildSlug(wanted);
   if (await getDb().project.findFirst({ where: { slug }, select: { id: true } })) return conflict('slug', 'ERR_ALREADY_IN_USE');
+  const place = chooseFolder(readString(request.body.folder), slug);
+  if ('refusal' in place) return place.refusal;
   const row = await createProject({
     name,
     slug,
     description: readString(request.body.description),
     architecture: readString(request.body.architecture) || undefined,
-    folder: join(projectsRoot(), slug),
+    folder: place.folder,
   });
   return created(buildProjectResponse(row));
 }
@@ -133,6 +151,8 @@ export async function handleProjectRoot(request: ApiRequest): Promise<ApiRespons
     return row ? ok({ projectId: row.id, slug: row.slug }) : notFound(NOT_FOUND);
   }
   if (key === 'trash' && method === 'GET') return listTrash();
+  // Where a new project goes unless the person names a folder: the create dialog shows <root>/<slug>.
+  if (key === 'defaults' && method === 'GET') return ok({ folderRoot: projectsRoot() });
   if (!area) {
     const row = await findProject(key);
     if (!row) return notFound(NOT_FOUND);

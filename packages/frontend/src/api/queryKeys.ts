@@ -27,6 +27,7 @@ export const qk = {
   endpointsPrefix: (projectId: string) => ["endpoints", projectId] as const,
   predefinedTypes: ["predefinedTypes"] as const,
   projectTrash: ["projectTrash"] as const,
+  projectDefaults: ["projectDefaults"] as const,
   plugins: (projectId: string) => ["plugins", projectId] as const,
   // The catalog alone, shared by every project and by the import dialog, which has none yet.
   pluginCatalog: ["plugins", "catalog"] as const,

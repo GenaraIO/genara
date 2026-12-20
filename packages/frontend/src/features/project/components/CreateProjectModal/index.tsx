@@ -5,7 +5,7 @@ import { Rocket } from "lucide-react";
 import { Modal } from "@/components/ui";
 import { useModalContext } from "@/components/ui/Modal/Modal";
 import { CreateProjectInput, projectSchema } from "@core/schemas/project";
-import { useProjectMutations } from "../../hooks";
+import { useProjectDefaults, useProjectMutations } from "../../hooks";
 import { apiErrorCode, apiErrorMessage, apiFieldErrors } from "@/utils/apiError";
 import { resolveErrorText, useT } from "@/i18n";
 import { validate } from "@/utils/validation";
@@ -41,11 +41,22 @@ export default function CreateProjectModal({
   });
   const [errors, setErrors] = useState<FormErrors>({});
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
+  // The folder follows the slug (<root>/<slug>) until the person types one of their own.
+  const [folderManuallyEdited, setFolderManuallyEdited] = useState(false);
+  const folderRoot = useProjectDefaults().data?.folderRoot;
+  const suggestedFolder = (slug: string): string => (folderRoot ? `${folderRoot.replace(/\/+$/, "")}/${slug || "…"}` : "");
+  const folder = folderManuallyEdited ? (projectData.folder ?? "") : suggestedFolder(projectData.slug);
   const { close } = useModalContext();
   const { create: createProject } = useProjectMutations();
   const isSubmitting = createProject.isPending;
 
   const setField = <K extends keyof CreateProjectInput>(key: K, value: CreateProjectInput[K]) => {
+    if (key === "folder") {
+      setFolderManuallyEdited(true);
+      setProjectData((prev) => ({ ...prev, folder: value as string }));
+      setErrors((prev) => ({ ...prev, folder: undefined }));
+      return;
+    }
     if (key === "slug") {
       setSlugManuallyEdited(true);
       setProjectData((prev) => ({ ...prev, slug: value as string }));
@@ -73,7 +84,8 @@ export default function CreateProjectModal({
   const handleSubmit = async () => {
     if (!validateStep()) return;
     try {
-      await createProject.mutateAsync(projectData);
+      // An untouched folder is left to the server: <root>/<slug> there, as shown here.
+      await createProject.mutateAsync(folderManuallyEdited ? projectData : { ...projectData, folder: undefined });
       toast.success(t("create.created", { name: projectData.name }));
       close();
     } catch (e) {
@@ -100,7 +112,7 @@ export default function CreateProjectModal({
       </Modal.Header>
 
       <Modal.Body className={modalStyles.modalBody}>
-        <DetailsStep projectData={projectData} errors={errors} onChange={setField} />
+        <DetailsStep projectData={{ ...projectData, folder }} errors={errors} onChange={setField} />
         <TemplateStep projectData={projectData} onChange={setField} />
         <StackStep projectData={projectData} onChange={setField} />
       </Modal.Body>

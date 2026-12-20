@@ -22,8 +22,12 @@ export const projectSchema = z
     description: descriptionSchema(PROJECT_DESCRIPTION_MAX, "ERR_PROJECT_DESCRIPTION_TOO_LONG"),
     architecture: z.enum(architectureValues, { error: "ERR_PROJECT_ARCHITECTURE_INVALID" }),
     template: z.enum(templateValues, { error: "ERR_PROJECT_TEMPLATE_INVALID" }),
+    // Where the project's files go; empty means the default folder (<projects root>/<slug>).
+    folder: z.string().max(1000, { error: "ERR_PROJECT_FOLDER_TOO_LONG" }).optional(),
   })
   .strict();
+
+export const projectDefaultsSchema = z.looseObject({ folderRoot: z.string() });
 
 export type CreateProjectInput = z.infer<typeof projectSchema>;
 
@@ -78,6 +82,7 @@ export const projectResponseSchema = z.looseObject({
   slug: z.string(),
   description: z.string().nullish(),
   architecture: z.string(),
+  folder: z.string().optional(),
   tags: z.array(z.string()).optional(),
   // Only the list carries these four.
   serviceCount: z.number().optional(),

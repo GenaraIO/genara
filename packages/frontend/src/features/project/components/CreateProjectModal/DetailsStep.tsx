@@ -42,6 +42,17 @@ export default function DetailsStep({ projectData: form, errors, onChange }: Det
         <Textbox.Counter limit={LIMITS.slug} />
       </Textbox.Root>
 
+      <Textbox.Root label={t("create.folderLabel")} errorText={errors.folder}>
+        <Textbox.InputWrapper className="input-secondary" hasError={!!errors.folder}>
+          <Textbox.Input
+            placeholder="~/Genara/my-awesome-project"
+            title={t("create.folderHint")}
+            value={form.folder ?? ""}
+            onChange={(e) => onChange("folder", e.target.value)}
+          />
+        </Textbox.InputWrapper>
+      </Textbox.Root>
+
       <Textbox.Root
         label={t("create.descriptionLabel")}
         isOptionalLabel

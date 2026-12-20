@@ -203,6 +203,8 @@
   "create.nameLabel": "Projektname",
   "create.namePlaceholder": "Mein großartiges Projekt",
   "create.slugLabel": "Projekt-Slug",
+  "create.folderLabel": "Ordner",
+  "create.folderHint": "Wo die Dateien des Projekts auf diesem Rechner liegen.",
   "create.descriptionLabel": "Projektbeschreibung",
   "create.descriptionPlaceholder": "Was macht dieser Service?",
   "create.created": "Projekt „{name}“ erstellt",

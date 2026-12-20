@@ -28,6 +28,7 @@ export const API_ENDPOINTS = {
     RESTORE: (projectId: string) => `/${projectId}/restore`,
     DUPLICATE: (projectId: string) => `/${projectId}/duplicate`,
     TRASH: "/trash",
+    DEFAULTS: "/defaults",
     PURGE: (projectId: string) => `/${projectId}/purge`,
     UPDATE: (id: string) => `/${id}`,
     SLUG_AVAILABILITY: (id: string) => `/${id}/slug-availability`,

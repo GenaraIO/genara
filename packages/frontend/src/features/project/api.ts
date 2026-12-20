@@ -22,6 +22,7 @@ import {
   findProjectsResponseSchema,
   projectResponseSchema,
   projectSchema,
+  projectDefaultsSchema,
   projectBySlugSchema,
   projectUpdateSchema,
   slugAvailabilitySchema,
@@ -128,6 +129,12 @@ export const checkSlugAvailability = async (
     signal,
   });
   return parseResponse(slugAvailabilitySchema, data, "GET /projects/:id/slug-availability");
+};
+
+/** Where a new project goes unless the person names a folder: <folderRoot>/<slug>. */
+export const getProjectDefaults = async (): Promise<{ folderRoot: string }> => {
+  const { data } = await projectAxios.get(API_ENDPOINTS.PROJECT.DEFAULTS);
+  return parseResponse(projectDefaultsSchema, data, "GET /projects/defaults");
 };
 
 export const getTrash = async (): Promise<TrashedProject[]> => {

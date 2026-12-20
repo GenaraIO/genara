@@ -203,6 +203,8 @@
   "create.nameLabel": "Project Name",
   "create.namePlaceholder": "My Awesome Project",
   "create.slugLabel": "Project Slug",
+  "create.folderLabel": "Folder",
+  "create.folderHint": "Where the project’s files go on this computer.",
   "create.descriptionLabel": "Project Description",
   "create.descriptionPlaceholder": "What does this service do?",
   "create.created": "Project \"{name}\" created",

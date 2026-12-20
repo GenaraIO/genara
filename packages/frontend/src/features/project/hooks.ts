@@ -8,6 +8,7 @@ import {
   importProject,
   deleteProject,
   getTrash,
+  getProjectDefaults,
   purgeProject,
   getProject,
   getProjectActivity,
@@ -59,6 +60,10 @@ export function useProjectPages(filters: ProjectListFilters, { enabled = true } 
       return last.data.length > 0 && loaded < last.total ? all.length + 1 : undefined;
     },
   });
+}
+
+export function useProjectDefaults() {
+  return useQuery({ queryKey: qk.projectDefaults, queryFn: getProjectDefaults, staleTime: Infinity });
 }
 
 export function useProjectTrash() {
