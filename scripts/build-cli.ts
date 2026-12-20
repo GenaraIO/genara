@@ -75,7 +75,7 @@ function listImports(dir: string): Set<string> {
 const PLUGIN_HOST = ['@genara-io/declaration', '@genara-io/plugin-sdk', '@genara-io/engine', '@genara-io/plugin-testing', '@genara-io/genarajs', '@genara-io/model', 'typescript'];
 const RENDERS = new Set(['plugin-authoring', 'local-workspace']);
 
-const shared = { license: 'SEE LICENSE IN LICENSE.md', engines: { node: '>=24' }, repository: { type: 'git', url: 'git+https://github.com/genara-io/genara.git' } };
+const shared = { license: 'SEE LICENSE IN LICENSE.md', engines: { node: '>=24' }, repository: { type: 'git', url: 'git+https://github.com/GenaraIO/genara.git' } };
 
 // The web app for the serve package: the standalone server without its traced node_modules (npm never packs those; the
 // package's dependencies stand in), the static files, the migrations, and the hashed externals to link at start.

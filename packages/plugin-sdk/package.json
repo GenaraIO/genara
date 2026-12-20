@@ -4,7 +4,7 @@
   "license": "SEE LICENSE IN LICENSE.md",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/genara-io/genara.git",
+    "url": "git+https://github.com/GenaraIO/genara.git",
     "directory": "packages/plugin-sdk"
   },
   "description": "Authoring SDK for the unified plugin model: manifest v2, plugin context, render/AST libraries, graph and app layout.",

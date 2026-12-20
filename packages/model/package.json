@@ -2,13 +2,13 @@
   "name": "@genara-io/model",
   "version": "19.3.0",
   "description": "This project contains zod schemas and types for Genara project specifications and other specifications",
-  "homepage": "https://github.com/genara-io/genara/tree/main/packages/model#readme",
+  "homepage": "https://github.com/GenaraIO/genara/tree/main/packages/model#readme",
   "bugs": {
-    "url": "https://github.com/genara-io/genara/issues"
+    "url": "https://github.com/GenaraIO/genara/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/genara-io/genara.git",
+    "url": "git+https://github.com/GenaraIO/genara.git",
     "directory": "packages/model"
   },
   "license": "SEE LICENSE IN LICENSE.md",
