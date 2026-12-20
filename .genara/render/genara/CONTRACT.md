@@ -290,7 +290,7 @@ The extension @genara-io/render-sync: the renders of a platform project in a fol
 
 **Endpoints**
 
-- `POST /render-sync/link` (genara link) — link this folder to a platform project Writes .genara/project.json with the project and, optionally, the services this folder renders. --list shows the projects. Examples: genara link genara link --list --json genara link shop genara link shop svc-1 svc-2
+- `POST /render-sync/link` (genara link) — choose the platform project this folder renders Writes .genara/project.json with the project and, optionally, the services this folder renders; nothing is downloaded yet. genara run and genara watch then pull the renders of this project, and genara cloud edits it without --project. Like git remote add, once per folder. --list shows the projects. Examples: genara link genara link --list --json genara link shop genara link shop svc-1 svc-2
   - takes: body LinkArgs
 - `POST /render-sync/login` (genara login) — sign in to the Genara platform Opens the browser to sign in, or takes a personal access token with --pat. --logout forgets the stored login. Examples: genara login genara login --pat genara_pat_abc... GENARA_PAT=genara_pat_abc... genara link --list --json genara login --logout
   - takes: body LoginArgs

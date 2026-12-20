@@ -3,7 +3,7 @@ import { flagsOf } from '../../../../packages/cli-kit/src/commander';
 import { runLinkCommand } from '../extension.js';
 
 /**
- * `link`: link this folder to a platform project
+ * `link`: choose the platform project this folder renders
  * Your code goes here; the render keeps your edits and changes only what the specification changes.
  */
 export async function link(args: LinkArgs): Promise<void> {
