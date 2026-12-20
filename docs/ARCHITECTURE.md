@@ -1056,6 +1056,7 @@ Return type, derived by the TypeScript compiler from services/plugin-service —
 
 | Field | Type | Required |
 | --- | --- | --- |
+| changeWarning | STRING | no |
 | default | UNKNOWN | no |
 | description | STRING | no |
 | key | STRING | yes |
@@ -1073,6 +1074,7 @@ Return type, derived by the TypeScript compiler from services/plugin-service
 
 | Field | Type | Required |
 | --- | --- | --- |
+| description | STRING | no |
 | label | STRING | yes |
 | value | STRING | yes |
 
@@ -1202,7 +1204,9 @@ The arguments of `genara publish`.
 
 | Field | Type | Required |
 | --- | --- | --- |
-| catalogDir | STRING | no |
+| dir | STRING | no |
+| pat | STRING | no |
+| scan | BOOLEAN | no |
 
 ### PublishArtifact
 

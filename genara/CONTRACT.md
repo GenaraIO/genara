@@ -91,7 +91,7 @@ The extension @genara-io/plugin-authoring: building and shipping plugins. genara
   - takes: body PluginPackArgs
 - `POST /plugin-authoring/plugin/trust` (genara plugin trust) — review a plugin archive and trust it Shows what the archive is and asks for trust. Without trust, render refuses to run it. The program runs with your rights. Examples: genara plugin trust my.genara-plugin.json genara plugin trust my.genara-plugin.json --yes --json
   - takes: body PluginTrustArgs
-- `POST /plugin-authoring/publish` (genara publish) — publish the plugins of a catalog folder Packs and uploads every plugin of the folder whose version is not on the registry yet. Examples: genara publish genara publish ./plugins --json
+- `POST /plugin-authoring/publish` (genara publish) — publish a plugin to the Genara catalog Builds the plugin of the folder, the one its plugin.json names, and uploads its version unless the catalog has it already. --scan publishes every plugin below the folder instead. Without a login it signs in with the browser first; --pat or GENARA_REGISTRY_TOKEN upload with a token instead. Examples: genara publish genara publish ./zod genara publish --scan ./plugins genara publish --pat <token>
   - takes: body PublishArgs
 - `POST /plugin-authoring/render` (genara render) — render a project or a spec file with plugins, offline With --spec it renders a specification file into --out (empty) or --into (existing). With --project it renders a local project into its folder; that needs the extension local-workspace. Examples: genara render --spec spec.json --plugins ./plugins --out ./out genara render --spec spec.json --into . genara render --project shop --plan --json
   - takes: body RenderArgs
@@ -765,6 +765,7 @@ Starts the website on localhost with genara serve and serves the frontend. The f
   - `rules`: UNKNOWN[]?
   - `vendor`: STRING
 - **PluginOption** — Return type, derived by the TypeScript compiler from services/plugin-service — union of the option kinds, merged
+  - `changeWarning`: STRING?
   - `default`: UNKNOWN?
   - `description`: STRING?
   - `key`: STRING
@@ -776,6 +777,7 @@ Starts the website on localhost with genara serve and serves the frontend. The f
   - `placeholder`: STRING?
   - `values`: PluginOptionValues[]?
 - **PluginOptionValues** — Return type, derived by the TypeScript compiler from services/plugin-service
+  - `description`: STRING?
   - `label`: STRING
   - `value`: STRING
 - **PluginPackArgs** — The arguments of `genara plugin pack`.
@@ -845,7 +847,9 @@ Starts the website on localhost with genara serve and serves the frontend. The f
   - `serviceId`: STRING?
   - `updatedAt`: STRING
 - **PublishArgs** — The arguments of `genara publish`.
-  - `catalogDir`: STRING? — catalog folder (default ./plugins)
+  - `dir`: STRING? — plugin folder, or the folder to search with --scan (default .)
+  - `pat`: STRING? — --pat: personal access token for this upload, instead of the login of genara login
+  - `scan`: BOOLEAN? — --scan: publish every plugin below the folder, each folder with a plugin.json genara accepts
 - **PublishArtifact** — Source: services/plugin-service/src/dto/publish-artifact.dto.ts
   - `bundle`: UNKNOWN?
   - `compatibility`: UNKNOWN?

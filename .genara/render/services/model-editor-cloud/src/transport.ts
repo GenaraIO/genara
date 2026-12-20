@@ -38,4 +38,11 @@ export const setTransport = (transport: Transport | undefined): void => {
 
 export const call = (request: ApiRequest): Promise<unknown> => (current ?? fallback)(request);
 
-export const print = (value: unknown): void => console.log(JSON.stringify(value, null, 2));
+let printer: (value: unknown) => void = (value) => console.log(JSON.stringify(value, null, 2));
+
+/** Replaces how a command prints the answer, JSON by default: for src/setup.ts, a table or YAML for people. */
+export const setPrinter = (print: (value: unknown) => void): void => {
+  printer = print;
+};
+
+export const print = (value: unknown): void => printer(value);

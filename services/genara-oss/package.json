@@ -1,7 +1,7 @@
 {
   "name": "genara-oss",
   "version": "1.0.0",
-  "description": "Genara OSS: the local Genara. ui-service is the web app (genara serve). The command line is the core genara with extensions, one service each: cli, render-sync, local-workspace, plugin-authoring, and the REST clients model-editor-local and model-editor-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry. Everything lives in one SQLite file (genara-db).",
+  "description": "Genara OSS: the local Genara. ui-service is the web app (genara serve). The command line is the core genara with extensions, one service each: extension-manager, render-sync, local-workspace, plugin-authoring, and the REST clients model-editor-local and model-editor-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry. Everything lives in one SQLite file (genara-db).",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {

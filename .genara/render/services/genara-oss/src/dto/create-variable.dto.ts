@@ -1,0 +1,22 @@
+import { IsString, IsOptional, IsBoolean, IsArray } from 'class-validator';
+
+
+export class CreateVariable {
+  @IsString()
+  key: string;
+  @IsString()
+  @IsOptional()
+  value?: string;
+  @IsString()
+  @IsOptional()
+  kind?: string;
+  @IsBoolean()
+  @IsOptional()
+  appliesToFutureServices?: boolean;
+  @IsString()
+  @IsArray()
+  @IsOptional()
+  serviceIds?: string[];
+  @IsOptional()
+  overrides?: unknown;
+}
