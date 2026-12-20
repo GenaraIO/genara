@@ -164,13 +164,13 @@ describe('dispatch without the extensions installed', () => {
     process.stderr.write = ((chunk: string) => (errors.push(String(chunk)), true)) as typeof process.stderr.write;
     try {
       expect(await main(['login'], new Map())).toBe(2);
-      expect(await main(['srve'], new Map())).toBe(2);
+      expect(await main(['stdio'], new Map())).toBe(2);
     } finally {
       process.stderr.write = write;
     }
     const text = errors.join('');
     expect(text).toContain('genara extension install render-sync');
-    expect(text).toContain('genara serve');
+    expect(text).toContain('genara studio');
   });
 
   it('names the official extensions that are missing at the end of the overview', () => {
@@ -183,9 +183,9 @@ describe('dispatch without the extensions installed', () => {
   it('lists a command per line, in the order of the catalog, and the many words of a model editor as one block', () => {
     const found = (word: string, pkg: string, help = '', summary = ''): [string, { word: string; command: string[]; location: string; package: string; help: string; summary: string }] => [word, { word, command: [], location: pkg, package: pkg, help, summary }];
     const nouns = Array.from({ length: 10 }, (_, index) => found(`noun${index}`, '@genara-io/model-editor-local', 'list, get', 'edit local projects: services and the rest'));
-    const text = formatOverview(new Map([found('serve', '@genara-io/local-workspace', 'start the web app'), found('login', '@genara-io/render-sync', 'sign in'), found('cloud', '@genara-io/model-editor-cloud', '', 'edit platform projects'), ...nouns]));
+    const text = formatOverview(new Map([found('studio', '@genara-io/local-workspace', 'open the web app'), found('login', '@genara-io/render-sync', 'sign in'), found('cloud', '@genara-io/model-editor-cloud', '', 'edit platform projects'), ...nouns]));
     const lines = text.split('\n');
-    expect(lines.slice(2, 6)).toEqual(['Commands:', '  login      sign in', '  serve      start the web app', '  cloud      edit platform projects']);
+    expect(lines.slice(2, 6)).toEqual(['Commands:', '  login      sign in', '  studio     open the web app', '  cloud      edit platform projects']);
     expect(text).toContain('Edit local projects (genara <noun> <verb>):\n  noun0, noun1,');
     expect(text).not.toContain('  noun0  ');
   });
@@ -251,7 +251,7 @@ describe('genara version', () => {
 
   it('lists each installed extension with its version and marks an official one of another version', () => {
     const at = (word: string, pkg: string, version?: string): [string, FoundExtension] => [word, { word, command: [], location: pkg, package: pkg, version }];
-    const report = readVersions(new Map([at('login', '@genara-io/render-sync', '0.2.0'), at('link', '@genara-io/render-sync', '0.2.0'), at('serve', '@genara-io/local-workspace', '0.1.0'), at('mine', 'someone-else', '3.0.0')]), '0.2.0');
+    const report = readVersions(new Map([at('login', '@genara-io/render-sync', '0.2.0'), at('link', '@genara-io/render-sync', '0.2.0'), at('studio', '@genara-io/local-workspace', '0.1.0'), at('mine', 'someone-else', '3.0.0')]), '0.2.0');
     expect(report.extensions).toEqual([
       { name: 'render-sync', package: '@genara-io/render-sync', version: '0.2.0', matches: true },
       { name: 'local-workspace', package: '@genara-io/local-workspace', version: '0.1.0', matches: false },

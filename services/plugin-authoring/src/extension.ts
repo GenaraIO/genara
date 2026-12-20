@@ -3,7 +3,7 @@ import { formatSyncResult, formatWarnings, putWarningsFirst, renderCommand, sync
 import { askYesNo, readFlag, readList } from '../../../packages/cli-kit/src/flags';
 import { isJson, isYes, printOutput, type Flags } from '../../../packages/cli-kit/src/output';
 import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
-import { runServeCommand } from '../../../packages/cli-kit/src/serve-link';
+import { runStudioCommand } from '../../../packages/cli-kit/src/studio-link';
 import { pluginPackCommand, pluginTrustCommand } from './archive';
 import { pluginDevCommand } from './dev';
 import { publishCommand, type PublishResult } from './publish';
@@ -48,7 +48,7 @@ export async function runPluginTrust(flags: Flags): Promise<void> {
   if (!result.trusted) throw new CliError('declined', 'plugin not trusted');
 }
 
-/** The words of `genara serve render-project` for a render with --project, the global flags carried over. */
+/** The words of `genara studio render-project` for a render with --project, the global flags carried over. */
 export function buildProjectRenderWords(flags: Flags): string[] {
   const words = ['render-project', '--project', String(flags.project)];
   if (flags.plan === true) words.push('--plan');
@@ -66,7 +66,7 @@ export async function runRender(flags: Flags): Promise<void> {
   const services = readList(flags, 'services');
   // A local project lives in the database of local-workspace; it renders there, with this terminal.
   if (readFlag(flags, 'project')) {
-    const code = await runServeCommand(buildProjectRenderWords(flags));
+    const code = await runStudioCommand(buildProjectRenderWords(flags));
     if (code !== 0) process.exitCode = code;
     return;
   }

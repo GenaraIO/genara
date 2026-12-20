@@ -1,12 +1,12 @@
 {
   "name": "local-workspace",
   "version": "0.2.0",
-  "description": "Genara extension with the web app and the local database: serve, init.",
+  "description": "Genara extension with the web app and the local database: studio, init.",
   "private": true,
   "type": "module",
   "bin": {
     "genara-init": "dist/bin/init.js",
-    "genara-serve": "dist/bin/serve.js"
+    "genara-studio": "dist/bin/studio.js"
   },
   "scripts": {
     "build": "bun build src/main.ts src/bin/*.ts --target node --root src --outdir dist",
@@ -23,10 +23,10 @@
   },
   "genara": {
     "package": "@genara-io/local-workspace",
-    "summary": "the web app and the local database: serve, init",
+    "summary": "the web app and the local database: studio, init",
     "commands": [
       "init",
-      "serve"
+      "studio"
     ],
     "source": "src/main.ts"
   }

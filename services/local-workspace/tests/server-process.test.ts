@@ -9,7 +9,7 @@ test('finds no web app where there is none', () => {
 });
 
 test('the packaged web app is app/ beside the dist folder of the bundle', () => {
-  expect(findPackagedApp('/pkg/dist/bin/genara-serve.js')).toBe(path.resolve('/pkg/dist/app'));
+  expect(findPackagedApp('/pkg/dist/bin/genara-studio.js')).toBe(path.resolve('/pkg/dist/app'));
   expect(findPackagedApp('/pkg/dist/main.js')).toBe(path.resolve('/pkg/app'));
 });
 

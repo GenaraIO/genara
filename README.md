@@ -61,7 +61,7 @@ genara render --project my-shop --plugins ./plugins
 ```
 
 The examples call the program `genara`. Put a link or an alias with that name on your PATH.
-The program runs from any folder: `genara init`, `genara render` and `genara serve` find the web app beside the
+The program runs from any folder: `genara init`, `genara render` and `genara studio` find the web app beside the
 executable and start it under node when they need the database.
 
 The first render writes the files. A second render without a model change says `unchanged`. Edit
@@ -118,7 +118,7 @@ plugins. Install the parts you need:
 
 ```sh
 npm install -g @genara-io/cli         # genara: help, the installer, and the dispatch to the extensions
-genara extension install local-workspace    # serve, init: the web app and the local database
+genara extension install local-workspace    # studio, init: the web app and the local database
 genara extension install model-editor-local # services list, endpoints create, ...: edit local projects
 genara extension install render-sync        # login, link, run, watch: the renders of a platform project
 genara extension install model-editor-cloud # cloud services list, ...: edit platform projects
@@ -144,7 +144,7 @@ folders: npm links a folder instead of installing its dependencies.
 ## The command line
 
 ```sh
-genara serve [--port 3000]       # start the UI
+genara studio [--port 3000]       # start the UI
 genara init my-shop              # create a project and its folder
 genara render --project my-shop  # render the model into the project folder
 genara link                      # pick a project of the Genara platform with the arrow keys

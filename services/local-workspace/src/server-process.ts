@@ -37,7 +37,7 @@ function findPackageDir(from: string, name: string): string {
   for (let dir = from; ; dir = path.dirname(dir)) {
     const candidate = path.join(dir, 'node_modules', name);
     if (existsSync(path.join(candidate, 'package.json'))) return candidate;
-    if (path.dirname(dir) === dir) throw new CliError('error', `the web app needs the package ${name}, which is not installed`, 'Reinstall it: genara extension install serve');
+    if (path.dirname(dir) === dir) throw new CliError('error', `the web app needs the package ${name}, which is not installed`, 'Reinstall it: genara extension install local-workspace');
   }
 }
 

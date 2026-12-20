@@ -1,6 +1,6 @@
 # Genara OSS — architecture
 
-Genara OSS: the local Genara. ui-service is the web app (genara serve). The command line is the core genara with extensions, one service each: extension-manager, render-sync, local-workspace, plugin-authoring, and the REST clients model-editor-local and model-editor-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry. Everything lives in one SQLite file (genara-db).
+Genara OSS: the local Genara. ui-service is the web app, Genara Studio (genara studio). The command line is the core genara with extensions, one service each: extension-manager, render-sync, local-workspace, plugin-authoring, and the REST clients model-editor-local and model-editor-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry. Everything lives in one SQLite file (genara-db).
 
 _Generated from the specification; edits here are overwritten on the next export._
 
@@ -34,14 +34,14 @@ Change history/versions (:3004, historydb). Public under /api/history-service. C
 
 ### local-workspace
 
-The extension @genara-io/local-workspace: projects on this computer, in the local database, and the web app on localhost. genara serve starts the app, genara init creates a project; the hidden serve api and serve render-project let the other extensions use the database.
+The extension @genara-io/local-workspace: projects on this computer, in the local database, and the web app on localhost. genara studio opens the web app, genara init creates a project; the hidden studio api and studio render-project let the other extensions use the database.
 
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |
 | POST | `/init` | InitArgs | — |
-| POST | `/serve` | ServeArgs | — |
-| POST | `/serve/api` | — | — |
-| POST | `/serve/render-project` | ServeRenderProjectArgs | — |
+| POST | `/studio` | StudioArgs | — |
+| POST | `/studio/api` | — | — |
+| POST | `/studio/render-project` | StudioRenderProjectArgs | — |
 
 ### plugin-authoring
 
@@ -203,7 +203,7 @@ The extension @genara-io/render-sync: the renders of a platform project in a fol
 
 ### ui-service
 
-Starts the website on localhost with genara serve and serves the frontend. The frontend calls the specification services directly, without an intermediate layer.
+Starts the website on localhost with genara studio and serves the frontend. The frontend calls the specification services directly, without an intermediate layer.
 
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |
@@ -1345,27 +1345,6 @@ Source: services/project-service/src/search/dto/search-query.dto.ts
 | --- | --- | --- |
 | q | STRING | no |
 
-### ServeArgs
-
-The arguments of `genara serve`.
-
-| Field | Type | Required |
-| --- | --- | --- |
-| host | STRING | no |
-| port | STRING | no |
-
-### ServeRenderProjectArgs
-
-The arguments of `genara serve render-project`.
-
-| Field | Type | Required |
-| --- | --- | --- |
-| archive | STRING[] | no |
-| plan | BOOLEAN | no |
-| plugins | STRING | no |
-| project | STRING | no |
-| services | STRING[] | no |
-
 ### ServiceDependency
 
 Return type, derived by the TypeScript compiler from services/project-service — derived from workflow arrows
@@ -1411,6 +1390,27 @@ Return type, derived by the TypeScript compiler from services/project-service
 | serviceIds | STRING[] | yes |
 | updatedAt | STRING | yes |
 | version | STRING | yes |
+
+### StudioArgs
+
+The arguments of `genara studio`.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| host | STRING | no |
+| port | STRING | no |
+
+### StudioRenderProjectArgs
+
+The arguments of `genara studio render-project`.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| archive | STRING[] | no |
+| plan | BOOLEAN | no |
+| plugins | STRING | no |
+| project | STRING | no |
+| services | STRING[] | no |
 
 ### UpdateDataType
 

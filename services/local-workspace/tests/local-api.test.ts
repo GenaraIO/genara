@@ -3,10 +3,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { openLocalApi } from '../../../packages/cli-kit/src/serve-link';
+import { openLocalApi } from '../../../packages/cli-kit/src/studio-link';
 import { serveApiLines } from '../src/local-api';
 
-describe('genara serve api', () => {
+describe('genara studio api', () => {
   it('answers one JSON line per request line, skips blank lines and turns a failure into a 500 answer', async () => {
     const written: string[] = [];
     const log = console.log;
@@ -26,12 +26,12 @@ describe('genara serve api', () => {
   });
 });
 
-describe('the link of another extension to genara serve api', () => {
+describe('the link of another extension to genara studio api', () => {
   it('sends requests in order, matches the answers, and reports a stopped process', async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'genara-serve-link-'));
+    const dir = mkdtempSync(path.join(tmpdir(), 'genara-studio-link-'));
     try {
-      // A stand-in for genara-serve: echoes each request's segments, stops on a segment "die".
-      const script = path.join(dir, 'fake-serve.ts');
+      // A stand-in for genara-studio: echoes each request's segments, stops on a segment "die".
+      const script = path.join(dir, 'fake-studio.ts');
       writeFileSync(
         script,
         `import { createInterface } from 'node:readline';
@@ -42,7 +42,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   console.log(JSON.stringify({ status: 200, body: request.segments }));
 }`,
       );
-      const link = openLocalApi({ word: 'serve', command: [process.execPath, script], location: script });
+      const link = openLocalApi({ word: 'studio', command: [process.execPath, script], location: script });
       const [first, second] = await Promise.all([link.call({ method: 'GET', segments: ['a'] }), link.call({ method: 'GET', segments: ['b'] })]);
       expect(first).toEqual({ status: 200, body: ['a'] });
       expect(second).toEqual({ status: 200, body: ['b'] });

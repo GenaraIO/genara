@@ -1,6 +1,6 @@
 # Contract: Genara OSS
 
-Genara OSS: the local Genara. ui-service is the web app (genara serve). The command line is the core genara with extensions, one service each: extension-manager, render-sync, local-workspace, plugin-authoring, and the REST clients model-editor-local and model-editor-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry. Everything lives in one SQLite file (genara-db).
+Genara OSS: the local Genara. ui-service is the web app, Genara Studio (genara studio). The command line is the core genara with extensions, one service each: extension-manager, render-sync, local-workspace, plugin-authoring, and the REST clients model-editor-local and model-editor-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry. Everything lives in one SQLite file (genara-db).
 
 This file is written from the specification on every sync. It is the single source of truth.
 To change it, change the specification, not this file.
@@ -63,17 +63,17 @@ Change history/versions (:3004, historydb). Public under /api/history-service. C
 
 ### local-workspace (`/local-workspace`)
 
-The extension @genara-io/local-workspace: projects on this computer, in the local database, and the web app on localhost. genara serve starts the app, genara init creates a project; the hidden serve api and serve render-project let the other extensions use the database.
+The extension @genara-io/local-workspace: projects on this computer, in the local database, and the web app on localhost. genara studio opens the web app, genara init creates a project; the hidden studio api and studio render-project let the other extensions use the database.
 
 **Endpoints**
 
 - `POST /local-workspace/init` (genara init) — create a local project for a folder Creates a project in the local database and writes .genara/project.json into the folder. With --from-spec the project is the specification, every id kept. Examples: genara init shop genara init shop --folder ~/work/shop --json genara init --from-spec .genara/spec.json
   - takes: body InitArgs
-- `POST /local-workspace/serve` (genara serve) — start the web app on localhost Starts the built web app with node, or next dev in a checkout. Stop with ctrl-c. Examples: genara serve genara serve --port 4000
-  - takes: body ServeArgs
-- `POST /local-workspace/serve/api` (genara serve api) — the local API over stdin and stdout, for the other extensions Reads one JSON request per line and writes one JSON answer per line, until stdin ends. Internal: genara-services and the rest call it.
-- `POST /local-workspace/serve/render-project` (genara serve render-project) — render a local project into its folder, for genara render --project Internal: the plugin extension calls it, since the project lives in the database of this extension.
-  - takes: body ServeRenderProjectArgs
+- `POST /local-workspace/studio` (genara studio) — open Genara Studio, the web app, in the browser Starts the web app on localhost, prints its address and opens it in the browser once it answers. BROWSER=none keeps the browser closed. Stop with ctrl-c. Examples: genara studio genara studio --port 4000 BROWSER=none genara studio
+  - takes: body StudioArgs
+- `POST /local-workspace/studio/api` (genara studio api) — the local API over stdin and stdout, for the other extensions Reads one JSON request per line and writes one JSON answer per line, until stdin ends. Internal: genara-services and the rest call it.
+- `POST /local-workspace/studio/render-project` (genara studio render-project) — render a local project into its folder, for genara render --project Internal: the plugin extension calls it, since the project lives in the database of this extension.
+  - takes: body StudioRenderProjectArgs
 
 **Processes**
 
@@ -303,11 +303,11 @@ The extension @genara-io/render-sync: the renders of a platform project in a fol
 
 ### ui-service (`/ui-service`)
 
-Starts the website on localhost with genara serve and serves the frontend. The frontend calls the specification services directly, without an intermediate layer.
+Starts the website on localhost with genara studio and serves the frontend. The frontend calls the specification services directly, without an intermediate layer.
 
 **Endpoints**
 
-- `GET /ui-service/` (serveWebsite) — Public on localhost. Serves the start page of the frontend; started by the genara serve command.
+- `GET /ui-service/` (serveWebsite) — Public on localhost. Serves the start page of the frontend; started by the genara studio command.
 - `GET /ui-service/assets/:file` (serveAsset) — Public on localhost. Scripts, styles and images of the frontend. The frontend then calls the specification services directly.
 - `GET /ui-service/project/:projectSlug` (showProject) — Public on localhost. Page: overview of one project.
 - `GET /ui-service/project/:projectSlug/access` (showAccess) — Public on localhost. Page: access rules of a project.
@@ -909,15 +909,6 @@ Starts the website on localhost with genara serve and serves the frontend. The f
   - `projectId`: STRING
 - **SearchQuery** — Source: services/project-service/src/search/dto/search-query.dto.ts
   - `q`: STRING?
-- **ServeArgs** — The arguments of `genara serve`.
-  - `host`: STRING? — --host: address to listen on (default 127.0.0.1)
-  - `port`: STRING? — --port: port (default 3000)
-- **ServeRenderProjectArgs** — The arguments of `genara serve render-project`.
-  - `archive`: STRING[]? — --archive: plugin archive that replaces the plugin of the same id
-  - `plan`: BOOLEAN? — --plan: show what would change and write nothing
-  - `plugins`: STRING? — --plugins: directory with one folder per plugin
-  - `project`: STRING? — --project: local project, slug or id
-  - `services`: STRING[]? — --services: limit the render to these service ids
 - **ServiceDependency** — Return type, derived by the TypeScript compiler from services/project-service — derived from workflow arrows
   - `fromServiceId`: STRING
   - `toServiceId`: STRING
@@ -940,6 +931,15 @@ Starts the website on localhost with genara serve and serves the frontend. The f
   - `serviceIds`: STRING[]
   - `updatedAt`: STRING
   - `version`: STRING
+- **StudioArgs** — The arguments of `genara studio`.
+  - `host`: STRING? — --host: address to listen on (default 127.0.0.1)
+  - `port`: STRING? — --port: port (default 3000)
+- **StudioRenderProjectArgs** — The arguments of `genara studio render-project`.
+  - `archive`: STRING[]? — --archive: plugin archive that replaces the plugin of the same id
+  - `plan`: BOOLEAN? — --plan: show what would change and write nothing
+  - `plugins`: STRING? — --plugins: directory with one folder per plugin
+  - `project`: STRING? — --project: local project, slug or id
+  - `services`: STRING[]? — --services: limit the render to these service ids
 - **UpdateDataType** — Source: services/project-service/src/data-types/dto/update-data-type.dto.ts
   - `declaration`: UpdateDataTypeDeclaration?
   - `declarationStyle`: STRING?
@@ -1127,7 +1127,7 @@ Starts the website on localhost with genara serve and serves the frontend. The f
 
 - Aenderungsverlauf ansehen und wiederherstellen: As a developer, I see what changed in the project and restore an earlier version. history-service reads the feed from genara-db and plays the old version back through the update endpoint of the specification service.
 - Mit der CLI anmelden: As a developer, I log in the genara-cli. It uses browser login with loopback redirect and PKCE, or PAT or password for headless use. The session then lives in ~/.genara/credentials.json.
-- Modell im Browser aendern: As a developer, I start the interface on localhost with genara serve and change a data type. The frontend calls project-service directly. It writes to genara-db and reports the change to history-service. The change stream keeps open pages up to date.
+- Modell im Browser aendern: As a developer, I start the interface on localhost with genara studio and change a data type. The frontend calls project-service directly. It writes to genara-db and reports the change to history-service. The change stream keeps open pages up to date.
 - Per MCP das Modell aendern: As a developer, I let an AI client change the model through MCP. mcp-service (public, local only) calls the specification services. They write to genara-db and report to history-service. A canvas is written with its version; a mismatch returns 409.
 - Plugin lokal entwickeln: As a plugin author, I develop offline. plugin dev shows a live preview. plugin pack builds an archive. plugin trust trusts exactly this build. render renders a specification with it. Nothing leaves the machine.
 - Plugin-Katalog ueber die oeffentliche Registry: plugin-service is a proxy: catalog, artifacts and publishing go to the public registry that genara.io operates. genara publish publishes through it.

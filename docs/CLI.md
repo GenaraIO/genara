@@ -7,7 +7,7 @@ the way kubectl runs its plugins. Install only the extensions you need:
 | --- | --- |
 | `@genara-io/cli` | `genara` itself: `help`, `extension list`, and the dispatch to the extensions |
 | `@genara-io/render-sync` | `login`, `link`, `run`, `watch`, `publish`: the Genara platform |
-| `@genara-io/local-workspace` | `serve`, `init`: the web app and the local database |
+| `@genara-io/local-workspace` | `studio`, `init`: the web app and the local database |
 | `@genara-io/model-editor-local` | `<noun> <verb>` on local projects: `services list`, `endpoints create`, ... (needs local-workspace) |
 | `@genara-io/model-editor-cloud` | `cloud <noun> <verb>` on platform projects (needs `genara login`) |
 | `@genara-io/plugin-authoring` | `render`, `plugin dev`, `plugin pack`, `plugin trust`: plugin authoring |
@@ -93,15 +93,15 @@ Codes you may meet: `usage`, `unknown_command`, `unknown_option`, `missing_value
 
 ## Commands
 
-### serve
+### studio
 
 From `@genara-io/local-workspace`, which carries the built web app.
 
-Starts the web app on `127.0.0.1`.
+Starts Genara Studio, the web app, on `127.0.0.1` and opens it in the browser once it answers. `BROWSER=none` keeps the browser closed.
 
 ```sh
-genara serve
-genara serve --port 4000
+genara studio
+genara studio --port 4000
 ```
 
 Options: `--port <n>` (default 3000, or `PORT`), `--host <address>` (default `127.0.0.1`, or `HOST`).
@@ -320,7 +320,7 @@ genara services delete <id> --project shop --cascade --plan <planHash of can-del
   `planHash`; `delete --cascade --plan <planHash>` deletes the record with everything listed, and only with that
   list: when the project changed in between, the command stops again.
 
-The local commands reach the database through `genara serve api`, a hidden command of local-workspace that answers one
+The local commands reach the database through `genara studio api`, a hidden command of local-workspace that answers one
 JSON request per line; only local-workspace carries the database. `genara cloud <noun> <verb>` has the same commands and
 sends the same calls to the project service of the platform, with the login of `genara login`.
 

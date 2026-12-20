@@ -23,8 +23,8 @@ export function detectPackageManager(own = fileURLToPath(import.meta.url), env: 
 }
 
 /**
- * The npm packages for the names the user typed: a short name of the catalog (`serve`), a catalog package, or any other
- * package that brings `genara-<word>` executables. A version stays attached: `serve@0.2.0`.
+ * The npm packages for the names the user typed: a short name of the catalog (`local-workspace`), a catalog package, or any other
+ * package that brings `genara-<word>` executables. A version stays attached: `local-workspace@0.2.0`.
  */
 export function resolvePackages(names: string[]): string[] {
   if (names.length === 0) throw new CliError('usage', 'name the extensions to install', `One of: ${CATALOG.map((entry) => entry.name).join(', ')}; or an npm package.`);

@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import { Command, InvalidArgumentError } from 'commander';
 import { report, setup } from './setup.js';
 import { register as registerInit } from './commands/init.js';
-import { register as registerServe } from './commands/serve.js';
-import { register as registerServeApi } from './commands/serve-api.js';
-import { register as registerServeRenderProject } from './commands/serve-render-project.js';
+import { register as registerStudio } from './commands/studio.js';
+import { register as registerStudioApi } from './commands/studio-api.js';
+import { register as registerStudioRenderProject } from './commands/studio-render-project.js';
 
 /**
  * The command for a list of words, creating the group commands on the way: ['plugin', 'dev'] is `plugin dev`. A word
@@ -46,9 +46,9 @@ export function collect(parse: (value: string) => unknown) {
 export function buildProgram(): Command {
   const program = new Command("genara").showHelpAfterError();
   registerInit(program);
-  registerServe(program);
-  registerServeApi(program);
-  registerServeRenderProject(program);
+  registerStudio(program);
+  registerStudioApi(program);
+  registerStudioRenderProject(program);
   setup(program);
   return program;
 }

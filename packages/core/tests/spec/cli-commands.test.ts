@@ -22,7 +22,7 @@ const [{ runRenderProject }, { runPluginPack, runPluginTrust, runPublish, ensure
   import('../../../../services/plugin-authoring/src/extension'),
 ]);
 
-// The command bodies as the extensions run them; `genara render --project` hands over to `genara serve render-project`.
+// The command bodies as the extensions run them; `genara render --project` hands over to `genara studio render-project`.
 const cli = {
   genaraRender: runRenderProject,
   genaraPluginPack: runPluginPack,

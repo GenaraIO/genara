@@ -21,7 +21,7 @@ export async function callLocalApi(
 }
 
 /**
- * `genara serve api`: one JSON request per line on stdin, one JSON answer per line on stdout, until stdin ends.
+ * `genara studio api`: one JSON request per line on stdin, one JSON answer per line on stdout, until stdin ends.
  * The other extensions reach the local database this way, without carrying it.
  */
 export async function serveApiLines(

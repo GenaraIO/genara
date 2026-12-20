@@ -1,4 +1,4 @@
-/** One call of the local project API: what `genara serve api` reads per line. */
+/** One call of the local project API: what `genara studio api` reads per line. */
 export type ResourceCall = {
   method: string;
   segments: string[];

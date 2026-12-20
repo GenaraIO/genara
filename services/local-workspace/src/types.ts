@@ -10,20 +10,20 @@ export interface InitArgs {
   fromSpec?: string;
 }
 
-/** The input of `serve`. */
-export interface ServeArgs {
+/** The input of `studio`. */
+export interface StudioArgs {
   /** port (default 3000) */
   port?: string;
   /** address to listen on (default 127.0.0.1) */
   host?: string;
 }
 
-/** The input of `serve api`. */
-export interface ServeApiArgs {
+/** The input of `studio api`. */
+export interface StudioApiArgs {
 }
 
-/** The input of `serve render-project`. */
-export interface ServeRenderProjectArgs {
+/** The input of `studio render-project`. */
+export interface StudioRenderProjectArgs {
   /** local project, slug or id */
   project?: string;
   /** show what would change and write nothing */

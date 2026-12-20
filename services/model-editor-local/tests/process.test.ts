@@ -14,7 +14,7 @@ describe("the commands as a process against the local database", () => {
 
   afterAll(() => rmSync(home, { recursive: true, force: true }));
 
-  // The core dispatches to edit-local, which reaches the database through `genara serve api` of this checkout.
+  // The core dispatches to edit-local, which reaches the database through `genara studio api` of this checkout.
   async function run(
     args: string[],
   ): Promise<{ code: number; out: string; err: string }> {

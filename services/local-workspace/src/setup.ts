@@ -2,13 +2,13 @@ import type { Command } from 'commander';
 import { addGlobalOptions, hideCommand, report as reportFailure } from '../../../packages/cli-kit/src/commander';
 
 /**
- * The global options on every command; serve api and serve render-project are for the other extensions, not in the help.
+ * The global options on every command; studio api and studio render-project are for the other extensions, not in the help.
  * Your code goes here; the render keeps your edits.
  */
 export function setup(program: Command): void {
   addGlobalOptions(program);
-  hideCommand(program, ['serve', 'api']);
-  hideCommand(program, ['serve', 'render-project']);
+  hideCommand(program, ['studio', 'api']);
+  hideCommand(program, ['studio', 'render-project']);
 }
 
 /** A command failed: the message and hint, or a JSON line under --json; the exit code says what kind of failure. */

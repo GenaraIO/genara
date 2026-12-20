@@ -1,11 +1,11 @@
 import type { Command } from 'commander';
 import { readProjectState } from '../../../packages/core/src/config';
-import { openLocalApi, type ResourceLink } from '../../../packages/cli-kit/src/serve-link';
+import { openLocalApi, type ResourceLink } from '../../../packages/cli-kit/src/studio-link';
 import { addGlobalOptions, apiTransport, defaultProject, printAnswer, report as reportFailure } from '../../../packages/cli-kit/src/commander';
 import { setDefaultTransport, setPrinter } from './transport.js';
 
 /**
- * The local projects live in the database of local-workspace: every call goes to `genara serve api`, started on the
+ * The local projects live in the database of local-workspace: every call goes to `genara studio api`, started on the
  * first call and ended after the command. --project defaults to the project of the folder.
  * Your code goes here; the render keeps your edits.
  */

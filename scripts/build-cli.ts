@@ -8,8 +8,8 @@ import { describeWord } from '../packages/cli-kit/src/discovery';
 // package.json names its npm package under "genara" (genara/commander renders them; packages/cli-kit is bundled in):
 //   extension-manager   @genara-io/cli                 `genara`: help, `extension list|install|...`, and the dispatch to genara-<word>
 //   render-sync         @genara-io/render-sync         login, link, run, watch: the renders of a platform project
-//   local-workspace     @genara-io/local-workspace     serve, init, and the local database; carries the built web app in app/
-//   model-editor-local  @genara-io/model-editor-local  <noun> <verb> on local projects, through `genara serve api`
+//   local-workspace     @genara-io/local-workspace     studio, init, and the local database; carries the built web app in app/
+//   model-editor-local  @genara-io/model-editor-local  <noun> <verb> on local projects, through `genara studio api`
 //   model-editor-cloud  @genara-io/model-editor-cloud  cloud <noun> <verb> on platform projects
 //   plugin-authoring    @genara-io/plugin-authoring    render, publish, plugin dev|pack|trust
 // Each package is one node bundle of the service's src/program.ts with a small bin per command word; what the bundle
@@ -82,11 +82,11 @@ const RENDERS = new Set(['plugin-authoring', 'local-workspace']);
 
 const shared = { license: 'SEE LICENSE IN LICENSE.md', engines: { node: '>=24' }, repository: { type: 'git', url: 'git+https://github.com/GenaraIO/genara.git' } };
 
-// The web app for the serve package: the standalone server without its traced node_modules (npm never packs those; the
+// The web app for the local-workspace package: the standalone server without its traced node_modules (npm never packs those; the
 // package's dependencies stand in), the static files, the migrations, and the hashed externals to link at start.
 function copyWebApp(target: string): string[] {
   const standalone = join(root, 'packages', 'frontend', '.next', 'standalone');
-  if (!existsSync(join(standalone, 'packages', 'frontend', 'server.js'))) throw new Error('the serve package needs the built web app: run `bun run build:app` first');
+  if (!existsSync(join(standalone, 'packages', 'frontend', 'server.js'))) throw new Error('local-workspace needs the built web app: run `bun run build:app` first');
   const appDir = join(target, 'app');
   const nextDir = join(standalone, 'packages', 'frontend', '.next');
   mkdirSync(join(appDir, 'frontend'), { recursive: true });
