@@ -1,6 +1,7 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { ProjectSpecification } from '@genara-io/model';
+import { ensureStateDir } from '../config';
 import { getDb } from '../db';
 import { pickFreeSlug } from '../projects';
 
@@ -147,7 +148,6 @@ export async function importProjectSpecification(spec: Spec, options: ImportOpti
         })),
       });
   });
-  await mkdir(resolve(folder, '.genara'), { recursive: true });
-  await writeFile(resolve(folder, '.genara', 'project.json'), `${JSON.stringify({ projectId: id }, null, 2)}\n`);
+  await writeFile(resolve(ensureStateDir(folder), 'project.json'), `${JSON.stringify({ projectId: id }, null, 2)}\n`);
   return { id, name, slug, folder };
 }

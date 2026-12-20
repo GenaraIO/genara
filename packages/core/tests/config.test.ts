@@ -153,3 +153,30 @@ describe('project state', () => {
     expect(config.readProjectState(b)?.projectId).toBe('p-b');
   });
 });
+
+describe('the .genara folder of a project', () => {
+  it('comes with a .gitignore for the render copies, and keeps one that is there', async () => {
+    const { mkdtempSync, readFileSync, writeFileSync: write, existsSync: exists } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { ensureStateDir, writeProjectState } = await import('../src/config');
+    const { DiskStore } = await import('../src/sync/disk-store');
+
+    const linked = mkdtempSync(join(tmpdir(), 'genara-state-'));
+    writeProjectState(linked, { projectId: 'p1' });
+    expect(readFileSync(join(linked, '.genara', '.gitignore'), 'utf8')).toContain('\nrender/\n');
+
+    const own = mkdtempSync(join(tmpdir(), 'genara-state-'));
+    ensureStateDir(own);
+    write(join(own, '.genara', '.gitignore'), 'mine\n');
+    ensureStateDir(own);
+    expect(readFileSync(join(own, '.genara', '.gitignore'), 'utf8')).toBe('mine\n');
+
+    const synced = mkdtempSync(join(tmpdir(), 'genara-state-'));
+    const store = new DiskStore(synced);
+    store.write('src/app.ts', 'x');
+    expect(exists(join(synced, '.genara'))).toBe(false);
+    store.write('.genara/render/src/app.ts', 'x');
+    expect(readFileSync(join(synced, '.genara', '.gitignore'), 'utf8')).toContain('render/');
+  });
+});

@@ -1,0 +1,2 @@
+# Written by genara. render/ is a cache of the unformatted render; genara run rebuilds it.
+render/

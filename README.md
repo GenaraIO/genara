@@ -215,7 +215,7 @@ bun run build        # the frontend's Next.js app, then every command line packa
 | `databases/genara-db/` | SQLite migrations, applied at startup |
 | `genara/CONTRACT.md` | The model as one Markdown file. Do not edit it by hand. |
 | `.genara/spec.json` | The specification this tree was rendered from |
-| `.genara/render/` | The rendered files before formatting: the base the next sync formats and diffs against |
+| `.genara/render/` | The rendered files before formatting: the base the next sync formats and diffs against. A cache, git-ignored by `.genara/.gitignore` |
 | `plugins/` | The 36 plugins Genara ships: the stack this tree is rendered with, and the examples for plugin authors |
 | `packages/` | Beside the three above: the SDK packages and `genarajs`, the template engine the nestjs and swagger plugins use |
 

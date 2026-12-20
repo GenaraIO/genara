@@ -177,6 +177,8 @@ Exit code 4 means a `.rej` file was written. The JSON result has
 `run` formats each synced code file with the Prettier or Biome that a `package.json` declares.
 The formatter must be installed there. Without a formatter, files stay as rendered.
 `.genara/render/` keeps the unformatted render. The next sync compares against it, so formatting causes no `.rej`.
+It is a cache: genara writes `.genara/.gitignore` with `render/` when it creates `.genara/`, and the platform sends the
+old render of every file it changes, so a fresh clone without it syncs the same.
 
 To use another formatter, list it in `.genara/project.json`:
 

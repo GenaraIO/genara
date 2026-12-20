@@ -1,6 +1,7 @@
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { FileStore } from '@genara-io/engine';
+import { ensureStateDir, STATE_DIR } from '../config';
 
 const SKIPPED = new Set(['node_modules', '.git', 'dist', 'coverage']);
 
@@ -53,6 +54,8 @@ export class DiskStore implements FileStore {
 
   write(relative: string, content: string): void {
     const target = this.resolve(relative);
+    // The spec snapshot and the render copies: .genara/ gets its .gitignore on the first write.
+    if (relative.split(/[\\/]/)[0] === STATE_DIR) ensureStateDir(this.root);
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, content, 'utf8');
   }
