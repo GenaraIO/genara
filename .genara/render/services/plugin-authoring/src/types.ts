@@ -26,8 +26,12 @@ export interface PluginTrustArgs {
 
 /** The input of `publish`. */
 export interface PublishArgs {
-  /** catalog folder (default ./plugins) */
-  catalogDir?: string;
+  /** plugin folder, or the folder to search with --scan (default .) */
+  dir?: string;
+  /** publish every plugin below the folder, each folder with a plugin.json genara accepts */
+  scan?: boolean;
+  /** personal access token for this upload, instead of the login of genara login */
+  pat?: string;
 }
 
 /** The input of `render`. */

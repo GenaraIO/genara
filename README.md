@@ -149,7 +149,7 @@ genara init my-shop              # create a project and its folder
 genara render --project my-shop  # render the model into the project folder
 genara link                      # pick a project of the Genara platform with the arrow keys
 genara login --pat <token>       # sign in to the Genara platform
-genara publish ./plugins         # push local plugins to the registry
+genara publish --scan ./plugins  # push every plugin below ./plugins to the registry
 genara plugin pack|trust|dev     # build, trust and preview a plugin
 genara help [command]            # every option, with examples
 ```

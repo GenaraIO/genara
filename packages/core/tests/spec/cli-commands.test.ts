@@ -9,13 +9,15 @@ process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
 process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 process.env.GENARA_HOME = join(dir, 'home');
 process.env.GENARA_REGISTRY_URL = 'https://registry.test';
+// A token, so publish never asks for a login here; the login itself is tested with its own seams below.
+process.env.GENARA_REGISTRY_TOKEN = 'test-token';
 
 const PLUGINS = resolve(import.meta.dir, 'fixtures/plugins');
 const { prepareData } = await import('../../src/server/data');
 const { call, createTestProject } = await import('../modeling/api-call');
 const { getDb } = await import('../../src/db');
 const { setRegistryFetch } = await import('../../src/plugins/registry');
-const [{ runRenderProject }, { runPluginPack, runPluginTrust, runPublish }] = await Promise.all([
+const [{ runRenderProject }, { runPluginPack, runPluginTrust, runPublish, ensureRegistryLogin }] = await Promise.all([
   import('../../../../services/local-workspace/src/extension'),
   import('../../../../services/plugin-authoring/src/extension'),
 ]);
@@ -73,30 +75,55 @@ describe('cli commands', () => {
     expect(again.alreadyTrusted).toBe(true);
   });
 
-  it('publishes a catalog only when called, through the registry fake', async () => {
-    const catalog = join(dir, 'catalog');
-    mkdirSync(catalog);
-    cpSync(join(PLUGINS, 'io.genara.monorepo-base'), join(catalog, 'io.genara.monorepo-base'), { recursive: true, filter: (source) => !source.includes('node_modules') });
+  it('publishes the plugin of one folder, whatever the folder is called, through the registry fake', async () => {
+    const plugin = join(dir, 'single', 'anything');
+    cpSync(join(PLUGINS, 'io.genara.monorepo-base'), plugin, { recursive: true, filter: (source) => !source.includes('node_modules') });
     const posts: string[] = [];
     setRegistryFetch(async (input, init) => {
       if (input.endsWith('/catalog')) return new Response('[]', { status: 200 });
       posts.push(`${init?.method} ${input}`);
       return new Response(JSON.stringify({ artifactId: 'genara/monorepo-base', path: 'genara/monorepo-base', version: '1.9.0' }), { status: 201 });
     });
-    const result = JSON.parse(await capture(() => cli.genaraPublish({ 'catalog-dir': catalog, json: true }))) as { published: string[] };
+    const result = JSON.parse(await capture(() => cli.genaraPublish({ dir: plugin, json: true }))) as { published: string[] };
     expect(result.published).toEqual(['genara/monorepo-base@1.9.0']);
     expect(posts).toEqual(['POST https://registry.test/publish']);
   });
 
+  it('stops at a folder without plugin.json and points to --scan', async () => {
+    const empty = join(dir, 'no-plugin');
+    mkdirSync(empty);
+    const error = await cli.genaraPublish({ dir: empty }).then(() => null, (caught: unknown) => caught as { code: string; hint: string });
+    expect(error?.code).toBe('usage');
+    expect(error?.hint).toContain('genara publish --scan');
+  });
+
+  it('with --scan publishes every plugin below the folder, skips what genara refuses and never enters node_modules', async () => {
+    const root = join(dir, 'scan');
+    cpSync(join(PLUGINS, 'io.genara.monorepo-base'), join(root, 'nested', 'base'), { recursive: true, filter: (source) => !source.includes('node_modules') });
+    mkdirSync(join(root, 'other'), { recursive: true });
+    writeFileSync(join(root, 'other', 'plugin.json'), '{"name":"some other tool"}');
+    cpSync(join(PLUGINS, 'io.genara.monorepo-base'), join(root, 'node_modules', 'copy'), { recursive: true, filter: (source) => !source.includes('node_modules') });
+    const posts: string[] = [];
+    setRegistryFetch(async (input, init) => {
+      if (input.endsWith('/catalog')) return new Response('[]', { status: 200 });
+      posts.push(`${init?.method} ${input}`);
+      return new Response(JSON.stringify({ artifactId: 'genara/monorepo-base', path: 'genara/monorepo-base', version: '1.9.0' }), { status: 201 });
+    });
+    const result = JSON.parse(await capture(() => cli.genaraPublish({ dir: root, scan: true, json: true }))) as { published: string[]; skipped: string[] };
+    expect(result.published).toEqual(['genara/monorepo-base@1.9.0']);
+    expect(posts).toHaveLength(1);
+    expect(result.skipped).toHaveLength(1);
+    expect(result.skipped[0]).toStartWith('other: ');
+  });
+
   it('names the registry it publishes to and the code a refused version came back with', async () => {
     const catalog = join(dir, 'refused');
-    mkdirSync(catalog);
-    cpSync(join(PLUGINS, 'io.genara.monorepo-base'), join(catalog, 'io.genara.monorepo-base'), { recursive: true, filter: (source) => !source.includes('node_modules') });
+    cpSync(join(PLUGINS, 'io.genara.monorepo-base'), join(catalog, 'base'), { recursive: true, filter: (source) => !source.includes('node_modules') });
     setRegistryFetch(async (input) => {
       if (input.endsWith('/catalog')) return new Response('[]', { status: 200 });
       return new Response(JSON.stringify({ status: 400, code: 'ERR_ARTIFACT_VERSION_NOT_A_BUMP' }), { status: 400 });
     });
-    const printed = await capture(() => cli.genaraPublish({ 'catalog-dir': catalog }).catch(() => undefined));
+    const printed = await capture(() => cli.genaraPublish({ dir: catalog, scan: true }).catch(() => undefined));
     expect(printed).toContain('to https://registry.test');
     expect(printed).toContain('Registry https://registry.test answered 400 for /publish: ERR_ARTIFACT_VERSION_NOT_A_BUMP.');
 
@@ -104,7 +131,36 @@ describe('cli commands', () => {
       if (input.endsWith('/catalog')) return new Response('[]', { status: 200 });
       return new Response(JSON.stringify({ code: 'ERR_VALIDATION', details: [{ field: 'manifest.contributes', code: 'Unrecognized key' }, {}] }), { status: 400 });
     });
-    const invalid = await capture(() => cli.genaraPublish({ 'catalog-dir': catalog }).catch(() => undefined));
+    const invalid = await capture(() => cli.genaraPublish({ dir: catalog, scan: true }).catch(() => undefined));
     expect(invalid).toContain('/publish: ERR_VALIDATION (manifest.contributes Unrecognized key).');
+  });
+});
+
+describe('the login before a publish', () => {
+  const never = async () => {
+    throw new Error('no login expected');
+  };
+
+  it('needs nothing when a token or a login is there', async () => {
+    await ensureRegistryLogin({}, { hasAuth: () => true, login: never });
+  });
+
+  it('without a terminal stops with the ways to sign in, and opens no browser', async () => {
+    const error = await ensureRegistryLogin({}, { hasAuth: () => false, interactive: false, login: never }).then(() => null, (caught: unknown) => caught as { code: string; hint: string });
+    expect(error?.code).toBe('not_logged_in');
+    expect(error?.hint).toContain('--pat <token>');
+  });
+
+  it('in a terminal runs genara login first, and stops when it does not finish', async () => {
+    let logins = 0;
+    const quiet = spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await ensureRegistryLogin({}, { hasAuth: () => false, interactive: true, login: async () => (logins++, 0) });
+      expect(logins).toBe(1);
+      const error = await ensureRegistryLogin({}, { hasAuth: () => false, interactive: true, login: async () => 1 }).then(() => null, (caught: unknown) => caught as { code: string });
+      expect(error?.code).toBe('not_logged_in');
+    } finally {
+      quiet.mockRestore();
+    }
   });
 });

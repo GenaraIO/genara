@@ -66,7 +66,7 @@ const declarative = {
 
 const catalogDir = fileURLToPath(new URL('../../../plugins/', import.meta.url));
 const catalog = existsSync(catalogDir)
-  ? [...new Bun.Glob('io.genara.*/plugin.json').scanSync({ cwd: catalogDir })].sort()
+  ? [...new Bun.Glob('*/plugin.json').scanSync({ cwd: catalogDir })].sort()
   : [];
 
 describe('plugin-manifest.schema.json', () => {

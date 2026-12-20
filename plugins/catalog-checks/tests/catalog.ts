@@ -8,12 +8,12 @@ export const CATALOG: string = resolve(import.meta.dir, '../..');
 /** Every catalog directory with a manifest, sorted; a new plugin is picked up without touching the checks. */
 export const listPluginIds = (): string[] =>
   readdirSync(CATALOG)
-    .filter((dir) => dir.startsWith('io.genara.') && existsSync(join(CATALOG, dir, 'plugin.json')))
+    .filter((dir) => existsSync(join(CATALOG, dir, 'plugin.json')))
     .sort();
 
-// The directory keeps the npm name io.genara.<name>; a manifest id is the path genara/<name>.
-// Takes "genara/zod" or "io.genara.zod" and returns "io.genara.zod"; anything else is returned unchanged.
-export const dirOf = (id: string): string => id.replace(/^genara\//, 'io.genara.');
+// A catalog directory is named after its manifest id genara/<name>: genara/zod lives in zod.
+// Takes "genara/zod", the older "io.genara.zod" or "zod" and returns "zod".
+export const dirOf = (id: string): string => id.replace(/^genara\//, '').replace(/^io\.genara\./, '');
 
 export function readManifest(rawId: string): PluginManifestV2 {
   const id = dirOf(rawId);

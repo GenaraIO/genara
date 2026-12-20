@@ -45,7 +45,7 @@ const HOSTILE_SPEC = {
   endpoints: withText(base.endpoints!, ['description']),
   variables: withText(base.variables!, ['description', 'value']),
   // Rules with the edgiest role name the spec allows, so each guard writes its code into the checked files. No SERVICE or
-  // NAMED_ACTOR entry: each is a network edge, which io.genara.docker-compose refuses without acknowledgeDowngrade.
+  // NAMED_ACTOR entry: each is a network edge, which genara/docker-compose refuses without acknowledgeDowngrade.
   accessControlAllowList: {
     'r-role': { endpointId: 'e-1', actorType: 'ROLE', actorRef: 'billing.admin-2', allowed: true },
     'r-any': { endpointId: 'e-3', actorType: 'AUTHENTICATED', actorRef: '*', allowed: true },

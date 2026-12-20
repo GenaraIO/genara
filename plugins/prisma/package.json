@@ -1,0 +1,23 @@
+{
+  "name": "@genara/prisma",
+  "version": "4.22.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@genara-io/plugin-sdk": "^0.12.0"
+  },
+  "devDependencies": {
+    "@genara-io/engine": "^0.1.0",
+    "@genara-io/plugin-testing": "^0.1.0",
+    "@types/bun": "latest",
+    "@genara/dockerfile": "workspace:*",
+    "@genara/gitlab-ci-yml": "workspace:*",
+    "@genara/nestjs": "workspace:*",
+    "@genara/postgresql": "workspace:*",
+    "@genara/sqlite": "workspace:*"
+  }
+}

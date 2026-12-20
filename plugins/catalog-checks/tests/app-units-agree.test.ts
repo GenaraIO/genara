@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { buildAppUnits, ciFileOf, parseManifestV2, type PluginContext } from '@genara-io/plugin-sdk';
-import { ciFileOf as pluginCiFileOf, unitsOf } from '../../io.genara.nestjs/src/units';
-import nestjsManifestJson from '../../io.genara.nestjs/plugin.json';
-import { threeServiceSpec } from '../../io.genara.nestjs/tests/fixture';
+import { ciFileOf as pluginCiFileOf, unitsOf } from '../../nestjs/src/units';
+import nestjsManifestJson from '../../nestjs/plugin.json';
+import { threeServiceSpec } from '../../nestjs/tests/fixture';
 
 // The SDK graph and every per-app plugin work out the apps of a project each on their own (a plugin never imports another's code):
 // the two ways must give the same apps, or a plugin writes into a folder the chart does not deploy.

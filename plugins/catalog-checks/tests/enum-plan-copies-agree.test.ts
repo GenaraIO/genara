@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { listOwnTables as listOwnTablesDatabases, planDatabaseEnums as planDatabases } from '../../io.genara.postgresql/src/schema';
-import { listOwnTables as listOwnTablesPrisma, planDatabaseEnums as planPrisma } from '../../io.genara.prisma/src/postgres/schema';
-import { listOwnTables as listOwnTablesSqlalchemy, planDatabaseEnums as planSqlalchemy } from '../../io.genara.sqlalchemy/src/enum-plan';
-import { EDGE_ENUMS, EDGE_TABLES, ENUMS, TABLES } from '../../io.genara.sqlalchemy/tests/tables';
+import { listOwnTables as listOwnTablesDatabases, planDatabaseEnums as planDatabases } from '../../postgresql/src/schema';
+import { listOwnTables as listOwnTablesPrisma, planDatabaseEnums as planPrisma } from '../../prisma/src/postgres/schema';
+import { listOwnTables as listOwnTablesSqlalchemy, planDatabaseEnums as planSqlalchemy } from '../../sqlalchemy/src/enum-plan';
+import { EDGE_ENUMS, EDGE_TABLES, ENUMS, TABLES } from '../../sqlalchemy/tests/tables';
 
-// io.genara.sqlalchemy and io.genara.prisma hold their own copies of the table and enum planning of io.genara.postgresql
+// sqlalchemy and prisma hold their own copies of the table and enum planning of io.genara.postgresql
 // (a plugin imports no other plugin's code). These tests feed both copies the same specs, so a change in one shows up as a failure here.
 
 type Tables = Parameters<typeof listOwnTablesDatabases>[1];

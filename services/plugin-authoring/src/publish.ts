@@ -1,22 +1,43 @@
 import path from 'node:path';
+import { CliError } from '../../../packages/core/src/errors';
 import { getRegistryUrl, publishRegistryArtifact, readRegistryCatalog } from '../../../packages/core/src/plugins/registry';
-import { buildProgramBundle, discoverProgramDirs } from '../../../packages/core/src/plugins/bundle';
+import { buildProgramBundle, readPluginManifest, scanPluginDirs } from '../../../packages/core/src/plugins/bundle';
 
-export type PublishResult = { ok: boolean; root: string; registry: string | null; published: string[]; unchanged: string[]; failed: string[] };
+export type PublishResult = { ok: boolean; root: string; registry: string | null; published: string[]; unchanged: string[]; failed: string[]; skipped: string[] };
 
-/** Pushes the local plugin catalog into the registry; runs only when called, never on its own. */
-export async function publishCommand(catalogDir = 'plugins'): Promise<PublishResult> {
-  const root = path.resolve(/*turbopackIgnore: true*/ catalogDir);
-  const dirs = discoverProgramDirs(root);
-  if (dirs.length === 0) throw new Error(`no catalog plugins under ${root}`);
+/** Why a folder without a plugin is no mistake of genara's, and the two ways on. */
+export const SCAN_HINT =
+  'genara publish uploads the plugin of one folder: the folder with its plugin.json. Run it there or name the folder (`genara publish ./zod`). To publish every plugin below a folder, run `genara publish --scan`.';
+
+/** The plugin folders to publish: the one folder, or with scan every plugin below it. */
+export function selectPluginDirs(root: string, scan: boolean): { dirs: string[]; skipped: string[] } {
+  if (!scan) {
+    const read = readPluginManifest(root);
+    if (read.ok) return { dirs: [root], skipped: [] };
+    if (read.reason === 'no plugin.json') throw new CliError('usage', `${root} has no plugin.json, so there is no plugin to publish`, SCAN_HINT);
+    throw new CliError('usage', `${path.join(root, 'plugin.json')} is no plugin manifest genara accepts: ${read.reason}`, 'Fix plugin.json; `genara plugin dev` shows its errors as you edit.');
+  }
+  const found = scanPluginDirs(root);
+  const skipped = found.skipped.map((entry) => `${path.relative(root, entry.dir) || '.'}: ${entry.reason}`);
+  if (found.plugins.length === 0) {
+    const refused = skipped.length > 0 ? ` ${skipped.length} plugin.json file(s) were refused: ${skipped.join('; ')}.` : '';
+    throw new CliError('usage', `no plugin below ${root}`, `A plugin is a folder with a plugin.json genara accepts; folder names do not matter, node_modules, dist and hidden folders are not searched.${refused}`);
+  }
+  return { dirs: found.plugins, skipped };
+}
+
+/** Builds the plugins and uploads each version the registry lacks; runs only when called, never on its own. */
+export async function publishCommand(dir = '.', options: { scan?: boolean } = {}): Promise<PublishResult> {
+  const root = path.resolve(/*turbopackIgnore: true*/ dir);
+  const { dirs, skipped } = selectPluginDirs(root, options.scan === true);
 
   // Skip what is already live: the registry answers an unchanged version with a different hash as a 409.
   const live = new Map((await readRegistryCatalog()).map((row) => [row.path ?? row.id, row.version]));
-  const result: PublishResult = { ok: true, root, registry: getRegistryUrl(), published: [], unchanged: [], failed: [] };
-  for (const dir of dirs) {
-    const name = path.basename(dir);
+  const result: PublishResult = { ok: true, root, registry: getRegistryUrl(), published: [], unchanged: [], failed: [], skipped };
+  for (const pluginDir of dirs) {
+    const name = path.relative(root, pluginDir) || path.basename(pluginDir);
     try {
-      const { manifest, bundle } = await buildProgramBundle(dir);
+      const { manifest, bundle } = await buildProgramBundle(pluginDir);
       if (live.get(manifest.id) === manifest.version) {
         result.unchanged.push(`${manifest.id}@${manifest.version}`);
         continue;

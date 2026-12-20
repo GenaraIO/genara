@@ -6,7 +6,11 @@ import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
 import { runServeCommand } from '../../../packages/cli-kit/src/serve-link';
 import { pluginPackCommand, pluginTrustCommand } from './archive';
 import { pluginDevCommand } from './dev';
-import { publishCommand } from './publish';
+import { publishCommand, type PublishResult } from './publish';
+import { buildRegistryAuth } from '../../../packages/core/src/plugins/registry';
+import { findExtensions } from '../../../packages/cli-kit/src/discovery';
+import { runInherited } from '../../../packages/cli-kit/src/child';
+import { hasTerminal } from '../../../packages/cli-kit/src/prompt';
 
 // Plugin authoring offline: preview, pack and trust a plugin, render a specification file with plugins.
 
@@ -88,13 +92,57 @@ export async function runRender(flags: Flags): Promise<void> {
   if (!result.ok) throw buildRenderError(result);
 }
 
+/** Signs in before an upload: a token wins; else a terminal signs in with the browser through `genara login`. */
+export async function ensureRegistryLogin(flags: Flags, deps: { hasAuth?: () => boolean; interactive?: boolean; login?: () => Promise<number> } = {}): Promise<void> {
+  if ((deps.hasAuth ?? (() => Object.keys(buildRegistryAuth()).length > 0))()) return;
+  const interactive = deps.interactive ?? (hasTerminal() && !isJson(flags));
+  if (!interactive) throw new CliError('not_logged_in', 'publishing needs a login', 'Run `genara login` first, pass `--pat <token>`, or set GENARA_REGISTRY_TOKEN.');
+  console.error('Not signed in: genara login opens the browser first.');
+  const code = await (deps.login ?? runLogin)();
+  if (code !== 0) throw new CliError('not_logged_in', 'genara login did not finish, nothing was published', 'Run `genara login` on its own, or pass `--pat <token>`.');
+}
+
+/** `genara login` of render-sync, with this terminal: the browser login and its question stay the user's. */
+function runLogin(): Promise<number> {
+  const login = findExtensions().get('login');
+  if (!login) throw new CliError('usage', 'publishing needs a login, and genara login comes with render-sync', 'Install it with `genara extension install render-sync`, or pass `--pat <token>`.');
+  return runInherited(login.command, { forwardSignals: true });
+}
+
+// A session can run out: the registry then answers 401, for the catalog read as for an upload.
+const UNAUTHORIZED = / answered 401 /;
+const isUnauthorized = (failed: string[]): boolean => failed.some((line) => UNAUTHORIZED.test(line));
+
+/** One publish run; a 401 on the catalog read comes back as a refused run instead of an error. */
+async function attemptPublish(flags: Flags): Promise<PublishResult | 'unauthorized'> {
+  try {
+    const result = await publishCommand(readFlag(flags, 'dir') ?? '.', { scan: flags.scan === true });
+    return isUnauthorized(result.failed) ? 'unauthorized' : result;
+  } catch (error) {
+    if (error instanceof Error && UNAUTHORIZED.test(error.message)) return 'unauthorized';
+    throw error;
+  }
+}
+
 export async function runPublish(flags: Flags): Promise<void> {
-  const result = await publishCommand(readFlag(flags, 'catalogDir') ?? readFlag(flags, 'dir') ?? 'plugins');
+  const pat = readFlag(flags, 'pat');
+  // For this run only; the registry client reads it before any login.
+  if (pat) process.env.GENARA_REGISTRY_TOKEN = pat;
+  await ensureRegistryLogin(flags);
+  let attempt = await attemptPublish(flags);
+  // With a session that ran out, a terminal signs in again once; a token is the caller's to fix.
+  if (attempt === 'unauthorized' && !process.env.GENARA_REGISTRY_TOKEN && hasTerminal() && !isJson(flags)) {
+    await ensureRegistryLogin(flags, { hasAuth: () => false });
+    attempt = await attemptPublish(flags);
+  }
+  if (attempt === 'unauthorized') throw new CliError('not_logged_in', 'the registry refused the login', 'Run `genara login` again, or pass `--pat <token>` of an account that may publish these plugins.');
+  const result = attempt;
   printOutput(flags, result, [
     `publishing from ${result.root} to ${result.registry ?? 'no registry'}`,
     ...result.published.map((entry) => `  published ${entry}`),
     ...result.unchanged.map((entry) => `  unchanged ${entry}`),
     ...result.failed.map((entry) => `  failed    ${entry}`),
+    ...result.skipped.map((entry) => `  skipped   ${entry}`),
   ]);
   if (!result.ok) {
     const unreachable = result.failed.some(isNetworkText);

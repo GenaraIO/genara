@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'bun:test';
+import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
+import { MemoryStore } from '@genara-io/engine';
+import { runStack, stubSpec } from '@genara-io/plugin-testing';
+import manifestJson from '../plugin.json';
+import module from '../src/apply';
+import nestManifestJson from '@genara/nestjs/plugin.json';
+import nestModule from '@genara/nestjs/src/apply';
+import { threeServiceSpec } from '@genara/nestjs/tests/fixture';
+
+const load = (raw: unknown): PluginManifestV2 => {
+  const parsed = parseManifestV2(raw);
+  if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+  return parsed.manifest;
+};
+
+const manifest = load(manifestJson);
+
+// MONEY field wanted by genara/extended-types is out of scope here: the apps are what counts.
+const withGroups = (groups: { name: string; serviceIds: string[] }[], scope: string[] = []) => {
+  const spec = structuredClone(threeServiceSpec());
+  delete (spec.endpointResponseDataTypeAssociations as Record<string, unknown>)['era-4'];
+  return {
+    ...spec,
+    plugins: [
+      { id: 'genara/nestjs', version: '0.2.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] },
+      { id: manifest.id, version: manifest.version, enabled: true, configuration: { options: {}, rules: {} }, serviceIds: scope },
+    ],
+  } as never;
+};
+
+const render = async (specData: never) => {
+  const store = new MemoryStore();
+  const result = await runStack(store, {
+    plugins: [
+      { manifest: load(nestManifestJson), module: nestModule },
+      { manifest, module },
+    ],
+    services: [],
+    spec: stubSpec(),
+    specData,
+  });
+  expect(result.errors).toEqual([]);
+  return store;
+};
+
+const hasValibot = (store: MemoryStore, path: string): boolean => Boolean(JSON.parse(store.read(path) ?? '{}').dependencies?.valibot);
+
+describe('genara/valibot next to groups of services', () => {
+  it('writes into the app of a group once and into the other apps on their own', async () => {
+    const store = await render(withGroups([{ name: 'core', serviceIds: ['svc-api', 'svc-report'] }]));
+    expect(hasValibot(store, 'services/core/package.json')).toBe(true);
+    expect(hasValibot(store, 'services/web-frontend/package.json')).toBe(true);
+    expect(hasValibot(store, 'services/billing-api/package.json')).toBe(false);
+  });
+
+  it('writes into services/<group> also when one group holds every service', async () => {
+    const store = await render(withGroups([{ name: 'app', serviceIds: ['svc-api', 'svc-report', 'svc-web'] }]));
+    expect(hasValibot(store, 'services/app/package.json')).toBe(true);
+    expect(hasValibot(store, 'package.json')).toBe(false);
+  });
+
+  it('leaves the apps outside its scope alone', async () => {
+    const store = await render(withGroups([], ['svc-web']));
+    expect(hasValibot(store, 'services/web-frontend/package.json')).toBe(true);
+    expect(hasValibot(store, 'services/billing-api/package.json')).toBe(false);
+  });
+});

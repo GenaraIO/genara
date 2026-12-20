@@ -10,13 +10,51 @@ const execFileAsync = promisify(execFile);
 /** Format 4: the built program plus the files it reads at runtime, base64 per relative path. */
 export type ProgramBundle = { formatVersion: 4; entry: string; files: Record<string, string> };
 
-/** Catalog directories that ship a program, in the lexicographic order used everywhere else. */
-export function discoverProgramDirs(root: string): string[] {
-  return readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name.startsWith('io.'))
-    .map((entry) => path.join(root, entry.name))
-    .filter((dir) => existsSync(path.join(dir, 'src', 'apply.ts')))
-    .sort();
+/** What a folder's plugin.json says: a manifest genara accepts, or why not. */
+export type PluginManifestRead = { ok: true; manifest: PluginManifestV2 } | { ok: false; reason: string };
+
+/** The manifest of a plugin folder: its plugin.json, parsed and checked; the folder's name says nothing. */
+export function readPluginManifest(dir: string): PluginManifestRead {
+  const file = path.join(dir, 'plugin.json');
+  if (!existsSync(file)) return { ok: false, reason: 'no plugin.json' };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    return { ok: false, reason: `plugin.json is not JSON: ${error instanceof Error ? error.message : String(error)}` };
+  }
+  const parsed = parseManifestV2(raw);
+  return parsed.ok ? { ok: true, manifest: parsed.manifest } : { ok: false, reason: parsed.errors.join('; ') };
+}
+
+/** Folders a scan never enters: installed packages, build output, version control and other hidden folders. */
+const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'coverage']);
+
+export type PluginScan = { plugins: string[]; skipped: { dir: string; reason: string }[] };
+
+/**
+ * Every plugin below root, as npm finds packages: a folder with a plugin.json genara accepts. A plugin's own folders are
+ * not searched (its test fixtures may carry plugin.json files); a plugin.json genara refuses is listed with the reason.
+ */
+export function scanPluginDirs(root: string): PluginScan {
+  const scan: PluginScan = { plugins: [], skipped: [] };
+  const visit = (dir: string): void => {
+    if (existsSync(path.join(dir, 'plugin.json'))) {
+      const read = readPluginManifest(dir);
+      if (read.ok) {
+        scan.plugins.push(dir);
+        return;
+      }
+      scan.skipped.push({ dir, reason: read.reason });
+    }
+    const children = readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && !SKIPPED_DIRS.has(entry.name))
+      .map((entry) => entry.name)
+      .sort();
+    for (const child of children) visit(path.join(dir, child));
+  };
+  visit(path.resolve(root));
+  return scan;
 }
 
 /**
@@ -34,11 +72,9 @@ export async function buildProgramBundle(
   pluginDir: string,
   bunBin = findBun(),
 ): Promise<{ manifest: PluginManifestV2; bundle: ProgramBundle }> {
-  const parsed = parseManifestV2(
-    JSON.parse(readFileSync(path.join(pluginDir, 'plugin.json'), 'utf8')),
-  );
-  if (!parsed.ok) throw new Error(`${pluginDir}: ${parsed.errors.join('; ')}`);
-  const manifest = parsed.manifest;
+  const read = readPluginManifest(pluginDir);
+  if (!read.ok) throw new Error(`${pluginDir}: ${read.reason}`);
+  const manifest = read.manifest;
 
   const outDir = mkdtempSync(path.join(tmpdir(), 'genara-bundle-'));
   try {

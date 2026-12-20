@@ -1,0 +1,27 @@
+{
+  "name": "@genara/docker-compose",
+  "version": "1.36.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@genara-io/plugin-sdk": "^0.12.0"
+  },
+  "devDependencies": {
+    "@genara-io/engine": "^0.1.0",
+    "@genara-io/plugin-testing": "^0.1.0",
+    "@types/bun": "latest",
+    "@genara/helm": "workspace:*",
+    "@genara/mongodb": "workspace:*",
+    "@genara/mongoose": "workspace:*",
+    "@genara/nestjs": "workspace:*",
+    "@genara/pgvector": "workspace:*",
+    "@genara/postgresql": "workspace:*",
+    "@genara/prisma": "workspace:*",
+    "@genara/sqlite": "workspace:*",
+    "@genara/valkey": "workspace:*"
+  }
+}

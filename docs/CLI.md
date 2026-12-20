@@ -223,15 +223,23 @@ Plugin code on disk needs `node` to find its packages. `node` must be on the PAT
 
 ### publish
 
-Builds every plugin in a catalog folder and publishes the versions the registry lacks.
+Builds the plugin of a folder and publishes its version unless the registry has it. A plugin is a folder with a
+`plugin.json` genara accepts; the manifest names the plugin, the folder's name says nothing.
 
 ```sh
-genara publish
-genara publish ./plugins --json
+genara publish                  # the plugin of this folder
+genara publish ./zod            # the plugin of that folder
+genara publish --scan ./plugins # every plugin below the folder; node_modules, dist and hidden folders are skipped
+genara publish --pat <token>    # with a personal access token instead of the login
 ```
 
+Without a `plugin.json` in the folder it stops and points to `--scan`. With `--scan` a `plugin.json` genara refuses
+is listed as skipped, with the reason, and the folders of a plugin are not searched further.
+
 The registry is `GENARA_REGISTRY_URL`, by default `https://registry.genara.io`. It takes the credentials of
-`genara login`; `GENARA_REGISTRY_TOKEN` (a personal access token) wins when set, for CI.
+`genara login`; `--pat` or `GENARA_REGISTRY_TOKEN` (a personal access token) win when set, for CI. Without any
+credentials, in a terminal, it runs `genara login` first (the browser login, from render-sync); a session that ran out
+gets one more login. Without a terminal, or with `--json`, it stops with exit code 3 instead.
 Without any credentials the catalog and the plugin downloads still work: they go to `/public`, which
 lists only public plugins and allows a limited number of calls per minute and address.
 Exit code 5 means the registry is not reachable.

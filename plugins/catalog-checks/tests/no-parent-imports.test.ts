@@ -15,9 +15,9 @@ export function foreignSpecifiers(source: string, file: string, pluginDir: strin
   const found: string[] = [];
   for (const match of source.matchAll(SPECIFIER)) {
     const specifier = match[2] as string;
-    const ownName = `io.genara.${relative(CATALOG, pluginDir).replace(/^io\.genara\./, '')}`;
-    // io.genara.<other>, or io.genara.<other>/src/apply; the plugin's own name is not foreign.
-    if (/^io\.genara\./.test(specifier) && specifier !== ownName && !specifier.startsWith(`${ownName}/`)) found.push(specifier);
+    const ownName = `@genara/${relative(CATALOG, pluginDir)}`;
+    // @genara/<other>, or @genara/<other>/src/apply; the plugin's own name is not foreign.
+    if (/^@genara\//.test(specifier) && specifier !== ownName && !specifier.startsWith(`${ownName}/`)) found.push(specifier);
     // A relative path that climbs out of the plugin directory.
     if (specifier.startsWith('.') && relative(pluginDir, resolve(dirname(file), specifier)).startsWith('..')) found.push(specifier);
   }
@@ -33,17 +33,17 @@ const sourceFiles = (dir: string): string[] =>
 
 describe('no plugin imports the code of another plugin', () => {
   test('the rule catches a package import, a deep import and a path out of the plugin', () => {
-    const dir = join(CATALOG, 'io.genara.child');
+    const dir = join(CATALOG, 'child');
     const file = join(dir, 'src/apply.ts');
     const source = [
-      "import { PLUGIN_ID } from 'io.genara.parent/src/apply';",
-      "import type { X } from 'io.genara.other';",
-      "const lazy = await import('../../io.genara.parent/src/apply');",
+      "import { PLUGIN_ID } from '@genara/parent/src/apply';",
+      "import type { X } from '@genara/other';",
+      "const lazy = await import('../../parent/src/apply');",
       "import { ok } from './files';",
-      "import { own } from 'io.genara.child/src/files';",
+      "import { own } from '@genara/child/src/files';",
     ].join('\n');
 
-    expect(foreignSpecifiers(source, file, dir)).toEqual(['io.genara.parent/src/apply', 'io.genara.other', '../../io.genara.parent/src/apply']);
+    expect(foreignSpecifiers(source, file, dir)).toEqual(['@genara/parent/src/apply', '@genara/other', '../../parent/src/apply']);
   });
 
   for (const id of listPluginIds()) {

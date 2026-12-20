@@ -1,0 +1,20 @@
+{
+  "name": "@genara/dockerfile",
+  "version": "1.28.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@genara-io/engine": "^0.1.0",
+    "@genara-io/plugin-sdk": "^0.12.0",
+    "@genara-io/plugin-testing": "^0.1.0",
+    "@types/bun": "latest",
+    "@genara/fastapi": "workspace:*",
+    "@genara/gitlab-ci-yml": "workspace:*",
+    "@genara/nestjs": "workspace:*"
+  },
+  "dependencies": {}
+}

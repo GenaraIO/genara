@@ -195,16 +195,16 @@ Rules the orchestrator enforces or records:
 Without a green `assertDeterministic` nothing is published.
 The harness is the devDependency `@genara-io/plugin-testing` (`runStack`, `assertDeterministic`, `stubSpec`, `diffSnapshots`, `assertManifestInSync`).
 The fixture `MINI_SPEC` comes from `@genara-io/plugin-testing/mini-spec`.
-Template: `plugins/io.genara.health/tests/apply.test.ts`.
+Template: `plugins/health/tests/apply.test.ts`.
 
 ```ts
 import { MemoryStore, parseManifestV2 } from "@genara-io/plugin-sdk";
 import { assertDeterministic, runStack, stubSpec, type StackInput } from "@genara-io/plugin-testing";
 import { MINI_SPEC } from "@genara-io/plugin-testing/mini-spec";
-import baseManifest from "io.genara.monorepo-base/plugin.json";
-import baseModule from "io.genara.monorepo-base/src/apply";
-import nestManifest from "io.genara.nestjs/plugin.json";
-import nestModule from "io.genara.nestjs/src/apply";
+import baseManifest from "@genara/monorepo-base/plugin.json";
+import baseModule from "@genara/monorepo-base/src/apply";
+import nestManifest from "@genara/nestjs/plugin.json";
+import nestModule from "@genara/nestjs/src/apply";
 import manifestJson from "../plugin.json";
 import module from "../src/apply";
 
@@ -251,7 +251,7 @@ test("is deterministic (mandatory)", async () => {
 - `stubSpec()` is empty. Read `ctx.specData` (the raw document), not `ctx.spec`.
   `MINI_SPEC` provides the service `billing-api` (`svc-api`), two data types and three endpoints.
 - Base plugins go into `package.json` as `workspace:*` devDependencies.
-  For peers where only presence counts, a double with a minimal manifest is enough (template: `plugins/io.genara.dockerfile/tests/apply.test.ts`).
+  For peers where only presence counts, a double with a minimal manifest is enough (template: `plugins/dockerfile/tests/apply.test.ts`).
 - `tests/manifest.test.ts` with `assertManifestInSync` (above) belongs to it.
   A `satisfies(SPEC_VERSION, engines.spec)` checks against the installed spec version.
 
@@ -277,4 +277,4 @@ Publish runs with `genara publish` or directly over the HTTP API of the registry
 There is no publish double run. It was struck from the concept (`KONZEPT.md`, 2026-11-23).
 So there is no determinism badge and no derived `ownedPaths`.
 
-The first-party namespace `io.genara.*` is reserved. The registry is first-party only for now.
+The first-party namespace `genara/*` is reserved. The registry is first-party only for now.
