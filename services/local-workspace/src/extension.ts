@@ -7,7 +7,7 @@ import { findCheckoutRoot } from '../../../packages/cli-kit/src/discovery';
 import { askText, askYesNo, readFlag, readList } from '../../../packages/cli-kit/src/flags';
 import { isJson, isYes, printOutput, type Flags } from '../../../packages/cli-kit/src/output';
 import { hasTerminal } from '../../../packages/cli-kit/src/prompt';
-import { readProjectState } from '../../../packages/core/src/config';
+import { assertFolderFree, readFolderProject, resolveProjectFolder } from '../../../packages/core/src/project-folder';
 import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
 import { serveApiLines } from './local-api';
 import { importLocalProject, initLocalProject, renderLocalProject } from './local-project';
@@ -40,7 +40,7 @@ const TERMINAL: InitQuestions = { text: askText, yes: (question) => askYesNo(que
 
 /** The folder init suggests: where the user stands, unless that folder belongs to a project already. */
 export const suggestFolder = (cwd: string, name: string): string =>
-  readProjectState(cwd) ? `./${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'project'}` : '.';
+  readFolderProject(cwd) ? `./${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'project'}` : '.';
 
 export type InitPlan = { name?: string; folder: string };
 
@@ -57,12 +57,12 @@ export async function planInit(flags: Flags, cwd: string, questions: InitQuestio
   // From a specification the name comes from the spec unless given.
   if (!fromSpec && name === undefined) name = await questions.text('Project name', path.basename(path.resolve(cwd, folder ?? '.')));
   if (folder === undefined) folder = await questions.text('Folder', suggestFolder(cwd, name ?? 'project'));
-  const target = path.resolve(cwd, folder);
-  const linked = readProjectState(target);
+  const target = resolveProjectFolder(folder, cwd);
+  // Refused before the question, by the same rule createProject keeps (a spec's own folder is the import's to judge).
+  if (!fromSpec) assertFolderFree(target);
   console.log('');
   console.log(`  Project  ${name ?? '(the name in the specification)'}`);
   console.log(`  Folder   ${target}${existsSync(target) ? '' : ' (created)'}`);
-  if (linked) console.log(`  Note     the folder belongs to project ${linked.projectId}; it will belong to the new one`);
   console.log('');
   return (await questions.yes('Create it? [Y/n] ')) ? { name, folder } : null;
 }

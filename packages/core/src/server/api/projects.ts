@@ -1,8 +1,6 @@
-import { homedir } from 'node:os';
-import { existsSync } from 'node:fs';
-import { isAbsolute, join } from 'node:path';
 import { getDb } from '../../db';
 import { buildSlug, createProject, pickFreeSlug } from '../../projects';
+import { pickFreeFolder, ProjectFolderError, projectsRoot, resolveProjectFolder } from '../../project-folder';
 import { PREDEFINED_TYPES } from '../../modeling/predefined';
 import { PROJECT_DESCRIPTION_MAX } from '../../schemas/project';
 import { conflict, created, notFound, ok, readString, refused, type ApiRequest, type ApiResponse } from './respond';
@@ -33,21 +31,9 @@ const buildProjectResponse = (row: ProjectRow) => ({
 const findProject = (key: string, deleted = false) =>
   getDb().project.findFirst({ where: { OR: [{ slug: key }, { id: key }], deleted_at: deleted ? { not: null } : null } });
 
-const projectsRoot = (): string => process.env.GENARA_PROJECTS_DIR ?? join(homedir(), 'Genara');
-
-/**
- * The folder a new project goes to: the one asked for, `~` standing for the home, else <projects root>/<slug>.
- * A relative path is refused (the server's working directory means nothing to the person), and so is a folder
- * another project lives in already.
- */
-function chooseFolder(asked: string, slug: string): { folder: string } | { refusal: ApiResponse } {
-  const wanted = asked.trim();
-  if (wanted === '') return { folder: join(projectsRoot(), slug) };
-  const folder = wanted === '~' ? homedir() : wanted.startsWith('~/') ? join(homedir(), wanted.slice(2)) : wanted;
-  if (!isAbsolute(folder)) return { refusal: refused('folder', 'ERR_PROJECT_FOLDER_NOT_ABSOLUTE') };
-  if (existsSync(join(folder, '.genara', 'project.json'))) return { refusal: conflict('folder', 'ERR_PROJECT_FOLDER_IN_USE') };
-  return { folder };
-}
+/** A refused folder as the API answers it: the field and the code, 400 for a path, 409 for a folder in use. */
+const folderRefusal = (error: ProjectFolderError): ApiResponse =>
+  error.apiCode === 'ERR_PROJECT_FOLDER_IN_USE' ? conflict('folder', error.apiCode) : refused('folder', error.apiCode);
 
 async function listProjects(request: ApiRequest): Promise<ApiResponse> {
   const page = Math.max(1, Number(request.query.get('page') ?? 1));
@@ -67,16 +53,21 @@ async function createProjectFromRequest(request: ApiRequest): Promise<ApiRespons
   const wanted = readString(request.body.slug).trim();
   const slug = wanted === '' ? await pickFreeSlug(name) : buildSlug(wanted);
   if (await getDb().project.findFirst({ where: { slug }, select: { id: true } })) return conflict('slug', 'ERR_ALREADY_IN_USE');
-  const place = chooseFolder(readString(request.body.folder), slug);
-  if ('refusal' in place) return place.refusal;
-  const row = await createProject({
-    name,
-    slug,
-    description: readString(request.body.description),
-    architecture: readString(request.body.architecture) || undefined,
-    folder: place.folder,
-  });
-  return created(buildProjectResponse(row));
+  // The rules for the folder are the command line's too (project-folder.ts); only the default place is this app's.
+  const asked = readString(request.body.folder).trim();
+  try {
+    const row = await createProject({
+      name,
+      slug,
+      description: readString(request.body.description),
+      architecture: readString(request.body.architecture) || undefined,
+      folder: asked === '' ? pickFreeFolder(slug) : resolveProjectFolder(asked),
+    });
+    return created(buildProjectResponse(row));
+  } catch (error) {
+    if (error instanceof ProjectFolderError) return folderRefusal(error);
+    throw error;
+  }
 }
 
 async function updateProject(row: ProjectRow, body: ApiRequest['body']): Promise<ApiResponse> {

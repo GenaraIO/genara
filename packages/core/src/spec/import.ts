@@ -4,6 +4,7 @@ import type { ProjectSpecification } from '@genara-io/model';
 import { ensureStateDir } from '../config';
 import { getDb } from '../db';
 import { pickFreeSlug } from '../projects';
+import { assertFolderFree } from '../project-folder';
 
 // The way back from a specification to the tables: `genara init --from-spec`. The ids stay, so plugin installations,
 // workflows and a folder's .genara/project.json keep pointing at the same things. What the export derives is not stored:
@@ -34,6 +35,8 @@ export async function importProjectSpecification(spec: Spec, options: ImportOpti
   if (!id) throw new SpecImportError('ERR_SPEC_INVALID', 'the specification has no project id');
   if (await db.project.findUnique({ where: { id } })) throw new SpecImportError('ERR_PROJECT_EXISTS', `a local project with the id ${id} exists already`);
   const folder = resolve(options.folder);
+  // The folder may already be this project's (genara run left it there), never another's.
+  assertFolderFree(folder, id);
   const name = options.name ?? spec.name;
   const slug = options.slug ?? (await pickFreeSlug(spec.slug || name));
   const stamp = (row: Row) => ({

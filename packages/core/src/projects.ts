@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { ensureStateDir } from './config';
+import { assertFolderFree, resolveProjectFolder } from './project-folder';
 import { getDb } from './db';
 
 export type NewProject = { name: string; slug?: string; description?: string; architecture?: string; folder?: string };
@@ -25,9 +26,14 @@ export async function pickFreeSlug(name: string): Promise<string> {
   return `${base}-${counter}`;
 }
 
-// Project folders hold only the pointer file; the model itself lives in the SQLite file.
+/**
+ * Creates a local project: the row, and the folder's pointer file. The folder holds only that, the model lives in the
+ * SQLite file. Every caller (genara init, the web app) goes through here, so the rules of project-folder.ts hold for
+ * all: a relative folder is relative to where the process stands, and a folder of another project is refused.
+ */
 export async function createProject(input: NewProject) {
-  const folder = resolve(input.folder ?? input.name);
+  const folder = resolveProjectFolder(input.folder ?? input.name, process.cwd());
+  assertFolderFree(folder);
   const now = new Date();
   const id = randomUUID();
   await writeFile(resolve(ensureStateDir(folder), 'project.json'), `${JSON.stringify({ projectId: id }, null, 2)}\n`);
