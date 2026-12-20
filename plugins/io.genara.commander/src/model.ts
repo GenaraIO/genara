@@ -269,16 +269,28 @@ function lead(commands: CommandModel[], word: string): CommandModel[] {
   });
 }
 
-/** The apps of one run: each command line service in scope with its own endpoints, then each client group and its variants. */
-export function buildApps(spec: Spec, scope: string[], clients: ClientGroup[], variants: Variant[] = []): AppModel[] {
+/**
+ * The apps of one run: each command line service in scope with its own endpoints, then each client group and its variants.
+ * A group of services in scope is one app named after the group with the commands of all its services. A service sits in
+ * one group only (the SDK refuses a list that names one twice); a service outside the scope is ignored.
+ */
+export function buildApps(spec: Spec, scope: string[], clients: ClientGroup[], variants: Variant[] = [], groups: ClientGroup[] = []): AppModel[] {
   const services = spec.services ?? {};
+  const byName = (left: string, right: string): number => (services[left]?.name ?? '').localeCompare(services[right]?.name ?? '');
+  const inScope = [...scope].filter((id) => services[id]).sort(byName);
+  const grouped = new Set<string>();
+  const units: { name: string; ids: string[] }[] = [];
+  for (const group of groups) {
+    const ids = group.serviceIds.filter((id) => inScope.includes(id) && !grouped.has(id)).sort(byName);
+    if (ids.length === 0) continue;
+    ids.forEach((id) => grouped.add(id));
+    units.push({ name: kebab(group.name), ids });
+  }
+  for (const id of inScope) if (!grouped.has(id)) units.push({ name: kebab(services[id]!.name), ids: [id] });
   const apps: AppModel[] = [];
-  for (const id of [...scope].sort((left, right) => (services[left]?.name ?? '').localeCompare(services[right]?.name ?? ''))) {
-    const service = services[id];
-    if (!service) continue;
-    const endpoints = endpointsOf(spec, [id]);
-    const name = kebab(service.name);
-    apps.push({ name, dir: `services/${name}`, mode: 'commands', commands: dedupe(endpoints.map((endpoint) => ({ endpoint, command: buildOwnCommand(spec, endpoint) }))) });
+  for (const unit of units.sort((left, right) => left.name.localeCompare(right.name))) {
+    const endpoints = endpointsOf(spec, unit.ids);
+    apps.push({ name: unit.name, dir: `services/${unit.name}`, mode: 'commands', commands: dedupe(endpoints.map((endpoint) => ({ endpoint, command: buildOwnCommand(spec, endpoint) }))) });
   }
   for (const group of [...clients].sort((left, right) => left.name.localeCompare(right.name))) {
     const members = group.serviceIds.filter((id) => services[id]).sort((left, right) => services[left]!.name.localeCompare(services[right]!.name));

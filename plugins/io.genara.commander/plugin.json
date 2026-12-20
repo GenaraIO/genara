@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/commander",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "displayName": "Commander CLI",
   "icon": "square-terminal",
   "description": "Command line apps with commander for the services in its scope: each endpoint of such a service is a command (POST /plugin/dev is `plugin dev`), the fields of its body are the options, and a handler per command holds your code. A client group turns the REST endpoints of other services into commands that call them (GET /:projectId/services/:id is `services get <id> --project <id>`).",
@@ -35,6 +35,14 @@
   ],
   "contributes": {
     "options": [
+      {
+        "key": "groups",
+        "label": "App groups",
+        "description": "Each group of command line services in scope is one app in services/<name> with the commands of all of them: one package, one program. A service outside every group is an app of its own.",
+        "kind": "serviceGroups",
+        "default": [],
+        "maxGroups": 20
+      },
       {
         "key": "clients",
         "label": "REST clients",

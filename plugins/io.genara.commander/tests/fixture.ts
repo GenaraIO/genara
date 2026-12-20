@@ -48,6 +48,6 @@ export const MANIFEST = parsed.manifest;
 
 export const stack = (specData: Partial<ProjectSpecification> = SPEC): StackInput => ({
   plugins: [{ manifest: MANIFEST, module }],
-  services: [{ id: 'cli' }, { id: 'api' }],
+  services: [{ id: 'cli' }, { id: 'api' }, { id: 'srv' }, { id: 'own' }],
   specData,
 });

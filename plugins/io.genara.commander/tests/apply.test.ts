@@ -81,6 +81,36 @@ describe('options', () => {
   });
 });
 
+describe('app groups', () => {
+  const at = '2026-01-01T00:00:00.000Z';
+  const grouped = (options: Record<string, unknown>) =>
+    ({
+      ...SPEC,
+      services: { ...SPEC.services, srv: { id: 'srv', name: 'tool-serve', baseUrl: '/tool-serve', createdAt: at, updatedAt: at }, own: { id: 'own', name: 'tool-extra', baseUrl: '/tool-extra', createdAt: at, updatedAt: at } },
+      endpoints: { ...SPEC.endpoints, s1: { id: 's1', serviceId: 'srv', name: 'genara serve', method: 'POST', path: '/serve', description: 'Serves the app.' }, o1: { id: 'o1', serviceId: 'own', name: 'genara extra', method: 'POST', path: '/extra', description: 'An extension.' } },
+      plugins: [{ ...(SPEC.plugins as unknown as object[])[0]!, serviceIds: ['cli', 'srv', 'own'], configuration: { rules: {}, options: { clients: [{ name: 'shop-cli', serviceIds: ['api'] }], ...options } } }],
+    }) as never;
+
+  test('the services of a group are one app with the commands of all of them; the rest stay apps of their own', async () => {
+    const store = await render(grouped({ binPrefix: 'tool', dispatcher: 'tool', groups: [{ name: 'tool', serviceIds: ['cli', 'srv'] }] }));
+    const files = store.list();
+    expect(files.some((path) => path.startsWith('services/tool-cli/') || path.startsWith('services/tool-serve/'))).toBe(false);
+    expect(JSON.parse(store.read('services/tool/package.json')!)).toMatchObject({ name: 'tool', bin: { tool: 'dist/main.js' } });
+    expect(store.read('services/tool/src/commands/serve.ts')).not.toBeNull();
+    expect(store.read('services/tool/src/commands/run.ts')).not.toBeNull();
+    expect(store.read('services/tool/src/handlers/serve.ts')).not.toBeNull();
+    expect(JSON.parse(store.read('services/tool-extra/package.json')!).bin).toEqual({ 'tool-extra': 'dist/bin/extra.js' });
+  });
+
+  test('a group takes only the services in scope; a group without one is no app', async () => {
+    const store = await render(grouped({ groups: [{ name: 'one', serviceIds: ['cli', 'api'] }, { name: 'none', serviceIds: ['gone'] }] }));
+    expect(store.read('services/one/src/commands/run.ts')).not.toBeNull();
+    expect(store.list().some((path) => path.startsWith('services/one/src/commands/orders'))).toBe(false);
+    expect(store.list().some((path) => path.startsWith('services/none/'))).toBe(false);
+    expect(store.read('services/tool-serve/src/commands/serve.ts')).not.toBeNull();
+  });
+});
+
 describe('the program', () => {
   test('setup runs after the commands; a command can hold subcommands; a failure is reported', async () => {
     const store = await render();

@@ -32,7 +32,8 @@ export default definePlugin({
     const prefix = String(ctx.config.options.binPrefix ?? '');
     const dispatcher = String(ctx.config.options.dispatcher ?? '');
     const variants = parseVariants((ctx.config.options.variants ?? []) as string[]);
-    for (const app of buildApps(ctx.specData, scope, clients, variants)) {
+    const groups = (ctx.config.options.groups ?? []) as ServiceGroup[];
+    for (const app of buildApps(ctx.specData, scope, clients, variants, groups)) {
       const at = (path: string): string => `${app.dir}/${path}`;
       await ctx.workspace.mergeJson(at('package.json'), renderPackageJson(app, prefix, dispatcher) as never);
       await ctx.workspace.write(at('tsconfig.json'), renderTsconfig());
