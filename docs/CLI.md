@@ -6,15 +6,15 @@ the way kubectl runs its plugins. Install only the extensions you need:
 | Package | Commands |
 | --- | --- |
 | `@genara-io/cli` | `genara` itself: `help`, `extension list`, and the dispatch to the extensions |
-| `@genara-io/cli-cloud` | `login`, `link`, `run`, `watch`, `publish`: the Genara platform |
-| `@genara-io/cli-serve` | `serve`, `init`: the web app and the local database |
-| `@genara-io/cli-edit-local` | `<noun> <verb>` on local projects: `services list`, `endpoints create`, ... (needs cli-serve) |
-| `@genara-io/cli-edit-cloud` | `cloud <noun> <verb>` on platform projects (needs `genara login`) |
-| `@genara-io/cli-plugin` | `render`, `plugin dev`, `plugin pack`, `plugin trust`: plugin authoring |
+| `@genara-io/render-sync` | `login`, `link`, `run`, `watch`, `publish`: the Genara platform |
+| `@genara-io/local-workspace` | `serve`, `init`: the web app and the local database |
+| `@genara-io/model-editor-local` | `<noun> <verb>` on local projects: `services list`, `endpoints create`, ... (needs local-workspace) |
+| `@genara-io/model-editor-cloud` | `cloud <noun> <verb>` on platform projects (needs `genara login`) |
+| `@genara-io/plugin-authoring` | `render`, `plugin dev`, `plugin pack`, `plugin trust`: plugin authoring |
 
 ```sh
 npm install -g @genara-io/cli         # the core, once
-genara extension install cloud        # then only what you need: cloud, serve, edit-local, edit-cloud, plugin
+genara extension install render-sync  # then only what you need: render-sync, local-workspace, model-editor-local, model-editor-cloud, plugin-authoring
 genara extension list --all           # what is installed, where, and what is not
 genara extension upgrade              # every official extension to its latest version
 genara extension uninstall cloud
@@ -81,7 +81,7 @@ Codes you may meet: `usage`, `unknown_command`, `unknown_option`, `missing_value
 
 ### serve
 
-From `@genara-io/cli-serve`, which carries the built web app.
+From `@genara-io/local-workspace`, which carries the built web app.
 
 Starts the web app on `127.0.0.1`.
 
@@ -293,8 +293,8 @@ genara services delete <id> --project shop --cascade --plan <planHash of can-del
   `planHash`; `delete --cascade --plan <planHash>` deletes the record with everything listed, and only with that
   list: when the project changed in between, the command stops again.
 
-The local commands reach the database through `genara serve api`, a hidden command of cli-serve that answers one
-JSON request per line; only cli-serve carries the database. `genara cloud <noun> <verb>` has the same commands and
+The local commands reach the database through `genara serve api`, a hidden command of local-workspace that answers one
+JSON request per line; only local-workspace carries the database. `genara cloud <noun> <verb>` has the same commands and
 sends the same calls to the project service of the platform, with the login of `genara login`.
 
 ## Environment

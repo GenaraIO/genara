@@ -1,14 +1,14 @@
 # Genara OSS — architecture
 
-Genara OSS: the local Genara. ui-service is the web app (genara serve). The command line is the core genara with extensions, one service each: cli, cli-cloud, cli-serve, cli-plugin, and the REST clients cli-edit-local and cli-edit-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry. Everything lives in one SQLite file (genara-db).
+Genara OSS: the local Genara. ui-service is the web app (genara serve). The command line is the core genara with extensions, one service each: extension-manager, render-sync, local-workspace, plugin-authoring, and the REST clients model-editor-local and model-editor-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry. Everything lives in one SQLite file (genara-db).
 
 _Generated from the specification; edits here are overwritten on the next export._
 
 ## Services
 
-### cli
+### extension-manager
 
-The core program genara (@genara-io/cli): help, and genara extension list\|install\|uninstall\|upgrade. Every other word runs the extension that answers it, an executable genara-<word> on the PATH, the way kubectl runs its plugins.
+The core program genara (@genara-io/cli) and the extensions installed with it: help, and genara extension list\|install\|uninstall\|upgrade. Every other word runs the extension that answers it, an executable genara-<word> on the PATH, the way kubectl runs its plugins.
 
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |
@@ -17,40 +17,6 @@ The core program genara (@genara-io/cli): help, and genara extension list\|insta
 | POST | `/extension/uninstall` | ExtensionUninstallArgs | — |
 | POST | `/extension/upgrade` | ExtensionUpgradeArgs | — |
 | POST | `/help` | HelpArgs | — |
-
-### cli-cloud
-
-The extension @genara-io/cli-cloud: the Genara platform from the command line. Sign in, link a folder to a project, pull its renders once or continuously, publish plugins.
-
-| Method | Path | Body | Responds with |
-| --- | --- | --- | --- |
-| POST | `/link` | LinkArgs | — |
-| POST | `/login` | LoginArgs | — |
-| POST | `/publish` | PublishArgs | — |
-| POST | `/run` | — | — |
-| POST | `/watch` | — | — |
-
-### cli-plugin
-
-The extension @genara-io/cli-plugin: plugin authoring offline. genara render renders a project or a spec file with plugins; genara plugin dev\|pack\|trust preview, pack and trust a plugin.
-
-| Method | Path | Body | Responds with |
-| --- | --- | --- | --- |
-| POST | `/plugin/dev` | PluginDevArgs | — |
-| POST | `/plugin/pack` | PluginPackArgs | — |
-| POST | `/plugin/trust` | PluginTrustArgs | — |
-| POST | `/render` | RenderArgs | — |
-
-### cli-serve
-
-The extension @genara-io/cli-serve: the web app on localhost and the local database. genara serve starts the app, genara init creates a project; the hidden serve api and serve render-project let the other extensions use the database.
-
-| Method | Path | Body | Responds with |
-| --- | --- | --- | --- |
-| POST | `/init` | InitArgs | — |
-| POST | `/serve` | ServeArgs | — |
-| POST | `/serve/api` | — | — |
-| POST | `/serve/render-project` | ServeRenderProjectArgs | — |
 
 ### history-service
 
@@ -65,6 +31,29 @@ Change history/versions (:3004, historydb). Public under /api/history-service. C
 | POST | `/record` | RecordHistory | 201 RecordHistoryResult |
 | GET | `/version` | — | 200 HistoryListVersionsResponse |
 | GET | `/versions` | — | 200 HistoryListVersionsResponse[] |
+
+### local-workspace
+
+The extension @genara-io/local-workspace: projects on this computer, in the local database, and the web app on localhost. genara serve starts the app, genara init creates a project; the hidden serve api and serve render-project let the other extensions use the database.
+
+| Method | Path | Body | Responds with |
+| --- | --- | --- | --- |
+| POST | `/init` | InitArgs | — |
+| POST | `/serve` | ServeArgs | — |
+| POST | `/serve/api` | — | — |
+| POST | `/serve/render-project` | ServeRenderProjectArgs | — |
+
+### plugin-authoring
+
+The extension @genara-io/plugin-authoring: building and shipping plugins. genara render renders a project or a spec file with plugins offline; genara plugin dev\|pack\|trust previews, packs and trusts a plugin; genara publish uploads the plugins of a catalog folder to the registry.
+
+| Method | Path | Body | Responds with |
+| --- | --- | --- | --- |
+| POST | `/plugin/dev` | PluginDevArgs | — |
+| POST | `/plugin/pack` | PluginPackArgs | — |
+| POST | `/plugin/trust` | PluginTrustArgs | — |
+| POST | `/publish` | PublishArgs | — |
+| POST | `/render` | RenderArgs | — |
 
 ### plugin-service
 
@@ -200,6 +189,17 @@ The specification of a project and its meta information: name, address, folder i
 | GET | `/:projectId/workflows/service-dependencies` | — | — |
 | GET | `/predefined-data-types` | — | — |
 | GET | `/resolve/:ownerUserId/:slug` | — | — |
+
+### render-sync
+
+The extension @genara-io/render-sync: the renders of a platform project in a folder. Sign in, link the folder to a project, pull its renders once or continuously.
+
+| Method | Path | Body | Responds with |
+| --- | --- | --- | --- |
+| POST | `/link` | LinkArgs | — |
+| POST | `/login` | LoginArgs | — |
+| POST | `/run` | — | — |
+| POST | `/watch` | — | — |
 
 ### ui-service
 
@@ -1699,14 +1699,15 @@ Return type, derived by the TypeScript compiler from services/project-service
 
 ```mermaid
 flowchart LR
-  cliCloud[cli-cloud] --> historyService[history-service]
-  cliCloud[cli-cloud] --> pluginService[plugin-service]
-  cliCloud[cli-cloud] --> projectService[project-service]
-  cliServe[cli-serve] --> projectService[project-service]
-  cliServe[cli-serve] --> uiService[ui-service]
   historyService[history-service] --> projectService[project-service]
+  localWorkspace[local-workspace] --> projectService[project-service]
+  localWorkspace[local-workspace] --> uiService[ui-service]
+  pluginAuthoring[plugin-authoring] --> pluginService[plugin-service]
   projectService[project-service] --> historyService[history-service]
   projectService[project-service] --> pluginService[plugin-service]
+  renderSync[render-sync] --> historyService[history-service]
+  renderSync[render-sync] --> pluginService[plugin-service]
+  renderSync[render-sync] --> projectService[project-service]
   uiService[ui-service] --> historyService[history-service]
   uiService[ui-service] --> projectService[project-service]
 ```

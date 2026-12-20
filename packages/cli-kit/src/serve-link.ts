@@ -5,10 +5,10 @@ import { CliError } from '../../core/src/errors';
 import { findExtensions, type FoundExtension } from './discovery';
 import type { ResourceAnswer, ResourceCall } from './resources';
 
-/** The serve extension, which holds the local database and the web app; a usage error with the install line when missing. */
+/** local-workspace, which holds the local database and the web app; a usage error with the install line when missing. */
 export function requireServe(extensions: Map<string, FoundExtension> = findExtensions()): FoundExtension {
   const serve = extensions.get('serve');
-  if (!serve) throw new CliError('usage', 'this command needs the local database, which comes with the serve extension', 'Install it: genara extension install serve');
+  if (!serve) throw new CliError('usage', 'this command needs the local database, which comes with local-workspace', 'Install it: genara extension install local-workspace');
   return serve;
 }
 
@@ -37,11 +37,11 @@ export function openLocalApi(serve: FoundExtension = requireServe()): ResourceLi
     try {
       next.resolve(JSON.parse(line) as ResourceAnswer);
     } catch {
-      next.reject(new CliError('error', `the serve extension answered something that is not JSON: ${line.slice(0, 200)}`));
+      next.reject(new CliError('error', `local-workspace answered something that is not JSON: ${line.slice(0, 200)}`));
     }
   });
   const fail = (): void => {
-    const error = new CliError('error', `the serve extension stopped: ${errors.trim() || 'no message'}`, 'Run `genara serve --help` to check the installation.');
+    const error = new CliError('error', `local-workspace stopped: ${errors.trim() || 'no message'}`, 'Run `genara serve --help` to check the installation.');
     for (const entry of waiting.splice(0)) entry.reject(error);
   };
   child.once('exit', fail);
@@ -59,5 +59,5 @@ export function openLocalApi(serve: FoundExtension = requireServe()): ResourceLi
   };
 }
 
-/** Runs one hidden command of the serve extension with this terminal, as if the user had typed it; resolves its exit code. */
+/** Runs one hidden command of local-workspace with this terminal, as if the user had typed it; resolves its exit code. */
 export const runServeCommand = (words: string[], serve: FoundExtension = requireServe()): Promise<number> => runInherited([...serve.command, ...words], { forwardSignals: true });

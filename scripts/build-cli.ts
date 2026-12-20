@@ -5,12 +5,12 @@ import { $ } from 'bun';
 
 // Builds the npm packages of the command line into dist/npm/<service>, one per command line service in services/ whose
 // package.json names its npm package under "genara" (genara/commander renders them; packages/cli-kit is bundled in):
-//   cli             @genara-io/cli             `genara`: help, `extension list`, and the dispatch to genara-<word>
-//   cli-cloud       @genara-io/cli-cloud       login, link, run, watch, publish
-//   cli-serve       @genara-io/cli-serve       serve, init, and the local database; carries the built web app in app/
-//   cli-edit-local  @genara-io/cli-edit-local  <noun> <verb> on local projects, through `genara serve api`
-//   cli-edit-cloud  @genara-io/cli-edit-cloud  cloud <noun> <verb> on platform projects
-//   cli-plugin      @genara-io/cli-plugin      render, plugin dev|pack|trust
+//   extension-manager   @genara-io/cli                 `genara`: help, `extension list|install|...`, and the dispatch to genara-<word>
+//   render-sync         @genara-io/render-sync         login, link, run, watch: the renders of a platform project
+//   local-workspace     @genara-io/local-workspace     serve, init, and the local database; carries the built web app in app/
+//   model-editor-local  @genara-io/model-editor-local  <noun> <verb> on local projects, through `genara serve api`
+//   model-editor-cloud  @genara-io/model-editor-cloud  cloud <noun> <verb> on platform projects
+//   plugin-authoring    @genara-io/plugin-authoring    render, publish, plugin dev|pack|trust
 // Each package is one node bundle of the service's src/program.ts with a small bin per command word; what the bundle
 // still imports becomes its dependencies. Nothing is published here: a person runs `npm publish` in each folder.
 //
@@ -24,9 +24,9 @@ const writeJson = (file: string, value: unknown): void => writeFileSync(file, `$
 
 const args = process.argv.slice(2);
 const local = args.includes('--local');
-// Every service whose package.json names an npm package under "genara" is one; `cloud` stands for cli-cloud.
+// Every service whose package.json names an npm package under "genara" is one, named by its folder.
 const ALL = readdirSync(join(root, 'services')).filter((dir) => existsSync(join(root, 'services', dir, 'package.json')) && readJson(join(root, 'services', dir, 'package.json')).genara?.package);
-const names = args.filter((arg) => !arg.startsWith('--')).map((name) => (ALL.includes(name) ? name : `cli-${name}`));
+const names = args.filter((arg) => !arg.startsWith('--'));
 const selected = names.length > 0 ? names : ALL;
 for (const name of selected) if (!ALL.includes(name)) throw new Error(`no command line service ${name}; one of ${ALL.join(', ')}`);
 
@@ -73,7 +73,7 @@ function listImports(dir: string): Set<string> {
 // The packages plugin programs import at run time: a package that renders with plugins installs them beside itself,
 // so one SDK serves the plugins and the host (findNodeModules looks for it there).
 const PLUGIN_HOST = ['@genara-io/declaration', '@genara-io/plugin-sdk', '@genara-io/engine', '@genara-io/plugin-testing', '@genara-io/genarajs', '@genara-io/model', 'typescript'];
-const RENDERS = new Set(['cli-plugin', 'cli-serve']);
+const RENDERS = new Set(['plugin-authoring', 'local-workspace']);
 
 const shared = { license: 'SEE LICENSE IN LICENSE.md', engines: { node: '>=24' }, repository: { type: 'git', url: 'git+https://github.com/genara-io/genara.git' } };
 
@@ -135,7 +135,7 @@ for (const name of selected) {
   const needed = listImports(join(target, 'dist'));
   if (RENDERS.has(name)) for (const pkg of PLUGIN_HOST) needed.add(pkg);
   const files = ['dist', 'README.md', 'LICENSE.md'];
-  if (name === 'cli-serve') {
+  if (name === 'local-workspace') {
     for (const pkg of copyWebApp(target)) needed.add(pkg);
     files.push('app');
   }

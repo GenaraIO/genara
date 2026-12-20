@@ -1,0 +1,38 @@
+import { assertCommandLine, CliError, EXIT } from '../../../packages/core/src/errors';
+import { buildFormatQuestion, readFlag, readList } from '../../../packages/cli-kit/src/flags';
+import { isColor, isJson, printOutput, writeLine, type Flags } from '../../../packages/cli-kit/src/output';
+import { formatProjectLines, runLink } from './link';
+import { loginCommand } from './login';
+import { assertNoConflicts, confirmFormatCommands, runOnce } from './run';
+import { watchCommand } from './watch';
+
+// The renders of a platform project in a folder: sign in, bind the folder to the project, pull its render.
+
+export async function runLogin(flags: Flags): Promise<void> {
+  assertCommandLine();
+  const pat = typeof flags.pat === 'string' ? flags.pat : flags.pat === true;
+  const result = await loginCommand(readFlag(flags, 'apiBase'), { pat, password: flags.password === true, logout: flags.logout === true });
+  printOutput(flags, result, []);
+}
+
+export async function runLinkCommand(flags: Flags): Promise<void> {
+  assertCommandLine();
+  const list = flags.list === true || (isJson(flags) && readFlag(flags, 'project') === undefined);
+  const result = await runLink(process.cwd(), { ref: readFlag(flags, 'project'), serviceIds: readList(flags, 'service') ?? [], list, color: isColor(flags) });
+  if (!result.linked) printOutput(flags, result, result.projects.length > 0 ? formatProjectLines(result.projects) : ['no projects'], { data: true });
+  else printOutput(flags, result, []);
+}
+
+export async function runRun(flags: Flags): Promise<void> {
+  assertCommandLine();
+  await confirmFormatCommands(process.cwd(), buildFormatQuestion(flags));
+  const outcome = await runOnce(process.cwd());
+  printOutput(flags, outcome, []);
+  assertNoConflicts(outcome);
+}
+
+export async function runWatch(flags: Flags): Promise<void> {
+  assertCommandLine();
+  await confirmFormatCommands(process.cwd(), buildFormatQuestion(flags));
+  await watchCommand(process.cwd(), { onPull: isJson(flags) ? (outcome) => writeLine(JSON.stringify({ event: 'pull', ...outcome })) : undefined });
+}

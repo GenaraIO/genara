@@ -29,7 +29,7 @@ test('drops a trailing slash from an overridden root', () => {
 
 // The render route is rate limited on purpose; retrying at the poll interval only extends the ban.
 test('backs off exponentially after a failure and caps the wait', async () => {
-  const { backoffAfter, MAX_BACKOFF_MS } = await import('../../../services/cli-cloud/src/watch');
+  const { backoffAfter, MAX_BACKOFF_MS } = await import('../../../services/render-sync/src/watch');
 
   expect(backoffAfter(0, 5_000)).toBe(10_000);
   expect(backoffAfter(10_000, 5_000)).toBe(20_000);

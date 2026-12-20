@@ -15,10 +15,9 @@ const { prepareData } = await import('../../src/server/data');
 const { call, createTestProject } = await import('../modeling/api-call');
 const { getDb } = await import('../../src/db');
 const { setRegistryFetch } = await import('../../src/plugins/registry');
-const [{ runRenderProject }, { runPluginPack, runPluginTrust }, { runPublish }] = await Promise.all([
-  import('../../../../services/cli-serve/src/extension'),
-  import('../../../../services/cli-plugin/src/extension'),
-  import('../../../../services/cli-cloud/src/extension'),
+const [{ runRenderProject }, { runPluginPack, runPluginTrust, runPublish }] = await Promise.all([
+  import('../../../../services/local-workspace/src/extension'),
+  import('../../../../services/plugin-authoring/src/extension'),
 ]);
 
 // The command bodies as the extensions run them; `genara render --project` hands over to `genara serve render-project`.

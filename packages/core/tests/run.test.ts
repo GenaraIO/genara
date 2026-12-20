@@ -19,7 +19,7 @@ const fake = Bun.serve({
 });
 
 const env = { ...process.env };
-const { confirmFormatCommands, runOnce, runCommand } = await import('../../../services/cli-cloud/src/run');
+const { confirmFormatCommands, runOnce, runCommand } = await import('../../../services/render-sync/src/run');
 const { writeProjectState } = await import('../src/config');
 
 const roots: string[] = [];

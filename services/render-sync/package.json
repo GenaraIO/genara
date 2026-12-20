@@ -1,0 +1,37 @@
+{
+  "name": "render-sync",
+  "version": "0.1.0",
+  "description": "Genara extension for the platform: login, link, run, watch, publish.",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "genara-link": "dist/bin/link.js",
+    "genara-login": "dist/bin/login.js",
+    "genara-run": "dist/bin/run.js",
+    "genara-watch": "dist/bin/watch.js"
+  },
+  "scripts": {
+    "build": "bun build src/main.ts src/bin/*.ts --target node --root src --outdir dist",
+    "start": "bun src/main.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "commander": "^14.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^6.0.3"
+  },
+  "genara": {
+    "package": "@genara-io/render-sync",
+    "summary": "the renders of a platform project: sign in, link a folder, pull renders",
+    "commands": [
+      "link",
+      "login",
+      "run",
+      "watch"
+    ],
+    "source": "src/main.ts"
+  }
+}

@@ -19,7 +19,7 @@ function findDatabasesUpward(start = process.cwd()): string | null {
   }
 }
 
-// GENARA_APP_DIR (the serve extension sets it to its shipped web app), the checkout this file lives in, or upward from the working
+// GENARA_APP_DIR (local-workspace sets it to its shipped web app), the checkout this file lives in, or upward from the working
 // directory: the dev server runs in frontend/, the folder is at the root.
 function findMigrationsRoot(): string {
   const candidates = [process.env.GENARA_APP_DIR && join(process.env.GENARA_APP_DIR, 'databases'), join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', 'databases')];

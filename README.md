@@ -118,11 +118,11 @@ plugins. Install the parts you need:
 
 ```sh
 npm install -g @genara-io/cli         # genara: help, the installer, and the dispatch to the extensions
-genara extension install serve        # serve, init: the web app and the local database
-genara extension install edit-local   # services list, endpoints create, ...: edit local projects
-genara extension install cloud        # login, link, run, watch, publish: the Genara platform
-genara extension install edit-cloud   # cloud services list, ...: edit platform projects
-genara extension install plugin       # render, plugin dev|pack|trust: plugin authoring
+genara extension install local-workspace    # serve, init: the web app and the local database
+genara extension install model-editor-local # services list, endpoints create, ...: edit local projects
+genara extension install render-sync        # login, link, run, watch: the renders of a platform project
+genara extension install model-editor-cloud # cloud services list, ...: edit platform projects
+genara extension install plugin-authoring   # render, publish, plugin dev|pack|trust: plugin authoring
 ```
 
 `genara help` lists what is installed and the install line of what is not; [docs/CLI.md](docs/CLI.md) has every
@@ -134,7 +134,7 @@ is on npm, pack and install them:
 
 ```sh
 bun run build:app && bun scripts/build-cli.ts --local
-cd "$(mktemp -d)" && for p in cli cli-serve cli-edit-local; do npm pack "$OLDPWD/dist/npm/$p"; done
+cd "$(mktemp -d)" && for p in cli local-workspace model-editor-local; do npm pack "$OLDPWD/dist/npm/$p"; done
 npm install -g ./*.tgz
 ```
 
@@ -211,7 +211,7 @@ bun run build        # the frontend's Next.js app, then every command line packa
 | `packages/frontend/` | The web app (Next.js): the UI routes and the `/api/*` entrance, which runs `packages/core` and the Nest services in the same process |
 | `packages/cli-kit/` | What the command line programs share: discovery of the extensions, output, errors, the platform client, the commander setup |
 | `services/genara-oss/` | The Nest services (project-service, history-service, plugin-service, ui-service), rendered by genara/nestjs, with the Prisma schema and client |
-| `services/cli*/` | The command line, rendered by genara/commander from the model: `cli` (`genara`, the dispatcher), the extensions `cli-cloud`, `cli-serve`, `cli-plugin`, and the REST clients `cli-edit-local` and `cli-edit-cloud`. Your code is in `src/handlers/`, `src/setup.ts` and the files beside them |
+| `services/extension-manager*/` | The command line, rendered by genara/commander from the model: `cli` (`genara`, the dispatcher), the extensions `render-sync`, `local-workspace`, `plugin-authoring`, and the REST clients `model-editor-local` and `model-editor-cloud`. Your code is in `src/handlers/`, `src/setup.ts` and the files beside them |
 | `databases/genara-db/` | SQLite migrations, applied at startup |
 | `genara/CONTRACT.md` | The model as one Markdown file. Do not edit it by hand. |
 | `.genara/spec.json` | The specification this tree was rendered from |
