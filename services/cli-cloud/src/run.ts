@@ -21,7 +21,8 @@ export async function runOnce(root: string): Promise<RunOutcome> {
   const setup = readFormatSetup(root);
 
   const result = await fetchSync(credentials, state.projectId, readSpecSnapshot(store), state.serviceIds);
-  const formatted = await formatChangeSet(root, store, { ops: result.changeSet.ops.filter((op) => !touchesSnapshot(op)) }, undefined, setup);
+  const previous = new Map(Object.entries(result.previous ?? {}));
+  const formatted = await formatChangeSet(root, store, { ops: result.changeSet.ops.filter((op) => !touchesSnapshot(op)) }, undefined, setup, previous);
   const changeSet = formatted.changeSet;
   const applied = applyDiff(store, changeSet);
   writeRenderCopies(store, formatted.copies);

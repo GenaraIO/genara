@@ -50,6 +50,34 @@ describe('formatChangeSet', () => {
     expect(result.copies.get(FILE)).toBe(NEW);
   });
 
+  it('starts from the server old render when no copy is kept, as in a fresh clone', async () => {
+    const store = storeWith({ [FILE]: `// mine\n${await indent(OLD)}` });
+    const result = await formatChangeSet('/p', store, { ops: [buildEdit(OLD, NEW)] }, withFormatter(), undefined, new Map([[FILE, OLD]]));
+    const applied = applyTo(store, result.changeSet.ops);
+
+    expect(applied.conflicts).toEqual([]);
+    expect(store.read(FILE)).toBe(`// mine\n${await indent(NEW)}`);
+    expect(result.copies.get(FILE)).toBe(NEW);
+  });
+
+  it('takes the server old render over a stale kept copy', async () => {
+    const store = storeWith({ [FILE]: await indent(OLD), [`${RENDER_COPY_DIR}${FILE}`]: 'stale\n' });
+    const result = await formatChangeSet('/p', store, { ops: [buildEdit(OLD, NEW)] }, withFormatter(), undefined, new Map([[FILE, OLD]]));
+    const applied = applyTo(store, result.changeSet.ops);
+
+    expect(applied.conflicts).toEqual([]);
+    expect(store.read(FILE)).toBe(await indent(NEW));
+  });
+
+  it('deletes a formatted file without a kept copy, from the server old render', async () => {
+    const store = storeWith({ [FILE]: await indent(OLD) });
+    const result = await formatChangeSet('/p', store, { ops: [{ op: 'delete', path: FILE, expectedSha256: sha256(OLD) }] }, withFormatter(), undefined, new Map([[FILE, OLD]]));
+    const applied = applyChangeSet(new Map([[FILE, store.read(FILE)!]]), result.changeSet);
+
+    expect(applied.conflicts).toEqual([]);
+    expect(applied.files.has(FILE)).toBe(false);
+  });
+
   it('keeps a hand edit of the formatted file outside the change', async () => {
     const edited = `// mine\n${await indent(OLD)}`;
     const store = storeWith({ [FILE]: edited, [`${RENDER_COPY_DIR}${FILE}`]: OLD });

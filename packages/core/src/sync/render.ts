@@ -109,7 +109,7 @@ export async function syncRenderSpec(store: FileStore, specData: ProjectSpecific
 
   const diff = diffRenders(before.tree, after.tree);
   // Without a folder on disk there is no formatter to ask; the server's edits apply as they are.
-  const formatted = await formatChangeSet(root ?? '', store, { ops: diff.ops.filter((op) => (op.op === 'rename' ? op.from !== SPEC_SNAPSHOT_PATH && op.to !== SPEC_SNAPSHOT_PATH : op.path !== SPEC_SNAPSHOT_PATH)) }, root === undefined ? () => ({}) : undefined, root === undefined ? undefined : readFormatSetup(root));
+  const formatted = await formatChangeSet(root ?? '', store, { ops: diff.ops.filter((op) => (op.op === 'rename' ? op.from !== SPEC_SNAPSHOT_PATH && op.to !== SPEC_SNAPSHOT_PATH : op.path !== SPEC_SNAPSHOT_PATH)) }, root === undefined ? () => ({}) : undefined, root === undefined ? undefined : readFormatSetup(root), before.tree);
   const changeSet = formatted.changeSet;
   const applied = applyDiff(store, changeSet);
   writeRenderCopies(store, formatted.copies);
