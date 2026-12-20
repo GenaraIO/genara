@@ -16,6 +16,7 @@ import { describeWord } from '../packages/cli-kit/src/discovery';
 // still imports becomes its dependencies. Nothing is published here: a person runs `npm publish` in each folder.
 //
 //   bun scripts/build-cli.ts [--local] [services...]
+// Every package gets the one version of genara; `bun scripts/cli-version.ts <version>` sets it.
 // --local: the workspace packages as file: links to this checkout, for `npm i -g dist/npm/<name>` before they are on npm.
 
 const root = resolve(import.meta.dir, '..');
@@ -30,6 +31,9 @@ const ALL = readdirSync(join(root, 'services')).filter((dir) => existsSync(join(
 const names = args.filter((arg) => !arg.startsWith('--'));
 const selected = names.length > 0 ? names : ALL;
 for (const name of selected) if (!ALL.includes(name)) throw new Error(`no command line service ${name}; one of ${ALL.join(', ')}`);
+// One version for all of them (scripts/cli-version.ts sets it): the core tells an extension of another version.
+const versions = new Set(ALL.map((name) => readJson(join(root, 'services', name, 'package.json')).version as string));
+if (versions.size !== 1) throw new Error(`the command line services have different versions (${[...versions].join(', ')}); set one with \`bun scripts/cli-version.ts <version>\``);
 
 // Where a dependency's version comes from: the workspace packages, then the declared ranges, then what is installed.
 const workspace = new Map(readdirSync(join(root, 'packages')).flatMap((dir) => {

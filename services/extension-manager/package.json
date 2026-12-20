@@ -1,6 +1,6 @@
 {
   "name": "extension-manager",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The Genara command line: runs the extensions that answer each command, as kubectl runs its plugins.",
   "private": true,
   "type": "module",

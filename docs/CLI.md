@@ -29,6 +29,16 @@ when there is one, else `genara-<a>` with `<b> ...`, so anyone can add a command
 Every command works for people and for scripts or AI agents.
 The command never asks a question when there is no terminal. It ends with an exit code instead.
 
+## Versions
+
+genara has one version: the core and the official extensions are built and released together.
+`genara version` (or `--version`, `-v`) prints it and the version of every installed extension; an official
+extension of another version is marked, and `genara extension upgrade` brings it in step. `--json` gives the same as data.
+
+Releasing: `bun scripts/cli-version.ts 0.3.0` sets the version in every command line service, `bun scripts/build-cli.ts`
+refuses to build when they differ. While the version starts with 0, a minor step may break, a patch only fixes.
+Tag the release `cli-v0.3.0`.
+
 ## Global options
 
 These options work on every command.

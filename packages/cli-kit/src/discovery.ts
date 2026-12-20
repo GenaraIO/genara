@@ -16,6 +16,8 @@ export type FoundExtension = {
   /** The npm package, when the executable belongs to one. */
   package?: string;
   summary?: string;
+  /** The version of the package. */
+  version?: string;
   /** One line on what the word does, for the overview. */
   help?: string;
 };
@@ -41,7 +43,7 @@ const readJson = (file: string): Record<string, unknown> | null => {
 };
 
 // The package.json above an executable's real file: npm links bin/genara-x into the package's own folder.
-function findPackageOf(executable: string): { name?: string; manifest?: ExtensionManifest } {
+function findPackageOf(executable: string): { name?: string; version?: string; manifest?: ExtensionManifest } {
   let dir: string;
   try {
     dir = path.dirname(realpathSync(executable));
@@ -50,7 +52,7 @@ function findPackageOf(executable: string): { name?: string; manifest?: Extensio
   }
   for (; ; dir = path.dirname(dir)) {
     const json = readJson(path.join(dir, 'package.json'));
-    if (json) return { name: typeof json.name === 'string' ? json.name : undefined, manifest: json.genara as ExtensionManifest | undefined };
+    if (json) return { name: typeof json.name === 'string' ? json.name : undefined, version: typeof json.version === 'string' ? json.version : undefined, manifest: json.genara as ExtensionManifest | undefined };
     if (path.dirname(dir) === dir) return {};
   }
 }
@@ -71,7 +73,7 @@ export function scanPath(pathVariable = process.env.PATH ?? ''): FoundExtension[
       const file = path.join(dir, entry);
       if (!isExecutableFile(file)) continue;
       const owner = findPackageOf(file);
-      found.set(match[1]!, { word: match[1]!, command: [file], location: file, package: owner.name, summary: owner.manifest?.summary, help: owner.manifest?.help?.[match[1]!] });
+      found.set(match[1]!, { word: match[1]!, command: [file], location: file, package: owner.name, version: owner.version, summary: owner.manifest?.summary, help: owner.manifest?.help?.[match[1]!] });
     }
   }
   return [...found.values()];
@@ -112,7 +114,7 @@ export function scanCheckout(root: string, runtime = process.execPath): FoundExt
     if (!manifest?.source || !manifest.commands) return [];
     const source = path.join(dir, name, manifest.source);
     const serviceDir = path.join(dir, name);
-    return manifest.commands.map((word) => ({ word, command: [runtime, source, word], location: serviceDir, package: manifest.package ?? String(json!.name), summary: manifest.summary, help: describeFromSource(serviceDir, word) }));
+    return manifest.commands.map((word) => ({ word, command: [runtime, source, word], location: serviceDir, package: manifest.package ?? String(json!.name), version: typeof json!.version === 'string' ? json!.version : undefined, summary: manifest.summary, help: describeFromSource(serviceDir, word) }));
   });
 }
 

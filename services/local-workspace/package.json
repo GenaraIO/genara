@@ -1,6 +1,6 @@
 {
   "name": "local-workspace",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Genara extension with the web app and the local database: serve, init.",
   "private": true,
   "type": "module",

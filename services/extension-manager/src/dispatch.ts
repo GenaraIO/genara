@@ -6,6 +6,7 @@ import { findExtensions, resolveExtension, type FoundExtension } from '../../../
 import { formatCommonTail } from '../../../packages/cli-kit/src/help';
 import { wrapText } from '../../../packages/cli-kit/src/wrap';
 import { applyOutputMode, printOutput, reportError, type Flags } from '../../../packages/cli-kit/src/output';
+import core from '../package.json';
 import { CATALOG, findCatalogEntry, type CatalogEntry } from './catalog';
 import { changeExtensions, resolvePackages, type InstallAction, type Runner } from './install';
 import { askYesNo } from '../../../packages/cli-kit/src/flags';
@@ -14,11 +15,37 @@ import { askYesNo } from '../../../packages/cli-kit/src/flags';
 // extension that answers it, an executable genara-<word> on the PATH, as kubectl runs kubectl-<name>.
 
 const HELP_WORDS = new Set(['help', '--help', '-h']);
+const VERSION_WORDS = new Set(['version', '--version', '-v']);
+
+/** The version of genara: one for the core and the official extensions, which are released together. */
+export const CORE_VERSION: string = core.version;
+
+type VersionReport = { version: string; extensions: { name: string; package: string; version: string | null; matches: boolean }[] };
+
+/** The core's version and each installed extension's, by package; an official one at another version is marked. */
+export function readVersions(extensions: Map<string, FoundExtension>, version = CORE_VERSION): VersionReport {
+  const byPackage = new Map<string, FoundExtension>();
+  for (const extension of extensions.values()) byPackage.set(extension.package ?? extension.location, extension);
+  const rows = [...byPackage].map(([pkg, extension]) => {
+    const official = CATALOG.find((entry) => entry.package === pkg);
+    return { name: official?.name ?? pkg, package: pkg, version: extension.version ?? null, matches: !official || extension.version === version, rank: official ? CATALOG.indexOf(official) : CATALOG.length };
+  });
+  rows.sort((left, right) => left.rank - right.rank);
+  return { version, extensions: rows.map(({ rank: _rank, ...row }) => row) };
+}
+
+export function formatVersions(report: VersionReport): string {
+  const width = Math.max(0, ...report.extensions.map((row) => row.name.length));
+  const lines = [`genara ${report.version}`, ...report.extensions.map((row) => `  ${row.name.padEnd(width)}  ${row.version ?? 'unknown'}${row.matches ? '' : '  (differs)'}`)];
+  if (report.extensions.some((row) => !row.matches)) lines.push('', 'Extensions of another version may not fit this genara: `genara extension upgrade`, then upgrade genara itself.');
+  return lines.join('\n');
+}
 
 const readGlobalFlags = (argv: string[]): Flags => ({ json: argv.includes('--json'), quiet: argv.includes('--quiet') || argv.includes('-q'), 'no-color': argv.includes('--no-color') });
 
 const BUILT_IN: [string, string][] = [
   ['extension', 'list, install, uninstall or upgrade extensions'],
+  ['version', 'the version of genara and of each extension'],
   ['help', 'this overview, or the help of a command: genara help <command>'],
 ];
 
@@ -115,6 +142,12 @@ export async function main(argv: string[], extensions: Map<string, FoundExtensio
   const flags = readGlobalFlags(argv);
   try {
     const words = argv.filter((word) => !word.startsWith('-'));
+    // `genara version`, `--version`, `-v`: the core and every installed extension.
+    if (VERSION_WORDS.has(argv[0]!)) {
+      const report = readVersions(extensions);
+      printOutput(flags, report, [formatVersions(report)], { data: true });
+      return 0;
+    }
     // `genara`, `genara help`, `genara --help`: the overview. `genara help <command>`: that command's own help.
     if (argv.length === 0 || (HELP_WORDS.has(argv[0]!) && words.filter((word) => word !== 'help').length === 0)) {
       console.log(wrapText(formatOverview(extensions)));

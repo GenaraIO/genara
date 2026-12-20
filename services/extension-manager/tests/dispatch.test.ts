@@ -2,8 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type { FoundExtension } from '../../../packages/cli-kit/src/discovery';
 import { CATALOG } from '../src/catalog';
-import { formatOverview, main } from '../src/dispatch';
+import { CORE_VERSION, formatOverview, formatVersions, main, readVersions } from '../src/dispatch';
+import { readCliVersions } from '../../../scripts/cli-version';
 
 const ENTRY = path.resolve(import.meta.dir, '../src/main.ts');
 const projects = [{ id: 'id-1', name: 'Shop', slug: 'shop' }];
@@ -238,4 +240,35 @@ describe('genara extension install|uninstall|upgrade', () => {
     expect(questions[0]).toContain('@genara-io/local-workspace');
     expect(commands).toEqual([]);
   });
+});
+
+describe('genara version', () => {
+  it('is one version for the core and every command line service', () => {
+    const versions = readCliVersions(path.resolve(import.meta.dir, '../../..'));
+    expect(versions.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(versions.map((entry) => entry.version))).toEqual(new Set([CORE_VERSION]));
+  });
+
+  it('lists each installed extension with its version and marks an official one of another version', () => {
+    const at = (word: string, pkg: string, version?: string): [string, FoundExtension] => [word, { word, command: [], location: pkg, package: pkg, version }];
+    const report = readVersions(new Map([at('login', '@genara-io/render-sync', '0.2.0'), at('link', '@genara-io/render-sync', '0.2.0'), at('serve', '@genara-io/local-workspace', '0.1.0'), at('mine', 'someone-else', '3.0.0')]), '0.2.0');
+    expect(report.extensions).toEqual([
+      { name: 'render-sync', package: '@genara-io/render-sync', version: '0.2.0', matches: true },
+      { name: 'local-workspace', package: '@genara-io/local-workspace', version: '0.1.0', matches: false },
+      { name: 'someone-else', package: 'someone-else', version: '3.0.0', matches: true },
+    ]);
+    const text = formatVersions(report);
+    expect(text.split('\n')[0]).toBe('genara 0.2.0');
+    expect(text).toContain('local-workspace  0.1.0  (differs)');
+    expect(text).toContain('genara extension upgrade');
+  });
+
+  it('answers --version, -v and version as a process', async () => {
+    for (const word of ['--version', '-v', 'version']) {
+      const result = await run([word]);
+      expect(result.code).toBe(0);
+      expect(result.out.split('\n')[0]).toBe(`genara ${CORE_VERSION}`);
+    }
+    expect(JSON.parse((await run(['version', '--json'])).out).version).toBe(CORE_VERSION);
+  }, 30_000);
 });
