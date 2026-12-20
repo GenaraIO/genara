@@ -134,7 +134,7 @@ is on npm, pack and install them:
 
 ```sh
 bun run build:app && bun scripts/build-cli.ts --local
-cd "$(mktemp -d)" && for p in cli local-workspace model-editor-local; do npm pack "$OLDPWD/dist/npm/$p"; done
+cd "$(mktemp -d)" && for p in extension-manager local-workspace model-editor-local; do npm pack "$OLDPWD/dist/npm/$p"; done
 npm install -g ./*.tgz
 ```
 
