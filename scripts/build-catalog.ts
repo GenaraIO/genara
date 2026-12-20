@@ -1,0 +1,29 @@
+// Builds every catalog plugin under plugins/ into the body the registry's /publish takes, one file per plugin:
+//   bun scripts/build-catalog.ts [out-dir]   (default dist/catalog)
+// The upload is a separate step (.github/workflows/catalog-publish.yml): the job that holds the registry token runs
+// no code of this repository and installs nothing, it only posts these files.
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { buildProgramBundle, discoverProgramDirs } from '../packages/core/src/plugins/bundle';
+
+const root = path.resolve(import.meta.dir, '..');
+const out = path.resolve(process.argv[2] ?? path.join(root, 'dist', 'catalog'));
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+
+const failed: string[] = [];
+for (const dir of discoverProgramDirs(path.join(root, 'plugins'))) {
+  try {
+    const { manifest, bundle } = await buildProgramBundle(dir);
+    const file = path.join(out, `${path.basename(dir)}.json`);
+    writeFileSync(file, JSON.stringify({ version: manifest.version, manifest, bundle }));
+    console.log(`built ${manifest.id}@${manifest.version}`);
+  } catch (error) {
+    // Every plugin is attempted before giving up, as genara publish does.
+    failed.push(`${path.basename(dir)}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+if (failed.length > 0) {
+  console.error(failed.join('\n'));
+  process.exit(1);
+}

@@ -1,12 +1,21 @@
 # Publishes the plugins under plugins/ to the Genara catalog at registry.genara.io.
 #
-# A plugin is published when its version in plugin.json is not in the registry yet; `genara publish` compares
-# against /catalog and skips unchanged versions itself. So a release is: bump the version, merge to main, done.
-# Runs only on main: the registry accepts genara/* only from the catalog owner.
+# A plugin is published when its version in plugin.json is not in the registry yet; versions already there are
+# skipped. So a release is: bump the version, merge to main, done. Running it again is safe.
 #
-# Secret GENARA_CATALOG_PAT: a PAT of the catalog owner, scope plugin-service:write only. The CLI reads it as
-# GENARA_REGISTRY_TOKEN (packages/core/src/plugins/registry.ts). Without the secret the publish job is skipped,
-# not red. Forks get no secrets, so a fork run is skipped as well.
+# Two jobs, so the catalog token never meets code of this repository or of its dependencies:
+# - build has no secret. It installs, tests and builds every plugin into the body /publish takes
+#   (scripts/build-catalog.ts), and uploads those files as an artifact.
+# - publish runs in the environment "catalog" and only posts those files with curl. It checks nothing out and
+#   installs nothing.
+#
+# Setup, once (Settings > Environments > New environment "catalog"):
+# - Deployment branches and tags: Selected branches, main only. GitHub enforces this, not the workflow.
+# - Required reviewers: whoever approves a catalog release.
+# - Environment secret GENARA_CATALOG_PAT: a PAT of the catalog owner, scope plugin-service:write only.
+#   Without it the publish job says so and stays green. Forks get no secrets.
+#
+# Later the PAT goes away: trusted publishing, the registry trusting GitHub's OIDC token of this workflow.
 name: Publish plugins to the catalog
 
 on:
@@ -14,6 +23,8 @@ on:
     branches: [main]
     paths:
       - 'plugins/**'
+      - 'packages/core/src/plugins/bundle.ts'
+      - 'scripts/build-catalog.ts'
       - '.github/workflows/catalog-publish.yml'
   workflow_dispatch:
     inputs:
@@ -30,39 +41,28 @@ concurrency:
   group: catalog-publish
   cancel-in-progress: false
 
+env:
+  # Set explicitly, so a changed default never publishes somewhere else.
+  REGISTRY: https://registry.genara.io
+
 jobs:
-  # Secrets are not allowed in `if:`, and jobs.<id>.if sees neither env nor secrets. This job turns the
-  # secret into an output the next job can test (docs.github.com, read 2026-12-19).
-  gate:
+  build:
     runs-on: ubuntu-latest
     outputs:
       mode: ${{ steps.mode.outputs.mode }}
     steps:
       - id: mode
         env:
-          HAS_TOKEN: ${{ secrets.GENARA_CATALOG_PAT != '' }}
           DRY_RUN: ${{ inputs.dry-run == true }}
           REF: ${{ github.ref }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then mode=dry-run
           elif [ "$REF" != "refs/heads/main" ]; then mode=skip; echo "::notice::Publishing runs only on main, this is $REF."
-          elif [ "$HAS_TOKEN" != "true" ]; then mode=skip; echo "::notice::Secret GENARA_CATALOG_PAT is not set, nothing published."
           else mode=publish
           fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
 
-  publish:
-    needs: gate
-    if: needs.gate.outputs.mode != 'skip'
-    runs-on: ubuntu-latest
-    # The retry below waits up to 30 minutes for a new plugin-service.
-    timeout-minutes: 60
-    env:
-      # Set explicitly, so a changed CLI default never publishes somewhere else.
-      GENARA_REGISTRY_URL: https://registry.genara.io
-      MODE: ${{ needs.gate.outputs.mode }}
-    steps:
-      # Pinned by commit SHA, unlike npm-publish.yml: this job holds a write token for the catalog.
+      # Pinned by commit SHA: what this job builds is what the catalog serves.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -78,51 +78,73 @@ jobs:
       - name: Test the plugins
         run: cd plugins && bun run test
 
-      # Same comparison as `genara publish`, without the upload. With the secret, /catalog lists unlisted
-      # plugins too; without it the public catalog does, and an unlisted plugin shows as "would publish".
+      - name: Bundle every plugin
+        run: bun scripts/build-catalog.ts dist/catalog
+
+      # Against the public catalog, so no token: an unlisted plugin shows as "would publish".
       - name: Show what would be published
-        if: env.MODE == 'dry-run'
-        env:
-          GENARA_REGISTRY_TOKEN: ${{ secrets.GENARA_CATALOG_PAT }}
+        if: steps.mode.outputs.mode == 'dry-run'
         run: |
-          set -o pipefail
-          cat > "$RUNNER_TEMP/dry-run.ts" <<'EOF'
-          const root = process.env.GITHUB_WORKSPACE!;
-          const { discoverProgramDirs, buildProgramBundle } = await import(`${root}/packages/core/src/plugins/bundle.ts`);
-          const { readRegistryCatalog, getRegistryUrl } = await import(`${root}/packages/core/src/plugins/registry.ts`);
-          const live = new Map((await readRegistryCatalog()).map((row: { path?: string; id: string; version: string }) => [row.path ?? row.id, row.version]));
-          let failed = 0;
-          console.log(`dry run against ${getRegistryUrl()}, nothing is uploaded`);
-          for (const dir of discoverProgramDirs(`${root}/plugins`)) {
-            try {
-              const { manifest } = await buildProgramBundle(dir);
-              const state = live.get(manifest.id) === manifest.version ? 'unchanged' : `would publish (registry: ${live.get(manifest.id) ?? 'none'})`;
-              console.log(`  ${manifest.id}@${manifest.version} ${state}`);
-            } catch (error) {
-              failed++;
-              console.log(`  failed ${dir}: ${error instanceof Error ? error.message : String(error)}`);
-            }
-          }
-          if (failed > 0) process.exit(1);
-          EOF
-          bun "$RUNNER_TEMP/dry-run.ts" | tee -a "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          curl -fsS "$REGISTRY/public/catalog" | jq -r '.[] | "\(.path // .id)@\(.version)"' > live.txt
+          echo "dry run against $REGISTRY, nothing is uploaded" | tee -a "$GITHUB_STEP_SUMMARY"
+          for file in dist/catalog/*.json; do
+            ref=$(jq -r '"\(.manifest.id)@\(.version)"' "$file")
+            if grep -qxF "$ref" live.txt; then state=unchanged; else state="would publish"; fi
+            echo "- \`$ref\` $state" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
+      - if: steps.mode.outputs.mode == 'publish'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: catalog
+          path: dist/catalog
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: needs.build.outputs.mode == 'publish'
+    runs-on: ubuntu-latest
+    environment: catalog
+    # The retry below waits up to 30 minutes for a new plugin-service.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: catalog
+          path: catalog
 
       # A new manifest field is known only to a redeployed plugin-service (monorepo, ArgoCD, 10-20 min).
       # - Until then the old one refuses with "Unrecognized key": wait, retry, at most 30 times 60 s.
-      # - Any other error stops at once. Unchanged versions are skipped on the next attempt.
+      # - Any other refusal stops at once. Versions published on an earlier attempt are skipped on the next.
       - name: Publish the versions the registry lacks
-        if: env.MODE == 'publish'
         env:
-          GENARA_REGISTRY_TOKEN: ${{ secrets.GENARA_CATALOG_PAT }}
+          TOKEN: ${{ secrets.GENARA_CATALOG_PAT }}
         run: |
-          attempt=1
-          until bun services/cli-cloud/src/main.ts publish plugins > "$RUNNER_TEMP/publish.log" 2>&1; do
-            cat "$RUNNER_TEMP/publish.log"
-            # Fixed text of zod's refusal of an unknown field; any other message is a real error.
-            grep -qF "Unrecognized key" "$RUNNER_TEMP/publish.log" || exit 1
-            if [ "$attempt" -ge 30 ]; then echo "::error::plugin-service still lacks the new manifest fields after 30 attempts"; exit 1; fi
-            attempt=$((attempt + 1))
-            echo "plugin-service still runs the old SDK, attempt $attempt/30 in 60 s"
+          set -euo pipefail
+          if [ -z "$TOKEN" ]; then echo "::notice::Secret GENARA_CATALOG_PAT is not set in the environment catalog, nothing published."; exit 0; fi
+          auth="authorization: Bearer $TOKEN"
+          for attempt in $(seq 1 30); do
+            curl -fsS -H "$auth" "$REGISTRY/catalog" | jq -r '.[] | "\(.path // .id)@\(.version)"' > live.txt
+            failed=0 waiting=0
+            for file in catalog/*.json; do
+              ref=$(jq -r '"\(.manifest.id)@\(.version)"' "$file")
+              grep -qxF "$ref" live.txt && continue
+              status=$(curl -sS -o answer.json -w '%{http_code}' -X POST -H "$auth" -H 'content-type: application/json' \
+                --data-binary @"$file" "$REGISTRY/publish")
+              if [ "$status" -lt 300 ]; then
+                echo "- published \`$ref\`" | tee -a "$GITHUB_STEP_SUMMARY"
+              # Fixed text of zod's refusal of an unknown field; any other message is a real error.
+              elif grep -qF "Unrecognized key" answer.json; then
+                echo "$ref: plugin-service does not know a manifest field yet"; waiting=1
+              else
+                echo "::error::$ref was refused with $status: $(head -c 500 answer.json)"; failed=1
+              fi
+            done
+            [ "$failed" = 1 ] && exit 1
+            [ "$waiting" = 0 ] && exit 0
+            echo "plugin-service still runs the old SDK, attempt $((attempt + 1))/30 in 60 s"
             sleep 60
           done
-          cat "$RUNNER_TEMP/publish.log" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "::error::plugin-service still lacks the new manifest fields after 30 attempts"
+          exit 1
