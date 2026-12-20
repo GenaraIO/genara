@@ -1,6 +1,7 @@
 import { CommanderError, type Command } from 'commander';
 import { classifyError, CliError, EXIT, markCommandLine } from '../../core/src/errors';
 import { applyOutputMode, reportError, type Flags } from './output';
+import { printResult } from './results';
 import { wrapText } from './wrap';
 
 // What the command line programs rendered by genara/commander share, called from their src/setup.ts: the global options,
@@ -13,12 +14,18 @@ const GLOBAL_OPTIONS: [flags: string, description: string][] = [
   ['--no-color', 'plain text without colour'],
 ];
 
+// A REST client prints what the API answered: short by default, everything as YAML with --details (results.ts).
+const DETAILS_OPTION: [string, string] = ['--details', 'print the whole answer as YAML instead of the short form'];
+
 let current: Flags = {};
 // The command whose parse failed: the hint of a usage error points at its help.
 let failing: Command | undefined;
 
 /** The global options of the command that runs: json, yes, quiet and no-color as the command code reads them. */
 export const globalFlags = (): Flags => current;
+
+/** Prints an answer of the API as the global options of the running command ask: short, --details or --json. */
+export const printAnswer = (value: unknown): void => printResult(value, current);
 
 /** Every command of a program, the program first. */
 export const allCommands = (command: Command): Command[] => [command, ...command.commands.flatMap(allCommands)];
@@ -32,9 +39,10 @@ export const globalWords = (flags: Flags = current): string[] =>
  * code. Before each action the options are read, the output mode is set and the run counts as a command line. A REST
  * client prints nothing but its result: `silence: false` keeps console.log, which it prints the result with.
  */
-export function addGlobalOptions(program: Command, options: { silence?: boolean } = {}): void {
+export function addGlobalOptions(program: Command, options: { silence?: boolean; details?: boolean } = {}): void {
+  const globals = options.details ? [...GLOBAL_OPTIONS, DETAILS_OPTION] : GLOBAL_OPTIONS;
   for (const command of allCommands(program)) {
-    for (const [flags, description] of GLOBAL_OPTIONS) if (!command.options.some((option) => option.long === flags)) command.option(flags, description);
+    for (const [flags, description] of globals) if (!command.options.some((option) => option.long === flags)) command.option(flags, description);
     // A usage error is reported like every other error (report): a code, a hint, JSON under --json.
     command
       .exitOverride((error) => {
@@ -47,7 +55,7 @@ export function addGlobalOptions(program: Command, options: { silence?: boolean 
   }
   program.hook('preAction', (_program, action) => {
     const values = action.optsWithGlobals();
-    current = { json: values.json === true, yes: values.yes === true, quiet: values.quiet === true, 'no-color': values.color === false };
+    current = { json: values.json === true, yes: values.yes === true, quiet: values.quiet === true, 'no-color': values.color === false, details: values.details === true };
     if (options.silence !== false) applyOutputMode(current);
     markCommandLine();
   });

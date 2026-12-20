@@ -55,18 +55,23 @@ describe("the commands as a process against the local database", () => {
     expect(service.code).toBe(0);
     const serviceId = json(service.out).id as string;
 
-    const endpoint = await run(["endpoints", "create", "--project", "shop", "--service", serviceId, "--name", "List orders", "--method", "GET", "--path", "/orders"]);
+    const endpoint = await run(["endpoints", "create", "--project", "shop", "--service", serviceId, "--name", "List orders", "--method", "GET", "--path", "/orders", "--json"]);
     expect(endpoint.code).toBe(0);
     expect(json(endpoint.out)).toMatchObject({ name: "List orders" });
 
-    const list = await run(["services", "list", "--project", "shop"]);
+    const list = await run(["services", "list", "--project", "shop", "--json"]);
     expect(rows(list.out).map((row) => row.baseUrl)).toEqual(["/orders"]);
+    // Without --json a list is a table for people, with --details everything as YAML.
+    const table = (await run(["services", "list", "--project", "shop"])).out.split("\n");
+    expect(table[0]).toMatch(/^NAME +ID +BASE URL +AGE$/);
+    expect(table[1]).toStartWith(`orders   ${serviceId}   /orders`);
+    expect((await run(["services", "list", "--project", "shop", "--details"])).out).toContain("  baseUrl: /orders");
 
     // An endpoint uses the service: the delete is refused until it carries the plan of the check.
     const blocked = await run(["services", "delete", serviceId, "--project", "shop"]);
     expect(blocked.code).toBe(4);
     expect(blocked.err).toContain("ERR_SERVICE_IN_USE");
-    const check = json((await run(["services", "can-delete", serviceId, "--project", "shop"])).out);
+    const check = json((await run(["services", "can-delete", serviceId, "--project", "shop", "--json"])).out);
     const deleted = await run(["services", "delete", serviceId, "--project", "shop", "--cascade", "--plan", String(check.planHash)]);
     expect(deleted.code).toBe(0);
     expect(rows((await run(["services", "list", "--project", "shop", "--json"])).out)).toEqual([]);

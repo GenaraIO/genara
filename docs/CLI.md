@@ -41,6 +41,10 @@ These options work on every command.
 | `--no-color` | Plain text. `NO_COLOR` does the same. Colour is only used in a terminal. |
 | `--help`, `-h` | Show help for the command. |
 
+The commands that edit a model (`genara <noun> <verb>`, `genara cloud <noun> <verb>`) print the answer short,
+like `kubectl get`: a list as a table with name, id, a few telling fields and the age; one entry as its set fields,
+with nested lists as tables. `--details` prints the whole answer as YAML, `--json` as JSON.
+
 Options take `--name value` or `--name=value`.
 An option the command does not know is refused, with the nearest name as a hint.
 An unknown command names the nearest command.

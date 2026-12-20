@@ -2,8 +2,8 @@ import type { Command } from 'commander';
 import { readProjectState, requireCredentials, type Credentials } from '../../../packages/core/src/config';
 import { CliError } from '../../../packages/core/src/errors';
 import { callPlatformProjectApi, fetchProjects } from '../../../packages/cli-kit/src/platform';
-import { addGlobalOptions, apiTransport, defaultProject, report as reportFailure } from '../../../packages/cli-kit/src/commander';
-import { setDefaultTransport } from './transport.js';
+import { addGlobalOptions, apiTransport, defaultProject, printAnswer, report as reportFailure } from '../../../packages/cli-kit/src/commander';
+import { setDefaultTransport, setPrinter } from './transport.js';
 
 /**
  * `genara cloud …` edits the projects on the platform with the login of `genara login`. --project defaults to the
@@ -11,7 +11,9 @@ import { setDefaultTransport } from './transport.js';
  * Your code goes here; the render keeps your edits.
  */
 export function setup(program: Command): void {
-  addGlobalOptions(program, { silence: false });
+  addGlobalOptions(program, { silence: false, details: true });
+  // Answers print short, like kubectl get; --details as YAML, --json as JSON.
+  setPrinter(printAnswer);
   defaultProject(program, readProjectState(process.cwd())?.projectId);
   // The slug of --project, kept for the transport: the platform knows a project by its id only.
   program.hook('preAction', (_program, action) => {

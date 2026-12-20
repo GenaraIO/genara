@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/commander",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "displayName": "Commander CLI",
   "icon": "file-code",
   "description": "Command line apps with commander for the services in its scope: each endpoint of such a service is a command (POST /plugin/dev is `plugin dev`), the fields of its body are the options, and a handler per command holds your code. A client group turns the REST endpoints of other services into commands that call them (GET /:projectId/services/:id is `services get <id> --project <id>`).",
