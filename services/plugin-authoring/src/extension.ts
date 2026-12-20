@@ -124,6 +124,32 @@ async function attemptPublish(flags: Flags): Promise<PublishResult | 'unauthoriz
   }
 }
 
+// A registry refusal reads short: the registry once, a list of allowed values as its count, one problem of many.
+export function shortenReason(reason: string): string {
+  const problems = reason.split('; ');
+  const first = problems[0]!
+    .replace(/^Registry \S+ answered (\d+) for \/publish: /, 'the registry answered $1: ')
+    .replace(/answered 409: ERR_ARTIFACT_VERSION_EXISTS\.?/, 'answered 409: this version is in the catalog with other content; raise the version')
+    .replace(/expected one of ((?:"[^"]*"\|?)+)/g, (_match, list: string) => `expected one of ${list.split('|').length} names`);
+  return problems.length > 1 ? `${first} (and ${problems.length - 1} more)` : first;
+}
+
+/** What publish did, short: what went up, what failed or was refused and why, the rest as a count; --json has it all. */
+export function formatPublishResult(result: PublishResult): string[] {
+  const row = (label: string, entry: string): string => {
+    const at = entry.indexOf(': ');
+    return `  ${label.padEnd(10)}${at < 0 ? entry : `${entry.slice(0, at)}: ${shortenReason(entry.slice(at + 2))}`}`;
+  };
+  const counts = [result.unchanged.length > 0 ? `${result.unchanged.length} unchanged` : '', result.skipped.length > 0 ? `${result.skipped.length} skipped` : ''].filter(Boolean);
+  const nothing = result.published.length === 0 && result.failed.length === 0;
+  return [
+    ...result.published.map((entry) => `  published ${entry}`),
+    ...result.failed.map((entry) => row('failed', entry)),
+    ...result.skipped.map((entry) => row('skipped', entry)),
+    nothing ? `nothing to publish: ${result.unchanged.length} plugin(s) are in ${result.registry ?? 'the registry'} already` : [...counts, `registry ${result.registry ?? 'none'}`, '--json lists every plugin'].join('; '),
+  ];
+}
+
 export async function runPublish(flags: Flags): Promise<void> {
   const pat = readFlag(flags, 'pat');
   // For this run only; the registry client reads it before any login.
@@ -137,13 +163,7 @@ export async function runPublish(flags: Flags): Promise<void> {
   }
   if (attempt === 'unauthorized') throw new CliError('not_logged_in', 'the registry refused the login', 'Run `genara login` again, or pass `--pat <token>` of an account that may publish these plugins.');
   const result = attempt;
-  printOutput(flags, result, [
-    `publishing from ${result.root} to ${result.registry ?? 'no registry'}`,
-    ...result.published.map((entry) => `  published ${entry}`),
-    ...result.unchanged.map((entry) => `  unchanged ${entry}`),
-    ...result.failed.map((entry) => `  failed    ${entry}`),
-    ...result.skipped.map((entry) => `  skipped   ${entry}`),
-  ]);
+  printOutput(flags, result, formatPublishResult(result));
   if (!result.ok) {
     const unreachable = result.failed.some(isNetworkText);
     throw new CliError(unreachable ? 'network' : 'publish_failed', `${result.failed.length} plugin(s) did not publish`, unreachable ? 'Check GENARA_REGISTRY_URL and the connection.' : 'See the failed lines above for each reason.');

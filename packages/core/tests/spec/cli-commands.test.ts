@@ -127,15 +127,15 @@ describe('cli commands', () => {
       return new Response(JSON.stringify({ status: 400, code: 'ERR_ARTIFACT_VERSION_NOT_A_BUMP' }), { status: 400 });
     });
     const printed = await capture(() => cli.genaraPublish({ dir: catalog, scan: true }).catch(() => undefined));
-    expect(printed).toContain('to https://registry.test');
-    expect(printed).toContain('Registry https://registry.test answered 400 for /publish: ERR_ARTIFACT_VERSION_NOT_A_BUMP.');
+    expect(printed).toContain('the registry answered 400: ERR_ARTIFACT_VERSION_NOT_A_BUMP.');
+    expect(printed).toContain('registry https://registry.test');
 
     setRegistryFetch(async (input) => {
       if (input.endsWith('/catalog')) return new Response('[]', { status: 200 });
       return new Response(JSON.stringify({ code: 'ERR_VALIDATION', details: [{ field: 'manifest.contributes', code: 'Unrecognized key' }, {}] }), { status: 400 });
     });
     const invalid = await capture(() => cli.genaraPublish({ dir: catalog, scan: true }).catch(() => undefined));
-    expect(invalid).toContain('/publish: ERR_VALIDATION (manifest.contributes Unrecognized key).');
+    expect(invalid).toContain('answered 400: ERR_VALIDATION (manifest.contributes Unrecognized key).');
   });
 });
 
