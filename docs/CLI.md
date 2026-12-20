@@ -109,7 +109,7 @@ Options: `--port <n>` (default 3000, or `PORT`), `--host <address>` (default `12
 ### init
 
 Creates a local project in the database and writes its pointer file into the folder.
-In a terminal it asks for what the command line leaves out, each with a default Enter takes: the project name
+In a terminal it asks for what the command line leaves out, the default already typed in, to keep with Enter or edit: the project name
 (the folder's name) and the folder (`.`, or `./<name>` when the current folder belongs to a project already),
 then shows what it will create and asks `Create it? [Y/n]`.
 With `--yes`, `--json` or without a terminal it asks nothing: the folder is `.` or `--folder`, the name its folder's.

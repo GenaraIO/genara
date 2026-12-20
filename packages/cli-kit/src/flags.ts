@@ -30,12 +30,17 @@ export async function askYesNo(question: string, byDefault = false): Promise<boo
   }
 }
 
-/** A line of text in the terminal, with a default that an empty answer takes: `Project name (shop): `. */
+/**
+ * A line of text in the terminal. The default stands in the input already, to keep with Enter or to edit, instead of
+ * in brackets after the question, where `Project name (genara):` reads as if the question were about genara.
+ */
 export async function askText(question: string, fallback = ''): Promise<string> {
   assertTerminal('Pass the value as an argument or option instead.');
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
-    const answer = (await rl.question(fallback ? `${question} (${fallback}): ` : `${question}: `)).trim();
+    const pending = rl.question(`${question}: `);
+    if (fallback) rl.write(fallback);
+    const answer = (await pending).trim();
     return answer === '' ? fallback : answer;
   } finally {
     rl.close();
