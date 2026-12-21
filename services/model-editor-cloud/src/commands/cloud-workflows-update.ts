@@ -9,8 +9,8 @@ export function register(program: Command): void {
     .description("rename a workflow or change its description")
     .argument("<id>", "id in the path")
     .requiredOption("--project <value>", "projectId in the path")
-    .option("--name <value>", "name")
-    .option("--description <value>", "description")
+    .option("--name <value>", "name of the workflow")
+    .option("--description <value>", "what the workflow is for, in a sentence or two")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

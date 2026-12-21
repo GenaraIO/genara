@@ -8,11 +8,11 @@ export function register(program: Command): void {
   commandFor(program, ["cloud","entries","upsert-access"])
     .description("allow or deny a role access to an endpoint")
     .requiredOption("--project <value>", "projectId in the path")
-    .requiredOption("--endpoint-id <value>", "endpointId")
-    .requiredOption("--actor-type <value>", "actorType")
-    .requiredOption("--actor-ref <value>", "actorRef")
-    .option("--allowed", "allowed")
-    .option("--description <value>", "description")
+    .requiredOption("--endpoint-id <value>", "id of the endpoint the rule is for")
+    .requiredOption("--actor-type <value>", "who the rule is for: SERVICE, NAMED_ACTOR, ROLE or AUTHENTICATED")
+    .requiredOption("--actor-ref <value>", "the service id, actor name or role; AUTHENTICATED for anyone signed in")
+    .option("--allowed", "true to allow, false to deny")
+    .option("--description <value>", "why the rule exists (only for SERVICE and NAMED_ACTOR)")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

@@ -8,8 +8,8 @@ export function register(program: Command): void {
   commandFor(program, ["workflows","create"])
     .description("create a workflow")
     .requiredOption("--project <value>", "projectId in the path")
-    .requiredOption("--name <value>", "name")
-    .option("--description <value>", "description")
+    .requiredOption("--name <value>", "name of the workflow")
+    .option("--description <value>", "what the workflow is for, in a sentence or two")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

@@ -425,11 +425,11 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `serviceIds`: STRING[]
   - `strategy`: STRING
 - **CreateDataType** — Source: services/project-service/src/data-types/dto/create-data-type.dto.ts
-  - `declaration`: CreateDataTypeDeclaration?
-  - `declarationStyle`: STRING?
-  - `description`: STRING?
-  - `fields`: CreateDataTypeFields[]?
-  - `name`: STRING
+  - `declaration`: CreateDataTypeDeclaration? — how the type is declared, as JSON: {"kind": "builtin" or "plugin", "style": "…", "pluginId": "…"}
+  - `declarationStyle`: STRING? — how the type is declared in code, such as class or interface
+  - `description`: STRING? — what the data type is for, in a sentence or two
+  - `fields`: CreateDataTypeFields[]? — the fields, as JSON: {"name": "total", "type": "DOUBLE", "isRequired": true, "isArray": false}; replaces the whole list
+  - `name`: STRING — name of the data type
 - **CreateDataTypeDeclaration** — Source: services/project-service/src/data-types/dto/create-data-type.dto.ts
   - `kind`: STRING
   - `pluginId`: STRING?
@@ -443,17 +443,17 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `type`: STRING
   - `typePlugin`: STRING?
 - **CreateEndpoint** — Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
-  - `bodyDatatypeId`: STRING?
-  - `description`: STRING?
-  - `formDatatypeId`: STRING?
-  - `headerDatatypeId`: STRING?
-  - `method`: STRING?
-  - `name`: STRING
-  - `path`: STRING
-  - `pathParamDatatypeId`: STRING?
-  - `queryParamDatatypeId`: STRING?
-  - `responseBody`: CreateEndpointResponseBody?
-  - `responseDataTypes`: CreateEndpointResponseDataTypes[]?
+  - `bodyDatatypeId`: STRING? — id of the data type of the request body
+  - `description`: STRING? — what the endpoint is for, in a sentence or two
+  - `formDatatypeId`: STRING? — id of the data type of the form fields
+  - `headerDatatypeId`: STRING? — id of the data type of the headers
+  - `method`: STRING? — HTTP method: GET, POST, PUT, PATCH or DELETE
+  - `name`: STRING — name of the endpoint
+  - `path`: STRING — path of the endpoint, such as /orders/:id
+  - `pathParamDatatypeId`: STRING? — id of the data type of the path parameters
+  - `queryParamDatatypeId`: STRING? — id of the data type of the query parameters
+  - `responseBody`: CreateEndpointResponseBody? — the answer for status 200, as JSON: {"dataTypeId": "<id>"}
+  - `responseDataTypes`: CreateEndpointResponseDataTypes[]? — the answers per status code, as JSON: {"httpStatusCode": 201, "dataTypeId": "<id>", "isArray": false}
 - **CreateEndpointResponseBody** — Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
   - `dataTypeId`: STRING?
 - **CreateEndpointResponseDataTypes** — Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
@@ -461,18 +461,18 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `httpStatusCode`: DOUBLE
   - `isArray`: BOOLEAN?
 - **CreateEvent** — Source: services/project-service/src/events/dto/create-event.dto.ts
-  - `description`: STRING?
-  - `name`: STRING
-  - `payloadDataTypeId`: STRING
+  - `description`: STRING? — what the event is for, in a sentence or two
+  - `name`: STRING — name of the event
+  - `payloadDataTypeId`: STRING — id of the data type the event carries
 - **CreateProcess** — Source: services/project-service/src/processes/dto/create-process.dto.ts
-  - `description`: STRING
-  - `name`: STRING
+  - `description`: STRING — what the process is for, in a sentence or two
+  - `name`: STRING — name of the process
 - **CreateProjectRequest** — Source: services/project-service/src/dto/create-project.dto.ts
-  - `architecture`: STRING?
-  - `description`: STRING?
-  - `name`: STRING
-  - `slug`: STRING
-  - `template`: STRING?
+  - `architecture`: STRING? — microservice or monolith
+  - `description`: STRING? — what the project is for, in a sentence or two
+  - `name`: STRING — name of the project
+  - `slug`: STRING — short name for addresses and commands; made from the name when left out
+  - `template`: STRING? — template to start the project from
 - **CreateProjectResponse** — Source: services/project-service/src/dto/create-project.dto.ts
   - `architecture`: STRING
   - `createdAt`: STRING
@@ -483,19 +483,19 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `updatedAt`: STRING
   - `userId`: STRING
 - **CreateService** — Source: services/project-service/src/dto/create-service.dto.ts
-  - `baseUrl`: STRING?
-  - `description`: STRING?
-  - `name`: STRING
+  - `baseUrl`: STRING? — path the service is reached under, such as /orders
+  - `description`: STRING? — what the service is for, in a sentence or two
+  - `name`: STRING — name of the service
 - **CreateVariable** — Source: services/project-service/src/variables/dto/create-variable.dto.ts
-  - `appliesToFutureServices`: BOOLEAN?
-  - `key`: STRING
-  - `kind`: STRING?
-  - `overrides`: UNKNOWN?
-  - `serviceIds`: STRING[]?
-  - `value`: STRING?
+  - `appliesToFutureServices`: BOOLEAN? — give the variable to services created later too
+  - `key`: STRING — name of the variable, such as DATABASE_URL
+  - `kind`: STRING? — plaintext, secret or file
+  - `overrides`: UNKNOWN? — other values per service, as JSON
+  - `serviceIds`: STRING[]? — ids of the services that get it
+  - `value`: STRING? — value of the variable
 - **CreateWorkflow** — Source: services/project-service/src/workflows/dto/create-workflow.dto.ts
-  - `description`: STRING?
-  - `name`: STRING
+  - `description`: STRING? — what the workflow is for, in a sentence or two
+  - `name`: STRING — name of the workflow
 - **DataTypeContribution** — Return type, derived by the TypeScript compiler from services/plugin-service
   - `description`: STRING?
   - `id`: STRING
@@ -908,7 +908,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `entityType`: STRING
   - `projectId`: STRING
 - **SearchQuery** — Source: services/project-service/src/search/dto/search-query.dto.ts
-  - `q`: STRING?
+  - `q`: STRING? — text to look for in the names
 - **ServiceDependency** — Return type, derived by the TypeScript compiler from services/project-service — derived from workflow arrows
   - `fromServiceId`: STRING
   - `toServiceId`: STRING
@@ -941,11 +941,11 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `project`: STRING? — --project: local project, slug or id
   - `services`: STRING[]? — --services: limit the render to these service ids
 - **UpdateDataType** — Source: services/project-service/src/data-types/dto/update-data-type.dto.ts
-  - `declaration`: UpdateDataTypeDeclaration?
-  - `declarationStyle`: STRING?
-  - `description`: STRING?
-  - `fields`: UpdateDataTypeFields[]?
-  - `name`: STRING?
+  - `declaration`: UpdateDataTypeDeclaration? — how the type is declared, as JSON: {"kind": "builtin" or "plugin", "style": "…", "pluginId": "…"}
+  - `declarationStyle`: STRING? — how the type is declared in code, such as class or interface
+  - `description`: STRING? — what the data type is for, in a sentence or two
+  - `fields`: UpdateDataTypeFields[]? — the fields, as JSON: {"name": "total", "type": "DOUBLE", "isRequired": true, "isArray": false}; replaces the whole list
+  - `name`: STRING? — name of the data type
 - **UpdateDataTypeDeclaration** — Source: services/project-service/src/data-types/dto/update-data-type.dto.ts
   - `kind`: STRING
   - `pluginId`: STRING?
@@ -959,17 +959,17 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `type`: STRING
   - `typePlugin`: STRING?
 - **UpdateEndpoint** — Source: services/project-service/src/endpoints/dto/update-endpoint.dto.ts
-  - `bodyDatatypeId`: STRING?
-  - `description`: STRING?
-  - `formDatatypeId`: STRING?
-  - `headerDatatypeId`: STRING?
-  - `method`: STRING?
-  - `name`: STRING?
-  - `path`: STRING?
-  - `pathParamDatatypeId`: STRING?
-  - `queryParamDatatypeId`: STRING?
-  - `responseBody`: UpdateEndpointResponseBody?
-  - `responseDataTypes`: UpdateEndpointResponseDataTypes[]?
+  - `bodyDatatypeId`: STRING? — id of the data type of the request body
+  - `description`: STRING? — what the endpoint is for, in a sentence or two
+  - `formDatatypeId`: STRING? — id of the data type of the form fields
+  - `headerDatatypeId`: STRING? — id of the data type of the headers
+  - `method`: STRING? — HTTP method: GET, POST, PUT, PATCH or DELETE
+  - `name`: STRING? — name of the endpoint
+  - `path`: STRING? — path of the endpoint, such as /orders/:id
+  - `pathParamDatatypeId`: STRING? — id of the data type of the path parameters
+  - `queryParamDatatypeId`: STRING? — id of the data type of the query parameters
+  - `responseBody`: UpdateEndpointResponseBody? — the answer for status 200, as JSON: {"dataTypeId": "<id>"}
+  - `responseDataTypes`: UpdateEndpointResponseDataTypes[]? — the answers per status code, as JSON: {"httpStatusCode": 201, "dataTypeId": "<id>", "isArray": false}
 - **UpdateEndpointResponseBody** — Source: services/project-service/src/endpoints/dto/update-endpoint.dto.ts
   - `dataTypeId`: STRING?
 - **UpdateEndpointResponseDataTypes** — Source: services/project-service/src/endpoints/dto/update-endpoint.dto.ts
@@ -977,24 +977,24 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `httpStatusCode`: DOUBLE
   - `isArray`: BOOLEAN?
 - **UpdateEvent** — Source: services/project-service/src/events/dto/update-event.dto.ts
-  - `description`: STRING?
-  - `name`: STRING?
-  - `payloadDataTypeId`: STRING?
+  - `description`: STRING? — what the event is for, in a sentence or two
+  - `name`: STRING? — name of the event
+  - `payloadDataTypeId`: STRING? — id of the data type the event carries
 - **UpdatePlugin** — Source: services/project-service/src/plugins/dto/update-plugin.dto.ts
-  - `config`: UpdatePluginConfig?
-  - `enabled`: BOOLEAN?
-  - `serviceIds`: STRING[]?
-  - `version`: STRING?
+  - `config`: UpdatePluginConfig? — plugin options, as JSON
+  - `enabled`: BOOLEAN? — switch the plugin on (true) or off (false)
+  - `serviceIds`: STRING[]? — ids of the services the plugin renders
+  - `version`: STRING? — plugin version to use
 - **UpdatePluginConfig** — Source: services/project-service/src/plugins/dto/update-plugin.dto.ts
   - `options`: UNKNOWN?
   - `rules`: UNKNOWN?
 - **UpdateProcess** — Source: services/project-service/src/processes/dto/update-process.dto.ts
-  - `description`: STRING?
-  - `name`: STRING?
+  - `description`: STRING? — what the process is for, in a sentence or two
+  - `name`: STRING? — name of the process
 - **UpdateProjectRequest** — Source: services/project-service/src/dto/update-project.dto.ts
-  - `description`: STRING?
-  - `name`: STRING?
-  - `slug`: STRING?
+  - `description`: STRING? — what the project is for, in a sentence or two
+  - `name`: STRING? — name of the project
+  - `slug`: STRING? — short name for addresses and commands; made from the name when left out
 - **UpdateProjectResponse** — Source: services/project-service/src/dto/update-project.dto.ts
   - `createdAt`: STRING
   - `description`: STRING?
@@ -1004,25 +1004,25 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `updatedAt`: STRING
   - `userId`: STRING
 - **UpdateService** — Source: services/project-service/src/dto/update-service.dto.ts
-  - `baseUrl`: STRING?
-  - `description`: STRING?
-  - `name`: STRING?
+  - `baseUrl`: STRING? — path the service is reached under, such as /orders
+  - `description`: STRING? — what the service is for, in a sentence or two
+  - `name`: STRING? — name of the service
 - **UpdateVariable** — Source: services/project-service/src/variables/dto/update-variable.dto.ts
-  - `appliesToFutureServices`: BOOLEAN?
-  - `key`: STRING?
-  - `kind`: STRING?
-  - `overrides`: UNKNOWN?
-  - `serviceIds`: STRING[]?
-  - `value`: STRING?
+  - `appliesToFutureServices`: BOOLEAN? — give the variable to services created later too
+  - `key`: STRING? — name of the variable, such as DATABASE_URL
+  - `kind`: STRING? — plaintext, secret or file
+  - `overrides`: UNKNOWN? — other values per service, as JSON
+  - `serviceIds`: STRING[]? — ids of the services that get it
+  - `value`: STRING? — value of the variable
 - **UpdateWorkflow** — Source: services/project-service/src/workflows/dto/update-workflow.dto.ts
-  - `description`: STRING?
-  - `name`: STRING?
+  - `description`: STRING? — what the workflow is for, in a sentence or two
+  - `name`: STRING? — name of the workflow
 - **UpsertAccessEntry** — Source: services/project-service/src/access-control/dto/upsert-access-entry.dto.ts
-  - `actorRef`: STRING
-  - `actorType`: STRING
-  - `allowed`: BOOLEAN
-  - `description`: STRING?
-  - `endpointId`: STRING
+  - `actorRef`: STRING — the service id, actor name or role; AUTHENTICATED for anyone signed in
+  - `actorType`: STRING — who the rule is for: SERVICE, NAMED_ACTOR, ROLE or AUTHENTICATED
+  - `allowed`: BOOLEAN — true to allow, false to deny
+  - `description`: STRING? — why the rule exists (only for SERVICE and NAMED_ACTOR)
+  - `endpointId`: STRING — id of the endpoint the rule is for
 - **VariableRecord** — Return type, derived by the TypeScript compiler from services/project-service — one variable of the model
   - `appliesToFutureServices`: BOOLEAN
   - `createdAt`: STRING

@@ -11,8 +11,8 @@ export function register(program: Command): void {
     .argument("<id>", "id in the path")
     .requiredOption("--project <value>", "projectId in the path")
     .requiredOption("--service <value>", "serviceId in the path")
-    .option("--name <value>", "name")
-    .option("--description <value>", "description")
+    .option("--name <value>", "name of the process")
+    .option("--description <value>", "what the process is for, in a sentence or two")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

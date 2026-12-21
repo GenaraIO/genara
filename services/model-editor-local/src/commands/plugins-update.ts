@@ -11,10 +11,10 @@ export function register(program: Command): void {
     .argument("<namespace>", "namespaceId in the path")
     .argument("<name>", "name in the path")
     .requiredOption("--project <value>", "projectId in the path")
-    .option("--enabled", "enabled")
-    .option("--version <value>", "version")
-    .option("--service-ids <value...>", "serviceIds")
-    .option("--config <json>", "config", parseJson)
+    .option("--enabled", "switch the plugin on (true) or off (false)")
+    .option("--version <value>", "plugin version to use")
+    .option("--service-ids <value...>", "ids of the services the plugin renders")
+    .option("--config <json>", "plugin options, as JSON", parseJson)
     .action(async (...values: unknown[]) => {
       const options = (values[2] ?? {}) as Record<string, unknown>;
       const args = {

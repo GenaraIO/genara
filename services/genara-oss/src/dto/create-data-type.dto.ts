@@ -5,8 +5,6 @@ import { CreateDataTypeFields } from './create-data-type-fields.dto';
 
 export class CreateDataType {
   @IsString()
-  name: string;
-  @IsString()
   @IsOptional()
   description?: string;
   @IsString()
@@ -14,6 +12,8 @@ export class CreateDataType {
   declarationStyle?: string;
   @IsOptional()
   declaration?: CreateDataTypeDeclaration;
+  @IsString()
+  name: string;
   @IsArray()
   @IsOptional()
   fields?: CreateDataTypeFields[];

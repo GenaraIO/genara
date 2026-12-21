@@ -6,10 +6,15 @@ export interface ProjectsListArgs {
 
 /** The input of `projects create`. */
 export interface ProjectsCreateArgs {
+  /** name of the project */
   name: string;
+  /** short name for addresses and commands; made from the name when left out */
   slug: string;
+  /** what the project is for, in a sentence or two */
   description?: string;
+  /** microservice or monolith */
   architecture?: string;
+  /** template to start the project from */
   template?: string;
 }
 
@@ -29,8 +34,11 @@ export interface ProjectsGetArgs {
 export interface ProjectsUpdateArgs {
   /** projectId in the path */
   project: string;
+  /** name of the project */
   name?: string;
+  /** short name for addresses and commands; made from the name when left out */
   slug?: string;
+  /** what the project is for, in a sentence or two */
   description?: string;
 }
 
@@ -38,10 +46,15 @@ export interface ProjectsUpdateArgs {
 export interface EntriesUpsertAccessArgs {
   /** projectId in the path */
   project: string;
+  /** id of the endpoint the rule is for */
   endpointId: string;
+  /** who the rule is for: SERVICE, NAMED_ACTOR, ROLE or AUTHENTICATED */
   actorType: string;
+  /** the service id, actor name or role; AUTHENTICATED for anyone signed in */
   actorRef: string;
+  /** true to allow, false to deny */
   allowed: boolean;
+  /** why the rule exists (only for SERVICE and NAMED_ACTOR) */
   description?: string;
 }
 
@@ -225,10 +238,15 @@ export interface DataTypesListArgs {
 export interface DataTypesCreateArgs {
   /** projectId in the path */
   project: string;
+  /** name of the data type */
   name: string;
+  /** what the data type is for, in a sentence or two */
   description?: string;
+  /** how the type is declared in code, such as class or interface */
   declarationStyle?: string;
+  /** how the type is declared, as JSON: {"kind": "builtin" or "plugin", "style": "…", "pluginId": "…"} */
   declaration?: unknown;
+  /** the fields, as JSON: {"name": "total", "type": "DOUBLE", "isRequired": true, "isArray": false}; replaces the whole list */
   fields?: unknown[];
 }
 
@@ -258,10 +276,15 @@ export interface DataTypesUpdateArgs {
   id: string;
   /** projectId in the path */
   project: string;
+  /** name of the data type */
   name?: string;
+  /** what the data type is for, in a sentence or two */
   description?: string;
+  /** how the type is declared in code, such as class or interface */
   declarationStyle?: string;
+  /** how the type is declared, as JSON: {"kind": "builtin" or "plugin", "style": "…", "pluginId": "…"} */
   declaration?: unknown;
+  /** the fields, as JSON: {"name": "total", "type": "DOUBLE", "isRequired": true, "isArray": false}; replaces the whole list */
   fields?: unknown[];
 }
 
@@ -401,8 +424,11 @@ export interface EventsListArgs {
 export interface EventsCreateArgs {
   /** projectId in the path */
   project: string;
+  /** name of the event */
   name: string;
+  /** what the event is for, in a sentence or two */
   description?: string;
+  /** id of the data type the event carries */
   payloadDataTypeId: string;
 }
 
@@ -432,8 +458,11 @@ export interface EventsUpdateArgs {
   id: string;
   /** projectId in the path */
   project: string;
+  /** name of the event */
   name?: string;
+  /** what the event is for, in a sentence or two */
   description?: string;
+  /** id of the data type the event carries */
   payloadDataTypeId?: string;
 }
 
@@ -519,9 +548,13 @@ export interface PluginsUpdateArgs {
   name: string;
   /** projectId in the path */
   project: string;
+  /** switch the plugin on (true) or off (false) */
   enabled?: boolean;
+  /** plugin version to use */
   version?: string;
+  /** ids of the services the plugin renders */
   serviceIds?: string[];
+  /** plugin options, as JSON */
   config?: unknown;
 }
 
@@ -577,6 +610,7 @@ export interface RuleSetsUpdateArgs {
 export interface SearchArgs {
   /** projectId in the path */
   project: string;
+  /** text to look for in the names */
   q?: string;
 }
 
@@ -590,8 +624,11 @@ export interface ServicesListArgs {
 export interface ServicesCreateArgs {
   /** projectId in the path */
   project: string;
+  /** name of the service */
   name: string;
+  /** what the service is for, in a sentence or two */
   description?: string;
+  /** path the service is reached under, such as /orders */
   baseUrl?: string;
 }
 
@@ -621,8 +658,11 @@ export interface ServicesUpdateArgs {
   id: string;
   /** projectId in the path */
   project: string;
+  /** name of the service */
   name?: string;
+  /** what the service is for, in a sentence or two */
   description?: string;
+  /** path the service is reached under, such as /orders */
   baseUrl?: string;
 }
 
@@ -648,16 +688,27 @@ export interface EndpointsCreateArgs {
   project: string;
   /** serviceId in the path */
   service: string;
+  /** name of the endpoint */
   name: string;
+  /** HTTP method: GET, POST, PUT, PATCH or DELETE */
   method?: string;
+  /** path of the endpoint, such as /orders/:id */
   path: string;
+  /** what the endpoint is for, in a sentence or two */
   description?: string;
+  /** id of the data type of the query parameters */
   queryParamDatatypeId?: string;
+  /** id of the data type of the path parameters */
   pathParamDatatypeId?: string;
+  /** id of the data type of the request body */
   bodyDatatypeId?: string;
+  /** id of the data type of the headers */
   headerDatatypeId?: string;
+  /** id of the data type of the form fields */
   formDatatypeId?: string;
+  /** the answer for status 200, as JSON: {"dataTypeId": "<id>"} */
   responseBody?: unknown;
+  /** the answers per status code, as JSON: {"httpStatusCode": 201, "dataTypeId": "<id>", "isArray": false} */
   responseDataTypes?: unknown[];
 }
 
@@ -693,16 +744,27 @@ export interface EndpointsUpdateArgs {
   project: string;
   /** serviceId in the path */
   service: string;
+  /** name of the endpoint */
   name?: string;
+  /** HTTP method: GET, POST, PUT, PATCH or DELETE */
   method?: string;
+  /** path of the endpoint, such as /orders/:id */
   path?: string;
+  /** what the endpoint is for, in a sentence or two */
   description?: string;
+  /** id of the data type of the query parameters */
   queryParamDatatypeId?: string;
+  /** id of the data type of the path parameters */
   pathParamDatatypeId?: string;
+  /** id of the data type of the request body */
   bodyDatatypeId?: string;
+  /** id of the data type of the headers */
   headerDatatypeId?: string;
+  /** id of the data type of the form fields */
   formDatatypeId?: string;
+  /** the answer for status 200, as JSON: {"dataTypeId": "<id>"} */
   responseBody?: unknown;
+  /** the answers per status code, as JSON: {"httpStatusCode": 201, "dataTypeId": "<id>", "isArray": false} */
   responseDataTypes?: unknown[];
 }
 
@@ -740,7 +802,9 @@ export interface ProcessesCreateArgs {
   project: string;
   /** serviceId in the path */
   service: string;
+  /** name of the process */
   name: string;
+  /** what the process is for, in a sentence or two */
   description: string;
 }
 
@@ -776,7 +840,9 @@ export interface ProcessesUpdateArgs {
   project: string;
   /** serviceId in the path */
   service: string;
+  /** name of the process */
   name?: string;
+  /** what the process is for, in a sentence or two */
   description?: string;
 }
 
@@ -844,11 +910,17 @@ export interface VariablesListArgs {
 export interface VariablesCreateArgs {
   /** projectId in the path */
   project: string;
+  /** name of the variable, such as DATABASE_URL */
   key: string;
+  /** value of the variable */
   value?: string;
+  /** plaintext, secret or file */
   kind?: string;
+  /** give the variable to services created later too */
   appliesToFutureServices?: boolean;
+  /** ids of the services that get it */
   serviceIds?: string[];
+  /** other values per service, as JSON */
   overrides?: unknown;
 }
 
@@ -874,11 +946,17 @@ export interface VariablesUpdateArgs {
   id: string;
   /** projectId in the path */
   project: string;
+  /** name of the variable, such as DATABASE_URL */
   key?: string;
+  /** value of the variable */
   value?: string;
+  /** plaintext, secret or file */
   kind?: string;
+  /** give the variable to services created later too */
   appliesToFutureServices?: boolean;
+  /** ids of the services that get it */
   serviceIds?: string[];
+  /** other values per service, as JSON */
   overrides?: unknown;
 }
 
@@ -900,7 +978,9 @@ export interface WorkflowsListArgs {
 export interface WorkflowsCreateArgs {
   /** projectId in the path */
   project: string;
+  /** name of the workflow */
   name: string;
+  /** what the workflow is for, in a sentence or two */
   description?: string;
 }
 
@@ -926,7 +1006,9 @@ export interface WorkflowsUpdateArgs {
   id: string;
   /** projectId in the path */
   project: string;
+  /** name of the workflow */
   name?: string;
+  /** what the workflow is for, in a sentence or two */
   description?: string;
 }
 

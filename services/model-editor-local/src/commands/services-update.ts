@@ -10,9 +10,9 @@ export function register(program: Command): void {
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
     .argument("<id>", "id in the path")
     .requiredOption("--project <value>", "projectId in the path")
-    .option("--name <value>", "name")
-    .option("--description <value>", "description")
-    .option("--base-url <value>", "baseUrl")
+    .option("--name <value>", "name of the service")
+    .option("--description <value>", "what the service is for, in a sentence or two")
+    .option("--base-url <value>", "path the service is reached under, such as /orders")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

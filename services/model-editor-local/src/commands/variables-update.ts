@@ -9,12 +9,12 @@ export function register(program: Command): void {
     .description("change an environment variable")
     .argument("<id>", "id in the path")
     .requiredOption("--project <value>", "projectId in the path")
-    .option("--key <value>", "key")
-    .option("--value <value>", "value")
-    .option("--kind <value>", "kind")
-    .option("--applies-to-future-services", "appliesToFutureServices")
-    .option("--service-ids <value...>", "serviceIds")
-    .option("--overrides <json>", "overrides", parseJson)
+    .option("--key <value>", "name of the variable, such as DATABASE_URL")
+    .option("--value <value>", "value of the variable")
+    .option("--kind <value>", "plaintext, secret or file")
+    .option("--applies-to-future-services", "give the variable to services created later too")
+    .option("--service-ids <value...>", "ids of the services that get it")
+    .option("--overrides <json>", "other values per service, as JSON", parseJson)
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

@@ -8,7 +8,7 @@ export function register(program: Command): void {
   commandFor(program, ["search"])
     .description("search the names of everything in a project")
     .requiredOption("--project <value>", "projectId in the path")
-    .option("--q <value>", "q")
+    .option("--q <value>", "text to look for in the names")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {
