@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
+  <a href="#tutorial-your-first-service">Tutorial</a> ·
   <a href="#connect-your-ai">Connect your AI</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#status">Status</a> ·
@@ -112,35 +113,132 @@ module, and modules call each other as plain functions. There is no network betw
 | Plugin cache, platform login | `~/.genara/` | `GENARA_HOME` |
 | Plugin registry | `https://registry.genara.io` | `GENARA_REGISTRY_URL` |
 
-## Install from npm
+## Install
 
-The command line is a small core plus extensions, each its own package for Node 24, like kubectl and its
-plugins. Install the parts you need:
-
-```sh
-npm install -g @genara-io/cli         # genara: help, the installer, and the dispatch to the extensions
-genara extension install local-workspace    # studio, init: the web app and the local database
-genara extension install model-editor-local # services list, endpoints create, ...: edit local projects
-genara extension install render-sync        # login, link, run, watch: the renders of a platform project
-genara extension install model-editor-cloud # cloud services list, ...: edit platform projects
-genara extension install plugin-authoring   # render, publish, plugin dev|pack|trust: plugin authoring
-```
-
-`genara help` lists what is installed and the install line of what is not; [docs/CLI.md](docs/CLI.md) has every
-command. Rendering with a plugin folder, `genara publish` and `genara plugin pack` build the plugin program with
-Bun; they look for it on the PATH or in `GENARA_BUN`. `genara plugin dev` runs under Bun only.
-
-`bun run build` builds the web app and every package into `dist/npm/<service>`. From this checkout, before a release
-is on npm, pack and install them:
+The command line is a small core plus extensions, each its own package for Node 24, like kubectl and its plugins.
+Its packages are not on npm yet, so you build them from this repository. You need git, [Bun](https://bun.sh) and
+Node 24.
 
 ```sh
+git clone https://github.com/GenaraIO/genara.git
+cd genara
+bun install
 bun run build:app && bun scripts/build-cli.ts --local
-cd "$(mktemp -d)" && for p in extension-manager local-workspace model-editor-local; do npm pack "$OLDPWD/dist/npm/$p"; done
+cd "$(mktemp -d)"
+for p in extension-manager local-workspace model-editor-local render-sync model-editor-cloud plugin-authoring; do
+  npm pack "$OLDPWD/dist/npm/$p"
+done
 npm install -g ./*.tgz
+genara version
 ```
 
-`--local` points the `@genara-io/*` dependencies at the workspace folders. Install the packed files, not the
-folders: npm links a folder instead of installing its dependencies.
+`--local` points the `@genara-io/*` dependencies at the folders of your checkout, so keep the checkout where it is.
+Install the packed files, not the folders: npm links a folder instead of installing its dependencies.
+
+The six packages:
+
+| Package | Commands |
+| --- | --- |
+| `extension-manager` | `genara` itself: help, version, `extension`, and the dispatch to the others |
+| `local-workspace` | `studio`, `init`: the web app and the local database |
+| `model-editor-local` | `services list`, `endpoints create`, …: edit local projects |
+| `render-sync` | `login`, `link`, `run`, `watch`: the renders of a project on the Genara platform |
+| `model-editor-cloud` | `cloud services list`, …: edit projects on the platform |
+| `plugin-authoring` | `render`, `publish`, `plugin dev`, `plugin pack`, `plugin trust`: plugin authoring |
+
+Once the packages are on npm, `npm install -g @genara-io/cli` installs the core, and
+`genara extension install <name>` adds an extension. `genara help` lists what is installed;
+[docs/CLI.md](docs/CLI.md) has every command.
+
+Rendering with a plugin folder, `genara publish` and `genara plugin pack` build the plugin program with Bun. They look
+for it on the PATH or in `GENARA_BUN`. `genara plugin dev` runs under Bun only.
+
+## Tutorial: your first service
+
+This tutorial models a small shop with one service and two endpoints, renders it into NestJS code, and shows that
+your own edits survive the next render. Some steps read ids with [jq](https://jqlang.org).
+
+**1. Create a project.** A project is a model plus the folder it renders into.
+
+```sh
+mkdir my-shop && cd my-shop
+genara init                        # the project my-shop, linked to this folder
+```
+
+`genara init` writes `.genara/project.json`. In this folder every command works on my-shop, without `--project`.
+
+**2. Add a service and a data type.**
+
+```sh
+genara services create --name orders --base-url /orders
+genara data-types create --name Order \
+  --fields '{"name":"item","type":"STRING","isRequired":true,"isArray":false}' \
+           '{"name":"quantity","type":"INTEGER","isRequired":true,"isArray":false}'
+```
+
+`genara predefined-data-types list` shows the types a field can have. A field can also have one of your data types.
+
+**3. Add endpoints.** An endpoint takes the id of its service and of its data types:
+
+```sh
+SERVICE=$(genara services list --json | jq -r '.[0].id')
+ORDER=$(genara data-types list --json | jq -r '.[] | select(.name == "Order") | .id')
+genara endpoints create --service "$SERVICE" --name create-order --method POST --path /orders --body-datatype-id "$ORDER"
+genara endpoints create --service "$SERVICE" --name list-orders --method GET --path /orders \
+  --response-data-types "{\"httpStatusCode\":200,\"dataTypeId\":\"$ORDER\",\"isArray\":true}"
+```
+
+**4. Pick a plugin.** Plugins decide what code comes out. This one renders each service as a NestJS app:
+
+```sh
+genara plugins update genara nestjs --enabled
+genara plugins overview            # the plugins of the project
+```
+
+genara loads the plugin from the public registry at `registry.genara.io`; that needs no account. The plugin store in
+Genara Studio shows every plugin there is.
+
+**5. Render.**
+
+```sh
+genara render --project my-shop --plan   # what would change; writes nothing
+genara render --project my-shop          # writes services/orders/…
+```
+
+A second render without a model change says `nothing changed`.
+
+**6. Edit the code, change the model, render again.** Write your own code into a generated file, for example a
+method in `services/orders/src/orders.service.ts`. Then change the model and render:
+
+```sh
+genara endpoints create --service "$SERVICE" --name cancel-order --method DELETE --path /orders/:id
+genara render --project my-shop
+```
+
+The new endpoint is in the controller, and your method is still there. When the model and your edit change the
+same lines, your version stays and the render's lines go into a `*.rej` file beside it.
+
+**7. See it in the browser.**
+
+```sh
+genara studio                      # Genara Studio at http://127.0.0.1:3000
+```
+
+The studio and the command line edit the same database, so what you did above shows up there.
+
+**8. Let an agent drive it.** Every command takes `--json` for machine-readable output, never asks a question
+without a terminal, and ends with a fixed exit code (see [docs/CLI.md](docs/CLI.md)). `genara <command> --help`
+shows the options and examples of each command.
+
+**9. Work with the Genara platform.** With an account on [genara.io](https://genara.io) you model in the browser and
+pull the code into a folder:
+
+```sh
+genara login                       # sign in through the browser
+genara link                        # pick the platform project for this folder
+genara run                         # pull its render once; `genara watch` keeps pulling
+genara cloud services list         # edit platform projects from the terminal
+```
 
 ## The command line
 
@@ -171,7 +269,7 @@ ask a question when there is no terminal. See [docs/CLI.md](docs/CLI.md) for the
 | CLI: `genara <noun> <verb>` with list, get, create, update, delete for projects, services, endpoints and twelve more resources | Working, against the local database |
 | CLI: `login`, `link`, `run`, `watch` against the Genara platform | Working, tested against a fake server only |
 | Registry plugins ask for trust before they run | Planned |
-| Public SDK for plugin authors | In this repository under `packages/`, not on npm yet |
+| Public SDK for plugin authors | `@genara-io/plugin-sdk` on npm; the newest version is in `packages/` |
 | Plugins: 36 under `plugins/`, each with its tests | Working; `cd plugins && bun test` |
 | ZIP download of a render | Planned |
 

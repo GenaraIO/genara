@@ -106,8 +106,33 @@ export async function readRegistryCatalog(): Promise<CatalogRow[]> {
   return rows.filter((row): row is CatalogRow => typeof row === 'object' && row !== null && typeof (row as CatalogRow).id === 'string' && typeof (row as CatalogRow).version === 'string');
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const storedIds = new Map<string, Promise<string>>();
+
+/**
+ * The registry stores a plugin under its namespace's id, `<namespace uuid>/<name>`, and its artifact routes take only
+ * that; genara/zod is the display path. The catalog row carries the stored id (artifactId); a plugin it does not list,
+ * a private one, is looked up by path, which needs a login. A pin that starts with a uuid is the stored id already.
+ */
+export function readStoredArtifactId(pin: string): Promise<string> {
+  if (UUID.test(pin.split('/')[0] ?? '')) return Promise.resolve(pin);
+  let found = storedIds.get(pin);
+  if (!found) {
+    found = (async () => {
+      const row = (await readRegistryCatalog()).find((entry) => (entry.path ?? entry.id) === pin || entry.id === pin);
+      if (typeof row?.artifactId === 'string') return row.artifactId;
+      if (Object.keys(buildRegistryAuth()).length === 0) return pin;
+      const answer = (await requestRegistry(`/artifact-lookup?path=${encodeURIComponent(pin)}`).catch(() => null)) as { artifactId?: unknown } | null;
+      return typeof answer?.artifactId === 'string' ? answer.artifactId : pin;
+    })();
+    found.catch(() => storedIds.delete(pin));
+    storedIds.set(pin, found);
+  }
+  return found;
+}
+
 export async function readRegistryVersions(pin: string): Promise<VersionRow[]> {
-  const rows = await requestRegistry(buildReadRoute(`/artifacts/${encodePin(pin)}`));
+  const rows = await requestRegistry(buildReadRoute(`/artifacts/${encodePin(await readStoredArtifactId(pin))}`));
   if (!Array.isArray(rows)) throw new RegistryError('ERR_REGISTRY_BAD_ANSWER', 'The version list is not a list.');
   return rows as VersionRow[];
 }
@@ -128,7 +153,7 @@ export function readCachedArtifact(pluginPath: string, version: string): Artifac
 export async function readRegistryArtifact(pin: string, pluginPath: string, version: string): Promise<ArtifactPackage> {
   const cached = readCachedArtifact(pluginPath, version);
   if (cached) return cached;
-  const pkg = (await requestRegistry(buildReadRoute(`/artifacts/${encodePin(pin)}/${encodeURIComponent(version)}`))) as ArtifactPackage;
+  const pkg = (await requestRegistry(buildReadRoute(`/artifacts/${encodePin(await readStoredArtifactId(pin))}/${encodeURIComponent(version)}`))) as ArtifactPackage;
   if (!pkg || typeof pkg !== 'object' || !pkg.manifest || !pkg.bundle) throw new RegistryError('ERR_REGISTRY_BAD_ANSWER', 'The artifact has no manifest or bundle.');
   const file = cacheFile(pluginPath, version);
   mkdirSync(path.dirname(file), { recursive: true });
