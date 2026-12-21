@@ -1,7 +1,7 @@
 import type { Command } from 'commander';
 import { readProjectState, requireCredentials, type Credentials } from '../../../packages/core/src/config';
 import { CliError } from '../../../packages/core/src/errors';
-import { callPlatformProjectApi, fetchProjects } from '../../../packages/cli-kit/src/platform';
+import { callPlatformProjectApi, fetchProjects, type ProjectSummary } from '../../../packages/cli-kit/src/platform';
 import { addGlobalOptions, apiTransport, defaultProject, printAnswer, report as reportFailure } from '../../../packages/cli-kit/src/commander';
 import { setDefaultTransport, setPrinter } from './transport.js';
 
@@ -15,31 +15,47 @@ export function setup(program: Command): void {
   // Answers print short, like kubectl get; --details as YAML, --json as JSON.
   setPrinter(printAnswer);
   defaultProject(program, readProjectState(process.cwd())?.projectId);
-  // The slug of --project, kept for the transport: the platform knows a project by its id only.
+  // How the user named the project (--project or a <project> argument): the platform knows a project by its id only.
   program.hook('preAction', (_program, action) => {
-    const project = action.getOptionValue('project') as unknown;
-    slug = typeof project === 'string' && !UUID.test(project) ? project : undefined;
+    named = projectKeyOf(action);
   });
   setDefaultTransport(
     apiTransport(async (request) => {
       const credentials = requireCredentials();
       const segments = [...request.segments];
-      if (slug !== undefined && segments[1] === slug) segments[1] = await resolveProject(credentials, slug);
+      if (named !== undefined && segments[0] === 'project-service' && segments[1] === named) segments[1] = await resolveProject(credentials, named);
       return callPlatformProjectApi(credentials, { ...request, segments });
     }),
   );
 }
 
-let slug: string | undefined;
+let named: string | undefined;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The id of a project named by its slug: --project takes the slug too, as on the local projects and in `genara link`. */
+/** What the user typed for the project, unless it is an id already: the --project option or a <project> argument. */
+export function projectKeyOf(action: Command): string | undefined {
+  const index = action.registeredArguments.findIndex((argument) => argument.name() === 'project');
+  const value = index >= 0 ? action.processedArgs[index] : action.getOptionValue('project');
+  return typeof value === 'string' && !UUID.test(value) ? value : undefined;
+}
+
+/**
+ * The id of a project named by its slug or its name, case ignored: the slug first, since it is unique; a name two
+ * projects share is refused with their slugs.
+ */
+export function pickProject(projects: ProjectSummary[], key: string): string {
+  const wanted = key.toLowerCase();
+  const bySlug = projects.find((project) => project.slug.toLowerCase() === wanted);
+  if (bySlug) return bySlug.id;
+  const byName = projects.filter((project) => project.name.toLowerCase() === wanted);
+  if (byName.length === 1) return byName[0]!.id;
+  if (byName.length > 1) throw new CliError('usage', `${byName.length} platform projects are named ${key}`, `Name one by its slug: ${byName.map((project) => project.slug).join(', ')}.`);
+  throw new CliError('not_found', `no platform project with the slug or name ${key}`, 'List them with `genara cloud projects list`.');
+}
+
 async function resolveProject(credentials: Credentials, key: string): Promise<string> {
-  const projects = await fetchProjects(credentials);
-  const found = projects.find((project) => project.slug.toLowerCase() === key.toLowerCase());
-  if (!found) throw new CliError('not_found', `no platform project with the slug ${key}`, 'List them with `genara link --list`.');
-  return found.id;
+  return pickProject(await fetchProjects(credentials), key);
 }
 
 /** A command failed: the message and hint, or a JSON line under --json; the exit code says what kind of failure. */

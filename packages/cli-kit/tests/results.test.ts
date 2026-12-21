@@ -27,6 +27,16 @@ describe('the short form of an answer', () => {
     expect(lines[0]).toBe('NAME      ID');
   });
 
+  it('puts the slug a person types right after the name, the ids of other entries last', () => {
+    const projects = [
+      { id: '4429d84d-066a-4f10-9d2a-7fe4f1fc72a4', name: 'Shop', architecture: 'microservice', namespaceId: '308fb462-498e-4237-bd7f-f75c70b0d4c9', slug: 'shop', createdAt: '2026-12-19T12:00:00Z' },
+      { id: '56e5df9c-53a4-4c11-9b38-9099a5bea3c1', name: 'Blog', architecture: 'monolith', namespaceId: '4ba5727b-e939-443e-8809-5d1d1aff9d58', slug: 'blog', createdAt: '2026-12-19T12:00:00Z' },
+    ];
+    const lines = formatResult(projects, 'table', { now: NOW }).split('\n');
+    expect(lines[0]).toBe('NAME   SLUG   ID                                     ARCHITECTURE   NAMESPACE                              AGE');
+    expect(formatResult(projects, 'table', { now: NOW, width: 60 }).split('\n')[0]).toBe('NAME   SLUG   ID');
+  });
+
   it('prints one entry as its set fields, a nested list as a table below it', () => {
     const text = formatResult({ id: 'x1', projectId: 'p', name: 'Order', declarationStyle: null, fields: [{ id: 'f1', name: 'total', dataTypeId: 'DOUBLE' }, { id: 'f2', name: 'note', dataTypeId: 'STRING' }] }, 'table');
     expect(text.split('\n')).toEqual(['id: x1', 'name: Order', 'fields:', '  NAME    ID   DATA TYPE', '  total   f1   DOUBLE', '  note    f2   STRING']);

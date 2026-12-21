@@ -76,6 +76,12 @@ const MAX_CELL = 36;
 // Fields that say what kind an entry is come first among the extra columns.
 const FIRST = /type|kind|status|state|version|method|enabled/i;
 const MAX_EXTRA = 4;
+// A second name a person types instead of the id, as the slug of a project: right after the name.
+const HANDLE_KEYS = ['slug'];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// The id of another entry (a namespace, a user): a person reads little from it in a list, so it comes last.
+const isReference = (key: string, rows: Row[]): boolean => /Id$/.test(key) && rows.every((row) => row[key] === null || row[key] === undefined || (typeof row[key] === 'string' && UUID.test(row[key] as string)));
+const rank = (key: string, rows: Row[]): number => (FIRST.test(key) ? 0 : isReference(key, rows) ? 2 : 1);
 
 const header = (key: string): string =>
   key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/^is /i, '').replace(/ id$/i, '').toUpperCase();
@@ -102,24 +108,26 @@ const cell = (value: unknown): string => {
 
 const clip = (text: string, width: number): string => (text.length <= width ? text : `${text.slice(0, Math.max(1, width - 1))}…`);
 
-type Column = { title: string; value: (row: Row) => string };
+type Column = { title: string; value: (row: Row) => string; keep?: boolean };
 
 /** The columns that tell the entries apart: name, id, a few short fields, nested lists as counts, the age. */
 function chooseColumns(rows: Row[], now: number): Column[] {
   const keys = [...new Set(rows.flatMap((row) => Object.keys(row)))];
   const columns: Column[] = [];
   const name = NAME_KEYS.find((key) => keys.includes(key));
-  if (name) columns.push({ title: 'NAME', value: (row) => cell(row[name]) });
-  if (keys.includes('id') && name !== 'id') columns.push({ title: 'ID', value: (row) => cell(row.id) });
+  if (name) columns.push({ title: 'NAME', value: (row) => cell(row[name]), keep: true });
+  const handle = HANDLE_KEYS.find((key) => key !== name && keys.includes(key));
+  if (handle) columns.push({ title: header(handle), value: (row) => cell(row[handle]), keep: true });
+  if (keys.includes('id') && name !== 'id') columns.push({ title: 'ID', value: (row) => cell(row.id), keep: true });
   const extra = keys.filter((key) => {
-    if (key === name || key === 'id' || HIDDEN.has(key)) return false;
+    if (key === name || key === handle || key === 'id' || HIDDEN.has(key)) return false;
     const values = rows.map((row) => row[key]);
     const shown = values.map(cell);
     // A field all entries share says nothing about one of them; a long text does not fit a list.
     if (rows.length > 1 && new Set(shown).size === 1) return false;
     return shown.every((text) => text.length <= MAX_CELL);
   });
-  extra.sort((left, right) => Number(FIRST.test(right)) - Number(FIRST.test(left)));
+  extra.sort((left, right) => rank(left, rows) - rank(right, rows));
   for (const key of extra.slice(0, MAX_EXTRA)) columns.push({ title: header(key), value: (row) => cell(row[key]) });
   const time = TIME_KEYS.find((key) => keys.includes(key));
   if (time) columns.push({ title: 'AGE', value: (row) => (typeof row[time] === 'string' ? formatAge(row[time] as string, now) : '') });
@@ -132,10 +140,11 @@ export function formatTable(rows: Row[], width?: number, now = Date.now()): stri
   const columns = chooseColumns(rows, now);
   const cells = rows.map((row) => columns.map((column) => column.value(row)));
   const widths = columns.map((column, index) => Math.max(column.title.length, ...cells.map((line) => line[index]!.length)));
-  // Drop trailing columns until the line fits, but keep the first two (name and id).
+  // Drop trailing columns until the line fits, but keep what names an entry (name, slug, id).
   let shown = columns.length;
+  const kept = Math.max(2, columns.filter((column) => column.keep).length);
   const lineWidth = (count: number): number => widths.slice(0, count).reduce((sum, size) => sum + size, 0) + 3 * (count - 1);
-  while (width !== undefined && shown > 2 && lineWidth(shown) > width) shown -= 1;
+  while (width !== undefined && shown > kept && lineWidth(shown) > width) shown -= 1;
   const render = (values: string[]): string =>
     values
       .slice(0, shown)
