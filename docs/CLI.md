@@ -263,6 +263,18 @@ Without any credentials the catalog and the plugin downloads still work: they go
 lists only public plugins and allows a limited number of calls per minute and address.
 Exit code 5 means the registry is not reachable.
 
+When `icon` or `iconDark` in `plugin.json` names a PNG in the plugin folder, the file goes along with the plugin.
+genara checks it first as the registry does and stops with the registry's code:
+
+- `ERR_ICON_MISSING`: the file is not there.
+- `ERR_ICON_TYPE`: the file is no PNG. SVG is refused, because an SVG can carry script.
+- `ERR_ICON_TOO_LARGE`: more than 100 KB, or more than 1024 px a side.
+- `ERR_ICON_TOO_SMALL`: less than 128 px a side.
+- `ERR_ICON_NOT_SQUARE`: the picture is not square.
+- `ERR_ICON_MALFORMED`: the PNG cannot be read.
+
+A published version keeps its icon; a new icon needs a new version.
+
 ### plugin dev
 
 Serves a live preview of a declarative plugin. Stop with Ctrl-C.

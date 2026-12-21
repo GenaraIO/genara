@@ -24,6 +24,20 @@ describe('manifest v2', () => {
     expect(result.manifest.conflictsWith).toEqual([]);
   });
 
+  it('takes the path of a PNG in the plugin folder as icon and iconDark, and refuses SVG and paths that leave it', () => {
+    const manifest = pluginManifestV2Schema.parse({ ...base, icon: 'assets/icon.png', iconDark: 'assets/icon-dark.PNG' });
+    expect([manifest.icon, manifest.iconDark]).toEqual(['assets/icon.png', 'assets/icon-dark.PNG']);
+    expect(parseManifestV2({ ...base, icon: 'assets/icon.svg' })).toEqual({ ok: false, errors: ['icon: SVG is refused, an icon file is a PNG: an SVG can carry script'] });
+    expect(parseManifestV2({ ...base, iconDark: 'dark.svg' }).ok).toBe(false);
+    expect(parseManifestV2({ ...base, icon: '../icon.png' }).ok).toBe(false);
+    expect(parseManifestV2({ ...base, icon: '/icon.png' }).ok).toBe(false);
+    expect(parseManifestV2({ ...base, icon: 'icon.jpg' }).ok).toBe(false);
+  });
+
+  it('takes iconDark as a path only, never a name', () => {
+    expect(parseManifestV2({ ...base, iconDark: 'nestjs' }).ok).toBe(false);
+  });
+
   it('takes messaging as a category and still refuses one it does not know', () => {
     expect(parseManifestV2({ ...base, category: 'messaging' }).ok).toBe(true);
     expect(parseManifestV2({ ...base, category: 'brokers' }).ok).toBe(false);

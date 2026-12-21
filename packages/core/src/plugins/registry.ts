@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { getPluginCacheDir } from '../home';
 import { readCredentials } from '../config';
+import type { PluginIcons } from './icons';
 
 export const DEFAULT_REGISTRY_URL = 'https://registry.genara.io';
 
@@ -136,6 +137,6 @@ export async function readRegistryArtifact(pin: string, pluginPath: string, vers
 }
 
 /** Pushes one plugin to the registry; only ever called on an explicit publish. */
-export async function publishRegistryArtifact(manifest: { id: string; version: string }, bundle: unknown): Promise<{ artifactId: string; path: string; version: string }> {
-  return (await requestRegistry('/publish', { method: 'POST', body: JSON.stringify({ version: manifest.version, manifest, bundle }) })) as { artifactId: string; path: string; version: string };
+export async function publishRegistryArtifact(manifest: { id: string; version: string }, bundle: unknown, icons: PluginIcons = {}): Promise<{ artifactId: string; path: string; version: string }> {
+  return (await requestRegistry('/publish', { method: 'POST', body: JSON.stringify({ version: manifest.version, manifest, bundle, ...icons }) })) as { artifactId: string; path: string; version: string };
 }

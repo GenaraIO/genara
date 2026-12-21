@@ -125,12 +125,25 @@ The orchestrator refuses it with a clear error.
 ```
 
 **`icon`** is the picture of your plugin in the catalog, in the store and on every chip.
-Only the names from `PLUGIN_ICONS` (`src/plugin-icons.ts`) are allowed:
+It is a name from `PLUGIN_ICONS` (`src/plugin-icons.ts`) or a PNG file in your plugin folder:
 
 - For a brand, take the name from simpleicons.org, such as `nestjs`, `postgresql` or `docker`.
 - For a plain symbol, take the name from lucide.dev, such as `shield-check` or `database-zap`.
 - An unknown name is a manifest error. Without the field, the frontend shows a puzzle piece.
 - If a name is missing, it goes into `PLUGIN_ICONS` first and then into the icon file of the frontend.
+- For your own picture, give the relative path of a PNG, such as `"icon": "assets/icon.png"`.
+  `"iconDark"` names a second PNG for dark backgrounds; it is always a path.
+  `genara publish` checks both files and sends them with the plugin.
+
+An icon file must be:
+
+- a PNG: SVG is refused, because an SVG can carry script;
+- square, 128 to 1024 pixels on a side;
+- at most 100 KB.
+
+The path uses letters, digits, `_`, `.`, `-` and `/` only, with no `..` and no leading `/`.
+The registry encodes the picture again, so it serves other bytes than your file.
+A published version keeps its icon: a new icon needs a new version.
 
 The three relation fields everything hangs on:
 
