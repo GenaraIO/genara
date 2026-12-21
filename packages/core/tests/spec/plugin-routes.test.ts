@@ -51,8 +51,11 @@ describe('plugin catalog', () => {
     expect(down.status).toBe(503);
     expect(down.body).toMatchObject({ code: 'ERR_REGISTRY_UNAVAILABLE' });
     registryDown = false;
+    // Switched off, the registry is no failure: the local plugins are the catalog, here none.
     process.env.GENARA_REGISTRY_URL = '';
-    expect((await call('GET', 'plugin/catalog')).body).toMatchObject({ code: 'ERR_REGISTRY_NOT_CONFIGURED' });
+    const off = await call('GET', 'plugin/catalog');
+    expect(off.status).toBe(200);
+    expect(off.body).toEqual([]);
     process.env.GENARA_REGISTRY_URL = 'https://registry.test';
   });
 
@@ -97,6 +100,11 @@ describe('project plugin installation', () => {
     expect((await call('PATCH', project(`plugins/${base}`), { enabled: false })).body).toMatchObject({ code: 'ERR_PLUGIN_DEPENDENCY_REQUIRED_BY' });
     expect((await call('PATCH', project('plugins/genara/typescript'), { enabled: false })).status).toBe(200);
     expect((await call('PATCH', project('plugins/acme/unknown'), { enabled: true })).status).toBe(404);
+    // Without a registry a plugin no local one is, is not found, not a missing registry.
+    process.env.GENARA_REGISTRY_URL = '';
+    expect((await call('PATCH', project('plugins/nestjs/genara-nestjs'), { enabled: true })).body).toMatchObject({ code: 'ERR_PLUGIN_NOT_FOUND' });
+    expect((await call('GET', 'plugin/artifacts/nestjs/genara-nestjs')).body).toMatchObject({ code: 'ERR_PLUGIN_NOT_FOUND' });
+    process.env.GENARA_REGISTRY_URL = 'https://registry.test';
   });
 
   it('removes an enabled base and switches off what builds on it, and a disabled plugin alone', async () => {

@@ -74,6 +74,6 @@ describe('generator routes', () => {
     const preview = bodyOf<{ stack: { id: string; asked: boolean }[]; files: { path: string }[]; failed: string[] }>(await call('GET', 'generator/plugins/genara/monorepo-base/preview'));
     expect(preview.stack.map((entry) => `${entry.id}:${entry.asked}`)).toEqual(['genara/monorepo-base:true']);
     expect(preview.files.map((file) => file.path)).toContain('.gitignore');
-    expect((await call('GET', 'generator/plugins/acme/missing/preview')).body).toMatchObject({ code: 'ERR_REGISTRY_NOT_CONFIGURED' });
+    expect((await call('GET', 'generator/plugins/acme/missing/preview')).body).toMatchObject({ code: 'ERR_PLUGIN_NOT_FOUND' });
   });
 });

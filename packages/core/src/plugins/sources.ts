@@ -57,6 +57,15 @@ export async function listLocalSources(): Promise<LocalSource[]> {
   return [...byId.values()];
 }
 
+/**
+ * A failed registry read as a failure to report; null for a registry switched off (an empty GENARA_REGISTRY_URL): then
+ * the local plugins are all there is, and a plugin none of them is, is not found.
+ */
+function registryFailure(error: unknown): RegistryError | null {
+  if (!(error instanceof RegistryError)) throw error;
+  return error.code === 'ERR_REGISTRY_NOT_CONFIGURED' ? null : error;
+}
+
 export type CatalogResult = { rows: CatalogRow[]; registryError: RegistryError | null };
 
 const toLocalRow = (source: LocalSource): CatalogRow => ({ ...(source.manifest as unknown as Record<string, unknown>), id: source.manifest.id, version: source.manifest.version, path: source.manifest.id, artifactId: buildArtifactId(source.manifest.id), deprecationNote: null, verified: false, local: true });
@@ -69,8 +78,7 @@ export async function readCatalog(): Promise<CatalogResult> {
   try {
     remote = await readRegistryCatalog();
   } catch (error) {
-    if (!(error instanceof RegistryError)) throw error;
-    registryError = error;
+    registryError = registryFailure(error);
   }
   const localIds = new Set(local.map((source) => source.manifest.id));
   const mirrored = remote.filter((row) => !localIds.has(row.path ?? row.id)).map((row) => ({ ...row, path: row.path ?? row.id, artifactId: row.artifactId ?? buildArtifactId(row.path ?? row.id) }));
@@ -108,8 +116,7 @@ export async function listPluginVersions(pluginPath: string): Promise<PluginVers
   try {
     for (const row of await readRegistryVersions(buildArtifactId(pluginPath))) if (!rows.some((own) => own.version === row.version)) rows.push(row);
   } catch (error) {
-    if (!(error instanceof RegistryError)) throw error;
-    registryError = error;
+    registryError = registryFailure(error);
   }
   return { versions: rows.sort((left, right) => compareSemver(right.version, left.version)), registryError };
 }
