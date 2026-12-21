@@ -160,17 +160,49 @@ export function refusal(request: ApiRequest, answer: { status: number; body: unk
   return new CliError(CODES[answer.status] ?? 'error', `${request.method} ${request.path} answered ${answer.status}: ${reason}`);
 }
 
-/** A transport for a rendered REST client over a call of the project API; a refused call throws. */
+type Page = { data: unknown[]; total: number; page: number; limit: number };
+const isPage = (value: unknown): value is Page => {
+  const page = value as Partial<Page> | null;
+  return typeof page === 'object' && page !== null && Array.isArray(page.data) && [page.total, page.page, page.limit].every((item) => typeof item === 'number');
+};
+// A list longer than this many pages is cut; the answer's total still says how many there are.
+const MAX_PAGES = 50;
+
+/**
+ * A transport for a rendered REST client over a call of the project API; a refused call throws. A list the API pages
+ * comes whole: the client fetches the other pages, as gh and kubectl do, unless the command asked for a page itself.
+ */
 export const apiTransport =
   (call: ApiCall) =>
   async (request: ApiRequest): Promise<unknown> => {
-    const answer = await call({ method: request.method, segments: segmentsOf(request.path), query: queryOf(request.query), body: request.body });
-    if (answer.status >= 400) throw refusal(request, answer);
-    return answer.body;
+    const query = queryOf(request.query);
+    const fetchPage = async (extra?: Record<string, string>) => {
+      const answer = await call({ method: request.method, segments: segmentsOf(request.path), query: extra ? { ...query, ...extra } : query, body: request.body });
+      if (answer.status >= 400) throw refusal(request, answer);
+      return answer.body;
+    };
+    const first = await fetchPage();
+    if (request.method !== 'GET' || query?.page !== undefined || !isPage(first)) return first;
+    const rows = [...first.data];
+    for (let page = first.page + 1; rows.length < first.total && page <= MAX_PAGES && first.limit > 0; page += 1) {
+      const next = await fetchPage({ page: String(page), limit: String(first.limit) });
+      if (!isPage(next) || next.data.length === 0) break;
+      rows.push(...next.data);
+    }
+    return { ...first, data: rows, page: 1, limit: rows.length };
   };
 
-/** Every --project of the program defaults to the project the folder is linked to, as .genara/project.json names it. */
+export const PROJECT_OPTION_HELP = 'the project: its id, slug or name; defaults to the project this folder is linked to';
+
+/**
+ * Every --project of the program takes the id, slug or name and defaults to the project the folder is linked to, as
+ * .genara/project.json names it; its help says so.
+ */
 export function defaultProject(program: Command, projectId: string | undefined): void {
-  if (!projectId) return;
-  for (const command of allCommands(program)) if (command.options.some((option) => option.long === '--project')) command.setOptionValueWithSource('project', projectId, 'default');
+  for (const command of allCommands(program)) {
+    const option = command.options.find((candidate) => candidate.long === '--project');
+    if (!option) continue;
+    option.description = PROJECT_OPTION_HELP;
+    if (projectId) command.setOptionValueWithSource('project', projectId, 'default');
+  }
 }

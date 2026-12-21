@@ -52,3 +52,30 @@ describe('a usage error of a rendered program', () => {
     expect(text).not.toContain('--quiet');
   });
 });
+
+describe('a paged list of the project API', () => {
+  const rows = Array.from({ length: 25 }, (_, index) => ({ id: `p${index + 1}` }));
+  const server = (calls: Record<string, string>[]) => async (request: { query?: Record<string, string> }) => {
+    calls.push(request.query ?? {});
+    const page = Number(request.query?.page ?? 1);
+    const limit = Number(request.query?.limit ?? 10);
+    return { status: 200, body: { data: rows.slice((page - 1) * limit, page * limit), total: rows.length, page, limit } };
+  };
+
+  it('comes whole: the client fetches the other pages', async () => {
+    const calls: Record<string, string>[] = [];
+    const { apiTransport } = await import('../src/commander');
+    const answer = (await apiTransport(server(calls))({ method: 'GET', path: '/project-service' })) as { data: unknown[]; total: number };
+    expect(answer.data).toHaveLength(25);
+    expect(answer.total).toBe(25);
+    expect(calls).toEqual([{}, { page: '2', limit: '10' }, { page: '3', limit: '10' }]);
+  });
+
+  it('stays one page when the command asked for a page itself', async () => {
+    const calls: Record<string, string>[] = [];
+    const { apiTransport } = await import('../src/commander');
+    const answer = (await apiTransport(server(calls))({ method: 'GET', path: '/project-service', query: { page: 2 } })) as { data: unknown[] };
+    expect(answer.data).toHaveLength(10);
+    expect(calls).toHaveLength(1);
+  });
+});
