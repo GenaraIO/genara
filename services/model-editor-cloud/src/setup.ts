@@ -2,7 +2,8 @@ import type { Command } from 'commander';
 import { readProjectState, requireCredentials, type Credentials } from '../../../packages/core/src/config';
 import { CliError } from '../../../packages/core/src/errors';
 import { callPlatformProjectApi, fetchProjects, type ProjectSummary } from '../../../packages/cli-kit/src/platform';
-import { addGlobalOptions, apiTransport, defaultProject, printAnswer, report as reportFailure } from '../../../packages/cli-kit/src/commander';
+import { addGlobalOptions, apiTransport, currentFlags, defaultProject, printAnswer, refuseEmptyUpdates, report as reportFailure } from '../../../packages/cli-kit/src/commander';
+import { nameOwners, unnamedOwners } from './owners.js';
 import { setDefaultTransport, setPrinter } from './transport.js';
 
 /**
@@ -13,23 +14,34 @@ import { setDefaultTransport, setPrinter } from './transport.js';
 export function setup(program: Command): void {
   addGlobalOptions(program, { silence: false, details: true });
   // Answers print short, like kubectl get; --details as YAML, --json as JSON.
-  setPrinter(printAnswer);
+  // The owner of a project by its name, not the id of its namespace; --json prints the answer as the API gave it.
+  setPrinter((value) => printAnswer(currentFlags().json ? value : nameOwners(value, owners, currentFlags().details === true)));
+  refuseEmptyUpdates(program);
   defaultProject(program, readProjectState(process.cwd())?.projectId);
   // How the user named the project (--project or a <project> argument): the platform knows a project by its id only.
   program.hook('preAction', (_program, action) => {
     named = projectKeyOf(action);
   });
-  setDefaultTransport(
-    apiTransport(async (request) => {
-      const credentials = requireCredentials();
-      const segments = [...request.segments];
-      if (named !== undefined && segments[0] === 'project-service' && segments[1] === named) segments[1] = await resolveProject(credentials, named);
-      return callPlatformProjectApi(credentials, { ...request, segments });
-    }),
-  );
+  const transport = apiTransport(async (request) => {
+    const credentials = requireCredentials();
+    const segments = [...request.segments];
+    if (named !== undefined && segments[0] === 'project-service' && segments[1] === named) segments[1] = await resolveProject(credentials, named);
+    return callPlatformProjectApi(credentials, { ...request, segments });
+  });
+  setDefaultTransport(async (request) => {
+    const answer = await transport(request);
+    if (!currentFlags().json && unnamedOwners(answer).some((id) => !owners.has(id))) await learnOwners(requireCredentials());
+    return answer;
+  });
 }
 
 let named: string | undefined;
+// The names of the owner namespaces, from the project list: its rows carry each owner's name in their address.
+const owners = new Map<string, string>();
+
+async function learnOwners(credentials: Credentials): Promise<void> {
+  for (const project of await fetchProjects(credentials).catch(() => [])) if (project.owner) owners.set(project.owner.id, project.owner.name);
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

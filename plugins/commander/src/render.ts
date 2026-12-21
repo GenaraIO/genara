@@ -332,8 +332,15 @@ export function renderTest(app: AppModel): string {
   if (app.mode === 'client') {
     // Every command whose required inputs are text can run with "x" for each; the path must come out with "x" in each parameter.
     const runnable = app.commands.filter((command) => [...command.arguments, ...command.options].every((input) => !input.required || input.kind === 'string'));
+    // An update that names no change is refused before it calls (cli-kit's refuseEmptyUpdates): it gets one text field to change.
+    const change = (command: CommandModel): string[] => {
+      if (command.words.at(-1) !== 'update' || command.options.some((input) => input.required && command.call!.body.includes(input.key))) return [];
+      const field = command.options.find((input) => command.call!.body.includes(input.key) && input.kind === 'string' && !input.array);
+      if (field) return [`--${field.flag}`, 'x'];
+      return command.call!.freeBody ? ['--data', '{}'] : [];
+    };
     const cases = runnable.map((command) => ({
-      argv: [...command.words, ...command.arguments.filter((input) => input.required).map(() => 'x'), ...command.options.filter((input) => input.required).flatMap((input) => [`--${input.flag}`, 'x'])],
+      argv: [...command.words, ...command.arguments.filter((input) => input.required).map(() => 'x'), ...command.options.filter((input) => input.required).flatMap((input) => [`--${input.flag}`, 'x']), ...change(command)],
       method: command.call!.method,
       path: command.call!.path.replace(/:[A-Za-z0-9_]+/g, 'x'),
     }));

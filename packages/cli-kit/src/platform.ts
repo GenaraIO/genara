@@ -174,7 +174,8 @@ export async function streamChanges(
 }
 
 /** A project as the platform lists it: enough to show and to bind. */
-export type ProjectSummary = { id: string; name: string; slug: string };
+/** A project of the platform; owner is the namespace that holds it, a person or an organization, with its name. */
+export type ProjectSummary = { id: string; name: string; slug: string; owner?: { id: string; name: string } };
 
 const PROJECT_PAGE_SIZE = 100;
 const PROJECT_PAGE_LIMIT = 50;
@@ -182,9 +183,14 @@ const PROJECT_PAGE_LIMIT = 50;
 const readProjectRows = (value: unknown): ProjectSummary[] => {
   const rows = (value as { data?: unknown }).data;
   if (!Array.isArray(rows)) return [];
-  return rows.flatMap((row: { id?: unknown; name?: unknown; slug?: unknown }) =>
-    typeof row.id === 'string' ? [{ id: row.id, name: typeof row.name === 'string' ? row.name : row.id, slug: typeof row.slug === 'string' ? row.slug : '' }] : [],
-  );
+  return rows.flatMap((row: { id?: unknown; name?: unknown; slug?: unknown; namespaceId?: unknown; address?: unknown }) => {
+    if (typeof row.id !== 'string') return [];
+    const project: ProjectSummary = { id: row.id, name: typeof row.name === 'string' ? row.name : row.id, slug: typeof row.slug === 'string' ? row.slug : '' };
+    // The address starts with the name of the owner's namespace: raphael_schuetz/genara-oss.
+    const ownerName = Array.isArray(row.address) ? row.address[0] : undefined;
+    if (typeof row.namespaceId === 'string' && typeof ownerName === 'string') project.owner = { id: row.namespaceId, name: ownerName };
+    return [project];
+  });
 };
 
 /** Every project the caller can open on the platform, page by page. */
