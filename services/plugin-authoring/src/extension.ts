@@ -7,7 +7,7 @@ import { runStudioCommand } from '../../../packages/cli-kit/src/studio-link';
 import { pluginPackCommand, pluginTrustCommand } from './archive';
 import { pluginDevCommand } from './dev';
 import { publishCommand, type PublishResult } from './publish';
-import { buildRegistryAuth } from '../../../packages/core/src/plugins/registry';
+import { buildRegistryAuth, readOidcToken } from '../../../packages/core/src/plugins/registry';
 import { findExtensions } from '../../../packages/cli-kit/src/discovery';
 import { runInherited } from '../../../packages/cli-kit/src/child';
 import { hasTerminal } from '../../../packages/cli-kit/src/prompt';
@@ -94,9 +94,9 @@ export async function runRender(flags: Flags): Promise<void> {
 
 /** Signs in before an upload: a token wins; else a terminal signs in with the browser through `genara login`. */
 export async function ensureRegistryLogin(flags: Flags, deps: { hasAuth?: () => boolean; interactive?: boolean; login?: () => Promise<number> } = {}): Promise<void> {
-  if ((deps.hasAuth ?? (() => Object.keys(buildRegistryAuth()).length > 0))()) return;
+  if ((deps.hasAuth ?? (() => readOidcToken() !== null || Object.keys(buildRegistryAuth()).length > 0))()) return;
   const interactive = deps.interactive ?? (hasTerminal() && !isJson(flags));
-  if (!interactive) throw new CliError('not_logged_in', 'publishing needs a login', 'Run `genara login` first, pass `--pat <token>`, or set GENARA_REGISTRY_TOKEN.');
+  if (!interactive) throw new CliError('not_logged_in', 'publishing needs a login', 'Run `genara login` first, pass `--pat <token>`, or set GENARA_REGISTRY_TOKEN or GENARA_OIDC_TOKEN.');
   console.error('Not signed in: genara login opens the browser first.');
   const code = await (deps.login ?? runLogin)();
   if (code !== 0) throw new CliError('not_logged_in', 'genara login did not finish, nothing was published', 'Run `genara login` on its own, or pass `--pat <token>`.');
@@ -157,7 +157,7 @@ export async function runPublish(flags: Flags): Promise<void> {
   await ensureRegistryLogin(flags);
   let attempt = await attemptPublish(flags);
   // With a session that ran out, a terminal signs in again once; a token is the caller's to fix.
-  if (attempt === 'unauthorized' && !process.env.GENARA_REGISTRY_TOKEN && hasTerminal() && !isJson(flags)) {
+  if (attempt === 'unauthorized' && !process.env.GENARA_REGISTRY_TOKEN && !readOidcToken() && hasTerminal() && !isJson(flags)) {
     await ensureRegistryLogin(flags, { hasAuth: () => false });
     attempt = await attemptPublish(flags);
   }

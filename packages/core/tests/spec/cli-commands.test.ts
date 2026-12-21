@@ -148,6 +148,18 @@ describe('the login before a publish', () => {
     await ensureRegistryLogin({}, { hasAuth: () => true, login: never });
   });
 
+  it('a CI identity token counts as a login', async () => {
+    const saved = process.env.GENARA_REGISTRY_TOKEN;
+    delete process.env.GENARA_REGISTRY_TOKEN;
+    process.env.GENARA_OIDC_TOKEN = 'ci.id.token';
+    try {
+      await ensureRegistryLogin({}, { interactive: false, login: never });
+    } finally {
+      delete process.env.GENARA_OIDC_TOKEN;
+      process.env.GENARA_REGISTRY_TOKEN = saved;
+    }
+  });
+
   it('without a terminal stops with the ways to sign in, and opens no browser', async () => {
     const error = await ensureRegistryLogin({}, { hasAuth: () => false, interactive: false, login: never }).then(() => null, (caught: unknown) => caught as { code: string; hint: string });
     expect(error?.code).toBe('not_logged_in');

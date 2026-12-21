@@ -55,13 +55,42 @@ async function readErrorCode(response: Response): Promise<string | null> {
   }
 }
 
+/** A CI identity token (GENARA_OIDC_TOKEN) counts only while no GENARA_REGISTRY_TOKEN is set. */
+export function readOidcToken(): string | null {
+  if (process.env.GENARA_REGISTRY_TOKEN?.trim()) return null;
+  return process.env.GENARA_OIDC_TOKEN?.trim() || null;
+}
+
+// No route revokes it early; the publish token runs out after 15 minutes.
+let exchanged: { token: string; expiresAt: number } | null = null;
+
+export const clearExchangedToken = (): void => {
+  exchanged = null;
+};
+
+/** Trades the CI identity token for a short publish token once per run; a token within a minute of expiry is traded again. */
+export async function exchangeOidcToken(oidcToken: string): Promise<string> {
+  if (exchanged && exchanged.expiresAt - Date.now() > 60_000) return exchanged.token;
+  const answer = (await requestRegistry('/oidc/token', { method: 'POST', body: JSON.stringify({ token: oidcToken }) }, {})) as { token?: unknown; expiresAt?: unknown };
+  if (typeof answer?.token !== 'string' || typeof answer.expiresAt !== 'string') throw new RegistryError('ERR_REGISTRY_BAD_ANSWER', 'The token exchange answered without a token.');
+  exchanged = { token: answer.token, expiresAt: Date.parse(answer.expiresAt) };
+  return answer.token;
+}
+
+/** Credentials for an upload: in CI with an identity token the exchanged publish token, else the read credentials. */
+async function buildPublishAuth(): Promise<Record<string, string>> {
+  const oidcToken = readOidcToken();
+  return oidcToken ? { authorization: `Bearer ${await exchangeOidcToken(oidcToken)}` } : buildRegistryAuth();
+}
+
 /**
- * GENARA_REGISTRY_TOKEN first (CI); else what `genara login` stored: a PAT as bearer, a session as the front-door cookie.
+ * GENARA_REGISTRY_TOKEN first (CI); with only GENARA_OIDC_TOKEN reads stay anonymous on /public; else what `genara login` stored: a PAT as bearer, a session as the front-door cookie.
  * registry.genara.io is the same front door as app.genara.io, so the login credentials are its credentials.
  */
 export function buildRegistryAuth(): Record<string, string> {
   const token = process.env.GENARA_REGISTRY_TOKEN?.trim();
   if (token) return { authorization: `Bearer ${token}` };
+  if (readOidcToken()) return {};
   const credentials = readCredentials();
   if (credentials?.pat) return { authorization: `Bearer ${credentials.pat}` };
   if (credentials?.sessionId) return { cookie: `__Host-sessionId=${credentials.sessionId}` };
@@ -72,14 +101,14 @@ export function buildRegistryAuth(): Record<string, string> {
 export const buildReadRoute = (route: string, auth: Record<string, string> = buildRegistryAuth()): string =>
   Object.keys(auth).length > 0 ? route : `/public${route}`;
 
-async function requestRegistry(route: string, init: RequestInit = {}): Promise<unknown> {
+async function requestRegistry(route: string, init: RequestInit = {}, auth: Record<string, string> = buildRegistryAuth()): Promise<unknown> {
   const base = getRegistryUrl();
   if (!base) throw new RegistryError('ERR_REGISTRY_NOT_CONFIGURED', 'GENARA_REGISTRY_URL is empty.', 503);
   let response: Response;
   try {
     response = await fetchImpl(`${base}${route}`, {
       ...init,
-      headers: { 'content-type': 'application/json', ...buildRegistryAuth(), ...(init.headers ?? {}) },
+      headers: { 'content-type': 'application/json', ...auth, ...(init.headers ?? {}) },
       signal: AbortSignal.timeout(15_000),
     });
   } catch (error) {
@@ -137,5 +166,6 @@ export async function readRegistryArtifact(pin: string, pluginPath: string, vers
 
 /** Pushes one plugin to the registry; only ever called on an explicit publish. */
 export async function publishRegistryArtifact(manifest: { id: string; version: string }, bundle: unknown): Promise<{ artifactId: string; path: string; version: string }> {
-  return (await requestRegistry('/publish', { method: 'POST', body: JSON.stringify({ version: manifest.version, manifest, bundle }) })) as { artifactId: string; path: string; version: string };
+  const auth = await buildPublishAuth();
+  return (await requestRegistry('/publish', { method: 'POST', body: JSON.stringify({ version: manifest.version, manifest, bundle }) }, auth)) as { artifactId: string; path: string; version: string };
 }

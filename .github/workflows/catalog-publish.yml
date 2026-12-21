@@ -4,18 +4,19 @@
 # skipped. So a release is: bump the version, merge to main, done. Running it again is safe.
 #
 # Two jobs, so the catalog token never meets code of this repository or of its dependencies:
-# - build has no secret. It installs, tests and builds every plugin into the body /publish takes
+# - build has no secret and no id-token. It installs, tests and builds every plugin into the body /publish takes
 #   (scripts/build-catalog.ts), and uploads those files as an artifact.
 # - publish runs in the environment "catalog" and only posts those files with curl. It checks nothing out and
-#   installs nothing.
+#   installs nothing. Only this job may ask GitHub for an OIDC token (id-token: write).
 #
 # Setup, once (Settings > Environments > New environment "catalog"):
 # - Deployment branches and tags: Selected branches, main only. GitHub enforces this, not the workflow.
 # - Required reviewers: whoever approves a catalog release.
-# - Environment secret GENARA_CATALOG_PAT: a PAT of the catalog owner, scope plugin-service:write only.
-#   Without it the publish job says so and stays green. Forks get no secrets.
-#
-# Later the PAT goes away: trusted publishing, the registry trusting GitHub's OIDC token of this workflow.
+# - Trusted publisher on registry.genara.io for this repository and this workflow file, ref refs/heads/main.
+#   The job trades GitHub's OIDC token (audience registry.genara.io) at /oidc/token for a 15-minute publish token.
+# - Fallback while it exists: environment secret GENARA_CATALOG_PAT, a PAT of the catalog owner, scope
+#   plugin-service:write only. Remove it once trusted publishing has published once.
+#   Neither works: the publish job says so and stays green. Forks have no trusted publisher and no secrets.
 name: Publish plugins to the catalog
 
 on:
@@ -110,6 +111,9 @@ jobs:
     if: needs.build.outputs.mode == 'publish'
     runs-on: ubuntu-latest
     environment: catalog
+    permissions:
+      contents: read
+      id-token: write
     # The retry below waits up to 30 minutes for a new plugin-service.
     timeout-minutes: 45
     steps:
@@ -123,13 +127,29 @@ jobs:
       # - Any other refusal stops at once. Versions published on an earlier attempt are skipped on the next.
       - name: Publish the versions the registry lacks
         env:
-          TOKEN: ${{ secrets.GENARA_CATALOG_PAT }}
+          PAT: ${{ secrets.GENARA_CATALOG_PAT }}
         run: |
           set -euo pipefail
-          if [ -z "$TOKEN" ]; then echo "::notice::Secret GENARA_CATALOG_PAT is not set in the environment catalog, nothing published."; exit 0; fi
-          auth="authorization: Bearer $TOKEN"
+          # Trusted publishing: a fresh GitHub OIDC token per attempt, traded for a publish token that lasts 15 minutes.
+          trade() {
+            [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || return 1
+            curl -fsS -H "authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=${REGISTRY#https://}" \
+              | jq -c '{token: .value}' | curl -fsS -X POST -H 'content-type: application/json' --data-binary @- "$REGISTRY/oidc/token" | jq -re .token
+          }
+          # The publish token may only write, so it reads the public catalog; the PAT reads the full one.
+          sign_in() {
+            if TOKEN=$(trade); then echo "::add-mask::$TOKEN"; catalog=/public/catalog
+            elif [ -n "$PAT" ]; then echo "::warning::Trusted publishing failed, publishing with GENARA_CATALOG_PAT."; TOKEN=$PAT; catalog=/catalog
+            else return 1
+            fi
+            auth="authorization: Bearer $TOKEN"
+          }
           for attempt in $(seq 1 30); do
-            curl -fsS -H "$auth" "$REGISTRY/catalog" | jq -r '.[] | "\(.path // .id)@\(.version)"' > live.txt
+            if ! sign_in; then
+              [ "$attempt" = 1 ] || { echo "::error::Trusted publishing stopped working after attempt 1."; exit 1; }
+              echo "::notice::No trusted publisher matched and GENARA_CATALOG_PAT is not set, nothing published."; exit 0
+            fi
+            curl -fsS -H "$auth" "$REGISTRY$catalog" | jq -r '.[] | "\(.path // .id)@\(.version)"' > live.txt
             failed=0 waiting=0
             for file in catalog/*.json; do
               ref=$(jq -r '"\(.manifest.id)@\(.version)"' "$file")
