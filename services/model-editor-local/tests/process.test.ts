@@ -47,47 +47,47 @@ describe("the commands as a process against the local database", () => {
   };
 
   it("creates a project and a service, lists them, and deletes the service with its endpoint", async () => {
-    const project = await run(["projects", "create", "--name", "Shop", "--slug", "shop", "--json"]);
+    const project = await run(["local", "projects", "create", "--name", "Shop", "--slug", "shop", "--json"]);
     expect(project.code).toBe(0);
     expect(json(project.out)).toMatchObject({ slug: "shop" });
 
-    const service = await run(["services", "create", "--project", "shop", "--name", "orders", "--base-url", "/orders", "--json"]);
+    const service = await run(["local", "services", "create", "--project", "shop", "--name", "orders", "--base-url", "/orders", "--json"]);
     expect(service.code).toBe(0);
     const serviceId = json(service.out).id as string;
 
-    const endpoint = await run(["endpoints", "create", "--project", "shop", "--service", serviceId, "--name", "List orders", "--method", "GET", "--path", "/orders", "--json"]);
+    const endpoint = await run(["local", "endpoints", "create", "--project", "shop", "--service", serviceId, "--name", "List orders", "--method", "GET", "--path", "/orders", "--json"]);
     expect(endpoint.code).toBe(0);
     expect(json(endpoint.out)).toMatchObject({ name: "List orders" });
 
-    const list = await run(["services", "list", "--project", "shop", "--json"]);
+    const list = await run(["local", "services", "list", "--project", "shop", "--json"]);
     expect(rows(list.out).map((row) => row.baseUrl)).toEqual(["/orders"]);
     // Without --json a list is a table for people, with --details everything as YAML.
-    const table = (await run(["services", "list", "--project", "shop"])).out.split("\n");
+    const table = (await run(["local", "services", "list", "--project", "shop"])).out.split("\n");
     expect(table[0]).toMatch(/^NAME +ID +BASE URL +AGE$/);
     expect(table[1]).toStartWith(`orders   ${serviceId}   /orders`);
-    expect((await run(["services", "list", "--project", "shop", "--details"])).out).toContain("  baseUrl: /orders");
+    expect((await run(["local", "services", "list", "--project", "shop", "--details"])).out).toContain("  baseUrl: /orders");
 
     // An endpoint uses the service: the delete is refused until it carries the plan of the check.
-    const blocked = await run(["services", "delete", serviceId, "--project", "shop"]);
+    const blocked = await run(["local", "services", "delete", serviceId, "--project", "shop"]);
     expect(blocked.code).toBe(4);
     expect(blocked.err).toContain("ERR_SERVICE_IN_USE");
-    const check = json((await run(["services", "can-delete", serviceId, "--project", "shop", "--json"])).out);
-    const deleted = await run(["services", "delete", serviceId, "--project", "shop", "--cascade", "--plan", String(check.planHash)]);
+    const check = json((await run(["local", "services", "can-delete", serviceId, "--project", "shop", "--json"])).out);
+    const deleted = await run(["local", "services", "delete", serviceId, "--project", "shop", "--cascade", "--plan", String(check.planHash)]);
     expect(deleted.code).toBe(0);
-    expect(rows((await run(["services", "list", "--project", "shop", "--json"])).out)).toEqual([]);
+    expect(rows((await run(["local", "services", "list", "--project", "shop", "--json"])).out)).toEqual([]);
   }, 60_000);
 
   it("refuses a project description the specification cannot hold", async () => {
-    const long = await run(["projects", "create", "--name", "Long", "--slug", "long", "--description", "x".repeat(1001)]);
+    const long = await run(["local", "projects", "create", "--name", "Long", "--slug", "long", "--description", "x".repeat(1001)]);
     expect(long.code).not.toBe(0);
     expect(long.err).toContain("ERR_PROJECT_DESCRIPTION_TOO_LONG");
-    const fits = await run(["projects", "create", "--name", "Fits", "--slug", "fits", "--description", "x".repeat(1000)]);
+    const fits = await run(["local", "projects", "create", "--name", "Fits", "--slug", "fits", "--description", "x".repeat(1000)]);
     expect(fits.code).toBe(0);
   }, 60_000);
 
   it("answers a noun without a verb and a wrong project with exit codes", async () => {
-    expect((await run(["services"])).code).toBe(2);
-    const missing = await run(["services", "list", "--project", "nope"]);
+    expect((await run(["local", "services"])).code).toBe(2);
+    const missing = await run(["local", "services", "list", "--project", "nope"]);
     expect(missing.code).toBe(1);
     expect(missing.err).toContain("ERR_PROJECT_NOT_FOUND");
   }, 60_000);

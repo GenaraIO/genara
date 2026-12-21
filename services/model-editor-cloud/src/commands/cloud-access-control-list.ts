@@ -11,8 +11,8 @@ export function register(program: Command): void {
     .requiredOption("--project <value>", "id of the project")
     .option("--actor-type <value>", "who the rule is for: SERVICE, NAMED_ACTOR, ROLE or AUTHENTICATED")
     .option("--actor-ref <value>", "the service id, actor name or role; AUTHENTICATED for anyone")
-    .option("--endpoint-id <value>", "id of the endpoint the rule is for")
-    .option("--service-id <value>", "id of the service")
+    .option("--endpoint <value>", "id of the endpoint the rule is for")
+    .option("--service <value>", "id of the service")
     .option("--method <value>", "HTTP method: GET, POST, PUT, PATCH, DELETE, HEAD or OPTIONS")
     .option("--path <value>", "path of the endpoint, such as /orders/:id")
     .option("--allowed", "true to allow, false to deny")
@@ -25,8 +25,8 @@ export function register(program: Command): void {
       "project": options["project"],
       "actorType": options["actorType"],
       "actorRef": options["actorRef"],
-      "endpointId": options["endpointId"],
-      "serviceId": options["serviceId"],
+      "endpointId": options["endpoint"],
+      "serviceId": options["service"],
       "method": options["method"],
       "path": options["path"],
       "allowed": options["allowed"],

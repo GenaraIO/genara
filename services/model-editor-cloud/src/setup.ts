@@ -25,8 +25,11 @@ export function setup(program: Command): void {
   const transport = apiTransport(async (request) => {
     const credentials = requireCredentials();
     const segments = [...request.segments];
-    if (named !== undefined && segments[0] === 'project-service' && segments[1] === named) segments[1] = await resolveProject(credentials, named);
-    return callPlatformProjectApi(credentials, { ...request, segments });
+    // Every service of the model takes the project as its first path segment (project-service, history-service …).
+    if (named !== undefined && segments[1] === named) segments[1] = await resolveProject(credentials, named);
+    // history-service takes the project in the query.
+    const query = named !== undefined && request.query?.projectId === named ? { ...request.query, projectId: await resolveProject(credentials, named) } : request.query;
+    return callPlatformProjectApi(credentials, { ...request, segments, query });
   });
   setDefaultTransport(async (request) => {
     const answer = await transport(request);

@@ -12,7 +12,7 @@ export function register(program: Command): void {
     .requiredOption("--project <value>", "id of the project")
     .requiredOption("--name <value>", "the name")
     .option("--description <value>", "what it is for, in a sentence or two")
-    .option("--data-type-id <value>", "id of the data type the documents follow")
+    .option("--data-type <value>", "id of the data type the documents follow")
     .option("--timestamps", "add createdAt and updatedAt to every document")
     .requiredOption("--fields <json...>", "the fields, as JSON", collect(parseJson))
     .requiredOption("--indexes <json...>", "the indexes, as JSON: {\"columns\": [\"email\"], \"unique\": true}; an empty list removes them all", collect(parseJson))
@@ -23,7 +23,7 @@ export function register(program: Command): void {
       "project": options["project"],
       "name": options["name"],
       "description": options["description"],
-      "dataTypeId": options["dataTypeId"],
+      "dataTypeId": options["dataType"],
       "timestamps": options["timestamps"],
       "fields": options["fields"],
       "indexes": options["indexes"],

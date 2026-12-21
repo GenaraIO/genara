@@ -170,29 +170,29 @@ genara init                        # the project my-shop, linked to this folder
 **2. Add a service and a data type.**
 
 ```sh
-genara services create --name orders --base-url /orders
-genara data-types create --name Order \
+genara local services create --name orders --base-url /orders
+genara local data-types create --name Order \
   --fields '{"name":"item","type":"STRING","isRequired":true,"isArray":false}' \
            '{"name":"quantity","type":"INTEGER","isRequired":true,"isArray":false}'
 ```
 
-`genara predefined-data-types list` shows the types a field can have. A field can also have one of your data types.
+`genara local predefined-data-types list` shows the types a field can have. A field can also have one of your data types.
 
 **3. Add endpoints.** An endpoint takes the id of its service and of its data types:
 
 ```sh
-SERVICE=$(genara services list --json | jq -r '.[0].id')
-ORDER=$(genara data-types list --json | jq -r '.[] | select(.name == "Order") | .id')
-genara endpoints create --service "$SERVICE" --name create-order --method POST --path /orders --body-datatype-id "$ORDER"
-genara endpoints create --service "$SERVICE" --name list-orders --method GET --path /orders \
+SERVICE=$(genara local services list --json | jq -r '.[0].id')
+ORDER=$(genara local data-types list --json | jq -r '.[] | select(.name == "Order") | .id')
+genara local endpoints create --service "$SERVICE" --name create-order --method POST --path /orders --body-datatype-id "$ORDER"
+genara local endpoints create --service "$SERVICE" --name list-orders --method GET --path /orders \
   --response-data-types "{\"httpStatusCode\":200,\"dataTypeId\":\"$ORDER\",\"isArray\":true}"
 ```
 
 **4. Pick a plugin.** Plugins decide what code comes out. This one renders each service as a NestJS app:
 
 ```sh
-genara plugins update genara nestjs --enabled
-genara plugins overview            # the plugins of the project
+genara local plugins update genara nestjs --enabled
+genara local plugins overview            # the plugins of the project
 ```
 
 genara loads the plugin from the public registry at `registry.genara.io`; that needs no account. The plugin store in
@@ -211,7 +211,7 @@ A second render without a model change says `nothing changed`.
 method in `services/orders/src/orders.service.ts`. Then change the model and render:
 
 ```sh
-genara endpoints create --service "$SERVICE" --name cancel-order --method DELETE --path /orders/:id
+genara local endpoints create --service "$SERVICE" --name cancel-order --method DELETE --path /orders/:id
 genara render --project my-shop
 ```
 
@@ -266,7 +266,7 @@ ask a question when there is no terminal. See [docs/CLI.md](docs/CLI.md) for the
 | Environment variables, rule sets, external tools, search | Working |
 | History and restore | Working |
 | Render from the database, plugins from disk and registry | Working; reading the registry needs no login |
-| CLI: `genara <noun> <verb>` with list, get, create, update, delete for projects, services, endpoints and twelve more resources | Working, against the local database |
+| CLI: `genara local <noun> <verb>` with list, get, create, update, delete for projects, services, endpoints and twelve more resources | Working, against the local database |
 | CLI: `login`, `link`, `run`, `watch` against the Genara platform | Working, tested against a fake server only |
 | Registry plugins ask for trust before they run | Planned |
 | Public SDK for plugin authors | `@genara-io/plugin-sdk` on npm; the newest version is in `packages/` |
@@ -325,7 +325,7 @@ render; code in handlers, `setup.ts` and every file the plugins do not own stays
 
 ```sh
 bun run genara init --from-spec .genara/spec.json         # once: the model as a local project, every id kept
-bun run genara services list                              # edit it with the CLI, or in the web app (bun run serve)
+bun run genara local services list                              # edit it with the CLI, or in the web app (bun run serve)
 bun run genara render --project genara-oss --plugins ./plugins
 ```
 

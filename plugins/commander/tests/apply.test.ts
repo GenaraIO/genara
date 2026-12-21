@@ -79,6 +79,15 @@ describe('options', () => {
     expect(store.read('services/shop-cloud/src/types.ts')).toContain('export interface CloudOrdersListArgs');
     expect(store.read('services/shop-cloud/src/transport.ts')).toContain('SHOP_CLOUD_API_URL');
   });
+
+  test('a variant named as its group puts the group itself under the word; the other variants are unchanged', async () => {
+    const options = { clients: [{ name: 'shop-cli', serviceIds: ['api'] }], binPrefix: 'shop', dispatcher: 'tool-cli', variants: ['shop-cli=shop-cli:local', 'shop-cloud=shop-cli:cloud'] };
+    const plugins = [{ ...(SPEC.plugins as unknown as object[])[0]!, configuration: { rules: {}, options } }];
+    const store = await render({ ...SPEC, plugins } as never);
+    expect(JSON.parse(store.read('services/shop-cli/package.json')!).bin).toEqual({ 'shop-local': 'dist/bin/local.js' });
+    expect(store.read('services/shop-cli/src/commands/local-orders-list.ts')).toContain('commandFor(program, ["local","orders","list"])');
+    expect(store.read('services/shop-cloud/src/commands/cloud-orders-list.ts')).toContain('commandFor(program, ["cloud","orders","list"])');
+  });
 });
 
 describe('app groups', () => {
@@ -186,6 +195,15 @@ describe('the groups of a client', () => {
     ]);
   });
 
+  test('leave a word with groups below it to its package: one command of it does not describe it', async () => {
+    const { describeGroups } = await import('../src/model');
+    const command = (words: string[], description: string) => ({ words, description, file: words.join('-'), symbol: 's', argsType: 'S', details: '', arguments: [], options: [] });
+    expect(describeGroups([command(['cloud', 'search'], 'search a project'), command(['cloud', 'services', 'list'], 'list the services')])).toEqual([
+      { words: ['cloud'], description: '' },
+      { words: ['cloud', 'services'], description: 'the services: list' },
+    ]);
+  });
+
   test('take the earliest of adjacent path words the endpoint name mentions as the noun', async () => {
     const { buildClientCommand } = await import('../src/model');
     const spec = { dataTypes: {}, services: {}, endpoints: {} } as never;
@@ -193,5 +211,25 @@ describe('the groups of a client', () => {
     expect(words('replaceAccessControl', 'PUT', '/:projectId/access-control/entries/bulk')).toEqual(['access-control', 'replace']);
     expect(words('removeAccessControl', 'DELETE', '/:projectId/access-control/entries/:id')).toEqual(['access-control', 'remove']);
     expect(words('canDeleteEndpoint', 'GET', '/:projectId/services/:serviceId/endpoints/:id/can-delete')).toEqual(['endpoints', 'can-delete']);
+  });
+});
+
+describe('the shape of a client', () => {
+  test('leaves endpoints out and puts others under the words it names', async () => {
+    const { buildApps, parseShape } = await import('../src/model');
+    const spec = {
+      services: { api: { id: 'api', name: 'shop-service', baseUrl: '/shop-service' } },
+      endpoints: {
+        a: { id: 'a', serviceId: 'api', name: 'listOrders', method: 'GET', path: '/:shopId/orders' },
+        b: { id: 'b', serviceId: 'api', name: 'discardOrderDraft', method: 'DELETE', path: '/:shopId/orders/:id/draft' },
+        c: { id: 'c', serviceId: 'api', name: 'duplicateShop', method: 'POST', path: '/:shopId/duplicate' },
+      },
+      dataTypes: {},
+      fields: {},
+    } as never;
+    const shape = parseShape(['discardOrderDraft'], ['shop-service:duplicateShop=shops duplicate']);
+    const [app] = buildApps(spec, [], [{ name: 'cli', serviceIds: ['api'] }], [], [], shape);
+    expect(app!.commands.map((command) => command.words.join(' ')).sort()).toEqual(['orders list', 'shops duplicate']);
+    expect(app!.commands.find((command) => command.words[0] === 'shops')!.file).toBe('shops-duplicate');
   });
 });

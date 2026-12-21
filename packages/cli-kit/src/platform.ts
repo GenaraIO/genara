@@ -221,11 +221,15 @@ export async function fetchProject(credentials: Credentials, projectId: string):
  * so that a refusal reads the same either way. Local paths start with `project`; the platform serves them under projectRoot.
  */
 export async function callPlatformProjectApi(credentials: Credentials, request: { method: string; segments: string[]; query?: Record<string, string>; body?: unknown }): Promise<{ status: number; body: unknown }> {
-  const [first, ...rest] = request.segments;
-  // The project root already names the service, as the model (project-service) or the UI (project) calls it.
-  const segments = first === 'project' || first === 'project-service' ? rest : request.segments;
+  const [first = '', ...rest] = request.segments;
+  // The project root already names the service, as the model (project-service) or the UI (project) calls it. Every other
+  // backend of the model (history-service …) hangs under the front door at its own name.
+  const isProject = first === 'project' || first === 'project-service';
+  const other = !isProject && /^[a-z][a-z0-9-]*-service$/.test(first);
+  const segments = isProject || other ? rest : request.segments;
+  const root = other ? `${credentials.apiBase}/api/${first}` : projectRoot(credentials.apiBase);
   const query = request.query && Object.keys(request.query).length > 0 ? `?${new URLSearchParams(request.query)}` : '';
-  const url = [projectRoot(credentials.apiBase), ...segments.map(encodeURIComponent)].join('/') + query;
+  const url = [root, ...segments.map(encodeURIComponent)].join('/') + query;
   const response = await fetch(url, { method: request.method, headers: authed(credentials), body: request.body === undefined ? undefined : JSON.stringify(request.body) });
   if (response.status === 401) await failed(response, `${request.method} ${segments.join('/') || 'projects'}`);
   const text = await response.text();

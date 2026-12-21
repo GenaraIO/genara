@@ -26,7 +26,7 @@ Change history/versions (:3004, historydb). Public under /api/history-service. C
 | --- | --- | --- | --- |
 | DELETE | `/:projectId` | — | 200 PurgeProjectResult |
 | GET | `/:projectId/changes/stream` | — | — |
-| POST | `/:projectId/history/:entityType/:entityId/restore` | RestoreBody | 200 HistoryRestoreResponse |
+| POST | `/:projectId/history/:entityType/:entityId/restore` | HistoryRestoreBody | 200 HistoryRestoreResponse |
 | GET | `/feed` | — | 200 HistoryListFeedResponse[] |
 | POST | `/record` | RecordHistory | 201 RecordHistoryResult |
 | GET | `/version` | — | 200 HistoryListVersionsResponse |
@@ -1014,17 +1014,6 @@ Source: services/project-service/src/dto/get-project.dto.ts
 | updatedAt | STRING | yes |
 | userId | STRING | yes |
 
-### GetVersion
-
-Source: services/history-service/src/dto/entity-ref.dto.ts
-
-| Field | Type | Required |
-| --- | --- | --- |
-| entityId | STRING | yes |
-| entityType | STRING | yes |
-| projectId | STRING | yes |
-| version | DOUBLE | yes |
-
 ### HelpArgs
 
 The arguments of `genara help`.
@@ -1032,6 +1021,18 @@ The arguments of `genara help`.
 | Field | Type | Required |
 | --- | --- | --- |
 | topic | STRING[] | no |
+
+### HistoryFeedQuery
+
+which changes the feed shows
+
+| Field | Type | Required |
+| --- | --- | --- |
+| actorId | STRING | no |
+| entityId | STRING | no |
+| entityType | STRING | no |
+| limit | INTEGER | no |
+| projectId | STRING | yes |
 
 ### HistoryListFeedResponse
 
@@ -1071,6 +1072,24 @@ Return type, derived by the TypeScript compiler from services/history-service �
 | state | UNKNOWN | no |
 | version | DOUBLE | yes |
 
+### HistoryRestoreBody
+
+the version to go back to
+
+| Field | Type | Required |
+| --- | --- | --- |
+| version | INTEGER | yes |
+
+### HistoryRestorePath
+
+the element to restore
+
+| Field | Type | Required |
+| --- | --- | --- |
+| entityId | STRING | yes |
+| entityType | STRING | yes |
+| projectId | STRING | yes |
+
 ### HistoryRestoreResponse
 
 Return type, derived by the TypeScript compiler from services/history-service
@@ -1082,6 +1101,27 @@ Return type, derived by the TypeScript compiler from services/history-service
 | newVersion | DOUBLE | yes |
 | restoredFromVersion | DOUBLE | yes |
 | state | UNKNOWN | no |
+
+### HistoryVersionQuery
+
+the element and the version to show
+
+| Field | Type | Required |
+| --- | --- | --- |
+| entityId | STRING | yes |
+| entityType | STRING | yes |
+| projectId | STRING | yes |
+| version | INTEGER | yes |
+
+### HistoryVersionsQuery
+
+the element whose versions are listed
+
+| Field | Type | Required |
+| --- | --- | --- |
+| entityId | STRING | yes |
+| entityType | STRING | yes |
+| projectId | STRING | yes |
 
 ### ImportProject
 
@@ -1148,28 +1188,6 @@ what LinkExternalTool takes as its request body
 | --- | --- | --- |
 | endpointKey | STRING | no |
 | serviceId | STRING | yes |
-
-### ListFeed
-
-Source: services/history-service/src/dto/list-feed.dto.ts
-
-| Field | Type | Required |
-| --- | --- | --- |
-| actorId | STRING | no |
-| entityId | STRING | no |
-| entityType | STRING | no |
-| limit | DOUBLE | no |
-| projectId | STRING | yes |
-
-### ListVersions
-
-Source: services/history-service/src/dto/entity-ref.dto.ts
-
-| Field | Type | Required |
-| --- | --- | --- |
-| entityId | STRING | yes |
-| entityType | STRING | yes |
-| projectId | STRING | yes |
 
 ### LoginArgs
 
@@ -1582,24 +1600,6 @@ Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
 | dataTypeId | STRING | yes |
 | httpStatusCode | DOUBLE | yes |
 | isArray | BOOLEAN | no |
-
-### RestoreBody
-
-Source: services/history-service/src/dto/restore.dto.ts
-
-| Field | Type | Required |
-| --- | --- | --- |
-| version | DOUBLE | yes |
-
-### RestoreParams
-
-Source: services/history-service/src/dto/restore.dto.ts
-
-| Field | Type | Required |
-| --- | --- | --- |
-| entityId | STRING | yes |
-| entityType | STRING | yes |
-| projectId | STRING | yes |
 
 ### ScanRepository
 

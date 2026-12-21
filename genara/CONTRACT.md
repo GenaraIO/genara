@@ -34,24 +34,24 @@ Change history/versions (:3004, historydb). Public under /api/history-service. C
 
 **Endpoints**
 
-- `DELETE /history-service/:projectId` (purgeProject) — Internal. Deletes the history of the project from genara-db after the grace period ends.
+- `DELETE /history-service/:projectId` (purgeProject) — delete the history of a project once its grace period has ended
   - takes: path PurgeProjectParams
   - answers: 200 PurgeProjectResult
-- `GET /history-service/:projectId/changes/stream` (changesStream) — Internal. Server-Sent Events: reports every saved change to the project, so open pages and genara watch reload.
-- `POST /history-service/:projectId/history/:entityType/:entityId/restore` (restore) — Internal. Restores an earlier version: calls the update endpoint of the respective specification service (data-type-service, endpoint-service …) with the old state.
-  - takes: body RestoreBody; path RestoreParams
+- `GET /history-service/:projectId/changes/stream` (changesStream) — stream every saved change of a project as server-sent events
+- `POST /history-service/:projectId/history/:entityType/:entityId/restore` (restore) — bring an element back to an earlier version; the restore is itself a new version
+  - takes: body HistoryRestoreBody; path HistoryRestorePath
   - answers: 200 HistoryRestoreResponse
-- `GET /history-service/feed` (listFeed) — Internal. The change feed of a project, from genara-db.
-  - takes: query ListFeed
+- `GET /history-service/feed` (listFeed) — list the changes made to a project, newest first
+  - takes: query HistoryFeedQuery
   - answers: 200 HistoryListFeedResponse[]
-- `POST /history-service/record` (record) — Internal. Records every model change in genara-db, per project. No recipient list, no notification.
+- `POST /history-service/record` (record) — record a change of the model; the project-service calls this on every save
   - takes: body RecordHistory
   - answers: 201 RecordHistoryResult
-- `GET /history-service/version` (getVersion) — Internal. One version with its state.
-  - takes: query GetVersion
+- `GET /history-service/version` (getVersion) — show one saved version of an element, with its state then
+  - takes: query HistoryVersionQuery
   - answers: 200 HistoryListVersionsResponse
-- `GET /history-service/versions` (listVersions) — Internal. The versions of an element.
-  - takes: query ListVersions
+- `GET /history-service/versions` (listVersions) — list the saved versions of one element of the model
+  - takes: query HistoryVersionsQuery
   - answers: 200 HistoryListVersionsResponse[]
 
 **Processes**
@@ -789,13 +789,14 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `slug`: STRING
   - `updatedAt`: STRING
   - `userId`: STRING
-- **GetVersion** — Source: services/history-service/src/dto/entity-ref.dto.ts
-  - `entityId`: STRING
-  - `entityType`: STRING
-  - `projectId`: STRING
-  - `version`: DOUBLE
 - **HelpArgs** — The arguments of `genara help`.
   - `topic`: STRING[]? — the command words
+- **HistoryFeedQuery** — which changes the feed shows
+  - `actorId`: STRING? — only the changes of this user
+  - `entityId`: STRING? — id of the element
+  - `entityType`: STRING? — kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, PROCESS, CRON_JOB, WORKFLOW or PLUGIN
+  - `limit`: INTEGER? — at most this many changes, 1 to 500
+  - `projectId`: STRING — the project: its id, slug or name
 - **HistoryListFeedResponse** — Return type, derived by the TypeScript compiler from services/history-service — feed entry
   - `action`: STRING
   - `actorId`: STRING?
@@ -822,12 +823,27 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `projectId`: STRING
   - `state`: UNKNOWN?
   - `version`: DOUBLE
+- **HistoryRestoreBody** — the version to go back to
+  - `version`: INTEGER — number of the version to restore; to redo, restore the version before the revert
+- **HistoryRestorePath** — the element to restore
+  - `entityId`: STRING — id of the element
+  - `entityType`: STRING — kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, PROCESS, CRON_JOB, WORKFLOW or PLUGIN
+  - `projectId`: STRING — the project: its id, slug or name
 - **HistoryRestoreResponse** — Return type, derived by the TypeScript compiler from services/history-service
   - `entityId`: STRING
   - `entityType`: STRING
   - `newVersion`: DOUBLE
   - `restoredFromVersion`: DOUBLE
   - `state`: UNKNOWN?
+- **HistoryVersionQuery** — the element and the version to show
+  - `entityId`: STRING — id of the element
+  - `entityType`: STRING — kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, PROCESS, CRON_JOB, WORKFLOW or PLUGIN
+  - `projectId`: STRING — the project: its id, slug or name
+  - `version`: INTEGER — number of the version, from 1
+- **HistoryVersionsQuery** — the element whose versions are listed
+  - `entityId`: STRING — id of the element
+  - `entityType`: STRING — kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, PROCESS, CRON_JOB, WORKFLOW or PLUGIN
+  - `projectId`: STRING — the project: its id, slug or name
 - **ImportProject** — what ImportProject takes as its request body
   - `architecture`: STRING? — microservice, monolith, serverless or event-driven
   - `databases`: UNKNOWN[]? — the databases, as JSON
@@ -858,16 +874,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - **LinkExternalTool** — what LinkExternalTool takes as its request body
   - `endpointKey`: STRING? — the endpoint of the tool the service calls, as the tool's plugin names it
   - `serviceId`: STRING — id of the service
-- **ListFeed** — Source: services/history-service/src/dto/list-feed.dto.ts
-  - `actorId`: STRING?
-  - `entityId`: STRING?
-  - `entityType`: STRING?
-  - `limit`: DOUBLE?
-  - `projectId`: STRING
-- **ListVersions** — Source: services/history-service/src/dto/entity-ref.dto.ts
-  - `entityId`: STRING
-  - `entityType`: STRING
-  - `projectId`: STRING
 - **LoginArgs** — The arguments of `genara login`.
   - `apiBase`: STRING? — platform address (default https://app.genara.io)
   - `logout`: BOOLEAN? — --logout: forget the stored login
@@ -1082,12 +1088,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `dataTypeId`: STRING
   - `httpStatusCode`: DOUBLE
   - `isArray`: BOOLEAN?
-- **RestoreBody** — Source: services/history-service/src/dto/restore.dto.ts
-  - `version`: DOUBLE
-- **RestoreParams** — Source: services/history-service/src/dto/restore.dto.ts
-  - `entityId`: STRING
-  - `entityType`: STRING
-  - `projectId`: STRING
 - **ScanRepository** — what ScanRepository takes as its request body
   - `branch`: STRING? — the branch to read; the default branch when left out
   - `include`: STRING[]? — paths to read even if they would be skipped

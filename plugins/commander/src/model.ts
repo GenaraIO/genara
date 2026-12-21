@@ -67,9 +67,13 @@ export function describeGroups(commands: CommandModel[]): GroupModel[] {
     groups.set(key, [...(groups.get(key) ?? []), command]);
   }
   const own = new Set(commands.map((command) => command.words.join(' ')));
+  // A word with groups below it (the word of a variant: cloud) is described by its package, not by one command of it.
+  const nested = new Set([...groups.keys()].flatMap((key) => key.split(' ').slice(0, -1).map((_, index, parts) => parts.slice(0, index + 1).join(' '))));
+  for (const key of nested) if (!groups.has(key)) groups.set(key, []);
   return [...groups.entries()]
     .filter(([key]) => !own.has(key))
     .map(([key, members]) => {
+      if (nested.has(key)) return { words: key.split(' '), description: '' };
       const verbs = members.map((command) => command.words.at(-1)!);
       const listed = members.find((command) => command.words.at(-1) === 'list')?.description.match(/^list\s+(.+)$/i)?.[1];
       // A group of one command says what that command does.
@@ -110,11 +114,13 @@ const fieldsOf = (spec: Spec, dataTypeId: string | undefined): Field[] =>
 // The modeling convention of a command line: a description `--name: text` makes the field an option, any other a positional argument.
 const OPTION_NOTE = /^--[a-z0-9-]+:\s*/i;
 
-function toInput(field: Field): InputModel & { positional: boolean } {
+function toInput(field: Field, inQuery = false): InputModel & { positional: boolean } {
   const description = (field.description ?? '').trim();
   return {
     key: field.name,
-    flag: kebab(field.name),
+    // A project named in the query or the body is --project, as in a path: one word for it on every command. A query
+    // names what it filters by as a path does (entityId is --entity), so a command and its list say it alike.
+    flag: field.name === 'projectId' ? 'project' : kebab(inQuery ? paramKey(field.name) : field.name),
     description: description.replace(OPTION_NOTE, ''),
     kind: field.enumId ? 'string' : (KINDS[field.dataTypeId] ?? 'json'),
     array: field.isArray === true,
@@ -250,7 +256,7 @@ export function buildClientCommand(spec: Spec, endpoint: Endpoint, serviceName: 
     positional,
   });
   const body = fieldsOf(spec, endpoint.bodyDatatypeId).map(toInput).map((input) => ({ ...input, positional: false }));
-  const query = fieldsOf(spec, endpoint.queryParamDatatypeId).map(toInput).map((input) => ({ ...input, positional: false, required: false }));
+  const query = fieldsOf(spec, endpoint.queryParamDatatypeId).map((field) => toInput(field, true)).map((input) => ({ ...input, positional: false, required: false }));
   const freeBody = body.length === 0 && ['POST', 'PUT', 'PATCH'].includes(method);
   const data: (InputModel & { positional: boolean })[] = freeBody ? [{ key: 'data', flag: 'data', description: 'The request body as JSON, or @file with it.', kind: 'json', array: false, required: false, positional: false }] : [];
   const inputs = [...scopeParams.map((name) => paramInput(name, false)), ...itemParams.map((name) => paramInput(name, true)), ...body, ...query, ...data];
@@ -317,7 +323,34 @@ function lead(commands: CommandModel[], word: string): CommandModel[] {
  * A group of services in scope is one app named after the group with the commands of all its services. A service sits in
  * one group only (the SDK refuses a list that names one twice); a service outside the scope is ignored.
  */
-export function buildApps(spec: Spec, scope: string[], clients: ClientGroup[], variants: Variant[] = [], groups: ClientGroup[] = []): AppModel[] {
+/**
+ * How a client's commands differ from what the endpoints give: endpoints left out (a draft of the live editor means
+ * nothing on a command line) and endpoints under other words (`duplicateProject=projects duplicate`). An endpoint is
+ * named by its name, or `service:name` when two services share it.
+ */
+export type ClientShape = { exclude: string[]; commands: Record<string, string[]> };
+
+export function parseShape(exclude: string[], commands: string[]): ClientShape {
+  const words: Record<string, string[]> = {};
+  for (const entry of commands) {
+    const match = /^([^=]+)=(.+)$/.exec(entry.trim());
+    if (match) words[match[1]!.trim()] = match[2]!.trim().split(/\s+/);
+  }
+  return { exclude: exclude.map((entry) => entry.trim()), commands: words };
+}
+
+const named = (keys: Record<string, unknown> | string[], service: string, endpoint: string): string | undefined => {
+  const list = Array.isArray(keys) ? keys : Object.keys(keys);
+  return [`${service}:${endpoint}`, endpoint].find((key) => list.includes(key));
+};
+
+/** A command under other words: its file, symbol and args type follow the words. */
+function reword(command: CommandModel, words: string[]): CommandModel {
+  const symbol = camel(words.join(' '));
+  return { ...command, words, file: words.join('-'), symbol, argsType: `${pascal(symbol)}Args` };
+}
+
+export function buildApps(spec: Spec, scope: string[], clients: ClientGroup[], variants: Variant[] = [], groups: ClientGroup[] = [], shape: ClientShape = { exclude: [], commands: {} }): AppModel[] {
   const services = spec.services ?? {};
   const byName = (left: string, right: string): number => (services[left]?.name ?? '').localeCompare(services[right]?.name ?? '');
   const inScope = [...scope].filter((id) => services[id]).sort(byName);
@@ -336,21 +369,39 @@ export function buildApps(spec: Spec, scope: string[], clients: ClientGroup[], v
     apps.push({ name: unit.name, dir: `services/${unit.name}`, mode: 'commands', commands: dedupe(endpoints.map((endpoint) => ({ endpoint, command: buildOwnCommand(spec, endpoint) }))) });
   }
   for (const group of [...clients].sort((left, right) => left.name.localeCompare(right.name))) {
-    const members = group.serviceIds.filter((id) => services[id]).sort((left, right) => services[left]!.name.localeCompare(services[right]!.name));
+    // In the order the group names them: the first service's commands lead the help.
+    const members = group.serviceIds.filter((id) => services[id]);
     if (members.length === 0) continue;
-    const commands = members.flatMap((id) => endpointsOf(spec, [id]).map((endpoint) => ({ endpoint, command: buildClientCommand(spec, endpoint, services[id]!.name, services[id]!.baseUrl ?? `/${services[id]!.name}`) })));
+    const commands = members.flatMap((id) =>
+      endpointsOf(spec, [id])
+        .filter((endpoint) => named(shape.exclude, services[id]!.name, endpoint.name) === undefined)
+        .map((endpoint) => {
+          const command = buildClientCommand(spec, endpoint, services[id]!.name, services[id]!.baseUrl ?? `/${services[id]!.name}`);
+          const key = named(shape.commands, services[id]!.name, endpoint.name);
+          return { endpoint, command: key ? reword(command, shape.commands[key]!) : command };
+        }),
+    );
     const name = kebab(group.name);
     const deduped = dedupe(commands);
     apps.push({ name, dir: `services/${name}`, mode: 'client', commands: deduped, groups: describeGroups(deduped) });
   }
   // A variant is a client of the same services, told apart by its word: a service may sit in one group only.
   const clientApps = apps.filter((app) => app.mode === 'client');
-  for (const variant of [...variants].sort((left, right) => left.name.localeCompare(right.name))) {
+  // A variant named as its own group puts the group itself under the word (cli-edit-local=cli-edit-local:local gives
+  // `local services list`); the other variants still lead the commands as the group has them.
+  const sorted = [...variants].sort((left, right) => left.name.localeCompare(right.name));
+  for (const variant of sorted.filter((entry) => entry.name !== entry.group)) {
     const base = clientApps.find((app) => app.name === variant.group);
     if (base && !apps.some((app) => app.name === variant.name)) {
       const commands = lead(base.commands, variant.word);
       apps.push({ name: variant.name, dir: `services/${variant.name}`, mode: 'client', commands, groups: describeGroups(commands) });
     }
+  }
+  for (const variant of sorted.filter((entry) => entry.name === entry.group)) {
+    const base = clientApps.find((app) => app.name === variant.group);
+    if (!base) continue;
+    base.commands = lead(base.commands, variant.word);
+    base.groups = describeGroups(base.commands);
   }
   return apps;
 }

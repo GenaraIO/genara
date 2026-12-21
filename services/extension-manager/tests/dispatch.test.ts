@@ -145,7 +145,7 @@ describe('the command line as a process', () => {
     expect(result.code).toBe(0);
     const rows = JSON.parse(result.out) as { word: string; package: string }[];
     expect(rows).toContainEqual(expect.objectContaining({ word: 'login', package: '@genara-io/render-sync' }));
-    expect(rows).toContainEqual(expect.objectContaining({ word: 'services', package: '@genara-io/model-editor-local' }));
+    expect(rows).toContainEqual(expect.objectContaining({ word: 'local', package: '@genara-io/model-editor-local' }));
     expect(rows).toContainEqual(expect.objectContaining({ word: 'cloud', package: '@genara-io/model-editor-cloud' }));
   });
 

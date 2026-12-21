@@ -11,14 +11,14 @@ export function register(program: Command): void {
     .requiredOption("--project <value>", "id of the project")
     .requiredOption("--name <value>", "name of the event")
     .option("--description <value>", "what the event is for, in a sentence or two")
-    .requiredOption("--payload-data-type-id <value>", "id of the data type the event carries")
+    .requiredOption("--payload-data-type <value>", "id of the data type the event carries")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {
       "project": options["project"],
       "name": options["name"],
       "description": options["description"],
-      "payloadDataTypeId": options["payloadDataTypeId"],
+      "payloadDataTypeId": options["payloadDataType"],
       } as CloudEventsCreateArgs;
       print(
         await call({

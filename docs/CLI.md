@@ -8,7 +8,7 @@ the way kubectl runs its plugins. Install only the extensions you need:
 | `@genara-io/cli` | `genara` itself: `help`, `extension list`, and the dispatch to the extensions |
 | `@genara-io/render-sync` | `login`, `link`, `run`, `watch`, `publish`: the Genara platform |
 | `@genara-io/local-workspace` | `studio`, `init`: the web app and the local database |
-| `@genara-io/model-editor-local` | `<noun> <verb>` on local projects: `services list`, `endpoints create`, ... (needs local-workspace) |
+| `@genara-io/model-editor-local` | `local <noun> <verb>` on local projects: `local services list`, `local endpoints create`, ... (needs local-workspace) |
 | `@genara-io/model-editor-cloud` | `cloud <noun> <verb>` on platform projects (needs `genara login`) |
 | `@genara-io/plugin-authoring` | `render`, `plugin dev`, `plugin pack`, `plugin trust`: plugin authoring |
 
@@ -51,7 +51,7 @@ These options work on every command.
 | `--no-color` | Plain text. `NO_COLOR` does the same. Colour is only used in a terminal. |
 | `--help`, `-h` | Show help for the command. |
 
-The commands that edit a model (`genara <noun> <verb>`, `genara cloud <noun> <verb>`) print the answer short,
+The commands that edit a model (`genara local <noun> <verb>`, `genara cloud <noun> <verb>`) print the answer short,
 like `kubectl get`: a list as a table with name, id, a few telling fields and the age; one entry as its set fields,
 with nested lists as tables. `--details` prints the whole answer as YAML, `--json` as JSON.
 
@@ -304,22 +304,22 @@ genara plugin trust my.genara-plugin.json --yes --json
 
 Agent: review the archive first, then pass `--yes`. Without a terminal and without `--yes`, the exit code is 2.
 
-### Resources: `<noun> <verb>`
+### Resources: `local <noun> <verb>`
 
 Every part of a local project as a command, against the local database. The commands are rendered from the REST
 endpoints of `project-service` in the model of Genara OSS (genara/commander): the noun is the last part of the path,
-the verb comes from the endpoint's name. `genara help` lists the nouns, `genara help <noun>` its verbs, and
-`genara <noun> <verb> --help` the options.
+the verb comes from the endpoint's name. `genara local --help` lists the nouns, `genara local <noun> --help` its verbs, and
+`genara local <noun> <verb> --help` the options.
 
 ```sh
-genara projects list
-genara services create --project shop --name orders --base-url /orders
-genara services list --project shop
-genara endpoints create --project shop --service <id> --name "List orders" --method GET --path /orders
-genara data-types create --project shop --name Order --fields '[{"name":"id","type":"STRING","isRequired":true,"isArray":false}]'
-genara services update <id> --project shop --description "the orders"
-genara services can-delete <id> --project shop
-genara services delete <id> --project shop --cascade --plan <planHash of can-delete>
+genara local projects list
+genara local services create --project shop --name orders --base-url /orders
+genara local services list --project shop
+genara local endpoints create --project shop --service <id> --name "List orders" --method GET --path /orders
+genara local data-types create --project shop --name Order --fields '[{"name":"id","type":"STRING","isRequired":true,"isArray":false}]'
+genara local services update <id> --project shop --description "the orders"
+genara local services can-delete <id> --project shop
+genara local services delete <id> --project shop --cascade --plan <planHash of can-delete>
 ```
 
 - `--project <slug|id>` names the project; without it the command takes the project this folder is

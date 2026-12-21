@@ -1,16 +1,16 @@
 import { Inject, Injectable, NotImplementedException, forwardRef } from '@nestjs/common';
-import { GetVersion } from '../dto/get-version.dto';
+import { HistoryFeedQuery } from '../dto/history-feed-query.dto';
 import { HistoryListFeedResponse } from '../dto/history-list-feed-response.dto';
 import { HistoryListVersionsResponse } from '../dto/history-list-versions-response.dto';
+import { HistoryRestoreBody } from '../dto/history-restore-body.dto';
+import { HistoryRestorePath } from '../dto/history-restore-path.dto';
 import { HistoryRestoreResponse } from '../dto/history-restore-response.dto';
-import { ListFeed } from '../dto/list-feed.dto';
-import { ListVersions } from '../dto/list-versions.dto';
+import { HistoryVersionQuery } from '../dto/history-version-query.dto';
+import { HistoryVersionsQuery } from '../dto/history-versions-query.dto';
 import { PurgeProjectParams } from '../dto/purge-project-params.dto';
 import { PurgeProjectResult } from '../dto/purge-project-result.dto';
 import { RecordHistoryResult } from '../dto/record-history-result.dto';
 import { RecordHistory } from '../dto/record-history.dto';
-import { RestoreBody } from '../dto/restore-body.dto';
-import { RestoreParams } from '../dto/restore-params.dto';
 import { GenaraDbPrismaService } from '../genara-db.prisma.service';
 import { ProjectServiceService } from '../project-service/project-service.service';
 
@@ -27,15 +27,15 @@ export class HistoryServiceService {
     throw new NotImplementedException('GET /:projectId/changes/stream');
   }
 
-  async getVersion(query: GetVersion): Promise<HistoryListVersionsResponse> {
+  async getVersion(query: HistoryVersionQuery): Promise<HistoryListVersionsResponse> {
     throw new NotImplementedException('GET /version');
   }
 
-  async listFeed(query: ListFeed): Promise<HistoryListFeedResponse[]> {
+  async listFeed(query: HistoryFeedQuery): Promise<HistoryListFeedResponse[]> {
     throw new NotImplementedException('GET /feed');
   }
 
-  async listVersions(query: ListVersions): Promise<HistoryListVersionsResponse[]> {
+  async listVersions(query: HistoryVersionsQuery): Promise<HistoryListVersionsResponse[]> {
     throw new NotImplementedException('GET /versions');
   }
 
@@ -47,7 +47,7 @@ export class HistoryServiceService {
     throw new NotImplementedException('POST /record');
   }
 
-  async restore(params: RestoreParams, body: RestoreBody): Promise<HistoryRestoreResponse> {
+  async restore(params: HistoryRestorePath, body: HistoryRestoreBody): Promise<HistoryRestoreResponse> {
     throw new NotImplementedException('POST /:projectId/history/:entityType/:entityId/restore');
   }
 }

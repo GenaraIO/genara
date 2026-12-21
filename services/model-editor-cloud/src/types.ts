@@ -270,14 +270,6 @@ export interface CloudCronJobsCanDeleteArgs {
   project: string;
 }
 
-/** The input of `cloud cron-jobs discard-draft`. */
-export interface CloudCronJobsDiscardDraftArgs {
-  /** id of the cron job */
-  id: string;
-  /** id of the project */
-  project: string;
-}
-
 /** The input of `cloud data-types list`. */
 export interface CloudDataTypesListArgs {
   /** id of the project */
@@ -344,14 +336,6 @@ export interface CloudDataTypesUpdateArgs {
 
 /** The input of `cloud data-types can-delete`. */
 export interface CloudDataTypesCanDeleteArgs {
-  /** id of the data type */
-  id: string;
-  /** id of the project */
-  project: string;
-}
-
-/** The input of `cloud data-types discard-draft`. */
-export interface CloudDataTypesDiscardDraftArgs {
   /** id of the data type */
   id: string;
   /** id of the project */
@@ -428,14 +412,6 @@ export interface CloudDatabasesCanDeleteArgs {
   project: string;
 }
 
-/** The input of `cloud databases discard-draft`. */
-export interface CloudDatabasesDiscardDraftArgs {
-  /** id of the database */
-  id: string;
-  /** id of the project */
-  project: string;
-}
-
 /** The input of `cloud databases link`. */
 export interface CloudDatabasesLinkArgs {
   /** id of the database */
@@ -458,8 +434,8 @@ export interface CloudDatabasesUnlinkArgs {
   project: string;
 }
 
-/** The input of `cloud duplicate`. */
-export interface CloudDuplicateArgs {
+/** The input of `cloud projects duplicate`. */
+export interface CloudProjectsDuplicateArgs {
   /** id of the project */
   project: string;
   /** name of the copy */
@@ -538,14 +514,6 @@ export interface CloudEnumsCanDeleteArgs {
   project: string;
 }
 
-/** The input of `cloud enums discard-draft`. */
-export interface CloudEnumsDiscardDraftArgs {
-  /** id of the enum */
-  id: string;
-  /** id of the project */
-  project: string;
-}
-
 /** The input of `cloud events list`. */
 export interface CloudEventsListArgs {
   /** id of the project */
@@ -606,14 +574,6 @@ export interface CloudEventsCanDeleteArgs {
   project: string;
 }
 
-/** The input of `cloud events discard-draft`. */
-export interface CloudEventsDiscardDraftArgs {
-  /** id of the event */
-  id: string;
-  /** id of the project */
-  project: string;
-}
-
 /** The input of `cloud external-tools list`. */
 export interface CloudExternalToolsListArgs {
   /** id of the project */
@@ -658,14 +618,6 @@ export interface CloudExternalToolsUpdateArgs {
   description?: string;
 }
 
-/** The input of `cloud external-tools discard-draft`. */
-export interface CloudExternalToolsDiscardDraftArgs {
-  /** id of the external tool */
-  id: string;
-  /** id of the project */
-  project: string;
-}
-
 /** The input of `cloud external-tools link`. */
 export interface CloudExternalToolsLinkArgs {
   /** id of the external tool */
@@ -690,20 +642,20 @@ export interface CloudExternalToolsUnlinkArgs {
   endpointKey?: string;
 }
 
-/** The input of `cloud graph get`. */
-export interface CloudGraphGetArgs {
+/** The input of `cloud projects graph`. */
+export interface CloudProjectsGraphArgs {
   /** id of the project */
   project: string;
 }
 
-/** The input of `cloud import-leftovers list`. */
-export interface CloudImportLeftoversListArgs {
+/** The input of `cloud import list-leftovers`. */
+export interface CloudImportListLeftoversArgs {
   /** id of the project */
   project: string;
 }
 
-/** The input of `cloud import-leftovers update`. */
-export interface CloudImportLeftoversUpdateArgs {
+/** The input of `cloud import update-leftover`. */
+export interface CloudImportUpdateLeftoverArgs {
   /** id of the import leftover */
   id: string;
   /** id of the project */
@@ -712,8 +664,8 @@ export interface CloudImportLeftoversUpdateArgs {
   status: string;
 }
 
-/** The input of `cloud import-leftovers recheck`. */
-export interface CloudImportLeftoversRecheckArgs {
+/** The input of `cloud import recheck-leftovers`. */
+export interface CloudImportRecheckLeftoversArgs {
   /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
@@ -772,14 +724,14 @@ export interface CloudProcessesListAllArgs {
   project: string;
 }
 
-/** The input of `cloud purge`. */
-export interface CloudPurgeArgs {
+/** The input of `cloud projects purge`. */
+export interface CloudProjectsPurgeArgs {
   /** id of the project */
   project: string;
 }
 
-/** The input of `cloud restore`. */
-export interface CloudRestoreArgs {
+/** The input of `cloud projects restore`. */
+export interface CloudProjectsRestoreArgs {
   /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
@@ -934,14 +886,6 @@ export interface CloudServicesCanDeleteArgs {
   project: string;
 }
 
-/** The input of `cloud services discard-draft`. */
-export interface CloudServicesDiscardDraftArgs {
-  /** id of the service */
-  id: string;
-  /** id of the project */
-  project: string;
-}
-
 /** The input of `cloud services duplicate`. */
 export interface CloudServicesDuplicateArgs {
   /** id of the service */
@@ -1056,16 +1000,6 @@ export interface CloudEndpointsCanDeleteArgs {
   service: string;
 }
 
-/** The input of `cloud endpoints discard-draft`. */
-export interface CloudEndpointsDiscardDraftArgs {
-  /** id of the endpoint */
-  id: string;
-  /** id of the project */
-  project: string;
-  /** id of the service */
-  service: string;
-}
-
 /** The input of `cloud endpoints lineage`. */
 export interface CloudEndpointsLineageArgs {
   /** id of the endpoint */
@@ -1144,40 +1078,6 @@ export interface CloudProcessesCanDeleteArgs {
   service: string;
 }
 
-/** The input of `cloud processes discard-draft`. */
-export interface CloudProcessesDiscardDraftArgs {
-  /** id of the process */
-  id: string;
-  /** id of the project */
-  project: string;
-  /** id of the service */
-  service: string;
-}
-
-/** The input of `cloud slug-availability check`. */
-export interface CloudSlugAvailabilityCheckArgs {
-  /** id of the project */
-  project: string;
-  /** short name for addresses and commands, such as my-shop */
-  slug?: string;
-  /** leave the descriptions out of the answer */
-  excludeDescription?: boolean;
-}
-
-/** The input of `cloud star delete`. */
-export interface CloudStarDeleteArgs {
-  /** id of the project */
-  project: string;
-}
-
-/** The input of `cloud star create`. */
-export interface CloudStarCreateArgs {
-  /** id of the project */
-  project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
-}
-
 /** The input of `cloud tables list`. */
 export interface CloudTablesListArgs {
   /** id of the project */
@@ -1248,32 +1148,10 @@ export interface CloudTablesCanDeleteArgs {
   project: string;
 }
 
-/** The input of `cloud tables discard-draft`. */
-export interface CloudTablesDiscardDraftArgs {
-  /** id of the table */
-  id: string;
-  /** id of the project */
-  project: string;
-}
-
 /** The input of `cloud tables list-design-hints`. */
 export interface CloudTablesListDesignHintsArgs {
   /** id of the project */
   project: string;
-}
-
-/** The input of `cloud tables check-design-hints`. */
-export interface CloudTablesCheckDesignHintsArgs {
-  /** id of the project */
-  project: string;
-  /** id of the table, when it exists already */
-  id?: string;
-  /** name of the table */
-  name: string;
-  /** the columns, as JSON: {"name": "id", "type": "uuid", "isPrimaryKey": true} */
-  columns: unknown[];
-  /** the foreign keys, as JSON: {"columns": ["userId"], "references": {"table": "users", "columns": ["id"]}} */
-  foreignKeys: unknown[];
 }
 
 /** The input of `cloud variables list`. */
@@ -1342,14 +1220,6 @@ export interface CloudVariablesUpdateArgs {
   fileName?: string;
   /** hide the value in the studio */
   masked?: boolean;
-}
-
-/** The input of `cloud variables discard-draft`. */
-export interface CloudVariablesDiscardDraftArgs {
-  /** id of the variable */
-  id: string;
-  /** id of the project */
-  project: string;
 }
 
 /** The input of `cloud variables import`. */
@@ -1426,36 +1296,14 @@ export interface CloudWorkflowsSaveCanvasArgs {
   version?: number;
 }
 
-/** The input of `cloud workflows discard-draft`. */
-export interface CloudWorkflowsDiscardDraftArgs {
-  /** id of the workflow */
-  id: string;
+/** The input of `cloud services dependencies`. */
+export interface CloudServicesDependenciesArgs {
   /** id of the project */
   project: string;
 }
 
-/** The input of `cloud workflows discard-meta-draft`. */
-export interface CloudWorkflowsDiscardMetaDraftArgs {
-  /** id of the workflow */
-  id: string;
-  /** id of the project */
-  project: string;
-}
-
-/** The input of `cloud workflows palette`. */
-export interface CloudWorkflowsPaletteArgs {
-  /** id of the project */
-  project: string;
-}
-
-/** The input of `cloud service-dependencies list`. */
-export interface CloudServiceDependenciesListArgs {
-  /** id of the project */
-  project: string;
-}
-
-/** The input of `cloud by-address resolve`. */
-export interface CloudByAddressResolveArgs {
+/** The input of `cloud projects resolve`. */
+export interface CloudProjectsResolveArgs {
   /** handle */
   handle: string;
   /** slug */
@@ -1516,22 +1364,58 @@ export interface CloudImportScanArgs {
   include?: string[];
 }
 
-/** The input of `cloud plugins list-installations`. */
-export interface CloudPluginsListInstallationsArgs {
-  /** id of the project */
-  projectId?: string;
-  /** leave the descriptions out of the answer */
-  excludeDescription?: boolean;
-}
-
 /** The input of `cloud predefined-data-types list`. */
 export interface CloudPredefinedDataTypesListArgs {
 }
 
-/** The input of `cloud starred list`. */
-export interface CloudStarredListArgs {
+/** The input of `cloud projects trash`. */
+export interface CloudProjectsTrashArgs {
 }
 
-/** The input of `cloud trash list`. */
-export interface CloudTrashListArgs {
+/** The input of `cloud history restore`. */
+export interface CloudHistoryRestoreArgs {
+  /** the project: its id, slug or name */
+  project: string;
+  /** kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, PROCESS, CRON_JOB, WORKFLOW or PLUGIN */
+  entityType: string;
+  /** id of the element */
+  entity: string;
+  /** number of the version to restore; to redo, restore the version before the revert */
+  version: number;
+}
+
+/** The input of `cloud history list`. */
+export interface CloudHistoryListArgs {
+  /** the project: its id, slug or name */
+  projectId?: string;
+  /** kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, PROCESS, CRON_JOB, WORKFLOW or PLUGIN */
+  entityType?: string;
+  /** id of the element */
+  entityId?: string;
+  /** only the changes of this user */
+  actorId?: string;
+  /** at most this many changes, 1 to 500 */
+  limit?: number;
+}
+
+/** The input of `cloud history version`. */
+export interface CloudHistoryVersionArgs {
+  /** the project: its id, slug or name */
+  projectId?: string;
+  /** kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, PROCESS, CRON_JOB, WORKFLOW or PLUGIN */
+  entityType?: string;
+  /** id of the element */
+  entityId?: string;
+  /** number of the version, from 1 */
+  version?: number;
+}
+
+/** The input of `cloud history versions`. */
+export interface CloudHistoryVersionsArgs {
+  /** the project: its id, slug or name */
+  projectId?: string;
+  /** kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, PROCESS, CRON_JOB, WORKFLOW or PLUGIN */
+  entityType?: string;
+  /** id of the element */
+  entityId?: string;
 }
