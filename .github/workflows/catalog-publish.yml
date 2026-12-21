@@ -13,7 +13,8 @@
 # - Deployment branches and tags: Selected branches, main only. GitHub enforces this, not the workflow.
 # - Required reviewers: whoever approves a catalog release.
 # - Trusted publisher on registry.genara.io for this repository and this workflow file, ref refs/heads/main.
-#   The job trades GitHub's OIDC token (audience registry.genara.io) at /oidc/token for a 15-minute publish token.
+#   The job trades GitHub's OIDC token (audience registry.genara.io) at /oidc/token for a 15-minute publish token
+#   and ends it at /oidc/token/revoke when the step exits.
 # - Fallback while it exists: environment secret GENARA_CATALOG_PAT, a PAT of the catalog owner, scope
 #   plugin-service:write only. Remove it once trusted publishing has published once.
 #   Neither works: the publish job says so and stays green. Forks have no trusted publisher and no secrets.
@@ -141,9 +142,19 @@ jobs:
             curl -fsS -H "authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=${REGISTRY#https://}" \
               | jq -c '{token: .value}' | curl -fsS -X POST -H 'content-type: application/json' --data-binary @- "$REGISTRY/oidc/token" | jq -re .token
           }
+          # A traded token ends itself before the next attempt and when the step exits, also after a failure.
+          traded=
+          revoke() {
+            [ -n "$traded" ] || return 0
+            printf '{"token":"%s"}' "$traded" | curl -sS -o /dev/null -X POST -H 'content-type: application/json' \
+              --data-binary @- "$REGISTRY/oidc/token/revoke" || echo "::warning::Revoke failed, the publish token runs out in 15 minutes."
+            traded=
+          }
+          trap revoke EXIT
           # The publish token may only write, so it reads the public catalog; the PAT reads the full one.
           sign_in() {
-            if TOKEN=$(trade); then echo "::add-mask::$TOKEN"; catalog=/public/catalog
+            revoke
+            if TOKEN=$(trade); then echo "::add-mask::$TOKEN"; traded=$TOKEN; catalog=/public/catalog
             elif [ -n "$PAT" ]; then echo "::warning::Trusted publishing failed, publishing with GENARA_CATALOG_PAT."; TOKEN=$PAT; catalog=/catalog
             else return 1
             fi

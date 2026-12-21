@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { CliError } from '../../../packages/core/src/errors';
-import { getRegistryUrl, publishRegistryArtifact, readRegistryCatalog } from '../../../packages/core/src/plugins/registry';
+import { getRegistryUrl, publishRegistryArtifact, readRegistryCatalog, revokeExchangedToken } from '../../../packages/core/src/plugins/registry';
 import { buildProgramBundle, readPluginManifest, scanPluginDirs } from '../../../packages/core/src/plugins/bundle';
 import { readPluginIcons } from '../../../packages/core/src/plugins/icons';
 
@@ -35,6 +35,17 @@ export async function publishCommand(dir = '.', options: { scan?: boolean } = {}
   // Skip what is already live: the registry answers an unchanged version with a different hash as a 409.
   const live = new Map((await readRegistryCatalog()).map((row) => [row.path ?? row.id, row.version]));
   const result: PublishResult = { ok: true, root, registry: getRegistryUrl(), published: [], unchanged: [], failed: [], skipped };
+  try {
+    await publishEach(root, dirs, live, result);
+  } finally {
+    // A trusted-publishing run ends its publish token as soon as the uploads are done.
+    await revokeExchangedToken();
+  }
+  result.ok = result.failed.length === 0;
+  return result;
+}
+
+async function publishEach(root: string, dirs: string[], live: Map<string, string>, result: PublishResult): Promise<void> {
   for (const pluginDir of dirs) {
     const name = path.relative(root, pluginDir) || path.basename(pluginDir);
     try {
@@ -51,6 +62,4 @@ export async function publishCommand(dir = '.', options: { scan?: boolean } = {}
       result.failed.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  result.ok = result.failed.length === 0;
-  return result;
 }

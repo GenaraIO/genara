@@ -89,6 +89,31 @@ describe('cli commands', () => {
     expect(posts).toEqual(['POST https://registry.test/publish']);
   });
 
+  it('in CI with only an identity token trades it, publishes with the publish token and ends it afterwards', async () => {
+    const plugin = join(dir, 'trusted', 'base');
+    cpSync(join(PLUGINS, 'io.genara.monorepo-base'), plugin, { recursive: true, filter: (source) => !source.includes('node_modules') });
+    const calls: string[] = [];
+    setRegistryFetch(async (input, init) => {
+      const auth = (init?.headers as Record<string, string> | undefined)?.authorization ?? 'none';
+      calls.push(`${init?.method ?? 'GET'} ${input.replace('https://registry.test', '')} ${auth}`);
+      if (input.endsWith('/catalog')) return new Response('[]', { status: 200 });
+      if (input.endsWith('/oidc/token')) return Response.json({ token: 'genara_pat_short', expiresAt: new Date(Date.now() + 15 * 60_000).toISOString() }, { status: 201 });
+      if (input.endsWith('/oidc/token/revoke')) return Response.json({ revoked: true });
+      return Response.json({ artifactId: 'genara/monorepo-base', path: 'genara/monorepo-base', version: '1.9.0' }, { status: 201 });
+    });
+    const saved = process.env.GENARA_REGISTRY_TOKEN;
+    delete process.env.GENARA_REGISTRY_TOKEN;
+    process.env.GENARA_OIDC_TOKEN = 'ci.id.token';
+    try {
+      const result = JSON.parse(await capture(() => cli.genaraPublish({ dir: plugin, json: true }))) as { published: string[] };
+      expect(result.published).toEqual(['genara/monorepo-base@1.9.0']);
+    } finally {
+      delete process.env.GENARA_OIDC_TOKEN;
+      process.env.GENARA_REGISTRY_TOKEN = saved;
+    }
+    expect(calls).toEqual(['GET /public/catalog none', 'POST /oidc/token none', 'POST /publish Bearer genara_pat_short', 'POST /oidc/token/revoke none']);
+  });
+
   it('stops at a folder without plugin.json and points to --scan', async () => {
     const empty = join(dir, 'no-plugin');
     mkdirSync(empty);
