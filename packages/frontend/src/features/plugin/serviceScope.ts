@@ -1,14 +1,18 @@
 import { appliesToServices } from "./presentation";
-import type { Plugin } from "./types";
+import type { Plugin, PluginIconUrls } from "./types";
 
 export type ServiceScopePlugin = {
   id: string;
   name: string;
   description: string;
+  icons?: PluginIconUrls;
   // The installation carries no service ids, so it already covers every service — new ones too.
   appliesToAll: boolean;
   serviceIds: string[];
 };
+
+/** The pictures of a manifest, for the views that keep only a few of its fields. */
+export const pickIcons = ({ iconUrl, iconDarkUrl }: PluginIconUrls): PluginIconUrls => ({ iconUrl, iconDarkUrl });
 
 // Project-target and disabled plugins are nothing a single service can opt in or out of.
 export const servicePlugins = (plugins: Plugin[]): ServiceScopePlugin[] =>
@@ -18,6 +22,7 @@ export const servicePlugins = (plugins: Plugin[]): ServiceScopePlugin[] =>
       id: plugin.manifest.id,
       name: plugin.manifest.displayName ?? plugin.manifest.id,
       description: plugin.manifest.description,
+      icons: pickIcons(plugin.manifest),
       appliesToAll: plugin.installation.serviceIds.length === 0,
       serviceIds: plugin.installation.serviceIds,
     }));

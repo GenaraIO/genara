@@ -89,6 +89,8 @@ import {
   siTypescript,
   type SimpleIcon,
 } from "simple-icons";
+import { useState } from "react";
+import type { PluginIconUrls } from "../../types";
 import styles from "./PluginIcon.module.scss";
 
 interface EngineIconProps {
@@ -105,6 +107,8 @@ interface PluginIconProps {
   tinted?: boolean;
   // Edge length of the box; defaults to the mark plus 16px.
   box?: number;
+  // The plugin's own pictures from the catalog; the built-in mark stands in when there are none or they fail to load.
+  icons?: PluginIconUrls;
 }
 
 // Keyed by the plugin name; a catalog plugin without an entry here or in GENERIC_MARKS fails PluginIcon.test.ts.
@@ -284,15 +288,37 @@ export function LanguageMark({ language, size = 14 }: { language: string; size?:
   );
 }
 
-export default function PluginIcon({ pluginId, size = 22, tinted = false, box = size + 16 }: PluginIconProps) {
+/**
+ * The plugin's own picture, a PNG of the registry: the dark one on the dark theme when there is one. An image that does
+ * not load (registry down, offline) gives way to the built-in mark.
+ */
+function OwnIcon({ icons, size, onFail }: { icons: PluginIconUrls; size: number; onFail: () => void }) {
+  const dark = icons.iconDarkUrl ?? undefined;
+  const image = (src: string, className?: string) => (
+    // A plain img: the PNG comes from the registry as it is, next/image would proxy it through the studio.
+    <img src={src} width={size} height={size} alt="" aria-hidden="true" loading="lazy" decoding="async" className={className} onError={onFail} />
+  );
+  if (!dark) return image(icons.iconUrl!);
+  return (
+    <>
+      {image(icons.iconUrl!, styles.lightOnly)}
+      {image(dark, styles.darkOnly)}
+    </>
+  );
+}
+
+export default function PluginIcon({ pluginId, size = 22, tinted = false, box = size + 16, icons }: PluginIconProps) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const own = icons?.iconUrl && failed !== icons.iconUrl ? icons : undefined;
   const brand = BRAND_MARKS[pickMarkKey(pluginId)];
-  const brandTint = tinted && brand && readLuminance(brand.hex) >= DARK_MARK_LUMINANCE;
+  // An own picture brings its own colours: the box stays neutral.
+  const brandTint = tinted && !own && brand && readLuminance(brand.hex) >= DARK_MARK_LUMINANCE;
   const tint = brandTint ? { background: `#${brand.hex}1F`, borderColor: `#${brand.hex}40` } : {};
-  const genericTint = tinted && !brand ? styles.tintedGeneric : "";
+  const genericTint = tinted && !own && !brand ? styles.tintedGeneric : "";
 
   return (
     <span className={`${styles.icon} ${genericTint}`} style={{ width: box, height: box, ...tint }}>
-      <PluginMark pluginId={pluginId} size={size} />
+      {own ? <OwnIcon icons={own} size={size} onFail={() => setFailed(own.iconUrl ?? null)} /> : <PluginMark pluginId={pluginId} size={size} />}
     </span>
   );
 }

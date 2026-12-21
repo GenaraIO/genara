@@ -44,7 +44,7 @@ export default function PluginCard({
   return (
     <article className={styles.card}>
       <header className={styles.header}>
-        <PluginIcon pluginId={manifest.id} size={22} />
+        <PluginIcon pluginId={manifest.id} size={22} icons={manifest} />
 
         <div className={styles.headerText}>
           <h2 className={styles.name}>{manifest.displayName}</h2>

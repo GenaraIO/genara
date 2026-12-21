@@ -32,7 +32,7 @@ export default function PluginTile({
     <article className={styles.tile}>
       <div className={styles.top}>
         <span className={styles.icon}>
-          <PluginIcon pluginId={manifest.id} size={15} />
+          <PluginIcon pluginId={manifest.id} size={15} icons={manifest} />
         </span>
         <span className={styles.category}>{categoryLabel(manifest.category)}</span>
       </div>

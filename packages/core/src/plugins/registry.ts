@@ -103,7 +103,13 @@ const encodePin = (pin: string): string => pin.split('/').map(encodeURIComponent
 export async function readRegistryCatalog(): Promise<CatalogRow[]> {
   const rows = await requestRegistry(buildReadRoute('/catalog'));
   if (!Array.isArray(rows)) throw new RegistryError('ERR_REGISTRY_BAD_ANSWER', 'The registry catalog is not a list.');
-  return rows.filter((row): row is CatalogRow => typeof row === 'object' && row !== null && typeof (row as CatalogRow).id === 'string' && typeof (row as CatalogRow).version === 'string');
+  return rows.filter((row): row is CatalogRow => typeof row === 'object' && row !== null && typeof (row as CatalogRow).id === 'string' && typeof (row as CatalogRow).version === 'string').map((row) => withIconAddresses(row));
+}
+
+/** The registry names a plugin's pictures by path (/public/icons/<sha256>.png); outside it they need its address. */
+export function withIconAddresses(row: CatalogRow, registry: string | null = getRegistryUrl()): CatalogRow {
+  const absolute = (value: unknown): unknown => (registry && typeof value === 'string' && value.startsWith('/') ? `${registry.replace(/\/$/, '')}${value}` : value);
+  return 'iconUrl' in row || 'iconDarkUrl' in row ? { ...row, iconUrl: absolute(row.iconUrl), iconDarkUrl: absolute(row.iconDarkUrl) } : row;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -25,6 +25,7 @@ export {
   canDeselect,
   covers,
   currentSelection,
+  pickIcons,
   scopeUpdates,
   servicePlugins,
 } from "./serviceScope";
@@ -88,6 +89,7 @@ export { PLUGIN_CATEGORIES } from "./types";
 export type {
   Plugin,
   PluginCategory,
+  PluginIconUrls,
   PluginManifest,
   PluginInstallation,
   PluginVersion,

@@ -157,7 +157,7 @@ function PluginDetailView({
 
       <header className={styles.hero}>
         <span className={styles.heroIcon}>
-          <PluginIcon pluginId={manifest.id} size={28} />
+          <PluginIcon pluginId={manifest.id} size={28} icons={manifest} />
         </span>
         <div className={styles.heroText}>
           <span className={styles.titleRow}>

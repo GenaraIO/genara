@@ -182,7 +182,13 @@ export const PLUGIN_CATEGORIES = [
 export type PluginCategory = (typeof PLUGIN_CATEGORIES)[number];
 
 // Optional beyond v2: pre-v2 catalog rows (ids like "eslint") lack `contributes`; read via presentation.ts.
-export type PluginManifest = {
+/**
+ * A plugin's own pictures, set by the catalog: the registry serves them as PNG files, iconDarkUrl for the dark theme.
+ * Without them a plugin shows its built-in mark.
+ */
+export type PluginIconUrls = { iconUrl?: string | null; iconDarkUrl?: string | null };
+
+export type PluginManifest = PluginIconUrls & {
   manifestVersion?: 2;
   // The namespace path (genara/zod): what a project's installation row names. getPlugins() sets it from the catalog's `path`.
   id: string;

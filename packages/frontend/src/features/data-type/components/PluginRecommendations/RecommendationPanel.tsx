@@ -38,7 +38,7 @@ function RecommendationRow({ plugin, links, adder }: { plugin: RecommendedPlugin
   const detail = [formatAdds(plugin.adds, t), plugin.description].filter(Boolean).join(" · ");
   return (
     <li className={styles.row}>
-      <PluginIcon pluginId={plugin.id} size={16} box={30} tinted />
+      <PluginIcon pluginId={plugin.id} size={16} box={30} tinted icons={plugin.icons} />
       <span className={styles.rowText}>
         <PluginName plugin={plugin} links={links} />
         <span className={styles.detail} title={detail}>

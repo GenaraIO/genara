@@ -4,8 +4,10 @@ import {
   isInstalled,
   listFrameworks,
   pickDefaultFramework,
+  pickIcons,
   type FrameworkOption,
   type Plugin,
+  type PluginIconUrls,
   type PluginManifest,
 } from "@/features/plugin";
 
@@ -13,6 +15,7 @@ export type RecommendedPlugin = {
   id: string;
   name: string;
   description: string;
+  icons?: PluginIconUrls;
   adds: { styles: string[]; fieldTypes: string[]; rules: number };
   state: "inUse" | "installed" | "available";
 };
@@ -154,6 +157,7 @@ export function buildPluginRecommendations(input: {
         id: plugin.manifest.id,
         name: plugin.manifest.displayName ?? plugin.manifest.id,
         description: plugin.manifest.description,
+        icons: pickIcons(plugin.manifest),
         adds,
         state: inUse ? "inUse" : installed ? "installed" : "available",
       },
