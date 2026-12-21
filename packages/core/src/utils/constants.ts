@@ -177,7 +177,6 @@ export const API_ENDPOINTS = {
     // Every export of this project (90 days), not just the caller's own runs.
     HISTORY: (projectId: string) => `/${projectId}/exports`,
     STATUS: (exportId: string) => `/exports/${exportId}`,
-    DOWNLOAD: (exportId: string) => `/exports/${exportId}/download`,
     // Renders nothing; tells a stale "ready" export from a current one.
   },
   SEARCH: {

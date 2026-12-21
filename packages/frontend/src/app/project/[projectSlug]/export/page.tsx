@@ -25,7 +25,7 @@ export default function ProjectExportPage({ params }: PageProps) {
   const t = useT("pages");
   const projectId = useProjectId();
   const { data: project } = useProject(projectId);
-  // The URL slug can be an alias; a downloaded file should carry the current name.
+  // The URL slug can be an alias; the command line names the project by its current slug.
   const slug = project?.slug ?? projectSlug;
   const { data: services = [] } = useServices(projectId);
   // Same query key the history tab starts on, so this is the cache, not a second request.
@@ -60,6 +60,7 @@ export default function ProjectExportPage({ params }: PageProps) {
               projectId={projectId}
               projectRef={projectRef(slug)}
               projectSlug={slug}
+              folder={project?.folder}
               serviceCount={services.length}
               onError={showError}
             />

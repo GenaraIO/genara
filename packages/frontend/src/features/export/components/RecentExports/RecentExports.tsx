@@ -5,7 +5,7 @@ import { ChevronRight, RefreshCw } from "lucide-react";
 import { formatAbsoluteDateTime, formatRelativeTime } from "@/utils/dateTime/time-formater";
 import { useT } from "@/i18n";
 import styles from "./RecentExports.module.scss";
-import { describeArchive } from "../../history";
+import { describeDestination } from "../../history";
 import type { ExportHistoryEntry } from "../../api";
 import { useExportHistory } from "../../hooks";
 import ExportRunModal from "../ExportRunModal/ExportRunModal";
@@ -91,7 +91,7 @@ export default function RecentExports({
                     <span className={styles.what}>{projectLabel}</span>
                   </span>
                   <span className={styles.meta}>
-                    {describeArchive(run)}
+                    {describeDestination(run)}
                     {" · "}
                     <time dateTime={run.startedAt} title={formatAbsoluteDateTime(run.startedAt)}>
                       {formatRelativeTime(run.startedAt)}

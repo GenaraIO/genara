@@ -266,15 +266,15 @@ ask a question when there is no terminal. See [docs/CLI.md](docs/CLI.md) for the
 | Environment variables, rule sets, external tools, search | Working |
 | History and restore | Working |
 | Render from the database, plugins from disk and registry | Working; reading the registry needs no login |
-| CLI: `genara local <noun> <verb>` with list, get, create, update, delete for projects, services, endpoints and twelve more resources | Working, against the local database |
+| CLI: `genara model <noun> <verb>` with list, get, create, update, delete for projects, services, endpoints and twelve more resources | Working, against the local database |
 | CLI: `login`, `link`, `run`, `watch` against the Genara platform | Working, tested against a fake server only |
 | Registry plugins ask for trust before they run | Planned |
 | Public SDK for plugin authors | `@genara-io/plugin-sdk` on npm; the newest version is in `packages/` |
 | Plugins: 36 under `plugins/`, each with its tests | Working; `cd plugins && bun test` |
-| ZIP download of a render | Planned |
+| Export in the web app: renders into the project folder, as `genara render --project` does; no ZIP | Working |
 
 The UI has been opened in a real browser, but not clicked through end to end. Expect rough edges.
-Some texts still come from the hosted product, for example on the export page.
+Some texts still come from the hosted product.
 
 ## Keep code and contract in step
 

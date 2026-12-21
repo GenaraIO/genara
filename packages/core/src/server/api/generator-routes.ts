@@ -3,7 +3,7 @@ import { previewPlugin, PreviewError } from '../../plugins/preview';
 import { resolvePluginPath } from '../../plugins/sources';
 import { findRun, readRuns, startRun, type RunRecord } from '../../spec/runs';
 import { renderProjectToFolder } from '../../spec/render';
-import { notAvailable, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
+import { notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { failure, findLiveProject, type ProjectRow } from './support';
 
 const HISTORY_LIMIT_MAX = 100;
@@ -19,19 +19,20 @@ function buildRunView(run: RunRecord) {
     startedAt: run.startedAt,
     ...(run.finishedAt ? { finishedAt: run.finishedAt } : {}),
     pluginVersions: run.pluginVersions,
+    ...(run.folder ? { folder: run.folder } : {}),
     ...(run.finishedAt ? { runOutput: { state: 'available' as const, logs: run.logs } } : {}),
   };
 }
 
 const toHistoryStatus = (status: RunRecord['status']): string => (status === 'ready' ? 'succeeded' : status);
 
-// An archive never exists here: the files went into the folder, so it reads as expired.
+// No archive: a run renders into the project folder, as genara render does.
 function buildHistoryEntry(run: RunRecord) {
   return {
     id: run.id,
     status: toHistoryStatus(run.status),
     actorUserId: 'local',
-    archiveExpired: true,
+    ...(run.folder ? { folder: run.folder } : {}),
     ...(run.errorCode ? { errorCode: run.errorCode } : {}),
     pluginVersions: run.pluginVersions,
     ...(run.fileCount === undefined ? {} : { fileCount: run.fileCount }),
@@ -103,7 +104,6 @@ export async function handleGeneratorRoutes(request: ApiRequest): Promise<ApiRes
     const run = findRun(second);
     if (!run) return notFound('ERR_EXPORT_NOT_FOUND');
     if (third === undefined && request.segments.length === 2) return ok(buildRunView(run));
-    if (third === 'download') return notAvailable();
     return null;
   }
   if (first === 'plugins' && request.segments.length === 4 && request.segments[3] === 'preview' && request.method === 'GET') {

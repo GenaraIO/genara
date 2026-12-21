@@ -14,7 +14,7 @@ export interface InstantExportButtonProps {
   className?: string;
 }
 
-// Dev only: the instant route exists only in a development backend (code-generator-service export.module.ts).
+// Dev only: the regular export renders into the same folder; this one waits for the result.
 export default function InstantExportButton(props: InstantExportButtonProps) {
   if (process.env.NODE_ENV !== "development") return null;
   return <DevInstantExportButton {...props} />;

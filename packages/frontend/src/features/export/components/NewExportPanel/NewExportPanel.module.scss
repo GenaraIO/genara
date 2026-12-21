@@ -103,34 +103,26 @@
   background: var(--bg-primary);
 }
 
-.fieldGrid {
+.facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 20px;
-}
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 16px;
+  margin: 0;
+  font-size: 13px;
 
-.fileName {
-  font-family: var(--font-mono, monospace);
-}
+  dt {
+    color: var(--text-muted);
+  }
 
-.extras {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 20px;
-}
-
-@media (max-width: 720px) {
-  .extras {
-    grid-template-columns: minmax(0, 1fr);
+  dd {
+    margin: 0;
   }
 }
 
-.extra {
-  cursor: default;
-}
-
-.extraHint {
-  color: var(--text-muted);
+.path {
+  font-family: var(--font-mono, monospace);
+  overflow-wrap: anywhere;
+  user-select: all;
 }
 
 .summary {

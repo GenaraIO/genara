@@ -4,6 +4,8 @@ export type ProjectResponse = {
   slug: string;
   description?: string | null;
   architecture: string;
+  /** The folder the project renders into. */
+  folder?: string;
   tags?: string[];
   // Only the list carries these four.
   serviceCount?: number;

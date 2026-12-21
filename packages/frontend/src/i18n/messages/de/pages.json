@@ -283,7 +283,7 @@
   "settings.title": "Projekteinstellungen",
   "settings.subtitle": "Was das Projekt ist und wer es öffnen darf.",
   "export.title": "Export",
-  "export.subtitle": "Mach aus dem Projekt lauffähigen Code, als Download.",
+  "export.subtitle": "Mach aus dem Projekt lauffähigen Code, direkt in seinem Ordner.",
   "export.new": "Neuer Export",
   "export.history": "Verlauf",
   "export.wholeProject": "Ganzes Projekt",

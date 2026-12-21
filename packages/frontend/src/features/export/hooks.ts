@@ -91,7 +91,7 @@ export function describeRun(run: ExportRun): string {
   return run.phase ? phaseLabel(run.phase) : translate("export", "run.queued");
 }
 
-/** Newest still running export for this target; a finished one is downloaded from the history, not here. */
+/** Newest still running export for this target; a finished one is in the history, not here. */
 export function adoptableRun(runs: ExportRun[], projectId: string): ExportRun | undefined {
   return runs.find((run) => run.projectId === projectId && isRunning(run));
 }

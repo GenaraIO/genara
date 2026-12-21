@@ -15,7 +15,7 @@ instantAxios.interceptors.request.use((config) => {
   return config;
 });
 
-// Dev loop only: the backend writes the project into its own local folder instead of a ZIP.
+// Renders into the project folder and answers when done, instead of a run the page polls.
 export async function instantExportProject(projectId: string): Promise<InstantExportOutcome> {
   try {
     const { data } = await instantAxios.post<{ outputDir: string; fileCount: number }>(

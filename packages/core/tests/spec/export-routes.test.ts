@@ -58,8 +58,10 @@ describe('generator routes', () => {
     expect(page.total).toBe(2);
     expect(page.counts).toMatchObject({ all: 2, succeeded: 2 });
     expect(page.runs).toHaveLength(1);
+    expect(page.runs[0]).toMatchObject({ folder });
+    expect(page.runs[0]).not.toHaveProperty('archiveExpired');
     expect(bodyOf<Run[]>(await call('GET', 'generator/exports')).length).toBe(2);
-    expect((await call('GET', `generator/exports/${first.id}/download`)).status).toBe(501);
+    expect(bodyOf<{ folder?: string }>(await call('GET', `generator/exports/${first.id}`)).folder).toBe(folder);
     expect((await call('GET', 'generator/exports/missing')).status).toBe(404);
   });
 

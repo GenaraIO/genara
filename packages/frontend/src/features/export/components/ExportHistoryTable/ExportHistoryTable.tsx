@@ -16,7 +16,7 @@ import { useExportHistory } from "../../hooks";
 import ExportRunModal from "../ExportRunModal/ExportRunModal";
 import {
   describeActor,
-  describeArchive,
+  describeDestination,
   formatDuration,
 } from "../../history";
 
@@ -137,7 +137,7 @@ export default function ExportHistoryTable({
                     </span>
                   </td>
                   <td className={styles.what}>{projectLabel}</td>
-                  <td className={styles.where}>{describeArchive(run)}</td>
+                  <td className={styles.where}>{describeDestination(run)}</td>
                   <td className={styles.by}>{describeActor(run)}</td>
                   <td className={`${styles.numeric} ${styles.duration}`}>{duration ?? "—"}</td>
                   <td>

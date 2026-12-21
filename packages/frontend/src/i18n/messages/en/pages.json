@@ -283,7 +283,7 @@
   "settings.title": "Project settings",
   "settings.subtitle": "What the project is and who may open it.",
   "export.title": "Export",
-  "export.subtitle": "Turn the project into runnable code, as a download.",
+  "export.subtitle": "Turn the project into runnable code, right in its folder.",
   "export.new": "New export",
   "export.history": "History",
   "export.wholeProject": "Whole project",

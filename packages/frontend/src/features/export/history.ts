@@ -17,26 +17,14 @@ export function formatDuration(run: ExportHistoryEntry): string | null {
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export function describeArchive(run: ExportHistoryEntry): string {
-  const label = translate("export", "destination.zip");
-  if (run.status !== "succeeded") return label;
-  if (run.archiveExpired) return translate("export", "destination.expired", { label });
-  const size = formatByteSize(run.byteSize);
-  return size ? `${label} · ${size}` : label;
-}
+/** Where the run wrote: the project folder, as genara render writes it. */
+export const describeDestination = (run: ExportHistoryEntry): string =>
+  run.folder ?? translate("export", "destination.folder");
 
 export function describeActor(run: ExportHistoryEntry): string {
   if (run.actorTokenName) return translate("export", "actor.token", { name: run.actorTokenName });
   return translate("export", "actor.you");
 }
-
-export const isDownloadable = (run: ExportHistoryEntry): boolean =>
-  run.status === "succeeded" && !run.archiveExpired;
-
-const ARCHIVE_GONE = ["ERR_EXPORT_EXPIRED", "ERR_EXPORT_NOT_FOUND"];
-
-export const archiveIsGone = (code: string | undefined): boolean =>
-  code !== undefined && ARCHIVE_GONE.includes(code);
 
 // A phase the catalog does not know yet is shown under its own name.
 export const stepLabel = (phase: string): string =>

@@ -3,7 +3,7 @@ import { axiosWrapper } from "@/api/apiHelper";
 import { applyDevDataSource, assertResolvedPath } from "@/api/client";
 import { API_ENDPOINTS } from "@core/utils/constants";
 import { getPublicEnv } from "@/config/runtimeEnv";
-import { apiErrorMessage, apiFailure } from "@/utils/apiError";
+import { apiErrorMessage } from "@/utils/apiError";
 
 const exportAxios = axios.create({
   withCredentials: true,
@@ -15,41 +15,6 @@ exportAxios.interceptors.request.use((config) => {
   config.baseURL = getPublicEnv().CODE_GENERATOR_URL;
   return applyDevDataSource(config, "CODE_GENERATOR_URL");
 });
-
-function parseFilename(disposition: string | undefined, fallback: string): string {
-  if (!disposition) return fallback;
-  const match = /filename="?([^"]+)"?/.exec(disposition);
-  return match?.[1] ?? fallback;
-}
-
-function triggerDownload(blob: Blob, filename: string): void {
-  const url = window.URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.URL.revokeObjectURL(url);
-}
-
-export interface DownloadOutcome {
-  error: string | null;
-  code?: string;
-}
-
-// Direct axios, not axiosWrapper: needs the headers, and errors arrive as blobs apiFailure reads.
-async function download(endpoint: string, fallbackName: string): Promise<DownloadOutcome> {
-  try {
-    const response = await exportAxios.get<Blob>(endpoint, { responseType: "blob" });
-    const filename = parseFilename(response.headers["content-disposition"], fallbackName);
-    triggerDownload(response.data, filename);
-    return { error: null };
-  } catch (error) {
-    const { message, code } = await apiFailure(error, "ERR_EXPORT_FAILED");
-    return { error: message, code };
-  }
-}
 
 export const EXPORT_PHASES = [
   "spec",
@@ -67,8 +32,8 @@ export interface ExportRun {
   projectId: string;
   status: ExportStatus;
   phase?: ExportPhase;
-  filename?: string;
-  byteSize?: number;
+  /** The project folder the run renders into. */
+  folder?: string;
   errorCode?: string;
   startedAt: string;
   finishedAt?: string;
@@ -117,9 +82,9 @@ export interface ExportHistoryEntry {
   status: ExportHistoryStatus;
   actorUserId: string;
   actorTokenName?: string;
-  filename?: string;
+  /** The project folder the run rendered into, as genara render does. */
+  folder?: string;
   byteSize?: number;
-  archiveExpired: boolean;
   errorCode?: string;
   /** Plugin id → version. */
   pluginVersions?: Record<string, string>;
@@ -220,7 +185,3 @@ export async function fetchExportHistory(
   if (error) throw new Error(apiErrorMessage(error, "ERR_EXPORT_FAILED"));
   return page;
 }
-
-// fallbackName applies without Content-Disposition, so the file still reads by the project's slug.
-export const downloadExportArchive = (exportId: string, fallbackName: string) =>
-  download(API_ENDPOINTS.EXPORT.DOWNLOAD(exportId), fallbackName);

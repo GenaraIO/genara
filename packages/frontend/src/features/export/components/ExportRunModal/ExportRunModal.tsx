@@ -1,23 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Check, Copy, Download, Plug, ScrollText, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Check, Copy, Plug, ScrollText, X, type LucideIcon } from "lucide-react";
 import { Modal, Tabs } from "@/components/ui";
 import { useT } from "@/i18n";
 import { formatAbsoluteDateTime, formatRelativeTime } from "@/utils/dateTime/time-formater";
 import styles from "./ExportRunModal.module.scss";
-import { downloadExportArchive, type ExportHistoryEntry, type ExportStep } from "../../api";
+import type { ExportHistoryEntry, ExportStep } from "../../api";
 import {
-  archiveIsGone,
   describeActor,
-  describeArchive,
-  formatByteSize,
+  describeDestination,
   formatDuration,
   formatStepDuration,
   FULL_LOG,
   fullTerminal,
   initialStep,
-  isDownloadable,
   plainTerminal,
   shortPluginName,
   stepLabel,
@@ -29,7 +26,6 @@ export interface ExportRunModalProps {
   run: ExportHistoryEntry;
   projectLabel: string;
   onClose: () => void;
-  onError?: (message: string) => void;
 }
 
 const PLUGINS_SHOWN = 6;
@@ -45,28 +41,9 @@ export default function ExportRunModal({ onClose, ...props }: ExportRunModalProp
   );
 }
 
-function RunDetail({ run, projectLabel, onError }: ExportRunModalProps) {
+function RunDetail({ run, projectLabel }: ExportRunModalProps) {
   const t = useT("export");
-  const [pending, setPending] = useState(false);
   const [allPlugins, setAllPlugins] = useState(false);
-  // Here, not through onError: this dialog covers the caller's banner.
-  const [failure, setFailure] = useState<string | null>(null);
-  const [gone, setGone] = useState(false);
-
-  const download = async () => {
-    setPending(true);
-    setFailure(null);
-    const { error, code } = await downloadExportArchive(
-      run.id,
-      run.filename ?? `${projectLabel}.zip`,
-    );
-    setPending(false);
-    if (!error) return;
-
-    setFailure(error);
-    if (archiveIsGone(code)) setGone(true);
-    else onError?.(error);
-  };
 
   const steps = run.steps ?? [];
   const log = run.log ?? [];
@@ -99,7 +76,7 @@ function RunDetail({ run, projectLabel, onError }: ExportRunModalProps) {
               },
               {
                 what: projectLabel,
-                where: describeArchive(run),
+                where: describeDestination(run),
                 when: formatRelativeTime(run.startedAt),
                 who: describeActor(run),
               },
@@ -107,26 +84,11 @@ function RunDetail({ run, projectLabel, onError }: ExportRunModalProps) {
           </p>
         </div>
         <div className={styles.headActions}>
-          {isDownloadable(run) && !gone && (
-            <button
-              type="button"
-              className="cta-button medium-button"
-              onClick={() => void download()}
-              disabled={pending}>
-              <Download size={16} aria-hidden="true" />
-              {t("modal.download")}
-            </button>
-          )}
           <Modal.Close />
         </div>
       </Modal.Header>
 
       <Modal.Body className={styles.body}>
-        {failure && (
-          <p className={styles.failure} role="alert">
-            {failure}
-          </p>
-        )}
         <div className={styles.columns}>
           <Tabs.Root
             value={selected}
@@ -174,17 +136,7 @@ function RunDetail({ run, projectLabel, onError }: ExportRunModalProps) {
               <h3 className={styles.blockTitle}>{t("modal.output")}</h3>
               <dl className={styles.facts}>
                 {run.fileCount !== undefined && <Fact label={t("modal.files")} value={String(run.fileCount)} />}
-                <Fact label={t("modal.size")} value={formatByteSize(run.byteSize) ?? "—"} />
-                <Fact
-                  label={t("modal.archive")}
-                  value={t(
-                    run.status !== "succeeded"
-                      ? "modal.archive.none"
-                      : run.archiveExpired
-                        ? "modal.archive.expired"
-                        : "modal.archive.ready",
-                  )}
-                />
+                {run.folder && <Fact label={t("modal.folder")} value={run.folder} />}
                 {run.checksum && (
                   <Fact
                     label={t("modal.checksum")}

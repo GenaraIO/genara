@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { Download, Loader2 } from "lucide-react";
+import { FolderOutput, Loader2 } from "lucide-react";
 import styles from "./ExportRunButton.module.scss";
 import { useT } from "@/i18n";
 import { toast } from "@/store/toastStore";
@@ -18,7 +18,7 @@ export interface ExportRunButtonProps {
   className?: string;
 }
 
-// Always starts a fresh export; a finished archive is downloaded from the history.
+// Always starts a fresh export; it renders into the project folder, as genara render does.
 export default function ExportRunButton({
   begin,
   adopted,
@@ -39,7 +39,7 @@ export default function ExportRunButton({
   useEffect(() => {
     if (run?.status !== "ready" || announced.current === run.id) return;
     announced.current = run.id;
-    toast.success(t("button.ready"), { detail: t("button.readyDetail") });
+    toast.success(t("button.ready"), { detail: run.folder ?? t("button.readyDetail") });
   }, [run, t]);
 
   // In an effect, not render: the caller sets state from this, and setState in a child's render is forbidden.
@@ -60,7 +60,7 @@ export default function ExportRunButton({
         {busy ? (
           <Loader2 size={16} className={styles.spinner} aria-hidden="true" />
         ) : (
-          <Download size={16} aria-hidden="true" />
+          <FolderOutput size={16} aria-hidden="true" />
         )}
         {label}
       </button>

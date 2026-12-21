@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import Link from "next/link";
-import { FileArchive } from "lucide-react";
-import { Checkbox, Radio, Select, Textbox } from "@/components/ui";
+import { FolderOpen } from "lucide-react";
+import { Radio } from "@/components/ui";
 import { usePlugins } from "@/features/plugin";
 import { useT } from "@/i18n";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
@@ -16,20 +16,14 @@ import InstantExportButton from "../InstantExportButton/InstantExportButton";
 export interface NewExportPanelProps {
   projectId: string;
   projectRef: ProjectRef;
-  /** Names the archive; the caller passes the project's current slug. */
+  /** The project's current slug, for the command line equivalent. */
   projectSlug: string;
+  /** The project folder the export renders into. */
+  folder?: string;
   serviceCount: number;
   onStart?: () => void;
   onError?: (message: string) => void;
 }
-
-/** Shown as the archive's contents; what actually lands in it is the plugins' business. */
-const ARCHIVE_EXTRAS = [
-  { id: "compose", file: "docker-compose.yml", hint: "extra.compose", on: true },
-  { id: "readme", label: "extra.readme", hint: "extra.readme.hint", on: true },
-  { id: "env", file: ".env.example", hint: "extra.env", on: true },
-  { id: "git", label: "extra.git", hint: "extra.git.hint", on: false },
-] as const;
 
 const STACK_CATEGORIES = ["framework", "persistence", "deployment"];
 
@@ -37,15 +31,16 @@ export default function NewExportPanel({
   projectId,
   projectRef,
   projectSlug,
+  folder,
   serviceCount,
   onStart,
   onError,
 }: NewExportPanelProps) {
   const t = useT("export");
   const code = (chunks: ReactNode) => <code>{chunks}</code>;
-  // The field holds the name only; the extension is not the user's to type.
-  const [baseName, setBaseName] = useState(projectSlug);
-  const fileName = `${baseName.trim() || projectSlug}.zip`;
+  // What the button does, typed in a terminal: the same render, the same folder.
+  const command = `genara render --project ${projectSlug}`;
+  const target = folder ?? t("destination.folder");
   const runs = useExportRuns();
   const { data: plugins = [] } = usePlugins(projectId);
 
@@ -68,10 +63,10 @@ export default function NewExportPanel({
         <h3 className={styles.stepTitle}>{t("panel.destination")}</h3>
         <div className={styles.options}>
           <label className={`${styles.option} ${styles.optionTrailing} ${styles.optionActive}`}>
-            <FileArchive size={16} className={styles.optionIcon} aria-hidden="true" />
+            <FolderOpen size={16} className={styles.optionIcon} aria-hidden="true" />
             <span className={styles.optionBody}>
-              <span className={styles.optionTitle}>{t("destination.zip")}</span>
-              <span className={styles.optionNote}>{t("panel.zipNote")}</span>
+              <span className={styles.optionTitle}>{t("destination.folder")}</span>
+              <span className={styles.optionNote}>{t("panel.folderNote")}</span>
             </span>
             <Radio.Input name="export-destination" checked readOnly />
             <Radio.Indicator className={styles.optionMark} />
@@ -79,46 +74,13 @@ export default function NewExportPanel({
         </div>
 
         <div className={styles.fields}>
-          <div className={styles.fieldGrid}>
-            <Textbox.Root label={t("panel.fileName")}>
-              <Textbox.InputWrapper>
-                <Textbox.Input
-                  className={styles.fileName}
-                  value={baseName}
-                  onChange={(event) => setBaseName(event.target.value)}
-                />
-              </Textbox.InputWrapper>
-              <Textbox.Helper>
-                <span className={styles.fileName}>{fileName}</span>
-              </Textbox.Helper>
-            </Textbox.Root>
-
-            <Select.Root label={t("panel.layout")}>
-              <Select.Input
-                ariaLabel={t("panel.layout")}
-                value="per-service"
-                options={[{ value: "per-service", label: t("panel.perService") }]}
-                disabled
-              />
-            </Select.Root>
-          </div>
-
-          <div className={styles.extras}>
-            {ARCHIVE_EXTRAS.map((extra) => (
-              <Checkbox key={extra.id} className={styles.extra}>
-                <Checkbox.Input checked={extra.on} disabled readOnly />
-                <Checkbox.Indicator />
-                <Checkbox.Label>
-                  {"file" in extra ? extra.file : t(extra.label)}{" "}
-                  <span className={styles.extraHint}>{t(extra.hint)}</span>
-                </Checkbox.Label>
-              </Checkbox>
-            ))}
-          </div>
-
-          <p className={styles.note}>
-            {t("panel.zipNoteLong")}
-          </p>
+          <dl className={styles.facts}>
+            <dt>{t("panel.folder")}</dt>
+            <dd className={styles.path}>{target}</dd>
+            <dt>{t("panel.command")}</dt>
+            <dd className={styles.path}>{command}</dd>
+          </dl>
+          <p className={styles.note}>{t("panel.folderNoteLong")}</p>
         </div>
       </section>
 
@@ -177,7 +139,7 @@ export default function NewExportPanel({
         <div className={styles.result}>
           <span className={styles.resultLine}>
             {t("panel.whole")} →{" "}
-            {t.rich("result.zip", { code }, { file: fileName })}
+            {t.rich("result.folder", { code }, { folder: target })}
           </span>
           <span className={styles.resultMeta}>
             {t("scope.services", { count: serviceCount })} ·{" "}
