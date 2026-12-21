@@ -648,30 +648,6 @@ export interface CloudProjectsGraphArgs {
   project: string;
 }
 
-/** The input of `cloud import list-leftovers`. */
-export interface CloudImportListLeftoversArgs {
-  /** id of the project */
-  project: string;
-}
-
-/** The input of `cloud import update-leftover`. */
-export interface CloudImportUpdateLeftoverArgs {
-  /** id of the import leftover */
-  id: string;
-  /** id of the project */
-  project: string;
-  /** OPEN or DISMISSED */
-  status: string;
-}
-
-/** The input of `cloud import recheck-leftovers`. */
-export interface CloudImportRecheckLeftoversArgs {
-  /** id of the project */
-  project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
-}
-
 /** The input of `cloud plugins overview`. */
 export interface CloudPluginsOverviewArgs {
   /** id of the project */
@@ -1308,60 +1284,6 @@ export interface CloudProjectsResolveArgs {
   handle: string;
   /** slug */
   slug: string;
-}
-
-/** The input of `cloud import apply`. */
-export interface CloudImportApplyArgs {
-  /** name of the project */
-  name: string;
-  /** short name for addresses and commands, such as my-shop */
-  slug: string;
-  /** what it is for, in a sentence or two */
-  description?: string;
-  /** microservice, monolith, serverless or event-driven */
-  architecture?: string;
-  /** the services, as JSON */
-  services?: unknown[];
-  /** the data types, as JSON */
-  dataTypes?: unknown[];
-  /** the endpoints, as JSON */
-  endpoints?: unknown[];
-  /** the variables, as JSON */
-  variables?: unknown[];
-  /** the databases, as JSON */
-  databases?: unknown[];
-  /** the tables, as JSON */
-  tables?: unknown[];
-  /** the plugins to install, as ids such as genara/nestjs */
-  plugins?: string[];
-  /** which services each plugin renders, as JSON */
-  pluginScopes?: unknown;
-  /** what the scan found but could not place, as JSON */
-  leftovers?: unknown[];
-}
-
-/** The input of `cloud import probe`. */
-export interface CloudImportProbeArgs {
-  /** the repository, as a git URL */
-  source: string;
-  /** the branch to read; the default branch when left out */
-  branch?: string;
-  /** paths not to read, such as vendor/ */
-  skip?: string[];
-  /** paths to read even if they would be skipped */
-  include?: string[];
-}
-
-/** The input of `cloud import scan`. */
-export interface CloudImportScanArgs {
-  /** the repository, as a git URL */
-  source: string;
-  /** the branch to read; the default branch when left out */
-  branch?: string;
-  /** paths not to read, such as vendor/ */
-  skip?: string[];
-  /** paths to read even if they would be skipped */
-  include?: string[];
 }
 
 /** The input of `cloud predefined-data-types list`. */

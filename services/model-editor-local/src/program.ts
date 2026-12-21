@@ -60,9 +60,6 @@ import { register as registerLocalExternalToolsUpdate } from './commands/local-e
 import { register as registerLocalExternalToolsLink } from './commands/local-external-tools-link.js';
 import { register as registerLocalExternalToolsUnlink } from './commands/local-external-tools-unlink.js';
 import { register as registerLocalProjectsGraph } from './commands/local-projects-graph.js';
-import { register as registerLocalImportListLeftovers } from './commands/local-import-list-leftovers.js';
-import { register as registerLocalImportUpdateLeftover } from './commands/local-import-update-leftover.js';
-import { register as registerLocalImportRecheckLeftovers } from './commands/local-import-recheck-leftovers.js';
 import { register as registerLocalPluginsOverview } from './commands/local-plugins-overview.js';
 import { register as registerLocalPluginsDelete } from './commands/local-plugins-delete.js';
 import { register as registerLocalPluginsUpdate } from './commands/local-plugins-update.js';
@@ -119,9 +116,6 @@ import { register as registerLocalWorkflowsGetCanvas } from './commands/local-wo
 import { register as registerLocalWorkflowsSaveCanvas } from './commands/local-workflows-save-canvas.js';
 import { register as registerLocalServicesDependencies } from './commands/local-services-dependencies.js';
 import { register as registerLocalProjectsResolve } from './commands/local-projects-resolve.js';
-import { register as registerLocalImportApply } from './commands/local-import-apply.js';
-import { register as registerLocalImportProbe } from './commands/local-import-probe.js';
-import { register as registerLocalImportScan } from './commands/local-import-scan.js';
 import { register as registerLocalPredefinedDataTypesList } from './commands/local-predefined-data-types-list.js';
 import { register as registerLocalProjectsTrash } from './commands/local-projects-trash.js';
 import { register as registerLocalHistoryRestore } from './commands/local-history-restore.js';
@@ -225,9 +219,6 @@ export function buildProgram(): Command {
   registerLocalExternalToolsLink(program);
   registerLocalExternalToolsUnlink(program);
   registerLocalProjectsGraph(program);
-  registerLocalImportListLeftovers(program);
-  registerLocalImportUpdateLeftover(program);
-  registerLocalImportRecheckLeftovers(program);
   registerLocalPluginsOverview(program);
   registerLocalPluginsDelete(program);
   registerLocalPluginsUpdate(program);
@@ -284,9 +275,6 @@ export function buildProgram(): Command {
   registerLocalWorkflowsSaveCanvas(program);
   registerLocalServicesDependencies(program);
   registerLocalProjectsResolve(program);
-  registerLocalImportApply(program);
-  registerLocalImportProbe(program);
-  registerLocalImportScan(program);
   registerLocalPredefinedDataTypesList(program);
   registerLocalProjectsTrash(program);
   registerLocalHistoryRestore(program);
@@ -302,7 +290,6 @@ export function buildProgram(): Command {
   commandFor(program, ["local","enums"]).description("the enums: list, create, delete, get, update, can-delete");
   commandFor(program, ["local","events"]).description("the events: list, create, delete, get, update, can-delete");
   commandFor(program, ["local","external-tools"]).description("the external tools: list, create, delete, get, update, link, unlink");
-  commandFor(program, ["local","import"]).description("list-leftovers, update-leftover, recheck-leftovers, apply, probe, scan");
   commandFor(program, ["local","plugins"]).description("overview, delete, update");
   commandFor(program, ["local","processes"]).description("the processes of a service: list-all, list, create, delete, get, update, can-delete");
   commandFor(program, ["local","rule-sets"]).description("the rule sets: list, create, delete, update, can-delete, attach-fields, detach");

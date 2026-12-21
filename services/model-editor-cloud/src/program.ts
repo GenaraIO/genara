@@ -60,9 +60,6 @@ import { register as registerCloudExternalToolsUpdate } from './commands/cloud-e
 import { register as registerCloudExternalToolsLink } from './commands/cloud-external-tools-link.js';
 import { register as registerCloudExternalToolsUnlink } from './commands/cloud-external-tools-unlink.js';
 import { register as registerCloudProjectsGraph } from './commands/cloud-projects-graph.js';
-import { register as registerCloudImportListLeftovers } from './commands/cloud-import-list-leftovers.js';
-import { register as registerCloudImportUpdateLeftover } from './commands/cloud-import-update-leftover.js';
-import { register as registerCloudImportRecheckLeftovers } from './commands/cloud-import-recheck-leftovers.js';
 import { register as registerCloudPluginsOverview } from './commands/cloud-plugins-overview.js';
 import { register as registerCloudPluginsDelete } from './commands/cloud-plugins-delete.js';
 import { register as registerCloudPluginsUpdate } from './commands/cloud-plugins-update.js';
@@ -119,9 +116,6 @@ import { register as registerCloudWorkflowsGetCanvas } from './commands/cloud-wo
 import { register as registerCloudWorkflowsSaveCanvas } from './commands/cloud-workflows-save-canvas.js';
 import { register as registerCloudServicesDependencies } from './commands/cloud-services-dependencies.js';
 import { register as registerCloudProjectsResolve } from './commands/cloud-projects-resolve.js';
-import { register as registerCloudImportApply } from './commands/cloud-import-apply.js';
-import { register as registerCloudImportProbe } from './commands/cloud-import-probe.js';
-import { register as registerCloudImportScan } from './commands/cloud-import-scan.js';
 import { register as registerCloudPredefinedDataTypesList } from './commands/cloud-predefined-data-types-list.js';
 import { register as registerCloudProjectsTrash } from './commands/cloud-projects-trash.js';
 import { register as registerCloudHistoryRestore } from './commands/cloud-history-restore.js';
@@ -225,9 +219,6 @@ export function buildProgram(): Command {
   registerCloudExternalToolsLink(program);
   registerCloudExternalToolsUnlink(program);
   registerCloudProjectsGraph(program);
-  registerCloudImportListLeftovers(program);
-  registerCloudImportUpdateLeftover(program);
-  registerCloudImportRecheckLeftovers(program);
   registerCloudPluginsOverview(program);
   registerCloudPluginsDelete(program);
   registerCloudPluginsUpdate(program);
@@ -284,9 +275,6 @@ export function buildProgram(): Command {
   registerCloudWorkflowsSaveCanvas(program);
   registerCloudServicesDependencies(program);
   registerCloudProjectsResolve(program);
-  registerCloudImportApply(program);
-  registerCloudImportProbe(program);
-  registerCloudImportScan(program);
   registerCloudPredefinedDataTypesList(program);
   registerCloudProjectsTrash(program);
   registerCloudHistoryRestore(program);
@@ -302,7 +290,6 @@ export function buildProgram(): Command {
   commandFor(program, ["cloud","enums"]).description("the enums: list, create, delete, get, update, can-delete");
   commandFor(program, ["cloud","events"]).description("the events: list, create, delete, get, update, can-delete");
   commandFor(program, ["cloud","external-tools"]).description("the external tools: list, create, delete, get, update, link, unlink");
-  commandFor(program, ["cloud","import"]).description("list-leftovers, update-leftover, recheck-leftovers, apply, probe, scan");
   commandFor(program, ["cloud","plugins"]).description("overview, delete, update");
   commandFor(program, ["cloud","processes"]).description("the processes of a service: list-all, list, create, delete, get, update, can-delete");
   commandFor(program, ["cloud","rule-sets"]).description("the rule sets: list, create, delete, update, can-delete, attach-fields, detach");
