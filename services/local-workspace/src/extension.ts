@@ -11,7 +11,7 @@ import { openBrowser } from '../../../packages/cli-kit/src/browser';
 import { assertFolderFree, readFolderProject, resolveProjectFolder } from '../../../packages/core/src/project-folder';
 import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
 import { serveApiLines } from './local-api';
-import { importLocalProject, initLocalProject, renderLocalProject } from './local-project';
+import { importLocalProject, initLocalProject, prepareFolderProject, renderLocalProject } from './local-project';
 import { findAppDir, findBuiltServer, findNodeBinary, linkExternals, useBuiltApp } from './server-process';
 
 // The local side of Genara: the web app, the local database, and local projects. The other extensions reach the
@@ -27,15 +27,15 @@ export const studioAddress = (host: string, port: string): string => `http://${[
  */
 export async function announceWhenReady(
   url: string,
-  options: { open: boolean; running?: () => boolean; reachable?: (url: string) => Promise<boolean>; openUrl?: (url: string) => void; say?: (line: string) => void; tries?: number; pause?: number } = { open: false },
+  options: { open: boolean; page?: string; running?: () => boolean; reachable?: (url: string) => Promise<boolean>; openUrl?: (url: string) => void; say?: (line: string) => void; tries?: number; pause?: number } = { open: false },
 ): Promise<boolean> {
   const reachable = options.reachable ?? ((target: string) => fetch(target, { method: 'HEAD' }).then(() => true, () => false));
   const say = options.say ?? ((line: string) => process.stderr.write(`${line}\n`));
   const running = options.running ?? (() => true);
   for (let attempt = 0; attempt < (options.tries ?? 240) && running(); attempt += 1) {
     if ((await reachable(url)) && running()) {
-      say(`Genara Studio is running at ${url} (ctrl-c stops it)`);
-      if (options.open) (options.openUrl ?? openBrowser)(url);
+      say(`Genara Studio is running at ${url}${options.page ?? ''} (ctrl-c stops it)`);
+      if (options.open) (options.openUrl ?? openBrowser)(`${url}${options.page ?? ''}`);
       return true;
     }
     await new Promise((resolve) => setTimeout(resolve, options.pause ?? 500));
@@ -54,12 +54,19 @@ export async function runStudio(flags: Flags): Promise<void> {
   const command = built ? [findNodeBinary(), built] : ['bunx', 'next', 'dev', '-H', host, '-p', port];
   const appDir = built ? findAppDir(built) : undefined;
   if (appDir) linkExternals(appDir);
+  // In a project folder the web app opens on its project; a project of the platform shows as its pulled copy.
+  useBuiltApp();
+  const folderProject = await prepareFolderProject(process.cwd()).catch((error: unknown) => {
+    process.stderr.write(`genara: the project of this folder cannot be shown: ${error instanceof Error ? error.message : String(error)}\n`);
+    return null;
+  });
+  if (folderProject) process.stderr.write(`Project ${folderProject.name}${folderProject.note ? `: ${folderProject.note}` : ''}\n`);
   const running = runInherited(command, built ? { env: { ...process.env, PORT: port, HOSTNAME: host, GENARA_APP_DIR: appDir }, forwardSignals: true } : { cwd: frontend!, forwardSignals: true });
   let stopped = false;
   const stop = (): void => void (stopped = true);
   running.then(stop, stop);
   const open = hasTerminal() && process.env.BROWSER !== 'none';
-  void announceWhenReady(studioAddress(host, port), { open, running: () => !stopped });
+  void announceWhenReady(studioAddress(host, port), { open, running: () => !stopped, page: folderProject ? `/project/${encodeURIComponent(folderProject.slug)}` : undefined });
   process.exitCode = await running;
 }
 

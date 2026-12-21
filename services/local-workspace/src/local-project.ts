@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { CliError } from '../../../packages/core/src/errors';
 import type { RenderToFolderOptions, RenderToFolderResult } from '../../../packages/core/src/spec/render';
@@ -45,5 +47,53 @@ export async function importLocalProject(file: string, folder: string | undefine
   } catch (error) {
     if (error instanceof SpecImportError && error.code === 'ERR_PROJECT_EXISTS') throw new CliError('conflict_exists', error.message, 'Delete it first with `genara model projects delete <id>`, or keep working on it.');
     throw error;
+  }
+}
+
+export type FolderProject = { slug: string; name: string; note?: string };
+
+/**
+ * The project of a folder, ready for the web app: what `genara studio` opens when it starts in a project folder.
+ * - backend local: the project of the local database; a project the database lacks (a cloned repository) is created
+ *   from the folder's .genara/spec.json, every id kept.
+ * - backend cloud (or a local project linked to the platform): the model lives on the platform; the web app shows its
+ *   copy from .genara/spec.json, as the last `genara run` pulled it, refreshed whenever that file changed.
+ * Null outside a project folder, or when there is nothing to show.
+ */
+export async function prepareFolderProject(cwd: string): Promise<FolderProject | null> {
+  const { backendOf, findProjectRoot, readProjectState } = await import('../../../packages/core/src/config');
+  const root = findProjectRoot(cwd);
+  const state = root ? readProjectState(root) : null;
+  if (!root || !state) return null;
+  const db = await openLocalDb();
+  const local = backendOf(state) === 'local';
+  const row = await db.project.findFirst({ where: { id: state.projectId, deleted_at: null } });
+  const spec = readFolderSpec(root);
+  if (local && row) return { slug: row.slug, name: row.name };
+  if (!spec) return row ? { slug: row.slug, name: row.name } : null;
+  const { importProjectSpecification } = await import('../../../packages/core/src/spec/import');
+  if (local) {
+    const created = await importProjectSpecification(spec.value as never, { folder: root, projectId: state.projectId });
+    return { slug: created.slug, name: created.name, note: `created from ${spec.file}` };
+  }
+  // A copy of a platform project: replaced when the specification changed since it was taken.
+  const { readMirror, writeMirror } = await import('./mirrors');
+  const fresh = row && readMirror(state.projectId) === spec.sha;
+  const pulled = `the model as the last \`genara run\` pulled it (${spec.modified.toISOString()}); edit it with \`genara model\`, changes in the web app stay local`;
+  if (fresh) return { slug: row.slug, name: row.name, note: pulled };
+  if (row) await db.project.delete({ where: { id: row.id } });
+  const created = await importProjectSpecification(spec.value as never, { folder: root, projectId: state.projectId, slug: row?.slug });
+  writeMirror(state.projectId, spec.sha);
+  return { slug: created.slug, name: created.name, note: pulled };
+}
+
+function readFolderSpec(root: string): { file: string; value: unknown; sha: string; modified: Date } | null {
+  const file = path.join(root, '.genara', 'spec.json');
+  if (!existsSync(file)) return null;
+  const text = readFileSync(file, 'utf8');
+  try {
+    return { file: path.relative(process.cwd(), file) || file, value: JSON.parse(text), sha: createHash('sha256').update(text).digest('hex'), modified: statSync(file).mtime };
+  } catch {
+    return null;
   }
 }

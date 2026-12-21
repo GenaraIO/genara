@@ -105,6 +105,16 @@ genara studio --port 4000
 
 Options: `--port <n>` (default 3000, or `PORT`), `--host <address>` (default `127.0.0.1`, or `HOST`).
 
+In a project folder (or below one) the web app opens on that folder's project:
+
+| `.genara/project.json` | What the web app shows |
+| --- | --- |
+| `backend: local` | the local project; one the local database lacks (a cloned repository) is created from `.genara/spec.json`, every id kept |
+| `backend: cloud` | a copy of the platform project from `.genara/spec.json`, as the last `genara run` pulled it; refreshed when that file changed. Edit the platform project with `genara model`: changes in the web app stay in the local copy and are replaced at the next refresh |
+
+A local render (the export of the web app, `genara render --project`) links its folder: a folder without
+`.genara/project.json` gets one with `backend: local`.
+
 ### init
 
 Creates a local project in the database and writes its pointer file into the folder.

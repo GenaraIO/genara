@@ -117,6 +117,17 @@ export function writeProjectState(root: string, state: ProjectState): void {
   writeFileSync(projectFile(root), `${JSON.stringify(state, null, 2)}\n`, 'utf8');
 }
 
+/**
+ * Links a folder to the local project rendered into it, so the CLI knows it there (genara model, genara render): a
+ * folder without .genara/project.json gets one with backend local, a pointer of that project without a backend (written
+ * before there were backends) gets backend local. A pointer that names a backend or another project stays as it is.
+ */
+export function linkFolderToLocalProject(root: string, projectId: string): void {
+  const state = readProjectState(root);
+  if (!state) return writeProjectState(root, { projectId, backend: 'local' });
+  if (state.projectId === projectId && state.backend === undefined) writeProjectState(root, { ...state, backend: 'local' });
+}
+
 export const requireProjectState = (root: string): ProjectState => {
   const state = readProjectState(root);
   if (!state) throw new CliError('not_linked', `${root} is not linked to a project`, 'Run `genara link` to pick a project, or `genara link <slug|id>`.');

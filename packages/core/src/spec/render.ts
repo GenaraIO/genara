@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import type { FileStore } from '@genara-io/engine';
 import type { ProjectSpecification } from '@genara-io/model';
 import { getDb } from '../db';
+import { linkFolderToLocalProject } from '../config';
 import { loadPreviousPlugins, syncRenderSpec, type SyncResult } from '../sync/render';
 import { DiskStore } from '../sync/disk-store';
 import { listLocalSources, loadPluginSet, scanLocalPath, type LocalSource } from '../plugins/sources';
@@ -71,6 +72,8 @@ export async function renderProjectToFolder(projectId: string, options: RenderTo
     const set = await loadPluginSet(wanted, { sources, nodeModules: options.nodeModules });
     if (set.errors.length > 0) return emptyResult(projectId, project.folder_path, dryRun, set.errors);
     mkdirSync(project.folder_path, { recursive: true });
+    // The rendered folder is the project's folder: the CLI finds the project there as it finds it after genara init.
+    if (!dryRun) linkFolderToLocalProject(project.folder_path, projectId);
     const disk = new DiskStore(project.folder_path);
     const store = dryRun ? new OverlayStore(disk) : disk;
     const previous = await loadPreviousPlugins(store, set.plugins, (missing) => loadPluginSet(missing, { sources, nodeModules: options.nodeModules }));

@@ -1,7 +1,6 @@
-import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { ProjectSpecification } from '@genara-io/model';
-import { ensureStateDir } from '../config';
+import { linkFolderToLocalProject } from '../config';
 import { getDb } from '../db';
 import { pickFreeSlug } from '../projects';
 import { assertFolderFree } from '../project-folder';
@@ -151,6 +150,7 @@ export async function importProjectSpecification(spec: Spec, options: ImportOpti
         })),
       });
   });
-  await writeFile(resolve(ensureStateDir(folder), 'project.json'), `${JSON.stringify({ projectId: id, backend: 'local' }, null, 2)}\n`);
+  // A pointer that names its backend stays: the copy of a platform project keeps pointing at the platform.
+  linkFolderToLocalProject(folder, id);
   return { id, name, slug, folder };
 }
