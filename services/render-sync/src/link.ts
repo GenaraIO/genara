@@ -5,8 +5,14 @@ import { assertTerminal, promptSelect, type PromptInput, type PromptOutput } fro
 
 export function linkCommand(root: string, projectId: string, serviceIds: string[] = [], project?: ProjectSummary): void {
   // The format commands belong to the folder, not the project: linking anew keeps them.
-  const format = readProjectState(root)?.format;
-  writeProjectState(root, { projectId, ...(serviceIds.length > 0 ? { serviceIds } : {}), ...(format !== undefined ? { format } : {}) });
+  const current = readProjectState(root);
+  const format = current?.format;
+  const services = serviceIds.length > 0 ? { serviceIds } : {};
+  // A local project keeps its model here and is bound to the platform project: genara push and genara run use that.
+  if (current?.backend === 'local') {
+    const { serviceIds: _old, ...rest } = current;
+    writeProjectState(root, { ...rest, cloud: { projectId }, ...services });
+  } else writeProjectState(root, { projectId, backend: 'cloud', ...services, ...(format !== undefined ? { format } : {}) });
   const label = project ? `${project.name || project.slug}${project.slug && project.name ? ` (${project.slug})` : ''}` : projectId;
   console.log(`linked ${root} to project ${label}`);
 }

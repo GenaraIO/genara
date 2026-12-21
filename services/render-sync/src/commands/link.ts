@@ -7,7 +7,7 @@ import { link } from '../handlers/link.js';
 export function register(program: Command): void {
   commandFor(program, ["link"])
     .description("choose the platform project this folder renders")
-    .addHelpText('after', "\nWrites .genara/project.json with the project and, optionally, the services this folder renders; nothing is downloaded yet. genara run and genara watch then pull the renders of this project, and genara cloud edits it without --project. Like git remote add, once per folder. --list shows the projects.\n\nExamples:\n  genara link\n  genara link --list --json\n  genara link shop\n  genara link shop svc-1 svc-2")
+    .addHelpText('after', "\nWrites .genara/project.json with the project and, optionally, the services this folder renders; nothing is downloaded yet. genara run and genara watch then pull the renders of this project, and genara model edits it without --project. In a folder with a local project the project stays local and the link names the platform project it renders from. Like git remote add, once per folder. --list shows the projects.\n\nExamples:\n  genara link\n  genara link --list --json\n  genara link shop\n  genara link shop svc-1 svc-2")
     .argument("[project]", "project slug or id")
     .argument("[service]", "service ids this folder renders, comma-separated")
     .option("--list", "list the projects instead")

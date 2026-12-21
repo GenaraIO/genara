@@ -8,16 +8,15 @@ the way kubectl runs its plugins. Install only the extensions you need:
 | `@genara-io/cli` | `genara` itself: `help`, `extension list`, and the dispatch to the extensions |
 | `@genara-io/render-sync` | `login`, `link`, `run`, `watch`, `publish`: the Genara platform |
 | `@genara-io/local-workspace` | `studio`, `init`: the web app and the local database |
-| `@genara-io/model-editor-local` | `local <noun> <verb>` on local projects: `local services list`, `local endpoints create`, ... (needs local-workspace) |
-| `@genara-io/model-editor-cloud` | `cloud <noun> <verb>` on platform projects (needs `genara login`) |
+| `@genara-io/model-editor` | `model <noun> <verb>` on the project of the folder: `model services list`, `model endpoints create`, ... (a local project needs local-workspace, a platform project `genara login`) |
 | `@genara-io/plugin-authoring` | `render`, `plugin dev`, `plugin pack`, `plugin trust`: plugin authoring |
 
 ```sh
 npm install -g @genara-io/cli         # the core, once
-genara extension install render-sync  # then only what you need: render-sync, local-workspace, model-editor-local, model-editor-cloud, plugin-authoring
+genara extension install render-sync  # then only what you need: render-sync, local-workspace, model-editor, plugin-authoring
 genara extension list --all           # what is installed, where, and what is not
 genara extension upgrade              # every official extension to its latest version
-genara extension uninstall cloud
+genara extension uninstall model
 ```
 
 `extension install` runs npm, or bun when genara itself was installed with bun (`GENARA_PACKAGE_MANAGER=npm|bun`
@@ -51,7 +50,7 @@ These options work on every command.
 | `--no-color` | Plain text. `NO_COLOR` does the same. Colour is only used in a terminal. |
 | `--help`, `-h` | Show help for the command. |
 
-The commands that edit a model (`genara local <noun> <verb>`, `genara cloud <noun> <verb>`) print the answer short,
+The commands that edit a model (`genara model <noun> <verb>`) print the answer short,
 like `kubectl get`: a list as a table with name, id, a few telling fields and the age; one entry as its set fields,
 with nested lists as tables. `--details` prints the whole answer as YAML, `--json` as JSON.
 
@@ -312,14 +311,14 @@ the verb comes from the endpoint's name. `genara local --help` lists the nouns, 
 `genara local <noun> <verb> --help` the options.
 
 ```sh
-genara local projects list
-genara local services create --project shop --name orders --base-url /orders
-genara local services list --project shop
-genara local endpoints create --project shop --service <id> --name "List orders" --method GET --path /orders
-genara local data-types create --project shop --name Order --fields '[{"name":"id","type":"STRING","isRequired":true,"isArray":false}]'
-genara local services update <id> --project shop --description "the orders"
-genara local services can-delete <id> --project shop
-genara local services delete <id> --project shop --cascade --plan <planHash of can-delete>
+genara model projects list
+genara model services create --project shop --name orders --base-url /orders
+genara model services list --project shop
+genara model endpoints create --project shop --service <id> --name "List orders" --method GET --path /orders
+genara model data-types create --project shop --name Order --fields '[{"name":"id","type":"STRING","isRequired":true,"isArray":false}]'
+genara model services update <id> --project shop --description "the orders"
+genara model services can-delete <id> --project shop
+genara model services delete <id> --project shop --cascade --plan <planHash of can-delete>
 ```
 
 - `--project <slug|id>` names the project; without it the command takes the project this folder is
@@ -332,9 +331,17 @@ genara local services delete <id> --project shop --cascade --plan <planHash of c
   `planHash`; `delete --cascade --plan <planHash>` deletes the record with everything listed, and only with that
   list: when the project changed in between, the command stops again.
 
-The local commands reach the database through `genara studio api`, a hidden command of local-workspace that answers one
-JSON request per line; only local-workspace carries the database. `genara cloud <noun> <verb>` has the same commands and
-sends the same calls to the project service of the platform, with the login of `genara login`.
+`genara model` works on the project folder it runs in, or the nearest one above, as git finds its repository:
+`.genara/project.json` names the project and its backend.
+
+| backend | written by | where the calls go |
+| --- | --- | --- |
+| `local` | `genara init` | the local database, through `genara studio api`, a hidden command of local-workspace that answers one JSON request per line |
+| `cloud` | `genara link` in a folder without a project | the project service of the platform, with the login of `genara login` |
+
+`genara link` in a folder with a local project keeps it local and names the platform project in `cloud`: `genara run`
+pulls the renders of that one. `--backend local|cloud` sends one command elsewhere, `--project` names another project;
+outside a project folder a command needs both. A project.json without `backend` predates it and is read as `cloud`.
 
 ## Environment
 

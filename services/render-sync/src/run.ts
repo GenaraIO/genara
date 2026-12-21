@@ -1,7 +1,7 @@
 import { SPEC_SNAPSHOT_PATH, type ChangeOp } from '@genara-io/engine';
 import { fetchSync } from '../../../packages/cli-kit/src/platform';
 import { CliError } from '../../../packages/core/src/errors';
-import { requireCredentials, requireProjectState } from '../../../packages/core/src/config';
+import { requireCredentials, requirePlatformProject } from '../../../packages/core/src/config';
 import { DiskStore } from '../../../packages/core/src/sync/disk-store';
 import { formatChangeSet, formatHints, writeRenderCopies } from '../../../packages/core/src/sync/format-sync';
 import { allowFormatCommands, readFormatSetup, type FormatCommand } from '../../../packages/core/src/sync/formatter';
@@ -16,11 +16,11 @@ const touchesSnapshot = (op: ChangeOp): boolean =>
 /** One sync: the server diffs the spec of the last sync against the current one, the edits land on disk. */
 export async function runOnce(root: string): Promise<RunOutcome> {
   const credentials = requireCredentials();
-  const state = requireProjectState(root);
+  const state = requirePlatformProject(root);
   const store = new DiskStore(root);
   const setup = readFormatSetup(root);
 
-  const result = await fetchSync(credentials, state.projectId, readSpecSnapshot(store), state.serviceIds);
+  const result = await fetchSync(credentials, state.platformProjectId, readSpecSnapshot(store), state.serviceIds);
   const previous = new Map(Object.entries(result.previous ?? {}));
   const formatted = await formatChangeSet(root, store, { ops: result.changeSet.ops.filter((op) => !touchesSnapshot(op)) }, undefined, setup, previous);
   const changeSet = formatted.changeSet;

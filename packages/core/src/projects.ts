@@ -36,7 +36,7 @@ export async function createProject(input: NewProject) {
   assertFolderFree(folder);
   const now = new Date();
   const id = randomUUID();
-  await writeFile(resolve(ensureStateDir(folder), 'project.json'), `${JSON.stringify({ projectId: id }, null, 2)}\n`);
+  await writeFile(resolve(ensureStateDir(folder), 'project.json'), `${JSON.stringify({ projectId: id, backend: 'local' }, null, 2)}\n`);
   return getDb().project.create({
     data: { id, name: input.name, slug: input.slug ?? (await pickFreeSlug(input.name)), description: input.description || null, ...(input.architecture ? { architecture: input.architecture } : {}), folder_path: folder, created_at: now, updated_at: now },
   });

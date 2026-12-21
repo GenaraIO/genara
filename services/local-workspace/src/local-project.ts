@@ -9,7 +9,7 @@ export type InitProjectResult = { id: string; name: string; slug: string; folder
 export async function renderLocalProject(project: string, options: RenderToFolderOptions): Promise<RenderToFolderResult> {
   const db = await openLocalDb();
   const row = await db.project.findFirst({ where: { OR: [{ slug: project }, { id: project }], deleted_at: null } });
-  if (!row) throw new CliError('not_found', `no project called ${project}`, 'It must be a local project: list them with `genara local projects list`, or create one with `genara init <name>`.');
+  if (!row) throw new CliError('not_found', `no project called ${project}`, 'It must be a local project: list them with `genara model projects list`, or create one with `genara init <name>`.');
   const { renderProjectToFolder } = await import('../../../packages/core/src/spec/render');
   return renderProjectToFolder(row.id, resolveOptionPaths(options));
 }
@@ -44,7 +44,7 @@ export async function importLocalProject(file: string, folder: string | undefine
     const project = await importProjectSpecification(spec as never, { folder: path.resolve(folder ?? '.'), name });
     return { id: project.id, name: project.name, slug: project.slug, folder: project.folder };
   } catch (error) {
-    if (error instanceof SpecImportError && error.code === 'ERR_PROJECT_EXISTS') throw new CliError('conflict_exists', error.message, 'Delete it first with `genara local projects delete <id>`, or keep working on it.');
+    if (error instanceof SpecImportError && error.code === 'ERR_PROJECT_EXISTS') throw new CliError('conflict_exists', error.message, 'Delete it first with `genara model projects delete <id>`, or keep working on it.');
     throw error;
   }
 }

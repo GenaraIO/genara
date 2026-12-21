@@ -58,7 +58,7 @@ test('links a directory to a project and its services', () => {
 
   linkCommand(root, 'proj-1', ['svc-1']);
 
-  expect(readProjectState(root)).toEqual({ projectId: 'proj-1', serviceIds: ['svc-1'] });
+  expect(readProjectState(root)).toEqual({ projectId: 'proj-1', backend: 'cloud', serviceIds: ['svc-1'] });
   log.mockRestore();
 });
 
@@ -69,7 +69,7 @@ test('a re-link replaces the project and drops an empty service list', () => {
 
   linkCommand(root, 'proj-2');
 
-  expect(readProjectState(root)).toEqual({ projectId: 'proj-2' });
+  expect(readProjectState(root)).toEqual({ projectId: 'proj-2', backend: 'cloud' });
   log.mockRestore();
 });
 
@@ -81,7 +81,7 @@ test('a re-link keeps the format commands of the folder', () => {
 
   linkCommand(root, 'proj-2');
 
-  expect(readProjectState(root)).toEqual({ projectId: 'proj-2', format });
+  expect(readProjectState(root)).toEqual({ projectId: 'proj-2', backend: 'cloud', format });
   log.mockRestore();
 });
 
@@ -120,7 +120,7 @@ test('binds a slug directly, to the id the platform knows', async () => {
 
   expect(result).toEqual({ linked: true, projectId: 'id-1', slug: 'shop', name: 'Shop', serviceIds: ['svc-1'] });
   expect(log).toHaveBeenCalledWith(`linked ${root} to project Shop (shop)`);
-  expect(readProjectState(root)).toEqual({ projectId: 'id-1', serviceIds: ['svc-1'] });
+  expect(readProjectState(root)).toEqual({ projectId: 'id-1', backend: 'cloud', serviceIds: ['svc-1'] });
 });
 
 test('an unknown reference is not bound', async () => {
@@ -189,7 +189,7 @@ test('with a terminal it lists, lets the arrow keys choose and binds the pick', 
   const result = await running;
 
   expect(result).toMatchObject({ linked: true, projectId: 'id-2', slug: 'blog' });
-  expect(readProjectState(root)).toEqual({ projectId: 'id-2' });
+  expect(readProjectState(root)).toEqual({ projectId: 'id-2', backend: 'cloud' });
 });
 
 test('quitting the picker binds nothing and says so', async () => {
@@ -203,4 +203,15 @@ test('quitting the picker binds nothing and says so', async () => {
 
   await expect(running).rejects.toMatchObject({ code: 'cancelled' });
   expect(readProjectState(root)).toBeNull();
+});
+
+test('a link of a local project keeps it local and names the platform project', () => {
+  const log = spyOn(console, 'log').mockImplementation(() => {});
+  const root = fresh();
+  writeProjectState(root, { projectId: 'local-1', backend: 'local' });
+
+  linkCommand(root, 'cloud-1', ['svc-1']);
+
+  expect(readProjectState(root)).toEqual({ projectId: 'local-1', backend: 'local', cloud: { projectId: 'cloud-1' }, serviceIds: ['svc-1'] });
+  log.mockRestore();
 });

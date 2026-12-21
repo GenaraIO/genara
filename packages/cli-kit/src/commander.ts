@@ -123,7 +123,7 @@ const ownOptions = (command: Command) => command.options.filter((option) => !opt
 export function formatOwnOptions(command: Command): string {
   const options = ownOptions(command);
   const width = Math.max(0, ...options.map((option) => option.flags.length));
-  return options.map((option) => `  ${option.flags.padEnd(width)}  ${option.description}${option.mandatory ? ' (required)' : ''}`).join('\n');
+  return options.map((option) => `  ${option.flags.padEnd(width)}  ${option.description}${option.mandatory && command.getOptionValue(option.attributeName()) === undefined ? ' (required)' : ''}`).join('\n');
 }
 
 /** A usage error after which the command's options are listed. */

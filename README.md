@@ -125,7 +125,7 @@ cd genara
 bun install
 bun run build:app && bun scripts/build-cli.ts --local
 cd "$(mktemp -d)"
-for p in extension-manager local-workspace model-editor-local render-sync model-editor-cloud plugin-authoring; do
+for p in extension-manager local-workspace model-editor render-sync plugin-authoring; do
   npm pack "$OLDPWD/dist/npm/$p"
 done
 npm install -g ./*.tgz
@@ -135,15 +135,14 @@ genara version
 `--local` points the `@genara-io/*` dependencies at the folders of your checkout, so keep the checkout where it is.
 Install the packed files, not the folders: npm links a folder instead of installing its dependencies.
 
-The six packages:
+The five packages:
 
 | Package | Commands |
 | --- | --- |
 | `extension-manager` | `genara` itself: help, version, `extension`, and the dispatch to the others |
 | `local-workspace` | `studio`, `init`: the web app and the local database |
-| `model-editor-local` | `services list`, `endpoints create`, …: edit local projects |
+| `model-editor` | `model services list`, `model endpoints create`, …: edit the model of the project folder, local or on the platform |
 | `render-sync` | `login`, `link`, `run`, `watch`: the renders of a project on the Genara platform |
-| `model-editor-cloud` | `cloud services list`, …: edit projects on the platform |
 | `plugin-authoring` | `render`, `publish`, `plugin dev`, `plugin pack`, `plugin trust`: plugin authoring |
 
 Once the packages are on npm, `npm install -g @genara-io/cli` installs the core, and
@@ -165,34 +164,34 @@ mkdir my-shop && cd my-shop
 genara init                        # the project my-shop, linked to this folder
 ```
 
-`genara init` writes `.genara/project.json`. In this folder every command works on my-shop, without `--project`.
+`genara init` writes `.genara/project.json` with the backend `local`. In this folder and below it every `genara model` command works on my-shop, without `--project`.
 
 **2. Add a service and a data type.**
 
 ```sh
-genara local services create --name orders --base-url /orders
-genara local data-types create --name Order \
+genara model services create --name orders --base-url /orders
+genara model data-types create --name Order \
   --fields '{"name":"item","type":"STRING","isRequired":true,"isArray":false}' \
            '{"name":"quantity","type":"INTEGER","isRequired":true,"isArray":false}'
 ```
 
-`genara local predefined-data-types list` shows the types a field can have. A field can also have one of your data types.
+`genara model predefined-data-types list` shows the types a field can have. A field can also have one of your data types.
 
 **3. Add endpoints.** An endpoint takes the id of its service and of its data types:
 
 ```sh
-SERVICE=$(genara local services list --json | jq -r '.[0].id')
-ORDER=$(genara local data-types list --json | jq -r '.[] | select(.name == "Order") | .id')
-genara local endpoints create --service "$SERVICE" --name create-order --method POST --path /orders --body-datatype-id "$ORDER"
-genara local endpoints create --service "$SERVICE" --name list-orders --method GET --path /orders \
+SERVICE=$(genara model services list --json | jq -r '.[0].id')
+ORDER=$(genara model data-types list --json | jq -r '.[] | select(.name == "Order") | .id')
+genara model endpoints create --service "$SERVICE" --name create-order --method POST --path /orders --body-datatype-id "$ORDER"
+genara model endpoints create --service "$SERVICE" --name list-orders --method GET --path /orders \
   --response-data-types "{\"httpStatusCode\":200,\"dataTypeId\":\"$ORDER\",\"isArray\":true}"
 ```
 
 **4. Pick a plugin.** Plugins decide what code comes out. This one renders each service as a NestJS app:
 
 ```sh
-genara local plugins update genara nestjs --enabled
-genara local plugins overview            # the plugins of the project
+genara model plugins update genara nestjs --enabled
+genara model plugins overview            # the plugins of the project
 ```
 
 genara loads the plugin from the public registry at `registry.genara.io`; that needs no account. The plugin store in
@@ -211,7 +210,7 @@ A second render without a model change says `nothing changed`.
 method in `services/orders/src/orders.service.ts`. Then change the model and render:
 
 ```sh
-genara local endpoints create --service "$SERVICE" --name cancel-order --method DELETE --path /orders/:id
+genara model endpoints create --service "$SERVICE" --name cancel-order --method DELETE --path /orders/:id
 genara render --project my-shop
 ```
 
@@ -237,7 +236,7 @@ pull the code into a folder:
 genara login                       # sign in through the browser
 genara link                        # pick the platform project for this folder
 genara run                         # pull its render once; `genara watch` keeps pulling
-genara cloud services list         # edit platform projects from the terminal
+genara model services list         # edit the linked project from the terminal
 ```
 
 ## The command line
@@ -311,7 +310,7 @@ bun run build        # the frontend's Next.js app, then every command line packa
 | `packages/frontend/` | The web app (Next.js): the UI routes and the `/api/*` entrance, which runs `packages/core` and the Nest services in the same process |
 | `packages/cli-kit/` | What the command line programs share: discovery of the extensions, output, errors, the platform client, the commander setup |
 | `services/genara-oss/` | The Nest services (project-service, history-service, plugin-service, ui-service), rendered by genara/nestjs, with the Prisma schema and client |
-| `services/extension-manager*/` | The command line, rendered by genara/commander from the model: `cli` (`genara`, the dispatcher), the extensions `render-sync`, `local-workspace`, `plugin-authoring`, and the REST clients `model-editor-local` and `model-editor-cloud`. Your code is in `src/handlers/`, `src/setup.ts` and the files beside them |
+| `services/extension-manager*/` | The command line, rendered by genara/commander from the model: `cli` (`genara`, the dispatcher), the extensions `render-sync`, `local-workspace`, `plugin-authoring`, and the REST client `model-editor` (`genara model`, local or on the platform). Your code is in `src/handlers/`, `src/setup.ts` and the files beside them |
 | `databases/genara-db/` | SQLite migrations, applied at startup |
 | `genara/CONTRACT.md` | The model as one Markdown file. Do not edit it by hand. |
 | `.genara/spec.json` | The specification this tree was rendered from |
@@ -325,7 +324,7 @@ render; code in handlers, `setup.ts` and every file the plugins do not own stays
 
 ```sh
 bun run genara init --from-spec .genara/spec.json         # once: the model as a local project, every id kept
-bun run genara local services list                              # edit it with the CLI, or in the web app (bun run serve)
+bun run genara model services list                              # edit it with the CLI, or in the web app (bun run serve)
 bun run genara render --project genara-oss --plugins ./plugins
 ```
 

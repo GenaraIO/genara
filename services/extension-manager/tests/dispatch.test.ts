@@ -145,8 +145,7 @@ describe('the command line as a process', () => {
     expect(result.code).toBe(0);
     const rows = JSON.parse(result.out) as { word: string; package: string }[];
     expect(rows).toContainEqual(expect.objectContaining({ word: 'login', package: '@genara-io/render-sync' }));
-    expect(rows).toContainEqual(expect.objectContaining({ word: 'local', package: '@genara-io/model-editor-local' }));
-    expect(rows).toContainEqual(expect.objectContaining({ word: 'cloud', package: '@genara-io/model-editor-cloud' }));
+    expect(rows).toContainEqual(expect.objectContaining({ word: 'model', package: '@genara-io/model-editor' }));
   });
 
   it('passes the exit code of the extension through and runs nested words', async () => {
@@ -245,7 +244,7 @@ describe('genara extension install|uninstall|upgrade', () => {
 describe('genara version', () => {
   it('is one version for the core and every command line service', () => {
     const versions = readCliVersions(path.resolve(import.meta.dir, '../../..'));
-    expect(versions.length).toBeGreaterThanOrEqual(6);
+    expect(versions.length).toBeGreaterThanOrEqual(5);
     expect(new Set(versions.map((entry) => entry.version))).toEqual(new Set([CORE_VERSION]));
   });
 

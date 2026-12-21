@@ -7,7 +7,7 @@ import { extensionUninstall } from '../handlers/extension-uninstall.js';
 export function register(program: Command): void {
   commandFor(program, ["extension","uninstall"])
     .description("remove extensions")
-    .addHelpText('after', "\nRemoves the packages of the named extensions.\n\nExamples:\n  genara extension uninstall model-editor-cloud")
+    .addHelpText('after', "\nRemoves the packages of the named extensions.\n\nExamples:\n  genara extension uninstall model-editor")
     .argument("<names...>", "extension names or npm packages")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
