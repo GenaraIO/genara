@@ -16,20 +16,6 @@ export interface PluginListArgs {
   search?: string;
 }
 
-/** The input of `plugin pack`. */
-export interface PluginPackArgs {
-  /** plugin directory (default .) */
-  dir?: string;
-  /** archive file (default <id>-<version>.genara-plugin.json) */
-  out?: string;
-}
-
-/** The input of `plugin trust`. */
-export interface PluginTrustArgs {
-  /** plugin archive file */
-  archive: string;
-}
-
 /** The input of `publish`. */
 export interface PublishArgs {
   /** plugin folder, or the folder to search with --scan (default .) */
@@ -48,8 +34,6 @@ export interface RenderArgs {
   plugins?: string;
   /** empty directory to write into (with --spec) */
   out?: string;
-  /** plugin archive that replaces the plugin of the same id */
-  archive?: string[];
   /** limit the render to these service ids */
   services?: string[];
   /** local project to render into its folder (needs local-workspace) */

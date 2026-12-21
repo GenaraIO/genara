@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, spyOn } from 'bun:test';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -17,7 +17,7 @@ const { prepareData } = await import('../../src/server/data');
 const { call, createTestProject } = await import('../modeling/api-call');
 const { getDb } = await import('../../src/db');
 const { setRegistryFetch } = await import('../../src/plugins/registry');
-const [{ runRenderProject }, { runPluginPack, runPluginTrust, runPublish, ensureRegistryLogin }] = await Promise.all([
+const [{ runRenderProject }, { runPublish, ensureRegistryLogin }] = await Promise.all([
   import('../../../../services/local-workspace/src/extension'),
   import('../../../../services/plugin-authoring/src/extension'),
 ]);
@@ -25,8 +25,6 @@ const [{ runRenderProject }, { runPluginPack, runPluginTrust, runPublish, ensure
 // The command bodies as the extensions run them; `genara render --project` hands over to `genara studio render-project`.
 const cli = {
   genaraRender: runRenderProject,
-  genaraPluginPack: runPluginPack,
-  genaraPluginTrust: runPluginTrust,
   genaraPublish: runPublish,
 };
 
@@ -64,15 +62,6 @@ describe('cli commands', () => {
     expect(Object.keys(json)[0]).toBe('warnings');
     expect(readFileSync(join(folder, '.gitignore'), 'utf8')).toContain('# mine');
     await expect(cli.genaraRender({ project: 'nope' })).rejects.toThrow('no project called nope');
-  });
-
-  it('packs a plugin and trusts the archive only on a yes', async () => {
-    const out = join(dir, 'base.genara-plugin.json');
-    await capture(() => cli.genaraPluginPack({ dir: join(PLUGINS, 'io.genara.monorepo-base'), out }));
-    expect(existsSync(out)).toBe(true);
-    await capture(() => cli.genaraPluginTrust({ archive: out, yes: true }));
-    const again = JSON.parse(await capture(() => cli.genaraPluginTrust({ archive: out, json: true }))) as { alreadyTrusted: boolean };
-    expect(again.alreadyTrusted).toBe(true);
   });
 
   it('publishes the plugin of one folder, whatever the folder is called, through the registry fake', async () => {

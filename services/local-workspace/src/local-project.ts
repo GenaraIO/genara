@@ -26,7 +26,6 @@ export async function initLocalProject(name: string, folder: string | undefined)
 const resolveOptionPaths = (options: RenderToFolderOptions): RenderToFolderOptions => ({
   ...options,
   pluginsDir: options.pluginsDir ? path.resolve(options.pluginsDir) : undefined,
-  archives: options.archives?.map((file) => path.resolve(file)),
 });
 
 /** Creates a local project from a specification file, every id kept; the folder gets the pointer file. */

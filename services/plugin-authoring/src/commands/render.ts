@@ -11,7 +11,6 @@ export function register(program: Command): void {
     .option("--spec <value>", "specification as JSON")
     .option("--plugins <value>", "directory with one folder per plugin")
     .option("--out <value>", "empty directory to write into (with --spec)")
-    .option("--archive <value...>", "plugin archive that replaces the plugin of the same id")
     .option("--services <value...>", "limit the render to these service ids")
     .option("--project <value>", "local project to render into its folder (needs local-workspace)")
     .option("--plan", "with --project: show what would change and write nothing")
@@ -23,7 +22,6 @@ export function register(program: Command): void {
       "spec": options["spec"],
       "plugins": options["plugins"],
       "out": options["out"],
-      "archive": options["archive"],
       "services": options["services"],
       "project": options["project"],
       "plan": options["plan"],

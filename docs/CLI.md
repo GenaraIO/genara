@@ -9,7 +9,7 @@ the way kubectl runs its plugins. Install only the extensions you need:
 | `@genara-io/render-sync` | `login`, `link`, `run`, `watch`, `publish`: the Genara platform |
 | `@genara-io/local-workspace` | `studio`, `init`: the web app and the local database |
 | `@genara-io/model-editor` | `model <noun> <verb>` on the project of the folder: `model services list`, `model endpoints create`, ... (a local project needs local-workspace, a platform project `genara login`) |
-| `@genara-io/plugin-authoring` | `render`, `plugin dev`, `plugin pack`, `plugin trust`: plugin authoring |
+| `@genara-io/plugin-authoring` | `render`, `publish`, `plugin dev`, `plugin list`: plugin authoring |
 
 ```sh
 npm install -g @genara-io/cli         # the core, once
@@ -62,7 +62,7 @@ An unknown command names the nearest command.
 
 ```sh
 genara help                 # the installed extensions with their commands, the missing ones, exit codes
-genara help plugin pack     # purpose, arguments, every option, examples, exit codes
+genara help plugin dev      # purpose, arguments, every option, examples, exit codes
 genara link --help          # the same
 ```
 
@@ -233,8 +233,7 @@ genara render --spec spec.json --plugins ./plugins --into ./app
 `--project` renders a local project into its folder and keeps your edits.
 `--plan` shows what would change and writes nothing.
 `--spec` needs `--out` (an empty directory) or `--into` (an existing folder).
-`--archive <file>` replaces a plugin by one packed archive. It must be trusted first.
-`--services <ids>` limits the render. Both options repeat or take commas.
+`--services <ids>` limits the render. It repeats or takes commas.
 
 The compiled program starts its web app under `node` for one render, on a free local port.
 Plugin code on disk needs `node` to find its packages. `node` must be on the PATH.
@@ -282,33 +281,12 @@ Serves a live preview of a declarative plugin. Stop with Ctrl-C.
 genara plugin dev ./my-plugin --with ../base --port 4321
 ```
 
-### plugin pack
+### Resources: `model <noun> <verb>`
 
-Builds a plugin folder into one `.genara-plugin.json` archive.
-
-```sh
-genara plugin pack ./my-plugin
-genara plugin pack ./my-plugin --out my.genara-plugin.json --json
-```
-
-### plugin trust
-
-Shows what an archive is and asks for trust. Without trust, `render` refuses to run it.
-The program runs with your rights.
-
-```sh
-genara plugin trust my.genara-plugin.json
-genara plugin trust my.genara-plugin.json --yes --json
-```
-
-Agent: review the archive first, then pass `--yes`. Without a terminal and without `--yes`, the exit code is 2.
-
-### Resources: `local <noun> <verb>`
-
-Every part of a local project as a command, against the local database. The commands are rendered from the REST
-endpoints of `project-service` in the model of Genara OSS (genara/commander): the noun is the last part of the path,
-the verb comes from the endpoint's name. `genara local --help` lists the nouns, `genara local <noun> --help` its verbs, and
-`genara local <noun> <verb> --help` the options.
+Every part of a project's model as a command, local or on the platform. The commands are rendered from the REST
+endpoints of `project-service` and `history-service` in the model of Genara OSS (genara/commander): the noun is the last
+part of the path, the verb comes from the endpoint's name. `genara model --help` lists the nouns, `genara model <noun> --help`
+its verbs, and `genara model <noun> <verb> --help` the options.
 
 ```sh
 genara model projects list

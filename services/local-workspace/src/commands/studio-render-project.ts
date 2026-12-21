@@ -12,7 +12,6 @@ export function register(program: Command): void {
     .option("--plan", "show what would change and write nothing")
     .option("--no-plan", "the opposite of --plan")
     .option("--plugins <value>", "directory with one folder per plugin")
-    .option("--archive <value...>", "plugin archive that replaces the plugin of the same id")
     .option("--services <value...>", "limit the render to these service ids")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
@@ -20,7 +19,6 @@ export function register(program: Command): void {
       "project": options["project"],
       "plan": options["plan"],
       "plugins": options["plugins"],
-      "archive": options["archive"],
       "services": options["services"],
       } as StudioRenderProjectArgs;
       await studioRenderProject(args);

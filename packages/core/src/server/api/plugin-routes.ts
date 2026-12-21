@@ -12,7 +12,7 @@ export const failRegistry = (error: RegistryError): ApiResponse => failure(error
 
 async function readLocalRows() {
   const rows = await getDb().localPlugin.findMany({ orderBy: { created_at: 'asc' } });
-  return rows.map((row) => ({ id: row.id, path: row.path, kind: row.kind, pluginId: row.plugin_id, plugins: scanLocalPath(row.path, row.kind === 'archive' ? 'archive' : 'directory', row.id).map((source) => ({ id: source.manifest.id, version: source.manifest.version })) }));
+  return rows.map((row) => ({ id: row.id, path: row.path, kind: row.kind, pluginId: row.plugin_id, plugins: scanLocalPath(row.path, row.id).map((source) => ({ id: source.manifest.id, version: source.manifest.version })) }));
 }
 
 async function addLocalPlugin(request: ApiRequest): Promise<ApiResponse> {
@@ -20,9 +20,10 @@ async function addLocalPlugin(request: ApiRequest): Promise<ApiResponse> {
   if (location === '') return failure(400, 'ERR_LOCAL_PLUGIN_PATH_REQUIRED');
   const resolved = path.resolve(location);
   if (!existsSync(resolved)) return failure(400, 'ERR_LOCAL_PLUGIN_PATH_MISSING', { path: resolved });
-  const kind = statSync(resolved).isDirectory() ? 'directory' : 'archive';
-  if (request.body.kind !== undefined && request.body.kind !== kind) return failure(400, 'ERR_LOCAL_PLUGIN_KIND_MISMATCH', { kind });
-  const found = scanLocalPath(resolved, kind);
+  // A plugin folder, or a folder of plugin folders.
+  if (!statSync(resolved).isDirectory() || (request.body.kind !== undefined && request.body.kind !== 'directory')) return failure(400, 'ERR_LOCAL_PLUGIN_NOT_A_DIRECTORY', { path: resolved });
+  const kind = 'directory';
+  const found = scanLocalPath(resolved);
   if (found.length === 0) return failure(400, 'ERR_LOCAL_PLUGIN_NOT_A_PLUGIN', { path: resolved });
   const taken = await getDb().localPlugin.findFirst({ where: { path: resolved } });
   if (taken) return failure(409, 'ERR_LOCAL_PLUGIN_EXISTS', { id: taken.id });

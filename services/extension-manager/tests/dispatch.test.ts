@@ -149,10 +149,10 @@ describe('the command line as a process', () => {
   });
 
   it('passes the exit code of the extension through and runs nested words', async () => {
-    const result = await run(['plugin', 'trust', '--json']);
+    const result = await run(['plugin', 'list', '--bogus', '--json']);
 
     expect(result.code).toBe(2);
-    expect(JSON.parse(result.err).error.code).toBe('usage');
+    expect(JSON.parse(result.err).error.code).toBe('unknown_option');
   }, 30_000);
 });
 

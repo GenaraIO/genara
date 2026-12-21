@@ -31,7 +31,7 @@ bun run serve
 ## Writing a plugin
 
 A plugin is a folder with a `plugin.json` and a program. Start with `genara plugin dev` to see
-its output next to your model. Pack it with `genara plugin pack`.
+its output next to your model. Ship it with `genara publish`.
 
 ## License
 

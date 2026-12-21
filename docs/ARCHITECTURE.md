@@ -45,14 +45,12 @@ The extension @genara-io/local-workspace: projects on this computer, in the loca
 
 ### plugin-authoring
 
-The extension @genara-io/plugin-authoring: building and shipping plugins. genara render renders a project or a spec file with plugins offline; genara plugin dev\|pack\|trust previews, packs and trusts a plugin; genara publish uploads the plugins of a catalog folder to the registry.
+The extension @genara-io/plugin-authoring: building and shipping plugins. genara render renders a project or a spec file with plugins offline; genara plugin dev previews a plugin and genara plugin list lists the catalog; genara publish uploads the plugins of a catalog folder to the registry.
 
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |
 | POST | `/plugin/dev` | PluginDevArgs | — |
 | POST | `/plugin/list` | PluginListArgs | — |
-| POST | `/plugin/pack` | PluginPackArgs | — |
-| POST | `/plugin/trust` | PluginTrustArgs | — |
 | POST | `/publish` | PublishArgs | — |
 | POST | `/render` | RenderArgs | — |
 
@@ -1344,15 +1342,6 @@ Return type, derived by the TypeScript compiler from services/plugin-service
 | label | STRING | yes |
 | value | STRING | yes |
 
-### PluginPackArgs
-
-The arguments of `genara plugin pack`.
-
-| Field | Type | Required |
-| --- | --- | --- |
-| dir | STRING | no |
-| out | STRING | no |
-
 ### PluginParams
 
 Source: services/project-service/src/plugins/dto/plugin-params.dto.ts
@@ -1374,14 +1363,6 @@ Return type, derived by the TypeScript compiler from services/plugin-service
 | docsUrl | STRING | no |
 | id | STRING | yes |
 | label | STRING | yes |
-
-### PluginTrustArgs
-
-The arguments of `genara plugin trust`.
-
-| Field | Type | Required |
-| --- | --- | --- |
-| archive | STRING | yes |
 
 ### PredefinedDataTypeResponse
 
@@ -1567,7 +1548,6 @@ The arguments of `genara render`.
 
 | Field | Type | Required |
 | --- | --- | --- |
-| archive | STRING[] | no |
 | into | STRING | no |
 | out | STRING | no |
 | plan | BOOLEAN | no |
@@ -1713,7 +1693,6 @@ The arguments of `genara studio render-project`.
 
 | Field | Type | Required |
 | --- | --- | --- |
-| archive | STRING[] | no |
 | plan | BOOLEAN | no |
 | plugins | STRING | no |
 | project | STRING | no |

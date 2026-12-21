@@ -9,7 +9,6 @@ import { buildProjectSpecification } from './export';
 
 export type RenderToFolderOptions = {
   pluginsDir?: string;
-  archives?: string[];
   services?: string[];
   nodeModules?: string;
   /** Computes the difference against the folder but writes nothing. */
@@ -68,14 +67,13 @@ export async function renderProjectToFolder(projectId: string, options: RenderTo
     const spec = JSON.parse(JSON.stringify(await buildProjectSpecification(projectId))) as ProjectSpecification;
     const wanted = (spec.plugins ?? []).filter((entry) => entry.enabled).map((entry) => ({ id: entry.id, version: entry.version }));
     if (wanted.length === 0) return emptyResult(projectId, project.folder_path, dryRun, ['ERR_NO_PLUGIN_ENABLED']);
-    const sources: LocalSource[] = [...(await listLocalSources()), ...(options.pluginsDir ? scanLocalPath(options.pluginsDir, 'directory') : [])];
-    const archives = (options.archives ?? []).flatMap((file) => scanLocalPath(file, 'archive'));
-    const set = await loadPluginSet(wanted, { sources, archives, nodeModules: options.nodeModules });
+    const sources: LocalSource[] = [...(await listLocalSources()), ...(options.pluginsDir ? scanLocalPath(options.pluginsDir) : [])];
+    const set = await loadPluginSet(wanted, { sources, nodeModules: options.nodeModules });
     if (set.errors.length > 0) return emptyResult(projectId, project.folder_path, dryRun, set.errors);
     mkdirSync(project.folder_path, { recursive: true });
     const disk = new DiskStore(project.folder_path);
     const store = dryRun ? new OverlayStore(disk) : disk;
-    const previous = await loadPreviousPlugins(store, set.plugins, (missing) => loadPluginSet(missing, { sources, archives, nodeModules: options.nodeModules }));
+    const previous = await loadPreviousPlugins(store, set.plugins, (missing) => loadPluginSet(missing, { sources, nodeModules: options.nodeModules }));
     if (previous.errors.length > 0) return emptyResult(projectId, project.folder_path, dryRun, previous.errors);
     const result = await syncRenderSpec(store, spec, set.plugins, options.services, previous.plugins, project.folder_path);
     const changed = result.written.length + result.deleted.length + result.merged.length + result.conflicts.length;

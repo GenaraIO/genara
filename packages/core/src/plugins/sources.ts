@@ -5,13 +5,11 @@ import { compareVersions, parseManifestV2, parseVersion, type PluginManifestV2 }
 import { type LoadedPlugin } from '@genara-io/engine';
 import { loadPluginFromBundle } from '@genara-io/engine/runtime';
 import { getGenaraHome } from '../home';
-import { readArchive, type PluginArchive } from './archive';
 import { buildProgramBundle } from './bundle';
-import { isTrusted } from './trust';
 import { buildArtifactId } from './pins';
 import { readRegistryArtifact, readRegistryCatalog, readRegistryVersions, RegistryError, type CatalogRow, type VersionRow } from './registry';
 
-export type LocalSource = { rowId: string | null; kind: 'directory' | 'archive'; location: string; manifest: PluginManifestV2; archive?: PluginArchive };
+export type LocalSource = { rowId: string | null; location: string; manifest: PluginManifestV2 };
 
 const isPluginDir = (dir: string): boolean => existsSync(path.join(dir, 'plugin.json'));
 
@@ -24,16 +22,8 @@ function readManifestFile(dir: string): PluginManifestV2 | null {
   }
 }
 
-/** A directory that is one plugin or a catalog of plugin folders, or one archive file; unreadable parts are skipped. */
-export function scanLocalPath(location: string, kind: 'directory' | 'archive', rowId: string | null = null): LocalSource[] {
-  if (kind === 'archive') {
-    try {
-      const archive = readArchive(readFileSync(location, 'utf8'));
-      return [{ rowId, kind, location, manifest: archive.manifest, archive }];
-    } catch {
-      return [];
-    }
-  }
+/** A directory that is one plugin or a catalog of plugin folders; unreadable parts are skipped. */
+export function scanLocalPath(location: string, rowId: string | null = null): LocalSource[] {
   if (!existsSync(location) || !statSync(location).isDirectory()) return [];
   const dirs = isPluginDir(location)
     ? [location]
@@ -43,7 +33,7 @@ export function scanLocalPath(location: string, kind: 'directory' | 'archive', r
         .sort();
   return dirs.flatMap((dir) => {
     const manifest = readManifestFile(dir);
-    return manifest ? [{ rowId, kind, location: dir, manifest }] : [];
+    return manifest ? [{ rowId, location: dir, manifest }] : [];
   });
 }
 
@@ -53,7 +43,7 @@ export async function listLocalSources(): Promise<LocalSource[]> {
   const { getDb } = await import('../db');
   const rows = await getDb().localPlugin.findMany({ orderBy: { created_at: 'asc' } });
   const byId = new Map<string, LocalSource>();
-  for (const row of rows) for (const source of scanLocalPath(row.path, row.kind === 'archive' ? 'archive' : 'directory', row.id)) byId.set(source.manifest.id, source);
+  for (const row of rows) for (const source of scanLocalPath(row.path, row.id)) byId.set(source.manifest.id, source);
   return [...byId.values()];
 }
 
@@ -247,34 +237,18 @@ const readlinkOrNull = (target: string): string | null => {
 };
 
 export type WantedPlugin = { id: string; version: string };
-export type PluginSet = { plugins: LoadedPlugin[]; errors: string[]; from: Record<string, 'archive' | 'local' | 'registry'>; lines: string[] };
+export type PluginSet = { plugins: LoadedPlugin[]; errors: string[]; from: Record<string, 'local' | 'registry'>; lines: string[] };
 
-/** Loads exactly the wanted plugins: archives first, then local sources of the same version, then the registry (cached under GENARA_HOME). */
-export async function loadPluginSet(wanted: WantedPlugin[], options: { sources: LocalSource[]; archives?: LocalSource[]; nodeModules?: string }): Promise<PluginSet> {
+/** Loads exactly the wanted plugins: local sources of the same version first, then the registry (cached under GENARA_HOME). */
+export async function loadPluginSet(wanted: WantedPlugin[], options: { sources: LocalSource[]; nodeModules?: string }): Promise<PluginSet> {
   const nodeModules = options.nodeModules ?? findNodeModules();
   const result: PluginSet = { plugins: [], errors: [], from: {}, lines: [] };
-  const archives = new Map((options.archives ?? []).map((source) => [source.manifest.id, source]));
   const locals = new Map(options.sources.map((source) => [source.manifest.id, source]));
   const pickSameVersion = (source: LocalSource | undefined, version: string): LocalSource | undefined => (source?.manifest.version === version ? source : undefined);
   for (const entry of wanted) {
     try {
-      const archive = pickSameVersion(archives.get(entry.id), entry.version);
       const local = pickSameVersion(locals.get(entry.id), entry.version);
-      if (archive?.archive) {
-        if (!isTrusted(entry.id, archive.archive.sha256)) {
-          result.errors.push(`${entry.id} is not trusted; run \`plugin trust\` for ${archive.location} first`);
-          continue;
-        }
-        result.plugins.push(await loadBundle(archive.manifest, archive.archive.bundle, nodeModules));
-        result.from[entry.id] = 'archive';
-      } else if (local?.archive) {
-        if (!isTrusted(entry.id, local.archive.sha256)) {
-          result.errors.push(`${entry.id} is not trusted; run \`plugin trust\` for ${local.location} first`);
-          continue;
-        }
-        result.plugins.push(await loadBundle(local.manifest, local.archive.bundle, nodeModules));
-        result.from[entry.id] = 'archive';
-      } else if (local) {
+      if (local) {
         result.plugins.push(await loadDirectorySource(local, nodeModules));
         result.from[entry.id] = 'local';
       } else {

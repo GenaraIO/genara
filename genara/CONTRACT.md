@@ -89,10 +89,6 @@ The extension @genara-io/plugin-authoring: building and shipping plugins. genara
   - takes: body PluginDevArgs
 - `POST /plugin-authoring/plugin/list` (genara plugin list) — list the plugins of the Genara catalog Path, version, category and what each does, from registry.genara.io; no login needed. Install one into the project with `genara model plugins update <namespace> <name> --enabled`, such as genara nestjs.
   - takes: body PluginListArgs
-- `POST /plugin-authoring/plugin/pack` (genara plugin pack) — build a plugin directory into one archive file Writes manifest, program and checksum into one .genara-plugin.json file. Examples: genara plugin pack ./my-plugin genara plugin pack ./my-plugin --out my.genara-plugin.json --json
-  - takes: body PluginPackArgs
-- `POST /plugin-authoring/plugin/trust` (genara plugin trust) — review a plugin archive and trust it Shows what the archive is and asks for trust. Without trust, render refuses to run it. The program runs with your rights. Examples: genara plugin trust my.genara-plugin.json genara plugin trust my.genara-plugin.json --yes --json
-  - takes: body PluginTrustArgs
 - `POST /plugin-authoring/publish` (genara publish) — publish a plugin to the Genara catalog Builds the plugin of the folder, the one its plugin.json names, and uploads its version unless the catalog has it already. --scan publishes every plugin below the folder instead. Without a login it signs in with the browser first; --pat or GENARA_REGISTRY_TOKEN upload with a token instead. Examples: genara publish genara publish ./zod genara publish --scan ./plugins genara publish --pat <token>
   - takes: body PublishArgs
 - `POST /plugin-authoring/render` (genara render) — render a project or a spec file with plugins, offline With --spec it renders a specification file into --out (empty) or --into (existing). With --project it renders a local project into its folder; that needs the extension local-workspace. Examples: genara render --spec spec.json --plugins ./plugins --out ./out genara render --spec spec.json --into . genara render --project shop --plan --json
@@ -121,7 +117,7 @@ Proxy in front of the public plugin registry that genara.io operates. The genara
   - takes: query ProjectRef
   - answers: 200 ContributionsResult
 - `GET /plugin-service/local` (listLocalPlugins) — Internal. The locations of the local plugins on disk, from genara-db.
-- `POST /plugin-service/local` (registerLocalPlugin) — Internal. Remembers the location of a local plugin (directory or archive) in genara-db.
+- `POST /plugin-service/local` (registerLocalPlugin) — Internal. Remembers the location of a local plugin directory in genara-db.
 - `DELETE /plugin-service/local/:id` (removeLocalPlugin) — Internal. Forgets the location of a local plugin.
 - `POST /plugin-service/publish` (publish) — Auth: ext_authz (session or PAT). Proxy: publishes to the public registry (genara-registry), which checks the right on the namespace.
   - takes: body PublishArtifact
@@ -959,9 +955,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `description`: STRING?
   - `label`: STRING
   - `value`: STRING
-- **PluginPackArgs** — The arguments of `genara plugin pack`.
-  - `dir`: STRING? — plugin directory (default .)
-  - `out`: STRING? — --out: archive file (default <id>-<version>.genara-plugin.json)
 - **PluginParams** — Source: services/project-service/src/plugins/dto/plugin-params.dto.ts
   - `name`: STRING — name of the plugin, the part after the slash: nestjs in genara/nestjs
   - `namespace`: STRING — namespace of the plugin, the part before the slash: genara in genara/nestjs
@@ -972,8 +965,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `docsUrl`: STRING?
   - `id`: STRING
   - `label`: STRING
-- **PluginTrustArgs** — The arguments of `genara plugin trust`.
-  - `archive`: STRING — plugin archive file
 - **PredefinedDataTypeResponse** — Source: services/project-service/src/predefined-data-types/dto/predefined-data-type.dto.ts
   - `createdAt`: STRING
   - `description`: STRING?
@@ -1069,7 +1060,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `id`: STRING
   - `label`: STRING
 - **RenderArgs** — The arguments of `genara render`.
-  - `archive`: STRING[]? — --archive: plugin archive that replaces the plugin of the same id
   - `into`: STRING? — --into: existing folder to update, keeping your edits (with --spec)
   - `out`: STRING? — --out: empty directory to write into (with --spec)
   - `plan`: BOOLEAN? — --plan: with --project: show what would change and write nothing
@@ -1137,7 +1127,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `host`: STRING? — --host: address to listen on (default 127.0.0.1)
   - `port`: STRING? — --port: port (default 3000)
 - **StudioRenderProjectArgs** — The arguments of `genara studio render-project`.
-  - `archive`: STRING[]? — --archive: plugin archive that replaces the plugin of the same id
   - `plan`: BOOLEAN? — --plan: show what would change and write nothing
   - `plugins`: STRING? — --plugins: directory with one folder per plugin
   - `project`: STRING? — --project: local project, slug or id
@@ -1371,7 +1360,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - Mit der CLI anmelden: As a developer, I log in the genara-cli. It uses browser login with loopback redirect and PKCE, or PAT or password for headless use. The session then lives in ~/.genara/credentials.json.
 - Modell im Browser aendern: As a developer, I start the interface on localhost with genara studio and change a data type. The frontend calls project-service directly. It writes to genara-db and reports the change to history-service. The change stream keeps open pages up to date.
 - Per MCP das Modell aendern: As a developer, I let an AI client change the model through MCP. mcp-service (public, local only) calls the specification services. They write to genara-db and report to history-service. A canvas is written with its version; a mismatch returns 409.
-- Plugin lokal entwickeln: As a plugin author, I develop offline. plugin dev shows a live preview. plugin pack builds an archive. plugin trust trusts exactly this build. render renders a specification with it. Nothing leaves the machine.
+- Plugin lokal entwickeln: As a plugin author, I develop offline. plugin dev shows a live preview. render renders a specification with the plugin folder. Nothing leaves the machine.
 - Plugin-Katalog ueber die oeffentliche Registry: plugin-service is a proxy: catalog, artifacts and publishing go to the public registry that genara.io operates. genara publish publishes through it.
 - Plugins im Projekt verwalten: As a developer, I see the catalog of the public registry. I install a plugin in the project and remember local plugins. project-service keeps the installations of a project in genara-db and reads the catalog through plugin-service; plugin-service also remembers the locations of local plugins.
 - Projekt anlegen: As a developer, I create a project by calling genara init in a folder. project-service creates .genara/project.json in the folder, registers the project in genara-db and reports the change to history-service.

@@ -118,7 +118,7 @@ export async function runRenderProject(flags: Flags): Promise<void> {
   useBuiltApp();
   const project = readFlag(flags, 'project');
   if (!project) throw new CliError('usage', 'studio render-project needs --project <slug>');
-  const options = { pluginsDir: readFlag(flags, 'plugins'), archives: readList(flags, 'archive'), services: readList(flags, 'services'), dryRun: flags.plan === true };
+  const options = { pluginsDir: readFlag(flags, 'plugins'), services: readList(flags, 'services'), dryRun: flags.plan === true };
   const result = putWarningsFirst(await renderLocalProject(project, options));
   printOutput(flags, result, [...formatWarnings(result.warnings), ...formatSyncResult(result), `folder: ${result.folder}`]);
   if (!result.ok) throw buildRenderError(result);

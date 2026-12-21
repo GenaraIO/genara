@@ -135,7 +135,7 @@ describe('render after a pin change', () => {
     cpSync(PLUGINS, old, { recursive: true });
     expect((await syncRenderCommand({ spec: specFile, plugins: old, into })).errors).toEqual([]);
     writeFileSync(specFile, JSON.stringify(spec));
-    const result = await syncRenderCommand({ spec: specFile, plugins: NEXT, archives: [], into });
+    const result = await syncRenderCommand({ spec: specFile, plugins: NEXT, into });
     expect(result.errors).toEqual([]);
     expect(readFileSync(join(into, '.gitignore'), 'utf8')).toContain('# next');
     writeSnapshot(into, '0.0.1');

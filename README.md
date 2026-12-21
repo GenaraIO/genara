@@ -143,13 +143,13 @@ The five packages:
 | `local-workspace` | `studio`, `init`: the web app and the local database |
 | `model-editor` | `model services list`, `model endpoints create`, …: edit the model of the project folder, local or on the platform |
 | `render-sync` | `login`, `link`, `run`, `watch`: the renders of a project on the Genara platform |
-| `plugin-authoring` | `render`, `publish`, `plugin dev`, `plugin pack`, `plugin trust`: plugin authoring |
+| `plugin-authoring` | `render`, `publish`, `plugin dev`, `plugin list`: plugin authoring |
 
 Once the packages are on npm, `npm install -g @genara-io/cli` installs the core, and
 `genara extension install <name>` adds an extension. `genara help` lists what is installed;
 [docs/CLI.md](docs/CLI.md) has every command.
 
-Rendering with a plugin folder, `genara publish` and `genara plugin pack` build the plugin program with Bun. They look
+Rendering with a plugin folder and `genara publish` build the plugin program with Bun. They look
 for it on the PATH or in `GENARA_BUN`. `genara plugin dev` needs no Bun: it runs under node as well.
 
 ## Tutorial: your first service
@@ -248,7 +248,8 @@ genara render --project my-shop  # render the model into the project folder
 genara link                      # pick a project of the Genara platform with the arrow keys
 genara login --pat <token>       # sign in to the Genara platform
 genara publish --scan ./plugins  # push every plugin below ./plugins to the registry
-genara plugin pack|trust|dev     # build, trust and preview a plugin
+genara plugin dev                # preview a plugin
+genara plugin list [search]      # the plugins of the catalog
 genara help [command]            # every option, with examples
 ```
 

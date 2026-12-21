@@ -1,19 +1,17 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { diffRenders, MemoryStore, renderProject, SPEC_SNAPSHOT_PATH, type FileStore, type FileTree, type LoadedPlugin } from '@genara-io/engine';
-import { linkNodeModules, loadPluginFromBundle, loadPluginsFrom } from '@genara-io/engine/runtime';
+import { linkNodeModules, loadPluginsFrom } from '@genara-io/engine/runtime';
 import type { ProjectSpecification } from '@genara-io/model';
 import { collectPluginWarnings, type PluginWarning } from '../plugins/plugin-warnings';
 import { findNodeModules, loadPluginSet, scanLocalPath, type WantedPlugin } from '../plugins/sources';
 import { DiskStore } from './disk-store';
 import { formatChangeSet, formatHints, writeRenderCopies } from './format-sync';
 import { readFormatSetup } from './formatter';
-import { localPin, readArchive } from '../plugins/archive';
 import { readSpecSnapshot } from './spec-snapshot';
 import { applyDiff, CONFLICT_HINT, rejects } from './sync';
-import { isTrusted } from '../plugins/trust';
 
-export type RenderOptions = { spec: string; plugins?: string; archives?: string[]; out: string; services?: string[]; nodeModules?: string };
+export type RenderOptions = { spec: string; plugins?: string; out: string; services?: string[]; nodeModules?: string };
 
 export type SyncOptions = Omit<RenderOptions, 'out'> & { into: string };
 
@@ -32,27 +30,12 @@ export type SyncResult = {
   hints?: string[];
 };
 
-/** Plugins from the directory, with archives replacing the plugin of the same id; errors say what was refused. */
-export async function loadPlugins(options: Pick<RenderOptions, 'plugins' | 'archives' | 'nodeModules'>): Promise<{ plugins: LoadedPlugin[]; errors: string[]; messages: string[] }> {
-  const archives = options.archives ?? [];
-  if (!options.plugins && archives.length === 0) return { plugins: [], errors: ['render needs a plugins directory, an archive, or both'], messages: [] };
+/** The plugins of the directory; the render needs one. */
+export async function loadPlugins(options: Pick<RenderOptions, 'plugins' | 'nodeModules'>): Promise<{ plugins: LoadedPlugin[]; errors: string[]; messages: string[] }> {
+  if (!options.plugins) return { plugins: [], errors: ['render needs a plugins directory'], messages: [] };
   const nodeModules = options.nodeModules ?? findNodeModules();
-  const overlays: LoadedPlugin[] = [];
-  const messages: string[] = [];
-  for (const file of archives) {
-    const archive = readArchive(readFileSync(file, 'utf8'));
-    if (!isTrusted(archive.manifest.id, archive.sha256)) return { plugins: [], errors: [`${archive.manifest.id} is not trusted; run \`plugin trust\` for ${file} first`], messages };
-    messages.push(`${archive.manifest.id}@${archive.manifest.version} from disk, ${localPin(archive)}`);
-    overlays.push(await loadPluginFromBundle(archive.manifest, archive.bundle, { nodeModules }));
-  }
-  let directory: LoadedPlugin[] = [];
-  if (options.plugins) {
-    if (!existsSync(path.join(options.plugins, 'node_modules'))) linkNodeModules(options.plugins, nodeModules);
-    directory = await loadPluginsFrom(options.plugins);
-  }
-  // A plugin from an archive replaces the directory's plugin of the same id, one by one (like a dev override).
-  const overlaid = new Set(overlays.map((plugin) => plugin.manifest.id));
-  return { plugins: [...directory.filter((plugin) => !overlaid.has(plugin.manifest.id)), ...overlays], errors: [], messages };
+  if (!existsSync(path.join(options.plugins, 'node_modules'))) linkNodeModules(options.plugins, nodeModules);
+  return { plugins: await loadPluginsFrom(options.plugins), errors: [], messages: [] };
 }
 
 const collectLogs = (reports: Record<string, { log: string[] }>): Record<string, string[]> => Object.fromEntries(Object.entries(reports).map(([id, report]) => [id, report.log]));
@@ -132,9 +115,8 @@ export async function syncRenderCommand(options: SyncOptions): Promise<SyncResul
   const failed = (errors: string[]): SyncResult => ({ ok: false, written: [], deleted: [], merged: [], conflicts: [], logs: {}, errors, serviceIds: [] });
   if (loaded.errors.length > 0) return failed(loaded.errors);
   const store = new DiskStore(options.into);
-  const sources = options.plugins ? scanLocalPath(options.plugins, 'directory') : [];
-  const archives = (options.archives ?? []).flatMap((file) => scanLocalPath(file, 'archive'));
-  const previous = await loadPreviousPlugins(store, loaded.plugins, (wanted) => loadPluginSet(wanted, { sources, archives, nodeModules: options.nodeModules }));
+  const sources = options.plugins ? scanLocalPath(options.plugins) : [];
+  const previous = await loadPreviousPlugins(store, loaded.plugins, (wanted) => loadPluginSet(wanted, { sources, nodeModules: options.nodeModules }));
   if (previous.errors.length > 0) return failed(previous.errors);
   return syncRenderSpec(store, specData, loaded.plugins, options.services, previous.plugins, options.into);
 }

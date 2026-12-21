@@ -30,8 +30,6 @@ export interface StudioRenderProjectArgs {
   plan?: boolean;
   /** directory with one folder per plugin */
   plugins?: string;
-  /** plugin archive that replaces the plugin of the same id */
-  archive?: string[];
   /** limit the render to these service ids */
   services?: string[];
 }

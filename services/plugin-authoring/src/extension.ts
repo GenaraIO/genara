@@ -1,10 +1,9 @@
 import { CliError, EXIT, isNetworkText } from '../../../packages/core/src/errors';
 import { formatSyncResult, formatWarnings, putWarningsFirst, renderCommand, syncRenderCommand } from '../../../packages/core/src/sync/render';
-import { askYesNo, readFlag, readList } from '../../../packages/cli-kit/src/flags';
-import { isJson, isYes, printOutput, type Flags } from '../../../packages/cli-kit/src/output';
+import { readFlag, readList } from '../../../packages/cli-kit/src/flags';
+import { isJson, printOutput, type Flags } from '../../../packages/cli-kit/src/output';
 import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
 import { runStudioCommand } from '../../../packages/cli-kit/src/studio-link';
-import { pluginPackCommand, pluginTrustCommand } from './archive';
 import { pluginDevCommand } from './dev';
 import { publishCommand, type PublishResult } from './publish';
 import { buildRegistryAuth } from '../../../packages/core/src/plugins/registry';
@@ -12,7 +11,7 @@ import { findExtensions } from '../../../packages/cli-kit/src/discovery';
 import { runInherited } from '../../../packages/cli-kit/src/child';
 import { hasTerminal } from '../../../packages/cli-kit/src/prompt';
 
-// Plugin authoring offline: preview, pack and trust a plugin, render a specification file with plugins.
+// Plugin authoring offline: preview a plugin, render a specification file with plugins.
 
 export async function runPluginDev(flags: Flags): Promise<void> {
   const port = Number(readFlag(flags, 'port') ?? 4000);
@@ -26,34 +25,12 @@ export async function runPluginDev(flags: Flags): Promise<void> {
   });
 }
 
-export async function runPluginPack(flags: Flags): Promise<void> {
-  const result = await pluginPackCommand(readFlag(flags, 'dir') ?? '.', readFlag(flags, 'out'));
-  printOutput(flags, result, [`packed ${result.id}@${result.version} as ${result.pin} -> ${result.file}`]);
-}
-
-export async function runPluginTrust(flags: Flags): Promise<void> {
-  const file = readFlag(flags, 'archive');
-  if (!file) throw new CliError('usage', 'plugin trust needs an archive file', 'Run `genara plugin trust <archive>`.');
-  const assumeYes = isYes(flags);
-  const result = await pluginTrustCommand(file, async (summary) => {
-    if (assumeYes) return true;
-    if (isJson(flags)) throw new CliError('usage', 'plugin trust cannot ask a question under --json', 'Review the archive first, then pass --yes.');
-    console.log(`${summary.id}@${summary.version} by ${summary.vendor}, ${summary.pin}`);
-    console.log(`  writes: ${summary.ownedPaths.join(', ') || 'nothing declared'}`);
-    console.log('  the program runs on this machine with your rights and is not reviewed by Genara');
-    return askYesNo('Trust this plugin? [y/N] ');
-  });
-  printOutput(flags, result, [result.trusted ? (result.alreadyTrusted ? `${result.id}@${result.version} is already trusted (${result.pin})` : 'trusted') : 'not trusted']);
-  if (!result.trusted) throw new CliError('declined', 'plugin not trusted');
-}
-
 /** The words of `genara studio render-project` for a render with --project, the global flags carried over. */
 export function buildProjectRenderWords(flags: Flags): string[] {
   const words = ['render-project', '--project', String(flags.project)];
   if (flags.plan === true) words.push('--plan');
   const plugins = readFlag(flags, 'plugins');
   if (plugins) words.push('--plugins', plugins);
-  for (const archive of readList(flags, 'archive') ?? []) words.push('--archive', archive);
   const services = readList(flags, 'services');
   if (services && services.length > 0) words.push('--services', services.join(','));
   for (const name of ['json', 'quiet', 'no-color', 'yes']) if (flags[name] === true) words.push(`--${name}`);
@@ -61,7 +38,6 @@ export function buildProjectRenderWords(flags: Flags): string[] {
 }
 
 export async function runRender(flags: Flags): Promise<void> {
-  const archives = readList(flags, 'archive');
   const services = readList(flags, 'services');
   // A local project lives in the database of local-workspace; it renders there, with this terminal.
   if (readFlag(flags, 'project')) {
@@ -73,7 +49,7 @@ export async function runRender(flags: Flags): Promise<void> {
   const into = readFlag(flags, 'into');
   const out = readFlag(flags, 'out');
   if (!spec || (!into && !out)) throw new CliError('usage', 'render needs --project <slug>, or --spec <file> with --out <empty dir> or --into <folder>', 'See `genara render --help`.');
-  const options = { spec, plugins: readFlag(flags, 'plugins'), archives, services };
+  const options = { spec, plugins: readFlag(flags, 'plugins'), services };
   if (into) {
     const result = putWarningsFirst(await syncRenderCommand({ ...options, into }));
     printOutput(flags, result, [...formatWarnings(result.warnings), ...formatSyncResult(result)]);
