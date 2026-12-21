@@ -69,6 +69,10 @@ jobs:
         with:
           bun-version: 1.4.5
 
+      # The tests of the Python plugins run the code they render: python packages through `uv run --with`, ruff through
+      # `uv tool run` (plugins/fastapi/tests/python.ts).
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
       - run: bun install --frozen-lockfile
 
       # The plugins and the bundler import @genara-io/plugin-sdk from its dist.

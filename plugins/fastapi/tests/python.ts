@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname } from 'node:path';
 
 /**
- * The interpreter that runs generated Python: python3 when it has the packages (CI installs them per
- * apk in plugin-werkzeuge.sh), else `uv run --with` on a developer machine. Neither found is an error.
+ * The interpreter that runs generated Python: python3 when it has the packages, else `uv run --with`
+ * (CI installs uv with astral-sh/setup-uv). Neither found is an error.
  */
 export function findPython(packages: string[], modules: string[]): string[] {
   const probe = `import ${modules.join(', ')}`;
@@ -21,7 +21,7 @@ export function findPython(packages: string[], modules: string[]): string[] {
 // The config io.genara.ruff writes into a service, so a check here judges what the service's CI gate judges.
 const RUFF_TOML = `line-length = 120\ntarget-version = "py313"\n\n[lint]\nselect = ["E4", "E7", "E9", "F", "I", "UP", "B"]\n\n[lint.isort]\nknown-first-party = ["app"]\n\n[format]\nquote-style = "double"\n`;
 
-/** Ruff 0.15.0 through uv on a developer machine, else the ruff on PATH (CI installs it per apk). */
+/** Ruff 0.15.0 through uv, else the ruff on PATH. */
 function findRuff(): string[] {
   if (Bun.which('uv') !== null) return ['uv', 'tool', 'run', 'ruff@0.15.0'];
   const ruff = Bun.which('ruff');
