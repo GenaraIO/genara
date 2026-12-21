@@ -2,7 +2,7 @@ import { CommanderError, type Command } from 'commander';
 import { classifyError, CliError, EXIT, markCommandLine } from '../../core/src/errors';
 import { applyOutputMode, reportError, type Flags } from './output';
 import { printResult } from './results';
-import { wrapText } from './wrap';
+import { terminalWidth, wrapText } from './wrap';
 
 // What the command line programs rendered by genara/commander share, called from their src/setup.ts: the global options,
 // the flags the command code reads, and how a failure ends.
@@ -99,9 +99,36 @@ export function usageError(error: CommanderError, command = 'genara'): CliError 
 export function report(error: unknown): number {
   if (error instanceof CommanderError) {
     if (error.code === 'commander.helpDisplayed' || error.code === 'commander.version' || error.exitCode === 0) return EXIT.ok;
-    return reportError(usageError(error, failing ? commandPath(failing) : undefined), { ...current, json: current.json === true || process.argv.includes('--json') });
+    const flags = { ...current, json: current.json === true || process.argv.includes('--json') };
+    if (error.code === 'commander.missingMandatoryOptionValue' && failing) return reportMissingOptions(failing, flags);
+    return reportError(usageError(error, failing ? commandPath(failing) : undefined), flags);
   }
   return reportError(classifyError(error), current);
+}
+
+const GLOBAL_WORDS = new Set([...GLOBAL_OPTIONS, DETAILS_OPTION].map(([flags]) => flags.split(' ')[0]));
+
+/** The options of a command itself, the global ones and --help left out. */
+const ownOptions = (command: Command) => command.options.filter((option) => !option.hidden && option.long !== '--help' && !GLOBAL_WORDS.has(option.flags.split(' ')[0]!));
+
+/**
+ * The command's options as a list, the required ones marked, for the error of a command called without them: what
+ * else it takes is in front of the person without a second call with --help.
+ */
+export function formatOwnOptions(command: Command): string {
+  const options = ownOptions(command);
+  const width = Math.max(0, ...options.map((option) => option.flags.length));
+  return options.map((option) => `  ${option.flags.padEnd(width)}  ${option.description}${option.mandatory ? ' (required)' : ''}`).join('\n');
+}
+
+/** All required options that are missing, not only the first commander stops at; then every option of the command. */
+function reportMissingOptions(command: Command, flags: Flags): number {
+  const missing = ownOptions(command).filter((option) => option.mandatory && command.getOptionValue(option.attributeName()) === undefined);
+  const named = missing.map((option) => option.flags.split(' ')[0]!);
+  const example = [commandPath(command), ...missing.map((option) => option.flags)].join(' ');
+  const code = reportError(new CliError('missing_value', `${named.length === 1 ? 'required option' : 'required options'} ${named.join(', ')} not given`, `${example} …`), flags);
+  if (!flags.json) process.stderr.write(wrapText(`\nOptions of ${commandPath(command)}:\n${formatOwnOptions(command)}\n`, terminalWidth(process.stderr)));
+  return code;
 }
 
 /** Leaves a command out of the help: one other programs call, not people. */
