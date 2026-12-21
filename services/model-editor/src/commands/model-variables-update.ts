@@ -13,10 +13,12 @@ export function register(program: Command): void {
     .option("--value <value>", "value of the variable")
     .option("--kind <value>", "plaintext, secret or file")
     .option("--applies-to-future-services", "give the variable to services created later too")
+    .option("--no-applies-to-future-services", "the opposite of --applies-to-future-services")
     .option("--service-ids <value...>", "ids of the services that get it")
     .option("--overrides <json>", "other values per service, as JSON", parseJson)
     .option("--file-name <value>", "the .env file the variable goes into, such as .env.local")
     .option("--masked", "hide the value in the studio")
+    .option("--no-masked", "the opposite of --masked")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

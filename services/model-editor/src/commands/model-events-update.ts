@@ -12,7 +12,7 @@ export function register(program: Command): void {
     .requiredOption("--project <value>", "id of the project")
     .option("--name <value>", "name of the event")
     .option("--description <value>", "what the event is for, in a sentence or two")
-    .option("--payload-data-type <value>", "id of the data type the event carries")
+    .option("--payload-data-type-id <value>", "id of the data type the event carries")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {
@@ -20,7 +20,7 @@ export function register(program: Command): void {
       "project": options["project"],
       "name": options["name"],
       "description": options["description"],
-      "payloadDataTypeId": options["payloadDataType"],
+      "payloadDataTypeId": options["payloadDataTypeId"],
       } as ModelEventsUpdateArgs;
       print(
         await call({

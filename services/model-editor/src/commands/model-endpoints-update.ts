@@ -15,11 +15,11 @@ export function register(program: Command): void {
     .option("--method <value>", "HTTP method: GET, POST, PUT, PATCH or DELETE")
     .option("--path <value>", "path of the endpoint, such as /orders/:id")
     .option("--description <value>", "what the endpoint is for, in a sentence or two")
-    .option("--query-param-datatype <value>", "id of the data type of the query parameters")
-    .option("--path-param-datatype <value>", "id of the data type of the path parameters")
-    .option("--body-datatype <value>", "id of the data type of the request body")
-    .option("--header-datatype <value>", "id of the data type of the headers")
-    .option("--form-datatype <value>", "id of the data type of the form fields")
+    .option("--query-param-datatype-id <value>", "id of the data type of the query parameters")
+    .option("--path-param-datatype-id <value>", "id of the data type of the path parameters")
+    .option("--body-datatype-id <value>", "id of the data type of the request body")
+    .option("--header-datatype-id <value>", "id of the data type of the headers")
+    .option("--form-datatype-id <value>", "id of the data type of the form fields")
     .option("--response-body <json>", "the answer for status 200, as JSON: {\"dataTypeId\": \"<id>\"}", parseJson)
     .option("--response-data-types <json...>", "the answers per status code, as JSON: {\"httpStatusCode\": 201, \"dataTypeId\": \"<id>\", \"isArray\": false}", collect(parseJson))
     .action(async (...values: unknown[]) => {
@@ -32,11 +32,11 @@ export function register(program: Command): void {
       "method": options["method"],
       "path": options["path"],
       "description": options["description"],
-      "queryParamDatatypeId": options["queryParamDatatype"],
-      "pathParamDatatypeId": options["pathParamDatatype"],
-      "bodyDatatypeId": options["bodyDatatype"],
-      "headerDatatypeId": options["headerDatatype"],
-      "formDatatypeId": options["formDatatype"],
+      "queryParamDatatypeId": options["queryParamDatatypeId"],
+      "pathParamDatatypeId": options["pathParamDatatypeId"],
+      "bodyDatatypeId": options["bodyDatatypeId"],
+      "headerDatatypeId": options["headerDatatypeId"],
+      "formDatatypeId": options["formDatatypeId"],
       "responseBody": options["responseBody"],
       "responseDataTypes": options["responseDataTypes"],
       } as ModelEndpointsUpdateArgs;

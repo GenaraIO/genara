@@ -12,6 +12,7 @@ export function register(program: Command): void {
     .requiredOption("--actor-type <value>", "who the rule is for: SERVICE, NAMED_ACTOR, ROLE or AUTHENTICATED")
     .requiredOption("--actor-ref <value>", "the service id, actor name or role; AUTHENTICATED for anyone signed in")
     .option("--allowed", "true to allow, false to deny")
+    .option("--no-allowed", "the opposite of --allowed")
     .option("--description <value>", "why the rule exists (only for SERVICE and NAMED_ACTOR)")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;

@@ -87,6 +87,8 @@ The extension @genara-io/plugin-authoring: building and shipping plugins. genara
 
 - `POST /plugin-authoring/plugin/dev` (genara plugin dev) — live preview of a declarative plugin Serves a preview page for the plugin and reloads it when files change. Stop with ctrl-c. Examples: genara plugin dev genara plugin dev ./my-plugin --with ../base --port 4321
   - takes: body PluginDevArgs
+- `POST /plugin-authoring/plugin/list` (genara plugin list) — list the plugins of the Genara catalog Path, version, category and what each does, from registry.genara.io; no login needed. Install one into the project with `genara model plugins update <namespace> <name> --enabled`, such as genara nestjs.
+  - takes: body PluginListArgs
 - `POST /plugin-authoring/plugin/pack` (genara plugin pack) — build a plugin directory into one archive file Writes manifest, program and checksum into one .genara-plugin.json file. Examples: genara plugin pack ./my-plugin genara plugin pack ./my-plugin --out my.genara-plugin.json --json
   - takes: body PluginPackArgs
 - `POST /plugin-authoring/plugin/trust` (genara plugin trust) — review a plugin archive and trust it Shows what the archive is and asks for trust. Without trust, render refuses to run it. The program runs with your rights. Examples: genara plugin trust my.genara-plugin.json genara plugin trust my.genara-plugin.json --yes --json
@@ -238,8 +240,9 @@ The specification of a project and its meta information: name, address, folder i
 - `PATCH /project-service/:projectId/import-leftovers/:id` (updateImportLeftover) — mark an import leftover as open or dismissed
   - takes: body UpdateImportLeftover
 - `POST /project-service/:projectId/import-leftovers/recheck` (recheckImportLeftovers) — check the open import leftovers again against the current model
-- `GET /project-service/:projectId/plugins` (pluginsOverview) — list the plugins The catalog, with what this project has installed and how it is set up.
+- `GET /project-service/:projectId/plugins` (pluginsOverview) — list the plugins installed in the project With version, whether each is on, its options and the services it renders. The plugins there are to install: `genara plugin list`.
 - `DELETE /project-service/:projectId/plugins/:namespace/:name` (removePlugin) — remove a plugin from the project
+  - takes: path PluginParams
 - `PATCH /project-service/:projectId/plugins/:namespace/:name` (updatePlugin) — install, switch on or off, or configure a plugin in the project Version, options and on/off.
   - takes: body UpdatePlugin; path PluginParams
 - `GET /project-service/:projectId/processes` (listAllProcesses) — list the processes of every service of the project
@@ -925,6 +928,8 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - **PluginInstallationsQuery** — what PluginInstallationsQuery takes as its query
   - `excludeDescription`: BOOLEAN? — leave the descriptions out of the answer
   - `projectId`: STRING — id of the project
+- **PluginListArgs** — The arguments of `genara plugin list`.
+  - `search`: STRING? — only the plugins whose path, name or description contains this, case ignored
 - **PluginManifest** — Source: libraries/plugin-contract/src/index.ts
   - `category`: STRING?
   - `configPathOptionKey`: STRING?
@@ -958,8 +963,9 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `dir`: STRING? — plugin directory (default .)
   - `out`: STRING? — --out: archive file (default <id>-<version>.genara-plugin.json)
 - **PluginParams** — Source: services/project-service/src/plugins/dto/plugin-params.dto.ts
-  - `pluginId`: STRING
-  - `projectId`: STRING
+  - `name`: STRING — name of the plugin, the part after the slash: nestjs in genara/nestjs
+  - `namespace`: STRING — namespace of the plugin, the part before the slash: genara in genara/nestjs
+  - `projectId`: STRING — the project: its id, slug or name
 - **PluginRule** — Return type, derived by the TypeScript compiler from services/plugin-service
   - `default`: STRING
   - `description`: STRING
@@ -1203,7 +1209,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `config`: UpdatePluginConfig? — plugin options, as JSON
   - `cronJobIds`: STRING[]? — ids of the cron jobs the plugin renders; empty for all
   - `databaseIds`: STRING[]? — ids of the databases the plugin renders; empty for all
-  - `enabled`: BOOLEAN? — switch the plugin on (true) or off (false)
+  - `enabled`: BOOLEAN? — --enabled switches the plugin on, --no-enabled off
   - `keep`: STRING[]? — files the plugin wrote that stay when it is switched off
   - `serviceConfig`: UNKNOWN? — plugin options per service, as JSON: {"<service id>": {...}}
   - `serviceIds`: STRING[]? — ids of the services the plugin renders

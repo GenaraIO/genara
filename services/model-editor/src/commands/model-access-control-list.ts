@@ -16,9 +16,11 @@ export function register(program: Command): void {
     .option("--method <value>", "HTTP method: GET, POST, PUT, PATCH, DELETE, HEAD or OPTIONS")
     .option("--path <value>", "path of the endpoint, such as /orders/:id")
     .option("--allowed", "true to allow, false to deny")
+    .option("--no-allowed", "the opposite of --allowed")
     .option("--limit <number>", "how many to answer at most", parseNumber)
     .option("--offset <number>", "how many to skip", parseNumber)
     .option("--exclude-description", "leave the descriptions out of the answer")
+    .option("--no-exclude-description", "the opposite of --exclude-description")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

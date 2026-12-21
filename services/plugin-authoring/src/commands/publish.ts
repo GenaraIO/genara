@@ -10,6 +10,7 @@ export function register(program: Command): void {
     .addHelpText('after', "\nBuilds the plugin of the folder, the one its plugin.json names, and uploads its version unless the catalog has it already. --scan publishes every plugin below the folder instead. Without a login it signs in with the browser first; --pat or GENARA_REGISTRY_TOKEN upload with a token instead.\n\nExamples:\n  genara publish\n  genara publish ./zod\n  genara publish --scan ./plugins\n  genara publish --pat <token>")
     .argument("[dir]", "plugin folder, or the folder to search with --scan (default .)")
     .option("--scan", "publish every plugin below the folder, each folder with a plugin.json genara accepts")
+    .option("--no-scan", "the opposite of --scan")
     .option("--pat <value>", "personal access token for this upload, instead of the login of genara login")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;

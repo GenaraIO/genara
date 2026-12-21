@@ -24,6 +24,7 @@ describe('a command line service', () => {
     expect(pack).toContain('.option("--out <value>", "archive file")');
     expect(pack).toContain('.option("--level <number>", "compression level", parseNumber)');
     expect(pack).toContain('.option("--dry-run", "write nothing")');
+    expect(pack).toContain('.option("--no-dry-run", "the opposite of --dry-run")');
     expect(pack).toContain('.option("--weights <number...>", "one per file", collect(parseNumber))');
     expect(pack).toContain('"dryRun": options["dryRun"]');
     expect(store.read('services/tool-cli/src/handlers/plugin-pack.ts')).toContain('export async function pluginPack(args: PluginPackArgs)');
@@ -202,6 +203,14 @@ describe('the groups of a client', () => {
       { words: ['cloud'], description: '' },
       { words: ['cloud', 'services'], description: 'the services: list' },
     ]);
+  });
+
+  test('a body field keeps its whole name as the flag; a query filter takes the flag of a path parameter', async () => {
+    const { buildClientCommand } = await import('../src/model');
+    const field = (id: string, parent: string, name: string) => ({ id, parentDataTypeId: parent, name, dataTypeId: 'STRING', isPredefinedDataType: true, isArray: false, isRequired: false, description: 'an option of x', createdAt: id });
+    const spec = { dataTypes: {}, services: {}, endpoints: {}, fields: { a: field('a', 'body', 'serviceId'), b: field('b', 'body', 'bodyDatatypeId'), c: field('c', 'query', 'entityId') } } as never;
+    const command = buildClientCommand(spec, { id: 'e', serviceId: 's', name: 'createThing', method: 'POST', path: '/:projectId/things', bodyDatatypeId: 'body', queryParamDatatypeId: 'query' } as never, 'project-service', '/project-service');
+    expect(command.options.map((input) => input.flag)).toEqual(expect.arrayContaining(['service-id', 'body-datatype-id', 'entity']));
   });
 
   test('take the earliest of adjacent path words the endpoint name mentions as the noun', async () => {

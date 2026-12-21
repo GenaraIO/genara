@@ -13,9 +13,12 @@ export function register(program: Command): void {
     .option("--slug <value>", "slug of the copy; made from its name when left out")
     .option("--description <value>", "description of the copy")
     .option("--workflows", "copy the workflows too")
+    .option("--no-workflows", "the opposite of --workflows")
     .option("--variables <value>", "which variables to copy: none, keys or values")
     .option("--repository", "copy the repository settings too")
+    .option("--no-repository", "the opposite of --repository")
     .option("--members", "copy the members of the project too")
+    .option("--no-members", "the opposite of --members")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

@@ -5,5 +5,7 @@ export class PluginParams {
   @IsString()
   projectId: string;
   @IsString()
-  pluginId: string;
+  namespace: string;
+  @IsString()
+  name: string;
 }

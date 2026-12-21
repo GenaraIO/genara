@@ -12,8 +12,9 @@ export function register(program: Command): void {
     .requiredOption("--database-id <value>", "id of the database it belongs to")
     .requiredOption("--name <value>", "name of the collection")
     .option("--description <value>", "what it is for, in a sentence or two")
-    .option("--data-type <value>", "id of the data type the documents follow")
+    .option("--data-type-id <value>", "id of the data type the documents follow")
     .option("--timestamps", "add createdAt and updatedAt to every document")
+    .option("--no-timestamps", "the opposite of --timestamps")
     .requiredOption("--fields <json...>", "the fields, as JSON", collect(parseJson))
     .requiredOption("--indexes <json...>", "the indexes, as JSON: {\"columns\": [\"email\"], \"unique\": true}; an empty list removes them all", collect(parseJson))
     .action(async (...values: unknown[]) => {
@@ -23,7 +24,7 @@ export function register(program: Command): void {
       "databaseId": options["databaseId"],
       "name": options["name"],
       "description": options["description"],
-      "dataTypeId": options["dataType"],
+      "dataTypeId": options["dataTypeId"],
       "timestamps": options["timestamps"],
       "fields": options["fields"],
       "indexes": options["indexes"],

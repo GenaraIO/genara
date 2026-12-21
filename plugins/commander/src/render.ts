@@ -163,7 +163,9 @@ function optionLine(input: InputModel): string {
   const single = input.kind === 'number' ? 'parseNumber' : input.kind === 'json' ? 'parseJson' : '';
   const parser = !single ? '' : input.array ? `, collect(${single})` : `, ${single}`;
   const method = input.required && input.kind !== 'boolean' ? 'requiredOption' : 'option';
-  return `    .${method}(${q(`--${input.flag}${value}`)}, ${q(input.description || input.key)}${parser})`;
+  const line = `    .${method}(${q(`--${input.flag}${value}`)}, ${q(input.description || input.key)}${parser})`;
+  // A switch takes no value: --x sets it, --no-x clears it, neither leaves it out of the call.
+  return input.kind === 'boolean' ? `${line}\n    .option(${q(`--no-${input.flag}`)}, ${q(`the opposite of --${input.flag}`)})` : line;
 }
 
 // The args object from commander's values: positional arguments in order, then the options by their camel-case names.

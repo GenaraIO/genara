@@ -50,6 +50,7 @@ The extension @genara-io/plugin-authoring: building and shipping plugins. genara
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |
 | POST | `/plugin/dev` | PluginDevArgs | — |
+| POST | `/plugin/list` | PluginListArgs | — |
 | POST | `/plugin/pack` | PluginPackArgs | — |
 | POST | `/plugin/trust` | PluginTrustArgs | — |
 | POST | `/publish` | PublishArgs | — |
@@ -1288,6 +1289,14 @@ what PluginInstallationsQuery takes as its query
 | excludeDescription | BOOLEAN | no |
 | projectId | STRING | yes |
 
+### PluginListArgs
+
+The arguments of `genara plugin list`.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| search | STRING | no |
+
 ### PluginManifest
 
 Source: libraries/plugin-contract/src/index.ts
@@ -1350,7 +1359,8 @@ Source: services/project-service/src/plugins/dto/plugin-params.dto.ts
 
 | Field | Type | Required |
 | --- | --- | --- |
-| pluginId | STRING | yes |
+| name | STRING | yes |
+| namespace | STRING | yes |
 | projectId | STRING | yes |
 
 ### PluginRule

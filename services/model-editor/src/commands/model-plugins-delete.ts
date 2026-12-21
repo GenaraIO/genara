@@ -7,9 +7,9 @@ import { call, print } from '../transport.js';
 export function register(program: Command): void {
   commandFor(program, ["model","plugins","delete"])
     .description("remove a plugin from the project")
-    .argument("<namespace>", "namespace")
-    .argument("<name>", "name")
-    .requiredOption("--project <value>", "id of the project")
+    .argument("<namespace>", "namespace of the plugin, the part before the slash: genara in genara/nestjs")
+    .argument("<name>", "name of the plugin, the part after the slash: nestjs in genara/nestjs")
+    .requiredOption("--project <value>", "the project: its id, slug or name")
     .action(async (...values: unknown[]) => {
       const options = (values[2] ?? {}) as Record<string, unknown>;
       const args = {

@@ -13,7 +13,7 @@ export function register(program: Command): void {
     .option("--description <value>", "what the project is for, in a sentence or two")
     .option("--architecture <value>", "microservice or monolith")
     .option("--template <value>", "template to start the project from")
-    .option("--organization <value>", "the organization that owns the project; your own namespace when left out")
+    .option("--organization-id <value>", "the organization that owns the project; your own namespace when left out")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {
@@ -22,7 +22,7 @@ export function register(program: Command): void {
       "description": options["description"],
       "architecture": options["architecture"],
       "template": options["template"],
-      "organizationId": options["organization"],
+      "organizationId": options["organizationId"],
       } as ModelProjectsCreateArgs;
       print(
         await call({

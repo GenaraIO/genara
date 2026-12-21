@@ -656,23 +656,23 @@ export interface ModelPluginsOverviewArgs {
 
 /** The input of `model plugins delete`. */
 export interface ModelPluginsDeleteArgs {
-  /** namespace */
+  /** namespace of the plugin, the part before the slash: genara in genara/nestjs */
   namespace: string;
-  /** name */
+  /** name of the plugin, the part after the slash: nestjs in genara/nestjs */
   name: string;
-  /** id of the project */
+  /** the project: its id, slug or name */
   project: string;
 }
 
 /** The input of `model plugins update`. */
 export interface ModelPluginsUpdateArgs {
-  /** namespace */
+  /** namespace of the plugin, the part before the slash: genara in genara/nestjs */
   namespace: string;
-  /** name */
+  /** name of the plugin, the part after the slash: nestjs in genara/nestjs */
   name: string;
-  /** id of the project */
+  /** the project: its id, slug or name */
   project: string;
-  /** switch the plugin on (true) or off (false) */
+  /** --enabled switches the plugin on, --no-enabled off */
   enabled?: boolean;
   /** plugin version to use */
   version?: string;

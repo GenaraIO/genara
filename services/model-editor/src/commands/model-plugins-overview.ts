@@ -6,8 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["model","plugins","overview"])
-    .description("list the plugins")
-    .addHelpText('after', "\nThe catalog, with what this project has installed and how it is set up.")
+    .description("list the plugins installed in the project")
+    .addHelpText('after', "\nWith version, whether each is on, its options and the services it renders. The plugins there are to install: `genara plugin list`.")
     .requiredOption("--project <value>", "id of the project")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;

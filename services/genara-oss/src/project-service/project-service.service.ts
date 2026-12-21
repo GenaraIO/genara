@@ -518,7 +518,7 @@ export class ProjectServiceService {
     throw new NotImplementedException('DELETE /:projectId/access-control/entries/:id');
   }
 
-  async removePlugin(): Promise<void> {
+  async removePlugin(params: PluginParams): Promise<void> {
     throw new NotImplementedException('DELETE /:projectId/plugins/:namespace/:name');
   }
 

@@ -163,7 +163,7 @@ const staticSegments = (path: string): string[] => path.split('/').filter((segme
 export function buildOwnCommand(spec: Spec, endpoint: Endpoint): CommandModel {
   const segments = staticSegments(endpoint.path).map(kebab);
   const commandWords = segments.length > 0 ? segments : [kebab(endpoint.name)];
-  const inputs = [...fieldsOf(spec, endpoint.bodyDatatypeId), ...fieldsOf(spec, endpoint.queryParamDatatypeId)].map(toInput);
+  const inputs = [...fieldsOf(spec, endpoint.bodyDatatypeId), ...fieldsOf(spec, endpoint.queryParamDatatypeId)].map((field) => toInput(field));
   const symbol = camel(commandWords.join(' '));
   return {
     words: commandWords,
@@ -255,7 +255,7 @@ export function buildClientCommand(spec: Spec, endpoint: Endpoint, serviceName: 
     required: true,
     positional,
   });
-  const body = fieldsOf(spec, endpoint.bodyDatatypeId).map(toInput).map((input) => ({ ...input, positional: false }));
+  const body = fieldsOf(spec, endpoint.bodyDatatypeId).map((field) => toInput(field)).map((input) => ({ ...input, positional: false }));
   const query = fieldsOf(spec, endpoint.queryParamDatatypeId).map((field) => toInput(field, true)).map((input) => ({ ...input, positional: false, required: false }));
   const freeBody = body.length === 0 && ['POST', 'PUT', 'PATCH'].includes(method);
   const data: (InputModel & { positional: boolean })[] = freeBody ? [{ key: 'data', flag: 'data', description: 'The request body as JSON, or @file with it.', kind: 'json', array: false, required: false, positional: false }] : [];

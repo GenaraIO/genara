@@ -12,6 +12,7 @@ export function register(program: Command): void {
     .requiredOption("--project <value>", "id of the project")
     .requiredOption("--service <value>", "id of the service")
     .option("--cascade", "also delete what uses it, as the can-delete check listed")
+    .option("--no-cascade", "the opposite of --cascade")
     .option("--plan <value>", "the planHash of that check")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;

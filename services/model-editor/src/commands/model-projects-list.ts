@@ -16,6 +16,7 @@ export function register(program: Command): void {
     .option("--namespace <value>", "only projects of this namespace")
     .option("--exclude-namespaces <value>", "leave out projects of these namespaces, comma separated")
     .option("--exclude-description", "leave the descriptions out of the answer")
+    .option("--no-exclude-description", "the opposite of --exclude-description")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

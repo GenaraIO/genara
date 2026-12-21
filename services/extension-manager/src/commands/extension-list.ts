@@ -9,6 +9,7 @@ export function register(program: Command): void {
     .description("the installed extensions, their packages and where they were found")
     .addHelpText('after', "\nWith --all the official extensions that are not installed are listed too.\n\nExamples:\n  genara extension list\n  genara extension list --all --json")
     .option("--all", "add the official extensions that are not installed")
+    .option("--no-all", "the opposite of --all")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

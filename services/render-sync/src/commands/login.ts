@@ -11,7 +11,9 @@ export function register(program: Command): void {
     .argument("[api-base]", "platform address (default https://app.genara.io)")
     .option("--pat <value>", "a personal access token; without a value it is asked for")
     .option("--password", "sign in with e-mail and password")
+    .option("--no-password", "the opposite of --password")
     .option("--logout", "forget the stored login")
+    .option("--no-logout", "the opposite of --logout")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

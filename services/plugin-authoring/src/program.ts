@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { Command, InvalidArgumentError } from 'commander';
 import { report, setup } from './setup.js';
 import { register as registerPluginDev } from './commands/plugin-dev.js';
+import { register as registerPluginList } from './commands/plugin-list.js';
 import { register as registerPluginPack } from './commands/plugin-pack.js';
 import { register as registerPluginTrust } from './commands/plugin-trust.js';
 import { register as registerPublish } from './commands/publish.js';
@@ -47,6 +48,7 @@ export function collect(parse: (value: string) => unknown) {
 export function buildProgram(): Command {
   const program = new Command("genara").showHelpAfterError();
   registerPluginDev(program);
+  registerPluginList(program);
   registerPluginPack(program);
   registerPluginTrust(program);
   registerPublish(program);
