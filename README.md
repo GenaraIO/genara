@@ -14,7 +14,8 @@
   <a href="#connect-your-ai">Connect your AI</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#status">Status</a> ·
-  <a href="#contributing">Contributing</a>
+  <a href="#contributing">Contributing</a> ·
+  <a href="https://discord.gg/aaEfuSaCP3">Discord</a>
 </p>
 
 > **Early preview.** The core loop works: model, render, repeat. A few parts are still rough.
@@ -185,7 +186,8 @@ give `genara/tasks/verify-contract.md` to your coding agent. It answers with a t
 
 ## Contributing
 
-Bug reports, ideas and plugins are welcome. The best first steps:
+Bug reports, ideas and plugins are welcome. Questions, help and talk about what you build:
+join us on [Discord](https://discord.gg/aaEfuSaCP3). The best first steps:
 
 - Run the quick start and tell us where it broke.
 - Write a plugin for a stack you know and publish it.

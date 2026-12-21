@@ -1,6 +1,7 @@
 # Contributing to Genara OSS
 
-Thank you for your interest. Bug reports, ideas, plugins and code are welcome.
+Thank you for your interest. Bug reports, ideas, plugins and code are welcome. To ask a question
+or talk an idea through first, join us on [Discord](https://discord.gg/aaEfuSaCP3).
 
 ## Before you start
 
