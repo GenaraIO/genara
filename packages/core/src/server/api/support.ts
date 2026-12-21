@@ -23,8 +23,20 @@ export function validateBody<T>(schema: ZodType<T>, body: unknown, code = 'ERR_V
   return { response: { status: 400, body: { statusCode: 400, code, details } } };
 }
 
-// A path segment names a project by slug or by id.
-export const findLiveProject = (key: string) => getDb().project.findFirst({ where: { OR: [{ slug: key }, { id: key }], deleted_at: null } });
+/**
+ * A path segment names a project by slug or id, or by its name when only one project has it, case ignored: as
+ * `genara cloud --project` takes it. Live projects, or those in the trash.
+ */
+export async function findProjectByKey(key: string, deleted = false) {
+  const live = deleted ? { not: null } : null;
+  const exact = await getDb().project.findFirst({ where: { OR: [{ slug: key }, { id: key }], deleted_at: live } });
+  if (exact) return exact;
+  const wanted = key.toLowerCase();
+  const named = (await getDb().project.findMany({ where: { deleted_at: live } })).filter((row) => row.slug.toLowerCase() === wanted || row.name.toLowerCase() === wanted);
+  return named.length === 1 ? named[0]! : null;
+}
+
+export const findLiveProject = (key: string) => findProjectByKey(key);
 
 export type ProjectRow = NonNullable<Awaited<ReturnType<typeof findLiveProject>>>;
 

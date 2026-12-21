@@ -37,6 +37,15 @@ describe('project routes', () => {
     expect((renamed.body as { slug: string }).slug).toBe('shop');
   });
 
+  it('finds a project by a name only it has, case ignored, never by a name two share', async () => {
+    const own = (await call('POST', 'project', { name: 'Name Lookup', slug: 'name-lookup' })).body as { id: string };
+    expect(((await call('GET', 'project/name lookup')).body as { id: string }).id).toBe(own.id);
+    await call('POST', 'project', { name: 'Twin', slug: 'twin-a' });
+    await call('POST', 'project', { name: 'Twin', slug: 'twin-b' });
+    expect((await call('GET', 'project/twin')).status).toBe(404);
+    expect(((await call('GET', 'project/twin-b')).body as { slug: string }).slug).toBe('twin-b');
+  });
+
   it('refuses an empty name, a taken slug and a bad slug', async () => {
     expect((await call('POST', 'project', { name: ' ' })).status).toBe(400);
     const other = (await call('POST', 'project', { name: 'Other' })).body as { id: string };

@@ -4,6 +4,7 @@ import { pickFreeFolder, ProjectFolderError, projectsRoot, resolveProjectFolder 
 import { PREDEFINED_TYPES } from '../../modeling/predefined';
 import { PROJECT_DESCRIPTION_MAX } from '../../schemas/project';
 import { conflict, created, notFound, ok, readString, refused, type ApiRequest, type ApiResponse } from './respond';
+import { findProjectByKey as findProject } from './support';
 
 const NOT_FOUND = 'ERR_PROJECT_NOT_FOUND';
 
@@ -27,9 +28,6 @@ const buildProjectResponse = (row: ProjectRow) => ({
   updatedAt: row.updated_at.toISOString(),
 });
 
-// A path segment names a project by slug or by id.
-const findProject = (key: string, deleted = false) =>
-  getDb().project.findFirst({ where: { OR: [{ slug: key }, { id: key }], deleted_at: deleted ? { not: null } : null } });
 
 /** A refused folder as the API answers it: the field and the code, 400 for a path, 409 for a folder in use. */
 const folderRefusal = (error: ProjectFolderError): ApiResponse =>
