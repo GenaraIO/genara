@@ -150,7 +150,7 @@ Once the packages are on npm, `npm install -g @genara-io/cli` installs the core,
 [docs/CLI.md](docs/CLI.md) has every command.
 
 Rendering with a plugin folder, `genara publish` and `genara plugin pack` build the plugin program with Bun. They look
-for it on the PATH or in `GENARA_BUN`. `genara plugin dev` runs under Bun only.
+for it on the PATH or in `GENARA_BUN`. `genara plugin dev` needs no Bun: it runs under node as well.
 
 ## Tutorial: your first service
 

@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, watch } from 'node:fs';
 import path from 'node:path';
 
@@ -25,8 +26,16 @@ const hasManifestScript = (dir: string): boolean => {
   return typeof pkg.scripts?.manifest === 'string';
 };
 
-/** A manifest kept as code is rebuilt first (`bun run manifest`), so the author never runs it by hand. */
+/**
+ * A manifest kept as code is rebuilt first (the package's `manifest` script), so the author never runs it by hand: with
+ * bun when this runs in bun, else with npm. What the script itself runs is the plugin's business.
+ */
 export async function regenerateManifest(dir: string): Promise<void> {
   if (!hasManifestScript(dir)) return;
-  await Bun.spawn([process.execPath, 'run', 'manifest'], { cwd: dir, stdout: 'ignore', stderr: 'inherit', env: { ...process.env, BUN_BE_BUN: '1' } }).exited;
+  const [program, ...args] = process.versions.bun ? [process.execPath, 'run', 'manifest'] : ['npm', 'run', '--silent', 'manifest'];
+  await new Promise<void>((resolve) => {
+    const child = spawn(program!, args, { cwd: dir, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, BUN_BE_BUN: '1' }, shell: process.platform === 'win32' });
+    child.once('exit', () => resolve());
+    child.once('error', () => resolve());
+  });
 }

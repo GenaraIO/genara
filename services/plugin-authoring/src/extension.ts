@@ -8,7 +8,6 @@ import { pluginPackCommand, pluginTrustCommand } from './archive';
 import { pluginDevCommand } from './dev';
 import { publishCommand, type PublishResult } from './publish';
 import { buildRegistryAuth } from '../../../packages/core/src/plugins/registry';
-import { findBunBinary } from '../../../packages/core/src/plugins/sources';
 import { findExtensions } from '../../../packages/cli-kit/src/discovery';
 import { runInherited } from '../../../packages/cli-kit/src/child';
 import { hasTerminal } from '../../../packages/cli-kit/src/prompt';
@@ -16,13 +15,6 @@ import { hasTerminal } from '../../../packages/cli-kit/src/prompt';
 // Plugin authoring offline: preview, pack and trust a plugin, render a specification file with plugins.
 
 export async function runPluginDev(flags: Flags): Promise<void> {
-  // The preview serves with bun: under node the same command starts again in bun, when there is one.
-  if (!process.versions.bun) {
-    const bun = findBunBinary();
-    if (!bun) throw new CliError('usage', 'plugin dev needs bun, and there is none', 'Install bun (https://bun.sh) or name it in GENARA_BUN.');
-    process.exitCode = await runInherited([bun, process.argv[1]!, ...process.argv.slice(2)], { forwardSignals: true });
-    return;
-  }
   const port = Number(readFlag(flags, 'port') ?? 4000);
   const preview = pluginDevCommand(process.cwd(), readFlag(flags, 'dir') ?? '.', { with: readList(flags, 'with') ?? [], port });
   console.log(`preview: ${preview.url} (ctrl-c to stop)`);

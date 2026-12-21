@@ -1,3 +1,4 @@
+import { createServer } from 'node:http';
 import { liveChannel } from './live';
 import { PREVIEW_PAGE } from './page';
 import { previewSnapshot } from './snapshot';
@@ -21,26 +22,30 @@ export function startPreview(options: PreviewOptions): PreviewServer {
 
   const stopWatching = watchPlugin(options.dir, () => void refresh());
 
-  const server = Bun.serve({
-    port: options.port,
-    fetch(request) {
-      switch (new URL(request.url).pathname) {
-        case '/events':
-          return live.response();
-        case '/snapshot.json':
-          return new Response(current, { headers: { 'content-type': 'application/json' } });
-        default:
-          return new Response(PREVIEW_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } });
-      }
-    },
+  // node:http, which node, bun and deno all serve with.
+  const server = createServer((request, response) => {
+    switch (new URL(request.url ?? '/', 'http://localhost').pathname) {
+      case '/events':
+        return live.attach(response);
+      case '/snapshot.json':
+        return void response.writeHead(200, { 'content-type': 'application/json' }).end(current);
+      default:
+        return void response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(PREVIEW_PAGE);
+    }
   });
+  server.once('error', (error: NodeJS.ErrnoException) => {
+    console.error(error.code === 'EADDRINUSE' ? `genara: port ${options.port} is taken\nhint: Name another with --port.` : `genara: the preview stopped: ${error.message}`);
+    process.exit(1);
+  });
+  server.listen(options.port);
 
   return {
-    url: `http://localhost:${server.port}`,
+    url: `http://localhost:${options.port}`,
     refresh,
     stop: () => {
       stopWatching();
-      void server.stop(true);
+      live.close();
+      server.close();
     },
   };
 }
