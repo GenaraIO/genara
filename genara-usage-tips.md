@@ -2,3 +2,4 @@ service names should describe, what ressource they are accessing or what service
 
 cloud-service (bad) vs render-sync, extension-manager (good).
 
+change the model first, with cli, run genara run, this keeps the documentation in sync and its less error prone.
