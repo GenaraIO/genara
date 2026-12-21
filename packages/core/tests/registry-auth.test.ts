@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -47,4 +47,22 @@ test('a read goes to /public without credentials and to the signed-in route with
   expect(buildReadRoute('/artifacts/ns/name/1.0.0', { authorization: 'Bearer x' })).toBe('/artifacts/ns/name/1.0.0');
   process.env.GENARA_REGISTRY_TOKEN = 'genara_pat_ci';
   expect(buildReadRoute('/catalog')).toBe('/catalog');
+});
+
+describe('the stored id of a registry plugin', () => {
+  it('comes from the catalog row of its display path, and a uuid pin stays as it is', async () => {
+    const { readStoredArtifactId, setRegistryFetch } = await import('../src/plugins/registry');
+    const calls: string[] = [];
+    setRegistryFetch(async (input) => {
+      calls.push(input);
+      return new Response(JSON.stringify([{ id: 'genara/zod', path: 'genara/zod', version: '1.0.0', artifactId: '027bd348-7ed2-4d31-8ab2-e85d5cf965a9/zod' }]), { status: 200 });
+    });
+    try {
+      expect(await readStoredArtifactId('genara/zod')).toBe('027bd348-7ed2-4d31-8ab2-e85d5cf965a9/zod');
+      expect(await readStoredArtifactId('027bd348-7ed2-4d31-8ab2-e85d5cf965a9/zod')).toBe('027bd348-7ed2-4d31-8ab2-e85d5cf965a9/zod');
+      expect(calls.filter((call) => call.endsWith('/catalog'))).toHaveLength(1);
+    } finally {
+      setRegistryFetch(null);
+    }
+  });
 });

@@ -119,13 +119,14 @@ export function readStoredArtifactId(pin: string): Promise<string> {
   let found = storedIds.get(pin);
   if (!found) {
     found = (async () => {
-      const row = (await readRegistryCatalog()).find((entry) => (entry.path ?? entry.id) === pin || entry.id === pin);
+      // A catalog that cannot be read leaves the path as it is: the read that follows says what is wrong.
+      const rows = await readRegistryCatalog().catch(() => [] as CatalogRow[]);
+      const row = rows.find((entry) => (entry.path ?? entry.id) === pin || entry.id === pin);
       if (typeof row?.artifactId === 'string') return row.artifactId;
       if (Object.keys(buildRegistryAuth()).length === 0) return pin;
       const answer = (await requestRegistry(`/artifact-lookup?path=${encodeURIComponent(pin)}`).catch(() => null)) as { artifactId?: unknown } | null;
       return typeof answer?.artifactId === 'string' ? answer.artifactId : pin;
     })();
-    found.catch(() => storedIds.delete(pin));
     storedIds.set(pin, found);
   }
   return found;
