@@ -8,7 +8,7 @@ export function register(program: Command): void {
   commandFor(program, ["services","create"])
     .description("create a service")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
-    .requiredOption("--project <value>", "projectId in the path")
+    .requiredOption("--project <value>", "id of the project")
     .requiredOption("--name <value>", "name of the service")
     .option("--description <value>", "what the service is for, in a sentence or two")
     .option("--base-url <value>", "path the service is reached under, such as /orders")

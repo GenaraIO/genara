@@ -7,8 +7,8 @@ import { call, print } from '../transport.js';
 export function register(program: Command): void {
   commandFor(program, ["collections","get"])
     .description("show a document collection")
-    .argument("<id>", "id in the path")
-    .requiredOption("--project <value>", "projectId in the path")
+    .argument("<id>", "id of the collection")
+    .requiredOption("--project <value>", "id of the project")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

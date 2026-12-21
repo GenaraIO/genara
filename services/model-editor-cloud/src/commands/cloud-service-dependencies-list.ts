@@ -8,7 +8,7 @@ export function register(program: Command): void {
   commandFor(program, ["cloud","service-dependencies","list"])
     .description("show which services depend on which")
     .addHelpText('after', "\nDerived from the arrows of all workflows.")
-    .requiredOption("--project <value>", "projectId in the path")
+    .requiredOption("--project <value>", "id of the project")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

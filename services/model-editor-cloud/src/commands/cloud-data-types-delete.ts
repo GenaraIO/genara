@@ -8,8 +8,8 @@ export function register(program: Command): void {
   commandFor(program, ["cloud","data-types","delete"])
     .description("delete a data type")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
-    .argument("<id>", "id in the path")
-    .requiredOption("--project <value>", "projectId in the path")
+    .argument("<id>", "id of the data type")
+    .requiredOption("--project <value>", "id of the project")
     .option("--cascade", "also delete what uses it, as the can-delete check listed")
     .option("--plan <value>", "the planHash of that check")
     .action(async (...values: unknown[]) => {

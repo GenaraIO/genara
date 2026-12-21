@@ -8,8 +8,8 @@ export function register(program: Command): void {
   commandFor(program, ["cloud","databases","link"])
     .description("give a service access to a database")
     .addHelpText('after', "\nRead only or read and write; drawn in the workflow \"Accesses of <service>\".")
-    .argument("<id>", "id in the path")
-    .requiredOption("--project <value>", "projectId in the path")
+    .argument("<id>", "id of the database")
+    .requiredOption("--project <value>", "id of the project")
     .option("--data <json>", "The request body as JSON, or @file with it.", parseJson)
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;

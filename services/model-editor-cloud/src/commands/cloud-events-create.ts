@@ -8,7 +8,7 @@ export function register(program: Command): void {
   commandFor(program, ["cloud","events","create"])
     .description("create an event")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
-    .requiredOption("--project <value>", "projectId in the path")
+    .requiredOption("--project <value>", "id of the project")
     .requiredOption("--name <value>", "name of the event")
     .option("--description <value>", "what the event is for, in a sentence or two")
     .requiredOption("--payload-data-type-id <value>", "id of the data type the event carries")

@@ -7,9 +7,9 @@ import { call, print } from '../transport.js';
 export function register(program: Command): void {
   commandFor(program, ["databases","unlink"])
     .description("take away a service's access to a database")
-    .argument("<id>", "id in the path")
-    .argument("<service>", "serviceId in the path")
-    .requiredOption("--project <value>", "projectId in the path")
+    .argument("<id>", "id of the database")
+    .argument("<service>", "id of the service")
+    .requiredOption("--project <value>", "id of the project")
     .action(async (...values: unknown[]) => {
       const options = (values[2] ?? {}) as Record<string, unknown>;
       const args = {

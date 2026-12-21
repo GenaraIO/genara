@@ -8,7 +8,7 @@ export function register(program: Command): void {
   commandFor(program, ["cloud","external-tools","create"])
     .description("create an external tool")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
-    .requiredOption("--project <value>", "projectId in the path")
+    .requiredOption("--project <value>", "id of the project")
     .option("--data <json>", "The request body as JSON, or @file with it.", parseJson)
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;

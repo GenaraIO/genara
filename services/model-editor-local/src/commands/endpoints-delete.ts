@@ -8,9 +8,9 @@ export function register(program: Command): void {
   commandFor(program, ["endpoints","delete"])
     .description("delete an endpoint")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
-    .argument("<id>", "id in the path")
-    .requiredOption("--project <value>", "projectId in the path")
-    .requiredOption("--service <value>", "serviceId in the path")
+    .argument("<id>", "id of the endpoint")
+    .requiredOption("--project <value>", "id of the project")
+    .requiredOption("--service <value>", "id of the service")
     .option("--cascade", "also delete what uses it, as the can-delete check listed")
     .option("--plan <value>", "the planHash of that check")
     .action(async (...values: unknown[]) => {

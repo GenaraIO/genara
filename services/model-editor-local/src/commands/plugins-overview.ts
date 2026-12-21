@@ -8,7 +8,7 @@ export function register(program: Command): void {
   commandFor(program, ["plugins","overview"])
     .description("list the plugins")
     .addHelpText('after', "\nThe catalog, with what this project has installed and how it is set up.")
-    .requiredOption("--project <value>", "projectId in the path")
+    .requiredOption("--project <value>", "id of the project")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

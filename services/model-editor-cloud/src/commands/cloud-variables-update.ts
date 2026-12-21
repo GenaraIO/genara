@@ -7,8 +7,8 @@ import { call, print } from '../transport.js';
 export function register(program: Command): void {
   commandFor(program, ["cloud","variables","update"])
     .description("change an environment variable")
-    .argument("<id>", "id in the path")
-    .requiredOption("--project <value>", "projectId in the path")
+    .argument("<id>", "id of the variable")
+    .requiredOption("--project <value>", "id of the project")
     .option("--key <value>", "name of the variable, such as DATABASE_URL")
     .option("--value <value>", "value of the variable")
     .option("--kind <value>", "plaintext, secret or file")

@@ -8,8 +8,8 @@ export function register(program: Command): void {
   commandFor(program, ["processes","create"])
     .description("create a process")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
-    .requiredOption("--project <value>", "projectId in the path")
-    .requiredOption("--service <value>", "serviceId in the path")
+    .requiredOption("--project <value>", "id of the project")
+    .requiredOption("--service <value>", "id of the service")
     .requiredOption("--name <value>", "name of the process")
     .requiredOption("--description <value>", "what the process is for, in a sentence or two")
     .action(async (...values: unknown[]) => {

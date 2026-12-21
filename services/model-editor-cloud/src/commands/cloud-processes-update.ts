@@ -8,9 +8,9 @@ export function register(program: Command): void {
   commandFor(program, ["cloud","processes","update"])
     .description("change a process")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
-    .argument("<id>", "id in the path")
-    .requiredOption("--project <value>", "projectId in the path")
-    .requiredOption("--service <value>", "serviceId in the path")
+    .argument("<id>", "id of the process")
+    .requiredOption("--project <value>", "id of the project")
+    .requiredOption("--service <value>", "id of the service")
     .option("--name <value>", "name of the process")
     .option("--description <value>", "what the process is for, in a sentence or two")
     .action(async (...values: unknown[]) => {

@@ -8,8 +8,8 @@ export function register(program: Command): void {
   commandFor(program, ["enums","update"])
     .description("change an enum")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
-    .argument("<id>", "id in the path")
-    .requiredOption("--project <value>", "projectId in the path")
+    .argument("<id>", "id of the enum")
+    .requiredOption("--project <value>", "id of the project")
     .option("--data <json>", "The request body as JSON, or @file with it.", parseJson)
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;

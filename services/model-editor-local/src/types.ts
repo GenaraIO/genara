@@ -20,19 +20,19 @@ export interface ProjectsCreateArgs {
 
 /** The input of `projects delete`. */
 export interface ProjectsDeleteArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `projects get`. */
 export interface ProjectsGetArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `projects update`. */
 export interface ProjectsUpdateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the project */
   name?: string;
@@ -44,7 +44,7 @@ export interface ProjectsUpdateArgs {
 
 /** The input of `entries upsert-access`. */
 export interface EntriesUpsertAccessArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** id of the endpoint the rule is for */
   endpointId: string;
@@ -60,27 +60,27 @@ export interface EntriesUpsertAccessArgs {
 
 /** The input of `entries remove-access`. */
 export interface EntriesRemoveAccessArgs {
-  /** id in the path */
+  /** id of the entry */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `matrix get-access`. */
 export interface MatrixGetAccessArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `buckets list`. */
 export interface BucketsListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `buckets create`. */
 export interface BucketsCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -88,25 +88,25 @@ export interface BucketsCreateArgs {
 
 /** The input of `buckets delete`. */
 export interface BucketsDeleteArgs {
-  /** id in the path */
+  /** id of the bucket */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `buckets get`. */
 export interface BucketsGetArgs {
-  /** id in the path */
+  /** id of the bucket */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `buckets update`. */
 export interface BucketsUpdateArgs {
-  /** id in the path */
+  /** id of the bucket */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -114,9 +114,9 @@ export interface BucketsUpdateArgs {
 
 /** The input of `buckets link`. */
 export interface BucketsLinkArgs {
-  /** id in the path */
+  /** id of the bucket */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -124,23 +124,23 @@ export interface BucketsLinkArgs {
 
 /** The input of `buckets unlink`. */
 export interface BucketsUnlinkArgs {
-  /** id in the path */
+  /** id of the bucket */
   id: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `collections list`. */
 export interface CollectionsListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `collections create`. */
 export interface CollectionsCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -148,9 +148,9 @@ export interface CollectionsCreateArgs {
 
 /** The input of `collections delete`. */
 export interface CollectionsDeleteArgs {
-  /** id in the path */
+  /** id of the collection */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** also delete what uses it, as the can-delete check listed */
   cascade?: boolean;
@@ -160,17 +160,17 @@ export interface CollectionsDeleteArgs {
 
 /** The input of `collections get`. */
 export interface CollectionsGetArgs {
-  /** id in the path */
+  /** id of the collection */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `collections replace`. */
 export interface CollectionsReplaceArgs {
-  /** id in the path */
+  /** id of the collection */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -178,13 +178,13 @@ export interface CollectionsReplaceArgs {
 
 /** The input of `cron-jobs list`. */
 export interface CronJobsListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cron-jobs create`. */
 export interface CronJobsCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -192,9 +192,9 @@ export interface CronJobsCreateArgs {
 
 /** The input of `cron-jobs delete`. */
 export interface CronJobsDeleteArgs {
-  /** id in the path */
+  /** id of the cron job */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** also delete what uses it, as the can-delete check listed */
   cascade?: boolean;
@@ -204,17 +204,17 @@ export interface CronJobsDeleteArgs {
 
 /** The input of `cron-jobs get`. */
 export interface CronJobsGetArgs {
-  /** id in the path */
+  /** id of the cron job */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cron-jobs update`. */
 export interface CronJobsUpdateArgs {
-  /** id in the path */
+  /** id of the cron job */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -222,21 +222,21 @@ export interface CronJobsUpdateArgs {
 
 /** The input of `cron-jobs can-delete`. */
 export interface CronJobsCanDeleteArgs {
-  /** id in the path */
+  /** id of the cron job */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `data-types list`. */
 export interface DataTypesListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `data-types create`. */
 export interface DataTypesCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the data type */
   name: string;
@@ -252,9 +252,9 @@ export interface DataTypesCreateArgs {
 
 /** The input of `data-types delete`. */
 export interface DataTypesDeleteArgs {
-  /** id in the path */
+  /** id of the data type */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** also delete what uses it, as the can-delete check listed */
   cascade?: boolean;
@@ -264,17 +264,17 @@ export interface DataTypesDeleteArgs {
 
 /** The input of `data-types get`. */
 export interface DataTypesGetArgs {
-  /** id in the path */
+  /** id of the data type */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `data-types update`. */
 export interface DataTypesUpdateArgs {
-  /** id in the path */
+  /** id of the data type */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the data type */
   name?: string;
@@ -290,27 +290,27 @@ export interface DataTypesUpdateArgs {
 
 /** The input of `data-types can-delete`. */
 export interface DataTypesCanDeleteArgs {
-  /** id in the path */
+  /** id of the data type */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `data-types references`. */
 export interface DataTypesReferencesArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `databases list`. */
 export interface DatabasesListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `databases create`. */
 export interface DatabasesCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -318,9 +318,9 @@ export interface DatabasesCreateArgs {
 
 /** The input of `databases delete`. */
 export interface DatabasesDeleteArgs {
-  /** id in the path */
+  /** id of the database */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** also delete what uses it, as the can-delete check listed */
   cascade?: boolean;
@@ -330,17 +330,17 @@ export interface DatabasesDeleteArgs {
 
 /** The input of `databases get`. */
 export interface DatabasesGetArgs {
-  /** id in the path */
+  /** id of the database */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `databases update`. */
 export interface DatabasesUpdateArgs {
-  /** id in the path */
+  /** id of the database */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -348,9 +348,9 @@ export interface DatabasesUpdateArgs {
 
 /** The input of `databases link`. */
 export interface DatabasesLinkArgs {
-  /** id in the path */
+  /** id of the database */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -358,23 +358,23 @@ export interface DatabasesLinkArgs {
 
 /** The input of `databases unlink`. */
 export interface DatabasesUnlinkArgs {
-  /** id in the path */
+  /** id of the database */
   id: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `enums list`. */
 export interface EnumsListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `enums create`. */
 export interface EnumsCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -382,25 +382,25 @@ export interface EnumsCreateArgs {
 
 /** The input of `enums delete`. */
 export interface EnumsDeleteArgs {
-  /** id in the path */
+  /** id of the enum */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `enums get`. */
 export interface EnumsGetArgs {
-  /** id in the path */
+  /** id of the enum */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `enums update`. */
 export interface EnumsUpdateArgs {
-  /** id in the path */
+  /** id of the enum */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -408,21 +408,21 @@ export interface EnumsUpdateArgs {
 
 /** The input of `enums can-delete`. */
 export interface EnumsCanDeleteArgs {
-  /** id in the path */
+  /** id of the enum */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `events list`. */
 export interface EventsListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `events create`. */
 export interface EventsCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the event */
   name: string;
@@ -434,9 +434,9 @@ export interface EventsCreateArgs {
 
 /** The input of `events delete`. */
 export interface EventsDeleteArgs {
-  /** id in the path */
+  /** id of the event */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** also delete what uses it, as the can-delete check listed */
   cascade?: boolean;
@@ -446,17 +446,17 @@ export interface EventsDeleteArgs {
 
 /** The input of `events get`. */
 export interface EventsGetArgs {
-  /** id in the path */
+  /** id of the event */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `events update`. */
 export interface EventsUpdateArgs {
-  /** id in the path */
+  /** id of the event */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the event */
   name?: string;
@@ -468,21 +468,21 @@ export interface EventsUpdateArgs {
 
 /** The input of `events can-delete`. */
 export interface EventsCanDeleteArgs {
-  /** id in the path */
+  /** id of the event */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `external-tools list`. */
 export interface ExternalToolsListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `external-tools create`. */
 export interface ExternalToolsCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -490,25 +490,25 @@ export interface ExternalToolsCreateArgs {
 
 /** The input of `external-tools delete`. */
 export interface ExternalToolsDeleteArgs {
-  /** id in the path */
+  /** id of the external tool */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `external-tools get`. */
 export interface ExternalToolsGetArgs {
-  /** id in the path */
+  /** id of the external tool */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `external-tools update`. */
 export interface ExternalToolsUpdateArgs {
-  /** id in the path */
+  /** id of the external tool */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -516,13 +516,13 @@ export interface ExternalToolsUpdateArgs {
 
 /** The input of `git-target get`. */
 export interface GitTargetGetArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `git-target put`. */
 export interface GitTargetPutArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -530,23 +530,23 @@ export interface GitTargetPutArgs {
 
 /** The input of `graph get`. */
 export interface GraphGetArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `plugins overview`. */
 export interface PluginsOverviewArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `plugins update`. */
 export interface PluginsUpdateArgs {
-  /** namespaceId in the path */
+  /** id of the namespace */
   namespace: string;
-  /** name in the path */
+  /** name */
   name: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** switch the plugin on (true) or off (false) */
   enabled?: boolean;
@@ -560,7 +560,7 @@ export interface PluginsUpdateArgs {
 
 /** The input of `restore`. */
 export interface RestoreArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -568,13 +568,13 @@ export interface RestoreArgs {
 
 /** The input of `rule-sets list`. */
 export interface RuleSetsListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `rule-sets create`. */
 export interface RuleSetsCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -582,25 +582,25 @@ export interface RuleSetsCreateArgs {
 
 /** The input of `rule-sets delete`. */
 export interface RuleSetsDeleteArgs {
-  /** id in the path */
+  /** id of the rule set */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `rule-sets get`. */
 export interface RuleSetsGetArgs {
-  /** id in the path */
+  /** id of the rule set */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `rule-sets update`. */
 export interface RuleSetsUpdateArgs {
-  /** id in the path */
+  /** id of the rule set */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -608,7 +608,7 @@ export interface RuleSetsUpdateArgs {
 
 /** The input of `search`. */
 export interface SearchArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** text to look for in the names */
   q?: string;
@@ -616,13 +616,13 @@ export interface SearchArgs {
 
 /** The input of `services list`. */
 export interface ServicesListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `services create`. */
 export interface ServicesCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the service */
   name: string;
@@ -634,9 +634,9 @@ export interface ServicesCreateArgs {
 
 /** The input of `services delete`. */
 export interface ServicesDeleteArgs {
-  /** id in the path */
+  /** id of the service */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** also delete what uses it, as the can-delete check listed */
   cascade?: boolean;
@@ -646,17 +646,17 @@ export interface ServicesDeleteArgs {
 
 /** The input of `services get`. */
 export interface ServicesGetArgs {
-  /** id in the path */
+  /** id of the service */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `services update`. */
 export interface ServicesUpdateArgs {
-  /** id in the path */
+  /** id of the service */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the service */
   name?: string;
@@ -668,25 +668,25 @@ export interface ServicesUpdateArgs {
 
 /** The input of `services can-delete`. */
 export interface ServicesCanDeleteArgs {
-  /** id in the path */
+  /** id of the service */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `endpoints list`. */
 export interface EndpointsListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
 }
 
 /** The input of `endpoints create`. */
 export interface EndpointsCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
   /** name of the endpoint */
   name: string;
@@ -714,11 +714,11 @@ export interface EndpointsCreateArgs {
 
 /** The input of `endpoints delete`. */
 export interface EndpointsDeleteArgs {
-  /** id in the path */
+  /** id of the endpoint */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
   /** also delete what uses it, as the can-delete check listed */
   cascade?: boolean;
@@ -728,21 +728,21 @@ export interface EndpointsDeleteArgs {
 
 /** The input of `endpoints get`. */
 export interface EndpointsGetArgs {
-  /** id in the path */
+  /** id of the endpoint */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
 }
 
 /** The input of `endpoints update`. */
 export interface EndpointsUpdateArgs {
-  /** id in the path */
+  /** id of the endpoint */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
   /** name of the endpoint */
   name?: string;
@@ -770,37 +770,37 @@ export interface EndpointsUpdateArgs {
 
 /** The input of `endpoints can-delete`. */
 export interface EndpointsCanDeleteArgs {
-  /** id in the path */
+  /** id of the endpoint */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
 }
 
 /** The input of `endpoints lineage`. */
 export interface EndpointsLineageArgs {
-  /** id in the path */
+  /** id of the endpoint */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
 }
 
 /** The input of `processes list`. */
 export interface ProcessesListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
 }
 
 /** The input of `processes create`. */
 export interface ProcessesCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
   /** name of the process */
   name: string;
@@ -810,11 +810,11 @@ export interface ProcessesCreateArgs {
 
 /** The input of `processes delete`. */
 export interface ProcessesDeleteArgs {
-  /** id in the path */
+  /** id of the process */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
   /** also delete what uses it, as the can-delete check listed */
   cascade?: boolean;
@@ -824,21 +824,21 @@ export interface ProcessesDeleteArgs {
 
 /** The input of `processes get`. */
 export interface ProcessesGetArgs {
-  /** id in the path */
+  /** id of the process */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
 }
 
 /** The input of `processes update`. */
 export interface ProcessesUpdateArgs {
-  /** id in the path */
+  /** id of the process */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
   /** name of the process */
   name?: string;
@@ -848,23 +848,23 @@ export interface ProcessesUpdateArgs {
 
 /** The input of `processes can-delete`. */
 export interface ProcessesCanDeleteArgs {
-  /** id in the path */
+  /** id of the process */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
 }
 
 /** The input of `tables list`. */
 export interface TablesListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `tables create`. */
 export interface TablesCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -872,9 +872,9 @@ export interface TablesCreateArgs {
 
 /** The input of `tables delete`. */
 export interface TablesDeleteArgs {
-  /** id in the path */
+  /** id of the table */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** also delete what uses it, as the can-delete check listed */
   cascade?: boolean;
@@ -884,17 +884,17 @@ export interface TablesDeleteArgs {
 
 /** The input of `tables get`. */
 export interface TablesGetArgs {
-  /** id in the path */
+  /** id of the table */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `tables replace`. */
 export interface TablesReplaceArgs {
-  /** id in the path */
+  /** id of the table */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -902,13 +902,13 @@ export interface TablesReplaceArgs {
 
 /** The input of `variables list`. */
 export interface VariablesListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `variables create`. */
 export interface VariablesCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the variable, such as DATABASE_URL */
   key: string;
@@ -926,25 +926,25 @@ export interface VariablesCreateArgs {
 
 /** The input of `variables delete`. */
 export interface VariablesDeleteArgs {
-  /** id in the path */
+  /** id of the variable */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `variables get`. */
 export interface VariablesGetArgs {
-  /** id in the path */
+  /** id of the variable */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `variables update`. */
 export interface VariablesUpdateArgs {
-  /** id in the path */
+  /** id of the variable */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the variable, such as DATABASE_URL */
   key?: string;
@@ -962,7 +962,7 @@ export interface VariablesUpdateArgs {
 
 /** The input of `variables import`. */
 export interface VariablesImportArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -970,13 +970,13 @@ export interface VariablesImportArgs {
 
 /** The input of `workflows list`. */
 export interface WorkflowsListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `workflows create`. */
 export interface WorkflowsCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the workflow */
   name: string;
@@ -986,25 +986,25 @@ export interface WorkflowsCreateArgs {
 
 /** The input of `workflows delete`. */
 export interface WorkflowsDeleteArgs {
-  /** id in the path */
+  /** id of the workflow */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `workflows get`. */
 export interface WorkflowsGetArgs {
-  /** id in the path */
+  /** id of the workflow */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `workflows update`. */
 export interface WorkflowsUpdateArgs {
-  /** id in the path */
+  /** id of the workflow */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the workflow */
   name?: string;
@@ -1014,17 +1014,17 @@ export interface WorkflowsUpdateArgs {
 
 /** The input of `workflows get-canvas`. */
 export interface WorkflowsGetCanvasArgs {
-  /** id in the path */
+  /** id of the workflow */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `workflows save-canvas`. */
 export interface WorkflowsSaveCanvasArgs {
-  /** id in the path */
+  /** id of the workflow */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -1032,13 +1032,13 @@ export interface WorkflowsSaveCanvasArgs {
 
 /** The input of `workflows palette`. */
 export interface WorkflowsPaletteArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `service-dependencies list`. */
 export interface ServiceDependenciesListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
@@ -1048,8 +1048,8 @@ export interface PredefinedDataTypesListArgs {
 
 /** The input of `resolve`. */
 export interface ResolveArgs {
-  /** ownerUserId in the path */
+  /** id of the owner user */
   ownerUser: string;
-  /** slug in the path */
+  /** slug */
   slug: string;
 }

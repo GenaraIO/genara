@@ -8,8 +8,8 @@ export function register(program: Command): void {
   commandFor(program, ["external-tools","delete"])
     .description("delete an external tool")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
-    .argument("<id>", "id in the path")
-    .requiredOption("--project <value>", "projectId in the path")
+    .argument("<id>", "id of the external tool")
+    .requiredOption("--project <value>", "id of the project")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

@@ -8,9 +8,9 @@ export function register(program: Command): void {
   commandFor(program, ["endpoints","can-delete"])
     .description("check whether an endpoint can be deleted")
     .addHelpText('after', "\nLists what still uses it.")
-    .argument("<id>", "id in the path")
-    .requiredOption("--project <value>", "projectId in the path")
-    .requiredOption("--service <value>", "serviceId in the path")
+    .argument("<id>", "id of the endpoint")
+    .requiredOption("--project <value>", "id of the project")
+    .requiredOption("--service <value>", "id of the service")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

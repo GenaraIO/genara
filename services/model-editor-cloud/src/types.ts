@@ -20,19 +20,19 @@ export interface CloudProjectsCreateArgs {
 
 /** The input of `cloud projects delete`. */
 export interface CloudProjectsDeleteArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud projects get`. */
 export interface CloudProjectsGetArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud projects update`. */
 export interface CloudProjectsUpdateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the project */
   name?: string;
@@ -44,7 +44,7 @@ export interface CloudProjectsUpdateArgs {
 
 /** The input of `cloud entries upsert-access`. */
 export interface CloudEntriesUpsertAccessArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** id of the endpoint the rule is for */
   endpointId: string;
@@ -60,27 +60,27 @@ export interface CloudEntriesUpsertAccessArgs {
 
 /** The input of `cloud entries remove-access`. */
 export interface CloudEntriesRemoveAccessArgs {
-  /** id in the path */
+  /** id of the entry */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud matrix get-access`. */
 export interface CloudMatrixGetAccessArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud buckets list`. */
 export interface CloudBucketsListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud buckets create`. */
 export interface CloudBucketsCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -88,25 +88,25 @@ export interface CloudBucketsCreateArgs {
 
 /** The input of `cloud buckets delete`. */
 export interface CloudBucketsDeleteArgs {
-  /** id in the path */
+  /** id of the bucket */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud buckets get`. */
 export interface CloudBucketsGetArgs {
-  /** id in the path */
+  /** id of the bucket */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud buckets update`. */
 export interface CloudBucketsUpdateArgs {
-  /** id in the path */
+  /** id of the bucket */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -114,9 +114,9 @@ export interface CloudBucketsUpdateArgs {
 
 /** The input of `cloud buckets link`. */
 export interface CloudBucketsLinkArgs {
-  /** id in the path */
+  /** id of the bucket */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -124,23 +124,23 @@ export interface CloudBucketsLinkArgs {
 
 /** The input of `cloud buckets unlink`. */
 export interface CloudBucketsUnlinkArgs {
-  /** id in the path */
+  /** id of the bucket */
   id: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud collections list`. */
 export interface CloudCollectionsListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud collections create`. */
 export interface CloudCollectionsCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -148,9 +148,9 @@ export interface CloudCollectionsCreateArgs {
 
 /** The input of `cloud collections delete`. */
 export interface CloudCollectionsDeleteArgs {
-  /** id in the path */
+  /** id of the collection */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** also delete what uses it, as the can-delete check listed */
   cascade?: boolean;
@@ -160,17 +160,17 @@ export interface CloudCollectionsDeleteArgs {
 
 /** The input of `cloud collections get`. */
 export interface CloudCollectionsGetArgs {
-  /** id in the path */
+  /** id of the collection */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud collections replace`. */
 export interface CloudCollectionsReplaceArgs {
-  /** id in the path */
+  /** id of the collection */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -178,13 +178,13 @@ export interface CloudCollectionsReplaceArgs {
 
 /** The input of `cloud cron-jobs list`. */
 export interface CloudCronJobsListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud cron-jobs create`. */
 export interface CloudCronJobsCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -192,9 +192,9 @@ export interface CloudCronJobsCreateArgs {
 
 /** The input of `cloud cron-jobs delete`. */
 export interface CloudCronJobsDeleteArgs {
-  /** id in the path */
+  /** id of the cron job */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** also delete what uses it, as the can-delete check listed */
   cascade?: boolean;
@@ -204,17 +204,17 @@ export interface CloudCronJobsDeleteArgs {
 
 /** The input of `cloud cron-jobs get`. */
 export interface CloudCronJobsGetArgs {
-  /** id in the path */
+  /** id of the cron job */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud cron-jobs update`. */
 export interface CloudCronJobsUpdateArgs {
-  /** id in the path */
+  /** id of the cron job */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -222,21 +222,21 @@ export interface CloudCronJobsUpdateArgs {
 
 /** The input of `cloud cron-jobs can-delete`. */
 export interface CloudCronJobsCanDeleteArgs {
-  /** id in the path */
+  /** id of the cron job */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud data-types list`. */
 export interface CloudDataTypesListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud data-types create`. */
 export interface CloudDataTypesCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the data type */
   name: string;
@@ -252,9 +252,9 @@ export interface CloudDataTypesCreateArgs {
 
 /** The input of `cloud data-types delete`. */
 export interface CloudDataTypesDeleteArgs {
-  /** id in the path */
+  /** id of the data type */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** also delete what uses it, as the can-delete check listed */
   cascade?: boolean;
@@ -264,17 +264,17 @@ export interface CloudDataTypesDeleteArgs {
 
 /** The input of `cloud data-types get`. */
 export interface CloudDataTypesGetArgs {
-  /** id in the path */
+  /** id of the data type */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud data-types update`. */
 export interface CloudDataTypesUpdateArgs {
-  /** id in the path */
+  /** id of the data type */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the data type */
   name?: string;
@@ -290,27 +290,27 @@ export interface CloudDataTypesUpdateArgs {
 
 /** The input of `cloud data-types can-delete`. */
 export interface CloudDataTypesCanDeleteArgs {
-  /** id in the path */
+  /** id of the data type */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud data-types references`. */
 export interface CloudDataTypesReferencesArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud databases list`. */
 export interface CloudDatabasesListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud databases create`. */
 export interface CloudDatabasesCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -318,9 +318,9 @@ export interface CloudDatabasesCreateArgs {
 
 /** The input of `cloud databases delete`. */
 export interface CloudDatabasesDeleteArgs {
-  /** id in the path */
+  /** id of the database */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** also delete what uses it, as the can-delete check listed */
   cascade?: boolean;
@@ -330,17 +330,17 @@ export interface CloudDatabasesDeleteArgs {
 
 /** The input of `cloud databases get`. */
 export interface CloudDatabasesGetArgs {
-  /** id in the path */
+  /** id of the database */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud databases update`. */
 export interface CloudDatabasesUpdateArgs {
-  /** id in the path */
+  /** id of the database */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -348,9 +348,9 @@ export interface CloudDatabasesUpdateArgs {
 
 /** The input of `cloud databases link`. */
 export interface CloudDatabasesLinkArgs {
-  /** id in the path */
+  /** id of the database */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -358,23 +358,23 @@ export interface CloudDatabasesLinkArgs {
 
 /** The input of `cloud databases unlink`. */
 export interface CloudDatabasesUnlinkArgs {
-  /** id in the path */
+  /** id of the database */
   id: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud enums list`. */
 export interface CloudEnumsListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud enums create`. */
 export interface CloudEnumsCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -382,25 +382,25 @@ export interface CloudEnumsCreateArgs {
 
 /** The input of `cloud enums delete`. */
 export interface CloudEnumsDeleteArgs {
-  /** id in the path */
+  /** id of the enum */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud enums get`. */
 export interface CloudEnumsGetArgs {
-  /** id in the path */
+  /** id of the enum */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud enums update`. */
 export interface CloudEnumsUpdateArgs {
-  /** id in the path */
+  /** id of the enum */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -408,21 +408,21 @@ export interface CloudEnumsUpdateArgs {
 
 /** The input of `cloud enums can-delete`. */
 export interface CloudEnumsCanDeleteArgs {
-  /** id in the path */
+  /** id of the enum */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud events list`. */
 export interface CloudEventsListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud events create`. */
 export interface CloudEventsCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the event */
   name: string;
@@ -434,9 +434,9 @@ export interface CloudEventsCreateArgs {
 
 /** The input of `cloud events delete`. */
 export interface CloudEventsDeleteArgs {
-  /** id in the path */
+  /** id of the event */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** also delete what uses it, as the can-delete check listed */
   cascade?: boolean;
@@ -446,17 +446,17 @@ export interface CloudEventsDeleteArgs {
 
 /** The input of `cloud events get`. */
 export interface CloudEventsGetArgs {
-  /** id in the path */
+  /** id of the event */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud events update`. */
 export interface CloudEventsUpdateArgs {
-  /** id in the path */
+  /** id of the event */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the event */
   name?: string;
@@ -468,21 +468,21 @@ export interface CloudEventsUpdateArgs {
 
 /** The input of `cloud events can-delete`. */
 export interface CloudEventsCanDeleteArgs {
-  /** id in the path */
+  /** id of the event */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud external-tools list`. */
 export interface CloudExternalToolsListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud external-tools create`. */
 export interface CloudExternalToolsCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -490,25 +490,25 @@ export interface CloudExternalToolsCreateArgs {
 
 /** The input of `cloud external-tools delete`. */
 export interface CloudExternalToolsDeleteArgs {
-  /** id in the path */
+  /** id of the external tool */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud external-tools get`. */
 export interface CloudExternalToolsGetArgs {
-  /** id in the path */
+  /** id of the external tool */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud external-tools update`. */
 export interface CloudExternalToolsUpdateArgs {
-  /** id in the path */
+  /** id of the external tool */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -516,13 +516,13 @@ export interface CloudExternalToolsUpdateArgs {
 
 /** The input of `cloud git-target get`. */
 export interface CloudGitTargetGetArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud git-target put`. */
 export interface CloudGitTargetPutArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -530,23 +530,23 @@ export interface CloudGitTargetPutArgs {
 
 /** The input of `cloud graph get`. */
 export interface CloudGraphGetArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud plugins overview`. */
 export interface CloudPluginsOverviewArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud plugins update`. */
 export interface CloudPluginsUpdateArgs {
-  /** namespaceId in the path */
+  /** id of the namespace */
   namespace: string;
-  /** name in the path */
+  /** name */
   name: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** switch the plugin on (true) or off (false) */
   enabled?: boolean;
@@ -560,7 +560,7 @@ export interface CloudPluginsUpdateArgs {
 
 /** The input of `cloud restore`. */
 export interface CloudRestoreArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -568,13 +568,13 @@ export interface CloudRestoreArgs {
 
 /** The input of `cloud rule-sets list`. */
 export interface CloudRuleSetsListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud rule-sets create`. */
 export interface CloudRuleSetsCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -582,25 +582,25 @@ export interface CloudRuleSetsCreateArgs {
 
 /** The input of `cloud rule-sets delete`. */
 export interface CloudRuleSetsDeleteArgs {
-  /** id in the path */
+  /** id of the rule set */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud rule-sets get`. */
 export interface CloudRuleSetsGetArgs {
-  /** id in the path */
+  /** id of the rule set */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud rule-sets update`. */
 export interface CloudRuleSetsUpdateArgs {
-  /** id in the path */
+  /** id of the rule set */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -608,7 +608,7 @@ export interface CloudRuleSetsUpdateArgs {
 
 /** The input of `cloud search`. */
 export interface CloudSearchArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** text to look for in the names */
   q?: string;
@@ -616,13 +616,13 @@ export interface CloudSearchArgs {
 
 /** The input of `cloud services list`. */
 export interface CloudServicesListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud services create`. */
 export interface CloudServicesCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the service */
   name: string;
@@ -634,9 +634,9 @@ export interface CloudServicesCreateArgs {
 
 /** The input of `cloud services delete`. */
 export interface CloudServicesDeleteArgs {
-  /** id in the path */
+  /** id of the service */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** also delete what uses it, as the can-delete check listed */
   cascade?: boolean;
@@ -646,17 +646,17 @@ export interface CloudServicesDeleteArgs {
 
 /** The input of `cloud services get`. */
 export interface CloudServicesGetArgs {
-  /** id in the path */
+  /** id of the service */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud services update`. */
 export interface CloudServicesUpdateArgs {
-  /** id in the path */
+  /** id of the service */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the service */
   name?: string;
@@ -668,25 +668,25 @@ export interface CloudServicesUpdateArgs {
 
 /** The input of `cloud services can-delete`. */
 export interface CloudServicesCanDeleteArgs {
-  /** id in the path */
+  /** id of the service */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud endpoints list`. */
 export interface CloudEndpointsListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
 }
 
 /** The input of `cloud endpoints create`. */
 export interface CloudEndpointsCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
   /** name of the endpoint */
   name: string;
@@ -714,11 +714,11 @@ export interface CloudEndpointsCreateArgs {
 
 /** The input of `cloud endpoints delete`. */
 export interface CloudEndpointsDeleteArgs {
-  /** id in the path */
+  /** id of the endpoint */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
   /** also delete what uses it, as the can-delete check listed */
   cascade?: boolean;
@@ -728,21 +728,21 @@ export interface CloudEndpointsDeleteArgs {
 
 /** The input of `cloud endpoints get`. */
 export interface CloudEndpointsGetArgs {
-  /** id in the path */
+  /** id of the endpoint */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
 }
 
 /** The input of `cloud endpoints update`. */
 export interface CloudEndpointsUpdateArgs {
-  /** id in the path */
+  /** id of the endpoint */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
   /** name of the endpoint */
   name?: string;
@@ -770,37 +770,37 @@ export interface CloudEndpointsUpdateArgs {
 
 /** The input of `cloud endpoints can-delete`. */
 export interface CloudEndpointsCanDeleteArgs {
-  /** id in the path */
+  /** id of the endpoint */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
 }
 
 /** The input of `cloud endpoints lineage`. */
 export interface CloudEndpointsLineageArgs {
-  /** id in the path */
+  /** id of the endpoint */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
 }
 
 /** The input of `cloud processes list`. */
 export interface CloudProcessesListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
 }
 
 /** The input of `cloud processes create`. */
 export interface CloudProcessesCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
   /** name of the process */
   name: string;
@@ -810,11 +810,11 @@ export interface CloudProcessesCreateArgs {
 
 /** The input of `cloud processes delete`. */
 export interface CloudProcessesDeleteArgs {
-  /** id in the path */
+  /** id of the process */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
   /** also delete what uses it, as the can-delete check listed */
   cascade?: boolean;
@@ -824,21 +824,21 @@ export interface CloudProcessesDeleteArgs {
 
 /** The input of `cloud processes get`. */
 export interface CloudProcessesGetArgs {
-  /** id in the path */
+  /** id of the process */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
 }
 
 /** The input of `cloud processes update`. */
 export interface CloudProcessesUpdateArgs {
-  /** id in the path */
+  /** id of the process */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
   /** name of the process */
   name?: string;
@@ -848,23 +848,23 @@ export interface CloudProcessesUpdateArgs {
 
 /** The input of `cloud processes can-delete`. */
 export interface CloudProcessesCanDeleteArgs {
-  /** id in the path */
+  /** id of the process */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
-  /** serviceId in the path */
+  /** id of the service */
   service: string;
 }
 
 /** The input of `cloud tables list`. */
 export interface CloudTablesListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud tables create`. */
 export interface CloudTablesCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -872,9 +872,9 @@ export interface CloudTablesCreateArgs {
 
 /** The input of `cloud tables delete`. */
 export interface CloudTablesDeleteArgs {
-  /** id in the path */
+  /** id of the table */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** also delete what uses it, as the can-delete check listed */
   cascade?: boolean;
@@ -884,17 +884,17 @@ export interface CloudTablesDeleteArgs {
 
 /** The input of `cloud tables get`. */
 export interface CloudTablesGetArgs {
-  /** id in the path */
+  /** id of the table */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud tables replace`. */
 export interface CloudTablesReplaceArgs {
-  /** id in the path */
+  /** id of the table */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -902,13 +902,13 @@ export interface CloudTablesReplaceArgs {
 
 /** The input of `cloud variables list`. */
 export interface CloudVariablesListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud variables create`. */
 export interface CloudVariablesCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the variable, such as DATABASE_URL */
   key: string;
@@ -926,25 +926,25 @@ export interface CloudVariablesCreateArgs {
 
 /** The input of `cloud variables delete`. */
 export interface CloudVariablesDeleteArgs {
-  /** id in the path */
+  /** id of the variable */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud variables get`. */
 export interface CloudVariablesGetArgs {
-  /** id in the path */
+  /** id of the variable */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud variables update`. */
 export interface CloudVariablesUpdateArgs {
-  /** id in the path */
+  /** id of the variable */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the variable, such as DATABASE_URL */
   key?: string;
@@ -962,7 +962,7 @@ export interface CloudVariablesUpdateArgs {
 
 /** The input of `cloud variables import`. */
 export interface CloudVariablesImportArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -970,13 +970,13 @@ export interface CloudVariablesImportArgs {
 
 /** The input of `cloud workflows list`. */
 export interface CloudWorkflowsListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud workflows create`. */
 export interface CloudWorkflowsCreateArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the workflow */
   name: string;
@@ -986,25 +986,25 @@ export interface CloudWorkflowsCreateArgs {
 
 /** The input of `cloud workflows delete`. */
 export interface CloudWorkflowsDeleteArgs {
-  /** id in the path */
+  /** id of the workflow */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud workflows get`. */
 export interface CloudWorkflowsGetArgs {
-  /** id in the path */
+  /** id of the workflow */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud workflows update`. */
 export interface CloudWorkflowsUpdateArgs {
-  /** id in the path */
+  /** id of the workflow */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** name of the workflow */
   name?: string;
@@ -1014,17 +1014,17 @@ export interface CloudWorkflowsUpdateArgs {
 
 /** The input of `cloud workflows get-canvas`. */
 export interface CloudWorkflowsGetCanvasArgs {
-  /** id in the path */
+  /** id of the workflow */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud workflows save-canvas`. */
 export interface CloudWorkflowsSaveCanvasArgs {
-  /** id in the path */
+  /** id of the workflow */
   id: string;
-  /** projectId in the path */
+  /** id of the project */
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
@@ -1032,13 +1032,13 @@ export interface CloudWorkflowsSaveCanvasArgs {
 
 /** The input of `cloud workflows palette`. */
 export interface CloudWorkflowsPaletteArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
 /** The input of `cloud service-dependencies list`. */
 export interface CloudServiceDependenciesListArgs {
-  /** projectId in the path */
+  /** id of the project */
   project: string;
 }
 
@@ -1048,8 +1048,8 @@ export interface CloudPredefinedDataTypesListArgs {
 
 /** The input of `cloud resolve`. */
 export interface CloudResolveArgs {
-  /** ownerUserId in the path */
+  /** id of the owner user */
   ownerUser: string;
-  /** slug in the path */
+  /** slug */
   slug: string;
 }

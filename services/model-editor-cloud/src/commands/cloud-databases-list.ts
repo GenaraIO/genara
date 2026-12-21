@@ -8,7 +8,7 @@ export function register(program: Command): void {
   commandFor(program, ["cloud","databases","list"])
     .description("list the databases")
     .addHelpText('after', "\nWith kind, engine and the services that use each, as the workflows draw it.")
-    .requiredOption("--project <value>", "projectId in the path")
+    .requiredOption("--project <value>", "id of the project")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

@@ -7,7 +7,7 @@ import { call, print } from '../transport.js';
 export function register(program: Command): void {
   commandFor(program, ["cloud","entries","upsert-access"])
     .description("allow or deny a role access to an endpoint")
-    .requiredOption("--project <value>", "projectId in the path")
+    .requiredOption("--project <value>", "id of the project")
     .requiredOption("--endpoint-id <value>", "id of the endpoint the rule is for")
     .requiredOption("--actor-type <value>", "who the rule is for: SERVICE, NAMED_ACTOR, ROLE or AUTHENTICATED")
     .requiredOption("--actor-ref <value>", "the service id, actor name or role; AUTHENTICATED for anyone signed in")

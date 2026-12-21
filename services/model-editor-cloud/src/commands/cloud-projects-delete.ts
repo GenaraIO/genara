@@ -8,7 +8,7 @@ export function register(program: Command): void {
   commandFor(program, ["cloud","projects","delete"])
     .description("move a project to the trash")
     .addHelpText('after', "\nYou can restore it for a while; after that it and its history are gone. A local project keeps its folder on disk.")
-    .argument("<project>", "projectId in the path")
+    .argument("<project>", "id of the project")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

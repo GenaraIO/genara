@@ -8,8 +8,8 @@ export function register(program: Command): void {
   commandFor(program, ["cloud","cron-jobs","can-delete"])
     .description("check whether a cron job can be deleted")
     .addHelpText('after', "\nLists the workflow steps and plugins that still use it.")
-    .argument("<id>", "id in the path")
-    .requiredOption("--project <value>", "projectId in the path")
+    .argument("<id>", "id of the cron job")
+    .requiredOption("--project <value>", "id of the project")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

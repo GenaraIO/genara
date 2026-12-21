@@ -8,7 +8,7 @@ export function register(program: Command): void {
   commandFor(program, ["cloud","data-types","create"])
     .description("create a data type")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
-    .requiredOption("--project <value>", "projectId in the path")
+    .requiredOption("--project <value>", "id of the project")
     .requiredOption("--name <value>", "name of the data type")
     .option("--description <value>", "what the data type is for, in a sentence or two")
     .option("--declaration-style <value>", "how the type is declared in code, such as class or interface")

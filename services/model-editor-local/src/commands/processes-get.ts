@@ -7,9 +7,9 @@ import { call, print } from '../transport.js';
 export function register(program: Command): void {
   commandFor(program, ["processes","get"])
     .description("show a process")
-    .argument("<id>", "id in the path")
-    .requiredOption("--project <value>", "projectId in the path")
-    .requiredOption("--service <value>", "serviceId in the path")
+    .argument("<id>", "id of the process")
+    .requiredOption("--project <value>", "id of the project")
+    .requiredOption("--service <value>", "id of the service")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {
