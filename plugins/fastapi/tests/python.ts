@@ -1,4 +1,6 @@
 import { writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname } from 'node:path';
 
 /**
  * The interpreter that runs generated Python: python3 when it has the packages (CI installs them per
@@ -6,7 +8,9 @@ import { writeFileSync } from 'node:fs';
  */
 export function findPython(packages: string[], modules: string[]): string[] {
   const probe = `import ${modules.join(', ')}`;
-  if (Bun.which('python3') !== null && Bun.spawnSync(['python3', '-c', probe]).exitCode === 0) return ['python3'];
+  // Probed outside the checkout: python3 -c imports from the working directory first, and in plugins/ the folder
+  // pydantic/ would pass for the library.
+  if (Bun.which('python3') !== null && Bun.spawnSync(['python3', '-c', probe], { cwd: tmpdir() }).exitCode === 0) return ['python3'];
   // Do not tidy this away: fastapi 0.165 fails every request with opentelemetry-api 1.46 (same pin as OTEL_REQUIREMENT
   // in src/files.ts, measured 2026-12-04). Lift it only when fastapi works with 1.46.
   const pinned = packages.some((name) => name.startsWith('fastapi')) ? [...packages, 'opentelemetry-api<1.46'] : packages;
@@ -30,8 +34,11 @@ export function runRuff(path: string): string {
   const ruff = findRuff();
   const config = `${path}.ruff.toml`;
   writeFileSync(config, RUFF_TOML);
-  const check = Bun.spawnSync([...ruff, 'check', '--no-fix', '--no-cache', '--config', config, path]);
-  const format = Bun.spawnSync([...ruff, 'format', '--check', '--diff', '--no-cache', '--config', config, path]);
+  // Run beside the file: ruff takes the working directory as the source root, and in plugins/ the folders fastapi/ and
+  // pydantic/ would make those imports first-party and sort them apart from the other third-party ones.
+  const cwd = dirname(path);
+  const check = Bun.spawnSync([...ruff, 'check', '--no-fix', '--no-cache', '--config', config, path], { cwd });
+  const format = Bun.spawnSync([...ruff, 'format', '--check', '--diff', '--no-cache', '--config', config, path], { cwd });
   if (check.exitCode === 0 && format.exitCode === 0) return 'clean';
   return `${check.stdout.toString()}${format.stdout.toString()}${format.stderr.toString()}`;
 }
