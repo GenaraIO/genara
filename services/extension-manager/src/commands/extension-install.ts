@@ -7,7 +7,7 @@ import { extensionInstall } from '../handlers/extension-install.js';
 export function register(program: Command): void {
   commandFor(program, ["extension","install"])
     .description("install extensions")
-    .addHelpText('after', "\nInstalls official extensions by name (render-sync, local-workspace, model-editor-local, model-editor-cloud, plugin-authoring) or any npm package, with npm or with bun when genara came with bun; GENARA_PACKAGE_MANAGER=npm|bun decides instead.\n\nExamples:\n  genara extension install local-workspace model-editor-local\n  genara extension install @acme/genara-deploy")
+    .addHelpText('after', "\nInstalls official extensions by name (render-sync, local-workspace, model-editor, plugin-authoring) or any npm package, with npm or with bun when genara came with bun; GENARA_PACKAGE_MANAGER=npm|bun decides instead.\n\nExamples:\n  genara extension install local-workspace model-editor\n  genara extension install @acme/genara-deploy")
     .argument("<names...>", "extension names or npm packages")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;

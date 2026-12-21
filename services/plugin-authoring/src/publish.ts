@@ -2,6 +2,7 @@ import path from 'node:path';
 import { CliError } from '../../../packages/core/src/errors';
 import { getRegistryUrl, publishRegistryArtifact, readRegistryCatalog } from '../../../packages/core/src/plugins/registry';
 import { buildProgramBundle, readPluginManifest, scanPluginDirs } from '../../../packages/core/src/plugins/bundle';
+import { readPluginIcons } from '../../../packages/core/src/plugins/icons';
 
 export type PublishResult = { ok: boolean; root: string; registry: string | null; published: string[]; unchanged: string[]; failed: string[]; skipped: string[] };
 
@@ -42,7 +43,8 @@ export async function publishCommand(dir = '.', options: { scan?: boolean } = {}
         result.unchanged.push(`${manifest.id}@${manifest.version}`);
         continue;
       }
-      const answer = await publishRegistryArtifact(manifest, bundle);
+      // The icon files go along, checked here as the registry checks them: a wrong file fails before the upload.
+      const answer = await publishRegistryArtifact(manifest, bundle, readPluginIcons(pluginDir, manifest));
       result.published.push(`${answer.path}@${answer.version}`);
     } catch (error) {
       // Every plugin is attempted before giving up: stopping at the first one hides the rest.

@@ -21,6 +21,9 @@ let current: Flags = {};
 // The command whose parse failed: the hint of a usage error points at its help.
 let failing: Command | undefined;
 
+/** The global options of the running command. */
+export const currentFlags = (): Flags => current;
+
 /** Prints an answer of the API as the global options of the running command ask: short, --details or --json. */
 export const printAnswer = (value: unknown): void => printResult(value, current);
 
@@ -103,7 +106,9 @@ export function report(error: unknown): number {
     if (error.code === 'commander.missingMandatoryOptionValue' && failing) return reportMissingOptions(failing, flags);
     return reportError(usageError(error, failing ? commandPath(failing) : undefined), flags);
   }
-  return reportError(classifyError(error), current);
+  const code = reportError(classifyError(error), current);
+  if (error instanceof OptionsError && !current.json) printOwnOptions(error.command);
+  return code;
 }
 
 const GLOBAL_WORDS = new Set([...GLOBAL_OPTIONS, DETAILS_OPTION].map(([flags]) => flags.split(' ')[0]));
@@ -118,8 +123,22 @@ const ownOptions = (command: Command) => command.options.filter((option) => !opt
 export function formatOwnOptions(command: Command): string {
   const options = ownOptions(command);
   const width = Math.max(0, ...options.map((option) => option.flags.length));
-  return options.map((option) => `  ${option.flags.padEnd(width)}  ${option.description}${option.mandatory ? ' (required)' : ''}`).join('\n');
+  return options.map((option) => `  ${option.flags.padEnd(width)}  ${option.description}${option.mandatory && command.getOptionValue(option.attributeName()) === undefined ? ' (required)' : ''}`).join('\n');
 }
+
+/** A usage error after which the command's options are listed. */
+class OptionsError extends CliError {
+  constructor(
+    readonly command: Command,
+    message: string,
+  ) {
+    super('usage', message, `${commandPath(command)} --<option> <value> …`);
+  }
+}
+
+const printOwnOptions = (command: Command): void => {
+  process.stderr.write(wrapText(`\nOptions of ${commandPath(command)}:\n${formatOwnOptions(command)}\n`, terminalWidth(process.stderr)));
+};
 
 /** All required options that are missing, not only the first commander stops at; then every option of the command. */
 function reportMissingOptions(command: Command, flags: Flags): number {
@@ -127,8 +146,21 @@ function reportMissingOptions(command: Command, flags: Flags): number {
   const named = missing.map((option) => option.flags.split(' ')[0]!);
   const example = [commandPath(command), ...missing.map((option) => option.flags)].join(' ');
   const code = reportError(new CliError('missing_value', `${named.length === 1 ? 'required option' : 'required options'} ${named.join(', ')} not given`, `${example} …`), flags);
-  if (!flags.json) process.stderr.write(wrapText(`\nOptions of ${commandPath(command)}:\n${formatOwnOptions(command)}\n`, terminalWidth(process.stderr)));
+  if (!flags.json) printOwnOptions(command);
   return code;
+}
+
+/**
+ * An update that names nothing to change is refused with the options it takes: PATCH with an empty body would only
+ * print the entry again, which reads as if something had changed. --project says where, not what.
+ */
+export function refuseEmptyUpdates(program: Command): void {
+  program.hook('preAction', (_program, action) => {
+    if (action.name() !== 'update') return;
+    const changes = ownOptions(action).filter((option) => option.long !== '--project');
+    if (changes.length === 0 || changes.some((option) => action.getOptionValueSource(option.attributeName()) === 'cli')) return;
+    throw new OptionsError(action, 'nothing to change: give at least one option');
+  });
 }
 
 /** Leaves a command out of the help: one other programs call, not people. */

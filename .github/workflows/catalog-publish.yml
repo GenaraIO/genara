@@ -74,6 +74,11 @@ jobs:
       # `uv tool run` (plugins/fastapi/tests/python.ts).
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
+      # The k3s and openbao tests run `tofu validate` on the root they render. helm and docker are on the runner already.
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_wrapper: false
+
       - run: bun install --frozen-lockfile
 
       # The plugins and the bundler import @genara-io/plugin-sdk from its dist.

@@ -73,7 +73,7 @@ export default function ServicePluginPicker({
           const description = locked ? t("picker.locked") : plugin.description;
           return (
             <Checkbox key={plugin.id} className={`${styles.card} ${isChecked ? styles.cardActive : ""}`}>
-              <PluginIcon pluginId={plugin.id} size={20} box={40} tinted />
+              <PluginIcon pluginId={plugin.id} size={20} box={40} tinted icons={plugin.icons} />
               <span className={styles.text}>
                 <span className={styles.name} title={plugin.name}>
                   {plugin.name}

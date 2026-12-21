@@ -15,6 +15,7 @@ export function register(program: Command): void {
     .option("--services <value...>", "limit the render to these service ids")
     .option("--project <value>", "local project to render into its folder (needs local-workspace)")
     .option("--plan", "with --project: show what would change and write nothing")
+    .option("--no-plan", "the opposite of --plan")
     .option("--into <value>", "existing folder to update, keeping your edits (with --spec)")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;

@@ -1,6 +1,5 @@
 import localWorkspace from '../../local-workspace/package.json';
-import modelEditorCloud from '../../model-editor-cloud/package.json';
-import modelEditorLocal from '../../model-editor-local/package.json';
+import modelEditor from '../../model-editor/package.json';
 import pluginAuthoring from '../../plugin-authoring/package.json';
 import renderSync from '../../render-sync/package.json';
 
@@ -18,9 +17,8 @@ const entry = (name: string, manifest: Manifest): CatalogEntry => ({ name, packa
 export const CATALOG: CatalogEntry[] = [
   entry('render-sync', renderSync),
   entry('local-workspace', localWorkspace),
-  entry('model-editor-cloud', modelEditorCloud),
   entry('plugin-authoring', pluginAuthoring),
-  entry('model-editor-local', modelEditorLocal),
+  entry('model-editor', modelEditor),
 ];
 
 export const findCatalogEntry = (word: string): CatalogEntry | undefined => CATALOG.find((candidate) => candidate.words.includes(word));

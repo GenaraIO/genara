@@ -25,7 +25,7 @@ export function validateBody<T>(schema: ZodType<T>, body: unknown, code = 'ERR_V
 
 /**
  * A path segment names a project by slug or id, or by its name when only one project has it, case ignored: as
- * `genara cloud --project` takes it. Live projects, or those in the trash.
+ * `genara model --project` takes it. Live projects, or those in the trash.
  */
 export async function findProjectByKey(key: string, deleted = false) {
   const live = deleted ? { not: null } : null;

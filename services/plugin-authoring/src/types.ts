@@ -10,6 +10,12 @@ export interface PluginDevArgs {
   port?: string;
 }
 
+/** The input of `plugin list`. */
+export interface PluginListArgs {
+  /** only the plugins whose path, name or description contains this, case ignored */
+  search?: string;
+}
+
 /** The input of `plugin pack`. */
 export interface PluginPackArgs {
   /** plugin directory (default .) */

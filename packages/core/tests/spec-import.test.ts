@@ -24,7 +24,7 @@ test('a specification comes back from the tables as it went in', async () => {
   const folder = join(dir, 'project');
   const project = await importProjectSpecification(original, { folder });
   expect(project.id).toBe(original.id);
-  expect(JSON.parse(readFileSync(join(folder, '.genara', 'project.json'), 'utf8'))).toEqual({ projectId: original.id });
+  expect(JSON.parse(readFileSync(join(folder, '.genara', 'project.json'), 'utf8'))).toEqual({ projectId: original.id, backend: 'local' });
 
   // As JSON, the way the export writes it: dates become strings.
   const back = JSON.parse(JSON.stringify(await buildProjectSpecificationFromDb(project.id)));

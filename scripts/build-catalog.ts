@@ -5,6 +5,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { buildProgramBundle, scanPluginDirs } from '../packages/core/src/plugins/bundle';
+import { readPluginIcons } from '../packages/core/src/plugins/icons';
 
 const root = path.resolve(import.meta.dir, '..');
 const out = path.resolve(process.argv[2] ?? path.join(root, 'dist', 'catalog'));
@@ -19,7 +20,8 @@ for (const dir of scan.plugins) {
   try {
     const { manifest, bundle } = await buildProgramBundle(dir);
     const file = path.join(out, `${path.basename(dir)}.json`);
-    writeFileSync(file, JSON.stringify({ version: manifest.version, manifest, bundle }));
+    // The icon files the manifest names travel in the body, checked as the registry checks them.
+    writeFileSync(file, JSON.stringify({ version: manifest.version, manifest, bundle, ...readPluginIcons(dir, manifest) }));
     console.log(`built ${manifest.id}@${manifest.version}`);
   } catch (error) {
     // Every plugin is attempted before giving up, as genara publish does.

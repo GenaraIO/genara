@@ -74,6 +74,28 @@ export const pathEntrySchema: z.ZodString = z
     },
   );
 
+/**
+ * A picture file of the plugin, inside the plugin folder: a relative path to a PNG. Only PNG, as VS Code does: an SVG can
+ * carry script (Open VSX, CVE-2026-4983), so the registry refuses it with ERR_ICON_TYPE and the manifest refuses its path.
+ */
+// A relative file in the plugin folder, as the registry takes it: "icon.png", "assets/icon-dark.png"; no "/x", "..", "\\" or spaces.
+export const ICON_PATH: RegExp = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/;
+
+export const iconPathSchema: z.ZodString = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .refine((entry) => ICON_PATH.test(entry), {
+    message: "Path must be relative to the plugin folder: letters, digits, _ . - and /, no .. and no leading /",
+  })
+  .refine((entry) => /\.png$/i.test(entry), {
+    error: (issue) =>
+      /\.svg$/i.test(String(issue.input))
+        ? "SVG is refused, an icon file is a PNG: an SVG can carry script"
+        : "Neither a name from PLUGIN_ICONS nor the path of a PNG in the plugin folder",
+  });
+
 export const ruleSeveritySchema: z.ZodEnum<{
   off: "off";
   warn: "warn";
@@ -963,7 +985,8 @@ export const pluginManifestV2Schema: z.ZodObject<
       }>
     >;
     docsUrl: z.ZodOptional<z.ZodURL>;
-    icon: z.ZodOptional<z.ZodEnum<{ [Name in PluginIconName]: Name }>>;
+    icon: z.ZodOptional<z.ZodUnion<readonly [z.ZodEnum<{ [Name in PluginIconName]: Name }>, typeof iconPathSchema]>>;
+    iconDark: z.ZodOptional<typeof iconPathSchema>;
     engines: z.ZodObject<
       {
         genara: z.ZodOptional<typeof semverRange>;
@@ -1006,8 +1029,11 @@ export const pluginManifestV2Schema: z.ZodObject<
     category: z.enum(PLUGIN_CATEGORIES).optional(),
     docsUrl: z.httpUrl().optional(),
     // The picture the catalog, the store and every chip show. Optional: a plugin without it falls back
-    // to the frontend's own table, then to a puzzle piece. Names: PLUGIN_ICONS.
-    icon: z.enum(PLUGIN_ICONS).optional(),
+    // to the frontend's own table, then to a puzzle piece. A name from PLUGIN_ICONS, or a PNG in the plugin folder
+    // that genara publish sends along (the registry checks it: square, 128 to 1024 px, at most 100 KB).
+    icon: z.union([z.enum(PLUGIN_ICONS), iconPathSchema]).optional(),
+    // The PNG for a dark background; a path only, never a name.
+    iconDark: iconPathSchema.optional(),
     // `templify` is the old name of `genara`, kept as-is: `engines` is part of the published output
     // fingerprint. Exactly one of the two (superRefine); read it through `engineRange()`.
     engines: z

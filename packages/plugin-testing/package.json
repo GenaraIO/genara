@@ -38,7 +38,7 @@
   "dependencies": {
     "@genara-io/engine": "^0.1.0",
     "@genara-io/model": "^19.1.0",
-    "@genara-io/plugin-sdk": "^0.12.0"
+    "@genara-io/plugin-sdk": "^0.13.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

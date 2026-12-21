@@ -28,6 +28,8 @@ async function install(pluginPath: string, version: string, project = projectId)
 }
 
 beforeAll(async () => {
+  // No test reaches the real registry: it has none of the fixture plugins, and the answers would depend on the network.
+  setRegistryFetch(async () => new Response('{}', { status: 404 }));
   await prepareData(['genara-db']);
   const project = await createTestProject('Render Me');
   projectId = project.id;

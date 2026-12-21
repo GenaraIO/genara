@@ -24,3 +24,16 @@
 :global([data-theme="dark"]) .darkMark {
   fill: currentColor;
 }
+
+// A plugin's own picture has a light and a dark file; only the one of the theme shows.
+.darkOnly {
+  display: none;
+}
+
+:global([data-theme="dark"]) .darkOnly {
+  display: block;
+}
+
+:global([data-theme="dark"]) .lightOnly {
+  display: none;
+}

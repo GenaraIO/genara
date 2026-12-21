@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { Command } from 'commander';
-import { addGlobalOptions, commandPath, report } from '../src/commander';
+import { addGlobalOptions, commandPath, refuseEmptyUpdates, report } from '../src/commander';
 
 describe('a usage error of a rendered program', () => {
   const build = (): Command => {
@@ -50,6 +50,30 @@ describe('a usage error of a rendered program', () => {
     expect(text).toContain('genara: required options --name, --slug not given\nhint: genara create --name <value> --slug <value> …');
     expect(text).toContain('Options of genara create:\n  --name <value>      name of the project (required)\n  --slug <value>      short name (required)\n  --template <value>  template to start from\n');
     expect(text).not.toContain('--quiet');
+  });
+});
+
+describe('an update without a change', () => {
+  it('is refused with the options it takes, and runs once one is given', async () => {
+    let ran = 0;
+    const program = new Command('genara');
+    program.command('update').argument('<id>').option('--name <value>', 'new name').option('--project <value>', 'the project').action(() => {
+      ran += 1;
+    });
+    addGlobalOptions(program);
+    refuseEmptyUpdates(program);
+    const written: string[] = [];
+    const write = process.stderr.write.bind(process.stderr);
+    process.stderr.write = ((chunk: string) => written.push(chunk) > 0) as typeof process.stderr.write;
+    try {
+      expect(await program.parseAsync(['update', 'x', '--project', 'shop'], { from: 'user' }).then(() => 0, report)).toBe(2);
+      expect(await program.parseAsync(['update', 'x', '--name', 'Shop'], { from: 'user' }).then(() => 0, report)).toBe(0);
+    } finally {
+      process.stderr.write = write;
+    }
+    expect(ran).toBe(1);
+    expect(written.join('')).toContain('genara: nothing to change: give at least one option\n');
+    expect(written.join('')).toContain('Options of genara update:\n  --name <value>     new name\n');
   });
 });
 

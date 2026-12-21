@@ -12,7 +12,7 @@ type Manifest = { name: string; bin: Record<string, string>; genara: { package: 
 const readManifest = (dir: string) => JSON.parse(readFileSync(path.join(SERVICES, dir, 'package.json'), 'utf8')) as Manifest;
 const isHidden = (command: Command): boolean => (command as unknown as { _hidden?: boolean })._hidden === true;
 
-for (const dir of ['render-sync', 'local-workspace', 'plugin-authoring', 'model-editor-local', 'model-editor-cloud']) {
+for (const dir of ['render-sync', 'local-workspace', 'plugin-authoring', 'model-editor']) {
   test(`${dir}: package.json, bins, catalog and the program name the same words`, async () => {
     const manifest = readManifest(dir);
     const { buildProgram } = (await import(path.join(SERVICES, dir, 'src', 'program.ts'))) as { buildProgram: () => Command };

@@ -81,7 +81,7 @@ export default function PluginDrawer({
     <dialog className={styles.backdrop} aria-label={t("drawer.label", { name: manifest.displayName ?? manifest.id })} {...dialog}>
       <aside className={styles.drawer} onClick={(event) => event.stopPropagation()}>
         <header className={styles.header}>
-          <PluginIcon pluginId={manifest.id} size={22} />
+          <PluginIcon pluginId={manifest.id} size={22} icons={manifest} />
           <div className={styles.headerText}>
             <h2 className={styles.name}>{manifest.displayName}</h2>
             <p className={styles.vendor}>

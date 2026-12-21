@@ -151,6 +151,6 @@ export async function importProjectSpecification(spec: Spec, options: ImportOpti
         })),
       });
   });
-  await writeFile(resolve(ensureStateDir(folder), 'project.json'), `${JSON.stringify({ projectId: id }, null, 2)}\n`);
+  await writeFile(resolve(ensureStateDir(folder), 'project.json'), `${JSON.stringify({ projectId: id, backend: 'local' }, null, 2)}\n`);
   return { id, name, slug, folder };
 }

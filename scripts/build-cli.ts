@@ -9,8 +9,7 @@ import { describeWord } from '../packages/cli-kit/src/discovery';
 //   extension-manager   @genara-io/cli                 `genara`: help, `extension list|install|...`, and the dispatch to genara-<word>
 //   render-sync         @genara-io/render-sync         login, link, run, watch: the renders of a platform project
 //   local-workspace     @genara-io/local-workspace     studio, init, and the local database; carries the built web app in app/
-//   model-editor-local  @genara-io/model-editor-local  <noun> <verb> on local projects, through `genara studio api`
-//   model-editor-cloud  @genara-io/model-editor-cloud  cloud <noun> <verb> on platform projects
+//   model-editor        @genara-io/model-editor        model <noun> <verb> on the project of the folder, local or on the platform
 //   plugin-authoring    @genara-io/plugin-authoring    render, publish, plugin dev|pack|trust
 // Each package is one node bundle of the service's src/program.ts with a small bin per command word; what the bundle
 // still imports becomes its dependencies. Nothing is published here: a person runs `npm publish` in each folder.
@@ -63,7 +62,9 @@ const packageOf = (specifier: string): string | null => {
 // Every bare import a built file keeps: static, dynamic and re-exports.
 function listImports(dir: string): Set<string> {
   const found = new Set<string>();
-  const pattern = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)["']([^"'.\/\s:][^"'\s]*)["']/g;
+  // A specifier as npm names packages: @scope/name or name, then a subpath. Text such as `…from").option("` in a
+  // help string is no import, and its "specifier" starts with a character no package name has.
+  const pattern = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)["']((?:@[a-z0-9][\w.~-]*\/)?[a-z0-9][\w.~-]*(?:\/[^"'\s]*)?)["']/g;
   for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith('.js')) continue;
     const text = readFileSync(join(entry.parentPath, entry.name), 'utf8');

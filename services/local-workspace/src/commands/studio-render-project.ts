@@ -10,6 +10,7 @@ export function register(program: Command): void {
     .addHelpText('after', "\nInternal: the plugin extension calls it, since the project lives in the database of this extension.")
     .option("--project <value>", "local project, slug or id")
     .option("--plan", "show what would change and write nothing")
+    .option("--no-plan", "the opposite of --plan")
     .option("--plugins <value>", "directory with one folder per plugin")
     .option("--archive <value...>", "plugin archive that replaces the plugin of the same id")
     .option("--services <value...>", "limit the render to these service ids")

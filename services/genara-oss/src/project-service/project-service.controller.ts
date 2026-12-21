@@ -26,7 +26,7 @@ export class ProjectServiceController {
     return this.service.pluginsOverview();
   }
 
-  @Patch('/:projectId/plugins/:namespaceId/:name')
+  @Patch('/:projectId/plugins/:namespace/:name')
   updatePlugin(@Param() params: PluginParams, @Body() body: UpdatePlugin): Promise<void> {
     return this.service.updatePlugin(params, body);
   }

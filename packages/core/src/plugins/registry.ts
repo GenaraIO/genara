@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { getPluginCacheDir } from '../home';
 import { readCredentials } from '../config';
+import type { PluginIcons } from './icons';
 
 export const DEFAULT_REGISTRY_URL = 'https://registry.genara.io';
 
@@ -61,7 +62,7 @@ export function readOidcToken(): string | null {
   return process.env.GENARA_OIDC_TOKEN?.trim() || null;
 }
 
-// No route revokes it early; the publish token runs out after 15 minutes.
+// Ends early through revokeExchangedToken; otherwise the publish token runs out after 15 minutes.
 let exchanged: { token: string; expiresAt: number } | null = null;
 
 export const clearExchangedToken = (): void => {
@@ -75,6 +76,14 @@ export async function exchangeOidcToken(oidcToken: string): Promise<string> {
   if (typeof answer?.token !== 'string' || typeof answer.expiresAt !== 'string') throw new RegistryError('ERR_REGISTRY_BAD_ANSWER', 'The token exchange answered without a token.');
   exchanged = { token: answer.token, expiresAt: Date.parse(answer.expiresAt) };
   return answer.token;
+}
+
+/** Ends the publish token of this run at POST /oidc/token/revoke; best effort, a failure leaves it to run out. */
+export async function revokeExchangedToken(): Promise<void> {
+  if (!exchanged) return;
+  const { token } = exchanged;
+  exchanged = null;
+  await requestRegistry('/oidc/token/revoke', { method: 'POST', body: JSON.stringify({ token }) }, {}).catch(() => undefined);
 }
 
 /** Credentials for an upload: in CI with an identity token the exchanged publish token, else the read credentials. */
@@ -131,11 +140,43 @@ const encodePin = (pin: string): string => pin.split('/').map(encodeURIComponent
 export async function readRegistryCatalog(): Promise<CatalogRow[]> {
   const rows = await requestRegistry(buildReadRoute('/catalog'));
   if (!Array.isArray(rows)) throw new RegistryError('ERR_REGISTRY_BAD_ANSWER', 'The registry catalog is not a list.');
-  return rows.filter((row): row is CatalogRow => typeof row === 'object' && row !== null && typeof (row as CatalogRow).id === 'string' && typeof (row as CatalogRow).version === 'string');
+  return rows.filter((row): row is CatalogRow => typeof row === 'object' && row !== null && typeof (row as CatalogRow).id === 'string' && typeof (row as CatalogRow).version === 'string').map((row) => withIconAddresses(row));
+}
+
+/** The registry names a plugin's pictures by path (/public/icons/<sha256>.png); outside it they need its address. */
+export function withIconAddresses(row: CatalogRow, registry: string | null = getRegistryUrl()): CatalogRow {
+  const absolute = (value: unknown): unknown => (registry && typeof value === 'string' && value.startsWith('/') ? `${registry.replace(/\/$/, '')}${value}` : value);
+  return 'iconUrl' in row || 'iconDarkUrl' in row ? { ...row, iconUrl: absolute(row.iconUrl), iconDarkUrl: absolute(row.iconDarkUrl) } : row;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const storedIds = new Map<string, Promise<string>>();
+
+/**
+ * The registry stores a plugin under its namespace's id, `<namespace uuid>/<name>`, and its artifact routes take only
+ * that; genara/zod is the display path. The catalog row carries the stored id (artifactId); a plugin it does not list,
+ * a private one, is looked up by path, which needs a login. A pin that starts with a uuid is the stored id already.
+ */
+export function readStoredArtifactId(pin: string): Promise<string> {
+  if (UUID.test(pin.split('/')[0] ?? '')) return Promise.resolve(pin);
+  let found = storedIds.get(pin);
+  if (!found) {
+    found = (async () => {
+      // A catalog that cannot be read leaves the path as it is: the read that follows says what is wrong.
+      const rows = await readRegistryCatalog().catch(() => [] as CatalogRow[]);
+      const row = rows.find((entry) => (entry.path ?? entry.id) === pin || entry.id === pin);
+      if (typeof row?.artifactId === 'string') return row.artifactId;
+      if (Object.keys(buildRegistryAuth()).length === 0) return pin;
+      const answer = (await requestRegistry(`/artifact-lookup?path=${encodeURIComponent(pin)}`).catch(() => null)) as { artifactId?: unknown } | null;
+      return typeof answer?.artifactId === 'string' ? answer.artifactId : pin;
+    })();
+    storedIds.set(pin, found);
+  }
+  return found;
 }
 
 export async function readRegistryVersions(pin: string): Promise<VersionRow[]> {
-  const rows = await requestRegistry(buildReadRoute(`/artifacts/${encodePin(pin)}`));
+  const rows = await requestRegistry(buildReadRoute(`/artifacts/${encodePin(await readStoredArtifactId(pin))}`));
   if (!Array.isArray(rows)) throw new RegistryError('ERR_REGISTRY_BAD_ANSWER', 'The version list is not a list.');
   return rows as VersionRow[];
 }
@@ -156,7 +197,7 @@ export function readCachedArtifact(pluginPath: string, version: string): Artifac
 export async function readRegistryArtifact(pin: string, pluginPath: string, version: string): Promise<ArtifactPackage> {
   const cached = readCachedArtifact(pluginPath, version);
   if (cached) return cached;
-  const pkg = (await requestRegistry(buildReadRoute(`/artifacts/${encodePin(pin)}/${encodeURIComponent(version)}`))) as ArtifactPackage;
+  const pkg = (await requestRegistry(buildReadRoute(`/artifacts/${encodePin(await readStoredArtifactId(pin))}/${encodeURIComponent(version)}`))) as ArtifactPackage;
   if (!pkg || typeof pkg !== 'object' || !pkg.manifest || !pkg.bundle) throw new RegistryError('ERR_REGISTRY_BAD_ANSWER', 'The artifact has no manifest or bundle.');
   const file = cacheFile(pluginPath, version);
   mkdirSync(path.dirname(file), { recursive: true });
@@ -165,7 +206,7 @@ export async function readRegistryArtifact(pin: string, pluginPath: string, vers
 }
 
 /** Pushes one plugin to the registry; only ever called on an explicit publish. */
-export async function publishRegistryArtifact(manifest: { id: string; version: string }, bundle: unknown): Promise<{ artifactId: string; path: string; version: string }> {
+export async function publishRegistryArtifact(manifest: { id: string; version: string }, bundle: unknown, icons: PluginIcons = {}): Promise<{ artifactId: string; path: string; version: string }> {
   const auth = await buildPublishAuth();
-  return (await requestRegistry('/publish', { method: 'POST', body: JSON.stringify({ version: manifest.version, manifest, bundle }) }, auth)) as { artifactId: string; path: string; version: string };
+  return (await requestRegistry('/publish', { method: 'POST', body: JSON.stringify({ version: manifest.version, manifest, bundle, ...icons }) }, auth)) as { artifactId: string; path: string; version: string };
 }

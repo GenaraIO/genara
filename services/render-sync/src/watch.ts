@@ -1,5 +1,5 @@
 import { fetchProject, streamChanges } from '../../../packages/cli-kit/src/platform';
-import { requireCredentials, requireProjectState, type Credentials } from '../../../packages/core/src/config';
+import { requireCredentials, requirePlatformProject, type Credentials } from '../../../packages/core/src/config';
 import { CliError } from '../../../packages/core/src/errors';
 import { runOnce, type RunOutcome } from './run';
 
@@ -73,10 +73,10 @@ export type WatchOptions = {
 
 export async function watchCommand(root: string, options: WatchOptions = {}): Promise<void> {
   const credentials = requireCredentials();
-  const state = requireProjectState(root);
+  const state = requirePlatformProject(root);
   const controller = new AbortController();
 
-  console.log(`watching ${await (options.describe ?? describeProject)(credentials, state.projectId)} — ctrl-c to stop`);
+  console.log(`watching ${await (options.describe ?? describeProject)(credentials, state.platformProjectId)} — ctrl-c to stop`);
   let stopped = false;
   process.on('SIGINT', () => {
     stopped = true;
@@ -120,7 +120,7 @@ export async function watchCommand(root: string, options: WatchOptions = {}): Pr
   let backoff = 0;
   while (!stopped) {
     try {
-      await (options.stream ?? streamChanges)(credentials, state.projectId, onTick, controller.signal);
+      await (options.stream ?? streamChanges)(credentials, state.platformProjectId, onTick, controller.signal);
       backoff = 0;
     } catch (error) {
       if (stopped) break;

@@ -35,13 +35,30 @@ export type Credentials = {
   email?: string;
 };
 
-/** The project this directory is bound to; written by `genara link`, read by every other command. */
+/** Where the model of a project folder lives: the local database (genara init) or the platform (genara link). */
+export type Backend = 'local' | 'cloud';
+export const BACKENDS: readonly Backend[] = ['local', 'cloud'];
+
+/**
+ * The project of a folder, .genara/project.json: written by `genara init` (backend local) and `genara link` (backend
+ * cloud), read by every command run in the folder or below it. A local project that `genara link` binds to a platform
+ * project keeps its backend and names the platform project in cloud. A file without backend predates it: written by
+ * link, so it is read as cloud.
+ */
 export type ProjectState = {
   projectId: string;
+  backend?: Backend;
+  /** The platform project a local one is linked to, for genara run and genara push. */
+  cloud?: { projectId: string };
   serviceIds?: string[];
   /** Read and checked by formatter.ts; kept as written. */
   format?: unknown;
 };
+
+export const backendOf = (state: ProjectState): Backend => state.backend ?? 'cloud';
+
+/** The platform project of a folder: its own on the platform, else the one its local project is linked to. */
+export const platformProjectOf = (state: ProjectState): string | undefined => (backendOf(state) === 'cloud' ? state.projectId : state.cloud?.projectId);
 
 const readJson = <T>(file: string): T | null => {
   if (!existsSync(file)) return null;
@@ -87,6 +104,14 @@ const projectFile = (root: string): string => path.join(root, STATE_DIR, 'projec
 export const readProjectState = (root: string): ProjectState | null =>
   readJson<ProjectState>(projectFile(root));
 
+/** The project folder that holds `from`: the nearest folder upwards with .genara/project.json, as git finds .git. */
+export function findProjectRoot(from: string): string | null {
+  for (let dir = path.resolve(from); ; dir = path.dirname(dir)) {
+    if (existsSync(projectFile(dir))) return dir;
+    if (path.dirname(dir) === dir) return null;
+  }
+}
+
 export function writeProjectState(root: string, state: ProjectState): void {
   ensureStateDir(root);
   writeFileSync(projectFile(root), `${JSON.stringify(state, null, 2)}\n`, 'utf8');
@@ -97,3 +122,11 @@ export const requireProjectState = (root: string): ProjectState => {
   if (!state) throw new CliError('not_linked', `${root} is not linked to a project`, 'Run `genara link` to pick a project, or `genara link <slug|id>`.');
   return state;
 };
+
+/** The platform project of a folder, for the commands that pull from the platform; a local project must be linked. */
+export function requirePlatformProject(root: string): ProjectState & { platformProjectId: string } {
+  const state = requireProjectState(root);
+  const platformProjectId = platformProjectOf(state);
+  if (!platformProjectId) throw new CliError('not_linked', `${root} holds a local project that is not linked to a platform project`, 'Run `genara link` to bind it to one; `genara push` then puts the model there.');
+  return { ...state, platformProjectId };
+}

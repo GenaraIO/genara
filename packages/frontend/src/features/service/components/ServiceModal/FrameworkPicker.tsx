@@ -157,7 +157,7 @@ function FrameworkCard({
       className={`${styles.card} ${styles.cardPickable} ${isSelected ? styles.cardSelected : ""}`}
       onClick={onPick}>
       <span className={styles.cardTop}>
-        <PluginIcon pluginId={framework.id} size={26} tinted />
+        <PluginIcon pluginId={framework.id} size={26} tinted icons={framework.icons} />
         {isSelected && (
           <span className={styles.selectedBadge}>
             <span className={styles.selectedCheck} aria-hidden="true">
@@ -195,7 +195,7 @@ function UpcomingFrameworkCard({ framework }: { framework: UpcomingFramework }) 
     <div aria-disabled="true" className={`${styles.card} ${styles.cardUpcoming}`}>
       <span className={styles.cardTop}>
         <span className={styles.dimmed}>
-          <PluginIcon pluginId={framework.id} size={26} tinted />
+          <PluginIcon pluginId={framework.id} size={26} tinted icons={framework.icons} />
         </span>
         <span className={styles.stateBadge}>{t("framework.comingSoon")}</span>
       </span>

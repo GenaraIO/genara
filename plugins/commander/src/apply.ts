@@ -1,5 +1,5 @@
 import { definePlugin, type PluginContext, type ServiceGroup } from '@genara-io/plugin-sdk';
-import { buildApps, parseVariants } from './model.js';
+import { buildApps, parseShape, parseVariants } from './model.js';
 import {
   firstWords,
   hasWordBins,
@@ -33,7 +33,8 @@ export default definePlugin({
     const dispatcher = String(ctx.config.options.dispatcher ?? '');
     const variants = parseVariants((ctx.config.options.variants ?? []) as string[]);
     const groups = (ctx.config.options.groups ?? []) as ServiceGroup[];
-    for (const app of buildApps(ctx.specData, scope, clients, variants, groups)) {
+    const shape = parseShape((ctx.config.options.exclude ?? []) as string[], (ctx.config.options.commands ?? []) as string[]);
+    for (const app of buildApps(ctx.specData, scope, clients, variants, groups, shape)) {
       const at = (path: string): string => `${app.dir}/${path}`;
       await ctx.workspace.mergeJson(at('package.json'), renderPackageJson(app, prefix, dispatcher) as never);
       await ctx.workspace.write(at('tsconfig.json'), renderTsconfig());

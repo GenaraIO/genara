@@ -17,4 +17,8 @@ export class CreateDataType {
   @IsArray()
   @IsOptional()
   fields?: CreateDataTypeFields[];
+  @IsString()
+  @IsArray()
+  @IsOptional()
+  baseTypeIds?: string[];
 }

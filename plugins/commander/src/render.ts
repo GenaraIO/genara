@@ -113,6 +113,7 @@ export function collect(parse: (value: string) => unknown) {
 export function buildProgram(): Command {
   const program = new Command(${q(prefix || app.name)}).showHelpAfterError();
 ${app.commands.map((command) => `  ${camel(`register ${command.file}`)}(program);`).join('\n')}
+${(app.groups ?? []).map((group) => `  commandFor(program, ${JSON.stringify(group.words)}).description(${q(group.description)});`).join('\n')}
   setup(program);
   return program;
 }
@@ -162,7 +163,9 @@ function optionLine(input: InputModel): string {
   const single = input.kind === 'number' ? 'parseNumber' : input.kind === 'json' ? 'parseJson' : '';
   const parser = !single ? '' : input.array ? `, collect(${single})` : `, ${single}`;
   const method = input.required && input.kind !== 'boolean' ? 'requiredOption' : 'option';
-  return `    .${method}(${q(`--${input.flag}${value}`)}, ${q(input.description || input.key)}${parser})`;
+  const line = `    .${method}(${q(`--${input.flag}${value}`)}, ${q(input.description || input.key)}${parser})`;
+  // A switch takes no value: --x sets it, --no-x clears it, neither leaves it out of the call.
+  return input.kind === 'boolean' ? `${line}\n    .option(${q(`--no-${input.flag}`)}, ${q(`the opposite of --${input.flag}`)})` : line;
 }
 
 // The args object from commander's values: positional arguments in order, then the options by their camel-case names.
@@ -332,8 +335,15 @@ export function renderTest(app: AppModel): string {
   if (app.mode === 'client') {
     // Every command whose required inputs are text can run with "x" for each; the path must come out with "x" in each parameter.
     const runnable = app.commands.filter((command) => [...command.arguments, ...command.options].every((input) => !input.required || input.kind === 'string'));
+    // An update that names no change is refused before it calls (cli-kit's refuseEmptyUpdates): it gets one text field to change.
+    const change = (command: CommandModel): string[] => {
+      if (command.words.at(-1) !== 'update' || command.options.some((input) => input.required && command.call!.body.includes(input.key))) return [];
+      const field = command.options.find((input) => command.call!.body.includes(input.key) && input.kind === 'string' && !input.array);
+      if (field) return [`--${field.flag}`, 'x'];
+      return command.call!.freeBody ? ['--data', '{}'] : [];
+    };
     const cases = runnable.map((command) => ({
-      argv: [...command.words, ...command.arguments.filter((input) => input.required).map(() => 'x'), ...command.options.filter((input) => input.required).flatMap((input) => [`--${input.flag}`, 'x'])],
+      argv: [...command.words, ...command.arguments.filter((input) => input.required).map(() => 'x'), ...command.options.filter((input) => input.required).flatMap((input) => [`--${input.flag}`, 'x']), ...change(command)],
       method: command.call!.method,
       path: command.call!.path.replace(/:[A-Za-z0-9_]+/g, 'x'),
     }));

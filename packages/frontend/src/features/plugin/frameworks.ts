@@ -1,12 +1,13 @@
 import { DEFAULT_LANGUAGE } from "@genara-io/plugin-sdk/declaration";
 import { appliesToServices } from "./presentation";
-import { covers, servicePlugins, type ServiceScopePlugin } from "./serviceScope";
-import type { Plugin, PluginManifest } from "./types";
+import { covers, pickIcons, servicePlugins, type ServiceScopePlugin } from "./serviceScope";
+import type { Plugin, PluginIconUrls, PluginManifest } from "./types";
 
 export type FrameworkOption = {
   id: string;
   name: string;
   description: string;
+  icons?: PluginIconUrls;
   language?: string;
   toolchain?: string;
   // Not enabled in the project: shown, but picked on the Plugins page first.
@@ -61,6 +62,7 @@ export const listFrameworks = (plugins: Plugin[]): FrameworkOption[] =>
         id: plugin.manifest.id,
         name: plugin.manifest.displayName ?? plugin.manifest.id,
         description: plugin.manifest.description,
+        icons: pickIcons(plugin.manifest),
         language,
         toolchain: readToolchain(plugin.manifest),
         enabled: plugin.installation.enabled,

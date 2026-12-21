@@ -49,6 +49,7 @@ export function buildProgram(): Command {
   registerLogin(program);
   registerRun(program);
   registerWatch(program);
+
   setup(program);
   return program;
 }

@@ -24,6 +24,7 @@ describe('a command line service', () => {
     expect(pack).toContain('.option("--out <value>", "archive file")');
     expect(pack).toContain('.option("--level <number>", "compression level", parseNumber)');
     expect(pack).toContain('.option("--dry-run", "write nothing")');
+    expect(pack).toContain('.option("--no-dry-run", "the opposite of --dry-run")');
     expect(pack).toContain('.option("--weights <number...>", "one per file", collect(parseNumber))');
     expect(pack).toContain('"dryRun": options["dryRun"]');
     expect(store.read('services/tool-cli/src/handlers/plugin-pack.ts')).toContain('export async function pluginPack(args: PluginPackArgs)');
@@ -78,6 +79,15 @@ describe('options', () => {
     expect(store.read('services/shop-cloud/src/commands/cloud-orders-list.ts')).toContain('commandFor(program, ["cloud","orders","list"])');
     expect(store.read('services/shop-cloud/src/types.ts')).toContain('export interface CloudOrdersListArgs');
     expect(store.read('services/shop-cloud/src/transport.ts')).toContain('SHOP_CLOUD_API_URL');
+  });
+
+  test('a variant named as its group puts the group itself under the word; the other variants are unchanged', async () => {
+    const options = { clients: [{ name: 'shop-cli', serviceIds: ['api'] }], binPrefix: 'shop', dispatcher: 'tool-cli', variants: ['shop-cli=shop-cli:local', 'shop-cloud=shop-cli:cloud'] };
+    const plugins = [{ ...(SPEC.plugins as unknown as object[])[0]!, configuration: { rules: {}, options } }];
+    const store = await render({ ...SPEC, plugins } as never);
+    expect(JSON.parse(store.read('services/shop-cli/package.json')!).bin).toEqual({ 'shop-local': 'dist/bin/local.js' });
+    expect(store.read('services/shop-cli/src/commands/local-orders-list.ts')).toContain('commandFor(program, ["local","orders","list"])');
+    expect(store.read('services/shop-cloud/src/commands/cloud-orders-list.ts')).toContain('commandFor(program, ["cloud","orders","list"])');
   });
 });
 
@@ -172,5 +182,63 @@ describe('a path parameter in the help', () => {
     expect(describeParam('id', 'cron-job')).toBe('id of the cron job');
     expect(describeParam('ownerUserId', 'x')).toBe('id of the owner user');
     expect(describeParam('slug', 'x')).toBe('slug');
+  });
+});
+
+describe('the groups of a client', () => {
+  test('describe themselves by what their list command lists and their verbs', async () => {
+    const { describeGroups } = await import('../src/model');
+    const command = (words: string[], description: string) => ({ words, description, file: words.join('-'), symbol: 's', argsType: 'S', details: '', arguments: [], options: [] });
+    expect(describeGroups([command(['services', 'list'], 'list the services of a project'), command(['services', 'get'], 'show a service'), command(['access-control', 'matrix'], 'show who may call what'), command(['star', 'create'], 'star a project'), command(['star', 'delete'], 'unstar a project')])).toEqual([
+      { words: ['services'], description: 'the services of a project: list, get' },
+      { words: ['access-control'], description: 'show who may call what: matrix' },
+      { words: ['star'], description: 'create, delete' },
+    ]);
+  });
+
+  test('leave a word with groups below it to its package: one command of it does not describe it', async () => {
+    const { describeGroups } = await import('../src/model');
+    const command = (words: string[], description: string) => ({ words, description, file: words.join('-'), symbol: 's', argsType: 'S', details: '', arguments: [], options: [] });
+    expect(describeGroups([command(['cloud', 'search'], 'search a project'), command(['cloud', 'services', 'list'], 'list the services')])).toEqual([
+      { words: ['cloud'], description: '' },
+      { words: ['cloud', 'services'], description: 'the services: list' },
+    ]);
+  });
+
+  test('a body field keeps its whole name as the flag; a query filter takes the flag of a path parameter', async () => {
+    const { buildClientCommand } = await import('../src/model');
+    const field = (id: string, parent: string, name: string) => ({ id, parentDataTypeId: parent, name, dataTypeId: 'STRING', isPredefinedDataType: true, isArray: false, isRequired: false, description: 'an option of x', createdAt: id });
+    const spec = { dataTypes: {}, services: {}, endpoints: {}, fields: { a: field('a', 'body', 'serviceId'), b: field('b', 'body', 'bodyDatatypeId'), c: field('c', 'query', 'entityId') } } as never;
+    const command = buildClientCommand(spec, { id: 'e', serviceId: 's', name: 'createThing', method: 'POST', path: '/:projectId/things', bodyDatatypeId: 'body', queryParamDatatypeId: 'query' } as never, 'project-service', '/project-service');
+    expect(command.options.map((input) => input.flag)).toEqual(expect.arrayContaining(['service-id', 'body-datatype-id', 'entity']));
+  });
+
+  test('take the earliest of adjacent path words the endpoint name mentions as the noun', async () => {
+    const { buildClientCommand } = await import('../src/model');
+    const spec = { dataTypes: {}, services: {}, endpoints: {} } as never;
+    const words = (name: string, method: string, path: string) => buildClientCommand(spec, { id: 'e', serviceId: 's', name, method, path } as never, 'project-service', '/project-service').words;
+    expect(words('replaceAccessControl', 'PUT', '/:projectId/access-control/entries/bulk')).toEqual(['access-control', 'replace']);
+    expect(words('removeAccessControl', 'DELETE', '/:projectId/access-control/entries/:id')).toEqual(['access-control', 'remove']);
+    expect(words('canDeleteEndpoint', 'GET', '/:projectId/services/:serviceId/endpoints/:id/can-delete')).toEqual(['endpoints', 'can-delete']);
+  });
+});
+
+describe('the shape of a client', () => {
+  test('leaves endpoints out and puts others under the words it names', async () => {
+    const { buildApps, parseShape } = await import('../src/model');
+    const spec = {
+      services: { api: { id: 'api', name: 'shop-service', baseUrl: '/shop-service' } },
+      endpoints: {
+        a: { id: 'a', serviceId: 'api', name: 'listOrders', method: 'GET', path: '/:shopId/orders' },
+        b: { id: 'b', serviceId: 'api', name: 'discardOrderDraft', method: 'DELETE', path: '/:shopId/orders/:id/draft' },
+        c: { id: 'c', serviceId: 'api', name: 'duplicateShop', method: 'POST', path: '/:shopId/duplicate' },
+      },
+      dataTypes: {},
+      fields: {},
+    } as never;
+    const shape = parseShape(['discardOrderDraft'], ['shop-service:duplicateShop=shops duplicate']);
+    const [app] = buildApps(spec, [], [{ name: 'cli', serviceIds: ['api'] }], [], [], shape);
+    expect(app!.commands.map((command) => command.words.join(' ')).sort()).toEqual(['orders list', 'shops duplicate']);
+    expect(app!.commands.find((command) => command.words[0] === 'shops')!.file).toBe('shops-duplicate');
   });
 });

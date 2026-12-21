@@ -174,7 +174,8 @@ export async function streamChanges(
 }
 
 /** A project as the platform lists it: enough to show and to bind. */
-export type ProjectSummary = { id: string; name: string; slug: string };
+/** A project of the platform; owner is the namespace that holds it, a person or an organization, with its name. */
+export type ProjectSummary = { id: string; name: string; slug: string; owner?: { id: string; name: string } };
 
 const PROJECT_PAGE_SIZE = 100;
 const PROJECT_PAGE_LIMIT = 50;
@@ -182,9 +183,14 @@ const PROJECT_PAGE_LIMIT = 50;
 const readProjectRows = (value: unknown): ProjectSummary[] => {
   const rows = (value as { data?: unknown }).data;
   if (!Array.isArray(rows)) return [];
-  return rows.flatMap((row: { id?: unknown; name?: unknown; slug?: unknown }) =>
-    typeof row.id === 'string' ? [{ id: row.id, name: typeof row.name === 'string' ? row.name : row.id, slug: typeof row.slug === 'string' ? row.slug : '' }] : [],
-  );
+  return rows.flatMap((row: { id?: unknown; name?: unknown; slug?: unknown; namespaceId?: unknown; address?: unknown }) => {
+    if (typeof row.id !== 'string') return [];
+    const project: ProjectSummary = { id: row.id, name: typeof row.name === 'string' ? row.name : row.id, slug: typeof row.slug === 'string' ? row.slug : '' };
+    // The address starts with the name of the owner's namespace: raphael_schuetz/genara-oss.
+    const ownerName = Array.isArray(row.address) ? row.address[0] : undefined;
+    if (typeof row.namespaceId === 'string' && typeof ownerName === 'string') project.owner = { id: row.namespaceId, name: ownerName };
+    return [project];
+  });
 };
 
 /** Every project the caller can open on the platform, page by page. */
@@ -215,11 +221,15 @@ export async function fetchProject(credentials: Credentials, projectId: string):
  * so that a refusal reads the same either way. Local paths start with `project`; the platform serves them under projectRoot.
  */
 export async function callPlatformProjectApi(credentials: Credentials, request: { method: string; segments: string[]; query?: Record<string, string>; body?: unknown }): Promise<{ status: number; body: unknown }> {
-  const [first, ...rest] = request.segments;
-  // The project root already names the service, as the model (project-service) or the UI (project) calls it.
-  const segments = first === 'project' || first === 'project-service' ? rest : request.segments;
+  const [first = '', ...rest] = request.segments;
+  // The project root already names the service, as the model (project-service) or the UI (project) calls it. Every other
+  // backend of the model (history-service …) hangs under the front door at its own name.
+  const isProject = first === 'project' || first === 'project-service';
+  const other = !isProject && /^[a-z][a-z0-9-]*-service$/.test(first);
+  const segments = isProject || other ? rest : request.segments;
+  const root = other ? `${credentials.apiBase}/api/${first}` : projectRoot(credentials.apiBase);
   const query = request.query && Object.keys(request.query).length > 0 ? `?${new URLSearchParams(request.query)}` : '';
-  const url = [projectRoot(credentials.apiBase), ...segments.map(encodeURIComponent)].join('/') + query;
+  const url = [root, ...segments.map(encodeURIComponent)].join('/') + query;
   const response = await fetch(url, { method: request.method, headers: authed(credentials), body: request.body === undefined ? undefined : JSON.stringify(request.body) });
   if (response.status === 401) await failed(response, `${request.method} ${segments.join('/') || 'projects'}`);
   const text = await response.text();

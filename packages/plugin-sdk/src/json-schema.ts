@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  iconPathSchema,
   pathEntrySchema,
   pluginManifestV2Schema,
   pluginId,
@@ -18,6 +19,8 @@ const RANGE_PART = String.raw`(\*|[\^~]${VERSION}|(>=|<=|>|<|=)?\d+(\.\d+){0,3}(
 export const SEMVER_PATTERN = String.raw`^\s*${VERSION}\s*$`;
 export const RANGE_PATTERN = String.raw`^\s*${RANGE_PART}(\s+${RANGE_PART})*\s*$`;
 export const PATH_PATTERN = String.raw`^(?!/)(?![a-zA-Z]:)(?!.*\.\.).+$`;
+// A relative path to a PNG, as ICON_PATH in manifest.ts says, ending in .png.
+export const ICON_PATH_PATTERN = String.raw`^(?!.*(?:^|/)\.\.?(?:/|$))[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\.[pP][nN][gG]$`;
 
 export const SCHEMA_ID = 'https://genara.io/schemas/plugin-manifest-v2.json';
 
@@ -34,7 +37,8 @@ const DESCRIPTIONS: Record<string, string> = {
   vendor: 'Who publishes the plugin.',
   category: 'Where the stack builder lists the plugin.',
   docsUrl: 'Link to the upstream tool’s documentation.',
-  icon: 'The picture of the plugin in the catalog, the store and every chip: a simple-icons slug (simpleicons.org) for a brand, a lucide name (lucide.dev) for a plain symbol. Only names from PLUGIN_ICONS; without it the plugin shows a puzzle piece.',
+  icon: 'The picture of the plugin in the catalog, the store and every chip: a simple-icons slug (simpleicons.org) for a brand, a lucide name (lucide.dev) for a plain symbol, or the relative path of a PNG in the plugin folder that genara publish sends along (square, 128 to 1024 px, at most 100 KB). SVG is refused. Without it the plugin shows a puzzle piece.',
+  iconDark: 'The relative path of a PNG for dark backgrounds, with the same rules as an icon file; a path only, never a name.',
   engines: 'Engine ranges the plugin is built against. `spec` is the specification major the host pins.',
   'engines.genara': 'SemVer range against the host API version (GENARA_ENGINE_VERSION), e.g. ^2.0.0.',
   'engines.templify': 'Old name of `genara`, still read so published manifests parse. Write `genara`; never both.',
@@ -128,6 +132,7 @@ export function pluginManifestJsonSchema(): JsonSchema {
       if (ctx.zodSchema === semverString) json.pattern = SEMVER_PATTERN;
       if (ctx.zodSchema === semverRange) json.pattern = RANGE_PATTERN;
       if (ctx.zodSchema === pathEntrySchema) json.pattern = PATH_PATTERN;
+      if (ctx.zodSchema === iconPathSchema) json.pattern = ICON_PATH_PATTERN;
       if (ctx.zodSchema === pluginId) json.examples = ['genara/zod'];
     },
   }) as JsonSchema;

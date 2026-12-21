@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { buildReadRoute, buildRegistryAuth, clearExchangedToken, exchangeOidcToken, publishRegistryArtifact, readOidcToken, readRegistryCatalog, setRegistryFetch } from '../src/plugins/registry';
+import { buildReadRoute, buildRegistryAuth, clearExchangedToken, exchangeOidcToken, publishRegistryArtifact, readOidcToken, readRegistryCatalog, revokeExchangedToken, setRegistryFetch } from '../src/plugins/registry';
 
 const env = { ...process.env };
 let home = '';
@@ -52,17 +52,20 @@ test('a read goes to /public without credentials and to the signed-in route with
 
 describe('trusted publishing with GENARA_OIDC_TOKEN', () => {
   const calls: { url: string; headers: Record<string, string>; body: string | undefined }[] = [];
+  let revokeAnswer: () => Response = () => Response.json({ revoked: true });
   let exchangeAnswer: () => Response = () => Response.json({ token: 'genara_pat_short', expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(), namespaceId: 'ns-1' }, { status: 201 });
 
   beforeEach(() => {
     calls.length = 0;
     clearExchangedToken();
+    revokeAnswer = () => Response.json({ revoked: true });
     process.env.GENARA_REGISTRY_URL = 'https://registry.test';
     process.env.GENARA_OIDC_TOKEN = 'ci.id.token';
     exchangeAnswer = () => Response.json({ token: 'genara_pat_short', expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(), namespaceId: 'ns-1' }, { status: 201 });
     setRegistryFetch(async (input, init) => {
       calls.push({ url: input, headers: (init?.headers ?? {}) as Record<string, string>, body: init?.body as string | undefined });
       if (input.endsWith('/oidc/token')) return exchangeAnswer();
+      if (input.endsWith('/oidc/token/revoke')) return revokeAnswer();
       if (input.endsWith('/publish')) return Response.json({ artifactId: 'a1', path: 'genara/x', version: '1.0.0' }, { status: 201 });
       return Response.json([{ id: 'genara/x', version: '1.0.0' }]);
     });
@@ -111,6 +114,26 @@ describe('trusted publishing with GENARA_OIDC_TOKEN', () => {
     await expect(publishRegistryArtifact({ id: 'genara/x', version: '1.0.0' }, {})).rejects.toMatchObject({ code: 'ERR_REGISTRY_REJECTED' });
   });
 
+  test('the run ends its publish token once, without a bearer, and trades a new one after that', async () => {
+    await publishRegistryArtifact({ id: 'genara/x', version: '1.0.0' }, {});
+    await revokeExchangedToken();
+    await revokeExchangedToken();
+
+    const revokes = calls.filter((call) => call.url.endsWith('/oidc/token/revoke'));
+    expect(revokes).toHaveLength(1);
+    expect(JSON.parse(revokes[0]!.body!)).toEqual({ token: 'genara_pat_short' });
+    expect(revokes[0]!.headers.authorization).toBeUndefined();
+    await exchangeOidcToken('ci.id.token');
+    expect(calls.filter((call) => call.url.endsWith('/oidc/token'))).toHaveLength(2);
+  });
+
+  test('a failed revoke is no error: the token runs out on its own', async () => {
+    revokeAnswer = () => Response.json({ code: 'ERR_TOO_MANY_REQUESTS' }, { status: 429 });
+    await exchangeOidcToken('ci.id.token');
+
+    await expect(revokeExchangedToken()).resolves.toBeUndefined();
+  });
+
   test('GENARA_REGISTRY_TOKEN wins: no exchange at all', async () => {
     process.env.GENARA_REGISTRY_TOKEN = 'genara_pat_ci';
 
@@ -118,5 +141,23 @@ describe('trusted publishing with GENARA_OIDC_TOKEN', () => {
     await publishRegistryArtifact({ id: 'genara/x', version: '1.0.0' }, {});
     expect(calls.map((call) => call.url)).toEqual(['https://registry.test/publish']);
     expect(calls[0]!.headers.authorization).toBe('Bearer genara_pat_ci');
+  });
+});
+
+describe('the stored id of a registry plugin', () => {
+  it('comes from the catalog row of its display path, and a uuid pin stays as it is', async () => {
+    const { readStoredArtifactId, setRegistryFetch } = await import('../src/plugins/registry');
+    const calls: string[] = [];
+    setRegistryFetch(async (input) => {
+      calls.push(input);
+      return new Response(JSON.stringify([{ id: 'genara/zod', path: 'genara/zod', version: '1.0.0', artifactId: '027bd348-7ed2-4d31-8ab2-e85d5cf965a9/zod' }]), { status: 200 });
+    });
+    try {
+      expect(await readStoredArtifactId('genara/zod')).toBe('027bd348-7ed2-4d31-8ab2-e85d5cf965a9/zod');
+      expect(await readStoredArtifactId('027bd348-7ed2-4d31-8ab2-e85d5cf965a9/zod')).toBe('027bd348-7ed2-4d31-8ab2-e85d5cf965a9/zod');
+      expect(calls.filter((call) => call.endsWith('/catalog'))).toHaveLength(1);
+    } finally {
+      setRegistryFetch(null);
+    }
   });
 });
