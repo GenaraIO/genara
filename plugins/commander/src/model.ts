@@ -50,7 +50,33 @@ export type CommandModel = {
   call?: CallModel;
 };
 
-export type AppModel = { name: string; dir: string; mode: 'commands' | 'client'; commands: CommandModel[] };
+/** A word that only groups commands, as `services` groups `services list`: the help shows its description. */
+export type GroupModel = { words: string[]; description: string };
+
+export type AppModel = { name: string; dir: string; mode: 'commands' | 'client'; commands: CommandModel[]; groups?: GroupModel[] };
+
+/**
+ * The description of each group word of a client: what its list command lists, then its verbs, as `the services of a
+ * project: list, get, create`. Without a list command, the verbs alone. A word that is a command itself keeps its own.
+ */
+export function describeGroups(commands: CommandModel[]): GroupModel[] {
+  const groups = new Map<string, CommandModel[]>();
+  for (const command of commands) {
+    if (command.words.length < 2) continue;
+    const key = command.words.slice(0, -1).join(' ');
+    groups.set(key, [...(groups.get(key) ?? []), command]);
+  }
+  const own = new Set(commands.map((command) => command.words.join(' ')));
+  return [...groups.entries()]
+    .filter(([key]) => !own.has(key))
+    .map(([key, members]) => {
+      const verbs = members.map((command) => command.words.at(-1)!);
+      const listed = members.find((command) => command.words.at(-1) === 'list')?.description.match(/^list\s+(.+)$/i)?.[1];
+      // A group of one command says what that command does.
+      const what = listed ?? (members.length === 1 ? members[0]!.description : undefined);
+      return { words: key.split(' '), description: what ? `${what}: ${verbs.join(', ')}` : verbs.join(', ') };
+    });
+}
 
 const words = (text: string): string[] =>
   text
@@ -183,10 +209,16 @@ export function buildClientCommand(spec: Spec, endpoint: Endpoint, serviceName: 
   const mentions = (segment: string): boolean => words(singular(segment)).every((word) => nameWords.includes(word) || nameWords.includes(plural(word)));
   let nounEntry = statics.at(-1);
   let action: string | undefined;
+  // The static before the last one and the statics right before it, with no parameter between: the earliest of them the
+  // name mentions is the noun, the statics after it the action: `access-control/entries/bulk` of replaceAccessControl is
+  // `access-control replace`, `services/:id/can-delete` of canDeleteService `services can-delete`.
   const previous = statics.at(-2);
-  if (nounEntry && previous && mentions(previous.segment)) {
-    action = nounEntry.segment;
-    nounEntry = previous;
+  const run = previous ? [previous] : [];
+  for (let at = statics.length - 3; at >= 0 && statics[at]!.index === run[0]!.index - 1; at -= 1) run.unshift(statics[at]!);
+  const earliest = run.find((entry) => mentions(entry.segment));
+  if (nounEntry && earliest) {
+    action = statics.filter((entry) => entry.index > earliest.index).map((entry) => entry.segment).join('-');
+    nounEntry = earliest;
   }
   const stem = serviceName.replace(/-service$/, '');
   const noun = kebab(nounEntry?.segment ?? plural(stem));
@@ -308,13 +340,17 @@ export function buildApps(spec: Spec, scope: string[], clients: ClientGroup[], v
     if (members.length === 0) continue;
     const commands = members.flatMap((id) => endpointsOf(spec, [id]).map((endpoint) => ({ endpoint, command: buildClientCommand(spec, endpoint, services[id]!.name, services[id]!.baseUrl ?? `/${services[id]!.name}`) })));
     const name = kebab(group.name);
-    apps.push({ name, dir: `services/${name}`, mode: 'client', commands: dedupe(commands) });
+    const deduped = dedupe(commands);
+    apps.push({ name, dir: `services/${name}`, mode: 'client', commands: deduped, groups: describeGroups(deduped) });
   }
   // A variant is a client of the same services, told apart by its word: a service may sit in one group only.
   const clientApps = apps.filter((app) => app.mode === 'client');
   for (const variant of [...variants].sort((left, right) => left.name.localeCompare(right.name))) {
     const base = clientApps.find((app) => app.name === variant.group);
-    if (base && !apps.some((app) => app.name === variant.name)) apps.push({ name: variant.name, dir: `services/${variant.name}`, mode: 'client', commands: lead(base.commands, variant.word) });
+    if (base && !apps.some((app) => app.name === variant.name)) {
+      const commands = lead(base.commands, variant.word);
+      apps.push({ name: variant.name, dir: `services/${variant.name}`, mode: 'client', commands, groups: describeGroups(commands) });
+    }
   }
   return apps;
 }

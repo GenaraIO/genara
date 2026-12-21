@@ -131,11 +131,12 @@ Proxy in front of the public plugin registry that genara.io operates. The genara
 
 ### project-service (`/project-service`)
 
-The specification of a project and its meta information: name, address, folder in the file system, git target, search, plugin installations, and every element (services, endpoints, data types, enums, events, processes, tables, collections, variables, workflows, tools, databases, buckets, cron jobs, access rules); writes to genara-db.
+The specification of a project and its meta information: name, address, folder in the file system, search, plugin installations, import, and every element (services, endpoints, data types, enums, events, processes, tables, collections, variables, workflows, external tools, databases, cron jobs, access rules); writes to genara-db.
 
 **Endpoints**
 
 - `GET /project-service/` (findProjects) — list your projects
+  - takes: query FindProject
   - answers: 200 FindProjectResponse
 - `POST /project-service/` (createProject) — create a project Starts an empty project. The change goes into the project history, so you can restore it.
   - takes: body CreateProjectRequest
@@ -147,30 +148,33 @@ The specification of a project and its meta information: name, address, folder i
 - `PATCH /project-service/:projectId` (updateProject) — rename a project or change its description
   - takes: body UpdateProjectRequest
   - answers: 200 UpdateProjectResponse
-- `PUT /project-service/:projectId/access-control/entries` (upsertAccessEntry) — allow or deny a role access to an endpoint
+- `GET /project-service/:projectId/access-control/entries` (listAccessControl) — list the access rules of the project Filter them by actor, endpoint or service.
+  - takes: query AccessControlFilter
+- `PUT /project-service/:projectId/access-control/entries` (setAccessControl) — allow or deny one actor access to one endpoint
   - takes: body UpsertAccessEntry
-- `DELETE /project-service/:projectId/access-control/entries/:id` (removeAccessEntry) — remove an access rule
-- `GET /project-service/:projectId/access-control/matrix` (getAccessMatrix) — show who may call which endpoint
-- `GET /project-service/:projectId/buckets` (listBuckets) — list the storage buckets With the services that use each bucket, as the workflows draw it.
-- `POST /project-service/:projectId/buckets` (createBucket) — create a bucket The change goes into the project history, so you can restore it.
-- `DELETE /project-service/:projectId/buckets/:id` (deleteBucket) — delete a bucket The change goes into the project history, so you can restore it.
-- `GET /project-service/:projectId/buckets/:id` (getBucket) — show a bucket
-- `PATCH /project-service/:projectId/buckets/:id` (updateBucket) — change a bucket The change goes into the project history, so you can restore it.
-- `POST /project-service/:projectId/buckets/:id/links` (linkBucket) — give a service access to a bucket Read only or read and write.
-- `DELETE /project-service/:projectId/buckets/:id/links/:serviceId` (unlinkBucket) — take away a service's access to a bucket
+- `DELETE /project-service/:projectId/access-control/entries/:id` (removeAccessControl) — remove an access rule
+- `PUT /project-service/:projectId/access-control/entries/bulk` (setManyAccessControl) — allow or deny one actor access to many endpoints at once
+  - takes: body SetManyAccessControl
+- `GET /project-service/:projectId/access-control/matrix` (accessControlMatrix) — show who may call which endpoint, per service
 - `GET /project-service/:projectId/collections` (listCollections) — list the document collections
 - `POST /project-service/:projectId/collections` (createCollection) — create a document collection The change goes into the project history, so you can restore it.
+  - takes: body CreateCollection
 - `DELETE /project-service/:projectId/collections/:id` (deleteCollection) — delete a document collection The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
 - `GET /project-service/:projectId/collections/:id` (getCollection) — show a document collection
 - `PUT /project-service/:projectId/collections/:id` (replaceCollection) — replace a document collection with a new definition The change goes into the project history, so you can restore it.
+  - takes: body ReplaceCollection
+- `GET /project-service/:projectId/collections/:id/can-delete` (canDeleteCollection) — say whether a collection can be deleted, and what still uses it
 - `GET /project-service/:projectId/cron-jobs` (listCronJobs) — list the cron jobs
 - `POST /project-service/:projectId/cron-jobs` (createCronJob) — create a cron job The change goes into the project history, so you can restore it.
+  - takes: body CreateCronJob
 - `DELETE /project-service/:projectId/cron-jobs/:id` (deleteCronJob) — delete a cron job The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
 - `GET /project-service/:projectId/cron-jobs/:id` (getCronJob) — show a cron job
 - `PATCH /project-service/:projectId/cron-jobs/:id` (updateCronJob) — change a cron job The change goes into the project history, so you can restore it.
+  - takes: body UpdateCronJob
 - `GET /project-service/:projectId/cron-jobs/:id/can-delete` (canDeleteCronJob) — check whether a cron job can be deleted Lists the workflow steps and plugins that still use it.
+- `DELETE /project-service/:projectId/cron-jobs/:id/draft` (discardCronJobDraft) — discard the unsaved edits of a cron job that another session left open
 - `GET /project-service/:projectId/data-types` (listDataTypes) — list the data types, with their fields
 - `POST /project-service/:projectId/data-types` (createDataType) — create a data type The change goes into the project history, so you can restore it.
   - takes: body CreateDataType
@@ -180,21 +184,32 @@ The specification of a project and its meta information: name, address, folder i
 - `PATCH /project-service/:projectId/data-types/:id` (updateDataType) — change a data type The fields you pass replace its field list. The change goes into the project history, so you can restore it.
   - takes: body UpdateDataType
 - `GET /project-service/:projectId/data-types/:id/can-delete` (canDeleteDataType) — check whether a data type can be deleted Lists what still uses it.
+- `DELETE /project-service/:projectId/data-types/:id/draft` (discardDataTypeDraft) — discard the unsaved edits of a data type that another session left open
 - `GET /project-service/:projectId/data-types/references` (dataTypeReferences) — show where each data type is used
 - `GET /project-service/:projectId/databases` (listDatabases) — list the databases With kind, engine and the services that use each, as the workflows draw it.
 - `POST /project-service/:projectId/databases` (createDatabase) — create a database Kind relational, collection, keyvalue or vector. The change goes into the project history, so you can restore it.
+  - takes: body CreateDatabase
 - `DELETE /project-service/:projectId/databases/:id` (deleteDatabase) — delete a database The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
 - `GET /project-service/:projectId/databases/:id` (getDatabase) — show a database
 - `PATCH /project-service/:projectId/databases/:id` (updateDatabase) — change a database The change goes into the project history, so you can restore it.
+  - takes: body UpdateDatabase
+- `GET /project-service/:projectId/databases/:id/can-delete` (canDeleteDatabase) — say whether a database can be deleted, and what still uses it
+- `DELETE /project-service/:projectId/databases/:id/draft` (discardDatabaseDraft) — discard the unsaved edits of a database that another session left open
 - `POST /project-service/:projectId/databases/:id/links` (linkDatabase) — give a service access to a database Read only or read and write; drawn in the workflow "Accesses of <service>".
+  - takes: body LinkDatabase
 - `DELETE /project-service/:projectId/databases/:id/links/:serviceId` (unlinkDatabase) — take away a service's access to a database
+- `POST /project-service/:projectId/duplicate` (duplicateProject) — copy a project; the copy belongs to you Owners and admins may copy a project. Choose whether workflows, variables, the repository and the members come along.
+  - takes: body DuplicateProject
 - `GET /project-service/:projectId/enums` (listEnums) — list the enums
 - `POST /project-service/:projectId/enums` (createEnum) — create an enum The change goes into the project history, so you can restore it.
+  - takes: body CreateEnum
 - `DELETE /project-service/:projectId/enums/:id` (deleteEnum) — delete an enum The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/enums/:id` (getEnum) — show an enum
 - `PATCH /project-service/:projectId/enums/:id` (updateEnum) — change an enum The change goes into the project history, so you can restore it.
+  - takes: body UpdateEnum
 - `GET /project-service/:projectId/enums/:id/can-delete` (canDeleteEnum) — check whether an enum can be deleted Lists the fields and columns that still use it.
+- `DELETE /project-service/:projectId/enums/:id/draft` (discardEnumDraft) — discard the unsaved edits of an enum that another session left open
 - `GET /project-service/:projectId/events` (listEvents) — list the events
 - `POST /project-service/:projectId/events` (createEvent) — create an event The change goes into the project history, so you can restore it.
   - takes: body CreateEvent
@@ -204,24 +219,42 @@ The specification of a project and its meta information: name, address, folder i
 - `PATCH /project-service/:projectId/events/:id` (updateEvent) — change an event The change goes into the project history, so you can restore it.
   - takes: body UpdateEvent
 - `GET /project-service/:projectId/events/:id/can-delete` (canDeleteEvent) — check whether an event can be deleted Lists what still uses it.
+- `DELETE /project-service/:projectId/events/:id/draft` (discardEventDraft) — discard the unsaved edits of an event that another session left open
 - `GET /project-service/:projectId/external-tools` (listExternalTools) — list the external tools
 - `POST /project-service/:projectId/external-tools` (createExternalTool) — create an external tool The change goes into the project history, so you can restore it.
+  - takes: body CreateExternalTool
 - `DELETE /project-service/:projectId/external-tools/:id` (deleteExternalTool) — delete an external tool The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/external-tools/:id` (getExternalTool) — show an external tool
 - `PATCH /project-service/:projectId/external-tools/:id` (updateExternalTool) — change an external tool The change goes into the project history, so you can restore it.
-- `GET /project-service/:projectId/git-target` (getGitTarget) — show the git repository and branch the project renders into
-- `PUT /project-service/:projectId/git-target` (putGitTarget) — set the git repository and branch the project renders into
+  - takes: body UpdateExternalTool
+- `DELETE /project-service/:projectId/external-tools/:id/draft` (discardExternalToolDraft) — discard the unsaved edits of an external tool that another session left open
+- `POST /project-service/:projectId/external-tools/:id/links` (linkExternalTool) — let a service call an external tool: a workflow arrow from the service to the tool
+  - takes: body LinkExternalTool
+- `DELETE /project-service/:projectId/external-tools/:id/links/:serviceId` (unlinkExternalTool) — remove the arrow from a service to an external tool
+  - takes: query UnlinkExternalToolQuery
 - `GET /project-service/:projectId/graph` (getProjectGraph) — show the whole project as one graph Everything a render reads, in one answer.
   - answers: 200 ProjectGraphResponse
+- `GET /project-service/:projectId/import-leftovers` (listImportLeftovers) — list what an import found but could not place in the model
+- `PATCH /project-service/:projectId/import-leftovers/:id` (updateImportLeftover) — mark an import leftover as open or dismissed
+  - takes: body UpdateImportLeftover
+- `POST /project-service/:projectId/import-leftovers/recheck` (recheckImportLeftovers) — check the open import leftovers again against the current model
 - `GET /project-service/:projectId/plugins` (pluginsOverview) — list the plugins The catalog, with what this project has installed and how it is set up.
-- `PATCH /project-service/:projectId/plugins/:namespaceId/:name` (updatePlugin) — install, switch on or off, or configure a plugin in the project Version, options and on/off.
+- `DELETE /project-service/:projectId/plugins/:namespace/:name` (removePlugin) — remove a plugin from the project
+- `PATCH /project-service/:projectId/plugins/:namespace/:name` (updatePlugin) — install, switch on or off, or configure a plugin in the project Version, options and on/off.
   - takes: body UpdatePlugin; path PluginParams
+- `GET /project-service/:projectId/processes` (listAllProcesses) — list the processes of every service of the project
+- `DELETE /project-service/:projectId/purge` (purgeProject) — delete a project from the trash for good This cannot be undone.
 - `POST /project-service/:projectId/restore` (restoreProject) — restore a project from the trash
 - `GET /project-service/:projectId/rule-sets` (listRuleSets) — list the rule sets
 - `POST /project-service/:projectId/rule-sets` (createRuleSet) — create a rule set: constraints for fields of one type
+  - takes: body CreateRuleSet
 - `DELETE /project-service/:projectId/rule-sets/:id` (deleteRuleSet) — delete a rule set
-- `GET /project-service/:projectId/rule-sets/:id` (getRuleSet) — show a rule set
 - `PATCH /project-service/:projectId/rule-sets/:id` (updateRuleSet) — change a rule set
+  - takes: body UpdateRuleSet
+- `GET /project-service/:projectId/rule-sets/:id/can-delete` (canDeleteRuleSet) — say whether a rule set can be deleted, and which fields use it
+- `POST /project-service/:projectId/rule-sets/:id/fields` (attachRuleSetFields) — apply a rule set to fields of data types
+  - takes: body AttachRuleSetFields
+- `DELETE /project-service/:projectId/rule-sets/:id/fields/:fieldId` (detachRuleSetField) — take a rule set off a field
 - `GET /project-service/:projectId/search` (search) — search the names of everything in a project
   - takes: query SearchQuery
 - `GET /project-service/:projectId/services` (listServices) — list the services
@@ -233,6 +266,8 @@ The specification of a project and its meta information: name, address, folder i
 - `PATCH /project-service/:projectId/services/:id` (updateService) — change a service The change goes into the project history, so you can restore it.
   - takes: body UpdateService
 - `GET /project-service/:projectId/services/:id/can-delete` (canDeleteService) — check whether a service can be deleted Lists what still uses it.
+- `DELETE /project-service/:projectId/services/:id/draft` (discardServiceDraft) — discard the unsaved edits of a service that another session left open
+- `POST /project-service/:projectId/services/:id/duplicate` (duplicateService) — copy a service with its endpoints and processes
 - `GET /project-service/:projectId/services/:serviceId/endpoints` (listEndpoints) — list the endpoints of a service
 - `POST /project-service/:projectId/services/:serviceId/endpoints` (createEndpoint) — create an endpoint The change goes into the project history, so you can restore it.
   - takes: body CreateEndpoint
@@ -242,6 +277,7 @@ The specification of a project and its meta information: name, address, folder i
 - `PATCH /project-service/:projectId/services/:serviceId/endpoints/:id` (updateEndpoint) — change an endpoint The change goes into the project history, so you can restore it.
   - takes: body UpdateEndpoint
 - `GET /project-service/:projectId/services/:serviceId/endpoints/:id/can-delete` (canDeleteEndpoint) — check whether an endpoint can be deleted Lists what still uses it.
+- `DELETE /project-service/:projectId/services/:serviceId/endpoints/:id/draft` (discardEndpointDraft) — discard the unsaved edits of an endpoint that another session left open
 - `GET /project-service/:projectId/services/:serviceId/endpoints/:id/lineage` (endpointLineage) — show what calls an endpoint in the workflows and what it calls
 - `GET /project-service/:projectId/services/:serviceId/processes` (listProcesses) — list the processes of a service
 - `POST /project-service/:projectId/services/:serviceId/processes` (createProcess) — create a process The change goes into the project history, so you can restore it.
@@ -252,12 +288,24 @@ The specification of a project and its meta information: name, address, folder i
 - `PATCH /project-service/:projectId/services/:serviceId/processes/:id` (updateProcess) — change a process The change goes into the project history, so you can restore it.
   - takes: body UpdateProcess
 - `GET /project-service/:projectId/services/:serviceId/processes/:id/can-delete` (canDeleteProcess) — check whether a process can be deleted Lists what still uses it.
+- `DELETE /project-service/:projectId/services/:serviceId/processes/:id/draft` (discardProcessDraft) — discard the unsaved edits of a process that another session left open
+- `GET /project-service/:projectId/slug-availability` (checkSlugAvailability) — say whether a slug is free for this project
+  - takes: query SlugAvailabilityQuery
+- `DELETE /project-service/:projectId/star` (removeStar) — take the star off a project
+- `PUT /project-service/:projectId/star` (addStar) — star a project, so it shows among your starred ones
 - `GET /project-service/:projectId/tables` (listTables) — list the tables
 - `POST /project-service/:projectId/tables` (createTable) — create a table The change goes into the project history, so you can restore it.
+  - takes: body CreateTable
 - `DELETE /project-service/:projectId/tables/:id` (deleteTable) — delete a table The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
 - `GET /project-service/:projectId/tables/:id` (getTable) — show a table
 - `PUT /project-service/:projectId/tables/:id` (replaceTable) — replace a table with a new definition The change goes into the project history, so you can restore it.
+  - takes: body ReplaceTable
+- `GET /project-service/:projectId/tables/:id/can-delete` (canDeleteTable) — say whether a table can be deleted, and what still uses it
+- `DELETE /project-service/:projectId/tables/:id/draft` (discardTableDraft) — discard the unsaved edits of a table that another session left open
+- `GET /project-service/:projectId/tables/design-hints` (listTableDesignHints) — list design hints for the tables of the project, such as a missing index
+- `POST /project-service/:projectId/tables/design-hints` (checkTableDesignHints) — list design hints for a table before it is saved
+  - takes: body DesignHintDraft
 - `GET /project-service/:projectId/variables` (listVariables) — list the environment variables
 - `POST /project-service/:projectId/variables` (createVariable) — create an environment variable
   - takes: body CreateVariable
@@ -265,7 +313,9 @@ The specification of a project and its meta information: name, address, folder i
 - `GET /project-service/:projectId/variables/:id` (getVariable) — show an environment variable
 - `PATCH /project-service/:projectId/variables/:id` (updateVariable) — change an environment variable
   - takes: body UpdateVariable
+- `DELETE /project-service/:projectId/variables/:id/draft` (discardVariableDraft) — discard the unsaved edits of a variable that another session left open
 - `POST /project-service/:projectId/variables/import` (importVariables) — import environment variables from a .env file Takes the names only, never the values.
+  - takes: body ImportVariables
 - `GET /project-service/:projectId/workflows` (listWorkflows) — list the workflows
 - `POST /project-service/:projectId/workflows` (createWorkflow) — create a workflow
   - takes: body CreateWorkflow
@@ -275,10 +325,23 @@ The specification of a project and its meta information: name, address, folder i
   - takes: body UpdateWorkflow
 - `GET /project-service/:projectId/workflows/:id/canvas` (getWorkflowCanvas) — show the canvas of a workflow As JSON, with the canvasVersion a save must name.
 - `PUT /project-service/:projectId/workflows/:id/canvas` (saveWorkflowCanvas) — save the canvas of a workflow Name the canvasVersion you read; if someone saved in between, it is refused (up to 2 MB). The change goes into the project history, so you can restore it.
+  - takes: body WorkflowCanvas
+- `DELETE /project-service/:projectId/workflows/:id/draft` (discardWorkflowDraft) — discard the unsaved canvas edits of a workflow that another session left open
+- `DELETE /project-service/:projectId/workflows/:id/meta-draft` (discardWorkflowMetaDraft) — discard the unsaved name and description edits of a workflow
 - `GET /project-service/:projectId/workflows/palette` (workflowPalette) — list the building blocks for a workflow canvas
 - `GET /project-service/:projectId/workflows/service-dependencies` (serviceDependencies) — show which services depend on which Derived from the arrows of all workflows.
+- `GET /project-service/by-address/:handle/:slug` (resolveAddress) — find the id of a project from its address: the owner's handle and the slug
+- `POST /project-service/import` (applyImport) — create a project from a scanned repository Takes the specification `genara cloud import scan` answers, with every service, data type and endpoint it found.
+  - takes: body ImportProject
+- `POST /project-service/import/probe` (probeImport) — check that a repository can be read before scanning it
+  - takes: body ScanRepository
+- `POST /project-service/import/scan` (scanImport) — scan a repository and answer the project it would become, without saving it The answer is the specification `genara cloud import` takes.
+  - takes: body ScanRepository
+- `GET /project-service/plugins/installations` (listPluginInstallations) — list the plugins a project has installed, with version and scope
+  - takes: query PluginInstallationsQuery
 - `GET /project-service/predefined-data-types` (predefinedDataTypes) — list the built-in field types (STRING, INTEGER …)
-- `GET /project-service/resolve/:ownerUserId/:slug` (resolveSlug) — find the id of a project from its owner and slug
+- `GET /project-service/starred` (findStarred) — list the projects you starred
+- `GET /project-service/trash` (findTrash) — list your deleted projects; they stay restorable for a while
 
 **Processes**
 
@@ -345,6 +408,17 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 
 ## Data types
 
+- **AccessControlFilter** — what AccessControlFilter takes as its query
+  - `actorRef`: STRING? — the service id, actor name or role; AUTHENTICATED for anyone
+  - `actorType`: STRING? — who the rule is for: SERVICE, NAMED_ACTOR, ROLE or AUTHENTICATED
+  - `allowed`: BOOLEAN? — true to allow, false to deny
+  - `endpointId`: STRING? — id of the endpoint the rule is for
+  - `excludeDescription`: BOOLEAN? — leave the descriptions out of the answer
+  - `limit`: INTEGER? — how many to answer at most
+  - `method`: STRING? — HTTP method: GET, POST, PUT, PATCH, DELETE, HEAD or OPTIONS
+  - `offset`: INTEGER? — how many to skip
+  - `path`: STRING? — path of the endpoint, such as /orders/:id
+  - `serviceId`: STRING? — id of the service
 - **AccessMatrix** — Return type, derived by the TypeScript compiler from services/project-service — access matrix of the generated app
   - `actors`: AccessMatrixActor[]
   - `endpoints`: AccessMatrixEndpoints[]
@@ -392,6 +466,8 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - **ArtifactRef** — Source: services/plugin-service/src/dto/artifact-ref.dto.ts
   - `artifactId`: STRING
   - `version`: STRING
+- **AttachRuleSetFields** — what AttachRuleSetFields takes as its request body
+  - `fieldIds`: STRING[] — ids of the data type fields
 - **ContributedFile** — Return type, derived by the TypeScript compiler from services/plugin-service
   - `content`: STRING
   - `path`: STRING
@@ -424,7 +500,27 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `optionalTemplate`: STRING?
   - `serviceIds`: STRING[]
   - `strategy`: STRING
+- **CreateCollection** — what CreateCollection takes as its request body
+  - `databaseId`: STRING — id of the database it belongs to
+  - `dataTypeId`: STRING? — id of the data type the documents follow
+  - `description`: STRING? — what it is for, in a sentence or two
+  - `fields`: UNKNOWN[] — the fields, as JSON
+  - `indexes`: UNKNOWN[] — the indexes, as JSON: {"columns": ["email"], "unique": true}; an empty list removes them all
+  - `name`: STRING — name of the collection
+  - `timestamps`: BOOLEAN — add createdAt and updatedAt to every document
+- **CreateCronJob** — what CreateCronJob takes as its request body
+  - `description`: STRING? — what it is for, in a sentence or two
+  - `name`: STRING — name of the cron job
+  - `schedule`: STRING — when it runs, as a cron expression such as 0 3 * * *
+  - `timezone`: STRING? — the time zone of the schedule, such as Europe/Berlin
+- **CreateDatabase** — what CreateDatabase takes as its request body
+  - `description`: STRING? — what it is for, in a sentence or two
+  - `engine`: STRING? — the database engine: postgresql or mongodb
+  - `kind`: STRING? — its kind
+  - `name`: STRING — the name
+  - `validation`: STRING? — how strictly documents are checked: strict, warn or off
 - **CreateDataType** — Source: services/project-service/src/data-types/dto/create-data-type.dto.ts
+  - `baseTypeIds`: STRING[]? — ids of the data types this one extends
   - `declaration`: CreateDataTypeDeclaration? — how the type is declared, as JSON: {"kind": "builtin" or "plugin", "style": "…", "pluginId": "…"}
   - `declarationStyle`: STRING? — how the type is declared in code, such as class or interface
   - `description`: STRING? — what the data type is for, in a sentence or two
@@ -460,10 +556,18 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `dataTypeId`: STRING
   - `httpStatusCode`: DOUBLE
   - `isArray`: BOOLEAN?
+- **CreateEnum** — what CreateEnum takes as its request body
+  - `description`: STRING? — what it is for, in a sentence or two
+  - `kind`: STRING — what the members are: string or number
+  - `members`: UNKNOWN[] — the members, as JSON: {"name": "OPEN", "value": "open", "description": "…"}
+  - `name`: STRING — name of the enum
 - **CreateEvent** — Source: services/project-service/src/events/dto/create-event.dto.ts
   - `description`: STRING? — what the event is for, in a sentence or two
   - `name`: STRING — name of the event
   - `payloadDataTypeId`: STRING — id of the data type the event carries
+- **CreateExternalTool** — what CreateExternalTool takes as its request body
+  - `description`: STRING? — what it is for, in a sentence or two
+  - `name`: STRING — name of the external tool
 - **CreateProcess** — Source: services/project-service/src/processes/dto/create-process.dto.ts
   - `description`: STRING — what the process is for, in a sentence or two
   - `name`: STRING — name of the process
@@ -471,6 +575,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `architecture`: STRING? — microservice or monolith
   - `description`: STRING? — what the project is for, in a sentence or two
   - `name`: STRING — name of the project
+  - `organizationId`: STRING? — the organization that owns the project; your own namespace when left out
   - `slug`: STRING — short name for addresses and commands; made from the name when left out
   - `template`: STRING? — template to start the project from
 - **CreateProjectResponse** — Source: services/project-service/src/dto/create-project.dto.ts
@@ -482,14 +587,29 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `slug`: STRING
   - `updatedAt`: STRING
   - `userId`: STRING
+- **CreateRuleSet** — what CreateRuleSet takes as its request body
+  - `constraints`: UNKNOWN — the rules, as JSON: {"minLength": 3, "pattern": "^[a-z]+$"}
+  - `description`: STRING? — what it is for, in a sentence or two
+  - `fieldType`: STRING — the type of field the rule set fits, such as STRING
+  - `name`: STRING — name of the rule set
+  - `suggestFor`: STRING[]? — field names the studio suggests the rule set for, such as email
 - **CreateService** — Source: services/project-service/src/dto/create-service.dto.ts
   - `baseUrl`: STRING? — path the service is reached under, such as /orders
   - `description`: STRING? — what the service is for, in a sentence or two
   - `name`: STRING — name of the service
+- **CreateTable** — what CreateTable takes as its request body
+  - `columns`: UNKNOWN[] — the columns, as JSON: {"name": "id", "type": "uuid", "isPrimaryKey": true}
+  - `databaseId`: STRING — id of the database it belongs to
+  - `description`: STRING? — what it is for, in a sentence or two
+  - `foreignKeys`: UNKNOWN[] — the foreign keys, as JSON: {"columns": ["userId"], "references": {"table": "users", "columns": ["id"]}}
+  - `indexes`: UNKNOWN[]? — the indexes, as JSON: {"columns": ["email"], "unique": true}; an empty list removes them all
+  - `name`: STRING — name of the table
 - **CreateVariable** — Source: services/project-service/src/variables/dto/create-variable.dto.ts
   - `appliesToFutureServices`: BOOLEAN? — give the variable to services created later too
+  - `fileName`: STRING? — the .env file the variable goes into, such as .env.local
   - `key`: STRING — name of the variable, such as DATABASE_URL
   - `kind`: STRING? — plaintext, secret or file
+  - `masked`: BOOLEAN? — hide the value in the studio
   - `overrides`: UNKNOWN? — other values per service, as JSON
   - `serviceIds`: STRING[]? — ids of the services that get it
   - `value`: STRING? — value of the variable
@@ -556,6 +676,19 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `id`: STRING
   - `projectId`: STRING
   - `updatedAt`: STRING
+- **DesignHintDraft** — what DesignHintDraft takes as its request body
+  - `columns`: UNKNOWN[] — the columns, as JSON: {"name": "id", "type": "uuid", "isPrimaryKey": true}
+  - `foreignKeys`: UNKNOWN[] — the foreign keys, as JSON: {"columns": ["userId"], "references": {"table": "users", "columns": ["id"]}}
+  - `id`: STRING? — id of the table, when it exists already
+  - `name`: STRING — name of the table
+- **DuplicateProject** — what DuplicateProject takes as its request body
+  - `description`: STRING? — description of the copy
+  - `members`: BOOLEAN? — copy the members of the project too
+  - `name`: STRING? — name of the copy
+  - `repository`: BOOLEAN? — copy the repository settings too
+  - `slug`: STRING? — slug of the copy; made from its name when left out
+  - `variables`: STRING? — which variables to copy: none, keys or values
+  - `workflows`: BOOLEAN? — copy the workflows too
 - **EndpointBodyRef** — Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
   - `dataTypeId`: STRING?
 - **EndpointRecord** — Return type, derived by the TypeScript compiler from services/project-service — one endpoint of the model
@@ -620,6 +753,16 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `parentDataTypeId`: STRING
   - `projectId`: STRING
   - `updatedAt`: STRING
+- **FindProject** — what FindProject takes as its query
+  - `excludeDescription`: BOOLEAN? — leave the descriptions out of the answer
+  - `excludeNamespaces`: STRING? — leave out projects of these namespaces, comma separated
+  - `limit`: INTEGER? — how many to answer at most
+  - `namespace`: STRING? — only projects of this namespace
+  - `page`: INTEGER? — the page, from 1
+  - `plugins`: STRING? — the plugins
+  - `search`: STRING? — only projects whose name or description holds this text
+  - `sort`: STRING? — the order: updated, name, created, services or endpoints
+  - `tags`: STRING? — the tags
 - **FindProjectRequest** — Source: services/project-service/src/dto/find-project.dto.ts
   - `limit`: DOUBLE?
   - `page`: DOUBLE?
@@ -685,6 +828,22 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `newVersion`: DOUBLE
   - `restoredFromVersion`: DOUBLE
   - `state`: UNKNOWN?
+- **ImportProject** — what ImportProject takes as its request body
+  - `architecture`: STRING? — microservice, monolith, serverless or event-driven
+  - `databases`: UNKNOWN[]? — the databases, as JSON
+  - `dataTypes`: UNKNOWN[]? — the data types, as JSON
+  - `description`: STRING? — what it is for, in a sentence or two
+  - `endpoints`: UNKNOWN[]? — the endpoints, as JSON
+  - `leftovers`: UNKNOWN[]? — what the scan found but could not place, as JSON
+  - `name`: STRING — name of the project
+  - `plugins`: STRING[]? — the plugins to install, as ids such as genara/nestjs
+  - `pluginScopes`: UNKNOWN? — which services each plugin renders, as JSON
+  - `services`: UNKNOWN[]? — the services, as JSON
+  - `slug`: STRING — short name for addresses and commands, such as my-shop
+  - `tables`: UNKNOWN[]? — the tables, as JSON
+  - `variables`: UNKNOWN[]? — the variables, as JSON
+- **ImportVariables** — what ImportVariables takes as its request body
+  - `variables`: UNKNOWN[] — the variables
 - **InitArgs** — The arguments of `genara init`.
   - `folder`: STRING? — --folder: project folder (default .)
   - `fromSpec`: STRING? — --from-spec: a specification file to create the project from
@@ -693,6 +852,12 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `list`: BOOLEAN? — --list: list the projects instead
   - `project`: STRING? — project slug or id
   - `service`: STRING? — service ids this folder renders, comma-separated
+- **LinkDatabase** — what LinkDatabase takes as its request body
+  - `access`: STRING? — what the service may do with the database: read or readwrite
+  - `serviceId`: STRING — id of the service
+- **LinkExternalTool** — what LinkExternalTool takes as its request body
+  - `endpointKey`: STRING? — the endpoint of the tool the service calls, as the tool's plugin names it
+  - `serviceId`: STRING — id of the service
 - **ListFeed** — Source: services/history-service/src/dto/list-feed.dto.ts
   - `actorId`: STRING?
   - `entityId`: STRING?
@@ -751,6 +916,9 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `serviceIds`: STRING[]
   - `updatedAt`: STRING
   - `version`: STRING
+- **PluginInstallationsQuery** — what PluginInstallationsQuery takes as its query
+  - `excludeDescription`: BOOLEAN? — leave the descriptions out of the answer
+  - `projectId`: STRING — id of the project
 - **PluginManifest** — Source: libraries/plugin-contract/src/index.ts
   - `category`: STRING?
   - `configPathOptionKey`: STRING?
@@ -897,6 +1065,19 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `project`: STRING? — --project: local project to render into its folder (needs local-workspace)
   - `services`: STRING[]? — --services: limit the render to these service ids
   - `spec`: STRING? — --spec: specification as JSON
+- **ReplaceCollection** — what ReplaceCollection takes as its request body
+  - `dataTypeId`: STRING? — id of the data type the documents follow
+  - `description`: STRING? — what it is for, in a sentence or two
+  - `fields`: UNKNOWN[] — the fields, as JSON
+  - `indexes`: UNKNOWN[] — the indexes, as JSON: {"columns": ["email"], "unique": true}; an empty list removes them all
+  - `name`: STRING — the name
+  - `timestamps`: BOOLEAN — add createdAt and updatedAt to every document
+- **ReplaceTable** — what ReplaceTable takes as its request body
+  - `columns`: UNKNOWN[]? — the columns, as JSON: {"name": "id", "type": "uuid", "isPrimaryKey": true}
+  - `description`: STRING? — what it is for, in a sentence or two
+  - `foreignKeys`: UNKNOWN[]? — the foreign keys, as JSON: {"columns": ["userId"], "references": {"table": "users", "columns": ["id"]}}
+  - `indexes`: UNKNOWN[]? — the indexes, as JSON: {"columns": ["email"], "unique": true}; an empty list removes them all
+  - `name`: STRING? — the name
 - **ResponseDataType** — Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
   - `dataTypeId`: STRING
   - `httpStatusCode`: DOUBLE
@@ -907,8 +1088,15 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `entityId`: STRING
   - `entityType`: STRING
   - `projectId`: STRING
+- **ScanRepository** — what ScanRepository takes as its request body
+  - `branch`: STRING? — the branch to read; the default branch when left out
+  - `include`: STRING[]? — paths to read even if they would be skipped
+  - `skip`: STRING[]? — paths not to read, such as vendor/
+  - `source`: STRING — the repository, as a git URL
 - **SearchQuery** — Source: services/project-service/src/search/dto/search-query.dto.ts
+  - `excludeDescription`: BOOLEAN? — leave the descriptions out of the answer
   - `q`: STRING? — text to look for in the names
+  - `scope`: STRING? — where to search: all, service, endpoint, data-type, variable, workflow, event or process
 - **ServiceDependency** — Return type, derived by the TypeScript compiler from services/project-service — derived from workflow arrows
   - `fromServiceId`: STRING
   - `toServiceId`: STRING
@@ -924,6 +1112,14 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `name`: STRING
   - `projectId`: STRING
   - `updatedAt`: STRING
+- **SetManyAccessControl** — what SetManyAccessControl takes as its request body
+  - `actorRef`: STRING — the service id, actor name or role; AUTHENTICATED for anyone
+  - `actorType`: STRING — who the rule is for: SERVICE, NAMED_ACTOR, ROLE or AUTHENTICATED
+  - `allowed`: BOOLEAN — true to allow, false to deny
+  - `endpointIds`: STRING[] — ids of the endpoints the rule is for
+- **SlugAvailabilityQuery** — what SlugAvailabilityQuery takes as its query
+  - `excludeDescription`: BOOLEAN? — leave the descriptions out of the answer
+  - `slug`: STRING — short name for addresses and commands, such as my-shop
 - **StoredInstallation** — Return type, derived by the TypeScript compiler from services/project-service
   - `config`: UpdatePluginConfig
   - `enabled`: BOOLEAN
@@ -940,7 +1136,19 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `plugins`: STRING? — --plugins: directory with one folder per plugin
   - `project`: STRING? — --project: local project, slug or id
   - `services`: STRING[]? — --services: limit the render to these service ids
+- **UnlinkExternalToolQuery** — what UnlinkExternalToolQuery takes as its query
+  - `endpointKey`: STRING? — the endpoint of the tool the service calls, as the tool's plugin names it
+- **UpdateCronJob** — what UpdateCronJob takes as its request body
+  - `description`: STRING? — what it is for, in a sentence or two
+  - `name`: STRING? — name of the cron job
+  - `schedule`: STRING? — when it runs, as a cron expression such as 0 3 * * *
+  - `timezone`: STRING? — the time zone of the schedule, such as Europe/Berlin
+- **UpdateDatabase** — what UpdateDatabase takes as its request body
+  - `description`: STRING? — what it is for, in a sentence or two
+  - `name`: STRING? — the name
+  - `validation`: STRING? — how strictly documents are checked: strict, warn or off
 - **UpdateDataType** — Source: services/project-service/src/data-types/dto/update-data-type.dto.ts
+  - `baseTypeIds`: STRING[]? — ids of the data types this one extends
   - `declaration`: UpdateDataTypeDeclaration? — how the type is declared, as JSON: {"kind": "builtin" or "plugin", "style": "…", "pluginId": "…"}
   - `declarationStyle`: STRING? — how the type is declared in code, such as class or interface
   - `description`: STRING? — what the data type is for, in a sentence or two
@@ -976,14 +1184,30 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `dataTypeId`: STRING
   - `httpStatusCode`: DOUBLE
   - `isArray`: BOOLEAN?
+- **UpdateEnum** — what UpdateEnum takes as its request body
+  - `description`: STRING? — what it is for, in a sentence or two
+  - `kind`: STRING? — what the members are: string or number
+  - `members`: UNKNOWN[]? — the members, as JSON: {"name": "OPEN", "value": "open", "description": "…"}; replaces the whole list
+  - `name`: STRING? — name of the enum
 - **UpdateEvent** — Source: services/project-service/src/events/dto/update-event.dto.ts
   - `description`: STRING? — what the event is for, in a sentence or two
   - `name`: STRING? — name of the event
   - `payloadDataTypeId`: STRING? — id of the data type the event carries
+- **UpdateExternalTool** — what UpdateExternalTool takes as its request body
+  - `description`: STRING? — what it is for, in a sentence or two
+  - `name`: STRING? — name of the external tool
+- **UpdateImportLeftover** — what UpdateImportLeftover takes as its request body
+  - `status`: STRING — OPEN or DISMISSED
 - **UpdatePlugin** — Source: services/project-service/src/plugins/dto/update-plugin.dto.ts
+  - `alsoDisable`: STRING[]? — plugins that depend on this one and are switched off with it
   - `config`: UpdatePluginConfig? — plugin options, as JSON
+  - `cronJobIds`: STRING[]? — ids of the cron jobs the plugin renders; empty for all
+  - `databaseIds`: STRING[]? — ids of the databases the plugin renders; empty for all
   - `enabled`: BOOLEAN? — switch the plugin on (true) or off (false)
+  - `keep`: STRING[]? — files the plugin wrote that stay when it is switched off
+  - `serviceConfig`: UNKNOWN? — plugin options per service, as JSON: {"<service id>": {...}}
   - `serviceIds`: STRING[]? — ids of the services the plugin renders
+  - `toolIds`: STRING[]? — ids of the external tools the plugin renders; empty for all
   - `version`: STRING? — plugin version to use
 - **UpdatePluginConfig** — Source: services/project-service/src/plugins/dto/update-plugin.dto.ts
   - `options`: UNKNOWN?
@@ -994,7 +1218,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - **UpdateProjectRequest** — Source: services/project-service/src/dto/update-project.dto.ts
   - `description`: STRING? — what the project is for, in a sentence or two
   - `name`: STRING? — name of the project
-  - `slug`: STRING? — short name for addresses and commands; made from the name when left out
+  - `tags`: STRING[]? — the tags
 - **UpdateProjectResponse** — Source: services/project-service/src/dto/update-project.dto.ts
   - `createdAt`: STRING
   - `description`: STRING?
@@ -1003,14 +1227,22 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `slug`: STRING
   - `updatedAt`: STRING
   - `userId`: STRING
+- **UpdateRuleSet** — what UpdateRuleSet takes as its request body
+  - `constraints`: UNKNOWN? — the rules, as JSON: {"minLength": 3, "pattern": "^[a-z]+$"}
+  - `description`: STRING? — what it is for, in a sentence or two
+  - `fieldType`: STRING? — the type of field the rule set fits, such as STRING
+  - `name`: STRING? — name of the rule set
+  - `suggestFor`: STRING[]? — field names the studio suggests the rule set for, such as email
 - **UpdateService** — Source: services/project-service/src/dto/update-service.dto.ts
   - `baseUrl`: STRING? — path the service is reached under, such as /orders
   - `description`: STRING? — what the service is for, in a sentence or two
   - `name`: STRING? — name of the service
 - **UpdateVariable** — Source: services/project-service/src/variables/dto/update-variable.dto.ts
   - `appliesToFutureServices`: BOOLEAN? — give the variable to services created later too
+  - `fileName`: STRING? — the .env file the variable goes into, such as .env.local
   - `key`: STRING? — name of the variable, such as DATABASE_URL
   - `kind`: STRING? — plaintext, secret or file
+  - `masked`: BOOLEAN? — hide the value in the studio
   - `overrides`: UNKNOWN? — other values per service, as JSON
   - `serviceIds`: STRING[]? — ids of the services that get it
   - `value`: STRING? — value of the variable
@@ -1041,6 +1273,10 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `serviceId`: STRING
   - `updatedAt`: STRING
   - `variableId`: STRING
+- **WorkflowCanvas** — what WorkflowCanvas takes as its request body
+  - `connectors`: UNKNOWN — the arrows of the canvas, as JSON
+  - `elements`: UNKNOWN — the boxes of the canvas, as JSON
+  - `version`: INTEGER? — the version of the canvas you edited; a newer one on the server refuses the save
 - **WorkflowElementView** — Return type, derived by the TypeScript compiler from services/project-service
   - `detail`: STRING?
   - `eventType`: STRING?

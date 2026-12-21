@@ -15,6 +15,8 @@ export function register(program: Command): void {
     .option("--applies-to-future-services", "give the variable to services created later too")
     .option("--service-ids <value...>", "ids of the services that get it")
     .option("--overrides <json>", "other values per service, as JSON", parseJson)
+    .option("--file-name <value>", "the .env file the variable goes into, such as .env.local")
+    .option("--masked", "hide the value in the studio")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {
@@ -26,12 +28,14 @@ export function register(program: Command): void {
       "appliesToFutureServices": options["appliesToFutureServices"],
       "serviceIds": options["serviceIds"],
       "overrides": options["overrides"],
+      "fileName": options["fileName"],
+      "masked": options["masked"],
       } as VariablesUpdateArgs;
       print(
         await call({
         method: "PATCH",
         path: `/project-service/${encodeURIComponent(String(args["project"]))}/variables/${encodeURIComponent(String(args["id"]))}`,
-        body: { "key": args["key"], "value": args["value"], "kind": args["kind"], "appliesToFutureServices": args["appliesToFutureServices"], "serviceIds": args["serviceIds"], "overrides": args["overrides"] },
+        body: { "key": args["key"], "value": args["value"], "kind": args["kind"], "appliesToFutureServices": args["appliesToFutureServices"], "serviceIds": args["serviceIds"], "overrides": args["overrides"], "fileName": args["fileName"], "masked": args["masked"] },
       }),
       );
     });

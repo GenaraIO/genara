@@ -2,6 +2,24 @@
 
 /** The input of `projects list`. */
 export interface ProjectsListArgs {
+  /** the page, from 1 */
+  page?: number;
+  /** how many to answer at most */
+  limit?: number;
+  /** only projects whose name or description holds this text */
+  search?: string;
+  /** the order: updated, name, created, services or endpoints */
+  sort?: string;
+  /** the tags */
+  tags?: string;
+  /** the plugins */
+  plugins?: string;
+  /** only projects of this namespace */
+  namespace?: string;
+  /** leave out projects of these namespaces, comma separated */
+  excludeNamespaces?: string;
+  /** leave the descriptions out of the answer */
+  excludeDescription?: boolean;
 }
 
 /** The input of `projects create`. */
@@ -16,6 +34,8 @@ export interface ProjectsCreateArgs {
   architecture?: string;
   /** template to start the project from */
   template?: string;
+  /** the organization that owns the project; your own namespace when left out */
+  organizationId?: string;
 }
 
 /** The input of `projects delete`. */
@@ -36,14 +56,40 @@ export interface ProjectsUpdateArgs {
   project: string;
   /** name of the project */
   name?: string;
-  /** short name for addresses and commands; made from the name when left out */
-  slug?: string;
   /** what the project is for, in a sentence or two */
   description?: string;
+  /** the tags */
+  tags?: string[];
 }
 
-/** The input of `entries upsert-access`. */
-export interface EntriesUpsertAccessArgs {
+/** The input of `access-control list`. */
+export interface AccessControlListArgs {
+  /** id of the project */
+  project: string;
+  /** who the rule is for: SERVICE, NAMED_ACTOR, ROLE or AUTHENTICATED */
+  actorType?: string;
+  /** the service id, actor name or role; AUTHENTICATED for anyone */
+  actorRef?: string;
+  /** id of the endpoint the rule is for */
+  endpointId?: string;
+  /** id of the service */
+  serviceId?: string;
+  /** HTTP method: GET, POST, PUT, PATCH, DELETE, HEAD or OPTIONS */
+  method?: string;
+  /** path of the endpoint, such as /orders/:id */
+  path?: string;
+  /** true to allow, false to deny */
+  allowed?: boolean;
+  /** how many to answer at most */
+  limit?: number;
+  /** how many to skip */
+  offset?: number;
+  /** leave the descriptions out of the answer */
+  excludeDescription?: boolean;
+}
+
+/** The input of `access-control set`. */
+export interface AccessControlSetArgs {
   /** id of the project */
   project: string;
   /** id of the endpoint the rule is for */
@@ -58,76 +104,30 @@ export interface EntriesUpsertAccessArgs {
   description?: string;
 }
 
-/** The input of `entries remove-access`. */
-export interface EntriesRemoveAccessArgs {
-  /** id of the entry */
+/** The input of `access-control remove`. */
+export interface AccessControlRemoveArgs {
+  /** id of the access control */
   id: string;
   /** id of the project */
   project: string;
 }
 
-/** The input of `matrix get-access`. */
-export interface MatrixGetAccessArgs {
+/** The input of `access-control set-many`. */
+export interface AccessControlSetManyArgs {
   /** id of the project */
   project: string;
+  /** ids of the endpoints the rule is for */
+  endpointIds: string[];
+  /** who the rule is for: SERVICE, NAMED_ACTOR, ROLE or AUTHENTICATED */
+  actorType: string;
+  /** the service id, actor name or role; AUTHENTICATED for anyone */
+  actorRef: string;
+  /** true to allow, false to deny */
+  allowed: boolean;
 }
 
-/** The input of `buckets list`. */
-export interface BucketsListArgs {
-  /** id of the project */
-  project: string;
-}
-
-/** The input of `buckets create`. */
-export interface BucketsCreateArgs {
-  /** id of the project */
-  project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
-}
-
-/** The input of `buckets delete`. */
-export interface BucketsDeleteArgs {
-  /** id of the bucket */
-  id: string;
-  /** id of the project */
-  project: string;
-}
-
-/** The input of `buckets get`. */
-export interface BucketsGetArgs {
-  /** id of the bucket */
-  id: string;
-  /** id of the project */
-  project: string;
-}
-
-/** The input of `buckets update`. */
-export interface BucketsUpdateArgs {
-  /** id of the bucket */
-  id: string;
-  /** id of the project */
-  project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
-}
-
-/** The input of `buckets link`. */
-export interface BucketsLinkArgs {
-  /** id of the bucket */
-  id: string;
-  /** id of the project */
-  project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
-}
-
-/** The input of `buckets unlink`. */
-export interface BucketsUnlinkArgs {
-  /** id of the bucket */
-  id: string;
-  /** id of the service */
-  service: string;
+/** The input of `access-control matrix`. */
+export interface AccessControlMatrixArgs {
   /** id of the project */
   project: string;
 }
@@ -142,8 +142,20 @@ export interface CollectionsListArgs {
 export interface CollectionsCreateArgs {
   /** id of the project */
   project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
+  /** id of the database it belongs to */
+  databaseId: string;
+  /** name of the collection */
+  name: string;
+  /** what it is for, in a sentence or two */
+  description?: string;
+  /** id of the data type the documents follow */
+  dataTypeId?: string;
+  /** add createdAt and updatedAt to every document */
+  timestamps: boolean;
+  /** the fields, as JSON */
+  fields: unknown[];
+  /** the indexes, as JSON: {"columns": ["email"], "unique": true}; an empty list removes them all */
+  indexes: unknown[];
 }
 
 /** The input of `collections delete`. */
@@ -172,8 +184,26 @@ export interface CollectionsReplaceArgs {
   id: string;
   /** id of the project */
   project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
+  /** the name */
+  name: string;
+  /** what it is for, in a sentence or two */
+  description?: string;
+  /** id of the data type the documents follow */
+  dataTypeId?: string;
+  /** add createdAt and updatedAt to every document */
+  timestamps: boolean;
+  /** the fields, as JSON */
+  fields: unknown[];
+  /** the indexes, as JSON: {"columns": ["email"], "unique": true}; an empty list removes them all */
+  indexes: unknown[];
+}
+
+/** The input of `collections can-delete`. */
+export interface CollectionsCanDeleteArgs {
+  /** id of the collection */
+  id: string;
+  /** id of the project */
+  project: string;
 }
 
 /** The input of `cron-jobs list`. */
@@ -186,8 +216,14 @@ export interface CronJobsListArgs {
 export interface CronJobsCreateArgs {
   /** id of the project */
   project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
+  /** name of the cron job */
+  name: string;
+  /** what it is for, in a sentence or two */
+  description?: string;
+  /** when it runs, as a cron expression such as 0 3 * * * */
+  schedule: string;
+  /** the time zone of the schedule, such as Europe/Berlin */
+  timezone?: string;
 }
 
 /** The input of `cron-jobs delete`. */
@@ -216,12 +252,26 @@ export interface CronJobsUpdateArgs {
   id: string;
   /** id of the project */
   project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
+  /** name of the cron job */
+  name?: string;
+  /** what it is for, in a sentence or two */
+  description?: string;
+  /** when it runs, as a cron expression such as 0 3 * * * */
+  schedule?: string;
+  /** the time zone of the schedule, such as Europe/Berlin */
+  timezone?: string;
 }
 
 /** The input of `cron-jobs can-delete`. */
 export interface CronJobsCanDeleteArgs {
+  /** id of the cron job */
+  id: string;
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `cron-jobs discard-draft`. */
+export interface CronJobsDiscardDraftArgs {
   /** id of the cron job */
   id: string;
   /** id of the project */
@@ -248,6 +298,8 @@ export interface DataTypesCreateArgs {
   declaration?: unknown;
   /** the fields, as JSON: {"name": "total", "type": "DOUBLE", "isRequired": true, "isArray": false}; replaces the whole list */
   fields?: unknown[];
+  /** ids of the data types this one extends */
+  baseTypeIds?: string[];
 }
 
 /** The input of `data-types delete`. */
@@ -286,10 +338,20 @@ export interface DataTypesUpdateArgs {
   declaration?: unknown;
   /** the fields, as JSON: {"name": "total", "type": "DOUBLE", "isRequired": true, "isArray": false}; replaces the whole list */
   fields?: unknown[];
+  /** ids of the data types this one extends */
+  baseTypeIds?: string[];
 }
 
 /** The input of `data-types can-delete`. */
 export interface DataTypesCanDeleteArgs {
+  /** id of the data type */
+  id: string;
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `data-types discard-draft`. */
+export interface DataTypesDiscardDraftArgs {
   /** id of the data type */
   id: string;
   /** id of the project */
@@ -312,8 +374,16 @@ export interface DatabasesListArgs {
 export interface DatabasesCreateArgs {
   /** id of the project */
   project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
+  /** the name */
+  name: string;
+  /** what it is for, in a sentence or two */
+  description?: string;
+  /** its kind */
+  kind?: string;
+  /** the database engine: postgresql or mongodb */
+  engine?: string;
+  /** how strictly documents are checked: strict, warn or off */
+  validation?: string;
 }
 
 /** The input of `databases delete`. */
@@ -342,8 +412,28 @@ export interface DatabasesUpdateArgs {
   id: string;
   /** id of the project */
   project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
+  /** the name */
+  name?: string;
+  /** what it is for, in a sentence or two */
+  description?: string;
+  /** how strictly documents are checked: strict, warn or off */
+  validation?: string;
+}
+
+/** The input of `databases can-delete`. */
+export interface DatabasesCanDeleteArgs {
+  /** id of the database */
+  id: string;
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `databases discard-draft`. */
+export interface DatabasesDiscardDraftArgs {
+  /** id of the database */
+  id: string;
+  /** id of the project */
+  project: string;
 }
 
 /** The input of `databases link`. */
@@ -352,8 +442,10 @@ export interface DatabasesLinkArgs {
   id: string;
   /** id of the project */
   project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
+  /** id of the service */
+  serviceId: string;
+  /** what the service may do with the database: read or readwrite */
+  access?: string;
 }
 
 /** The input of `databases unlink`. */
@@ -366,6 +458,26 @@ export interface DatabasesUnlinkArgs {
   project: string;
 }
 
+/** The input of `duplicate`. */
+export interface DuplicateArgs {
+  /** id of the project */
+  project: string;
+  /** name of the copy */
+  name?: string;
+  /** slug of the copy; made from its name when left out */
+  slug?: string;
+  /** description of the copy */
+  description?: string;
+  /** copy the workflows too */
+  workflows?: boolean;
+  /** which variables to copy: none, keys or values */
+  variables?: string;
+  /** copy the repository settings too */
+  repository?: boolean;
+  /** copy the members of the project too */
+  members?: boolean;
+}
+
 /** The input of `enums list`. */
 export interface EnumsListArgs {
   /** id of the project */
@@ -376,8 +488,14 @@ export interface EnumsListArgs {
 export interface EnumsCreateArgs {
   /** id of the project */
   project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
+  /** name of the enum */
+  name: string;
+  /** what it is for, in a sentence or two */
+  description?: string;
+  /** what the members are: string or number */
+  kind: string;
+  /** the members, as JSON: {"name": "OPEN", "value": "open", "description": "…"} */
+  members: unknown[];
 }
 
 /** The input of `enums delete`. */
@@ -402,12 +520,26 @@ export interface EnumsUpdateArgs {
   id: string;
   /** id of the project */
   project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
+  /** name of the enum */
+  name?: string;
+  /** what it is for, in a sentence or two */
+  description?: string;
+  /** what the members are: string or number */
+  kind?: string;
+  /** the members, as JSON: {"name": "OPEN", "value": "open", "description": "…"}; replaces the whole list */
+  members?: unknown[];
 }
 
 /** The input of `enums can-delete`. */
 export interface EnumsCanDeleteArgs {
+  /** id of the enum */
+  id: string;
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `enums discard-draft`. */
+export interface EnumsDiscardDraftArgs {
   /** id of the enum */
   id: string;
   /** id of the project */
@@ -474,6 +606,14 @@ export interface EventsCanDeleteArgs {
   project: string;
 }
 
+/** The input of `events discard-draft`. */
+export interface EventsDiscardDraftArgs {
+  /** id of the event */
+  id: string;
+  /** id of the project */
+  project: string;
+}
+
 /** The input of `external-tools list`. */
 export interface ExternalToolsListArgs {
   /** id of the project */
@@ -484,8 +624,10 @@ export interface ExternalToolsListArgs {
 export interface ExternalToolsCreateArgs {
   /** id of the project */
   project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
+  /** name of the external tool */
+  name: string;
+  /** what it is for, in a sentence or two */
+  description?: string;
 }
 
 /** The input of `external-tools delete`. */
@@ -510,22 +652,42 @@ export interface ExternalToolsUpdateArgs {
   id: string;
   /** id of the project */
   project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
+  /** name of the external tool */
+  name?: string;
+  /** what it is for, in a sentence or two */
+  description?: string;
 }
 
-/** The input of `git-target get`. */
-export interface GitTargetGetArgs {
+/** The input of `external-tools discard-draft`. */
+export interface ExternalToolsDiscardDraftArgs {
+  /** id of the external tool */
+  id: string;
   /** id of the project */
   project: string;
 }
 
-/** The input of `git-target put`. */
-export interface GitTargetPutArgs {
+/** The input of `external-tools link`. */
+export interface ExternalToolsLinkArgs {
+  /** id of the external tool */
+  id: string;
   /** id of the project */
   project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
+  /** id of the service */
+  serviceId: string;
+  /** the endpoint of the tool the service calls, as the tool's plugin names it */
+  endpointKey?: string;
+}
+
+/** The input of `external-tools unlink`. */
+export interface ExternalToolsUnlinkArgs {
+  /** id of the external tool */
+  id: string;
+  /** id of the service */
+  service: string;
+  /** id of the project */
+  project: string;
+  /** the endpoint of the tool the service calls, as the tool's plugin names it */
+  endpointKey?: string;
 }
 
 /** The input of `graph get`. */
@@ -534,15 +696,49 @@ export interface GraphGetArgs {
   project: string;
 }
 
+/** The input of `import-leftovers list`. */
+export interface ImportLeftoversListArgs {
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `import-leftovers update`. */
+export interface ImportLeftoversUpdateArgs {
+  /** id of the import leftover */
+  id: string;
+  /** id of the project */
+  project: string;
+  /** OPEN or DISMISSED */
+  status: string;
+}
+
+/** The input of `import-leftovers recheck`. */
+export interface ImportLeftoversRecheckArgs {
+  /** id of the project */
+  project: string;
+  /** The request body as JSON, or @file with it. */
+  data?: unknown;
+}
+
 /** The input of `plugins overview`. */
 export interface PluginsOverviewArgs {
   /** id of the project */
   project: string;
 }
 
+/** The input of `plugins delete`. */
+export interface PluginsDeleteArgs {
+  /** namespace */
+  namespace: string;
+  /** name */
+  name: string;
+  /** id of the project */
+  project: string;
+}
+
 /** The input of `plugins update`. */
 export interface PluginsUpdateArgs {
-  /** id of the namespace */
+  /** namespace */
   namespace: string;
   /** name */
   name: string;
@@ -556,6 +752,30 @@ export interface PluginsUpdateArgs {
   serviceIds?: string[];
   /** plugin options, as JSON */
   config?: unknown;
+  /** ids of the cron jobs the plugin renders; empty for all */
+  cronJobIds?: string[];
+  /** ids of the databases the plugin renders; empty for all */
+  databaseIds?: string[];
+  /** ids of the external tools the plugin renders; empty for all */
+  toolIds?: string[];
+  /** plugin options per service, as JSON: {"<service id>": {...}} */
+  serviceConfig?: unknown;
+  /** plugins that depend on this one and are switched off with it */
+  alsoDisable?: string[];
+  /** files the plugin wrote that stay when it is switched off */
+  keep?: string[];
+}
+
+/** The input of `processes list-all`. */
+export interface ProcessesListAllArgs {
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `purge`. */
+export interface PurgeArgs {
+  /** id of the project */
+  project: string;
 }
 
 /** The input of `restore`. */
@@ -576,20 +796,20 @@ export interface RuleSetsListArgs {
 export interface RuleSetsCreateArgs {
   /** id of the project */
   project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
+  /** name of the rule set */
+  name: string;
+  /** the type of field the rule set fits, such as STRING */
+  fieldType: string;
+  /** what it is for, in a sentence or two */
+  description?: string;
+  /** the rules, as JSON: {"minLength": 3, "pattern": "^[a-z]+$"} */
+  constraints: unknown;
+  /** field names the studio suggests the rule set for, such as email */
+  suggestFor?: string[];
 }
 
 /** The input of `rule-sets delete`. */
 export interface RuleSetsDeleteArgs {
-  /** id of the rule set */
-  id: string;
-  /** id of the project */
-  project: string;
-}
-
-/** The input of `rule-sets get`. */
-export interface RuleSetsGetArgs {
   /** id of the rule set */
   id: string;
   /** id of the project */
@@ -602,8 +822,44 @@ export interface RuleSetsUpdateArgs {
   id: string;
   /** id of the project */
   project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
+  /** name of the rule set */
+  name?: string;
+  /** the type of field the rule set fits, such as STRING */
+  fieldType?: string;
+  /** what it is for, in a sentence or two */
+  description?: string;
+  /** the rules, as JSON: {"minLength": 3, "pattern": "^[a-z]+$"} */
+  constraints?: unknown;
+  /** field names the studio suggests the rule set for, such as email */
+  suggestFor?: string[];
+}
+
+/** The input of `rule-sets can-delete`. */
+export interface RuleSetsCanDeleteArgs {
+  /** id of the rule set */
+  id: string;
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `rule-sets attach-fields`. */
+export interface RuleSetsAttachFieldsArgs {
+  /** id of the rule set */
+  id: string;
+  /** id of the project */
+  project: string;
+  /** ids of the data type fields */
+  fieldIds: string[];
+}
+
+/** The input of `rule-sets detach`. */
+export interface RuleSetsDetachArgs {
+  /** id of the rule set */
+  id: string;
+  /** id of the field */
+  field: string;
+  /** id of the project */
+  project: string;
 }
 
 /** The input of `search`. */
@@ -612,6 +868,10 @@ export interface SearchArgs {
   project: string;
   /** text to look for in the names */
   q?: string;
+  /** where to search: all, service, endpoint, data-type, variable, workflow, event or process */
+  scope?: string;
+  /** leave the descriptions out of the answer */
+  excludeDescription?: boolean;
 }
 
 /** The input of `services list`. */
@@ -672,6 +932,24 @@ export interface ServicesCanDeleteArgs {
   id: string;
   /** id of the project */
   project: string;
+}
+
+/** The input of `services discard-draft`. */
+export interface ServicesDiscardDraftArgs {
+  /** id of the service */
+  id: string;
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `services duplicate`. */
+export interface ServicesDuplicateArgs {
+  /** id of the service */
+  id: string;
+  /** id of the project */
+  project: string;
+  /** The request body as JSON, or @file with it. */
+  data?: unknown;
 }
 
 /** The input of `endpoints list`. */
@@ -778,6 +1056,16 @@ export interface EndpointsCanDeleteArgs {
   service: string;
 }
 
+/** The input of `endpoints discard-draft`. */
+export interface EndpointsDiscardDraftArgs {
+  /** id of the endpoint */
+  id: string;
+  /** id of the project */
+  project: string;
+  /** id of the service */
+  service: string;
+}
+
 /** The input of `endpoints lineage`. */
 export interface EndpointsLineageArgs {
   /** id of the endpoint */
@@ -856,6 +1144,40 @@ export interface ProcessesCanDeleteArgs {
   service: string;
 }
 
+/** The input of `processes discard-draft`. */
+export interface ProcessesDiscardDraftArgs {
+  /** id of the process */
+  id: string;
+  /** id of the project */
+  project: string;
+  /** id of the service */
+  service: string;
+}
+
+/** The input of `slug-availability check`. */
+export interface SlugAvailabilityCheckArgs {
+  /** id of the project */
+  project: string;
+  /** short name for addresses and commands, such as my-shop */
+  slug?: string;
+  /** leave the descriptions out of the answer */
+  excludeDescription?: boolean;
+}
+
+/** The input of `star delete`. */
+export interface StarDeleteArgs {
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `star create`. */
+export interface StarCreateArgs {
+  /** id of the project */
+  project: string;
+  /** The request body as JSON, or @file with it. */
+  data?: unknown;
+}
+
 /** The input of `tables list`. */
 export interface TablesListArgs {
   /** id of the project */
@@ -866,8 +1188,18 @@ export interface TablesListArgs {
 export interface TablesCreateArgs {
   /** id of the project */
   project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
+  /** id of the database it belongs to */
+  databaseId: string;
+  /** name of the table */
+  name: string;
+  /** what it is for, in a sentence or two */
+  description?: string;
+  /** the columns, as JSON: {"name": "id", "type": "uuid", "isPrimaryKey": true} */
+  columns: unknown[];
+  /** the foreign keys, as JSON: {"columns": ["userId"], "references": {"table": "users", "columns": ["id"]}} */
+  foreignKeys: unknown[];
+  /** the indexes, as JSON: {"columns": ["email"], "unique": true}; an empty list removes them all */
+  indexes?: unknown[];
 }
 
 /** The input of `tables delete`. */
@@ -896,8 +1228,52 @@ export interface TablesReplaceArgs {
   id: string;
   /** id of the project */
   project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
+  /** the name */
+  name?: string;
+  /** what it is for, in a sentence or two */
+  description?: string;
+  /** the columns, as JSON: {"name": "id", "type": "uuid", "isPrimaryKey": true} */
+  columns?: unknown[];
+  /** the foreign keys, as JSON: {"columns": ["userId"], "references": {"table": "users", "columns": ["id"]}} */
+  foreignKeys?: unknown[];
+  /** the indexes, as JSON: {"columns": ["email"], "unique": true}; an empty list removes them all */
+  indexes?: unknown[];
+}
+
+/** The input of `tables can-delete`. */
+export interface TablesCanDeleteArgs {
+  /** id of the table */
+  id: string;
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `tables discard-draft`. */
+export interface TablesDiscardDraftArgs {
+  /** id of the table */
+  id: string;
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `tables list-design-hints`. */
+export interface TablesListDesignHintsArgs {
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `tables check-design-hints`. */
+export interface TablesCheckDesignHintsArgs {
+  /** id of the project */
+  project: string;
+  /** id of the table, when it exists already */
+  id?: string;
+  /** name of the table */
+  name: string;
+  /** the columns, as JSON: {"name": "id", "type": "uuid", "isPrimaryKey": true} */
+  columns: unknown[];
+  /** the foreign keys, as JSON: {"columns": ["userId"], "references": {"table": "users", "columns": ["id"]}} */
+  foreignKeys: unknown[];
 }
 
 /** The input of `variables list`. */
@@ -922,6 +1298,10 @@ export interface VariablesCreateArgs {
   serviceIds?: string[];
   /** other values per service, as JSON */
   overrides?: unknown;
+  /** the .env file the variable goes into, such as .env.local */
+  fileName?: string;
+  /** hide the value in the studio */
+  masked?: boolean;
 }
 
 /** The input of `variables delete`. */
@@ -958,14 +1338,26 @@ export interface VariablesUpdateArgs {
   serviceIds?: string[];
   /** other values per service, as JSON */
   overrides?: unknown;
+  /** the .env file the variable goes into, such as .env.local */
+  fileName?: string;
+  /** hide the value in the studio */
+  masked?: boolean;
+}
+
+/** The input of `variables discard-draft`. */
+export interface VariablesDiscardDraftArgs {
+  /** id of the variable */
+  id: string;
+  /** id of the project */
+  project: string;
 }
 
 /** The input of `variables import`. */
 export interface VariablesImportArgs {
   /** id of the project */
   project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
+  /** the variables */
+  variables: unknown[];
 }
 
 /** The input of `workflows list`. */
@@ -1026,8 +1418,28 @@ export interface WorkflowsSaveCanvasArgs {
   id: string;
   /** id of the project */
   project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
+  /** the boxes of the canvas, as JSON */
+  elements: unknown;
+  /** the arrows of the canvas, as JSON */
+  connectors: unknown;
+  /** the version of the canvas you edited; a newer one on the server refuses the save */
+  version?: number;
+}
+
+/** The input of `workflows discard-draft`. */
+export interface WorkflowsDiscardDraftArgs {
+  /** id of the workflow */
+  id: string;
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `workflows discard-meta-draft`. */
+export interface WorkflowsDiscardMetaDraftArgs {
+  /** id of the workflow */
+  id: string;
+  /** id of the project */
+  project: string;
 }
 
 /** The input of `workflows palette`. */
@@ -1042,14 +1454,84 @@ export interface ServiceDependenciesListArgs {
   project: string;
 }
 
+/** The input of `by-address resolve`. */
+export interface ByAddressResolveArgs {
+  /** handle */
+  handle: string;
+  /** slug */
+  slug: string;
+}
+
+/** The input of `import apply`. */
+export interface ImportApplyArgs {
+  /** name of the project */
+  name: string;
+  /** short name for addresses and commands, such as my-shop */
+  slug: string;
+  /** what it is for, in a sentence or two */
+  description?: string;
+  /** microservice, monolith, serverless or event-driven */
+  architecture?: string;
+  /** the services, as JSON */
+  services?: unknown[];
+  /** the data types, as JSON */
+  dataTypes?: unknown[];
+  /** the endpoints, as JSON */
+  endpoints?: unknown[];
+  /** the variables, as JSON */
+  variables?: unknown[];
+  /** the databases, as JSON */
+  databases?: unknown[];
+  /** the tables, as JSON */
+  tables?: unknown[];
+  /** the plugins to install, as ids such as genara/nestjs */
+  plugins?: string[];
+  /** which services each plugin renders, as JSON */
+  pluginScopes?: unknown;
+  /** what the scan found but could not place, as JSON */
+  leftovers?: unknown[];
+}
+
+/** The input of `import probe`. */
+export interface ImportProbeArgs {
+  /** the repository, as a git URL */
+  source: string;
+  /** the branch to read; the default branch when left out */
+  branch?: string;
+  /** paths not to read, such as vendor/ */
+  skip?: string[];
+  /** paths to read even if they would be skipped */
+  include?: string[];
+}
+
+/** The input of `import scan`. */
+export interface ImportScanArgs {
+  /** the repository, as a git URL */
+  source: string;
+  /** the branch to read; the default branch when left out */
+  branch?: string;
+  /** paths not to read, such as vendor/ */
+  skip?: string[];
+  /** paths to read even if they would be skipped */
+  include?: string[];
+}
+
+/** The input of `plugins list-installations`. */
+export interface PluginsListInstallationsArgs {
+  /** id of the project */
+  projectId?: string;
+  /** leave the descriptions out of the answer */
+  excludeDescription?: boolean;
+}
+
 /** The input of `predefined-data-types list`. */
 export interface PredefinedDataTypesListArgs {
 }
 
-/** The input of `resolve`. */
-export interface ResolveArgs {
-  /** id of the owner user */
-  ownerUser: string;
-  /** slug */
-  slug: string;
+/** The input of `starred list`. */
+export interface StarredListArgs {
+}
+
+/** The input of `trash list`. */
+export interface TrashListArgs {
 }

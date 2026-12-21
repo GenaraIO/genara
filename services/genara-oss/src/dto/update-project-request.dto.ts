@@ -1,4 +1,4 @@
-import { IsString, IsOptional } from 'class-validator';
+import { IsString, IsOptional, IsArray } from 'class-validator';
 
 
 export class UpdateProjectRequest {
@@ -7,8 +7,9 @@ export class UpdateProjectRequest {
   name?: string;
   @IsString()
   @IsOptional()
-  slug?: string;
-  @IsString()
-  @IsOptional()
   description?: string;
+  @IsString()
+  @IsArray()
+  @IsOptional()
+  tags?: string[];
 }

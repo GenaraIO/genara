@@ -15,4 +15,7 @@ export class CreateProjectRequest {
   @IsString()
   @IsOptional()
   template?: string;
+  @IsString()
+  @IsOptional()
+  organizationId?: string;
 }

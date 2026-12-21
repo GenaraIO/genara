@@ -75,7 +75,7 @@ Proxy in front of the public plugin registry that genara.io operates. The genara
 
 ### project-service
 
-The specification of a project and its meta information: name, address, folder in the file system, git target, search, plugin installations, and every element (services, endpoints, data types, enums, events, processes, tables, collections, variables, workflows, tools, databases, buckets, cron jobs, access rules); writes to genara-db.
+The specification of a project and its meta information: name, address, folder in the file system, search, plugin installations, import, and every element (services, endpoints, data types, enums, events, processes, tables, collections, variables, workflows, external tools, databases, cron jobs, access rules); writes to genara-db.
 
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |
@@ -84,69 +84,81 @@ The specification of a project and its meta information: name, address, folder i
 | DELETE | `/:projectId` | — | 200 DeleteProjectResponse |
 | GET | `/:projectId` | — | 200 GetProjectResponse |
 | PATCH | `/:projectId` | UpdateProjectRequest | 200 UpdateProjectResponse |
+| GET | `/:projectId/access-control/entries` | — | — |
 | PUT | `/:projectId/access-control/entries` | UpsertAccessEntry | — |
 | DELETE | `/:projectId/access-control/entries/:id` | — | — |
+| PUT | `/:projectId/access-control/entries/bulk` | SetManyAccessControl | — |
 | GET | `/:projectId/access-control/matrix` | — | — |
-| GET | `/:projectId/buckets` | — | — |
-| POST | `/:projectId/buckets` | — | — |
-| DELETE | `/:projectId/buckets/:id` | — | — |
-| GET | `/:projectId/buckets/:id` | — | — |
-| PATCH | `/:projectId/buckets/:id` | — | — |
-| POST | `/:projectId/buckets/:id/links` | — | — |
-| DELETE | `/:projectId/buckets/:id/links/:serviceId` | — | — |
 | GET | `/:projectId/collections` | — | — |
-| POST | `/:projectId/collections` | — | — |
+| POST | `/:projectId/collections` | CreateCollection | — |
 | DELETE | `/:projectId/collections/:id` | — | — |
 | GET | `/:projectId/collections/:id` | — | — |
-| PUT | `/:projectId/collections/:id` | — | — |
+| PUT | `/:projectId/collections/:id` | ReplaceCollection | — |
+| GET | `/:projectId/collections/:id/can-delete` | — | — |
 | GET | `/:projectId/cron-jobs` | — | — |
-| POST | `/:projectId/cron-jobs` | — | — |
+| POST | `/:projectId/cron-jobs` | CreateCronJob | — |
 | DELETE | `/:projectId/cron-jobs/:id` | — | — |
 | GET | `/:projectId/cron-jobs/:id` | — | — |
-| PATCH | `/:projectId/cron-jobs/:id` | — | — |
+| PATCH | `/:projectId/cron-jobs/:id` | UpdateCronJob | — |
 | GET | `/:projectId/cron-jobs/:id/can-delete` | — | — |
+| DELETE | `/:projectId/cron-jobs/:id/draft` | — | — |
 | GET | `/:projectId/data-types` | — | — |
 | POST | `/:projectId/data-types` | CreateDataType | — |
 | DELETE | `/:projectId/data-types/:id` | — | — |
 | GET | `/:projectId/data-types/:id` | — | — |
 | PATCH | `/:projectId/data-types/:id` | UpdateDataType | — |
 | GET | `/:projectId/data-types/:id/can-delete` | — | — |
+| DELETE | `/:projectId/data-types/:id/draft` | — | — |
 | GET | `/:projectId/data-types/references` | — | — |
 | GET | `/:projectId/databases` | — | — |
-| POST | `/:projectId/databases` | — | — |
+| POST | `/:projectId/databases` | CreateDatabase | — |
 | DELETE | `/:projectId/databases/:id` | — | — |
 | GET | `/:projectId/databases/:id` | — | — |
-| PATCH | `/:projectId/databases/:id` | — | — |
-| POST | `/:projectId/databases/:id/links` | — | — |
+| PATCH | `/:projectId/databases/:id` | UpdateDatabase | — |
+| GET | `/:projectId/databases/:id/can-delete` | — | — |
+| DELETE | `/:projectId/databases/:id/draft` | — | — |
+| POST | `/:projectId/databases/:id/links` | LinkDatabase | — |
 | DELETE | `/:projectId/databases/:id/links/:serviceId` | — | — |
+| POST | `/:projectId/duplicate` | DuplicateProject | — |
 | GET | `/:projectId/enums` | — | — |
-| POST | `/:projectId/enums` | — | — |
+| POST | `/:projectId/enums` | CreateEnum | — |
 | DELETE | `/:projectId/enums/:id` | — | — |
 | GET | `/:projectId/enums/:id` | — | — |
-| PATCH | `/:projectId/enums/:id` | — | — |
+| PATCH | `/:projectId/enums/:id` | UpdateEnum | — |
 | GET | `/:projectId/enums/:id/can-delete` | — | — |
+| DELETE | `/:projectId/enums/:id/draft` | — | — |
 | GET | `/:projectId/events` | — | — |
 | POST | `/:projectId/events` | CreateEvent | — |
 | DELETE | `/:projectId/events/:id` | — | — |
 | GET | `/:projectId/events/:id` | — | — |
 | PATCH | `/:projectId/events/:id` | UpdateEvent | — |
 | GET | `/:projectId/events/:id/can-delete` | — | — |
+| DELETE | `/:projectId/events/:id/draft` | — | — |
 | GET | `/:projectId/external-tools` | — | — |
-| POST | `/:projectId/external-tools` | — | — |
+| POST | `/:projectId/external-tools` | CreateExternalTool | — |
 | DELETE | `/:projectId/external-tools/:id` | — | — |
 | GET | `/:projectId/external-tools/:id` | — | — |
-| PATCH | `/:projectId/external-tools/:id` | — | — |
-| GET | `/:projectId/git-target` | — | — |
-| PUT | `/:projectId/git-target` | — | — |
+| PATCH | `/:projectId/external-tools/:id` | UpdateExternalTool | — |
+| DELETE | `/:projectId/external-tools/:id/draft` | — | — |
+| POST | `/:projectId/external-tools/:id/links` | LinkExternalTool | — |
+| DELETE | `/:projectId/external-tools/:id/links/:serviceId` | — | — |
 | GET | `/:projectId/graph` | — | 200 ProjectGraphResponse |
+| GET | `/:projectId/import-leftovers` | — | — |
+| PATCH | `/:projectId/import-leftovers/:id` | UpdateImportLeftover | — |
+| POST | `/:projectId/import-leftovers/recheck` | — | — |
 | GET | `/:projectId/plugins` | — | — |
-| PATCH | `/:projectId/plugins/:namespaceId/:name` | UpdatePlugin | — |
+| DELETE | `/:projectId/plugins/:namespace/:name` | — | — |
+| PATCH | `/:projectId/plugins/:namespace/:name` | UpdatePlugin | — |
+| GET | `/:projectId/processes` | — | — |
+| DELETE | `/:projectId/purge` | — | — |
 | POST | `/:projectId/restore` | — | — |
 | GET | `/:projectId/rule-sets` | — | — |
-| POST | `/:projectId/rule-sets` | — | — |
+| POST | `/:projectId/rule-sets` | CreateRuleSet | — |
 | DELETE | `/:projectId/rule-sets/:id` | — | — |
-| GET | `/:projectId/rule-sets/:id` | — | — |
-| PATCH | `/:projectId/rule-sets/:id` | — | — |
+| PATCH | `/:projectId/rule-sets/:id` | UpdateRuleSet | — |
+| GET | `/:projectId/rule-sets/:id/can-delete` | — | — |
+| POST | `/:projectId/rule-sets/:id/fields` | AttachRuleSetFields | — |
+| DELETE | `/:projectId/rule-sets/:id/fields/:fieldId` | — | — |
 | GET | `/:projectId/search` | — | — |
 | GET | `/:projectId/services` | — | — |
 | POST | `/:projectId/services` | CreateService | — |
@@ -154,12 +166,15 @@ The specification of a project and its meta information: name, address, folder i
 | GET | `/:projectId/services/:id` | — | — |
 | PATCH | `/:projectId/services/:id` | UpdateService | — |
 | GET | `/:projectId/services/:id/can-delete` | — | — |
+| DELETE | `/:projectId/services/:id/draft` | — | — |
+| POST | `/:projectId/services/:id/duplicate` | — | — |
 | GET | `/:projectId/services/:serviceId/endpoints` | — | — |
 | POST | `/:projectId/services/:serviceId/endpoints` | CreateEndpoint | — |
 | DELETE | `/:projectId/services/:serviceId/endpoints/:id` | — | — |
 | GET | `/:projectId/services/:serviceId/endpoints/:id` | — | — |
 | PATCH | `/:projectId/services/:serviceId/endpoints/:id` | UpdateEndpoint | — |
 | GET | `/:projectId/services/:serviceId/endpoints/:id/can-delete` | — | — |
+| DELETE | `/:projectId/services/:serviceId/endpoints/:id/draft` | — | — |
 | GET | `/:projectId/services/:serviceId/endpoints/:id/lineage` | — | — |
 | GET | `/:projectId/services/:serviceId/processes` | — | — |
 | POST | `/:projectId/services/:serviceId/processes` | CreateProcess | — |
@@ -167,28 +182,45 @@ The specification of a project and its meta information: name, address, folder i
 | GET | `/:projectId/services/:serviceId/processes/:id` | — | — |
 | PATCH | `/:projectId/services/:serviceId/processes/:id` | UpdateProcess | — |
 | GET | `/:projectId/services/:serviceId/processes/:id/can-delete` | — | — |
+| DELETE | `/:projectId/services/:serviceId/processes/:id/draft` | — | — |
+| GET | `/:projectId/slug-availability` | — | — |
+| DELETE | `/:projectId/star` | — | — |
+| PUT | `/:projectId/star` | — | — |
 | GET | `/:projectId/tables` | — | — |
-| POST | `/:projectId/tables` | — | — |
+| POST | `/:projectId/tables` | CreateTable | — |
 | DELETE | `/:projectId/tables/:id` | — | — |
 | GET | `/:projectId/tables/:id` | — | — |
-| PUT | `/:projectId/tables/:id` | — | — |
+| PUT | `/:projectId/tables/:id` | ReplaceTable | — |
+| GET | `/:projectId/tables/:id/can-delete` | — | — |
+| DELETE | `/:projectId/tables/:id/draft` | — | — |
+| GET | `/:projectId/tables/design-hints` | — | — |
+| POST | `/:projectId/tables/design-hints` | DesignHintDraft | — |
 | GET | `/:projectId/variables` | — | — |
 | POST | `/:projectId/variables` | CreateVariable | — |
 | DELETE | `/:projectId/variables/:id` | — | — |
 | GET | `/:projectId/variables/:id` | — | — |
 | PATCH | `/:projectId/variables/:id` | UpdateVariable | — |
-| POST | `/:projectId/variables/import` | — | — |
+| DELETE | `/:projectId/variables/:id/draft` | — | — |
+| POST | `/:projectId/variables/import` | ImportVariables | — |
 | GET | `/:projectId/workflows` | — | — |
 | POST | `/:projectId/workflows` | CreateWorkflow | — |
 | DELETE | `/:projectId/workflows/:id` | — | — |
 | GET | `/:projectId/workflows/:id` | — | — |
 | PATCH | `/:projectId/workflows/:id` | UpdateWorkflow | — |
 | GET | `/:projectId/workflows/:id/canvas` | — | — |
-| PUT | `/:projectId/workflows/:id/canvas` | — | — |
+| PUT | `/:projectId/workflows/:id/canvas` | WorkflowCanvas | — |
+| DELETE | `/:projectId/workflows/:id/draft` | — | — |
+| DELETE | `/:projectId/workflows/:id/meta-draft` | — | — |
 | GET | `/:projectId/workflows/palette` | — | — |
 | GET | `/:projectId/workflows/service-dependencies` | — | — |
+| GET | `/by-address/:handle/:slug` | — | — |
+| POST | `/import` | ImportProject | — |
+| POST | `/import/probe` | ScanRepository | — |
+| POST | `/import/scan` | ScanRepository | — |
+| GET | `/plugins/installations` | — | — |
 | GET | `/predefined-data-types` | — | — |
-| GET | `/resolve/:ownerUserId/:slug` | — | — |
+| GET | `/starred` | — | — |
+| GET | `/trash` | — | — |
 
 ### render-sync
 
@@ -240,6 +272,23 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 | GET | `/projects` | — | — |
 
 ## Data types
+
+### AccessControlFilter
+
+what AccessControlFilter takes as its query
+
+| Field | Type | Required |
+| --- | --- | --- |
+| actorRef | STRING | no |
+| actorType | STRING | no |
+| allowed | BOOLEAN | no |
+| endpointId | STRING | no |
+| excludeDescription | BOOLEAN | no |
+| limit | INTEGER | no |
+| method | STRING | no |
+| offset | INTEGER | no |
+| path | STRING | no |
+| serviceId | STRING | no |
 
 ### AccessMatrix
 
@@ -336,6 +385,14 @@ Source: services/plugin-service/src/dto/artifact-ref.dto.ts
 | artifactId | STRING | yes |
 | version | STRING | yes |
 
+### AttachRuleSetFields
+
+what AttachRuleSetFields takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| fieldIds | STRING[] | yes |
+
 ### ContributedFile
 
 Return type, derived by the TypeScript compiler from services/plugin-service
@@ -392,12 +449,50 @@ Return type, derived by the TypeScript compiler from services/plugin-service
 | serviceIds | STRING[] | yes |
 | strategy | STRING | yes |
 
+### CreateCollection
+
+what CreateCollection takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| databaseId | STRING | yes |
+| dataTypeId | STRING | no |
+| description | STRING | no |
+| fields | UNKNOWN[] | yes |
+| indexes | UNKNOWN[] | yes |
+| name | STRING | yes |
+| timestamps | BOOLEAN | yes |
+
+### CreateCronJob
+
+what CreateCronJob takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| description | STRING | no |
+| name | STRING | yes |
+| schedule | STRING | yes |
+| timezone | STRING | no |
+
+### CreateDatabase
+
+what CreateDatabase takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| description | STRING | no |
+| engine | STRING | no |
+| kind | STRING | no |
+| name | STRING | yes |
+| validation | STRING | no |
+
 ### CreateDataType
 
 Source: services/project-service/src/data-types/dto/create-data-type.dto.ts
 
 | Field | Type | Required |
 | --- | --- | --- |
+| baseTypeIds | STRING[] | no |
 | declaration | CreateDataTypeDeclaration | no |
 | declarationStyle | STRING | no |
 | description | STRING | no |
@@ -464,6 +559,17 @@ Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
 | httpStatusCode | DOUBLE | yes |
 | isArray | BOOLEAN | no |
 
+### CreateEnum
+
+what CreateEnum takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| description | STRING | no |
+| kind | STRING | yes |
+| members | UNKNOWN[] | yes |
+| name | STRING | yes |
+
 ### CreateEvent
 
 Source: services/project-service/src/events/dto/create-event.dto.ts
@@ -473,6 +579,15 @@ Source: services/project-service/src/events/dto/create-event.dto.ts
 | description | STRING | no |
 | name | STRING | yes |
 | payloadDataTypeId | STRING | yes |
+
+### CreateExternalTool
+
+what CreateExternalTool takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| description | STRING | no |
+| name | STRING | yes |
 
 ### CreateProcess
 
@@ -492,6 +607,7 @@ Source: services/project-service/src/dto/create-project.dto.ts
 | architecture | STRING | no |
 | description | STRING | no |
 | name | STRING | yes |
+| organizationId | STRING | no |
 | slug | STRING | yes |
 | template | STRING | no |
 
@@ -510,6 +626,18 @@ Source: services/project-service/src/dto/create-project.dto.ts
 | updatedAt | STRING | yes |
 | userId | STRING | yes |
 
+### CreateRuleSet
+
+what CreateRuleSet takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| constraints | UNKNOWN | yes |
+| description | STRING | no |
+| fieldType | STRING | yes |
+| name | STRING | yes |
+| suggestFor | STRING[] | no |
+
 ### CreateService
 
 Source: services/project-service/src/dto/create-service.dto.ts
@@ -520,6 +648,19 @@ Source: services/project-service/src/dto/create-service.dto.ts
 | description | STRING | no |
 | name | STRING | yes |
 
+### CreateTable
+
+what CreateTable takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| columns | UNKNOWN[] | yes |
+| databaseId | STRING | yes |
+| description | STRING | no |
+| foreignKeys | UNKNOWN[] | yes |
+| indexes | UNKNOWN[] | no |
+| name | STRING | yes |
+
 ### CreateVariable
 
 Source: services/project-service/src/variables/dto/create-variable.dto.ts
@@ -527,8 +668,10 @@ Source: services/project-service/src/variables/dto/create-variable.dto.ts
 | Field | Type | Required |
 | --- | --- | --- |
 | appliesToFutureServices | BOOLEAN | no |
+| fileName | STRING | no |
 | key | STRING | yes |
 | kind | STRING | no |
+| masked | BOOLEAN | no |
 | overrides | UNKNOWN | no |
 | serviceIds | STRING[] | no |
 | value | STRING | no |
@@ -656,6 +799,31 @@ Prisma row Derivation (dataTypeId inherits from baseDataTypeId), as GET /:projec
 | projectId | STRING | yes |
 | updatedAt | STRING | yes |
 
+### DesignHintDraft
+
+what DesignHintDraft takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| columns | UNKNOWN[] | yes |
+| foreignKeys | UNKNOWN[] | yes |
+| id | STRING | no |
+| name | STRING | yes |
+
+### DuplicateProject
+
+what DuplicateProject takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| description | STRING | no |
+| members | BOOLEAN | no |
+| name | STRING | no |
+| repository | BOOLEAN | no |
+| slug | STRING | no |
+| variables | STRING | no |
+| workflows | BOOLEAN | no |
+
 ### EndpointBodyRef
 
 Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
@@ -780,6 +948,22 @@ Prisma row Field from services/project-service/prisma/schema.prisma, as GET /:pr
 | projectId | STRING | yes |
 | updatedAt | STRING | yes |
 
+### FindProject
+
+what FindProject takes as its query
+
+| Field | Type | Required |
+| --- | --- | --- |
+| excludeDescription | BOOLEAN | no |
+| excludeNamespaces | STRING | no |
+| limit | INTEGER | no |
+| namespace | STRING | no |
+| page | INTEGER | no |
+| plugins | STRING | no |
+| search | STRING | no |
+| sort | STRING | no |
+| tags | STRING | no |
+
 ### FindProjectRequest
 
 Source: services/project-service/src/dto/find-project.dto.ts
@@ -899,6 +1083,34 @@ Return type, derived by the TypeScript compiler from services/history-service
 | restoredFromVersion | DOUBLE | yes |
 | state | UNKNOWN | no |
 
+### ImportProject
+
+what ImportProject takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| architecture | STRING | no |
+| databases | UNKNOWN[] | no |
+| dataTypes | UNKNOWN[] | no |
+| description | STRING | no |
+| endpoints | UNKNOWN[] | no |
+| leftovers | UNKNOWN[] | no |
+| name | STRING | yes |
+| plugins | STRING[] | no |
+| pluginScopes | UNKNOWN | no |
+| services | UNKNOWN[] | no |
+| slug | STRING | yes |
+| tables | UNKNOWN[] | no |
+| variables | UNKNOWN[] | no |
+
+### ImportVariables
+
+what ImportVariables takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| variables | UNKNOWN[] | yes |
+
 ### InitArgs
 
 The arguments of `genara init`.
@@ -918,6 +1130,24 @@ The arguments of `genara link`.
 | list | BOOLEAN | no |
 | project | STRING | no |
 | service | STRING | no |
+
+### LinkDatabase
+
+what LinkDatabase takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| access | STRING | no |
+| serviceId | STRING | yes |
+
+### LinkExternalTool
+
+what LinkExternalTool takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| endpointKey | STRING | no |
+| serviceId | STRING | yes |
 
 ### ListFeed
 
@@ -1030,6 +1260,15 @@ Prisma row PluginInstallation; config is a Json column, empty serviceIds means a
 | serviceIds | STRING[] | yes |
 | updatedAt | STRING | yes |
 | version | STRING | yes |
+
+### PluginInstallationsQuery
+
+what PluginInstallationsQuery takes as its query
+
+| Field | Type | Required |
+| --- | --- | --- |
+| excludeDescription | BOOLEAN | no |
+| projectId | STRING | yes |
 
 ### PluginManifest
 
@@ -1309,6 +1548,31 @@ The arguments of `genara render`.
 | services | STRING[] | no |
 | spec | STRING | no |
 
+### ReplaceCollection
+
+what ReplaceCollection takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| dataTypeId | STRING | no |
+| description | STRING | no |
+| fields | UNKNOWN[] | yes |
+| indexes | UNKNOWN[] | yes |
+| name | STRING | yes |
+| timestamps | BOOLEAN | yes |
+
+### ReplaceTable
+
+what ReplaceTable takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| columns | UNKNOWN[] | no |
+| description | STRING | no |
+| foreignKeys | UNKNOWN[] | no |
+| indexes | UNKNOWN[] | no |
+| name | STRING | no |
+
 ### ResponseDataType
 
 Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
@@ -1337,13 +1601,26 @@ Source: services/history-service/src/dto/restore.dto.ts
 | entityType | STRING | yes |
 | projectId | STRING | yes |
 
+### ScanRepository
+
+what ScanRepository takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| branch | STRING | no |
+| include | STRING[] | no |
+| skip | STRING[] | no |
+| source | STRING | yes |
+
 ### SearchQuery
 
 Source: services/project-service/src/search/dto/search-query.dto.ts
 
 | Field | Type | Required |
 | --- | --- | --- |
+| excludeDescription | BOOLEAN | no |
 | q | STRING | no |
+| scope | STRING | no |
 
 ### ServiceDependency
 
@@ -1377,6 +1654,26 @@ Return type, derived by the TypeScript compiler from services/project-service �
 | name | STRING | yes |
 | projectId | STRING | yes |
 | updatedAt | STRING | yes |
+
+### SetManyAccessControl
+
+what SetManyAccessControl takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| actorRef | STRING | yes |
+| actorType | STRING | yes |
+| allowed | BOOLEAN | yes |
+| endpointIds | STRING[] | yes |
+
+### SlugAvailabilityQuery
+
+what SlugAvailabilityQuery takes as its query
+
+| Field | Type | Required |
+| --- | --- | --- |
+| excludeDescription | BOOLEAN | no |
+| slug | STRING | yes |
 
 ### StoredInstallation
 
@@ -1412,12 +1709,42 @@ The arguments of `genara studio render-project`.
 | project | STRING | no |
 | services | STRING[] | no |
 
+### UnlinkExternalToolQuery
+
+what UnlinkExternalToolQuery takes as its query
+
+| Field | Type | Required |
+| --- | --- | --- |
+| endpointKey | STRING | no |
+
+### UpdateCronJob
+
+what UpdateCronJob takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| description | STRING | no |
+| name | STRING | no |
+| schedule | STRING | no |
+| timezone | STRING | no |
+
+### UpdateDatabase
+
+what UpdateDatabase takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| description | STRING | no |
+| name | STRING | no |
+| validation | STRING | no |
+
 ### UpdateDataType
 
 Source: services/project-service/src/data-types/dto/update-data-type.dto.ts
 
 | Field | Type | Required |
 | --- | --- | --- |
+| baseTypeIds | STRING[] | no |
 | declaration | UpdateDataTypeDeclaration | no |
 | declarationStyle | STRING | no |
 | description | STRING | no |
@@ -1484,6 +1811,17 @@ Source: services/project-service/src/endpoints/dto/update-endpoint.dto.ts
 | httpStatusCode | DOUBLE | yes |
 | isArray | BOOLEAN | no |
 
+### UpdateEnum
+
+what UpdateEnum takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| description | STRING | no |
+| kind | STRING | no |
+| members | UNKNOWN[] | no |
+| name | STRING | no |
+
 ### UpdateEvent
 
 Source: services/project-service/src/events/dto/update-event.dto.ts
@@ -1494,15 +1832,38 @@ Source: services/project-service/src/events/dto/update-event.dto.ts
 | name | STRING | no |
 | payloadDataTypeId | STRING | no |
 
+### UpdateExternalTool
+
+what UpdateExternalTool takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| description | STRING | no |
+| name | STRING | no |
+
+### UpdateImportLeftover
+
+what UpdateImportLeftover takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| status | STRING | yes |
+
 ### UpdatePlugin
 
 Source: services/project-service/src/plugins/dto/update-plugin.dto.ts
 
 | Field | Type | Required |
 | --- | --- | --- |
+| alsoDisable | STRING[] | no |
 | config | UpdatePluginConfig | no |
+| cronJobIds | STRING[] | no |
+| databaseIds | STRING[] | no |
 | enabled | BOOLEAN | no |
+| keep | STRING[] | no |
+| serviceConfig | UNKNOWN | no |
 | serviceIds | STRING[] | no |
+| toolIds | STRING[] | no |
 | version | STRING | no |
 
 ### UpdatePluginConfig
@@ -1531,7 +1892,7 @@ Source: services/project-service/src/dto/update-project.dto.ts
 | --- | --- | --- |
 | description | STRING | no |
 | name | STRING | no |
-| slug | STRING | no |
+| tags | STRING[] | no |
 
 ### UpdateProjectResponse
 
@@ -1546,6 +1907,18 @@ Source: services/project-service/src/dto/update-project.dto.ts
 | slug | STRING | yes |
 | updatedAt | STRING | yes |
 | userId | STRING | yes |
+
+### UpdateRuleSet
+
+what UpdateRuleSet takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| constraints | UNKNOWN | no |
+| description | STRING | no |
+| fieldType | STRING | no |
+| name | STRING | no |
+| suggestFor | STRING[] | no |
 
 ### UpdateService
 
@@ -1564,8 +1937,10 @@ Source: services/project-service/src/variables/dto/update-variable.dto.ts
 | Field | Type | Required |
 | --- | --- | --- |
 | appliesToFutureServices | BOOLEAN | no |
+| fileName | STRING | no |
 | key | STRING | no |
 | kind | STRING | no |
+| masked | BOOLEAN | no |
 | overrides | UNKNOWN | no |
 | serviceIds | STRING[] | no |
 | value | STRING | no |
@@ -1620,6 +1995,16 @@ Prisma row VariableServiceAssociation; overrideValue null inherits the project d
 | serviceId | STRING | yes |
 | updatedAt | STRING | yes |
 | variableId | STRING | yes |
+
+### WorkflowCanvas
+
+what WorkflowCanvas takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| connectors | UNKNOWN | yes |
+| elements | UNKNOWN | yes |
+| version | INTEGER | no |
 
 ### WorkflowElementView
 

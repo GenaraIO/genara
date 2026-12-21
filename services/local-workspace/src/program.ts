@@ -49,6 +49,7 @@ export function buildProgram(): Command {
   registerStudio(program);
   registerStudioApi(program);
   registerStudioRenderProject(program);
+
   setup(program);
   return program;
 }

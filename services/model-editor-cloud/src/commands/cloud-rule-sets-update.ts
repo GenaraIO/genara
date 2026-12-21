@@ -9,19 +9,27 @@ export function register(program: Command): void {
     .description("change a rule set")
     .argument("<id>", "id of the rule set")
     .requiredOption("--project <value>", "id of the project")
-    .option("--data <json>", "The request body as JSON, or @file with it.", parseJson)
+    .option("--name <value>", "name of the rule set")
+    .option("--field-type <value>", "the type of field the rule set fits, such as STRING")
+    .option("--description <value>", "what it is for, in a sentence or two")
+    .option("--constraints <json>", "the rules, as JSON: {\"minLength\": 3, \"pattern\": \"^[a-z]+$\"}", parseJson)
+    .option("--suggest-for <value...>", "field names the studio suggests the rule set for, such as email")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {
       "id": values[0],
       "project": options["project"],
-      "data": options["data"],
+      "name": options["name"],
+      "fieldType": options["fieldType"],
+      "description": options["description"],
+      "constraints": options["constraints"],
+      "suggestFor": options["suggestFor"],
       } as CloudRuleSetsUpdateArgs;
       print(
         await call({
         method: "PATCH",
         path: `/project-service/${encodeURIComponent(String(args["project"]))}/rule-sets/${encodeURIComponent(String(args["id"]))}`,
-        body: args["data"],
+        body: { "name": args["name"], "fieldType": args["fieldType"], "description": args["description"], "constraints": args["constraints"], "suggestFor": args["suggestFor"] },
       }),
       );
     });

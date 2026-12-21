@@ -8,13 +8,19 @@ export function register(program: Command): void {
   commandFor(program, ["plugins","update"])
     .description("install, switch on or off, or configure a plugin in the project")
     .addHelpText('after', "\nVersion, options and on/off.")
-    .argument("<namespace>", "id of the namespace")
+    .argument("<namespace>", "namespace")
     .argument("<name>", "name")
     .requiredOption("--project <value>", "id of the project")
     .option("--enabled", "switch the plugin on (true) or off (false)")
     .option("--version <value>", "plugin version to use")
     .option("--service-ids <value...>", "ids of the services the plugin renders")
     .option("--config <json>", "plugin options, as JSON", parseJson)
+    .option("--cron-job-ids <value...>", "ids of the cron jobs the plugin renders; empty for all")
+    .option("--database-ids <value...>", "ids of the databases the plugin renders; empty for all")
+    .option("--tool-ids <value...>", "ids of the external tools the plugin renders; empty for all")
+    .option("--service-config <json>", "plugin options per service, as JSON: {\"<service id>\": {...}}", parseJson)
+    .option("--also-disable <value...>", "plugins that depend on this one and are switched off with it")
+    .option("--keep <value...>", "files the plugin wrote that stay when it is switched off")
     .action(async (...values: unknown[]) => {
       const options = (values[2] ?? {}) as Record<string, unknown>;
       const args = {
@@ -25,12 +31,18 @@ export function register(program: Command): void {
       "version": options["version"],
       "serviceIds": options["serviceIds"],
       "config": options["config"],
+      "cronJobIds": options["cronJobIds"],
+      "databaseIds": options["databaseIds"],
+      "toolIds": options["toolIds"],
+      "serviceConfig": options["serviceConfig"],
+      "alsoDisable": options["alsoDisable"],
+      "keep": options["keep"],
       } as PluginsUpdateArgs;
       print(
         await call({
         method: "PATCH",
         path: `/project-service/${encodeURIComponent(String(args["project"]))}/plugins/${encodeURIComponent(String(args["namespace"]))}/${encodeURIComponent(String(args["name"]))}`,
-        body: { "enabled": args["enabled"], "version": args["version"], "serviceIds": args["serviceIds"], "config": args["config"] },
+        body: { "enabled": args["enabled"], "version": args["version"], "serviceIds": args["serviceIds"], "config": args["config"], "cronJobIds": args["cronJobIds"], "databaseIds": args["databaseIds"], "toolIds": args["toolIds"], "serviceConfig": args["serviceConfig"], "alsoDisable": args["alsoDisable"], "keep": args["keep"] },
       }),
       );
     });

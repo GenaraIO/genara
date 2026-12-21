@@ -51,6 +51,7 @@ export function buildProgram(): Command {
   registerPluginTrust(program);
   registerPublish(program);
   registerRender(program);
+
   setup(program);
   return program;
 }

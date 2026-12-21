@@ -15,6 +15,7 @@ export function register(program: Command): void {
     .option("--declaration-style <value>", "how the type is declared in code, such as class or interface")
     .option("--declaration <json>", "how the type is declared, as JSON: {\"kind\": \"builtin\" or \"plugin\", \"style\": \"…\", \"pluginId\": \"…\"}", parseJson)
     .option("--fields <json...>", "the fields, as JSON: {\"name\": \"total\", \"type\": \"DOUBLE\", \"isRequired\": true, \"isArray\": false}; replaces the whole list", collect(parseJson))
+    .option("--base-type-ids <value...>", "ids of the data types this one extends")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {
@@ -25,12 +26,13 @@ export function register(program: Command): void {
       "declarationStyle": options["declarationStyle"],
       "declaration": options["declaration"],
       "fields": options["fields"],
+      "baseTypeIds": options["baseTypeIds"],
       } as CloudDataTypesUpdateArgs;
       print(
         await call({
         method: "PATCH",
         path: `/project-service/${encodeURIComponent(String(args["project"]))}/data-types/${encodeURIComponent(String(args["id"]))}`,
-        body: { "name": args["name"], "description": args["description"], "declarationStyle": args["declarationStyle"], "declaration": args["declaration"], "fields": args["fields"] },
+        body: { "name": args["name"], "description": args["description"], "declarationStyle": args["declarationStyle"], "declaration": args["declaration"], "fields": args["fields"], "baseTypeIds": args["baseTypeIds"] },
       }),
       );
     });

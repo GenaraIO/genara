@@ -63,7 +63,9 @@ const packageOf = (specifier: string): string | null => {
 // Every bare import a built file keeps: static, dynamic and re-exports.
 function listImports(dir: string): Set<string> {
   const found = new Set<string>();
-  const pattern = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)["']([^"'.\/\s:][^"'\s]*)["']/g;
+  // A specifier as npm names packages: @scope/name or name, then a subpath. Text such as `…from").option("` in a
+  // help string is no import, and its "specifier" starts with a character no package name has.
+  const pattern = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)["']((?:@[a-z0-9][\w.~-]*\/)?[a-z0-9][\w.~-]*(?:\/[^"'\s]*)?)["']/g;
   for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith('.js')) continue;
     const text = readFileSync(join(entry.parentPath, entry.name), 'utf8');

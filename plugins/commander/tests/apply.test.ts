@@ -174,3 +174,24 @@ describe('a path parameter in the help', () => {
     expect(describeParam('slug', 'x')).toBe('slug');
   });
 });
+
+describe('the groups of a client', () => {
+  test('describe themselves by what their list command lists and their verbs', async () => {
+    const { describeGroups } = await import('../src/model');
+    const command = (words: string[], description: string) => ({ words, description, file: words.join('-'), symbol: 's', argsType: 'S', details: '', arguments: [], options: [] });
+    expect(describeGroups([command(['services', 'list'], 'list the services of a project'), command(['services', 'get'], 'show a service'), command(['access-control', 'matrix'], 'show who may call what'), command(['star', 'create'], 'star a project'), command(['star', 'delete'], 'unstar a project')])).toEqual([
+      { words: ['services'], description: 'the services of a project: list, get' },
+      { words: ['access-control'], description: 'show who may call what: matrix' },
+      { words: ['star'], description: 'create, delete' },
+    ]);
+  });
+
+  test('take the earliest of adjacent path words the endpoint name mentions as the noun', async () => {
+    const { buildClientCommand } = await import('../src/model');
+    const spec = { dataTypes: {}, services: {}, endpoints: {} } as never;
+    const words = (name: string, method: string, path: string) => buildClientCommand(spec, { id: 'e', serviceId: 's', name, method, path } as never, 'project-service', '/project-service').words;
+    expect(words('replaceAccessControl', 'PUT', '/:projectId/access-control/entries/bulk')).toEqual(['access-control', 'replace']);
+    expect(words('removeAccessControl', 'DELETE', '/:projectId/access-control/entries/:id')).toEqual(['access-control', 'remove']);
+    expect(words('canDeleteEndpoint', 'GET', '/:projectId/services/:serviceId/endpoints/:id/can-delete')).toEqual(['endpoints', 'can-delete']);
+  });
+});

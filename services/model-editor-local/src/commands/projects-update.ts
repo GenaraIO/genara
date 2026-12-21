@@ -9,21 +9,21 @@ export function register(program: Command): void {
     .description("rename a project or change its description")
     .argument("<project>", "id of the project")
     .option("--name <value>", "name of the project")
-    .option("--slug <value>", "short name for addresses and commands; made from the name when left out")
     .option("--description <value>", "what the project is for, in a sentence or two")
+    .option("--tags <value...>", "the tags")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {
       "project": values[0],
       "name": options["name"],
-      "slug": options["slug"],
       "description": options["description"],
+      "tags": options["tags"],
       } as ProjectsUpdateArgs;
       print(
         await call({
         method: "PATCH",
         path: `/project-service/${encodeURIComponent(String(args["project"]))}`,
-        body: { "name": args["name"], "slug": args["slug"], "description": args["description"] },
+        body: { "name": args["name"], "description": args["description"], "tags": args["tags"] },
       }),
       );
     });

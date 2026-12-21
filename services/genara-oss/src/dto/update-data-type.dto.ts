@@ -18,4 +18,8 @@ export class UpdateDataType {
   @IsArray()
   @IsOptional()
   fields?: UpdateDataTypeFields[];
+  @IsString()
+  @IsArray()
+  @IsOptional()
+  baseTypeIds?: string[];
 }

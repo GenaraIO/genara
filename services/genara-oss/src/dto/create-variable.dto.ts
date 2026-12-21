@@ -19,4 +19,10 @@ export class CreateVariable {
   serviceIds?: string[];
   @IsOptional()
   overrides?: unknown;
+  @IsString()
+  @IsOptional()
+  fileName?: string;
+  @IsBoolean()
+  @IsOptional()
+  masked?: boolean;
 }

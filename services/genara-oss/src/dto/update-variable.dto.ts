@@ -20,4 +20,10 @@ export class UpdateVariable {
   serviceIds?: string[];
   @IsOptional()
   overrides?: unknown;
+  @IsString()
+  @IsOptional()
+  fileName?: string;
+  @IsBoolean()
+  @IsOptional()
+  masked?: boolean;
 }

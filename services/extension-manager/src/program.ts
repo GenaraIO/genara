@@ -51,6 +51,7 @@ export function buildProgram(): Command {
   registerExtensionUninstall(program);
   registerExtensionUpgrade(program);
   registerHelp(program);
+
   setup(program);
   return program;
 }

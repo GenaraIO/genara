@@ -9,17 +9,21 @@ export function register(program: Command): void {
     .description("search the names of everything in a project")
     .requiredOption("--project <value>", "id of the project")
     .option("--q <value>", "text to look for in the names")
+    .option("--scope <value>", "where to search: all, service, endpoint, data-type, variable, workflow, event or process")
+    .option("--exclude-description", "leave the descriptions out of the answer")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {
       "project": options["project"],
       "q": options["q"],
+      "scope": options["scope"],
+      "excludeDescription": options["excludeDescription"],
       } as CloudSearchArgs;
       print(
         await call({
         method: "GET",
         path: `/project-service/${encodeURIComponent(String(args["project"]))}/search`,
-        query: { "q": args["q"] },
+        query: { "q": args["q"], "scope": args["scope"], "excludeDescription": args["excludeDescription"] },
       }),
       );
     });

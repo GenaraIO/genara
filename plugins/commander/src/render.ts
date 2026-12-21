@@ -113,6 +113,7 @@ export function collect(parse: (value: string) => unknown) {
 export function buildProgram(): Command {
   const program = new Command(${q(prefix || app.name)}).showHelpAfterError();
 ${app.commands.map((command) => `  ${camel(`register ${command.file}`)}(program);`).join('\n')}
+${(app.groups ?? []).map((group) => `  commandFor(program, ${JSON.stringify(group.words)}).description(${q(group.description)});`).join('\n')}
   setup(program);
   return program;
 }
