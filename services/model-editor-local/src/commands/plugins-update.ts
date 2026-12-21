@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["plugins","update"])
-    .description("Internal. Changes the installation of a plugin in the project (on/off, version, options); writes to genara-db.")
+    .description("install, switch on or off, or configure a plugin in the project")
+    .addHelpText('after', "\nVersion, options and on/off.")
     .argument("<namespace>", "namespaceId in the path")
     .argument("<name>", "name in the path")
     .requiredOption("--project <value>", "projectId in the path")

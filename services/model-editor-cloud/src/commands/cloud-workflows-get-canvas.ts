@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","workflows","get-canvas"])
-    .description("Internal. The canvas as JSON with the version that a write must name (canvasVersion).")
+    .description("show the canvas of a workflow")
+    .addHelpText('after', "\nAs JSON, with the canvasVersion a save must name.")
     .argument("<id>", "id in the path")
     .requiredOption("--project <value>", "projectId in the path")
     .action(async (...values: unknown[]) => {

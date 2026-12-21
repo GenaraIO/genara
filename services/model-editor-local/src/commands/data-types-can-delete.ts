@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["data-types","can-delete"])
-    .description("Internal. What blocks the deletion.")
+    .description("check whether a data type can be deleted")
+    .addHelpText('after', "\nLists what still uses it.")
     .argument("<id>", "id in the path")
     .requiredOption("--project <value>", "projectId in the path")
     .action(async (...values: unknown[]) => {

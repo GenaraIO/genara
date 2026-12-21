@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["service-dependencies","list"])
-    .description("Internal. Service dependencies derived from the arrows of all workflows.")
+    .description("show which services depend on which")
+    .addHelpText('after', "\nDerived from the arrows of all workflows.")
     .requiredOption("--project <value>", "projectId in the path")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;

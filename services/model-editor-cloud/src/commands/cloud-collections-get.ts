@@ -6,7 +6,7 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","collections","get"])
-    .description("Internal.")
+    .description("show a document collection")
     .argument("<id>", "id in the path")
     .requiredOption("--project <value>", "projectId in the path")
     .action(async (...values: unknown[]) => {

@@ -6,7 +6,7 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","git-target","put"])
-    .description("Internal. Sets the git target of the project.")
+    .description("set the git repository and branch the project renders into")
     .requiredOption("--project <value>", "projectId in the path")
     .option("--data <json>", "The request body as JSON, or @file with it.", parseJson)
     .action(async (...values: unknown[]) => {

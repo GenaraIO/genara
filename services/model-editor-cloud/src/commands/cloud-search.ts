@@ -6,7 +6,7 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","search"])
-    .description("Internal. Search across the names of all elements of a project.")
+    .description("search the names of everything in a project")
     .requiredOption("--project <value>", "projectId in the path")
     .option("--q <value>", "q")
     .action(async (...values: unknown[]) => {

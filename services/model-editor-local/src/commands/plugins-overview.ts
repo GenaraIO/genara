@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["plugins","overview"])
-    .description("Internal. Catalog from the registry (plugin-service /catalog) plus the installations of the project from genara-db.")
+    .description("list the plugins")
+    .addHelpText('after', "\nThe catalog, with what this project has installed and how it is set up.")
     .requiredOption("--project <value>", "projectId in the path")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;

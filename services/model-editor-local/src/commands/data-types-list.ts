@@ -6,7 +6,7 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["data-types","list"])
-    .description("Internal. All data types of the project with fields.")
+    .description("list the data types, with their fields")
     .requiredOption("--project <value>", "projectId in the path")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;

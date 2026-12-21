@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","endpoints","can-delete"])
-    .description("Internal.")
+    .description("check whether an endpoint can be deleted")
+    .addHelpText('after', "\nLists what still uses it.")
     .argument("<id>", "id in the path")
     .requiredOption("--project <value>", "projectId in the path")
     .requiredOption("--service <value>", "serviceId in the path")

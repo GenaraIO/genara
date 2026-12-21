@@ -6,7 +6,7 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","services","list"])
-    .description("Internal. The services of the specification.")
+    .description("list the services")
     .requiredOption("--project <value>", "projectId in the path")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;

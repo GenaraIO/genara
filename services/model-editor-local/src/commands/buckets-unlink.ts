@@ -6,7 +6,7 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["buckets","unlink"])
-    .description("Internal. Revokes the access of the service.")
+    .description("take away a service's access to a bucket")
     .argument("<id>", "id in the path")
     .argument("<service>", "serviceId in the path")
     .requiredOption("--project <value>", "projectId in the path")

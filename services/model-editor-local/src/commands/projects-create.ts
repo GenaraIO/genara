@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["projects","create"])
-    .description("Internal. Creates the project and the folder with .genara; entry in genara-db. Reports to history-service /record.")
+    .description("create a project")
+    .addHelpText('after', "\nStarts an empty project. The change goes into the project history, so you can restore it.")
     .requiredOption("--name <value>", "name")
     .requiredOption("--slug <value>", "slug")
     .option("--description <value>", "description")

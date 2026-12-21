@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["variables","import"])
-    .description("Internal. Reads variables from a .env file, without values.")
+    .description("import environment variables from a .env file")
+    .addHelpText('after', "\nTakes the names only, never the values.")
     .requiredOption("--project <value>", "projectId in the path")
     .option("--data <json>", "The request body as JSON, or @file with it.", parseJson)
     .action(async (...values: unknown[]) => {

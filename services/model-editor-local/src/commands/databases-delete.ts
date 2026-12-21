@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["databases","delete"])
-    .description("Internal. Reports to history-service /record.")
+    .description("delete a database")
+    .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
     .argument("<id>", "id in the path")
     .requiredOption("--project <value>", "projectId in the path")
     .option("--cascade", "also delete what uses it, as the can-delete check listed")

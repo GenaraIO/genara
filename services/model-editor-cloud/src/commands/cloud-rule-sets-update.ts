@@ -6,7 +6,7 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","rule-sets","update"])
-    .description("Changes a rule set.")
+    .description("change a rule set")
     .argument("<id>", "id in the path")
     .requiredOption("--project <value>", "projectId in the path")
     .option("--data <json>", "The request body as JSON, or @file with it.", parseJson)

@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["projects","delete"])
-    .description("Internal. Soft delete with a grace period; then history-service DELETE /:projectId. The folder on disk stays.")
+    .description("move a project to the trash")
+    .addHelpText('after', "\nYou can restore it for a while; after that it and its history are gone. A local project keeps its folder on disk.")
     .argument("<project>", "projectId in the path")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;

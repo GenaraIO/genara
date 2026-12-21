@@ -6,7 +6,7 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","endpoints","get"])
-    .description("Internal.")
+    .description("show an endpoint")
     .argument("<id>", "id in the path")
     .requiredOption("--project <value>", "projectId in the path")
     .requiredOption("--service <value>", "serviceId in the path")

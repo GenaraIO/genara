@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","graph","get"])
-    .description("Public, local only. Builds the full project graph for rendering: reads the elements from genara-db.")
+    .description("show the whole project as one graph")
+    .addHelpText('after', "\nEverything a render reads, in one answer.")
     .requiredOption("--project <value>", "projectId in the path")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;

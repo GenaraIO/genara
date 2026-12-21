@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","buckets","delete"])
-    .description("Internal. Reports to history-service /record.")
+    .description("delete a bucket")
+    .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
     .argument("<id>", "id in the path")
     .requiredOption("--project <value>", "projectId in the path")
     .action(async (...values: unknown[]) => {

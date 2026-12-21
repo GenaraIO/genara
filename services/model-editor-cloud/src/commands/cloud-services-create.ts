@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","services","create"])
-    .description("Internal. Reports to history-service /record.")
+    .description("create a service")
+    .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
     .requiredOption("--project <value>", "projectId in the path")
     .requiredOption("--name <value>", "name")
     .option("--description <value>", "description")

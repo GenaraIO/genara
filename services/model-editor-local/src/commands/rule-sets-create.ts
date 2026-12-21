@@ -6,7 +6,7 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["rule-sets","create"])
-    .description("Creates a rule set: constraints for fields of one type.")
+    .description("create a rule set: constraints for fields of one type")
     .requiredOption("--project <value>", "projectId in the path")
     .option("--data <json>", "The request body as JSON, or @file with it.", parseJson)
     .action(async (...values: unknown[]) => {

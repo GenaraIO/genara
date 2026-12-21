@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","enums","create"])
-    .description("Internal. Reports to history-service /record.")
+    .description("create an enum")
+    .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
     .requiredOption("--project <value>", "projectId in the path")
     .option("--data <json>", "The request body as JSON, or @file with it.", parseJson)
     .action(async (...values: unknown[]) => {

@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","cron-jobs","update"])
-    .description("Internal. Reports to history-service /record.")
+    .description("change a cron job")
+    .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
     .argument("<id>", "id in the path")
     .requiredOption("--project <value>", "projectId in the path")
     .option("--data <json>", "The request body as JSON, or @file with it.", parseJson)

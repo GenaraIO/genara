@@ -135,150 +135,150 @@ The specification of a project and its meta information: name, address, folder i
 
 **Endpoints**
 
-- `GET /project-service/` (findProjects) — Internal. All projects of this installation.
+- `GET /project-service/` (findProjects) — list your projects
   - answers: 200 FindProjectResponse
-- `POST /project-service/` (createProject) — Internal. Creates the project and the folder with .genara; entry in genara-db. Reports to history-service /record.
+- `POST /project-service/` (createProject) — create a project Starts an empty project. The change goes into the project history, so you can restore it.
   - takes: body CreateProjectRequest
   - answers: 201 CreateProjectResponse
-- `DELETE /project-service/:projectId` (deleteProject) — Internal. Soft delete with a grace period; then history-service DELETE /:projectId. The folder on disk stays.
+- `DELETE /project-service/:projectId` (deleteProject) — move a project to the trash You can restore it for a while; after that it and its history are gone. A local project keeps its folder on disk.
   - answers: 200 DeleteProjectResponse
-- `GET /project-service/:projectId` (getProject) — Internal.
+- `GET /project-service/:projectId` (getProject) — show a project
   - answers: 200 GetProjectResponse
-- `PATCH /project-service/:projectId` (updateProject) — Internal. Name and description.
+- `PATCH /project-service/:projectId` (updateProject) — rename a project or change its description
   - takes: body UpdateProjectRequest
   - answers: 200 UpdateProjectResponse
-- `PUT /project-service/:projectId/access-control/entries` (upsertAccessEntry) — Internal.
+- `PUT /project-service/:projectId/access-control/entries` (upsertAccessEntry) — allow or deny a role access to an endpoint
   - takes: body UpsertAccessEntry
-- `DELETE /project-service/:projectId/access-control/entries/:id` (removeAccessEntry) — Internal.
-- `GET /project-service/:projectId/access-control/matrix` (getAccessMatrix) — Internal.
-- `GET /project-service/:projectId/buckets` (listBuckets) — Internal. Buckets with the services that reach them through workflow arrows.
-- `POST /project-service/:projectId/buckets` (createBucket) — Internal. Reports to history-service /record.
-- `DELETE /project-service/:projectId/buckets/:id` (deleteBucket) — Internal. Reports to history-service /record.
-- `GET /project-service/:projectId/buckets/:id` (getBucket) — Internal.
-- `PATCH /project-service/:projectId/buckets/:id` (updateBucket) — Internal. Reports to history-service /record.
-- `POST /project-service/:projectId/buckets/:id/links` (linkBucket) — Internal. Connects a service to the bucket (read or readwrite).
-- `DELETE /project-service/:projectId/buckets/:id/links/:serviceId` (unlinkBucket) — Internal. Revokes the access of the service.
-- `GET /project-service/:projectId/collections` (listCollections) — Internal.
-- `POST /project-service/:projectId/collections` (createCollection) — Internal. Reports to history-service /record.
-- `DELETE /project-service/:projectId/collections/:id` (deleteCollection) — Internal. Reports to history-service /record.
+- `DELETE /project-service/:projectId/access-control/entries/:id` (removeAccessEntry) — remove an access rule
+- `GET /project-service/:projectId/access-control/matrix` (getAccessMatrix) — show who may call which endpoint
+- `GET /project-service/:projectId/buckets` (listBuckets) — list the storage buckets With the services that use each bucket, as the workflows draw it.
+- `POST /project-service/:projectId/buckets` (createBucket) — create a bucket The change goes into the project history, so you can restore it.
+- `DELETE /project-service/:projectId/buckets/:id` (deleteBucket) — delete a bucket The change goes into the project history, so you can restore it.
+- `GET /project-service/:projectId/buckets/:id` (getBucket) — show a bucket
+- `PATCH /project-service/:projectId/buckets/:id` (updateBucket) — change a bucket The change goes into the project history, so you can restore it.
+- `POST /project-service/:projectId/buckets/:id/links` (linkBucket) — give a service access to a bucket Read only or read and write.
+- `DELETE /project-service/:projectId/buckets/:id/links/:serviceId` (unlinkBucket) — take away a service's access to a bucket
+- `GET /project-service/:projectId/collections` (listCollections) — list the document collections
+- `POST /project-service/:projectId/collections` (createCollection) — create a document collection The change goes into the project history, so you can restore it.
+- `DELETE /project-service/:projectId/collections/:id` (deleteCollection) — delete a document collection The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
-- `GET /project-service/:projectId/collections/:id` (getCollection) — Internal.
-- `PUT /project-service/:projectId/collections/:id` (replaceCollection) — Internal. Replaces the collection. Reports to history-service /record.
-- `GET /project-service/:projectId/cron-jobs` (listCronJobs) — Internal.
-- `POST /project-service/:projectId/cron-jobs` (createCronJob) — Internal. Reports to history-service /record.
-- `DELETE /project-service/:projectId/cron-jobs/:id` (deleteCronJob) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/collections/:id` (getCollection) — show a document collection
+- `PUT /project-service/:projectId/collections/:id` (replaceCollection) — replace a document collection with a new definition The change goes into the project history, so you can restore it.
+- `GET /project-service/:projectId/cron-jobs` (listCronJobs) — list the cron jobs
+- `POST /project-service/:projectId/cron-jobs` (createCronJob) — create a cron job The change goes into the project history, so you can restore it.
+- `DELETE /project-service/:projectId/cron-jobs/:id` (deleteCronJob) — delete a cron job The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
-- `GET /project-service/:projectId/cron-jobs/:id` (getCronJob) — Internal.
-- `PATCH /project-service/:projectId/cron-jobs/:id` (updateCronJob) — Internal. Reports to history-service /record.
-- `GET /project-service/:projectId/cron-jobs/:id/can-delete` (canDeleteCronJob) — Internal. Workflow steps and plugin assignments that block the deletion.
-- `GET /project-service/:projectId/data-types` (listDataTypes) — Internal. All data types of the project with fields.
-- `POST /project-service/:projectId/data-types` (createDataType) — Internal. Writes to genara-db and reports to history-service /record.
+- `GET /project-service/:projectId/cron-jobs/:id` (getCronJob) — show a cron job
+- `PATCH /project-service/:projectId/cron-jobs/:id` (updateCronJob) — change a cron job The change goes into the project history, so you can restore it.
+- `GET /project-service/:projectId/cron-jobs/:id/can-delete` (canDeleteCronJob) — check whether a cron job can be deleted Lists the workflow steps and plugins that still use it.
+- `GET /project-service/:projectId/data-types` (listDataTypes) — list the data types, with their fields
+- `POST /project-service/:projectId/data-types` (createDataType) — create a data type The change goes into the project history, so you can restore it.
   - takes: body CreateDataType
-- `DELETE /project-service/:projectId/data-types/:id` (deleteDataType) — Internal. Reports to history-service /record.
+- `DELETE /project-service/:projectId/data-types/:id` (deleteDataType) — delete a data type The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
-- `GET /project-service/:projectId/data-types/:id` (getDataType) — Internal.
-- `PATCH /project-service/:projectId/data-types/:id` (updateDataType) — Internal. Replaces the field list; reports to history-service /record.
+- `GET /project-service/:projectId/data-types/:id` (getDataType) — show a data type
+- `PATCH /project-service/:projectId/data-types/:id` (updateDataType) — change a data type The fields you pass replace its field list. The change goes into the project history, so you can restore it.
   - takes: body UpdateDataType
-- `GET /project-service/:projectId/data-types/:id/can-delete` (canDeleteDataType) — Internal. What blocks the deletion.
-- `GET /project-service/:projectId/data-types/references` (dataTypeReferences) — Internal. Who uses which data type.
-- `GET /project-service/:projectId/databases` (listDatabases) — Internal. Databases with kind, engine and the services that reach them through workflow arrows.
-- `POST /project-service/:projectId/databases` (createDatabase) — Internal. Kind relational, collection, keyvalue or vector. Reports to history-service /record.
-- `DELETE /project-service/:projectId/databases/:id` (deleteDatabase) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/data-types/:id/can-delete` (canDeleteDataType) — check whether a data type can be deleted Lists what still uses it.
+- `GET /project-service/:projectId/data-types/references` (dataTypeReferences) — show where each data type is used
+- `GET /project-service/:projectId/databases` (listDatabases) — list the databases With kind, engine and the services that use each, as the workflows draw it.
+- `POST /project-service/:projectId/databases` (createDatabase) — create a database Kind relational, collection, keyvalue or vector. The change goes into the project history, so you can restore it.
+- `DELETE /project-service/:projectId/databases/:id` (deleteDatabase) — delete a database The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
-- `GET /project-service/:projectId/databases/:id` (getDatabase) — Internal.
-- `PATCH /project-service/:projectId/databases/:id` (updateDatabase) — Internal. Reports to history-service /record.
-- `POST /project-service/:projectId/databases/:id/links` (linkDatabase) — Internal. Connects a service to the database (read or readwrite) through the workflow “Accesses of <service>”.
-- `DELETE /project-service/:projectId/databases/:id/links/:serviceId` (unlinkDatabase) — Internal. Revokes the access of the service.
-- `GET /project-service/:projectId/enums` (listEnums) — Internal. The enums of the project.
-- `POST /project-service/:projectId/enums` (createEnum) — Internal. Reports to history-service /record.
-- `DELETE /project-service/:projectId/enums/:id` (deleteEnum) — Internal. Reports to history-service /record.
-- `GET /project-service/:projectId/enums/:id` (getEnum) — Internal.
-- `PATCH /project-service/:projectId/enums/:id` (updateEnum) — Internal. Reports to history-service /record.
-- `GET /project-service/:projectId/enums/:id/can-delete` (canDeleteEnum) — Internal. Which fields and columns still use the enum.
-- `GET /project-service/:projectId/events` (listEvents) — Internal. The events of the project.
-- `POST /project-service/:projectId/events` (createEvent) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/databases/:id` (getDatabase) — show a database
+- `PATCH /project-service/:projectId/databases/:id` (updateDatabase) — change a database The change goes into the project history, so you can restore it.
+- `POST /project-service/:projectId/databases/:id/links` (linkDatabase) — give a service access to a database Read only or read and write; drawn in the workflow "Accesses of <service>".
+- `DELETE /project-service/:projectId/databases/:id/links/:serviceId` (unlinkDatabase) — take away a service's access to a database
+- `GET /project-service/:projectId/enums` (listEnums) — list the enums
+- `POST /project-service/:projectId/enums` (createEnum) — create an enum The change goes into the project history, so you can restore it.
+- `DELETE /project-service/:projectId/enums/:id` (deleteEnum) — delete an enum The change goes into the project history, so you can restore it.
+- `GET /project-service/:projectId/enums/:id` (getEnum) — show an enum
+- `PATCH /project-service/:projectId/enums/:id` (updateEnum) — change an enum The change goes into the project history, so you can restore it.
+- `GET /project-service/:projectId/enums/:id/can-delete` (canDeleteEnum) — check whether an enum can be deleted Lists the fields and columns that still use it.
+- `GET /project-service/:projectId/events` (listEvents) — list the events
+- `POST /project-service/:projectId/events` (createEvent) — create an event The change goes into the project history, so you can restore it.
   - takes: body CreateEvent
-- `DELETE /project-service/:projectId/events/:id` (deleteEvent) — Internal. Reports to history-service /record.
+- `DELETE /project-service/:projectId/events/:id` (deleteEvent) — delete an event The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
-- `GET /project-service/:projectId/events/:id` (getEvent) — Internal.
-- `PATCH /project-service/:projectId/events/:id` (updateEvent) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/events/:id` (getEvent) — show an event
+- `PATCH /project-service/:projectId/events/:id` (updateEvent) — change an event The change goes into the project history, so you can restore it.
   - takes: body UpdateEvent
-- `GET /project-service/:projectId/events/:id/can-delete` (canDeleteEvent) — Internal.
-- `GET /project-service/:projectId/external-tools` (listExternalTools) — Internal.
-- `POST /project-service/:projectId/external-tools` (createExternalTool) — Internal. Reports to history-service /record.
-- `DELETE /project-service/:projectId/external-tools/:id` (deleteExternalTool) — Internal. Reports to history-service /record.
-- `GET /project-service/:projectId/external-tools/:id` (getExternalTool) — Internal.
-- `PATCH /project-service/:projectId/external-tools/:id` (updateExternalTool) — Internal. Reports to history-service /record.
-- `GET /project-service/:projectId/git-target` (getGitTarget) — Internal. The git target of the project (repository and branch).
-- `PUT /project-service/:projectId/git-target` (putGitTarget) — Internal. Sets the git target of the project.
-- `GET /project-service/:projectId/graph` (getProjectGraph) — Public, local only. Builds the full project graph for rendering: reads the elements from genara-db.
+- `GET /project-service/:projectId/events/:id/can-delete` (canDeleteEvent) — check whether an event can be deleted Lists what still uses it.
+- `GET /project-service/:projectId/external-tools` (listExternalTools) — list the external tools
+- `POST /project-service/:projectId/external-tools` (createExternalTool) — create an external tool The change goes into the project history, so you can restore it.
+- `DELETE /project-service/:projectId/external-tools/:id` (deleteExternalTool) — delete an external tool The change goes into the project history, so you can restore it.
+- `GET /project-service/:projectId/external-tools/:id` (getExternalTool) — show an external tool
+- `PATCH /project-service/:projectId/external-tools/:id` (updateExternalTool) — change an external tool The change goes into the project history, so you can restore it.
+- `GET /project-service/:projectId/git-target` (getGitTarget) — show the git repository and branch the project renders into
+- `PUT /project-service/:projectId/git-target` (putGitTarget) — set the git repository and branch the project renders into
+- `GET /project-service/:projectId/graph` (getProjectGraph) — show the whole project as one graph Everything a render reads, in one answer.
   - answers: 200 ProjectGraphResponse
-- `GET /project-service/:projectId/plugins` (pluginsOverview) — Internal. Catalog from the registry (plugin-service /catalog) plus the installations of the project from genara-db.
-- `PATCH /project-service/:projectId/plugins/:namespaceId/:name` (updatePlugin) — Internal. Changes the installation of a plugin in the project (on/off, version, options); writes to genara-db.
+- `GET /project-service/:projectId/plugins` (pluginsOverview) — list the plugins The catalog, with what this project has installed and how it is set up.
+- `PATCH /project-service/:projectId/plugins/:namespaceId/:name` (updatePlugin) — install, switch on or off, or configure a plugin in the project Version, options and on/off.
   - takes: body UpdatePlugin; path PluginParams
-- `POST /project-service/:projectId/restore` (restoreProject) — Internal.
-- `GET /project-service/:projectId/rule-sets` (listRuleSets) — The rule sets of the project.
-- `POST /project-service/:projectId/rule-sets` (createRuleSet) — Creates a rule set: constraints for fields of one type.
-- `DELETE /project-service/:projectId/rule-sets/:id` (deleteRuleSet) — Deletes a rule set.
-- `GET /project-service/:projectId/rule-sets/:id` (getRuleSet) — One rule set.
-- `PATCH /project-service/:projectId/rule-sets/:id` (updateRuleSet) — Changes a rule set.
-- `GET /project-service/:projectId/search` (search) — Internal. Search across the names of all elements of a project.
+- `POST /project-service/:projectId/restore` (restoreProject) — restore a project from the trash
+- `GET /project-service/:projectId/rule-sets` (listRuleSets) — list the rule sets
+- `POST /project-service/:projectId/rule-sets` (createRuleSet) — create a rule set: constraints for fields of one type
+- `DELETE /project-service/:projectId/rule-sets/:id` (deleteRuleSet) — delete a rule set
+- `GET /project-service/:projectId/rule-sets/:id` (getRuleSet) — show a rule set
+- `PATCH /project-service/:projectId/rule-sets/:id` (updateRuleSet) — change a rule set
+- `GET /project-service/:projectId/search` (search) — search the names of everything in a project
   - takes: query SearchQuery
-- `GET /project-service/:projectId/services` (listServices) — Internal. The services of the specification.
-- `POST /project-service/:projectId/services` (createService) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/services` (listServices) — list the services
+- `POST /project-service/:projectId/services` (createService) — create a service The change goes into the project history, so you can restore it.
   - takes: body CreateService
-- `DELETE /project-service/:projectId/services/:id` (deleteService) — Internal. Reports to history-service /record.
+- `DELETE /project-service/:projectId/services/:id` (deleteService) — delete a service The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
-- `GET /project-service/:projectId/services/:id` (getService) — Internal.
-- `PATCH /project-service/:projectId/services/:id` (updateService) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/services/:id` (getService) — show a service
+- `PATCH /project-service/:projectId/services/:id` (updateService) — change a service The change goes into the project history, so you can restore it.
   - takes: body UpdateService
-- `GET /project-service/:projectId/services/:id/can-delete` (canDeleteService) — Internal.
-- `GET /project-service/:projectId/services/:serviceId/endpoints` (listEndpoints) — Internal. The endpoints of a service.
-- `POST /project-service/:projectId/services/:serviceId/endpoints` (createEndpoint) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/services/:id/can-delete` (canDeleteService) — check whether a service can be deleted Lists what still uses it.
+- `GET /project-service/:projectId/services/:serviceId/endpoints` (listEndpoints) — list the endpoints of a service
+- `POST /project-service/:projectId/services/:serviceId/endpoints` (createEndpoint) — create an endpoint The change goes into the project history, so you can restore it.
   - takes: body CreateEndpoint
-- `DELETE /project-service/:projectId/services/:serviceId/endpoints/:id` (deleteEndpoint) — Internal. Reports to history-service /record.
+- `DELETE /project-service/:projectId/services/:serviceId/endpoints/:id` (deleteEndpoint) — delete an endpoint The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
-- `GET /project-service/:projectId/services/:serviceId/endpoints/:id` (getEndpoint) — Internal.
-- `PATCH /project-service/:projectId/services/:serviceId/endpoints/:id` (updateEndpoint) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/services/:serviceId/endpoints/:id` (getEndpoint) — show an endpoint
+- `PATCH /project-service/:projectId/services/:serviceId/endpoints/:id` (updateEndpoint) — change an endpoint The change goes into the project history, so you can restore it.
   - takes: body UpdateEndpoint
-- `GET /project-service/:projectId/services/:serviceId/endpoints/:id/can-delete` (canDeleteEndpoint) — Internal.
-- `GET /project-service/:projectId/services/:serviceId/endpoints/:id/lineage` (endpointLineage) — Internal. Who calls the endpoint in workflows and what it calls.
-- `GET /project-service/:projectId/services/:serviceId/processes` (listProcesses) — Internal.
-- `POST /project-service/:projectId/services/:serviceId/processes` (createProcess) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/services/:serviceId/endpoints/:id/can-delete` (canDeleteEndpoint) — check whether an endpoint can be deleted Lists what still uses it.
+- `GET /project-service/:projectId/services/:serviceId/endpoints/:id/lineage` (endpointLineage) — show what calls an endpoint in the workflows and what it calls
+- `GET /project-service/:projectId/services/:serviceId/processes` (listProcesses) — list the processes of a service
+- `POST /project-service/:projectId/services/:serviceId/processes` (createProcess) — create a process The change goes into the project history, so you can restore it.
   - takes: body CreateProcess
-- `DELETE /project-service/:projectId/services/:serviceId/processes/:id` (deleteProcess) — Internal. Reports to history-service /record.
+- `DELETE /project-service/:projectId/services/:serviceId/processes/:id` (deleteProcess) — delete a process The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
-- `GET /project-service/:projectId/services/:serviceId/processes/:id` (getProcess) — Internal.
-- `PATCH /project-service/:projectId/services/:serviceId/processes/:id` (updateProcess) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/services/:serviceId/processes/:id` (getProcess) — show a process
+- `PATCH /project-service/:projectId/services/:serviceId/processes/:id` (updateProcess) — change a process The change goes into the project history, so you can restore it.
   - takes: body UpdateProcess
-- `GET /project-service/:projectId/services/:serviceId/processes/:id/can-delete` (canDeleteProcess) — Internal.
-- `GET /project-service/:projectId/tables` (listTables) — Internal.
-- `POST /project-service/:projectId/tables` (createTable) — Internal. Reports to history-service /record.
-- `DELETE /project-service/:projectId/tables/:id` (deleteTable) — Internal. Reports to history-service /record.
+- `GET /project-service/:projectId/services/:serviceId/processes/:id/can-delete` (canDeleteProcess) — check whether a process can be deleted Lists what still uses it.
+- `GET /project-service/:projectId/tables` (listTables) — list the tables
+- `POST /project-service/:projectId/tables` (createTable) — create a table The change goes into the project history, so you can restore it.
+- `DELETE /project-service/:projectId/tables/:id` (deleteTable) — delete a table The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
-- `GET /project-service/:projectId/tables/:id` (getTable) — Internal.
-- `PUT /project-service/:projectId/tables/:id` (replaceTable) — Internal. Replaces the table (saving in the form). Reports to history-service /record.
-- `GET /project-service/:projectId/variables` (listVariables) — Internal.
-- `POST /project-service/:projectId/variables` (createVariable) — Internal.
+- `GET /project-service/:projectId/tables/:id` (getTable) — show a table
+- `PUT /project-service/:projectId/tables/:id` (replaceTable) — replace a table with a new definition The change goes into the project history, so you can restore it.
+- `GET /project-service/:projectId/variables` (listVariables) — list the environment variables
+- `POST /project-service/:projectId/variables` (createVariable) — create an environment variable
   - takes: body CreateVariable
-- `DELETE /project-service/:projectId/variables/:id` (deleteVariable) — Internal.
-- `GET /project-service/:projectId/variables/:id` (getVariable) — Internal.
-- `PATCH /project-service/:projectId/variables/:id` (updateVariable) — Internal.
+- `DELETE /project-service/:projectId/variables/:id` (deleteVariable) — delete an environment variable
+- `GET /project-service/:projectId/variables/:id` (getVariable) — show an environment variable
+- `PATCH /project-service/:projectId/variables/:id` (updateVariable) — change an environment variable
   - takes: body UpdateVariable
-- `POST /project-service/:projectId/variables/import` (importVariables) — Internal. Reads variables from a .env file, without values.
-- `GET /project-service/:projectId/workflows` (listWorkflows) — Internal.
-- `POST /project-service/:projectId/workflows` (createWorkflow) — Internal.
+- `POST /project-service/:projectId/variables/import` (importVariables) — import environment variables from a .env file Takes the names only, never the values.
+- `GET /project-service/:projectId/workflows` (listWorkflows) — list the workflows
+- `POST /project-service/:projectId/workflows` (createWorkflow) — create a workflow
   - takes: body CreateWorkflow
-- `DELETE /project-service/:projectId/workflows/:id` (deleteWorkflow) — Internal.
-- `GET /project-service/:projectId/workflows/:id` (getWorkflow) — Internal.
-- `PATCH /project-service/:projectId/workflows/:id` (updateWorkflow) — Internal. Name and description.
+- `DELETE /project-service/:projectId/workflows/:id` (deleteWorkflow) — delete a workflow
+- `GET /project-service/:projectId/workflows/:id` (getWorkflow) — show a workflow
+- `PATCH /project-service/:projectId/workflows/:id` (updateWorkflow) — rename a workflow or change its description
   - takes: body UpdateWorkflow
-- `GET /project-service/:projectId/workflows/:id/canvas` (getWorkflowCanvas) — Internal. The canvas as JSON with the version that a write must name (canvasVersion).
-- `PUT /project-service/:projectId/workflows/:id/canvas` (saveWorkflowCanvas) — Internal. Saves the canvas with a version lock (canvasVersion, up to 2 MB). A mismatch returns 409. Reports to history-service /record.
-- `GET /project-service/:projectId/workflows/palette` (workflowPalette) — Internal. Node labels for the canvas.
-- `GET /project-service/:projectId/workflows/service-dependencies` (serviceDependencies) — Internal. Service dependencies derived from the arrows of all workflows.
-- `GET /project-service/predefined-data-types` (predefinedDataTypes) — Internal. The predefined field types (STRING, INTEGER …).
-- `GET /project-service/resolve/:ownerUserId/:slug` (resolveSlug) — Internal. Address to project ID.
+- `GET /project-service/:projectId/workflows/:id/canvas` (getWorkflowCanvas) — show the canvas of a workflow As JSON, with the canvasVersion a save must name.
+- `PUT /project-service/:projectId/workflows/:id/canvas` (saveWorkflowCanvas) — save the canvas of a workflow Name the canvasVersion you read; if someone saved in between, it is refused (up to 2 MB). The change goes into the project history, so you can restore it.
+- `GET /project-service/:projectId/workflows/palette` (workflowPalette) — list the building blocks for a workflow canvas
+- `GET /project-service/:projectId/workflows/service-dependencies` (serviceDependencies) — show which services depend on which Derived from the arrows of all workflows.
+- `GET /project-service/predefined-data-types` (predefinedDataTypes) — list the built-in field types (STRING, INTEGER …)
+- `GET /project-service/resolve/:ownerUserId/:slug` (resolveSlug) — find the id of a project from its owner and slug
 
 **Processes**
 

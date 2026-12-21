@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","data-types","update"])
-    .description("Internal. Replaces the field list; reports to history-service /record.")
+    .description("change a data type")
+    .addHelpText('after', "\nThe fields you pass replace its field list. The change goes into the project history, so you can restore it.")
     .argument("<id>", "id in the path")
     .requiredOption("--project <value>", "projectId in the path")
     .option("--name <value>", "name")

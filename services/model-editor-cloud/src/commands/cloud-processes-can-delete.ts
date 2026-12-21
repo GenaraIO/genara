@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","processes","can-delete"])
-    .description("Internal.")
+    .description("check whether a process can be deleted")
+    .addHelpText('after', "\nLists what still uses it.")
     .argument("<id>", "id in the path")
     .requiredOption("--project <value>", "projectId in the path")
     .requiredOption("--service <value>", "serviceId in the path")

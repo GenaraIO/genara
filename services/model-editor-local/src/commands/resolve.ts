@@ -6,7 +6,7 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["resolve"])
-    .description("Internal. Address to project ID.")
+    .description("find the id of a project from its owner and slug")
     .argument("<owner-user>", "ownerUserId in the path")
     .argument("<slug>", "slug in the path")
     .action(async (...values: unknown[]) => {

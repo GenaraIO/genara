@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","workflows","save-canvas"])
-    .description("Internal. Saves the canvas with a version lock (canvasVersion, up to 2 MB). A mismatch returns 409. Reports to history-service /record.")
+    .description("save the canvas of a workflow")
+    .addHelpText('after', "\nName the canvasVersion you read; if someone saved in between, it is refused (up to 2 MB). The change goes into the project history, so you can restore it.")
     .argument("<id>", "id in the path")
     .requiredOption("--project <value>", "projectId in the path")
     .option("--data <json>", "The request body as JSON, or @file with it.", parseJson)

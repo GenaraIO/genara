@@ -6,7 +6,7 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","predefined-data-types","list"])
-    .description("Internal. The predefined field types (STRING, INTEGER …).")
+    .description("list the built-in field types (STRING, INTEGER …)")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

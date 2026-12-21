@@ -6,7 +6,7 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["variables","create"])
-    .description("Internal.")
+    .description("create an environment variable")
     .requiredOption("--project <value>", "projectId in the path")
     .requiredOption("--key <value>", "key")
     .option("--value <value>", "value")

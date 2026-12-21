@@ -6,7 +6,7 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["workflows","create"])
-    .description("Internal.")
+    .description("create a workflow")
     .requiredOption("--project <value>", "projectId in the path")
     .requiredOption("--name <value>", "name")
     .option("--description <value>", "description")

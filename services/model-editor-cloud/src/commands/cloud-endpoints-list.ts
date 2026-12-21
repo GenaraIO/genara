@@ -6,7 +6,7 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","endpoints","list"])
-    .description("Internal. The endpoints of a service.")
+    .description("list the endpoints of a service")
     .requiredOption("--project <value>", "projectId in the path")
     .requiredOption("--service <value>", "serviceId in the path")
     .action(async (...values: unknown[]) => {

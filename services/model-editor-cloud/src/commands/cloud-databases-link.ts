@@ -6,7 +6,8 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["cloud","databases","link"])
-    .description("Internal. Connects a service to the database (read or readwrite) through the workflow “Accesses of <service>”.")
+    .description("give a service access to a database")
+    .addHelpText('after', "\nRead only or read and write; drawn in the workflow \"Accesses of <service>\".")
     .argument("<id>", "id in the path")
     .requiredOption("--project <value>", "projectId in the path")
     .option("--data <json>", "The request body as JSON, or @file with it.", parseJson)
