@@ -46,12 +46,12 @@ describe('a REST client group', () => {
     const files = store.list().filter((path) => path.startsWith('services/shop-cli/src/commands/')).sort();
     expect(files).toEqual(['orders-cancel.ts', 'orders-create.ts', 'orders-get.ts', 'orders-list.ts', 'shops-list.ts'].map((file) => `services/shop-cli/src/commands/${file}`));
     const create = store.read('services/shop-cli/src/commands/orders-create.ts')!;
-    expect(create).toContain('.requiredOption("--shop <value>", "shopId in the path")');
+    expect(create).toContain('.requiredOption("--shop <value>", "id of the shop")');
     expect(create).toContain('.requiredOption("--total <number>", "Total amount", parseNumber)');
     expect(create).toContain('path: `/shop-service/${encodeURIComponent(String(args["shop"]))}/orders`');
     expect(create).toContain('body: { "total": args["total"], "items": args["items"] }');
     const cancel = store.read('services/shop-cli/src/commands/orders-cancel.ts')!;
-    expect(cancel).toContain('.argument("<id>", "id in the path")');
+    expect(cancel).toContain('.argument("<id>", "id of the order")');
     expect(cancel).toContain('body: args["data"]');
     expect(store.read('services/shop-cli/src/handlers/orders-get.ts')).toBeNull();
     expect(store.read('services/shop-cli/src/transport.ts')).toContain('SHOP_CLI_API_URL');
@@ -163,4 +163,14 @@ test('re-render changes nothing', async () => {
 
 test('is deterministic (mandatory)', async () => {
   await assertDeterministic(stack());
+});
+
+describe('a path parameter in the help', () => {
+  test('says whose id it is when the model does not describe it', async () => {
+    const { describeParam } = await import('../src/model');
+    expect(describeParam('projectId', 'service')).toBe('id of the project');
+    expect(describeParam('id', 'cron-job')).toBe('id of the cron job');
+    expect(describeParam('ownerUserId', 'x')).toBe('id of the owner user');
+    expect(describeParam('slug', 'x')).toBe('slug');
+  });
 });

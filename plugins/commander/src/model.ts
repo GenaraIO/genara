@@ -156,6 +156,16 @@ const plural = (word: string): string => (word.endsWith('s') ? word : word.endsW
 // A path parameter as an input: projectId is --project, a trailing :id is the positional <id>.
 const paramKey = (name: string): string => (name === 'id' ? 'id' : name.replace(/Id$/, '') || name);
 
+/**
+ * A path parameter for people when the model does not describe it: projectId is the id of the project, a trailing :id
+ * the id of what the command is about, ownerUserId the id of the owner user; any other is its words.
+ */
+export function describeParam(name: string, item: string): string {
+  if (name === 'id') return `id of the ${words(item).join(' ')}`;
+  if (/Id$/.test(name) && name !== 'Id') return `id of the ${words(name.slice(0, -2)).join(' ')}`;
+  return words(name).join(' ');
+}
+
 // What an endpoint's name says, as the verb of a command: findProjects lists, addX creates.
 const SYNONYMS: Record<string, string> = { find: 'list', list: 'list', add: 'create', create: 'create', remove: 'delete', delete: 'delete', patch: 'update', update: 'update', get: 'get', replace: 'replace' };
 const BY_METHOD: Record<string, string> = { GET: 'get', POST: 'create', PATCH: 'update', PUT: 'replace', DELETE: 'delete' };
@@ -197,10 +207,11 @@ export function buildClientCommand(spec: Spec, endpoint: Endpoint, serviceName: 
   else if (isRoute && noun.endsWith('s')) verb = itemParams.length === 0 && method === 'GET' ? 'list' : BY_METHOD[method];
   const commandWords = verb === undefined || verb === noun ? [noun] : [noun, verb];
 
+  const modeled = new Map(fieldsOf(spec, endpoint.pathParamDatatypeId).map((field) => [field.name, (field.description ?? '').replace(OPTION_NOTE, '').trim()]));
   const paramInput = (name: string, positional: boolean): InputModel & { positional: boolean } => ({
     key: paramKey(name),
     flag: kebab(paramKey(name)),
-    description: `${name} in the path`,
+    description: modeled.get(name) || describeParam(name, singular(noun)),
     kind: 'string',
     array: false,
     required: true,
