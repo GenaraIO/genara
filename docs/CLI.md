@@ -362,6 +362,39 @@ genara checks it first as the registry does and stops with the registry's code:
 
 A published version keeps its icon; a new icon needs a new version.
 
+#### Trusted publishing from CI
+
+A CI job can publish without a stored token. The job hands its OIDC identity token to the CLI as
+`GENARA_OIDC_TOKEN`. The CLI trades it at `POST /oidc/token` for a publish token that lasts 15 minutes.
+`GENARA_REGISTRY_TOKEN` wins when both are set.
+
+- The namespace owner first registers the CI project as trusted publisher. It names the project ID, the owner ID,
+  the pipeline file and the branch (default `refs/heads/main`, protected).
+- Only GitHub Actions and gitlab.com work, only on their hosted runners.
+- The token audience is the registry host, `registry.genara.io`.
+- The publish token may only publish. Reads go to `/public`, so only listed plugins count as already published.
+- After the uploads the CLI ends the publish token at `POST /oidc/token/revoke`. If that fails, the token runs out after 15 minutes.
+
+GitLab CI, on gitlab.com:
+
+```yaml
+publish-plugins:
+  image: node:24
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  id_tokens:
+    GENARA_OIDC_TOKEN:
+      aud: registry.genara.io
+  script:
+    - npm install -g @genara-io/cli
+    - genara extension install plugin-authoring
+    - genara publish --scan ./plugins
+```
+
+GitHub Actions: give the job `permissions: id-token: write` and fetch the token for audience
+`registry.genara.io` (`core.getIDToken('registry.genara.io')` in `actions/github-script`). Pass it as
+`GENARA_OIDC_TOKEN`.
+
 ### plugin dev
 
 Serves a live preview of a declarative plugin. Stop with Ctrl-C.
@@ -474,6 +507,7 @@ project folder a command needs both. A project.json without `backend` predates i
 | `GENARA_DATA_DIR` | Folder of the database. |
 | `GENARA_PROJECTS_DIR` | Folder for projects made in the web app. `init` uses the current directory. |
 | `GENARA_REGISTRY_URL`, `GENARA_REGISTRY_TOKEN` | Plugin registry and its token; without the token the login credentials apply. |
+| `GENARA_OIDC_TOKEN` | CI identity token for trusted publishing; traded for a 15-minute publish token. Ignored when `GENARA_REGISTRY_TOKEN` is set. |
 | `GENARA_EMAIL`, `GENARA_PASSWORD` | Used by `login --password`. |
 | `NO_COLOR` | Plain text. |
 
