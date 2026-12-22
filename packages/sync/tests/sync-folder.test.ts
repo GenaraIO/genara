@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { sha256 } from '@genara-io/plugin-sdk';
-import { MemoryStore } from '../../src/kernel/memory-store';
-import { SPEC_SNAPSHOT_PATH } from '../../src/kernel/spec-snapshot';
-import { platformSync, syncFolder, type SyncResponse } from '../../src/sync/sync-folder';
+import { MemoryStore } from '@genara-io/engine';
+import { SPEC_SNAPSHOT_PATH } from '@genara-io/engine';
+import { platformSync, syncFolder, type SyncResponse } from '../src/sync-folder';
 
 const OLD = 'export const a = 1;\n';
 const NEW = 'export const a = 2;\n';

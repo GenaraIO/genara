@@ -1,8 +1,8 @@
-import { formatChecksum, FormatCommandsError, readFormatCommands, type FormatCommand, type FormatSetup, type FormattedChangeSet } from '@genara-io/engine/sync';
+import { formatChecksum, FormatCommandsError, readFormatCommands, type FormatCommand, type FormatSetup, type FormattedChangeSet } from '@genara-io/sync';
 import { CliError } from '../errors';
 import { isTrusted, trust } from '../plugins/trust';
 
-export type { FormatCommand, FormatSetup } from '@genara-io/engine/sync';
+export type { FormatCommand, FormatSetup } from '@genara-io/sync';
 
 const FORMAT_TRUST_ID = 'format-command';
 

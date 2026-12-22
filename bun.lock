@@ -5,10 +5,10 @@
     "": {
       "name": "genara",
       "dependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/model": "^19.1.0",
-        "@genara-io/plugin-sdk": "^0.13.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/model": "workspace:^",
+        "@genara-io/plugin-sdk": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@libsql/client": "^0.17.0",
         "@modelcontextprotocol/server": "2.3.1",
         "@nestjs/common": "^12.0.1",
@@ -59,10 +59,10 @@
     },
     "packages/engine": {
       "name": "@genara-io/engine",
-      "version": "0.1.2",
+      "version": "0.1.1",
       "dependencies": {
-        "@genara-io/model": "^19.1.0",
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/model": "workspace:^",
+        "@genara-io/plugin-sdk": "workspace:^",
         "diff": "^9.0.0",
         "zod": "^4.6.7",
       },
@@ -80,8 +80,8 @@
       "name": "@genara/frontend",
       "version": "1.0.0",
       "dependencies": {
-        "@genara-io/model": "^19.1.0",
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/model": "workspace:^",
+        "@genara-io/plugin-sdk": "workspace:^",
         "@tanstack/react-query": "5.101.4",
         "@xyflow/react": "12.8.6",
         "axios": "1.20.0",
@@ -137,8 +137,8 @@
         "genara-plugin-manifest": "bin/genara-plugin-manifest",
       },
       "dependencies": {
-        "@genara-io/declaration": "^0.1.0",
-        "@genara-io/model": "^19.1.0",
+        "@genara-io/declaration": "workspace:^",
+        "@genara-io/model": "workspace:^",
         "typescript": "^6.0.3",
         "zod": "^4.6.7",
       },
@@ -156,15 +156,31 @@
       "name": "@genara-io/plugin-testing",
       "version": "0.1.0",
       "dependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/model": "^19.1.0",
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/model": "workspace:^",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
         "@eslint/js": "^9.0.0",
         "@types/bun": "latest",
         "ajv": "^8.20.0",
         "ajv-formats": "^3.0.1",
+        "bunup": "^0.16.32",
+        "eslint": "^9.0.0",
+        "typescript-eslint": "^8.0.1",
+      },
+    },
+    "packages/sync": {
+      "name": "@genara-io/sync",
+      "version": "0.1.0",
+      "dependencies": {
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-sdk": "workspace:^",
+        "zod": "^4.6.7",
+      },
+      "devDependencies": {
+        "@eslint/js": "^9.0.0",
+        "@types/bun": "latest",
         "bunup": "^0.16.32",
         "eslint": "^9.0.0",
         "typescript-eslint": "^8.0.1",
@@ -183,11 +199,11 @@
       "name": "@genara/agent-tasks",
       "version": "0.11.0",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@types/bun": "latest",
       },
     },
@@ -195,11 +211,11 @@
       "name": "@genara/biome",
       "version": "0.2.1",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/nestjs": "workspace:*",
         "@types/bun": "latest",
       },
@@ -207,11 +223,11 @@
     "plugins/catalog-checks": {
       "name": "genara-catalog-checks",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@types/bun": "1.4.4",
       },
     },
@@ -219,11 +235,11 @@
       "name": "@genara/class-validator",
       "version": "1.22.1",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/nestjs": "workspace:*",
         "@types/bun": "latest",
       },
@@ -232,11 +248,11 @@
       "name": "@genara/commander",
       "version": "0.2.0",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@types/bun": "latest",
         "commander": "^14.0.0",
       },
@@ -245,11 +261,11 @@
       "name": "@genara/constitution-md",
       "version": "0.9.0",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@types/bun": "latest",
       },
     },
@@ -257,11 +273,11 @@
       "name": "@genara/contract-md",
       "version": "0.6.0",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@types/bun": "latest",
       },
     },
@@ -269,11 +285,11 @@
       "name": "@genara/docker-compose",
       "version": "1.36.1",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/helm": "workspace:*",
         "@genara/mongodb": "workspace:*",
         "@genara/mongoose": "workspace:*",
@@ -290,9 +306,9 @@
       "name": "@genara/dockerfile",
       "version": "1.28.1",
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-sdk": "^0.13.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-sdk": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/fastapi": "workspace:*",
         "@genara/gitlab-ci-yml": "workspace:*",
         "@genara/nestjs": "workspace:*",
@@ -303,11 +319,11 @@
       "name": "@genara/envoy",
       "version": "0.19.0",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/helm": "workspace:*",
         "@genara/nestjs": "workspace:*",
         "@types/bun": "latest",
@@ -317,11 +333,11 @@
       "name": "@genara/fastapi",
       "version": "1.18.0",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/pydantic": "workspace:*",
         "@genara/sqlmodel": "workspace:*",
         "@types/bun": "latest",
@@ -331,9 +347,9 @@
       "name": "@genara/gitlab-ci-yml",
       "version": "1.24.1",
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-sdk": "^0.13.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-sdk": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/fastapi": "workspace:*",
         "@genara/nestjs": "workspace:*",
         "@genara/postgresql": "workspace:*",
@@ -344,12 +360,12 @@
       "name": "@genara/helm",
       "version": "1.44.1",
       "dependencies": {
-        "@genara-io/model": "^19.1.0",
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/model": "workspace:^",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/gitlab-ci-yml": "workspace:*",
         "@genara/mongodb": "workspace:*",
         "@genara/nestjs": "workspace:*",
@@ -362,11 +378,11 @@
       "name": "@genara/k3s",
       "version": "1.14.0",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@types/bun": "latest",
       },
     },
@@ -374,11 +390,11 @@
       "name": "@genara/kafka",
       "version": "0.14.1",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/nestjs": "workspace:*",
         "@types/bun": "latest",
       },
@@ -387,12 +403,12 @@
       "name": "@genara/mongodb",
       "version": "2.18.0",
       "dependencies": {
-        "@genara-io/model": "^19.1.0",
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/model": "workspace:^",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@types/bun": "latest",
       },
     },
@@ -400,12 +416,12 @@
       "name": "@genara/mongoose",
       "version": "0.16.1",
       "dependencies": {
-        "@genara-io/model": "^19.1.0",
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/model": "workspace:^",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/mongodb": "workspace:*",
         "@genara/nestjs": "workspace:*",
         "@types/bun": "latest",
@@ -415,11 +431,11 @@
       "name": "@genara/nats",
       "version": "0.9.0",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/helm": "workspace:*",
         "@genara/nestjs": "workspace:*",
         "@types/bun": "latest",
@@ -429,12 +445,12 @@
       "name": "@genara/nestjs",
       "version": "0.11.0",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
         "typescript": "^5.7.3",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@types/bun": "latest",
       },
     },
@@ -442,11 +458,11 @@
       "name": "@genara/nextjs",
       "version": "0.13.1",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/nestjs": "workspace:*",
         "@types/bun": "latest",
       },
@@ -455,11 +471,11 @@
       "name": "@genara/openbao",
       "version": "1.21.0",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/helm": "workspace:*",
         "@genara/nestjs": "workspace:*",
         "@types/bun": "latest",
@@ -469,11 +485,11 @@
       "name": "@genara/ozzo-validation",
       "version": "0.6.0",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@types/bun": "latest",
       },
     },
@@ -481,11 +497,11 @@
       "name": "@genara/pgvector",
       "version": "0.10.1",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/helm": "workspace:*",
         "@genara/nestjs": "workspace:*",
         "@types/bun": "latest",
@@ -495,12 +511,12 @@
       "name": "@genara/postgresql",
       "version": "2.18.0",
       "dependencies": {
-        "@genara-io/model": "^19.1.0",
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/model": "workspace:^",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@types/bun": "latest",
       },
     },
@@ -508,11 +524,11 @@
       "name": "@genara/prettier",
       "version": "1.18.1",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/nestjs": "workspace:*",
         "@types/bun": "latest",
       },
@@ -521,11 +537,11 @@
       "name": "@genara/prisma",
       "version": "4.22.2",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/dockerfile": "workspace:*",
         "@genara/gitlab-ci-yml": "workspace:*",
         "@genara/nestjs": "workspace:*",
@@ -538,11 +554,11 @@
       "name": "@genara/pydantic",
       "version": "1.20.0",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/fastapi": "workspace:*",
         "@types/bun": "latest",
       },
@@ -551,11 +567,11 @@
       "name": "@genara/renovate",
       "version": "0.6.0",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@types/bun": "latest",
       },
     },
@@ -563,11 +579,11 @@
       "name": "@genara/repo-readme",
       "version": "0.8.0",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/nestjs": "workspace:*",
         "@types/bun": "latest",
       },
@@ -576,11 +592,11 @@
       "name": "@genara/spec-docs",
       "version": "0.14.0",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@types/bun": "latest",
       },
     },
@@ -588,11 +604,11 @@
       "name": "@genara/spring-boot",
       "version": "0.7.0",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@types/bun": "latest",
       },
     },
@@ -600,13 +616,13 @@
       "name": "@genara/sqlalchemy",
       "version": "0.10.0",
       "dependencies": {
-        "@genara-io/model": "^19.1.0",
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/model": "workspace:^",
+        "@genara-io/plugin-sdk": "workspace:^",
         "@genara/postgresql": "workspace:*",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/fastapi": "workspace:*",
         "@genara/prisma": "workspace:*",
         "@genara/pydantic": "workspace:*",
@@ -617,12 +633,12 @@
       "name": "@genara/sqlite",
       "version": "0.5.0",
       "dependencies": {
-        "@genara-io/model": "^19.1.0",
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/model": "workspace:^",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@types/bun": "latest",
       },
     },
@@ -630,7 +646,7 @@
       "name": "@genara/sqlmodel",
       "version": "1.18.0",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
         "@types/bun": "latest",
@@ -640,12 +656,12 @@
       "name": "@genara/swagger",
       "version": "1.20.1",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
         "typescript": "^5.7.3",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/nestjs": "workspace:*",
         "@types/bun": "latest",
       },
@@ -654,11 +670,11 @@
       "name": "@genara/valibot",
       "version": "1.23.1",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/nestjs": "workspace:*",
         "@genara/zod": "workspace:*",
         "@types/bun": "latest",
@@ -668,11 +684,11 @@
       "name": "@genara/valkey",
       "version": "0.10.1",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/helm": "workspace:*",
         "@genara/nestjs": "workspace:*",
         "@types/bun": "latest",
@@ -682,12 +698,12 @@
       "name": "@genara/zod",
       "version": "1.26.1",
       "dependencies": {
-        "@genara-io/plugin-sdk": "^0.13.0",
+        "@genara-io/plugin-sdk": "workspace:^",
       },
       "devDependencies": {
-        "@genara-io/engine": "^0.1.0",
-        "@genara-io/model": "^19.1.0",
-        "@genara-io/plugin-testing": "^0.1.0",
+        "@genara-io/engine": "workspace:^",
+        "@genara-io/model": "workspace:^",
+        "@genara-io/plugin-testing": "workspace:^",
         "@genara/nestjs": "workspace:*",
         "@types/bun": "latest",
       },
@@ -878,6 +894,8 @@
     "@genara-io/plugin-sdk": ["@genara-io/plugin-sdk@workspace:packages/plugin-sdk"],
 
     "@genara-io/plugin-testing": ["@genara-io/plugin-testing@workspace:packages/plugin-testing"],
+
+    "@genara-io/sync": ["@genara-io/sync@workspace:packages/sync"],
 
     "@genara/agent-tasks": ["@genara/agent-tasks@workspace:plugins/agent-tasks"],
 
@@ -2151,6 +2169,8 @@
 
     "@eslint/eslintrc/strip-json-comments": ["strip-json-comments@3.1.1", "", {}, "sha512-6fPc+R4ihwqP6N/aIv2f1gMH8lOVtWQHoqC4yK6oSDVVocumAsfCqjkXnqiYMhmMwS/mEHLp7Vehlt3ql6lEig=="],
 
+    "@genara-io/sync/@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
+
     "@genara/nestjs/typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
 
     "@genara/swagger/typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
@@ -2208,6 +2228,8 @@
     "@eslint/eslintrc/ajv/json-schema-traverse": ["json-schema-traverse@0.4.1", "", {}, "sha512-xbbCH5dCYU5T8LcEhhuh7HJ88HXuW3qsI3Y0zOZFKfZEHcpWiHU/Jxzk629Brsab/mMiHQti9wMP+845RPe3Vg=="],
 
     "@eslint/eslintrc/minimatch/brace-expansion": ["brace-expansion@1.1.22", "", { "dependencies": { "balanced-match": "^1.0.0", "concat-map": "0.0.1" } }, "sha512-CKLDTuSsN0+r1ThM0WkzzBI7dnPI6xEGfa/JnVYIK9JNBA1N1NyPwXVHor//NKD/y3sDxp764sZdLhFK7pH8XQ=="],
+
+    "@genara-io/sync/@types/bun/bun-types": ["bun-types@1.5.0", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w=="],
 
     "eslint/ajv/json-schema-traverse": ["json-schema-traverse@0.4.1", "", {}, "sha512-xbbCH5dCYU5T8LcEhhuh7HJ88HXuW3qsI3Y0zOZFKfZEHcpWiHU/Jxzk629Brsab/mMiHQti9wMP+845RPe3Vg=="],
 

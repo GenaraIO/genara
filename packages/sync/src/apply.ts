@@ -1,5 +1,4 @@
-import { applyChangeSet, unifiedDiff, type ChangeOp, type ChangeSet, type Conflict } from '../kernel/change-set';
-import type { FileStore } from '../kernel/file-store';
+import { applyChangeSet, unifiedDiff, type ChangeOp, type ChangeSet, type Conflict, type FileStore } from '@genara-io/engine';
 
 /** Delivered agent tasks belong to the user once written: never removed. */
 export const KEPT_PREFIX = 'genara/tasks/';

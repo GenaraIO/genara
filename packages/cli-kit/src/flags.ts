@@ -1,5 +1,5 @@
 import { createInterface } from 'node:readline/promises';
-import type { FormatCommand } from '@genara-io/engine/sync';
+import type { FormatCommand } from '@genara-io/sync';
 import { isJson, isYes, type Flags } from './output';
 import { assertTerminal, hasTerminal } from './prompt';
 

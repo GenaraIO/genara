@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, w
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { buildCommandFormatters, isCodeFile, pickFormatter, readFormatCommands, type FormatCommand } from '../../src/sync/formatter';
+import { buildCommandFormatters, isCodeFile, pickFormatter, readFormatCommands, type FormatCommand } from '../src/formatter';
 
 const roots: string[] = [];
 const freshRoot = (): string => {

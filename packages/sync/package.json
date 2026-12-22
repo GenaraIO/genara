@@ -1,0 +1,48 @@
+{
+  "name": "@genara-io/sync",
+  "version": "0.1.0",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "description": "The sync of a Genara project folder, for node: the edits of a render land on the files on disk, through the project's formatter, hand edits kept, a .rej per clash. What genara run, the local Studio and git-publisher share.",
+  "homepage": "https://github.com/GenaraIO/genara/tree/main/packages/sync#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GenaraIO/genara.git",
+    "directory": "packages/sync"
+  },
+  "private": false,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "bun test",
+    "test:ci": "bun test --coverage --reporter=junit --reporter-outfile=junit.xml",
+    "lint": "eslint src tests",
+    "lint:ci": "eslint src tests",
+    "build": "bunup src/index.ts --format esm",
+    "typecheck": "bunx tsc --noEmit"
+  },
+  "dependencies": {
+    "@genara-io/engine": "workspace:^",
+    "@genara-io/plugin-sdk": "workspace:^",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@types/bun": "latest",
+    "bunup": "^0.16.32",
+    "eslint": "^9.0.0",
+    "typescript-eslint": "^8.0.1"
+  }
+}

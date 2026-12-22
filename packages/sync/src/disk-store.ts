@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { FileStore } from '../kernel/file-store';
+import type { FileStore } from '@genara-io/engine';
 
 /** The folder of a synced project that holds what Genara keeps there: project.json, spec.json, the render copies. */
 export const STATE_DIR = '.genara';

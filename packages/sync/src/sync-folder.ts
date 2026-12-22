@@ -1,10 +1,9 @@
-import type { ChangeOp, ChangeSet } from '../kernel/change-set';
-import type { FileStore } from '../kernel/file-store';
-import { readSpecSnapshot, SPEC_SNAPSHOT_PATH, writeSpecSnapshot } from '../kernel/spec-snapshot';
+import { SPEC_SNAPSHOT_PATH, type ChangeOp, type ChangeSet, type FileStore } from '@genara-io/engine';
+import { readSpecSnapshot, writeSpecSnapshot } from './spec-snapshot';
 import { applyDiff, openConflicts, rejects } from './apply';
 import { DiskStore } from './disk-store';
 import { formatChangeSet, writeRenderCopies, type FormattedChangeSet } from './format-sync';
-import type { FormatSetup } from './formatter';
+import type { FormatSetup, FormatterLookup } from './formatter';
 
 /**
  * The server's answer to a sync: the current spec and the edits from the previous render to it. `previous` holds the old,
@@ -19,8 +18,11 @@ export type SyncFolderOptions = {
   /** The project folder. */
   root: string;
   requestSync: RequestSync;
-  /** The format commands of .genara/project.json and whether this host lets them run; without it none run. */
-  format?: FormatSetup;
+  /**
+   * The format commands of .genara/project.json and whether this host lets them run. Left out, none run, while prettier or
+   * biome still format the files of a project that installed them; false formats nothing.
+   */
+  format?: FormatSetup | false;
   /** The files of the folder; a DiskStore over root unless given. */
   store?: FileStore;
 };
@@ -28,12 +30,16 @@ export type SyncFolderOptions = {
 export type SyncFolderResult = {
   /** Files written, merged ones included. */
   written: string[];
+  /** The written files that were not there before. */
+  created: string[];
   deleted: string[];
   /** Files whose hand edits lay outside the server's edits: written with those edits kept. */
   merged: string[];
   /** Files with a `.rej` beside them, from this sync or an earlier one that is still not merged. */
   conflicts: string[];
 } & Pick<FormattedChangeSet, 'missing' | 'blocked' | 'failures'>;
+
+const noFormatter = (): FormatterLookup => ({});
 
 const touchesSnapshot = (op: ChangeOp): boolean =>
   op.op === 'rename' ? op.from === SPEC_SNAPSHOT_PATH || op.to === SPEC_SNAPSHOT_PATH : op.path === SPEC_SNAPSHOT_PATH;
@@ -48,7 +54,8 @@ export async function syncFolder(options: SyncFolderOptions): Promise<SyncFolder
   const store = options.store ?? new DiskStore(root);
   const result = await requestSync(readSpecSnapshot(store));
   const previous = new Map(Object.entries(result.previous ?? {}));
-  const formatted = await formatChangeSet(root, store, { ops: result.changeSet.ops.filter((op) => !touchesSnapshot(op)) }, undefined, options.format, previous);
+  const ops = result.changeSet.ops.filter((op) => !touchesSnapshot(op));
+  const formatted = await formatChangeSet(root, store, { ops }, options.format === false ? noFormatter : undefined, options.format || undefined, previous);
   const applied = applyDiff(store, formatted.changeSet);
   writeRenderCopies(store, formatted.copies);
   for (const [path, text] of rejects(formatted.changeSet, applied.conflicts)) store.write(`${path}.rej`, text);
@@ -56,6 +63,7 @@ export async function syncFolder(options: SyncFolderOptions): Promise<SyncFolder
   writeSpecSnapshot(store, result.spec);
   return {
     written: applied.changed,
+    created: applied.created,
     deleted: applied.deleted,
     merged: applied.drifted,
     conflicts: openConflicts(store, applied.conflicts.map((conflict) => conflict.path)),
@@ -68,8 +76,10 @@ export async function syncFolder(options: SyncFolderOptions): Promise<SyncFolder
 export type PlatformSyncOptions = {
   /** The platform, such as https://app.genara.io. */
   apiBase: string;
-  /** A personal access token of someone who may read the project. */
-  token: string;
+  /** A personal access token of someone who may read the project; sent as `authorization: Bearer`. */
+  token?: string;
+  /** Headers in place of the token, such as a session cookie. */
+  headers?: Record<string, string>;
   projectId: string;
   /** Only these services; all when left out. */
   serviceIds?: string[];
@@ -85,12 +95,13 @@ export function platformSync(options: PlatformSyncOptions): RequestSync {
   return async (previousSpec) => {
     const response = await send(`${root}/${encodeURIComponent(options.projectId)}/sync`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${options.token}`, 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...(options.token ? { authorization: `Bearer ${options.token}` } : {}), ...options.headers },
       body: JSON.stringify({
         ...(previousSpec !== undefined ? { previousSpec } : {}),
         ...(options.serviceIds?.length ? { serviceIds: options.serviceIds } : {}),
       }),
     });
+    // A host with its own error texts checks the answer in its fetch and throws there.
     if (!response.ok) throw new Error(`sync of project ${options.projectId} answered ${response.status}`);
     return (await response.json()) as SyncResponse;
   };

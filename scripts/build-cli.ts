@@ -1,7 +1,6 @@
 import { builtinModules } from 'node:module';
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { $ } from 'bun';
 import { describeWord } from '../packages/cli-kit/src/discovery';
 
 // Builds the npm packages of the command line into dist/npm/<service>, one per command line service in services/ whose
@@ -11,8 +10,9 @@ import { describeWord } from '../packages/cli-kit/src/discovery';
 //   local-workspace     @genara-io/local-workspace     studio, init, guide, and the local database; carries the built web app in app/
 //   model-editor        @genara-io/model-editor        model <noun> <verb> on the project of the folder, local or on the platform
 //   plugin-authoring    @genara-io/plugin-authoring    render, publish, plugin dev|pack|trust
-// Each package is one node bundle of the service's src/program.ts with a small bin per command word; what the bundle
-// still imports becomes its dependencies. Nothing is published here: a person runs `npm publish` in each folder.
+// Each package is one node bundle of the service's src/program.ts with a small bin per command word. The libraries of
+// this repository (packages/*) are bundled in, so a release of the command line never waits for one on npm; what the
+// bundle still imports becomes its dependencies. Nothing is published here: npm-publish.yml stages the folders.
 //
 //   bun scripts/build-cli.ts [--local] [services...]
 // Every package gets the one version of genara; `bun scripts/cli-version.ts <version>` sets it.
@@ -115,6 +115,18 @@ function copyWebApp(target: string): string[] {
   return [...new Set([...top, ...links.map((link) => link.package)])].filter((pkg) => pkg in declared || workspace.has(pkg));
 }
 
+// Every package import stays an import, except the libraries of this repository: those are bundled in from their dist.
+const externalsButWorkspace: import('bun').BunPlugin = {
+  name: 'externals-but-workspace',
+  setup(build) {
+    // A bare specifier: neither a relative path nor an absolute one.
+    build.onResolve({ filter: /^[^./]/ }, (args) => {
+      const pkg = packageOf(args.path);
+      return pkg && workspace.has(pkg) ? undefined : { path: args.path, external: true };
+    });
+  },
+};
+
 for (const name of selected) {
   const source = join(root, 'services', name);
   const manifest = readJson(join(source, 'package.json'));
@@ -124,8 +136,17 @@ for (const name of selected) {
   mkdirSync(join(target, 'dist', 'bin'), { recursive: true });
 
   // The program exports run(argv); the bins call it with their word, so one bundle serves every word of the package.
-  // --splitting keeps the lazy imports lazy, so a command that needs no database never loads its driver.
-  await $`bun build ${join(source, 'src', 'program.ts')} --target node --format esm --splitting --packages external --outdir ${join(target, 'dist')} --entry-naming main.js`.cwd(root).quiet();
+  // Splitting keeps the lazy imports lazy, so a command that needs no database never loads its driver.
+  const built = await Bun.build({
+    entrypoints: [join(source, 'src', 'program.ts')],
+    outdir: join(target, 'dist'),
+    target: 'node',
+    format: 'esm',
+    splitting: true,
+    naming: { entry: 'main.js' },
+    plugins: [externalsButWorkspace],
+  });
+  if (!built.success) throw new AggregateError(built.logs, `bundling ${name} failed`);
 
   const words: string[] = isCore ? [] : manifest.genara.commands;
   // One line per word for the overview of the core: the description of the program's command, else the words below it.

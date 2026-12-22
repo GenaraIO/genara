@@ -49,8 +49,8 @@
     "json-schema": "bun scripts/write-json-schema.ts"
   },
   "dependencies": {
-    "@genara-io/declaration": "^0.1.0",
-    "@genara-io/model": "^19.1.0",
+    "@genara-io/declaration": "workspace:^",
+    "@genara-io/model": "workspace:^",
     "typescript": "^6.0.3",
     "zod": "^4.6.7"
   },

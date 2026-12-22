@@ -6,7 +6,7 @@ import type { ProjectSpecification } from '@genara-io/model';
 import { collectPluginWarnings, type PluginWarning } from '../plugins/plugin-warnings';
 import { matchPin, pinLocalPlugins } from '../plugins/pins';
 import { findNodeModules, loadDirectorySource, loadPluginSet, readLocalPlugins, scanLocalPath, type LocalPlugins, type WantedPlugin } from '../plugins/sources';
-import { applyDiff, CONFLICT_HINT, DiskStore, formatChangeSet, openConflicts, readSpecSnapshot, rejects, writeRenderCopies } from '@genara-io/engine/sync';
+import { CONFLICT_HINT, DiskStore, readSpecSnapshot, syncFolder } from '@genara-io/sync';
 import { formatHints, readFormatSetup } from './formatter';
 import { findSpecIssues, formatSpecIssues } from '../spec/check';
 import { findUnreachedDatabases } from '../spec/model-warnings';
@@ -202,20 +202,21 @@ export async function syncRenderSpec(store: FileStore, specData: ProjectSpecific
   const appended = await readTransition(store, previous ?? null, specData, plugins, serviceIds);
   if (appended.errors.length > 0) return failed(appended.errors, mergeLogs(after.logs, appended.logs));
 
-  const diff = diffRenders(before.tree, after.tree);
-  // Without a folder on disk there is no formatter to ask; the server's edits apply as they are.
-  const formatted = await formatChangeSet(root ?? '', store, { ops: diff.ops.filter((op) => (op.op === 'rename' ? op.from !== SPEC_SNAPSHOT_PATH && op.to !== SPEC_SNAPSHOT_PATH : op.path !== SPEC_SNAPSHOT_PATH)) }, root === undefined ? () => ({}) : undefined, root === undefined ? undefined : readFormatSetup(root), before.tree);
-  const changeSet = formatted.changeSet;
-  const applied = applyDiff(store, changeSet);
-  writeRenderCopies(store, formatted.copies);
-  for (const [file, text] of rejects(changeSet, applied.conflicts)) store.write(`${file}.rej`, text);
+  // The same sync as `genara run`, with the change set from the two local renders in place of the server's.
+  const [oldTree, newTree] = [before.tree, after.tree];
+  const synced = await syncFolder({
+    root: root ?? '',
+    store,
+    requestSync: async () => ({ spec: specData, changeSet: diffRenders(oldTree, newTree), previous: Object.fromEntries(oldTree) }),
+    // Without a folder on disk there is no formatter to ask; the edits apply as they are.
+    format: root === undefined ? false : readFormatSetup(root),
+  });
   for (const file of appended.files) store.write(file.path, file.content);
   const added = appended.files.map((file) => file.path);
-  // The kernel always renders the snapshot, so the next sync diffs against exactly these bytes.
-  store.write(SPEC_SNAPSHOT_PATH, after.tree.get(SPEC_SNAPSHOT_PATH)!);
-  const conflicts = openConflicts(store, applied.conflicts.map((conflict) => conflict.path));
+  const applied = { changed: synced.written, created: synced.created, deleted: synced.deleted, drifted: synced.merged };
+  const conflicts = synced.conflicts;
   const summary = countRender(after.tree, after.owners, before.owners, { ...applied, changed: [...applied.changed, ...added], created: [...applied.created, ...added], conflicts });
-  return { ok: conflicts.length === 0, written: [...applied.changed, ...added], deleted: applied.deleted, merged: applied.drifted, conflicts, logs: mergeLogs(after.logs, appended.logs), errors: [], serviceIds: after.serviceIds, hints: formatHints(formatted), summary, warnings: findUnreachedDatabases(specData) };
+  return { ok: conflicts.length === 0, written: [...applied.changed, ...added], deleted: applied.deleted, merged: applied.drifted, conflicts, logs: mergeLogs(after.logs, appended.logs), errors: [], serviceIds: after.serviceIds, hints: formatHints(synced), summary, warnings: findUnreachedDatabases(specData) };
 }
 
 /** The counts of one sync: the rendered files against what the sync changed, per plugin by the plugin that wrote each file. */

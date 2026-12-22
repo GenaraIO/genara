@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@genara-io/plugin-sdk": "^0.13.0"
+    "@genara-io/plugin-sdk": "workspace:^"
   },
   "devDependencies": {
     "@types/bun": "latest"

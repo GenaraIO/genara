@@ -1,4 +1,4 @@
-import type { SyncResponse } from '@genara-io/engine/sync';
+import { platformSync, type SyncResponse } from '@genara-io/sync';
 import type { Credentials } from '../../core/src/config';
 import { CliError, parseRetryAfter } from '../../core/src/errors';
 
@@ -167,17 +167,21 @@ export async function fetchSync(
   previousSpec?: unknown,
   serviceIds?: string[],
 ): Promise<SyncResult> {
-  const body = {
-    ...(previousSpec !== undefined ? { previousSpec } : {}),
-    ...(serviceIds?.length ? { serviceIds } : {}),
-  };
-  const response = await platformFetch(`${codegenRoot(credentials.apiBase)}/${encodeURIComponent(projectId)}/sync`, {
-    method: 'POST',
-    headers: authed(credentials),
-    body: JSON.stringify(body),
-  }, 'render');
-  if (!response.ok) await failed(response, 'sync');
-  return await readJson<SyncResult>(response);
+  // The route and body come from @genara-io/sync, as for every host; the errors and retries are this command line's.
+  const request = platformSync({
+    apiBase: credentials.apiBase,
+    codegenUrl: codegenRoot(credentials.apiBase),
+    projectId,
+    serviceIds,
+    headers: authed(credentials) as Record<string, string>,
+    fetch: (async (url: string, init: RequestInit) => {
+      const response = await platformFetch(url, init, 'render');
+      if (!response.ok) await failed(response, 'sync');
+      // Parsed here, so an HTML page gets this command line's hint about the address.
+      return Response.json(await readJson<unknown>(response));
+    }) as typeof fetch,
+  });
+  return await request(previousSpec);
 }
 
 /**

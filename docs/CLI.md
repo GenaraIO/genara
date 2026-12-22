@@ -38,7 +38,10 @@ Releasing: a push to main is enough. The workflow `npm-publish.yml` builds the c
 newest version on npm (`scripts/cli-release.ts`); when the program changed, it stages the next patch (0.3.0, then
 0.3.1), and a maintainer approves it on npmjs.com. A new minor or major is set by hand, `bun scripts/cli-version.ts 0.4.0`
 in every command line service, and goes out as it is. While the version starts with 0, a minor step may break, a patch
-only fixes. A version that waits for its approval holds back the next one.
+only fixes. A version that waits for its approval holds back the next one. The command line bundles the libraries of
+this repository (`packages/*`), so it never waits for one of them on npm. Only `plugin-authoring` and `local-workspace`
+depend on the packages plugins load at run time (`@genara-io/plugin-sdk`, `@genara-io/model` and the like); approve those
+first when a run stages both.
 
 ## Global options
 

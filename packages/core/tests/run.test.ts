@@ -4,7 +4,7 @@ import { sha256 } from '@genara-io/plugin-sdk';
 import { diffRenders, type ChangeOp } from '@genara-io/engine';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { CONFLICT_HINT, DiskStore } from '@genara-io/engine/sync';
+import { CONFLICT_HINT, DiskStore } from '@genara-io/sync';
 
 let answer: { spec: unknown; changeSet: { ops: ChangeOp[] } } = { spec: {}, changeSet: { ops: [] } };
 const requests: { path: string; auth: string | null; body: Record<string, unknown> }[] = [];

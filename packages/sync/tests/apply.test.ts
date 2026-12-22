@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { sha256 } from '@genara-io/plugin-sdk';
-import { diffRenders } from '../../src/kernel/change-set';
+import { diffRenders } from '@genara-io/engine';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { DiskStore } from '../../src/sync/disk-store';
-import { applyDiff, rejects } from '../../src/sync/apply';
+import { DiskStore } from '../src/disk-store';
+import { applyDiff, rejects } from '../src/apply';
 
 const roots: string[] = [];
 

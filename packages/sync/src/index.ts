@@ -2,7 +2,7 @@
 export { syncFolder, platformSync, type PlatformSyncOptions, type RequestSync, type SyncFolderOptions, type SyncFolderResult, type SyncResponse } from './sync-folder';
 export { DiskStore, ensureStateDir, STATE_DIR } from './disk-store';
 export { applyDiff, CONFLICT_HINT, KEPT_PREFIX, openConflicts, rejects, type ApplyDiffResult } from './apply';
-export { formatChangeSet, RENDER_COPY_DIR, writeRenderCopies, type FormattedChangeSet, type PreviousRender } from './format-sync';
+export { formatChangeSet, RENDER_COPY_DIR, writeRenderCopies, type FormattedChangeSet, type PickFormatter, type PreviousRender } from './format-sync';
 export {
   buildCommandFormatters,
   formatChecksum,
@@ -18,4 +18,4 @@ export {
   type FormatSetup,
   type MissingFormatter,
 } from './formatter';
-export { readSpecSnapshot, writeSpecSnapshot } from '../kernel/spec-snapshot';
+export { readSpecSnapshot, writeSpecSnapshot } from './spec-snapshot';

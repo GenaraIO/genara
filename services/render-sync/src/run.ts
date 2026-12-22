@@ -1,4 +1,4 @@
-import { CONFLICT_HINT, syncFolder } from '@genara-io/engine/sync';
+import { CONFLICT_HINT, syncFolder } from '@genara-io/sync';
 import { fetchSync } from '../../../packages/cli-kit/src/platform';
 import { CliError } from '../../../packages/core/src/errors';
 import { requireCredentials, requirePlatformProject } from '../../../packages/core/src/config';

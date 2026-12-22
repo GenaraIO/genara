@@ -48,7 +48,7 @@ concurrency:
 
 env:
   # Dependency order: genarajs and model depend on none of the others.
-  PACKAGES: packages/genarajs packages/model packages/declaration packages/plugin-sdk packages/engine packages/plugin-testing
+  PACKAGES: packages/genarajs packages/model packages/declaration packages/plugin-sdk packages/engine packages/sync packages/plugin-testing
   # The core last: installing @genara-io/cli pulls in the extensions.
   CLI_PACKAGES: dist/npm/render-sync dist/npm/model-editor dist/npm/plugin-authoring dist/npm/local-workspace dist/npm/extension-manager
 
@@ -85,14 +85,19 @@ jobs:
             echo "::endgroup::"
           done
 
+      # A library that cannot be staged (a new one not on npm yet, a missing trusted publisher) does not hold back
+      # the command line, which bundles the libraries; the last step fails the run for it.
       - name: Stage the libraries npm lacks
+        id: libraries
+        continue-on-error: true
         env:
           DRY_RUN: ${{ inputs.dry-run == true }}
         run: bash scripts/stage-npm.sh "Libraries" $PACKAGES
 
-      # The command line packages (dist/npm/<service>) depend on the libraries above by version; staged ones are
-      # approved first. They carry the built web app (genara studio), so it is built here too. cli-release.ts
-      # builds them at the version they go out with, or says that nothing changed since the newest on npm.
+      # The command line packages (dist/npm/<service>) bundle the libraries of this repository, so they wait for no
+      # library on npm; only the packages plugins load at run time are dependencies, at their newest version on npm.
+      # They carry the built web app (genara studio), so it is built here too. cli-release.ts builds them at the
+      # version they go out with, or says that nothing changed since the newest on npm.
       - name: Build the command line at its next version
         id: release
         run: |
@@ -107,3 +112,9 @@ jobs:
         env:
           DRY_RUN: ${{ inputs.dry-run == true }}
         run: bash scripts/stage-npm.sh "Command line ${{ steps.release.outputs.version }}" $CLI_PACKAGES
+
+      - name: Fail when a library could not be staged
+        if: steps.libraries.outcome == 'failure'
+        run: |
+          echo "::error::A library could not be staged; the summary of the step above names it."
+          exit 1

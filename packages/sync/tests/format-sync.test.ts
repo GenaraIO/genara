@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import { sha256 } from '@genara-io/plugin-sdk';
-import { applyChangeSet, diffRenders, type ChangeOp } from '../../src/kernel/change-set';
-import type { FileStore } from '../../src/kernel/file-store';
-import { MemoryStore } from '../../src/kernel/memory-store';
-import { formatChangeSet, RENDER_COPY_DIR, writeRenderCopies } from '../../src/sync/format-sync';
-import { pickFormatter, type FormatterLookup } from '../../src/sync/formatter';
+import { applyChangeSet, diffRenders, type ChangeOp } from '@genara-io/engine';
+import type { FileStore } from '@genara-io/engine';
+import { MemoryStore } from '@genara-io/engine';
+import { formatChangeSet, RENDER_COPY_DIR, writeRenderCopies } from '../src/format-sync';
+import { pickFormatter, type FormatterLookup } from '../src/formatter';
 
 // Stands in for prettier or biome. Matches a line break not followed by an empty line, `}` or the end, and indents that line by two spaces.
 const indent = async (text: string) => text.replace(/\n(?!\n|}|$)/g, '\n  ');

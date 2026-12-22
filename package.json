@@ -15,7 +15,7 @@
     "dev": "cd packages/frontend && bun run dev",
     "serve": "cd packages/frontend && bun run dev",
     "serve:prod": "cd packages/frontend && bun run start",
-    "build:packages": "for p in packages/genarajs packages/model packages/declaration packages/plugin-sdk packages/engine packages/plugin-testing; do (cd $p && bun run build) || exit 1; done",
+    "build:packages": "for p in packages/genarajs packages/model packages/declaration packages/plugin-sdk packages/engine packages/sync packages/plugin-testing; do (cd $p && bun run build) || exit 1; done",
     "smoke": "cd \"$(mktemp -d)\" && node \"$OLDPWD/dist/npm/cli/dist/bin/genara.js\" help >/dev/null && echo smoke: genara runs from an empty folder",
     "render": "bun services/extension-manager/src/main.ts render --plugins ./plugins --into . --spec",
     "build:app": "cd packages/frontend && bun run build",
@@ -24,10 +24,10 @@
     "start": "cd services/genara-oss && nest start"
   },
   "dependencies": {
-    "@genara-io/engine": "^0.1.0",
-    "@genara-io/model": "^19.1.0",
-    "@genara-io/plugin-sdk": "^0.13.0",
-    "@genara-io/plugin-testing": "^0.1.0",
+    "@genara-io/engine": "workspace:^",
+    "@genara-io/model": "workspace:^",
+    "@genara-io/plugin-sdk": "workspace:^",
+    "@genara-io/plugin-testing": "workspace:^",
     "@libsql/client": "^0.17.0",
     "@modelcontextprotocol/server": "2.3.1",
     "@nestjs/common": "^12.0.1",

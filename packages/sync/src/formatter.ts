@@ -159,7 +159,7 @@ function loadBiome(dir: string): Formatter | undefined {
  * The formatter for one file: the first format command whose glob matches wins. Else, for a code file, the
  * nearest package.json up to the project root that declares @biomejs/biome or prettier decides; Biome wins over prettier.
  */
-export function pickFormatter(root: string, file: string, cache = new Map<string, FormatterLookup>(), commands: CommandFormatter[] = []): FormatterLookup {
+export function pickFormatter(root: string, file: string, cache: Map<string, FormatterLookup> = new Map(), commands: CommandFormatter[] = []): FormatterLookup {
   // Globs match the path from the project root with forward slashes, on Windows too.
   const custom = commands.find((entry) => path.posix.matchesGlob(file, entry.files));
   if (custom) return { formatter: custom };

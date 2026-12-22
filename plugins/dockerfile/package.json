@@ -8,9 +8,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {
-    "@genara-io/engine": "^0.1.0",
-    "@genara-io/plugin-sdk": "^0.13.0",
-    "@genara-io/plugin-testing": "^0.1.0",
+    "@genara-io/engine": "workspace:^",
+    "@genara-io/plugin-sdk": "workspace:^",
+    "@genara-io/plugin-testing": "workspace:^",
     "@types/bun": "latest",
     "@genara/fastapi": "workspace:*",
     "@genara/gitlab-ci-yml": "workspace:*",

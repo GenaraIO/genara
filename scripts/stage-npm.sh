@@ -39,13 +39,22 @@ for dir in "$@"; do
   flags=(--access public --provenance)
   [ "${DRY_RUN:-false}" = "true" ] && flags+=(--dry-run)
   echo "::group::npm stage publish $name@$version"
-  if (cd "$dir" && npm stage publish "${flags[@]}"); then
+  # bun packs it: a workspace:^ dependency becomes ^<version of that package>, which npm would publish verbatim.
+  packed=$(mktemp -d)
+  tarball="$packed/$(cd "$dir" && bun pm pack --destination "$packed" --quiet | tail -1 | xargs basename)"
+  log="$packed/stage.log"
+  if (cd "$dir" && npm stage publish "$tarball" "${flags[@]}" 2>&1 | tee "$log"; exit "${PIPESTATUS[0]}"); then
     staged="$staged $name@$version"
+  elif grep -q "Cannot stage previously published version" "$log"; then
+    # Approved while this run was on its way: it is on npm now.
+    echo "$name@$version was published meanwhile, skipped"
+    skipped="$skipped $name@$version"
   else
     # 404: no trusted publisher for this repository and workflow. 403 "OIDC permission denied": it lacks "npm stage publish".
     echo "::error::npm stage publish $name@$version failed. On npmjs.com, register this workflow as the trusted publisher of $name with the permission npm stage publish."
     failed="$failed $name@$version"
   fi
+  rm -rf "$packed"
   echo "::endgroup::"
 done
 

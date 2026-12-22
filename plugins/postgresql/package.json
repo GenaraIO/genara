@@ -10,12 +10,12 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@genara-io/model": "^19.1.0",
-    "@genara-io/plugin-sdk": "^0.13.0"
+    "@genara-io/model": "workspace:^",
+    "@genara-io/plugin-sdk": "workspace:^"
   },
   "devDependencies": {
-    "@genara-io/engine": "^0.1.0",
-    "@genara-io/plugin-testing": "^0.1.0",
+    "@genara-io/engine": "workspace:^",
+    "@genara-io/plugin-testing": "workspace:^",
     "@types/bun": "latest"
   }
 }

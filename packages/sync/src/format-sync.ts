@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { sha256 } from '@genara-io/plugin-sdk';
-import { applyChangeSet, diffRenders, type ChangeOp, type ChangeSet } from '../kernel/change-set';
-import type { FileStore } from '../kernel/file-store';
+import { applyChangeSet, diffRenders, type ChangeOp, type ChangeSet, type FileStore } from '@genara-io/engine';
 import { buildCommandFormatters, pickFormatter, type CommandFormatter, type FormatSetup, type FormatterLookup, type MissingFormatter } from './formatter';
 
 /**
@@ -37,7 +36,7 @@ const applyRaw = (rawOld: string, op: ChangeOp & { op: 'edit' }): string | undef
   return result.conflicts.length > 0 ? undefined : result.files.get(op.path);
 };
 
-type PickFormatter = (root: string, file: string, cache: Map<string, FormatterLookup>, commands: CommandFormatter[]) => FormatterLookup;
+export type PickFormatter = (root: string, file: string, cache: Map<string, FormatterLookup>, commands: CommandFormatter[]) => FormatterLookup;
 
 /** The raw text a change starts from: the server's old render, the kept copy, or the file itself while it is still exactly the old render. */
 const readRawBase = (store: FileStore, pending: Map<string, string | null>, previous: PreviousRender, file: string, expectedSha256: string | undefined): string | undefined => {
@@ -52,7 +51,7 @@ const readRawBase = (store: FileStore, pending: Map<string, string | null>, prev
  * leaves them: old and new render are formatted the same way, and only their difference is applied.
  * Hand edits outside that difference stay; a file without a formatter gets the server's edits unchanged.
  */
-export async function formatChangeSet(root: string, store: FileStore, changeSet: ChangeSet, pick: PickFormatter = pickFormatter, setup: FormatSetup = NO_COMMANDS, previous: PreviousRender = new Map()): Promise<FormattedChangeSet> {
+export async function formatChangeSet(root: string, store: FileStore, changeSet: ChangeSet, pick: PickFormatter = pickFormatter, setup: FormatSetup = NO_COMMANDS, previous: PreviousRender = new Map<string, string>()): Promise<FormattedChangeSet> {
   const cache = new Map<string, FormatterLookup>();
   const failures = new Set<string>();
   const commands = setup.allowed ? buildCommandFormatters(root, setup.declared, failures) : [];

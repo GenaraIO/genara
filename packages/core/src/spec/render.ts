@@ -4,7 +4,7 @@ import type { ProjectSpecification } from '@genara-io/model';
 import { getDb } from '../db';
 import { linkFolderToLocalProject } from '../config';
 import { loadPreviousPlugins, syncRenderSpec, type SyncResult } from '../sync/render';
-import { DiskStore } from '@genara-io/engine/sync';
+import { DiskStore } from '@genara-io/sync';
 import { loadPluginSet, readLocalPlugins, scanLocalPath, type LocalSource } from '../plugins/sources';
 import { buildProjectSpecification } from './export';
 import { findUnreachedDatabases } from './model-warnings';

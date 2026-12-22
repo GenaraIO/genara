@@ -12,8 +12,8 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@genara-io/model": "^19.1.0",
-    "@genara-io/plugin-sdk": "^0.13.0",
+    "@genara-io/model": "workspace:^",
+    "@genara-io/plugin-sdk": "workspace:^",
     "@tanstack/react-query": "5.101.4",
     "@xyflow/react": "12.8.6",
     "axios": "1.20.0",

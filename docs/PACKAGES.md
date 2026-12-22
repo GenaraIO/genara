@@ -8,10 +8,15 @@ uses it, so a feature is written once.
 ## The rule
 
 - Code that an interface **outside this repository** needs goes into a published package: `@genara-io/engine`,
-  `@genara-io/model`, `@genara-io/plugin-sdk` and the rest under `packages/` that are not private.
+  `@genara-io/sync`, `@genara-io/model`, `@genara-io/plugin-sdk` and the rest under `packages/` that are not private.
+- Inside this repository a library names another as `"workspace:^"`: bun links the folder, whatever its version. Packing
+  (`bun pm pack`, which `scripts/stage-npm.sh` runs before `npm stage publish`) writes `^<version>` in its place, so
+  other projects resolve it from npm as usual. `file:` would stay `file:` in the published package.
 - `packages/core` and `packages/cli-kit` are private (`"private": true`). Only the command line and the local Studio
-  in this repository use them, through relative imports; the command line bundles them. A platform service never
-  imports them, and never copies them either: what it needs moves into a published package first.
+  in this repository use them, through relative imports. A platform service never imports them, and never copies
+  them either: what it needs moves into a published package first.
+- The command line bundles every library of this repository, so a release of it never waits for one on npm. Only the
+  packages plugins load at run time stay dependencies of `plugin-authoring` and `local-workspace`.
 
 ## Features
 
@@ -19,7 +24,7 @@ uses it, so a feature is written once.
 |---|---|---|---|---|---|
 | Render a spec with a plugin stack | `@genara-io/engine` (`renderProject`, `applyStack`) | `genara render` | export, render to folder | code generator, plugin runner | `plugin-testing` |
 | Change sets: diff two renders, apply edits with merge | `@genara-io/engine` (`diffRenders`, `applyChangeSet`, `syncChangeSet`) | via the sync | via the sync | code generator (`/sync`) | – |
-| Sync a project folder: edits on disk, formatter, `.rej` on conflicts, spec snapshot | `@genara-io/engine/sync` (`syncFolder`, `platformSync`, `DiskStore`) | `genara run`, `genara watch` | render to folder | git-publisher | – |
+| Sync a project folder: edits on disk, formatter, `.rej` on conflicts, spec snapshot | `@genara-io/sync` (`syncFolder`, `platformSync`, `DiskStore`) | `genara run`, `genara watch` | render to folder | git-publisher | – |
 | Load plugin bundles and folders, runner protocol | `@genara-io/engine/runtime` | `genara render`, `genara plugin dev` | render | code generator, plugin runner | – |
 | The model types and the spec | `@genara-io/model` | everywhere | everywhere | everywhere | everywhere |
 | Plugin API: manifest, workspace, helpers | `@genara-io/plugin-sdk` | plugin commands | – | plugin runner, plugin service | every plugin |
@@ -33,10 +38,10 @@ uses it, so a feature is written once.
 
 ## The sync for a host outside this repository
 
-`@genara-io/engine/sync` is what `genara run` does, as a function that prints nothing:
+`@genara-io/sync` is what `genara run` does, as a function that prints nothing:
 
 ```ts
-import { platformSync, syncFolder } from '@genara-io/engine/sync';
+import { platformSync, syncFolder } from '@genara-io/sync';
 
 const result = await syncFolder({
   root: repo,
