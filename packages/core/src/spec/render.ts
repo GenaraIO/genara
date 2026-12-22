@@ -7,6 +7,7 @@ import { loadPreviousPlugins, syncRenderSpec, type SyncResult } from '../sync/re
 import { DiskStore } from '../sync/disk-store';
 import { loadPluginSet, readLocalPlugins, scanLocalPath, type LocalSource } from '../plugins/sources';
 import { buildProjectSpecification } from './export';
+import { findUnreachedDatabases } from './model-warnings';
 
 export type RenderToFolderOptions = {
   pluginsDir?: string;
@@ -82,6 +83,8 @@ export async function renderProjectToFolder(projectId: string, options: RenderTo
     if (previous.errors.length > 0) return emptyResult(projectId, project.folder_path, dryRun, previous.errors);
     const result = await syncRenderSpec(store, spec, set.plugins, options.services, previous.plugins, project.folder_path);
     const changed = result.written.length + result.deleted.length + result.merged.length + result.conflicts.length;
-    return { ...result, projectId, folder: project.folder_path, unchanged: result.ok && changed === 0, dryRun, pluginSources: set.from };
+    // A local project: `databases link` answers 501 here, so the warning names only the workflow arrow.
+    const warnings = result.warnings && findUnreachedDatabases(spec, { local: true });
+    return { ...result, warnings, projectId, folder: project.folder_path, unchanged: result.ok && changed === 0, dryRun, pluginSources: set.from };
   });
 }
