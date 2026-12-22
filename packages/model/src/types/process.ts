@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { namePattern, idPattern } from "./helpers/regex-validation-patterns";
-import { timestampType, type TimestampType } from "./helpers/common-zod-types";
+import { idPattern } from "./helpers/regex-validation-patterns";
+import { displayNameType, timestampType, type TimestampType } from "./helpers/common-zod-types";
 
 // Required, not `descriptionType` (that one is optional) — Prisma's Process.description is a
 // required column (empty string allowed, undefined is not), unlike every other entity's.
@@ -25,12 +25,8 @@ export const ProcessSchema: z.ZodObject<
   projectId: z.string().optional(),
   createdAt: timestampType,
   updatedAt: timestampType,
-  name: z
-    .string()
-    .min(1, "Name is required")
-    .max(100, "Name must be less than 100 characters")
-    .trim()
-    .regex(namePattern, "Name contains invalid characters"),
+  // Letters of any script, as the platform takes them: "Datentyp ändern".
+  name: displayNameType,
   description: requiredDescriptionType,
   // The service it runs on, its one workload; the specification checks that it exists, see processIssues.
   serviceId: z

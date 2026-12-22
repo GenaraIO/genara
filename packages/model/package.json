@@ -1,6 +1,6 @@
 {
   "name": "@genara-io/model",
-  "version": "19.3.0",
+  "version": "19.4.0",
   "description": "This project contains zod schemas and types for Genara project specifications and other specifications",
   "homepage": "https://github.com/GenaraIO/genara/tree/main/packages/model#readme",
   "bugs": {

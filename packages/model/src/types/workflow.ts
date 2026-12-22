@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { WorkflowConnectorSchema } from "./workflow-connector.js";
 import { WorkflowElementSchema } from "./workflow-element.js";
-import { namePattern, idPattern } from "./helpers/regex-validation-patterns.js";
+import { idPattern } from "./helpers/regex-validation-patterns.js";
 import {
   descriptionType,
+  displayNameType,
   timestampType,
   type TimestampType,
 } from "./helpers/common-zod-types.js";
@@ -25,12 +26,8 @@ export const WorkflowSchema: z.ZodObject<
   projectId: z.string().optional(),
   createdAt: timestampType,
   updatedAt: timestampType,
-  name: z
-    .string()
-    .min(1, "Name is required")
-    .max(100, "Name must be less than 100 characters")
-    .trim()
-    .regex(namePattern, "Name contains invalid characters"),
+  // Letters of any script, as the platform takes them: "Datentyp ändern".
+  name: displayNameType,
   description: descriptionType,
   elements: z.record(
     z

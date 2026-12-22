@@ -117,7 +117,7 @@
     },
     "packages/model": {
       "name": "@genara-io/model",
-      "version": "19.3.0",
+      "version": "19.4.0",
       "dependencies": {
         "zod": "^4.6.7",
       },

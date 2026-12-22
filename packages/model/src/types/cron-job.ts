@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { idPattern, namePattern } from "./helpers/regex-validation-patterns";
+import { idPattern } from "./helpers/regex-validation-patterns";
 import {
   descriptionType,
+  displayNameType,
   timestampType,
   type TimestampType,
 } from "./helpers/common-zod-types";
@@ -70,12 +71,8 @@ export const CronJobSchema: z.ZodObject<{
   projectId: z.string().optional(),
   createdAt: timestampType,
   updatedAt: timestampType,
-  name: z
-    .string()
-    .min(1, "Name is required")
-    .max(100, "Name must be less than 100 characters")
-    .trim()
-    .regex(namePattern, "Name contains invalid characters"),
+  // Letters of any script, as the platform takes them: "Datentyp ändern".
+  name: displayNameType,
   description: descriptionType,
   schedule: z.string().max(100).refine(isCronSchedule, "Invalid cron schedule"),
   timezone: z
