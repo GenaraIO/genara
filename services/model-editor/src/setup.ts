@@ -1,11 +1,18 @@
 import { CommanderError, type Command } from 'commander';
-import { BACKENDS, backendOf, findProjectRoot, platformProjectOf, readProjectState, requireCredentials, type Backend, type Credentials, type ProjectState } from '../../../packages/core/src/config';
+import { BACKENDS, backendOf, findProjectRoot, readProjectState, requireCredentials, type Backend, type Credentials, type ProjectState } from '../../../packages/core/src/config';
 import { CliError } from '../../../packages/core/src/errors';
 import { callPlatformProjectApi, fetchProjects, type ProjectSummary } from '../../../packages/cli-kit/src/platform';
 import { openLocalApi, type ResourceLink } from '../../../packages/cli-kit/src/studio-link';
-import { acceptPluginRefs, addGlobalOptions, apiTransport, currentFlags, defaultProject, printAnswer, refuseEmptyUpdates, report as reportFailure } from '../../../packages/cli-kit/src/commander';
+import { acceptPluginRefs, acceptShortFields, acceptWordAs, addGlobalOptions, apiTransport, currentFlags, defaultProject, printAnswer, refuseEmptyUpdates, report as reportFailure } from '../../../packages/cli-kit/src/commander';
 import { nameOwners, unnamedOwners } from './owners.js';
-import { setDefaultTransport, setPrinter } from './transport.js';
+import { setDefaultTransport, setPrinter, type ApiRequest } from './transport.js';
+import { resolveNames } from '../../../packages/cli-kit/src/names';
+import { deleteAskingFirst } from '../../../packages/cli-kit/src/cascade';
+import { applyModel, readModelFile } from './apply.js';
+import { commandFor } from './program.js';
+import { call, print } from './transport.js';
+import { askYesNo } from '../../../packages/cli-kit/src/flags';
+import { hasTerminal } from '../../../packages/cli-kit/src/prompt';
 import { runSchema } from './schema.js';
 
 /**
@@ -15,6 +22,7 @@ import { runSchema } from './schema.js';
  * Your code goes here; the render keeps your edits.
  */
 export function setup(program: Command): void {
+  registerApply(program);
   addGlobalOptions(program, { silence: false, details: true });
   program.option('--backend <name>', 'local or cloud: where the model is edited; defaults to the backend of the project folder');
   const root = findProjectRoot(process.cwd());
@@ -27,6 +35,9 @@ export function setup(program: Command): void {
   addSchemaCommand(program);
   refuseEmptyUpdates(program);
   acceptPluginRefs(program);
+  acceptShortFields(program);
+  // `genara model search order`: the word is what --q looks for.
+  acceptWordAs(program, ['model', 'search'], '--q', 'word');
   defaultProject(program, state && backend ? projectOf(state, backend) : undefined);
   program.hook('preAction', (_program, action) => {
     named = projectKeyOf(action);
@@ -43,13 +54,63 @@ export function setup(program: Command): void {
     const query = named !== undefined && request.query?.projectId === named ? { ...request.query, projectId: await resolveProject(credentials, named) } : request.query;
     return callPlatformProjectApi(credentials, { ...request, segments, query });
   });
-  setDefaultTransport(async (request) => {
+  const send = async (request: ApiRequest): Promise<unknown> => {
     if (backend === undefined) throw noFolder();
     if (backend === 'local') return local(request);
     const answer = await cloud(request);
     if (!currentFlags().json && unnamedOwners(answer).some((id) => !owners.has(id))) await learnOwners(requireCredentials());
     return answer;
-  });
+  };
+  // A name works wherever an id is asked for: `--service orders`, `services get orders`.
+  // A delete that others depend on asks once, in a terminal or with --yes, instead of three commands and a hash.
+  const cascade = (request: ApiRequest) =>
+    deleteAskingFirst(request, send, {
+      yes: currentFlags().yes === true,
+      interactive: hasTerminal() && !currentFlags().json,
+      ask: (question) => askYesNo(question),
+      say: (line) => process.stderr.write(`${line}\n`),
+    });
+  setDefaultTransport(async (request) => cascade(await resolveNames(request, (path) => send({ method: 'GET', path }))));
+}
+
+/** `genara model apply -f shop.yaml`: the model of a file, created or changed entry by entry (apply.ts). */
+function registerApply(program: Command): void {
+  commandFor(program, ['model', 'apply'])
+    .description('create or change the entries of a YAML or JSON file, each found by its name')
+    .addHelpText(
+      'after',
+      `
+Each resource is a key with a list of entries, in the spelling of the commands (data-types or dataTypes). An entry that
+exists by its name is changed, the others are created; names work where ids are asked for, and a field may be short.
+
+Example shop.yaml:
+  services:
+    - name: orders
+      baseUrl: /orders
+  data-types:
+    - name: Order
+      fields: [id:STRING, total:DOUBLE, 'items:Item[]']
+    - name: Item
+      fields: [sku:STRING, 'note:STRING?']
+  endpoints:
+    - service: orders
+      name: List orders
+      method: GET
+      path: /orders
+
+Examples:
+  genara model apply -f shop.yaml
+  genara model apply -f shop.yaml --plan`,
+    )
+    .requiredOption('--project <value>', 'id of the project')
+    .requiredOption('-f, --file <path>', 'the YAML or JSON file')
+    .option('--plan', 'show what would be created or changed and write nothing')
+    .action(async (options: { project: string; file: string; plan?: boolean }) => {
+      const changes = await applyModel(readModelFile(options.file), options.project, call, { plan: options.plan === true });
+      if (currentFlags().json) return print({ plan: options.plan === true, changes });
+      for (const change of changes) process.stdout.write(`  ${(options.plan ? `would ${change.action}` : change.action === 'create' ? 'created' : 'updated').padEnd(14)} ${change.resource} ${change.name}\n`);
+      process.stdout.write(`${changes.length || 'nothing'} ${options.plan ? 'would change; nothing written (--plan)' : 'applied'}\n`);
+    });
 }
 
 const SCHEMA_HELP = `
@@ -58,8 +119,11 @@ required fields, allowed values. A part kept by id (services, tables …) answer
 \`genara model <noun> create --help\` names the options of a command; the server sets ids, project and timestamps.
 Data types list their fields inline (--fields); one field is \`genara model schema fields\`.
 
+\`genara model schema spec\` is the whole file, as \`genara render --spec\` takes it.
+
 Examples:
   genara model schema              the parts
+  genara model schema spec         the whole specification file
   genara model schema tables       one table: columns, foreignKeys, indexes
   genara model schema endpoints`;
 
@@ -70,7 +134,7 @@ function addSchemaCommand(program: Command): void {
   model
     .command('schema')
     .description('print the JSON Schema of a part of the model: services, endpoints, data-types, fields, tables …')
-    .argument('[part]', 'a part of the specification, as the nouns name it; none lists them')
+    .argument('[part]', 'a part of the specification, as the nouns name it, or spec for the whole file; none lists them')
     .addHelpText('after', SCHEMA_HELP)
     .action((part: string | undefined) => runSchema(part, currentFlags().json === true));
 }
@@ -103,9 +167,9 @@ export function chooseBackend(flag: string | undefined, state: ProjectState | nu
   return state ? backendOf(state) : undefined;
 }
 
-/** The folder's project on a backend: its own there, or on the platform the one a local project is linked to. */
+/** The folder's project on a backend: its own when it lives there; on the other one the folder has none. */
 export function projectOf(state: ProjectState, on: Backend): string | undefined {
-  return on === 'cloud' ? platformProjectOf(state) : backendOf(state) === 'local' ? state.projectId : undefined;
+  return backendOf(state) === on ? state.projectId : undefined;
 }
 
 async function learnOwners(credentials: Credentials): Promise<void> {

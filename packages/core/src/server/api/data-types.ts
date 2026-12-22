@@ -62,10 +62,11 @@ async function findBrokenEnumFields(projectId: string, fields: DataTypeField[]):
 type ResolvedType = { dataTypeId: string; isPredefinedDataType: boolean; dataTypePlugin: string | null };
 
 // A vocabulary or plugin type is taken at face value; "not predefined" means the project's own type, even one named like a predefined one.
+// The project's own type is named by its name or, as the platform takes it, by its id.
 async function resolveFieldType(tx: Tx, projectId: string, field: DataTypeField): Promise<ResolvedType | null> {
   if (field.isPredefined || field.typePlugin) return { dataTypeId: field.type.trim().toUpperCase(), isPredefinedDataType: true, dataTypePlugin: field.typePlugin ?? null };
   const own = async (): Promise<ResolvedType | null> => {
-    const row = await tx.dataType.findFirst({ where: { project_id: projectId, name: field.type }, select: { id: true } });
+    const row = await tx.dataType.findFirst({ where: { project_id: projectId, OR: [{ name: field.type }, { id: field.type }] }, select: { id: true } });
     return row ? { dataTypeId: row.id, isPredefinedDataType: false, dataTypePlugin: null } : null;
   };
   if (field.isPredefined === false) {

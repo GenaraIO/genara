@@ -184,7 +184,7 @@ describe('dispatch without the extensions installed', () => {
     const nouns = Array.from({ length: 10 }, (_, index) => found(`noun${index}`, '@genara-io/model-editor-local', 'list, get', 'edit local projects: services and the rest'));
     const text = formatOverview(new Map([found('studio', '@genara-io/local-workspace', 'open the web app'), found('login', '@genara-io/render-sync', 'sign in'), found('cloud', '@genara-io/model-editor-cloud', '', 'edit platform projects'), ...nouns]));
     const lines = text.split('\n');
-    expect(lines.slice(2, 6)).toEqual(['Commands:', '  login      sign in', '  studio     open the web app', '  cloud      edit platform projects']);
+    expect(lines.slice(2, 6)).toEqual(['Commands:', '  login       sign in', '  studio      open the web app', '  cloud       edit platform projects']);
     expect(text).toContain('Edit local projects (genara <noun> <verb>):\n  noun0, noun1,');
     expect(text).not.toContain('  noun0  ');
   });

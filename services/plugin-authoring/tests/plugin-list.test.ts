@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import { firstSentence, formatCatalog, searchCatalog } from '../src/handlers/plugin-list';
+import { firstSentence, formatCatalog, hideOlderNames, searchCatalog } from '../src/handlers/plugin-list';
 
 const rows = [
-  { id: 'genara/nestjs', path: 'genara/nestjs', version: '0.10.0', description: 'NestJS apps for the services. Each service is its own app.' },
-  { id: 'genara/zod', path: 'genara/zod', version: '1.0.0', displayName: 'Zod schemas', description: 'Schemas of the data types.' },
+  { id: 'genara/nestjs', path: 'genara/nestjs', version: '0.10.0', category: 'framework', description: 'NestJS apps for the services. Each service is its own app.' },
+  { id: 'genara/zod', path: 'genara/zod', version: '1.0.0', category: 'validation', displayName: 'Zod schemas', description: 'Schemas of the data types.' },
 ];
 
 describe('the catalog as a list', () => {
@@ -19,10 +19,22 @@ describe('the catalog as a list', () => {
     expect(searchCatalog(rows, undefined)).toHaveLength(2);
   });
 
-  it('prints plugin, version, category and what it does, cut to the width', () => {
+  it('prints the plugins by category, each with its version and what it does, cut to the width', () => {
     const text = formatCatalog(rows, 40).split('\n');
-    expect(text[0]).toStartWith('PLUGIN');
-    expect(text[1]).toStartWith('genara/nestjs   0.10.0');
+    expect(text[0]).toBe('FRAMEWORK');
+    expect(text[1]).toStartWith('  genara/nestjs   0.10.0');
+    expect(text[3]).toBe('VALIDATION');
     expect(text.every((line) => line.length <= 40)).toBe(true);
+  });
+
+  it('leaves out the older name of a renamed plugin: same description, lower version', () => {
+    const renamed = [
+      { id: 'genara/fastapi-service', path: 'genara/fastapi-service', version: '1.16.0', description: 'FastAPI apps.' },
+      { id: 'genara/fastapi', path: 'genara/fastapi', version: '1.18.0', description: 'FastAPI apps.' },
+      ...rows,
+    ];
+    const { rows: shown, older } = hideOlderNames(renamed);
+    expect(shown.map((row) => row.id)).toEqual(['genara/fastapi', 'genara/nestjs', 'genara/zod']);
+    expect(older.map((row) => row.id)).toEqual(['genara/fastapi-service']);
   });
 });

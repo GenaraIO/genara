@@ -5,8 +5,8 @@ the way kubectl runs its plugins. Install only the extensions you need:
 
 | Package | Commands |
 | --- | --- |
-| `@genara-io/cli` | `genara` itself: `help`, `extension list`, and the dispatch to the extensions |
-| `@genara-io/render-sync` | `login`, `link`, `run`, `watch`, `publish`: the Genara platform |
+| `@genara-io/cli` | `genara` itself: `help`, `version`, `status`, `doctor`, `completion`, `extension list`, and the dispatch to the extensions |
+| `@genara-io/render-sync` | `login`, `logout`, `link`, `pull` (`run`), `watch`: the Genara platform |
 | `@genara-io/local-workspace` | `studio`, `init`: the web app and the local database |
 | `@genara-io/model-editor` | `model <noun> <verb>` on the project of the folder: `model services list`, `model endpoints create`, ... (a local project needs local-workspace, a platform project `genara login`) |
 | `@genara-io/plugin-authoring` | `render`, `publish`, `plugin dev`, `plugin list`: plugin authoring |
@@ -89,17 +89,32 @@ With `--json` it is one line on stderr. The `code` is stable. The `message` is f
 An invalid input names each failing field by its path, with the reason:
 
 ```text
-genara: POST /project-service/library/tables answered 400: ERR_TABLE_INVALID: columns.0.id: Invalid input: expected string, received undefined; columns.0.type: Invalid option: expected one of "text"|"uuid"|…
+genara: the input was refused: columns.0.id, columns.0.type (400 ERR_TABLE_INVALID: columns.0.id: Invalid input: expected string, received undefined; columns.0.type: Invalid option: expected one of "text"|"uuid"|…)
+hint: The help of the command shows each option with an example (`--help`). `genara model schema tables` shows its fields and allowed values.
 genara: spec.json: services.<id>.name: Invalid input: expected string, received number
 ```
 
-The first line is a refused `genara model` call. The second is a spec file that `genara render --spec` checks before it renders.
+The first two lines are a refused `genara model` call. `genara model apply` puts the entry of the file in front
+(`data-types Order: …`). The last line is a spec file that `genara render --spec` checks before it renders.
 
 Codes you may meet: `usage`, `unknown_command`, `unknown_option`, `missing_value`, `no_terminal`,
 `not_logged_in`, `not_linked`, `not_found`, `conflict`, `network`, `http_error`, `render_failed`,
 `publish_failed`, `cancelled`, `declined`, `error`.
 
 ## Commands
+
+### status, doctor, completion
+
+From the core, `@genara-io/cli`.
+
+```sh
+genara status                 # who is signed in, the project of this folder and where its model lives (also: whoami)
+genara doctor                 # node, bun, the extensions and their versions, the login; exit 1 when something is to fix
+eval "$(genara completion zsh)"   # or bash; put it into ~/.zshrc or ~/.bashrc
+```
+
+`status` reads the files of this machine and calls nobody. The completion offers the installed commands, then the
+commands and options of each extension, from its help.
 
 ### studio
 
@@ -118,8 +133,12 @@ In a project folder (or below one) the web app opens on that folder's project:
 
 | `.genara/project.json` | What the web app shows |
 | --- | --- |
-| `backend: local` | the local project; one the local database lacks (a cloned repository) is created from `.genara/spec.json`, every id kept |
-| `backend: cloud` | a copy of the platform project from `.genara/spec.json`, as the last `genara run` pulled it; refreshed when that file changed. Edit the platform project with `genara model`: changes in the web app stay in the local copy and are replaced at the next refresh |
+| `backend: local` | the local project. One the local database lacks (a cloned repository) is created from `.genara/spec.json` as a copy with ids of its own, and `.genara/project.json` then names the copy |
+| `backend: cloud` | the project on the platform, `app.genara.io/project/<owner>/<slug>`, in the browser (with `genara login`; else the platform's list of projects). The local web app starts all the same, for the local projects |
+
+A project lives in the local database or on the platform, never in both, and nothing syncs between them. A copy from
+one to the other is a project of its own: `genara init --from-spec <spec.json> --folder <new folder>` makes a local one
+from a platform project's `.genara/spec.json`, with new ids.
 
 A local render (the export of the web app, `genara render --project`) links its folder: a folder without
 `.genara/project.json` gets one with `backend: local`.
@@ -136,7 +155,11 @@ With `--yes`, `--json` or without a terminal it asks nothing: the folder is `.` 
 ```sh
 genara init                              # asks
 genara init shop --folder ~/work/shop --json
+genara init shop-copy --folder ../shop-copy --from-spec .genara/spec.json   # a local copy, ids of its own
 ```
+
+`--from-spec` creates the project from a specification file as a copy: every id is new, and the references inside the
+copy follow. The folder must be new or empty; a folder holds one project.
 
 Agent: the JSON result has `id`, `name`, `slug` and `folder`.
 
@@ -150,7 +173,7 @@ Signs in to the Genara platform. The login is stored in `~/.genara/credentials.j
 genara login                              # opens the browser, needs a terminal
 genara login --password                   # e-mail and password, see below
 genara login --pat genara_pat_abc...      # personal access token, no terminal needed
-genara login --logout                     # remove the stored login
+genara logout                             # remove the stored login (genara login --logout)
 ```
 
 Agent: do not run `login`. Set `GENARA_PAT` in the environment instead.
@@ -238,6 +261,16 @@ through, each failure line says `stale since HH:MM:SS`.
 genara watch
 ```
 
+### pull, plugin enable
+
+Names that say what they do; the old ones keep working.
+
+```sh
+genara pull                              # the same as genara run: the platform's render into this folder
+genara plugin enable genara/nestjs       # genara model plugins update genara/nestjs --enabled
+genara plugin disable genara/nestjs      # … --no-enabled
+```
+
 ### render
 
 Renders a project, or a specification file, with plugins on disk. It needs no network.
@@ -256,6 +289,8 @@ Without options it renders the local project of the folder it runs in (or below)
 A `.rej` file left by an earlier render keeps every later one in conflict (exit 4) until it is merged and deleted.
 `--spec` needs `--out` (an empty directory) or `--into` (an existing folder).
 The file is checked against the specification schema first. A file that fails renders nothing and names every failing field.
+A spec the platform pulled (`.genara/spec.json`) pins its plugins as `<namespace id>/nestjs`. Such a pin takes the plugin of the same name in `--plugins` (`genara/nestjs`) when exactly one has that name, and the render says which.
+Under `node`, the plugins the spec pins are built with `bun` first, so `bun` must be on the PATH (or in `GENARA_BUN`).
 `--services <ids>` limits the render. It repeats or takes commas.
 
 Every run reads the model, or the `--spec` file, anew. A change made with `genara model` or in the file is in the next render.
@@ -337,28 +372,68 @@ its verbs, and `genara model <noun> <verb> --help` the options.
 genara model projects list
 genara model services create --project shop --name orders --base-url /orders
 genara model services list --project shop
-genara model endpoints create --project shop --service <id> --name "List orders" --method GET --path /orders
+genara model endpoints create --project shop --service orders --name "List orders" --method GET --path /orders
 genara model data-types create --project shop --name Order --fields '[{"name":"id","type":"STRING","isRequired":true,"isArray":false}]'
-genara model services update <id> --project shop --description "the orders"
-genara model services can-delete <id> --project shop
-genara model services delete <id> --project shop --cascade --plan <planHash of can-delete>
+genara model data-types create --name Basket --field item:STRING --field 'tags:STRING[]?' --field pet:Pet
+genara model services update orders --project shop --description "the orders"
+genara model services can-delete orders --project shop
+genara model services delete orders --project shop          # asks before it takes what uses it along
+genara model services delete orders --project shop --yes    # the same without the question
 ```
 
 - `--project <slug|id>` names the project; without it the command takes the project this folder is
   linked to (`.genara/project.json`). `projects` needs none.
-- `endpoints` and `processes` belong to a service: `--service <id>`.
+- `endpoints` and `processes` belong to a service: `--service <name or id>`.
+- Where an id is asked for, the name works too (services, data types, databases, enums, events, rule sets and the
+  other named entries); a name two entries share is refused with their ids.
+- `model search order` looks for order in the names (the same as `--q order`).
+- `--fields` takes a field in short as well: `name:TYPE`, `[]` after the type for a list, `?` for an optional field
+  (`tags:STRING[]?`); `--field` is the same option. The type is a built-in type or the name or id of a data type.
 - Each modeled field of a body is an option; a JSON field takes JSON, or `@file` with it. A body without
   modeled fields is `--data <json>`.
-- The answer is printed as the API gives it, as JSON. A refused call names the API's code and the refused fields.
-- `delete` stops when something still points at the record (exit code 4). `can-delete` lists what and answers a
-  `planHash`; `delete --cascade --plan <planHash>` deletes the record with everything listed, and only with that
-  list: when the project changed in between, the command stops again.
+- A refused call says what is wrong and what to run next; the API's code and the refused fields follow in parentheses.
+- `delete` of a record something still points at lists what, and asks in a terminal whether to delete them together;
+  `--yes` answers yes. Without a terminal and without `--yes` it stops (exit code 4). For scripts: `can-delete` answers
+  a `planHash`, and `delete --cascade --plan <planHash>` deletes the record with exactly that list: when the project
+  changed in between, the command stops again.
+
+#### model apply
+
+`genara model apply -f shop.yaml` creates or changes a whole model in one call. The file is YAML or JSON: each
+resource a key (`services`, `data-types` or `dataTypes`, `endpoints` …) with a list of entries. An entry that exists by
+its name is changed, the others are created; services and data types come before what refers to them, and data types
+that name each other are created first and get their fields right after. Names work where ids are asked for, fields may
+be short, and an endpoint names its service under `service`. `--plan` shows what would happen and writes nothing.
+
+```yaml
+services:
+  - name: orders
+    baseUrl: /orders
+data-types:
+  - name: Order
+    fields: [id:STRING, total:DOUBLE, 'items:Item[]']
+  - name: Item
+    fields: [sku:STRING, 'note:STRING?']
+endpoints:
+  - service: orders
+    name: List orders
+    method: GET
+    path: /orders
+  - service: orders
+    name: Place order
+    method: POST
+    path: /orders
+    bodyDatatypeId: Order
+```
+
+A change replaces what the entry gives: the fields of a data type are its whole list.
 
 `genara model schema <part>` prints the JSON Schema of one part of the model, as the specification holds it:
 field names, types, required fields and allowed values. It works offline and needs no project.
 
 ```sh
-genara model schema              # the parts: services, endpoints, data-types, fields, tables, databases …
+genara model schema              # the parts: spec, services, endpoints, data-types, fields, tables, databases …
+genara model schema spec         # the whole specification file, as genara render --spec takes it
 genara model schema tables       # one table: columns (id, name, type, primaryKey …), foreignKeys, indexes
 ```
 
@@ -375,9 +450,9 @@ genara model schema tables       # one table: columns (id, name, type, primaryKe
 | `local` | `genara init` | the local database, through `genara studio api`, a hidden command of local-workspace that answers one JSON request per line |
 | `cloud` | `genara link` in a folder without a project | the project service of the platform, with the login of `genara login` |
 
-`genara link` in a folder with a local project keeps it local and names the platform project in `cloud`: `genara run`
-pulls the renders of that one. `--backend local|cloud` sends one command elsewhere, `--project` names another project;
-outside a project folder a command needs both. A project.json without `backend` predates it and is read as `cloud`.
+A project lives in one of the two: `genara link` refuses the folder of a local project, and `genara run` renders only a
+platform project's folder. `--backend local|cloud` with `--project` sends one command to another project; outside a
+project folder a command needs both. A project.json without `backend` predates it and is read as `cloud`.
 
 ## Environment
 
@@ -385,6 +460,7 @@ outside a project folder a command needs both. A project.json without `backend` 
 | --- | --- |
 | `GENARA_PAT` | Personal access token for the platform. Wins over the stored login. |
 | `GENARA_API_BASE` | Address of the platform. Default `https://app.genara.io`. |
+| `GENARA_TIMEOUT` | Seconds a call to the platform may take before the command ends with exit code 5. Default 60. A call that takes longer than a second shows a waiting line in the terminal. |
 | `GENARA_HOME` | Folder for the login, plugin cache and trust list. Default `~/.genara`. |
 | `GENARA_DATA_DIR` | Folder of the database. |
 | `GENARA_PROJECTS_DIR` | Folder for projects made in the web app. `init` uses the current directory. |

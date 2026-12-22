@@ -21,7 +21,7 @@ The core program genara (@genara-io/cli) and the extensions installed with it: h
   - takes: body ExtensionUninstallArgs
 - `POST /extension-manager/extension/upgrade` (genara extension upgrade) — move extensions to their latest version Without names every official extension that is installed. Examples: genara extension upgrade genara extension upgrade plugin
   - takes: body ExtensionUpgradeArgs
-- `POST /extension-manager/help` (genara help) — help for genara, a command or a group of commands genara help alone lists the installed extensions and their words; genara help <words> shows the help of the extension that answers them. Examples: genara help genara help render genara help services list
+- `POST /extension-manager/help` (genara help) — help for genara, a command or a group of commands genara help alone lists the installed extensions and their words; genara help <words> shows the help of the extension that answers them. Examples: genara help genara help render genara help model services list
   - takes: body HelpArgs
 
 **Processes**
@@ -67,9 +67,9 @@ The extension @genara-io/local-workspace: projects on this computer, in the loca
 
 **Endpoints**
 
-- `POST /local-workspace/init` (genara init) — create a local project for a folder Creates a project in the local database and writes .genara/project.json into the folder. With --from-spec the project is the specification, every id kept. Examples: genara init shop genara init shop --folder ~/work/shop --json genara init --from-spec .genara/spec.json
+- `POST /local-workspace/init` (genara init) — create a local project for a folder Creates a project in the local database and writes .genara/project.json into the folder. With --from-spec the project is a copy of the specification with ids of its own: a project lives local or on the platform, never in both, so the copy is not linked to where the specification came from. Examples: genara init shop genara init shop --folder ~/work/shop --json genara init shop-copy --folder ../shop-copy --from-spec .genara/spec.json
   - takes: body InitArgs
-- `POST /local-workspace/studio` (genara studio) — open Genara Studio, the web app, in the browser Starts the web app on localhost, prints its address and opens it in the browser once it answers. BROWSER=none keeps the browser closed. Stop with ctrl-c. Examples: genara studio genara studio --port 4000 BROWSER=none genara studio
+- `POST /local-workspace/studio` (genara studio) — open Genara Studio, the web app, in the browser Starts the web app on localhost and opens it once it answers (BROWSER=none keeps the browser closed). In a folder of a local project it opens that project. In a folder of a platform project it opens the project on the platform instead, and the local web app starts all the same. Examples: genara studio genara studio --port 4000 BROWSER=none genara studio
   - takes: body StudioArgs
 - `POST /local-workspace/studio/api` (genara studio api) — the local API over stdin and stdout, for the other extensions Reads one JSON request per line and writes one JSON answer per line, until stdin ends. Internal: genara-services and the rest call it.
 - `POST /local-workspace/studio/render-project` (genara studio render-project) — render a local project into its folder, for genara render --project Internal: the plugin extension calls it, since the project lives in the database of this extension.
@@ -87,7 +87,7 @@ The extension @genara-io/plugin-authoring: building and shipping plugins. genara
 
 - `POST /plugin-authoring/plugin/dev` (genara plugin dev) — live preview of a declarative plugin Serves a preview page for the plugin and reloads it when files change. Stop with ctrl-c. Examples: genara plugin dev genara plugin dev ./my-plugin --with ../base --port 4321
   - takes: body PluginDevArgs
-- `POST /plugin-authoring/plugin/list` (genara plugin list) — list the plugins of the Genara catalog Path, version, category and what each does, from registry.genara.io; no login needed. Install one into the project with `genara model plugins update <namespace> <name> --enabled`, such as genara nestjs.
+- `POST /plugin-authoring/plugin/list` (genara plugin list) — list the plugins of the Genara catalog Version and what each does, by category, from registry.genara.io; no login needed. A plugin listed under an older name as well shows once, under its current one (--all shows both). Switch one on in the project with genara plugin enable genara/nestjs. Examples: genara plugin list genara plugin list postgres genara plugin list --json
   - takes: body PluginListArgs
 - `POST /plugin-authoring/publish` (genara publish) — publish a plugin to the Genara catalog Builds the plugin of the folder, the one its plugin.json names, and uploads its version unless the catalog has it already. --scan publishes every plugin below the folder instead. Without a login it signs in with the browser first; --pat or GENARA_REGISTRY_TOKEN upload with a token instead. Examples: genara publish genara publish ./zod genara publish --scan ./plugins genara publish --pat <token>
   - takes: body PublishArgs
@@ -352,7 +352,7 @@ The extension @genara-io/render-sync: the renders of a platform project in a fol
 
 **Endpoints**
 
-- `POST /render-sync/link` (genara link) — choose the platform project this folder renders Writes .genara/project.json with the project and, optionally, the services this folder renders; nothing is downloaded yet. genara run and genara watch then pull the renders of this project, and genara cloud edits it without --project. Like git remote add, once per folder. --list shows the projects. Examples: genara link genara link --list --json genara link shop genara link shop svc-1 svc-2
+- `POST /render-sync/link` (genara link) — choose the platform project this folder renders Writes .genara/project.json with the project and the services this folder renders, if named. genara run and genara watch then pull its renders, genara model edits it. Once per folder; the folder of a local project is refused, since a project lives local or on the platform. --list shows the projects. Examples: genara link genara link --list --json genara link shop genara link shop svc-1 svc-2
   - takes: body LinkArgs
 - `POST /render-sync/login` (genara login) — sign in to the Genara platform Opens the browser to sign in, or takes a personal access token with --pat. --logout forgets the stored login. Examples: genara login genara login --pat genara_pat_abc... GENARA_PAT=genara_pat_abc... genara link --list --json genara login --logout
   - takes: body LoginArgs
@@ -922,6 +922,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `excludeDescription`: BOOLEAN? — leave the descriptions out of the answer
   - `projectId`: STRING — id of the project
 - **PluginListArgs** — The arguments of `genara plugin list`.
+  - `all`: BOOLEAN? — --all: also the older names of a plugin, which the list leaves out
   - `search`: STRING? — only the plugins whose path, name or description contains this, case ignored
 - **PluginManifest** — Source: libraries/plugin-contract/src/index.ts
   - `category`: STRING?

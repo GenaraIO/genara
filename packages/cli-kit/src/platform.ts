@@ -4,6 +4,44 @@ import { CliError, parseRetryAfter } from '../../core/src/errors';
 
 export const DEFAULT_API_BASE = process.env.GENARA_API_BASE ?? 'https://app.genara.io';
 
+/** How long a call to the platform may take before the command gives up: GENARA_TIMEOUT seconds, 60 by default. */
+export const platformTimeout = (): number => Math.max(1, Number(process.env.GENARA_TIMEOUT) || 60) * 1000;
+
+/**
+ * A line on stderr while a call takes longer than a second, so a slow network does not look like a frozen command:
+ * only in a terminal, and not with --json or --quiet. The returned function clears it.
+ */
+export function showWaiting(what: string, stream: NodeJS.WriteStream = process.stderr, argv = process.argv): () => void {
+  if (!stream.isTTY || argv.includes('--json') || argv.includes('--quiet')) return () => undefined;
+  const started = Date.now();
+  let shown = false;
+  const timer = setInterval(() => {
+    shown = true;
+    stream.write(`\r\x1b[Kwaiting for the platform (${what}) … ${Math.round((Date.now() - started) / 1000)} s`);
+  }, 1000);
+  timer.unref?.();
+  return () => {
+    clearInterval(timer);
+    if (shown) stream.write('\r\x1b[K');
+  };
+}
+
+/** fetch to the platform with the time limit and the waiting line; a call over the limit ends as a network error. */
+export async function platformFetch(url: string, init: RequestInit, what: string, fetcher: typeof fetch = fetch): Promise<Response> {
+  const limit = platformTimeout();
+  const stop = showWaiting(what);
+  try {
+    return await fetcher(url, { ...init, signal: init.signal ?? AbortSignal.timeout(limit) });
+  } catch (error) {
+    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError') && !init.signal) {
+      throw new CliError('network', `the platform did not answer within ${limit / 1000} s (${what})`, 'Check the connection and run it again; GENARA_TIMEOUT=120 waits longer.');
+    }
+    throw error;
+  } finally {
+    stop();
+  }
+}
+
 // Behind the front door, every backend hangs under one origin at its own `exposedAt` prefix.
 // A local stack runs them on separate ports instead, so both roots can be pointed elsewhere.
 export const authRoot = (apiBase: string): string =>
@@ -84,11 +122,11 @@ export async function login(
   email: string,
   password: string,
 ): Promise<{ userId: string; email: string; sessionId: string }> {
-  const response = await fetch(`${authRoot(apiBase)}/login`, {
+  const response = await platformFetch(`${authRoot(apiBase)}/login`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email, password, userAgent: 'genara-cli' }),
-  });
+  }, 'login');
   if (!response.ok) await failed(response, 'login');
   return await readJson<{ userId: string; email: string; sessionId: string }>(response);
 }
@@ -116,11 +154,11 @@ export async function exchangeCliLoginCode(
   code: string,
   codeVerifier: string,
 ): Promise<{ userId: string; email: string; sessionId: string }> {
-  const response = await fetch(`${authRoot(apiBase)}/cli-login/token`, {
+  const response = await platformFetch(`${authRoot(apiBase)}/cli-login/token`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ code, codeVerifier }),
-  });
+  }, 'login');
   if (!response.ok) await failed(response, 'CLI login code exchange');
   return await readJson<{ userId: string; email: string; sessionId: string }>(response);
 }
@@ -136,11 +174,11 @@ export async function fetchSync(
     ...(previousSpec !== undefined ? { previousSpec } : {}),
     ...(serviceIds?.length ? { serviceIds } : {}),
   };
-  const response = await fetch(`${codegenRoot(credentials.apiBase)}/${encodeURIComponent(projectId)}/sync`, {
+  const response = await platformFetch(`${codegenRoot(credentials.apiBase)}/${encodeURIComponent(projectId)}/sync`, {
     method: 'POST',
     headers: authed(credentials),
     body: JSON.stringify(body),
-  });
+  }, 'render');
   if (!response.ok) await failed(response, 'sync');
   return await readJson<SyncResult>(response);
 }
@@ -197,7 +235,7 @@ const readProjectRows = (value: unknown): ProjectSummary[] => {
 export async function fetchProjects(credentials: Credentials): Promise<ProjectSummary[]> {
   const projects: ProjectSummary[] = [];
   for (let page = 1; page <= PROJECT_PAGE_LIMIT; page += 1) {
-    const response = await fetch(`${projectRoot(credentials.apiBase)}?page=${page}&limit=${PROJECT_PAGE_SIZE}`, { headers: authed(credentials) });
+    const response = await platformFetch(`${projectRoot(credentials.apiBase)}?page=${page}&limit=${PROJECT_PAGE_SIZE}`, { headers: authed(credentials) }, 'projects');
     if (!response.ok) await failed(response, 'project list');
     const body = await readJson<{ total?: unknown }>(response);
     const rows = readProjectRows(body);
@@ -209,7 +247,7 @@ export async function fetchProjects(credentials: Credentials): Promise<ProjectSu
 
 /** One project by id, as the platform shows it. */
 export async function fetchProject(credentials: Credentials, projectId: string): Promise<ProjectSummary> {
-  const response = await fetch(`${projectRoot(credentials.apiBase)}/${encodeURIComponent(projectId)}`, { headers: authed(credentials) });
+  const response = await platformFetch(`${projectRoot(credentials.apiBase)}/${encodeURIComponent(projectId)}`, { headers: authed(credentials) }, 'project');
   if (!response.ok) await failed(response, 'project');
   const [project] = readProjectRows({ data: [await readJson<unknown>(response)] });
   if (!project) throw new CliError('http_error', `project ${projectId}: the answer carries no id`);
@@ -230,7 +268,7 @@ export async function callPlatformProjectApi(credentials: Credentials, request: 
   const root = other ? `${credentials.apiBase}/api/${first}` : projectRoot(credentials.apiBase);
   const query = request.query && Object.keys(request.query).length > 0 ? `?${new URLSearchParams(request.query)}` : '';
   const url = [root, ...segments.map(encodeURIComponent)].join('/') + query;
-  const response = await fetch(url, { method: request.method, headers: authed(credentials), body: request.body === undefined ? undefined : JSON.stringify(request.body) });
+  const response = await platformFetch(url, { method: request.method, headers: authed(credentials), body: request.body === undefined ? undefined : JSON.stringify(request.body) }, 'model');
   if (response.status === 401) await failed(response, `${request.method} ${segments.join('/') || 'projects'}`);
   const text = await response.text();
   let body: unknown = null;

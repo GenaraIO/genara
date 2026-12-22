@@ -7,7 +7,7 @@ import { help } from '../handlers/help.js';
 export function register(program: Command): void {
   commandFor(program, ["help"])
     .description("help for genara, a command or a group of commands")
-    .addHelpText('after', "\ngenara help alone lists the installed extensions and their words; genara help <words> shows the help of the extension that answers them.\n\nExamples:\n  genara help\n  genara help render\n  genara help services list")
+    .addHelpText('after', "\ngenara help alone lists the installed extensions and their words; genara help <words> shows the help of the extension that answers them.\n\nExamples:\n  genara help\n  genara help render\n  genara help model services list")
     .argument("[topic...]", "the command words")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;

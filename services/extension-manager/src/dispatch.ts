@@ -2,7 +2,7 @@
 import { classifyError, CliError } from '../../../packages/core/src/errors';
 import { findClosest } from '../../../packages/cli-kit/src/args';
 import { runInherited } from '../../../packages/cli-kit/src/child';
-import { findExtensions, resolveExtension, type FoundExtension } from '../../../packages/cli-kit/src/discovery';
+import { ALIASES, expandAlias, findExtensions, resolveExtension, type FoundExtension } from '../../../packages/cli-kit/src/discovery';
 import { formatCommonTail } from '../../../packages/cli-kit/src/help';
 import { wrapText } from '../../../packages/cli-kit/src/wrap';
 import { applyOutputMode, printOutput, reportError, type Flags } from '../../../packages/cli-kit/src/output';
@@ -10,6 +10,8 @@ import core from '../package.json';
 import { CATALOG, findCatalogEntry, type CatalogEntry } from './catalog';
 import { changeExtensions, resolvePackages, type InstallAction, type Runner } from './install';
 import { askYesNo } from '../../../packages/cli-kit/src/flags';
+import { completeWords, completionScript } from './completion';
+import { formatDoctor, formatStatus, readStatus, runDoctor } from './status';
 
 // The core `genara`: it knows no commands of its own beyond help and `extension list`. Every other word runs the
 // extension that answers it, an executable genara-<word> on the PATH, as kubectl runs kubectl-<name>.
@@ -46,6 +48,9 @@ const readGlobalFlags = (argv: string[]): Flags => ({ json: argv.includes('--jso
 const BUILT_IN: [string, string][] = [
   ['extension', 'list, install, uninstall or upgrade extensions'],
   ['version', 'the version of genara and of each extension'],
+  ['status', 'who is signed in and the project of this folder (also: whoami)'],
+  ['doctor', 'what the commands need: node, bun, the extensions, the login'],
+  ['completion', 'a completion script for the shell: genara completion zsh|bash'],
   ['help', 'this overview, or the help of a command: genara help <command>'],
 ];
 
@@ -90,6 +95,8 @@ export function formatOverview(extensions: Map<string, FoundExtension>): string 
     found.sort((left, right) => position(left.word) - position(right.word));
     for (const extension of found) rows.push([extension.word, extension.help || (found.length === 1 ? (summary ?? '') : '')]);
   }
+  // An alias is shown where the command it stands for is installed.
+  for (const alias of ALIASES) if (resolveExtension(alias.to, extensions)) rows.push([alias.from.join(' '), alias.help]);
   rows.push(...BUILT_IN);
   const width = Math.min(WORD_COLUMN, Math.max(...rows.map(([word]) => word.length)));
   const missing = CATALOG.filter((entry) => !byPackage.has(entry.package));
@@ -138,7 +145,8 @@ export type MainOptions = {
 
 const canAsk = (flags: Flags): boolean => Boolean(process.stdin.isTTY && process.stdout.isTTY) && flags.json !== true;
 
-export async function main(argv: string[], extensions: Map<string, FoundExtension> = findExtensions(), options: MainOptions = {}): Promise<number> {
+export async function main(given: string[], extensions: Map<string, FoundExtension> = findExtensions(), options: MainOptions = {}): Promise<number> {
+  const argv = given[0] === 'help' ? ['help', ...expandAlias(given.slice(1))] : expandAlias(given);
   const flags = readGlobalFlags(argv);
   try {
     const words = argv.filter((word) => !word.startsWith('-'));
@@ -162,6 +170,32 @@ export async function main(argv: string[], extensions: Map<string, FoundExtensio
       const found = resolveExtension(topic, extensions);
       if (!found) throw buildUnknownError(topic[0]!, extensions);
       return await runFound(found.extension, [...found.rest, '--help']);
+    }
+    // `genara status`, `genara whoami`: from the files of this machine, no call to the platform.
+    if (argv[0] === 'status' || argv[0] === 'whoami') {
+      const status = readStatus();
+      printOutput(flags, status, formatStatus(status), { data: true });
+      return 0;
+    }
+    if (argv[0] === 'doctor') {
+      const checks = runDoctor(extensions, CORE_VERSION);
+      printOutput(flags, checks, formatDoctor(checks), { data: true });
+      return checks.every((check) => check.ok) ? 0 : 1;
+    }
+    if (argv[0] === 'completion') {
+      const script = completionScript(words[1] ?? '');
+      if (!script) throw new CliError('usage', `no completion for the shell "${words[1] ?? ''}"`, 'One of: genara completion zsh, genara completion bash.');
+      process.stdout.write(script);
+      return 0;
+    }
+    // What the completion script asks: the words typed so far, then -- and the word being typed.
+    if (given[0] === '__complete') {
+      const split = given.indexOf('--');
+      const before = expandAlias(given.slice(1, split === -1 ? undefined : split).filter((word) => word !== ''));
+      const current = split === -1 ? '' : (given[split + 1] ?? '');
+      const top = [...new Set([...[...extensions.values()].map((extension) => extension.word.split('-')[0]!), ...ALIASES.map((alias) => alias.from[0]!), ...BUILT_IN.map(([word]) => word), 'whoami', 'version'])];
+      for (const word of completeWords(before, current, extensions, top)) console.log(word);
+      return 0;
     }
     if (words[0] === 'extension' && argv[0] === 'extension') {
       const action = words[1];

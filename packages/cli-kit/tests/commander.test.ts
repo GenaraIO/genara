@@ -107,7 +107,7 @@ describe('a paged list of the project API', () => {
 describe('a refused call', () => {
   const request = { method: 'POST', path: '/project-service/library/tables' };
 
-  it('names each failing field with the reason the API gives, not the code again', () => {
+  it('names each failing field with the reason the API gives, not the code again, and points to the schema of the part', () => {
     const body = {
       code: 'ERR_TABLE_INVALID',
       details: [
@@ -116,13 +116,16 @@ describe('a refused call', () => {
         { field: 'name', code: 'ERR_TABLE_INVALID' },
       ],
     };
-    expect(refusal(request, { status: 400, body }).message).toBe(
-      'POST /project-service/library/tables answered 400: ERR_TABLE_INVALID: columns.0.id: Invalid input: expected string, received undefined; columns.0.type: Invalid option: expected one of "text"|"uuid"; name',
+    const error = refusal(request, { status: 400, body });
+    expect(error.message).toEndWith(
+      '(400 ERR_TABLE_INVALID: columns.0.id: Invalid input: expected string, received undefined; columns.0.type: Invalid option: expected one of "text"|"uuid"; name)',
     );
+    expect(error.hint).toContain('`genara model schema tables` shows its fields and allowed values.');
   });
 
-  it('keeps a field code that differs from the answer code', () => {
+  it('keeps a field code that differs from the answer code, and names no schema for a resource the specification lacks', () => {
     const body = { code: 'ERR_VALIDATION', details: [{ field: 'fields.0.isArray', code: 'Invalid input: expected boolean, received undefined' }] };
-    expect(refusal({ method: 'POST', path: '/project-service/library/data-types' }, { status: 400, body }).message).toEndWith('ERR_VALIDATION: fields.0.isArray: Invalid input: expected boolean, received undefined');
+    expect(refusal({ method: 'POST', path: '/project-service/library/data-types' }, { status: 400, body }).message).toEndWith('ERR_VALIDATION: fields.0.isArray: Invalid input: expected boolean, received undefined)');
+    expect(refusal({ method: 'POST', path: '/project-service/library/access-control/entries' }, { status: 400, body }).hint).not.toContain('genara model schema');
   });
 });

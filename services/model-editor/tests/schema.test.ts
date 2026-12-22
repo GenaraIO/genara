@@ -32,6 +32,15 @@ describe('genara model schema', () => {
     const parts = JSON.parse(await capture(['model', 'schema', '--json'])) as string[];
     expect(parts).toEqual(expect.arrayContaining(['services', 'endpoints', 'data-types', 'fields', 'tables', 'databases']));
     expect(parts).not.toContain('name');
+    expect(parts[0]).toBe('spec');
+  });
+
+  it('prints the whole specification file as one schema', async () => {
+    const schema = JSON.parse(await capture(['model', 'schema', 'spec'])) as Schema & { required?: string[] };
+    expect(schema.title).toBe('the specification');
+    expect(Object.keys(schema.properties)).toEqual(expect.arrayContaining(['services', 'endpoints', 'dataTypes', 'fields', 'tables', 'databases', 'plugins']));
+    // Allow-list keys carry '~' (endpoint~actorType~actorRef); the printed schema does not refuse them.
+    expect(JSON.stringify(schema.properties.accessControlAllowList)).not.toContain('propertyNames');
   });
 
   it('refuses an unknown part with the list of parts', async () => {
@@ -40,7 +49,7 @@ describe('genara model schema', () => {
     try {
       await run(['model', 'schema', 'books']);
       expect(process.exitCode).toBe(2);
-      expect([...errors.mock.calls, ...stderr.mock.calls].map((call) => String(call[0])).join('')).toContain('Name one of: variables, data-types');
+      expect([...errors.mock.calls, ...stderr.mock.calls].map((call) => String(call[0])).join('')).toContain('Name one of: spec, variables, data-types');
     } finally {
       errors.mockRestore();
       stderr.mockRestore();

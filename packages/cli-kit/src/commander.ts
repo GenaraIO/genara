@@ -1,4 +1,5 @@
 import { CommanderError, Help, type Command, type Option } from 'commander';
+import { explainRefusal } from './refusals';
 import { classifyError, CliError, EXIT, markCommandLine } from '../../core/src/errors';
 import { applyOutputMode, reportError, type Flags } from './output';
 import { printResult } from './results';
@@ -81,7 +82,10 @@ const defaultHelp = new Help();
 
 /** An option's line in the help: commander's text, with "required" for an option the command cannot run without. */
 export const describeOption = (option: Option): string => {
-  const text = defaultHelp.optionDescription(option);
+  // Names are looked up where an id is asked for (names.ts), so the help says so.
+  const text = defaultHelp.optionDescription(option).replace(/^(ids?) of the (services?|data types?|databases?|enums?|events?|rule sets?)\b/, (_match, ids: string, what: string) => `${ids} or ${ids === 'ids' ? 'names' : 'name'} of the ${what}`);
+  // --fields takes a field in short too (acceptShortFields).
+  if (option.long === '--fields') return `${text}; or in short: item:STRING, 'tags:STRING[]?' (a list, optional), --field once per field`;
   // --project falls back to the project of the folder; its own text says so.
   return option.mandatory && option.long !== '--project' ? (text ? `required: ${text}` : 'required') : text;
 };
@@ -256,6 +260,9 @@ export function refusal(request: ApiRequest, answer: { status: number; body: unk
     typeof detail.params?.reason === 'string' ? detail.params.reason : detail.code !== body.code ? detail.code : undefined;
   const details = (body.details ?? []).map((detail) => [detail.field, describe(detail)].filter(Boolean).join(': ')).join('; ');
   const reason = [body.code, body.message ?? body.error, details].filter(Boolean).join(': ') || JSON.stringify(answer.body).slice(0, 300);
+  const explained = explainRefusal({ method: request.method, path: request.path, status: answer.status, body, sent: request.body });
+  // A sentence and the next step where the code is known; the API's answer stays in parentheses for scripts and a search.
+  if (explained) return new CliError(CODES[answer.status] ?? 'error', `${explained.message} (${answer.status} ${reason})`, explained.hint);
   return new CliError(CODES[answer.status] ?? 'error', `${request.method} ${request.path} answered ${answer.status}: ${reason}`);
 }
 
@@ -341,6 +348,65 @@ export function splitPluginRefs(program: Command, argv: string[]): string[] {
     return [...argv.slice(0, index), namespace, name, ...argv.slice(index + 1)];
   }
   return argv;
+}
+
+// name:TYPE, [] after the type for a list, ? after the name or at the end for an optional field.
+const SHORT_FIELD = /^([A-Za-z_$][\w$-]*)(\?)?:([A-Za-z_][\w.-]*)(\[\])?(\?)?$/;
+
+export type ShortField = { name: string; type: string; isRequired: boolean; isArray: boolean };
+
+/** A field in short, `item:STRING` or `tags:STRING[]?`; null for anything else (JSON goes on as it is). */
+export function parseShortField(value: string): ShortField | null {
+  const match = SHORT_FIELD.exec(value.trim());
+  if (!match) return null;
+  const [, name, optionalName, type, list, optional] = match;
+  return { name: name!, type: type!, isRequired: !(optionalName || optional), isArray: Boolean(list) };
+}
+
+/**
+ * Every --fields of the program takes a field in short as well as JSON (`--fields item:STRING 'tags:STRING[]?'`), and
+ * --field is the same option, one field at a time.
+ */
+export function acceptShortFields(program: Command): void {
+  for (const command of allCommands(program)) {
+    const option = command.options.find((candidate) => candidate.long === '--fields');
+    const parse = option?.parseArg;
+    if (!option || !parse) continue;
+    option.parseArg = <T>(value: string, previous: T): T => {
+      const short = parseShortField(value);
+      return parse(short ? JSON.stringify(short) : value, previous);
+    };
+  }
+  const parse = program.parseAsync.bind(program);
+  program.parseAsync = (argv, options) => parse(argv === undefined ? argv : argv.map((word) => (word === '--field' ? '--fields' : word.startsWith('--field=') ? `--fields=${word.slice(8)}` : word)), options);
+}
+
+/** The first positional word after the command the words name, as the value of an option: `model search order` is `--q order`. */
+export function wordAsOption(program: Command, argv: string[], words: string[], flag: string): string[] {
+  const { command, at } = leafOf(program, argv);
+  let named: Command | null = program;
+  for (const word of words) named = named?.commands.find((sub) => sub.name() === word) ?? null;
+  if (!named || command !== named || argv.includes(flag)) return argv;
+  for (let index = at; index < argv.length; index++) {
+    const word = argv[index]!;
+    if (word === '--') return argv;
+    if (word.startsWith('-')) {
+      const option = command.options.find((candidate) => candidate.long === word || candidate.short === word);
+      if (option && (option.required || option.optional)) index++;
+      continue;
+    }
+    return [...argv.slice(0, index), flag, word, ...argv.slice(index + 1)];
+  }
+  return argv;
+}
+
+/** Lets the command the words name take the value of an option as its first word, and says so in its usage line. */
+export function acceptWordAs(program: Command, words: string[], flag: string, label: string): void {
+  let command: Command | undefined = program;
+  for (const word of words) command = command?.commands.find((sub) => sub.name() === word);
+  command?.usage(`[options] [${label}]`);
+  const parse = program.parseAsync.bind(program);
+  program.parseAsync = (argv, options) => parse(argv === undefined ? argv : wordAsOption(program, [...argv], words, flag), options);
 }
 
 /** Lets every command of the program take a plugin as namespace/name, as the program shows it. */

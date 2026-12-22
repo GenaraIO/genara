@@ -85,9 +85,9 @@ a generated file by hand and render again: your lines stay, and a clash lands in
 ## Connect your AI
 
 The command line is the interface for agents. Every command takes `--json`, never asks a question
-without a terminal, and ends with a stable exit code. Commands for each part of the model
-(`genara service`, `genara endpoint`, `genara data-type`, ...) are the next step; until then an
-agent drives the model through the studio's REST routes under `/api/*`.
+without a terminal, and ends with a stable exit code. `genara model <noun> <verb>` edits every part of the model
+(`genara model services create`, `genara model endpoints list`, ...), `genara model apply -f` a whole model at once,
+and `genara status` tells an agent where it stands.
 
 ## How it works
 
@@ -139,10 +139,10 @@ The five packages:
 
 | Package | Commands |
 | --- | --- |
-| `extension-manager` | `genara` itself: help, version, `extension`, and the dispatch to the others |
+| `extension-manager` | `genara` itself: help, version, status, doctor, completion, `extension`, and the dispatch to the others |
 | `local-workspace` | `studio`, `init`: the web app and the local database |
 | `model-editor` | `model services list`, `model endpoints create`, …: edit the model of the project folder, local or on the platform |
-| `render-sync` | `login`, `link`, `run`, `watch`: the renders of a project on the Genara platform |
+| `render-sync` | `login`, `logout`, `link`, `pull` (`run`), `watch`: the renders of a project on the Genara platform |
 | `plugin-authoring` | `render`, `publish`, `plugin dev`, `plugin list`: plugin authoring |
 
 Once the packages are on npm, `npm install -g @genara-io/cli` installs the core, and
@@ -155,7 +155,7 @@ for it on the PATH or in `GENARA_BUN`. `genara plugin dev` needs no Bun: it runs
 ## Tutorial: your first service
 
 This tutorial models a small shop with one service and two endpoints, renders it into NestJS code, and shows that
-your own edits survive the next render. Some steps read ids with [jq](https://jqlang.org).
+your own edits survive the next render.
 
 **1. Create a project.** A project is a model plus the folder it renders into.
 
@@ -170,27 +170,27 @@ genara init                        # the project my-shop, linked to this folder
 
 ```sh
 genara model services create --name orders --base-url /orders
-genara model data-types create --name Order \
-  --fields '{"name":"item","type":"STRING","isRequired":true,"isArray":false}' \
-           '{"name":"quantity","type":"INTEGER","isRequired":true,"isArray":false}'
+genara model data-types create --name Order --field item:STRING --field quantity:INTEGER
 ```
 
-`genara model predefined-data-types list` shows the types a field can have. A field can also have one of your data types.
+`genara model predefined-data-types list` shows the types a field can have. A field can also have one of your data
+types. `'tags:STRING[]?'` is an optional list; JSON works as well (`--fields '{"name":"item","type":"STRING",…}'`).
 
-**3. Add endpoints.** An endpoint takes the id of its service and of its data types:
+**3. Add endpoints.** An endpoint names its service and its data types, by name or by id:
 
 ```sh
-SERVICE=$(genara model services list --json | jq -r '.[0].id')
-ORDER=$(genara model data-types list --json | jq -r '.[] | select(.name == "Order") | .id')
-genara model endpoints create --service "$SERVICE" --name create-order --method POST --path /orders --body-datatype-id "$ORDER"
-genara model endpoints create --service "$SERVICE" --name list-orders --method GET --path /orders \
-  --response-data-types "{\"httpStatusCode\":200,\"dataTypeId\":\"$ORDER\",\"isArray\":true}"
+genara model endpoints create --service orders --name create-order --method POST --path /orders --body-datatype-id Order
+genara model endpoints create --service orders --name list-orders --method GET --path /orders \
+  --response-data-types '{"httpStatusCode":200,"dataTypeId":"Order","isArray":true}'
 ```
+
+Steps 2 and 3 fit in one file too: `genara model apply -f shop.yaml` creates or changes every entry it names
+([docs/CLI.md](docs/CLI.md#model-apply)).
 
 **4. Pick a plugin.** Plugins decide what code comes out. This one renders each service as a NestJS app:
 
 ```sh
-genara model plugins update genara nestjs --enabled
+genara plugin enable genara/nestjs
 genara model plugins overview            # the plugins of the project
 ```
 
@@ -200,8 +200,8 @@ Genara Studio shows every plugin there is.
 **5. Render.**
 
 ```sh
-genara render --project my-shop --plan   # what would change; writes nothing
-genara render --project my-shop          # writes services/orders/…
+genara render --plan   # what would change; writes nothing
+genara render          # writes services/orders/… into the project of this folder
 ```
 
 A second render without a model change says `nothing changed`.
@@ -210,8 +210,8 @@ A second render without a model change says `nothing changed`.
 method in `services/orders/src/orders.service.ts`. Then change the model and render:
 
 ```sh
-genara model endpoints create --service "$SERVICE" --name cancel-order --method DELETE --path /orders/:id
-genara render --project my-shop
+genara model endpoints create --service orders --name cancel-order --method DELETE --path /orders/:id
+genara render
 ```
 
 The new endpoint is in the controller, and your method is still there. When the model and your edit change the
@@ -235,7 +235,7 @@ pull the code into a folder:
 ```sh
 genara login                       # sign in through the browser
 genara link                        # pick the platform project for this folder
-genara run                         # pull its render once; `genara watch` keeps pulling
+genara pull                        # pull its render once (also: genara run); `genara watch` keeps pulling
 genara model services list         # edit the linked project from the terminal
 ```
 
@@ -244,7 +244,7 @@ genara model services list         # edit the linked project from the terminal
 ```sh
 genara studio [--port 3000]       # start the UI
 genara init my-shop              # create a project and its folder
-genara render --project my-shop  # render the model into the project folder
+genara render                    # render the model of this folder into it
 genara link                      # pick a project of the Genara platform with the arrow keys
 genara login --pat <token>       # sign in to the Genara platform
 genara publish --scan ./plugins  # push every plugin below ./plugins to the registry
@@ -320,14 +320,18 @@ bun run build        # the frontend's Next.js app, then every command line packa
 | `packages/` | Beside the three above: the SDK packages and `genarajs`, the template engine the nestjs and swagger plugins use |
 
 This repository is modeled in Genara and rendered with its own plugins: the services, the Nest modules, the command
-line programs and the docs under `genara/` come from `.genara/spec.json`. To change the structure, change the model and
-render; code in handlers, `setup.ts` and every file the plugins do not own stays yours:
+line programs and the docs under `genara/` come from `.genara/spec.json`. The model lives in the platform project
+genara-oss, which `.genara/project.json` links this folder to. To change the structure, change the model and render;
+code in handlers, `setup.ts` and every file the plugins do not own stays yours:
 
 ```sh
-bun run genara init --from-spec .genara/spec.json         # once: the model as a local project, every id kept
-bun run genara model services list                              # edit it with the CLI, or in the web app (bun run serve)
-bun run genara render --project genara-oss --plugins ./plugins
+bun run genara model services list                                          # with access to the platform project
+bun run genara pull                                                         # its render, after a change of the model
+bun run genara render --spec .genara/spec.json --plugins ./plugins --into . # the same render with the plugins of this checkout
 ```
+
+Without access to the platform project, `bun run genara init --from-spec .genara/spec.json --folder ../genara-model`
+makes a local copy to try a change on, with ids of its own.
 
 The SDK packages live beside the app in this repository and are built first by `bun run build`:
 

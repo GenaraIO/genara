@@ -23,6 +23,7 @@ for lib in genarajs model declaration plugin-sdk engine plugin-testing; do
 done
 [ "$missing" = 0 ] || exit 1
 
+bun run prisma:generate
 bun run build:app
 bun scripts/build-cli.ts
 

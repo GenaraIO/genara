@@ -1,0 +1,82 @@
+// What a refused API call means for the person at the command line: a sentence and the command that comes next.
+// The API's own code stays in the message, in parentheses, for scripts and for a search.
+
+import { ProjectSpecificationSchema } from '@genara-io/model';
+
+// A noun of the command line as a key of the specification: a dash and the letter after it become that letter upper case.
+const toSpecKey = (noun: string): string => noun.replace(/-([a-z])/g, (_dash, letter: string) => letter.toUpperCase());
+
+/** Whether `genara model schema <resource>` answers for the resource: it names a part of the specification. */
+const isSpecPart = (resource: string | undefined): resource is string => !!resource && toSpecKey(resource) in ProjectSpecificationSchema.shape;
+
+export type RefusalBody = { code?: string; message?: string; error?: string; details?: { field?: string; code?: string }[] };
+export type Explained = { message: string; hint?: string };
+
+const PROJECT_SERVICES = new Set(['project-service', 'history-service', 'plugin-service', 'code-generator-service']);
+
+/** The resource a path names, as the command line spells it (services, data-types …), and the id after it. */
+export function resourceOf(path: string): { resource?: string; id?: string } {
+  const segments = path.split('?')[0]!.split('/').filter(Boolean);
+  // /<service>/<project>/<resource>/<id>…: the project-scoped services; else /<resource>/<id>.
+  const start = PROJECT_SERVICES.has(segments[0] ?? '') ? 2 : 0;
+  return { resource: segments[start], id: segments[start + 1] };
+}
+
+const singular = (resource: string): string => resource.replace(/-/g, ' ').replace(/ies$/, 'y').replace(/s$/, '');
+
+const BUILT_IN = ['STRING', 'INTEGER', 'DOUBLE', 'BOOLEAN', 'DATE'] as const;
+
+/** One letter added, dropped, swapped or changed: STRNG for STRING, BOOLAEN for BOOLEAN. */
+function closeTo(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const rest = (x: string, y: string) => x.slice(i + 1) === y.slice(i + 1) || x.slice(i + 1) === y.slice(i) || x.slice(i) === y.slice(i + 1);
+  return rest(a, b) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+}
+
+const quoted = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? `"${value}"` : undefined);
+
+/** The sentence and the next command for a refusal, or null when nothing better than the raw answer is known. */
+export function explainRefusal(input: { method: string; path: string; status: number; body: RefusalBody; sent?: unknown }): Explained | null {
+  // Some refusals carry their code only on the field they are about: { details: [{ field: 'name', code: 'ERR_…' }] }.
+  const code = input.body.code ?? input.body.details?.find((detail) => detail.code?.startsWith('ERR_'))?.code ?? '';
+  const { resource, id } = resourceOf(input.path);
+  const noun = resource ? singular(resource) : 'entry';
+  const commands = resource ? `genara model ${resource}` : 'genara model';
+  const sentName = quoted((input.sent as { name?: unknown } | undefined)?.name);
+  const details = input.body.details ?? [];
+  const fields = details.map((detail) => detail.field).filter((field): field is string => !!field);
+
+  if (/_NAME_EXISTS$|_EXISTS$|_DUPLICATE$/.test(code)) {
+    return {
+      message: `${sentName ? `the ${noun} ${sentName}` : `this ${noun}`} exists already`,
+      hint: `Change it with \`${commands} update <id>\` (\`${commands} list\` shows the ids), or choose another name.`,
+    };
+  }
+  if (/_NOT_FOUND$/.test(code) || (input.status === 404 && !code)) {
+    const what = code.replace(/^ERR_/, '').replace(/_NOT_FOUND$/, '').toLowerCase().replace(/_/g, ' ') || noun;
+    return { message: `no ${what}${id && what === noun ? ` ${id}` : ''} in this project`, hint: `\`${commands} list\` shows what there is.` };
+  }
+  if (/_IN_USE$|_REFERENCED$|_HAS_DEPENDENTS$/.test(code)) {
+    return {
+      message: `the ${noun} is still used by other parts of the model`,
+      hint: `\`${commands} can-delete ${id ?? '<id>'}\` shows by what; \`${commands} delete ${id ?? '<id>'} --yes\` deletes it with them.`,
+    };
+  }
+  if (code === 'ERR_FIELD_TYPE_UNKNOWN') {
+    const typed = ((input.sent as { fields?: { type?: unknown }[] } | undefined)?.fields ?? []).map((field) => field.type).find((type): type is string => typeof type === 'string' && /^[A-Za-z]+$/.test(type) && !BUILT_IN.includes(type as never));
+    const near = typed ? BUILT_IN.find((type) => closeTo(typed.toUpperCase(), type)) : undefined;
+    if (typed) return { message: `unknown field type "${typed}"`, hint: near ? `Did you mean ${near}?` : `Built-in types: ${BUILT_IN.join(', ')}; else the id of a data type.` };
+    return { message: 'a field names a type that does not exist', hint: 'Built-in types: STRING, INTEGER, DOUBLE, BOOLEAN, DATE (`genara model predefined-data-types list`); else the id of a data type.' };
+  }
+  if (code === 'ERR_VALIDATION' || code.endsWith('_INVALID')) {
+    const list = fields.length > 0 ? `: ${[...new Set(fields)].slice(0, 5).join(', ')}${fields.length > 5 ? ' …' : ''}` : '';
+    const schema = isSpecPart(resource) ? ` \`genara model schema ${resource}\` shows its fields and allowed values.` : '';
+    return { message: `the input was refused${list}`, hint: `The help of the command shows each option with an example (\`--help\`).${schema}` };
+  }
+  if (input.status === 401) return { message: 'the login was refused', hint: 'Run `genara login` again, or pass a token that is still valid.' };
+  if (input.status === 403) return { message: 'this account may not do that here', hint: 'Ask an owner of the project for access, or log in with another account (`genara login`).' };
+  return null;
+}
