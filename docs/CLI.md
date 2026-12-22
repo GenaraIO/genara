@@ -344,6 +344,7 @@ outside a project folder a command needs both. A project.json without `backend` 
 | --- | --- |
 | `GENARA_PAT` | Personal access token for the platform. Wins over the stored login. |
 | `GENARA_API_BASE` | Address of the platform. Default `https://app.genara.io`. |
+| `GENARA_TIMEOUT` | Seconds a call to the platform may take before the command ends with exit code 5. Default 60. A call that takes longer than a second shows a waiting line in the terminal. |
 | `GENARA_HOME` | Folder for the login, plugin cache and trust list. Default `~/.genara`. |
 | `GENARA_DATA_DIR` | Folder of the database. |
 | `GENARA_PROJECTS_DIR` | Folder for projects made in the web app. `init` uses the current directory. |
