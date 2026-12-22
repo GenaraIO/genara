@@ -40,8 +40,9 @@ export const KINDS: KindInfo[] = RAW_KINDS.map((kind) => ({
 
 export const kindInfo = (id: DatabaseKind): KindInfo => KINDS.find((kind) => kind.id === id)!;
 
-/** The kind of a stored database; one without a kind derives it from its legacy engine. */
-export const kindOf = (resource: Parameters<typeof resolveKind>[0]): DatabaseKind => resolveKind(resource);
+/** The kind of a stored database; one without a kind derives it from its legacy engine (the API also answers sqlite and others). */
+export const kindOf = (resource: { kind?: DatabaseKind; engine?: string }): DatabaseKind =>
+  resolveKind({ kind: resource.kind, engine: resource.engine === "mongodb" ? "mongodb" : undefined });
 
 export const DELETE_HINT: Record<DatabaseKind, Key> = {
   relational: "settings.deleteHintTables",

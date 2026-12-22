@@ -1,4 +1,4 @@
-import { resolveKind } from "@genara-io/model";
+import { kindOf } from "@/features/database/kinds";
 import { z, type ZodType } from "zod";
 import { flattenFields } from "@/features/collection/model/fields";
 import type { ActivityEntityType, EntityVersion, ProjectResponse } from "@/features/project";
@@ -643,7 +643,7 @@ function resourceFields(body: Record<string, unknown>, isDatabase: boolean, curr
     description: body.description === undefined ? (current?.description ?? null) : ((body.description as string | null) ?? null),
   };
   if (!isDatabase) return common;
-  const kind = current ? resolveKind(current) : resolveKind(body as Parameters<typeof resolveKind>[0]);
+  const kind = kindOf(current ?? (body as Parameters<typeof kindOf>[0]));
   const engine = kind === "relational" || kind === "collection" ? ENGINE_OF_KIND[kind] : undefined;
   const validation = kind === "collection" ? ((body.validation as ResourceResponse["validation"]) ?? current?.validation ?? "strict") : undefined;
   return { ...common, kind, engine, validation };
