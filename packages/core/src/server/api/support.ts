@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { ZodType } from 'zod';
+import { z, type ZodType } from 'zod';
 import { getDb } from '../../db';
 import { findDrawingRows } from './workflow-support';
 import type { ApiRequest, ApiResponse } from './respond';
@@ -12,14 +12,31 @@ export const failure = (status: number, code: string, params?: Record<string, un
   body: { statusCode: status, code, ...(params ? { params } : {}) },
 });
 
-/** Field errors in the shape the forms read: one entry per failing path, the zod message is the code. */
+const ENGLISH = z.locales.en();
+
+/** Why a value failed, as a sentence: zod's own, or its default wording when the schema put a code in its place; none for a refinement. */
+function describeIssue(issue: z.core.$ZodIssue): string | undefined {
+  if (!issue.message.startsWith('ERR_')) return issue.message;
+  if (issue.code === 'custom') return undefined;
+  const text = ENGLISH.localeError(issue as never);
+  return typeof text === 'string' ? text : text?.message;
+}
+
+/**
+ * Field errors in the shape the forms read: one entry per failing path, the zod message is the code. The sentence of
+ * what was wrong (expected type, allowed values, pattern) rides along as params.reason, for callers without a form.
+ */
 export function validateBody<T>(schema: ZodType<T>, body: unknown, code = 'ERR_VALIDATION'): { value: T } | { response: ApiResponse } {
-  const result = schema.safeParse(body);
+  const result = schema.safeParse(body, { reportInput: true });
   if (result.success) return { value: result.data };
   // A module with its own code reports every message that is no code of its own as that code.
   const details = result.error.issues
     .filter((issue) => issue.path.length > 0)
-    .map((issue) => ({ field: issue.path.join('.'), code: code === 'ERR_VALIDATION' || issue.message.startsWith('ERR_') ? issue.message : code }));
+    .map((issue) => {
+      const shown = code === 'ERR_VALIDATION' || issue.message.startsWith('ERR_') ? issue.message : code;
+      const reason = describeIssue(issue);
+      return { field: issue.path.join('.'), code: shown, ...(reason && reason !== shown ? { params: { reason } } : {}) };
+    });
   return { response: { status: 400, body: { statusCode: 400, code, details } } };
 }
 

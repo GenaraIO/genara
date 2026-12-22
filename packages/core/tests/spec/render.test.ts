@@ -85,6 +85,26 @@ function writeSnapshot(into: string, version: string): void {
   writeFileSync(join(into, '.genara', 'spec.json'), JSON.stringify({ plugins: [{ id: BASE, version, enabled: true, configuration: {}, serviceIds: [] }] }));
 }
 
+describe('a spec file that is not a specification', () => {
+  it('names each failing field with its path, and renders nothing', async () => {
+    const spec = JSON.parse(JSON.stringify(await buildProjectSpecification(projectId))) as { services: Record<string, Record<string, unknown>> };
+    const [serviceId] = Object.keys(spec.services);
+    spec.services[serviceId!]!.name = 42;
+    const specFile = join(dir, 'broken-spec.json');
+    writeFileSync(specFile, JSON.stringify(spec));
+    const into = join(dir, 'broken-into');
+    // A copy: a render that went ahead would link node_modules into the fixtures.
+    const plugins = join(dir, 'broken-plugins');
+    cpSync(PLUGINS, plugins, { recursive: true });
+    const result = await syncRenderCommand({ spec: specFile, plugins, into });
+    expect(result).toMatchObject({ ok: false, written: [] });
+    expect(result.errors).toEqual([`${specFile}: services.${serviceId}.name: Invalid input: expected string, received number`]);
+    expect(existsSync(join(into, '.gitignore'))).toBe(false);
+    writeFileSync(specFile, '{"services": ');
+    expect((await syncRenderCommand({ spec: specFile, plugins, into })).errors).toEqual([expect.stringContaining(`${specFile} is no readable JSON: `)]);
+  });
+});
+
 describe('render after a pin change', () => {
   let pinnedId = '';
   let pinnedFolder = '';

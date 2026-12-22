@@ -9,6 +9,7 @@ import { DiskStore } from './disk-store';
 import { formatChangeSet, formatHints, writeRenderCopies } from './format-sync';
 import { readFormatSetup } from './formatter';
 import { readSpecSnapshot } from './spec-snapshot';
+import { findSpecIssues, formatSpecIssues } from '../spec/check';
 import { applyDiff, CONFLICT_HINT, openConflicts, rejects } from './sync';
 
 export type RenderOptions = { spec: string; plugins?: string; out: string; services?: string[]; nodeModules?: string };
@@ -38,16 +39,30 @@ export async function loadPlugins(options: Pick<RenderOptions, 'plugins' | 'node
   return { plugins: await loadPluginsFrom(options.plugins), errors: [], messages: [] };
 }
 
+/** A specification file, parsed and checked; a broken one comes back as one error per failing field, path first. */
+export function readSpecFile(file: string): { spec: ProjectSpecification } | { errors: string[] } {
+  let value: unknown;
+  try {
+    value = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    return { errors: [`${file} is no readable JSON: ${error instanceof Error ? error.message : String(error)}`] };
+  }
+  const issues = findSpecIssues(value);
+  if (issues.length === 0) return { spec: value as ProjectSpecification };
+  return { errors: formatSpecIssues(issues).map((line) => `${file}: ${line}`) };
+}
+
 const collectLogs = (reports: Record<string, { log: string[] }>): Record<string, string[]> => Object.fromEntries(Object.entries(reports).map(([id, report]) => [id, report.log]));
 
 /** Renders a spec with the plugins on disk into an empty directory; offline, nothing leaves the machine. */
 export async function renderCommand(options: RenderOptions): Promise<RenderResult> {
   const empty: RenderResult = { ok: false, files: 0, serviceIds: [], logs: {}, errors: [], messages: [] };
   if (existsSync(options.out) && readdirSync(options.out).length > 0) return { ...empty, errors: [`${options.out} is not empty; render writes into an empty directory`] };
-  const specData = JSON.parse(readFileSync(options.spec, 'utf8')) as ProjectSpecification;
+  const read = readSpecFile(options.spec);
+  if ('errors' in read) return { ...empty, errors: read.errors };
   const loaded = await loadPlugins(options);
   if (loaded.errors.length > 0) return { ...empty, errors: loaded.errors, messages: loaded.messages };
-  const result = await renderProject(new DiskStore(options.out), { specData, plugins: loaded.plugins, serviceIds: options.services });
+  const result = await renderProject(new DiskStore(options.out), { specData: read.spec, plugins: loaded.plugins, serviceIds: options.services });
   return { ok: result.errors.length === 0, files: result.rendered.length, serviceIds: result.serviceIds, logs: collectLogs(result.reports), errors: result.errors, messages: loaded.messages };
 }
 
@@ -110,9 +125,11 @@ export const formatWarnings = (warnings: PluginWarning[]): string[] => warnings.
 
 /** Like `genara render --into`: a spec file and the plugins on disk, applied as a difference to the folder. */
 export async function syncRenderCommand(options: SyncOptions): Promise<SyncResult> {
-  const specData = JSON.parse(readFileSync(options.spec, 'utf8')) as ProjectSpecification;
-  const loaded = await loadPlugins(options);
   const failed = (errors: string[]): SyncResult => ({ ok: false, written: [], deleted: [], merged: [], conflicts: [], logs: {}, errors, serviceIds: [] });
+  const read = readSpecFile(options.spec);
+  if ('errors' in read) return failed(read.errors);
+  const specData = read.spec;
+  const loaded = await loadPlugins(options);
   if (loaded.errors.length > 0) return failed(loaded.errors);
   const store = new DiskStore(options.into);
   const sources = options.plugins ? scanLocalPath(options.plugins) : [];

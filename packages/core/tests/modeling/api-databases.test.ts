@@ -124,6 +124,14 @@ describe('table routes', () => {
     expect((await call('POST', path('tables'), tableBody('badfk', { foreignKeys: [{ columnIds: ['c-id'], targetTableId: 'missing', targetColumnIds: ['c-id'] }] }))).body).toEqual({ code: 'ERR_TABLE_NOT_FOUND' });
   });
 
+  it('says per field why a table body is refused: the expected type, the allowed values (benchmark: columns without id)', async () => {
+    const answer = await call('POST', path('tables'), { databaseId: relational, name: 'books', columns: [{ name: 'id', type: 'STRING', isPrimaryKey: true }], foreignKeys: [] });
+    expect(answer.status).toBe(400);
+    const details = (answer.body as { details: { field: string; code: string; params?: { reason?: string } }[] }).details;
+    expect(details).toContainEqual({ field: 'columns.0.id', code: 'ERR_TABLE_INVALID', params: { reason: 'Invalid input: expected string, received undefined' } });
+    expect(details.find((detail) => detail.field === 'columns.0.type')?.params?.reason).toStartWith('Invalid option: expected one of "text"|"uuid"');
+  });
+
   it('blocks the delete of a table another table points at, and cuts that foreign key on the plan it saw', async () => {
     const target = bodyOf<Table>(await call('POST', path('tables'), tableBody('target')));
     const holder = bodyOf<Table>(await call('POST', path('tables'), tableBody('holder', { columns: [keyColumn('h-id'), { id: 'h-fk', name: 'target_id', type: 'uuid' }], foreignKeys: [{ columnIds: ['h-fk'], targetTableId: target.id, targetColumnIds: ['c-id'] }] })));

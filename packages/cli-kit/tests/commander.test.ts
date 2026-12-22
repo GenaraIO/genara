@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { Command } from 'commander';
-import { addGlobalOptions, commandPath, refuseEmptyUpdates, report } from '../src/commander';
+import { addGlobalOptions, commandPath, refuseEmptyUpdates, refusal, report } from '../src/commander';
 
 describe('a usage error of a rendered program', () => {
   const build = (): Command => {
@@ -101,5 +101,28 @@ describe('a paged list of the project API', () => {
     const answer = (await apiTransport(server(calls))({ method: 'GET', path: '/project-service', query: { page: 2 } })) as { data: unknown[] };
     expect(answer.data).toHaveLength(10);
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe('a refused call', () => {
+  const request = { method: 'POST', path: '/project-service/library/tables' };
+
+  it('names each failing field with the reason the API gives, not the code again', () => {
+    const body = {
+      code: 'ERR_TABLE_INVALID',
+      details: [
+        { field: 'columns.0.id', code: 'ERR_TABLE_INVALID', params: { reason: 'Invalid input: expected string, received undefined' } },
+        { field: 'columns.0.type', code: 'ERR_TABLE_INVALID', params: { reason: 'Invalid option: expected one of "text"|"uuid"' } },
+        { field: 'name', code: 'ERR_TABLE_INVALID' },
+      ],
+    };
+    expect(refusal(request, { status: 400, body }).message).toBe(
+      'POST /project-service/library/tables answered 400: ERR_TABLE_INVALID: columns.0.id: Invalid input: expected string, received undefined; columns.0.type: Invalid option: expected one of "text"|"uuid"; name',
+    );
+  });
+
+  it('keeps a field code that differs from the answer code', () => {
+    const body = { code: 'ERR_VALIDATION', details: [{ field: 'fields.0.isArray', code: 'Invalid input: expected boolean, received undefined' }] };
+    expect(refusal({ method: 'POST', path: '/project-service/library/data-types' }, { status: 400, body }).message).toEndWith('ERR_VALIDATION: fields.0.isArray: Invalid input: expected boolean, received undefined');
   });
 });

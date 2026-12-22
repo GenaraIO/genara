@@ -1,4 +1,5 @@
-import { ProjectSpecificationSchema, type ProjectSpecification } from '@genara-io/model';
+import type { ProjectSpecification } from '@genara-io/model';
+import { findSpecIssues, formatSpecIssues } from './check';
 import { getDb } from '../db';
 import { buildProjectSpecification, type RawProjectGraph } from './build';
 
@@ -124,14 +125,8 @@ export async function readProjectGraph(projectId: string): Promise<RawProjectGra
 /** The specification of a project, read from the tables and checked against the spec library's schema. */
 export async function buildProjectSpecificationFromDb(projectId: string): Promise<ProjectSpecification> {
   const spec = buildProjectSpecification(await readProjectGraph(projectId));
-  // Allow-list keys are `<endpoint>~<actorType>~<actorRef>`, as the platform writes them; the spec library's id rule
-  // has no '~'. The entries are checked under neutral keys, the spec keeps the real ones.
-  const allowList = Object.values(spec.accessControlAllowList ?? {}).map((entry, index) => [`entry-${index}`, { ...entry, id: `entry-${index}` }]);
-  const checked = ProjectSpecificationSchema.safeParse({ ...spec, accessControlAllowList: Object.fromEntries(allowList) });
-  if (!checked.success) {
-    const issues = checked.error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message }));
-    throw new SpecExportError('ERR_SPEC_INVALID', `The model is not a valid specification: ${issues.slice(0, 5).map((issue) => `${issue.path}: ${issue.message}`).join('; ')}`, issues);
-  }
+  const issues = findSpecIssues(spec);
+  if (issues.length > 0) throw new SpecExportError('ERR_SPEC_INVALID', `The model is not a valid specification: ${formatSpecIssues(issues, 5).join('; ')}`, issues);
   return spec;
 }
 

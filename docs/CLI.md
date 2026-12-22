@@ -86,6 +86,15 @@ With `--json` it is one line on stderr. The `code` is stable. The `message` is f
 {"error":{"code":"not_logged_in","message":"not logged in","hint":"Run `genara login`, or set GENARA_PAT to a personal access token."}}
 ```
 
+An invalid input names each failing field by its path, with the reason:
+
+```text
+genara: POST /project-service/library/tables answered 400: ERR_TABLE_INVALID: columns.0.id: Invalid input: expected string, received undefined; columns.0.type: Invalid option: expected one of "text"|"uuid"|…
+genara: spec.json: services.<id>.name: Invalid input: expected string, received number
+```
+
+The first line is a refused `genara model` call. The second is a spec file that `genara render --spec` checks before it renders.
+
 Codes you may meet: `usage`, `unknown_command`, `unknown_option`, `missing_value`, `no_terminal`,
 `not_logged_in`, `not_linked`, `not_found`, `conflict`, `network`, `http_error`, `render_failed`,
 `publish_failed`, `cancelled`, `declined`, `error`.
@@ -246,6 +255,7 @@ Without options it renders the local project of the folder it runs in (or below)
 `--plan` shows what would change and writes nothing.
 A `.rej` file left by an earlier render keeps every later one in conflict (exit 4) until it is merged and deleted.
 `--spec` needs `--out` (an empty directory) or `--into` (an existing folder).
+The file is checked against the specification schema first. A file that fails renders nothing and names every failing field.
 `--services <ids>` limits the render. It repeats or takes commas.
 
 The compiled program starts its web app under `node` for one render, on a free local port.
