@@ -170,12 +170,11 @@ genara init                        # the project my-shop, linked to this folder
 
 ```sh
 genara model services create --name orders --base-url /orders
-genara model data-types create --name Order \
-  --fields '{"name":"item","type":"STRING","isRequired":true,"isArray":false}' \
-           '{"name":"quantity","type":"INTEGER","isRequired":true,"isArray":false}'
+genara model data-types create --name Order --field item:STRING --field quantity:INTEGER
 ```
 
-`genara model predefined-data-types list` shows the types a field can have. A field can also have one of your data types.
+`genara model predefined-data-types list` shows the types a field can have. A field can also have one of your data
+types. `'tags:STRING[]?'` is an optional list; JSON works as well (`--fields '{"name":"item","type":"STRING",…}'`).
 
 **3. Add endpoints.** An endpoint names its service and its data types, by name or by id:
 
@@ -184,6 +183,9 @@ genara model endpoints create --service orders --name create-order --method POST
 genara model endpoints create --service orders --name list-orders --method GET --path /orders \
   --response-data-types '{"httpStatusCode":200,"dataTypeId":"Order","isArray":true}'
 ```
+
+Steps 2 and 3 fit in one file too: `genara model apply -f shop.yaml` creates or changes every entry it names
+([docs/CLI.md](docs/CLI.md#model-apply)).
 
 **4. Pick a plugin.** Plugins decide what code comes out. This one renders each service as a NestJS app:
 

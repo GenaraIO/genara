@@ -341,6 +341,37 @@ genara model services delete orders --project shop --yes    # the same without t
   a `planHash`, and `delete --cascade --plan <planHash>` deletes the record with exactly that list: when the project
   changed in between, the command stops again.
 
+#### model apply
+
+`genara model apply -f shop.yaml` creates or changes a whole model in one call. The file is YAML or JSON: each
+resource a key (`services`, `data-types` or `dataTypes`, `endpoints` …) with a list of entries. An entry that exists by
+its name is changed, the others are created; services and data types come before what refers to them, and data types
+that name each other are created first and get their fields right after. Names work where ids are asked for, fields may
+be short, and an endpoint names its service under `service`. `--plan` shows what would happen and writes nothing.
+
+```yaml
+services:
+  - name: orders
+    baseUrl: /orders
+data-types:
+  - name: Order
+    fields: [id:STRING, total:DOUBLE, 'items:Item[]']
+  - name: Item
+    fields: [sku:STRING, 'note:STRING?']
+endpoints:
+  - service: orders
+    name: List orders
+    method: GET
+    path: /orders
+  - service: orders
+    name: Place order
+    method: POST
+    path: /orders
+    bodyDatatypeId: Order
+```
+
+A change replaces what the entry gives: the fields of a data type are its whole list.
+
 `genara model` works on the project folder it runs in, or the nearest one above, as git finds its repository:
 `.genara/project.json` names the project and its backend.
 

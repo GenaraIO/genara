@@ -8,6 +8,9 @@ import { nameOwners, unnamedOwners } from './owners.js';
 import { setDefaultTransport, setPrinter, type ApiRequest } from './transport.js';
 import { resolveNames } from '../../../packages/cli-kit/src/names';
 import { deleteAskingFirst } from '../../../packages/cli-kit/src/cascade';
+import { applyModel, readModelFile } from './apply.js';
+import { commandFor } from './program.js';
+import { call, print } from './transport.js';
 import { askYesNo } from '../../../packages/cli-kit/src/flags';
 import { hasTerminal } from '../../../packages/cli-kit/src/prompt';
 
@@ -18,6 +21,7 @@ import { hasTerminal } from '../../../packages/cli-kit/src/prompt';
  * Your code goes here; the render keeps your edits.
  */
 export function setup(program: Command): void {
+  registerApply(program);
   addGlobalOptions(program, { silence: false, details: true });
   program.option('--backend <name>', 'local or cloud: where the model is edited; defaults to the backend of the project folder');
   const root = findProjectRoot(process.cwd());
@@ -63,6 +67,46 @@ export function setup(program: Command): void {
       say: (line) => process.stderr.write(`${line}\n`),
     });
   setDefaultTransport(async (request) => cascade(await resolveNames(request, (path) => send({ method: 'GET', path }))));
+}
+
+/** `genara model apply -f shop.yaml`: the model of a file, created or changed entry by entry (apply.ts). */
+function registerApply(program: Command): void {
+  commandFor(program, ['model', 'apply'])
+    .description('create or change the entries of a YAML or JSON file, each found by its name')
+    .addHelpText(
+      'after',
+      `
+Each resource is a key with a list of entries, in the spelling of the commands (data-types or dataTypes). An entry that
+exists by its name is changed, the others are created; names work where ids are asked for, and a field may be short.
+
+Example shop.yaml:
+  services:
+    - name: orders
+      baseUrl: /orders
+  data-types:
+    - name: Order
+      fields: [id:STRING, total:DOUBLE, 'items:Item[]']
+    - name: Item
+      fields: [sku:STRING, 'note:STRING?']
+  endpoints:
+    - service: orders
+      name: List orders
+      method: GET
+      path: /orders
+
+Examples:
+  genara model apply -f shop.yaml
+  genara model apply -f shop.yaml --plan`,
+    )
+    .requiredOption('--project <value>', 'id of the project')
+    .requiredOption('-f, --file <path>', 'the YAML or JSON file')
+    .option('--plan', 'show what would be created or changed and write nothing')
+    .action(async (options: { project: string; file: string; plan?: boolean }) => {
+      const changes = await applyModel(readModelFile(options.file), options.project, call, { plan: options.plan === true });
+      if (currentFlags().json) return print({ plan: options.plan === true, changes });
+      for (const change of changes) process.stdout.write(`  ${(options.plan ? `would ${change.action}` : change.action === 'create' ? 'created' : 'updated').padEnd(14)} ${change.resource} ${change.name}\n`);
+      process.stdout.write(`${changes.length || 'nothing'} ${options.plan ? 'would change; nothing written (--plan)' : 'applied'}\n`);
+    });
 }
 
 let backend: Backend | undefined;
