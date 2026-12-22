@@ -1,6 +1,6 @@
 {
   "name": "render-sync",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Genara extension for the platform: login, link, run, watch, publish.",
   "private": true,
   "type": "module",
