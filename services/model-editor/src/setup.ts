@@ -3,7 +3,7 @@ import { BACKENDS, backendOf, findProjectRoot, readProjectState, requireCredenti
 import { CliError } from '../../../packages/core/src/errors';
 import { callPlatformProjectApi, fetchProjects, type ProjectSummary } from '../../../packages/cli-kit/src/platform';
 import { openLocalApi, type ResourceLink } from '../../../packages/cli-kit/src/studio-link';
-import { acceptPluginRefs, acceptShortFields, acceptWordAs, addGlobalOptions, apiTransport, currentFlags, defaultProject, printAnswer, refuseEmptyUpdates, report as reportFailure } from '../../../packages/cli-kit/src/commander';
+import { acceptPluginRefs, acceptShortFields, acceptWordAs, addGlobalOptions, apiTransport, currentFlags, defaultProject, printAnswer, refuseEmptyUpdates, report as reportFailure, requireBeforeAction } from '../../../packages/cli-kit/src/commander';
 import { nameOwners, unnamedOwners } from './owners.js';
 import { setDefaultTransport, setPrinter, type ApiRequest } from './transport.js';
 import { resolveNames } from '../../../packages/cli-kit/src/names';
@@ -42,6 +42,8 @@ export function setup(program: Command): void {
   program.hook('preAction', (_program, action) => {
     named = projectKeyOf(action);
   });
+  // `endpoints list` and the other commands of one service: without --service the error names the services there are.
+  requireBeforeAction(program, '--service', (action) => explainMissingService(action.getOptionValue('project') as string | undefined));
   program.hook('postAction', closeLink);
 
   const local = apiTransport((request) => (link ??= openLocalApi()).call(request));
@@ -201,6 +203,17 @@ export function pickProject(projects: ProjectSummary[], key: string): string {
 
 async function resolveProject(credentials: Credentials, key: string): Promise<string> {
   return pickProject(await fetchProjects(credentials), key);
+}
+
+/** The missing --service as an error that names the services of the project, which --service takes by name. */
+export async function explainMissingService(project: string | undefined): Promise<CliError> {
+  const message = 'required option --service not given';
+  const answer = project === undefined ? undefined : await call({ method: 'GET', path: `/project-service/${encodeURIComponent(project)}/services` }).catch(() => undefined);
+  const rows = Array.isArray(answer) ? answer : ((answer as { data?: unknown } | undefined)?.data ?? undefined);
+  if (!Array.isArray(rows)) return new CliError('missing_value', message, 'Name the service with --service <name>; `genara model services list` shows them.');
+  const names = rows.map((row) => (row as { name?: unknown }).name).filter((name): name is string => typeof name === 'string');
+  if (names.length === 0) return new CliError('missing_value', message, 'This project has no services yet: `genara model services create --name orders` makes one.');
+  return new CliError('missing_value', message, `The services of this project: ${names.join(', ')}. Name one: --service ${names[0]}.`);
 }
 
 const noFolder = (): CliError =>

@@ -80,6 +80,28 @@ export function endQuietlyOnClosedPipe(stream: NodeJS.WriteStream = process.stdo
 
 const defaultHelp = new Help();
 
+// Required options a command checks before its action instead of commander, so the error can list what they may name.
+const checkedBeforeAction = new WeakSet<Option>();
+
+/**
+ * Makes a required option one the command checks itself, right before its action: then the project is known, and a
+ * missing value throws what `explain` builds, such as the entries the option can name. The help still says required.
+ */
+export function requireBeforeAction(program: Command, long: string, explain: (command: Command) => Promise<CliError>): void {
+  const commands = new Set<Command>();
+  for (const command of allCommands(program)) {
+    const option = command.options.find((candidate) => candidate.long === long && candidate.mandatory);
+    if (!option) continue;
+    option.makeOptionMandatory(false);
+    checkedBeforeAction.add(option);
+    commands.add(command);
+  }
+  program.hook('preAction', async (_program, action) => {
+    const option = action.options.find((candidate) => candidate.long === long);
+    if (commands.has(action) && option && action.getOptionValue(option.attributeName()) === undefined) throw await explain(action);
+  });
+}
+
 /** An option's line in the help: commander's text, with "required" for an option the command cannot run without. */
 export const describeOption = (option: Option): string => {
   // Names are looked up where an id is asked for (names.ts), so the help says so.
@@ -87,7 +109,7 @@ export const describeOption = (option: Option): string => {
   // --fields takes a field in short too (acceptShortFields).
   if (option.long === '--fields') return `${text}; or in short: item:STRING, 'tags:STRING[]?' (a list, optional), --field once per field`;
   // --project falls back to the project of the folder; its own text says so.
-  return option.mandatory && option.long !== '--project' ? (text ? `required: ${text}` : 'required') : text;
+  return (option.mandatory || checkedBeforeAction.has(option)) && option.long !== '--project' ? (text ? `required: ${text}` : 'required') : text;
 };
 
 const kebab = (key: string): string => key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();

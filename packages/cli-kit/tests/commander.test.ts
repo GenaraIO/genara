@@ -136,3 +136,23 @@ describe('a refused call', () => {
     );
   });
 });
+
+describe('a required option checked before the action', () => {
+  it('lets commander pass it, keeps "required" in the help, and throws what explain builds when it is missing', async () => {
+    const { describeOption, requireBeforeAction } = await import('../src/commander');
+    const { CliError } = await import('../../core/src/errors');
+    const program = new Command('genara');
+    const ran: string[] = [];
+    const list = program.command('endpoints').command('list').requiredOption('--service <value>', 'id of the service').option('--other <value>', 'something else');
+    list.action((options: { service: string }) => void ran.push(options.service));
+    program.command('plain').requiredOption('--name <value>', 'a name').action(() => undefined);
+    requireBeforeAction(program, '--service', async (command) => new CliError('missing_value', `missing in ${command.name()}`, 'the services: app'));
+    const service = list.options.find((option) => option.long === '--service')!;
+    expect(service.mandatory).toBe(false);
+    expect(describeOption(service)).toBe('required: id or name of the service');
+    expect(describeOption(list.options.find((option) => option.long === '--other')!)).toBe('something else');
+    await expect(program.parseAsync(['endpoints', 'list'], { from: 'user' })).rejects.toMatchObject({ message: 'missing in list', hint: 'the services: app' });
+    await program.parseAsync(['endpoints', 'list', '--service', 'app'], { from: 'user' });
+    expect(ran).toEqual(['app']);
+  });
+});
