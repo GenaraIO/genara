@@ -19,7 +19,7 @@ const constraintMappings = Object.fromEntries(
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: "genara/zod",
-  version: "1.26.0",
+  version: "1.26.1",
   displayName: "Zod",
   icon: "zod",
   description:
@@ -31,7 +31,7 @@ export const manifestSource = defineManifest({
   engines: { genara: "^2.6.0", spec: "^12.0.0" },
   main: "src/apply.ts",
   ownedPaths: ["services/*/package.json"],
-  dependencies: { "genara/nestjs": ">=0.7.0 <0.11.0" },
+  dependencies: { "genara/nestjs": ">=0.7.0 <0.12.0" },
   extends: {},
   compatibleWith: { "genara/class-validator": "^1.0.0" },
   conflictsWith: [],

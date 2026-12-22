@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/dockerfile",
-  "version": "1.28.0",
+  "version": "1.28.1",
   "displayName": "Dockerfile",
   "icon": "docker",
   "description": "Distroless container build per service from the framework plugin’s runtime profile, plus the image/manifest/scan CI jobs when gitlab-ci is installed.",
@@ -23,7 +23,7 @@
   ],
   "dependencies": {},
   "extends": {
-    "genara/nestjs": ">=0.7.0 <0.11.0",
+    "genara/nestjs": ">=0.7.0 <0.12.0",
     "genara/fastapi": "^1.2.0",
     "genara/gitlab-ci-yml": "^1.0.0",
     "genara/prisma": ">=1.0.0 <5.0.0"

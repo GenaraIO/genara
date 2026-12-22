@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/valibot",
-  "version": "1.23.0",
+  "version": "1.23.1",
   "displayName": "Valibot",
   "icon": "braces",
   "description": "Generates each data type as a valibot schema plus its inferred type.",
@@ -17,7 +17,7 @@
     "services/*/package.json"
   ],
   "dependencies": {
-    "genara/nestjs": ">=0.7.0 <0.11.0"
+    "genara/nestjs": ">=0.7.0 <0.12.0"
   },
   "extends": {},
   "compatibleWith": {

@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/swagger",
-  "version": "1.20.0",
+  "version": "1.20.1",
   "displayName": "Swagger / OpenAPI",
   "icon": "swagger",
   "description": "Adds OpenAPI document generation and the Swagger UI to a generated NestJS service.",
@@ -16,7 +16,7 @@
     "services/*/src/main.ts",
     "services/*/src/**/*.controller.ts"
   ],
-  "dependencies": { "genara/nestjs": ">=0.7.0 <0.11.0" },
+  "dependencies": { "genara/nestjs": ">=0.7.0 <0.12.0" },
   "extends": {},
   "compatibleWith": {},
   "conflictsWith": [],

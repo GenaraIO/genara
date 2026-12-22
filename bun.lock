@@ -193,7 +193,7 @@
     },
     "plugins/biome": {
       "name": "@genara/biome",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "^0.13.0",
       },
@@ -217,7 +217,7 @@
     },
     "plugins/class-validator": {
       "name": "@genara/class-validator",
-      "version": "1.22.0",
+      "version": "1.22.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "^0.13.0",
       },
@@ -267,7 +267,7 @@
     },
     "plugins/docker-compose": {
       "name": "@genara/docker-compose",
-      "version": "1.36.0",
+      "version": "1.36.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "^0.13.0",
       },
@@ -288,7 +288,7 @@
     },
     "plugins/dockerfile": {
       "name": "@genara/dockerfile",
-      "version": "1.28.0",
+      "version": "1.28.1",
       "devDependencies": {
         "@genara-io/engine": "^0.1.0",
         "@genara-io/plugin-sdk": "^0.13.0",
@@ -329,7 +329,7 @@
     },
     "plugins/gitlab-ci-yml": {
       "name": "@genara/gitlab-ci-yml",
-      "version": "1.24.0",
+      "version": "1.24.1",
       "devDependencies": {
         "@genara-io/engine": "^0.1.0",
         "@genara-io/plugin-sdk": "^0.13.0",
@@ -342,7 +342,7 @@
     },
     "plugins/helm": {
       "name": "@genara/helm",
-      "version": "1.44.0",
+      "version": "1.44.1",
       "dependencies": {
         "@genara-io/model": "^19.1.0",
         "@genara-io/plugin-sdk": "^0.13.0",
@@ -372,7 +372,7 @@
     },
     "plugins/kafka": {
       "name": "@genara/kafka",
-      "version": "0.14.0",
+      "version": "0.14.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "^0.13.0",
       },
@@ -398,7 +398,7 @@
     },
     "plugins/mongoose": {
       "name": "@genara/mongoose",
-      "version": "0.16.0",
+      "version": "0.16.1",
       "dependencies": {
         "@genara-io/model": "^19.1.0",
         "@genara-io/plugin-sdk": "^0.13.0",
@@ -427,7 +427,7 @@
     },
     "plugins/nestjs": {
       "name": "@genara/nestjs",
-      "version": "0.10.1",
+      "version": "0.11.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "^0.13.0",
         "typescript": "^5.7.3",
@@ -440,7 +440,7 @@
     },
     "plugins/nextjs": {
       "name": "@genara/nextjs",
-      "version": "0.13.0",
+      "version": "0.13.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "^0.13.0",
       },
@@ -479,7 +479,7 @@
     },
     "plugins/pgvector": {
       "name": "@genara/pgvector",
-      "version": "0.10.0",
+      "version": "0.10.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "^0.13.0",
       },
@@ -506,7 +506,7 @@
     },
     "plugins/prettier": {
       "name": "@genara/prettier",
-      "version": "1.18.0",
+      "version": "1.18.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "^0.13.0",
       },
@@ -519,7 +519,7 @@
     },
     "plugins/prisma": {
       "name": "@genara/prisma",
-      "version": "4.22.1",
+      "version": "4.22.2",
       "dependencies": {
         "@genara-io/plugin-sdk": "^0.13.0",
       },
@@ -638,7 +638,7 @@
     },
     "plugins/swagger": {
       "name": "@genara/swagger",
-      "version": "1.20.0",
+      "version": "1.20.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "^0.13.0",
         "typescript": "^5.7.3",
@@ -652,7 +652,7 @@
     },
     "plugins/valibot": {
       "name": "@genara/valibot",
-      "version": "1.23.0",
+      "version": "1.23.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "^0.13.0",
       },
@@ -666,7 +666,7 @@
     },
     "plugins/valkey": {
       "name": "@genara/valkey",
-      "version": "0.10.0",
+      "version": "0.10.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "^0.13.0",
       },
@@ -680,7 +680,7 @@
     },
     "plugins/zod": {
       "name": "@genara/zod",
-      "version": "1.26.0",
+      "version": "1.26.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "^0.13.0",
       },

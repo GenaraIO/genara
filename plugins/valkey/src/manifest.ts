@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/valkey',
-  version: '0.10.0',
+  version: '0.10.1',
   displayName: 'Valkey',
   icon: 'database-zap',
   description:
@@ -26,7 +26,7 @@ export const manifestSource = defineManifest({
     'genara/helm': '^1.30.0',
   },
   // Soft: the clients go into the NestJS apps; a project without NestJS still gets the tool.
-  extends: { 'genara/nestjs': '>=0.7.0 <0.11.0' },
+  extends: { 'genara/nestjs': '>=0.7.0 <0.12.0' },
   compatibleWith: {},
   conflictsWith: ['genara/valkey-nestjs', 'genara/redis'],
   target: 'project',

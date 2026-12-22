@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/zod",
-  "version": "1.26.0",
+  "version": "1.26.1",
   "displayName": "Zod",
   "icon": "zod",
   "description": "Generates each data type as a zod schema plus its inferred type, instead of a class with decorators.",
@@ -17,7 +17,7 @@
     "services/*/package.json"
   ],
   "dependencies": {
-    "genara/nestjs": ">=0.7.0 <0.11.0"
+    "genara/nestjs": ">=0.7.0 <0.12.0"
   },
   "extends": {},
   "compatibleWith": {
