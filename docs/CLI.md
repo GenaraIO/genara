@@ -5,8 +5,8 @@ the way kubectl runs its plugins. Install only the extensions you need:
 
 | Package | Commands |
 | --- | --- |
-| `@genara-io/cli` | `genara` itself: `help`, `extension list`, and the dispatch to the extensions |
-| `@genara-io/render-sync` | `login`, `link`, `run`, `watch`, `publish`: the Genara platform |
+| `@genara-io/cli` | `genara` itself: `help`, `version`, `status`, `doctor`, `completion`, `extension list`, and the dispatch to the extensions |
+| `@genara-io/render-sync` | `login`, `logout`, `link`, `pull` (`run`), `watch`: the Genara platform |
 | `@genara-io/local-workspace` | `studio`, `init`: the web app and the local database |
 | `@genara-io/model-editor` | `model <noun> <verb>` on the project of the folder: `model services list`, `model endpoints create`, ... (a local project needs local-workspace, a platform project `genara login`) |
 | `@genara-io/plugin-authoring` | `render`, `publish`, `plugin dev`, `plugin list`: plugin authoring |
@@ -92,6 +92,19 @@ Codes you may meet: `usage`, `unknown_command`, `unknown_option`, `missing_value
 
 ## Commands
 
+### status, doctor, completion
+
+From the core, `@genara-io/cli`.
+
+```sh
+genara status                 # who is signed in, the project of this folder and where its model lives (also: whoami)
+genara doctor                 # node, bun, the extensions and their versions, the login; exit 1 when something is to fix
+eval "$(genara completion zsh)"   # or bash; put it into ~/.zshrc or ~/.bashrc
+```
+
+`status` reads the files of this machine and calls nobody. The completion offers the installed commands, then the
+commands and options of each extension, from its help.
+
 ### studio
 
 From `@genara-io/local-workspace`, which carries the built web app.
@@ -141,7 +154,7 @@ Signs in to the Genara platform. The login is stored in `~/.genara/credentials.j
 genara login                              # opens the browser, needs a terminal
 genara login --password                   # e-mail and password, see below
 genara login --pat genara_pat_abc...      # personal access token, no terminal needed
-genara login --logout                     # remove the stored login
+genara logout                             # remove the stored login (genara login --logout)
 ```
 
 Agent: do not run `login`. Set `GENARA_PAT` in the environment instead.

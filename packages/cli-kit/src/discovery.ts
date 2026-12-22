@@ -148,6 +148,7 @@ export function resolveExtension(words: string[], extensions: Map<string, FoundE
 export const ALIASES: { from: string[]; to: string[]; append?: string[]; help: string }[] = [
   { from: ['pull'], to: ['run'], help: 'pull the render of the linked platform project into this folder (genara run)' },
   { from: ['plugin', 'enable'], to: ['model', 'plugins', 'update'], append: ['--enabled'], help: 'switch a plugin on in the project: genara plugin enable genara/nestjs' },
+  { from: ['logout'], to: ['login'], append: ['--logout'], help: 'sign out of the platform (genara login --logout)' },
   { from: ['plugin', 'disable'], to: ['model', 'plugins', 'update'], append: ['--no-enabled'], help: 'switch a plugin off in the project' },
 ];
 

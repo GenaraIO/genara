@@ -85,9 +85,9 @@ a generated file by hand and render again: your lines stay, and a clash lands in
 ## Connect your AI
 
 The command line is the interface for agents. Every command takes `--json`, never asks a question
-without a terminal, and ends with a stable exit code. Commands for each part of the model
-(`genara service`, `genara endpoint`, `genara data-type`, ...) are the next step; until then an
-agent drives the model through the studio's REST routes under `/api/*`.
+without a terminal, and ends with a stable exit code. `genara model <noun> <verb>` edits every part of the model
+(`genara model services create`, `genara model endpoints list`, ...), `genara model apply -f` a whole model at once,
+and `genara status` tells an agent where it stands.
 
 ## How it works
 
@@ -139,10 +139,10 @@ The five packages:
 
 | Package | Commands |
 | --- | --- |
-| `extension-manager` | `genara` itself: help, version, `extension`, and the dispatch to the others |
+| `extension-manager` | `genara` itself: help, version, status, doctor, completion, `extension`, and the dispatch to the others |
 | `local-workspace` | `studio`, `init`: the web app and the local database |
 | `model-editor` | `model services list`, `model endpoints create`, …: edit the model of the project folder, local or on the platform |
-| `render-sync` | `login`, `link`, `run`, `watch`: the renders of a project on the Genara platform |
+| `render-sync` | `login`, `logout`, `link`, `pull` (`run`), `watch`: the renders of a project on the Genara platform |
 | `plugin-authoring` | `render`, `publish`, `plugin dev`, `plugin list`: plugin authoring |
 
 Once the packages are on npm, `npm install -g @genara-io/cli` installs the core, and
