@@ -14,12 +14,16 @@ export type Explained = { message: string; hint?: string };
 
 const PROJECT_SERVICES = new Set(['project-service', 'history-service', 'plugin-service', 'code-generator-service']);
 
-/** The resource a path names, as the command line spells it (services, data-types …), and the id after it. */
+// Resources kept under a service: services/<id>/endpoints/<id> is about the endpoint, not the service.
+const SERVICE_CHILDREN = new Set(['endpoints', 'processes']);
+
+/** The resource a path names, as the command line spells it (services, data-types, endpoints …), and the id after it. */
 export function resourceOf(path: string): { resource?: string; id?: string } {
   const segments = path.split('?')[0]!.split('/').filter(Boolean);
   // /<service>/<project>/<resource>/<id>…: the project-scoped services; else /<resource>/<id>.
   const start = PROJECT_SERVICES.has(segments[0] ?? '') ? 2 : 0;
-  return { resource: segments[start], id: segments[start + 1] };
+  const child = segments[start] === 'services' && SERVICE_CHILDREN.has(segments[start + 2] ?? '') ? start + 2 : start;
+  return { resource: segments[child], id: segments[child + 1] };
 }
 
 const singular = (resource: string): string => resource.replace(/-/g, ' ').replace(/ies$/, 'y').replace(/s$/, '');

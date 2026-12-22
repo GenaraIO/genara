@@ -7,6 +7,9 @@ describe('explainRefusal', () => {
   it('reads the resource and id of a project path', () => {
     expect(resourceOf(path)).toEqual({ resource: 'services', id: 's-1' });
     expect(resourceOf('/project-service/p-1/data-types')).toEqual({ resource: 'data-types', id: undefined });
+    expect(resourceOf('/project-service/p-1/services/s-1/endpoints/e-1/can-delete')).toEqual({ resource: 'endpoints', id: 'e-1' });
+    expect(resourceOf('/project-service/p-1/services/s-1/processes')).toEqual({ resource: 'processes', id: undefined });
+    expect(resourceOf('/project-service/p-1/services/s-1/duplicate')).toEqual({ resource: 'services', id: 's-1' });
   });
 
   it('says a name exists already, also when the code sits on the field', () => {
@@ -25,6 +28,11 @@ describe('explainRefusal', () => {
 
   it('names the refused fields of a validation error', () => {
     expect(explainRefusal({ method: 'GET', path, status: 400, body: { code: 'ERR_VALIDATION', details: [{ field: 'entityId' }] } })?.message).toBe('the input was refused: entityId');
+  });
+
+  it('points a refused endpoint at the schema of endpoints, not of its service (benchmark)', () => {
+    const explained = explainRefusal({ method: 'POST', path: '/project-service/p-1/services/s-1/endpoints', status: 400, body: { code: 'ERR_VALIDATION', details: [{ field: 'name' }] } });
+    expect(explained?.hint).toContain('`genara model schema endpoints` shows its fields and allowed values.');
   });
 
   it('leaves an unknown refusal to the raw answer', () => {
