@@ -1,4 +1,5 @@
 import { CommanderError, Help, type Command, type Option } from 'commander';
+import { explainRefusal } from './refusals';
 import { classifyError, CliError, EXIT, markCommandLine } from '../../core/src/errors';
 import { applyOutputMode, reportError, type Flags } from './output';
 import { printResult } from './results';
@@ -253,6 +254,9 @@ export function refusal(request: ApiRequest, answer: { status: number; body: unk
   const body = (answer.body ?? {}) as { code?: string; message?: string; error?: string; details?: { field?: string; code?: string }[] };
   const details = (body.details ?? []).map((detail) => [detail.field, detail.code].filter(Boolean).join(': ')).join('; ');
   const reason = [body.code, body.message ?? body.error, details].filter(Boolean).join(': ') || JSON.stringify(answer.body).slice(0, 300);
+  const explained = explainRefusal({ method: request.method, path: request.path, status: answer.status, body, sent: request.body });
+  // A sentence and the next step where the code is known; the API's answer stays in parentheses for scripts and a search.
+  if (explained) return new CliError(CODES[answer.status] ?? 'error', `${explained.message} (${answer.status} ${reason})`, explained.hint);
   return new CliError(CODES[answer.status] ?? 'error', `${request.method} ${request.path} answered ${answer.status}: ${reason}`);
 }
 
