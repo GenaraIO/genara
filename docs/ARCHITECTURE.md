@@ -1290,6 +1290,7 @@ The arguments of `genara plugin list`.
 
 | Field | Type | Required |
 | --- | --- | --- |
+| all | BOOLEAN | no |
 | search | STRING | no |
 
 ### PluginManifest

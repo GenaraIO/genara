@@ -14,6 +14,8 @@ export interface PluginDevArgs {
 export interface PluginListArgs {
   /** only the plugins whose path, name or description contains this, case ignored */
   search?: string;
+  /** also the older names of a plugin, which the list leaves out */
+  all?: boolean;
 }
 
 /** The input of `publish`. */

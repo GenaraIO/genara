@@ -87,7 +87,7 @@ The extension @genara-io/plugin-authoring: building and shipping plugins. genara
 
 - `POST /plugin-authoring/plugin/dev` (genara plugin dev) — live preview of a declarative plugin Serves a preview page for the plugin and reloads it when files change. Stop with ctrl-c. Examples: genara plugin dev genara plugin dev ./my-plugin --with ../base --port 4321
   - takes: body PluginDevArgs
-- `POST /plugin-authoring/plugin/list` (genara plugin list) — list the plugins of the Genara catalog Path, version, category and what each does, from registry.genara.io; no login needed. Install one into the project with `genara model plugins update <namespace> <name> --enabled`, such as genara nestjs.
+- `POST /plugin-authoring/plugin/list` (genara plugin list) — list the plugins of the Genara catalog Version and what each does, by category, from registry.genara.io; no login needed. A plugin listed under an older name as well shows once, under its current one (--all shows both). Switch one on in the project with genara plugin enable genara/nestjs. Examples: genara plugin list genara plugin list postgres genara plugin list --json
   - takes: body PluginListArgs
 - `POST /plugin-authoring/publish` (genara publish) — publish a plugin to the Genara catalog Builds the plugin of the folder, the one its plugin.json names, and uploads its version unless the catalog has it already. --scan publishes every plugin below the folder instead. Without a login it signs in with the browser first; --pat or GENARA_REGISTRY_TOKEN upload with a token instead. Examples: genara publish genara publish ./zod genara publish --scan ./plugins genara publish --pat <token>
   - takes: body PublishArgs
@@ -922,6 +922,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `excludeDescription`: BOOLEAN? — leave the descriptions out of the answer
   - `projectId`: STRING — id of the project
 - **PluginListArgs** — The arguments of `genara plugin list`.
+  - `all`: BOOLEAN? — --all: also the older names of a plugin, which the list leaves out
   - `search`: STRING? — only the plugins whose path, name or description contains this, case ignored
 - **PluginManifest** — Source: libraries/plugin-contract/src/index.ts
   - `category`: STRING?
