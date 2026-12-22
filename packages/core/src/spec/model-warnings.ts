@@ -3,10 +3,10 @@ import type { PluginWarning } from '../plugins/plugin-warnings';
 
 const countItems = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
-/** The two commands that draw an arrow from the service into the database in a workflow of its own (positions are required). */
+/** The two commands that draw an arrow from the service into the database in a workflow of its own; the save places the boxes. */
 export function buildArrowCommands(service: string, database: string): string {
   const workflow = `"${service} uses ${database}"`;
-  const elements = JSON.stringify({ s: { type: 'service', serviceId: service, position: { x: 0, y: 0 } }, d: { type: 'database', databaseId: database, position: { x: 300, y: 0 } } });
+  const elements = JSON.stringify({ s: { type: 'service', serviceId: service }, d: { type: 'database', databaseId: database } });
   const connectors = JSON.stringify({ a: { originId: 's', destinationId: 'd', access: 'readwrite' } });
   return `genara model workflows create --name ${workflow} && genara model workflows save-canvas ${workflow} --elements '${elements}' --connectors '${connectors}'`;
 }

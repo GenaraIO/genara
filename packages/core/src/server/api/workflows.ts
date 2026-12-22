@@ -1,3 +1,4 @@
+import { placeMissingPositions } from '@genara-io/model';
 import { z } from 'zod';
 import { getDb } from '../../db';
 import { recordVersion } from '../../history';
@@ -83,7 +84,9 @@ async function readState(project: ProjectRow, id: string): Promise<ApiResponse> 
 async function saveCanvas(project: ProjectRow, id: string, request: ApiRequest): Promise<ApiResponse> {
   const parsed = validateBody(canvasSchema, request.body);
   if ('response' in parsed) return parsed.response;
-  const { version, ...graph } = parsed.value;
+  const { version, ...given } = parsed.value;
+  // An element saved without a position gets one, so a canvas from the command line needs no coordinates.
+  const graph = placeMissingPositions(given);
   if (!(await findWorkflow(project.id, id))) return notFound(NOT_FOUND);
   if (hasForeignProcessArrow(graph, await readWorkflowLabels(getDb(), project.id))) return failure(400, 'ERR_WORKFLOW_ARROW_INTO_FOREIGN_PROCESS');
   const written = await getDb().$transaction((tx) => writeCanvas(tx, project.id, id, graph, version));

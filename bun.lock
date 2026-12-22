@@ -117,7 +117,7 @@
     },
     "packages/model": {
       "name": "@genara-io/model",
-      "version": "19.4.0",
+      "version": "19.5.0",
       "dependencies": {
         "zod": "^4.6.7",
       },
@@ -736,6 +736,7 @@
       "name": "local-workspace",
       "version": "0.3.0",
       "bin": {
+        "genara-guide": "dist/bin/guide.js",
         "genara-init": "dist/bin/init.js",
         "genara-studio": "dist/bin/studio.js",
       },

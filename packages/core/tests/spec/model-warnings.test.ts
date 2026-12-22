@@ -26,7 +26,7 @@ const arrow = (databaseId: string) => ({
 describe('findUnreachedDatabases', () => {
   it('names each database no service reaches, what it holds, and the commands that connect it (benchmark: empty schema.prisma, studio and link unusable locally)', () => {
     const arrow = (database: string) =>
-      `  genara model workflows create --name "app uses ${database}" && genara model workflows save-canvas "app uses ${database}" --elements '{"s":{"type":"service","serviceId":"app","position":{"x":0,"y":0}},"d":{"type":"database","databaseId":"${database}","position":{"x":300,"y":0}}}' --connectors '{"a":{"originId":"s","destinationId":"d","access":"readwrite"}}'`;
+      `  genara model workflows create --name "app uses ${database}" && genara model workflows save-canvas "app uses ${database}" --elements '{"s":{"type":"service","serviceId":"app"},"d":{"type":"database","databaseId":"${database}"}}' --connectors '{"a":{"originId":"s","destinationId":"d","access":"readwrite"}}'`;
     expect(findUnreachedDatabases(spec()).map((warning) => warning.message)).toEqual([
       ['database docs (1 collection) is connected to no service, so no service gets a client or models for it. Connect it with a workflow arrow from app to the database, in genara studio or with:', arrow('docs'), 'On the platform also: genara model databases link docs --service app --access readwrite'].join('\n'),
       ['database library (3 tables) is connected to no service, so no service gets a client or models for it. Connect it with a workflow arrow from app to the database, in genara studio or with:', arrow('library'), 'On the platform also: genara model databases link library --service app --access readwrite'].join('\n'),
