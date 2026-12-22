@@ -2,21 +2,9 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { CliError } from './errors';
+import { ensureStateDir, STATE_DIR } from '@genara-io/engine/sync';
 
-export const STATE_DIR = '.genara';
-
-// A project folder's .genara/ comes with a .gitignore: the render copies are a cache the next sync rebuilds, while
-// project.json and spec.json belong in git (they say which project this is and what the files were rendered from).
-const STATE_GITIGNORE = '# Written by genara. render/ is a cache of the unformatted render; genara run rebuilds it.\nrender/\n';
-
-/** Creates the .genara/ folder of a project folder, with its .gitignore unless one is there; returns its path. */
-export function ensureStateDir(root: string): string {
-  const dir = path.join(root, STATE_DIR);
-  mkdirSync(dir, { recursive: true });
-  const ignore = path.join(dir, '.gitignore');
-  if (!existsSync(ignore)) writeFileSync(ignore, STATE_GITIGNORE, 'utf8');
-  return dir;
-}
+export { ensureStateDir, STATE_DIR };
 
 // The same override mcp-server reads (src/config.ts). It consumes the file this CLI writes.
 // If one pointed at another path and not the other, the two would silently split apart.

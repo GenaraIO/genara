@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { DiskStore } from '../src/sync/disk-store';
+import { DiskStore } from '../../src/sync/disk-store';
 
 // The kernel's FileStore over a real project directory: everything a plugin writes goes through
 // it, so the escape guard is the only thing between a generated file and the user's home.

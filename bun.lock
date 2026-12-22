@@ -59,7 +59,7 @@
     },
     "packages/engine": {
       "name": "@genara-io/engine",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "dependencies": {
         "@genara-io/model": "^19.1.0",
         "@genara-io/plugin-sdk": "^0.13.0",
@@ -736,6 +736,7 @@
       "name": "local-workspace",
       "version": "0.3.0",
       "bin": {
+        "genara-guide": "dist/bin/guide.js",
         "genara-init": "dist/bin/init.js",
         "genara-studio": "dist/bin/studio.js",
       },

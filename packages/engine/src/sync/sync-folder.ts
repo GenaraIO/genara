@@ -1,0 +1,97 @@
+import type { ChangeOp, ChangeSet } from '../kernel/change-set';
+import type { FileStore } from '../kernel/file-store';
+import { readSpecSnapshot, SPEC_SNAPSHOT_PATH, writeSpecSnapshot } from '../kernel/spec-snapshot';
+import { applyDiff, openConflicts, rejects } from './apply';
+import { DiskStore } from './disk-store';
+import { formatChangeSet, writeRenderCopies, type FormattedChangeSet } from './format-sync';
+import type { FormatSetup } from './formatter';
+
+/**
+ * The server's answer to a sync: the current spec and the edits from the previous render to it. `previous` holds the old,
+ * unformatted render of every file an edit, delete or rename touches; a server before it was added leaves it out.
+ */
+export type SyncResponse = { spec: unknown; changeSet: ChangeSet; previous?: Record<string, string> };
+
+/** Asks the server for the edits from the render of `previousSpec` (undefined on the first sync) to the current one. */
+export type RequestSync = (previousSpec: unknown) => Promise<SyncResponse>;
+
+export type SyncFolderOptions = {
+  /** The project folder. */
+  root: string;
+  requestSync: RequestSync;
+  /** The format commands of .genara/project.json and whether this host lets them run; without it none run. */
+  format?: FormatSetup;
+  /** The files of the folder; a DiskStore over root unless given. */
+  store?: FileStore;
+};
+
+export type SyncFolderResult = {
+  /** Files written, merged ones included. */
+  written: string[];
+  deleted: string[];
+  /** Files whose hand edits lay outside the server's edits: written with those edits kept. */
+  merged: string[];
+  /** Files with a `.rej` beside them, from this sync or an earlier one that is still not merged. */
+  conflicts: string[];
+} & Pick<FormattedChangeSet, 'missing' | 'blocked' | 'failures'>;
+
+const touchesSnapshot = (op: ChangeOp): boolean =>
+  op.op === 'rename' ? op.from === SPEC_SNAPSHOT_PATH || op.to === SPEC_SNAPSHOT_PATH : op.path === SPEC_SNAPSHOT_PATH;
+
+/**
+ * One sync of a project folder, as `genara run` does it: the server diffs the spec of the last sync against the current
+ * one, the edits land on the files as the project's formatter leaves them, hand edits outside them stay. An edit that does
+ * not apply goes next to its file as `.rej`, like `git apply --reject`, and the base moves on. Prints nothing.
+ */
+export async function syncFolder(options: SyncFolderOptions): Promise<SyncFolderResult> {
+  const { root, requestSync } = options;
+  const store = options.store ?? new DiskStore(root);
+  const result = await requestSync(readSpecSnapshot(store));
+  const previous = new Map(Object.entries(result.previous ?? {}));
+  const formatted = await formatChangeSet(root, store, { ops: result.changeSet.ops.filter((op) => !touchesSnapshot(op)) }, undefined, options.format, previous);
+  const applied = applyDiff(store, formatted.changeSet);
+  writeRenderCopies(store, formatted.copies);
+  for (const [path, text] of rejects(formatted.changeSet, applied.conflicts)) store.write(`${path}.rej`, text);
+  // Written from the response, not the op: a server-normalized spec would make that edit conflict and pin the base.
+  writeSpecSnapshot(store, result.spec);
+  return {
+    written: applied.changed,
+    deleted: applied.deleted,
+    merged: applied.drifted,
+    conflicts: openConflicts(store, applied.conflicts.map((conflict) => conflict.path)),
+    missing: formatted.missing,
+    blocked: formatted.blocked,
+    failures: formatted.failures,
+  };
+}
+
+export type PlatformSyncOptions = {
+  /** The platform, such as https://app.genara.io. */
+  apiBase: string;
+  /** A personal access token of someone who may read the project. */
+  token: string;
+  projectId: string;
+  /** Only these services; all when left out. */
+  serviceIds?: string[];
+  /** The code generator's root when it is not under apiBase, such as a local one in a test. */
+  codegenUrl?: string;
+  fetch?: typeof fetch;
+};
+
+/** The platform's sync route as a RequestSync: POST <code generator>/<project>/sync with the token. */
+export function platformSync(options: PlatformSyncOptions): RequestSync {
+  const root = (options.codegenUrl ?? `${options.apiBase}/api/code-generator-service`).replace(/\/$/, '');
+  const send = options.fetch ?? fetch;
+  return async (previousSpec) => {
+    const response = await send(`${root}/${encodeURIComponent(options.projectId)}/sync`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${options.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        ...(previousSpec !== undefined ? { previousSpec } : {}),
+        ...(options.serviceIds?.length ? { serviceIds: options.serviceIds } : {}),
+      }),
+    });
+    if (!response.ok) throw new Error(`sync of project ${options.projectId} answered ${response.status}`);
+    return (await response.json()) as SyncResponse;
+  };
+}

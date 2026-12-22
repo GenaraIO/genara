@@ -1,6 +1,6 @@
 {
   "name": "@genara-io/engine",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "SEE LICENSE IN LICENSE.md",
   "description": "Generation kernel for Genara plugins: apply a plugin stack, change sets, transitions, bundle loading and the runner protocol.",
   "homepage": "https://github.com/GenaraIO/genara/tree/main/packages/engine#readme",
@@ -24,6 +24,10 @@
     "./runtime": {
       "types": "./dist/runtime/index.d.ts",
       "default": "./dist/runtime/index.js"
+    },
+    "./sync": {
+      "types": "./dist/sync/index.d.ts",
+      "default": "./dist/sync/index.js"
     }
   },
   "scripts": {
@@ -32,7 +36,7 @@
     "test:watch": "bun test --watch",
     "lint": "eslint src tests",
     "lint:ci": "eslint src tests",
-    "build": "bunup src/index.ts src/runtime/index.ts --format esm --dts.splitting",
+    "build": "bunup src/index.ts src/runtime/index.ts src/sync/index.ts --format esm --dts.splitting",
     "typecheck": "bunx tsc --noEmit",
     "test:e2e": "bun test tests/kernel.test.ts"
   },

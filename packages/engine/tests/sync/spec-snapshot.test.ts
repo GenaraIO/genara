@@ -2,8 +2,8 @@ import { afterEach, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { DiskStore } from '../src/sync/disk-store';
-import { readSpecSnapshot, writeSpecSnapshot } from '../src/sync/spec-snapshot';
+import { DiskStore } from '../../src/sync/disk-store';
+import { readSpecSnapshot, writeSpecSnapshot } from '../../src/kernel/spec-snapshot';
 
 const roots: string[] = [];
 const freshStore = () => {

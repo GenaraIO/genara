@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import { sha256 } from '@genara-io/plugin-sdk';
-import { applyChangeSet, diffRenders, MemoryStore, type ChangeOp, type FileStore } from '@genara-io/engine';
-import { formatChangeSet, formatHints, RENDER_COPY_DIR, writeRenderCopies } from '../src/sync/format-sync';
-import { pickFormatter, type FormatterLookup } from '../src/sync/formatter';
+import { applyChangeSet, diffRenders, type ChangeOp } from '../../src/kernel/change-set';
+import type { FileStore } from '../../src/kernel/file-store';
+import { MemoryStore } from '../../src/kernel/memory-store';
+import { formatChangeSet, RENDER_COPY_DIR, writeRenderCopies } from '../../src/sync/format-sync';
+import { pickFormatter, type FormatterLookup } from '../../src/sync/formatter';
 
 // Stands in for prettier or biome. Matches a line break not followed by an empty line, `}` or the end, and indents that line by two spaces.
 const indent = async (text: string) => text.replace(/\n(?!\n|}|$)/g, '\n  ');
@@ -186,9 +188,6 @@ describe('formatChangeSet', () => {
     const result = await formatChangeSet('/p', storeWith({}), { ops: [{ op: 'create', path: 'a.ts', content: 'a' }, { op: 'create', path: 'b.ts', content: 'b' }] }, missing);
 
     expect(result.missing).toEqual([{ name: 'biome', dir: 'services/orders' }]);
-    expect(formatHints(result)).toEqual([
-      'hint: services/orders/package.json declares biome, but it is not installed; synced files stay unformatted until `bun install` runs there.',
-    ]);
   });
 
   it('runs allowed format commands and names each one that failed', async () => {
@@ -198,7 +197,7 @@ describe('formatChangeSet', () => {
 
     expect(result.changeSet.ops).toEqual([{ op: 'create', path: 'app/main.py', content: 'X = 1\n' }, ops[1]!]);
     expect(result.blocked).toBe(false);
-    expect(formatHints(result)).toEqual(['hint: format command sh -c exit 2 exited with 2; those files stay unformatted.']);
+    expect(result.failures).toEqual(['sh -c exit 2 exited with 2']);
   });
 
   it('leaves files to prettier or biome while the format commands are not allowed, and says so', async () => {
@@ -207,7 +206,7 @@ describe('formatChangeSet', () => {
     const result = await formatChangeSet(process.cwd(), storeWith({}), { ops: [op] }, pickFormatter, setup);
 
     expect(result.changeSet.ops).toEqual([op]);
-    expect(formatHints(result)).toEqual(['hint: .genara/project.json names format commands this computer has not allowed; run `genara run` in a terminal to allow them, or pass --yes.']);
+    expect(result.blocked).toBe(true);
   });
 });
 

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { sha256 } from '@genara-io/plugin-sdk';
-import { applyChangeSet, diffRenders, type ChangeOp, type ChangeSet, type FileStore } from '@genara-io/engine';
+import { applyChangeSet, diffRenders, type ChangeOp, type ChangeSet } from '../kernel/change-set';
+import type { FileStore } from '../kernel/file-store';
 import { buildCommandFormatters, pickFormatter, type CommandFormatter, type FormatSetup, type FormatterLookup, type MissingFormatter } from './formatter';
 
 /**
@@ -111,10 +112,3 @@ export function writeRenderCopies(store: FileStore, copies: Map<string, string |
     else store.write(copyPath(file), content);
   }
 }
-
-/** Why some synced files stayed unformatted: one line per missing formatter, the blocked commands, each failed command. */
-export const formatHints = (result: Pick<FormattedChangeSet, 'missing' | 'blocked' | 'failures'>): string[] => [
-  ...result.missing.map((entry) => `hint: ${entry.dir}/package.json declares ${entry.name}, but it is not installed; synced files stay unformatted until \`bun install\` runs there.`),
-  ...(result.blocked ? ['hint: .genara/project.json names format commands this computer has not allowed; run `genara run` in a terminal to allow them, or pass --yes.'] : []),
-  ...result.failures.map((failure) => `hint: format command ${failure}; those files stay unformatted.`),
-];

@@ -6,13 +6,10 @@ import type { ProjectSpecification } from '@genara-io/model';
 import { collectPluginWarnings, type PluginWarning } from '../plugins/plugin-warnings';
 import { matchPin, pinLocalPlugins } from '../plugins/pins';
 import { findNodeModules, loadDirectorySource, loadPluginSet, readLocalPlugins, scanLocalPath, type LocalPlugins, type WantedPlugin } from '../plugins/sources';
-import { DiskStore } from './disk-store';
-import { formatChangeSet, formatHints, writeRenderCopies } from './format-sync';
-import { readFormatSetup } from './formatter';
-import { readSpecSnapshot } from './spec-snapshot';
+import { applyDiff, CONFLICT_HINT, DiskStore, formatChangeSet, openConflicts, readSpecSnapshot, rejects, writeRenderCopies } from '@genara-io/engine/sync';
+import { formatHints, readFormatSetup } from './formatter';
 import { findSpecIssues, formatSpecIssues } from '../spec/check';
 import { findUnreachedDatabases } from '../spec/model-warnings';
-import { applyDiff, CONFLICT_HINT, openConflicts, rejects } from './sync';
 
 export type RenderOptions = {
   spec: string;

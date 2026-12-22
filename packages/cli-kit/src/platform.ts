@@ -1,4 +1,4 @@
-import type { ChangeSet } from '@genara-io/engine';
+import type { SyncResponse } from '@genara-io/engine/sync';
 import type { Credentials } from '../../core/src/config';
 import { CliError, parseRetryAfter } from '../../core/src/errors';
 
@@ -50,11 +50,8 @@ export const authRoot = (apiBase: string): string =>
 export const codegenRoot = (apiBase: string): string =>
   process.env.GENARA_CODEGEN_URL?.replace(/\/$/, '') ?? `${apiBase}/api/code-generator-service`;
 
-/**
- * The server's answer to a sync: the current spec and the edits from the previous render to it. `previous` holds the old,
- * unformatted render of every file an edit, delete or rename touches; a server before it was added leaves it out.
- */
-export type SyncResult = { spec: unknown; changeSet: ChangeSet; previous?: Record<string, string> };
+/** The server's answer to a sync, as the engine's syncFolder reads it. */
+export type SyncResult = SyncResponse;
 
 /** Raw bodies past this length are cut; a JSON body is parsed whole first, so the cut never breaks it. */
 const MAX_RAW_BODY_CHARS = 300;

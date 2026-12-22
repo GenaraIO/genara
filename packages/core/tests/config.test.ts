@@ -160,7 +160,7 @@ describe('the .genara folder of a project', () => {
     const { tmpdir } = await import('node:os');
     const { join } = await import('node:path');
     const { ensureStateDir, writeProjectState } = await import('../src/config');
-    const { DiskStore } = await import('../src/sync/disk-store');
+    const { DiskStore } = await import('@genara-io/engine/sync');
 
     const linked = mkdtempSync(join(tmpdir(), 'genara-state-'));
     writeProjectState(linked, { projectId: 'p1' });
