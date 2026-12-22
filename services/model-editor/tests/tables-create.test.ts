@@ -11,7 +11,7 @@ test('model tables create needs no --foreign-keys: a table without them is the u
   const log = console.log;
   console.log = () => undefined;
   try {
-    await run(['model', 'tables', 'create', '--project', 'p', '--database-id', 'db', '--name', 'books', '--columns', '{"id":"c1","name":"id","type":"uuid","primaryKey":true}']);
+    await run(['model', 'tables', 'create', '--project', 'p', '--database', 'db', '--name', 'books', '--columns', '{"id":"c1","name":"id","type":"uuid","primaryKey":true}']);
   } finally {
     console.log = log;
     setTransport(undefined);

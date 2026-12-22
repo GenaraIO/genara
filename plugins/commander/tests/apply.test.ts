@@ -205,12 +205,15 @@ describe('the groups of a client', () => {
     ]);
   });
 
-  test('a body field keeps its whole name as the flag; a query filter takes the flag of a path parameter', async () => {
+  test('a body field keeps its whole name as the flag, but for project, service and database; a query filter takes the flag of a path parameter', async () => {
     const { buildClientCommand } = await import('../src/model');
     const field = (id: string, parent: string, name: string) => ({ id, parentDataTypeId: parent, name, dataTypeId: 'STRING', isPredefinedDataType: true, isArray: false, isRequired: false, description: 'an option of x', createdAt: id });
-    const spec = { dataTypes: {}, services: {}, endpoints: {}, fields: { a: field('a', 'body', 'serviceId'), b: field('b', 'body', 'bodyDatatypeId'), c: field('c', 'query', 'entityId') } } as never;
+    const spec = { dataTypes: {}, services: {}, endpoints: {}, fields: { a: field('a', 'body', 'serviceId'), b: field('b', 'body', 'bodyDatatypeId'), c: field('c', 'query', 'entityId'), d: field('d', 'body', 'databaseIds') } } as never;
     const command = buildClientCommand(spec, { id: 'e', serviceId: 's', name: 'createThing', method: 'POST', path: '/:projectId/things', bodyDatatypeId: 'body', queryParamDatatypeId: 'query' } as never, 'project-service', '/project-service');
-    expect(command.options.map((input) => input.flag)).toEqual(expect.arrayContaining(['service-id', 'body-datatype-id', 'entity']));
+    expect(command.options.map((input) => [input.key, input.flag])).toEqual(expect.arrayContaining([['serviceId', 'service'], ['bodyDatatypeId', 'body-datatype-id'], ['entityId', 'entity'], ['databaseIds', 'databases']]));
+    // The path parameter :service holds --service, so the body field serviceId keeps --service-id.
+    const nested = buildClientCommand(spec, { id: 'e', serviceId: 's', name: 'createThing', method: 'POST', path: '/:projectId/services/:service/things', bodyDatatypeId: 'body' } as never, 'project-service', '/project-service');
+    expect(nested.options.map((input) => [input.key, input.flag])).toEqual(expect.arrayContaining([['service', 'service'], ['serviceId', 'service-id']]));
   });
 
   test('take the earliest of adjacent path words the endpoint name mentions as the noun', async () => {

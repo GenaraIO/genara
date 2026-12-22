@@ -158,20 +158,20 @@ describe('a required option checked before the action', () => {
 });
 
 describe('an option alias', () => {
-  it('spells --service as --service-id for a command that has only --service-id, in either form, and says so in its help', async () => {
+  it('spells the old --service-id as --service for a command that has only --service, in either form, unlisted in help', async () => {
     const { acceptOptionAlias, renameOptionWord } = await import('../src/commander');
     const program = new Command('genara');
     const seen: unknown[] = [];
-    const link = program.command('link').argument('<id>').requiredOption('--service-id <value>', 'id of the service').option('--access <value>', 'level');
+    const link = program.command('link').argument('<id>').requiredOption('--service <value>', 'id of the service').option('--access <value>', 'level');
     link.action((_id: string, options: unknown) => void seen.push(options));
-    program.command('list').requiredOption('--service <value>', 'id of the service').action(() => undefined);
-    acceptOptionAlias(program, '--service', '--service-id');
-    expect(link.options.find((option) => option.long === '--service-id')!.description).toBe('id of the service; also --service');
-    await program.parseAsync(['link', 'db', '--service', 'app'], { from: 'user' });
-    await program.parseAsync(['link', 'db', '--service=app', '--access', 'read'], { from: 'user' });
-    expect(seen).toEqual([{ serviceId: 'app' }, { serviceId: 'app', access: 'read' }]);
-    expect(renameOptionWord(program, ['link', 'db', '--access', '--service', '--', '--service'], '--service', '--service-id')).toEqual(['link', 'db', '--access', '--service', '--', '--service']);
-    expect(renameOptionWord(program, ['list', '--service', 'app'], '--service', '--service-id')).toEqual(['list', '--service', 'app']);
+    program.command('own').requiredOption('--service-id <value>', 'id').action(() => undefined);
+    acceptOptionAlias(program, '--service-id', '--service');
+    expect(link.options.find((option) => option.long === '--service')!.description).toBe('id of the service');
+    await program.parseAsync(['link', 'db', '--service-id', 'app'], { from: 'user' });
+    await program.parseAsync(['link', 'db', '--service-id=app', '--access', 'read'], { from: 'user' });
+    expect(seen).toEqual([{ service: 'app' }, { service: 'app', access: 'read' }]);
+    expect(renameOptionWord(program, ['link', 'db', '--access', '--service-id', '--', '--service-id'], '--service-id', '--service')).toEqual(['link', 'db', '--access', '--service-id', '--', '--service-id']);
+    expect(renameOptionWord(program, ['own', '--service-id', 'app'], '--service-id', '--service')).toEqual(['own', '--service-id', 'app']);
   });
 });
 

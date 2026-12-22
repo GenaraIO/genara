@@ -13,7 +13,7 @@ export function register(program: Command): void {
     .option("--kind <value>", "plaintext, secret or file")
     .option("--applies-to-future-services", "give the variable to services created later too")
     .option("--no-applies-to-future-services", "the opposite of --applies-to-future-services")
-    .option("--service-ids <value...>", "ids of the services that get it")
+    .option("--services <value...>", "ids of the services that get it")
     .option("--overrides <json>", "other values per service, as JSON", parseJson)
     .option("--file-name <value>", "the .env file the variable goes into, such as .env.local")
     .option("--masked", "hide the value in the studio")
@@ -26,7 +26,7 @@ export function register(program: Command): void {
       "value": options["value"],
       "kind": options["kind"],
       "appliesToFutureServices": options["appliesToFutureServices"],
-      "serviceIds": options["serviceIds"],
+      "serviceIds": options["services"],
       "overrides": options["overrides"],
       "fileName": options["fileName"],
       "masked": options["masked"],

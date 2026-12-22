@@ -10,14 +10,14 @@ export function register(program: Command): void {
     .addHelpText('after', "\nRead only or read and write; drawn in the workflow \"Accesses of <service>\".")
     .argument("<id>", "id of the database")
     .requiredOption("--project <value>", "id of the project")
-    .requiredOption("--service-id <value>", "id of the service")
+    .requiredOption("--service <value>", "id of the service")
     .option("--access <value>", "what the service may do with the database: read or readwrite")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {
       "id": values[0],
       "project": options["project"],
-      "serviceId": options["serviceId"],
+      "serviceId": options["service"],
       "access": options["access"],
       } as ModelDatabasesLinkArgs;
       print(

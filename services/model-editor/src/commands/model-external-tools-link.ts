@@ -9,14 +9,14 @@ export function register(program: Command): void {
     .description("let a service call an external tool: a workflow arrow from the service to the tool")
     .argument("<id>", "id of the external tool")
     .requiredOption("--project <value>", "id of the project")
-    .requiredOption("--service-id <value>", "id of the service")
+    .requiredOption("--service <value>", "id of the service")
     .option("--endpoint-key <value>", "the endpoint of the tool the service calls, as the tool's plugin names it")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {
       "id": values[0],
       "project": options["project"],
-      "serviceId": options["serviceId"],
+      "serviceId": options["service"],
       "endpointKey": options["endpointKey"],
       } as ModelExternalToolsLinkArgs;
       print(

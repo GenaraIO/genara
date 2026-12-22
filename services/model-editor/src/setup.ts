@@ -15,6 +15,13 @@ import { askYesNo } from '../../../packages/cli-kit/src/flags';
 import { hasTerminal } from '../../../packages/cli-kit/src/prompt';
 import { runSchema } from './schema.js';
 
+const OLD_SPELLINGS = [
+  ['--service-id', '--service'],
+  ['--service-ids', '--services'],
+  ['--database-id', '--database'],
+  ['--database-ids', '--databases'],
+] as const;
+
 /**
  * `genara model …` edits the model of the project folder it runs in (or below): .genara/project.json says which project
  * and where it lives, local (the database of local-workspace, through `genara studio api`) or cloud (the platform, with
@@ -38,10 +45,10 @@ export function setup(program: Command): void {
   acceptShortFields(program);
   // `genara model search order`: the word is what --q looks for.
   acceptWordAs(program, ['model', 'search'], '--q', 'word');
-  // `databases link` and `external-tools link` take the service as --service too, as the endpoints and processes commands do.
-  acceptOptionAlias(program, '--service', '--service-id');
   // `save-canvas --version --elements …` took --elements as the version: an option word is no value.
   refuseOptionAsValue(program);
+  // --service/--database everywhere since commander 0.15.0; old spellings still work, renamed before the check above.
+  for (const [alias, long] of OLD_SPELLINGS) acceptOptionAlias(program, alias, long);
   defaultProject(program, state && backend ? projectOf(state, backend) : undefined);
   program.hook('preAction', (_program, action) => {
     named = projectKeyOf(action);

@@ -452,12 +452,8 @@ export function renameOptionWord(program: Command, argv: string[], alias: string
   return words;
 }
 
-/** Lets every command with the option `long` take it as `alias` too (`--service` for `--service-id`); its help says so. */
+/** Lets every command with the option `long` still take its old spelling `alias` (`--service-id` for `--service`), unlisted in help. */
 export function acceptOptionAlias(program: Command, alias: string, long: string): void {
-  for (const command of allCommands(program)) {
-    const option = command.options.find((candidate) => candidate.long === long);
-    if (option && !command.options.some((candidate) => candidate.long === alias)) option.description = `${option.description}; also ${alias}`;
-  }
   const parse = program.parseAsync.bind(program);
   program.parseAsync = (argv, options) => parse(argv === undefined ? argv : renameOptionWord(program, [...argv], alias, long), options);
 }

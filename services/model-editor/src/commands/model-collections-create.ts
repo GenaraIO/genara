@@ -9,7 +9,7 @@ export function register(program: Command): void {
     .description("create a document collection")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
     .requiredOption("--project <value>", "id of the project")
-    .requiredOption("--database-id <value>", "id of the database it belongs to")
+    .requiredOption("--database <value>", "id of the database it belongs to")
     .requiredOption("--name <value>", "name of the collection")
     .option("--description <value>", "what it is for, in a sentence or two")
     .option("--data-type-id <value>", "id of the data type the documents follow")
@@ -21,7 +21,7 @@ export function register(program: Command): void {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {
       "project": options["project"],
-      "databaseId": options["databaseId"],
+      "databaseId": options["database"],
       "name": options["name"],
       "description": options["description"],
       "dataTypeId": options["dataTypeId"],

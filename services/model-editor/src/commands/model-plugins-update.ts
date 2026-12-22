@@ -14,10 +14,10 @@ export function register(program: Command): void {
     .option("--enabled", "--enabled switches the plugin on, --no-enabled off")
     .option("--no-enabled", "the opposite of --enabled")
     .option("--version <value>", "plugin version to use")
-    .option("--service-ids <value...>", "ids of the services the plugin renders")
+    .option("--services <value...>", "ids of the services the plugin renders")
     .option("--config <json>", "plugin options, as JSON", parseJson)
     .option("--cron-job-ids <value...>", "ids of the cron jobs the plugin renders; empty for all")
-    .option("--database-ids <value...>", "ids of the databases the plugin renders; empty for all")
+    .option("--databases <value...>", "ids of the databases the plugin renders; empty for all")
     .option("--tool-ids <value...>", "ids of the external tools the plugin renders; empty for all")
     .option("--service-config <json>", "plugin options per service, as JSON: {\"<service id>\": {...}}", parseJson)
     .option("--also-disable <value...>", "plugins that depend on this one and are switched off with it")
@@ -30,10 +30,10 @@ export function register(program: Command): void {
       "project": options["project"],
       "enabled": options["enabled"],
       "version": options["version"],
-      "serviceIds": options["serviceIds"],
+      "serviceIds": options["services"],
       "config": options["config"],
       "cronJobIds": options["cronJobIds"],
-      "databaseIds": options["databaseIds"],
+      "databaseIds": options["databases"],
       "toolIds": options["toolIds"],
       "serviceConfig": options["serviceConfig"],
       "alsoDisable": options["alsoDisable"],

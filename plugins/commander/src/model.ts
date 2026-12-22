@@ -114,13 +114,15 @@ const fieldsOf = (spec: Spec, dataTypeId: string | undefined): Field[] =>
 // The modeling convention of a command line: a description `--name: text` makes the field an option, any other a positional argument.
 const OPTION_NOTE = /^--[a-z0-9-]+:\s*/i;
 
+// Project, service and database are one word on every command, as in a path: serviceId is --service, serviceIds --services.
+const ENTITY_FLAGS: Record<string, string> = { projectId: 'project', serviceId: 'service', serviceIds: 'services', databaseId: 'database', databaseIds: 'databases' };
+
 function toInput(field: Field, inQuery = false): InputModel & { positional: boolean } {
   const description = (field.description ?? '').trim();
   return {
     key: field.name,
-    // A project named in the query or the body is --project, as in a path: one word for it on every command. A query
-    // names what it filters by as a path does (entityId is --entity), so a command and its list say it alike.
-    flag: field.name === 'projectId' ? 'project' : kebab(inQuery ? paramKey(field.name) : field.name),
+    // A query names what it filters by as a path does (entityId is --entity), so a command and its list say it alike.
+    flag: ENTITY_FLAGS[field.name] ?? kebab(inQuery ? paramKey(field.name) : field.name),
     description: description.replace(OPTION_NOTE, ''),
     kind: field.enumId ? 'string' : (KINDS[field.dataTypeId] ?? 'json'),
     array: field.isArray === true,
@@ -261,7 +263,9 @@ export function buildClientCommand(spec: Spec, endpoint: Endpoint, serviceName: 
   const data: (InputModel & { positional: boolean })[] = freeBody ? [{ key: 'data', flag: 'data', description: 'The request body as JSON, or @file with it.', kind: 'json', array: false, required: false, positional: false }] : [];
   const inputs = [...scopeParams.map((name) => paramInput(name, false)), ...itemParams.map((name) => paramInput(name, true)), ...body, ...query, ...data];
   // Two inputs with one key would overwrite each other; the path parameter wins.
-  const unique = inputs.filter((input, index) => inputs.findIndex((other) => other.key === input.key) === index);
+  const byKey = inputs.filter((input, index) => inputs.findIndex((other) => other.key === input.key) === index);
+  // A short entity word an earlier input already holds (path :service and body serviceId) falls back to the field name.
+  const unique = byKey.map((input, index) => (byKey.slice(0, index).some((other) => other.flag === input.flag) ? { ...input, flag: kebab(input.key) } : input));
   const symbol = camel(commandWords.join(' '));
   return {
     words: commandWords,

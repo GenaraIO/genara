@@ -9,7 +9,7 @@ export function register(program: Command): void {
     .description("create a table")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
     .requiredOption("--project <value>", "id of the project")
-    .requiredOption("--database-id <value>", "id of the database it belongs to")
+    .requiredOption("--database <value>", "id of the database it belongs to")
     .requiredOption("--name <value>", "name of the table")
     .option("--description <value>", "what it is for, in a sentence or two")
     .requiredOption("--columns <json...>", "the columns, as JSON: {\"id\": \"c1\", \"name\": \"id\", \"type\": \"uuid\", \"primaryKey\": true}; type is one of text, uuid, integer, bigint, boolean, decimal …", collect(parseJson))
@@ -19,7 +19,7 @@ export function register(program: Command): void {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {
       "project": options["project"],
-      "databaseId": options["databaseId"],
+      "databaseId": options["database"],
       "name": options["name"],
       "description": options["description"],
       "columns": options["columns"],
