@@ -1,15 +1,17 @@
 # Publishes the workspace packages under packages/ to npm.
 #
-# A package is published when its version in package.json is not on npm yet. So a release is: bump the version
-# in packages/<name>/package.json, merge to main, done. Packages whose version is already on npm are skipped,
-# which makes the workflow safe to run again. Dependents follow their dependencies in PACKAGES below, so a
-# bumped @genara-io/model is on npm before @genara-io/plugin-sdk, which depends on it, is published.
+# Staged publishing: the workflow STAGES every version npm lacks (npm stage publish), and a maintainer makes it
+# public with 2FA. So a release is: bump the version in packages/<name>/package.json, merge to main, then
+#   npm stage list @genara-io/<name>        shows the staged version and its stage id
+#   npm stage approve <stage-id>            publishes it, asking for the 2FA code
+# Approve in the order of PACKAGES below: @genara-io/model before @genara-io/plugin-sdk, which depends on it.
+# Versions already on npm or already staged are skipped, which makes the workflow safe to run again.
 #
 # Authentication is npm trusted publishing (OIDC): no token, no secret. For each package, on npmjs.com under
-# Settings > Trusted Publisher, register GitHub Actions with this repository and the workflow file name
-# npm-publish.yml. A package has to exist on npm before it can be configured, so the first version of a new
-# package is published by hand (npm publish --access public in its folder, with the 2FA code); every later
-# version comes from here.
+# Settings > Trusted Publisher, register GitHub Actions with this repository, the workflow file name
+# npm-publish.yml and the permission "npm stage publish". A package has to exist on npm before it can be
+# configured, so the first version of a new package is published by hand (npm publish --access public in its
+# folder, with the 2FA code); every later version comes from here.
 name: Publish packages to npm
 
 on:
@@ -48,13 +50,13 @@ jobs:
         with:
           bun-version: 1.4.5
 
-      # npm publish runs through node's npm: it writes the provenance attestation and talks to the registry.
+      # npm stage publish runs through node's npm: it writes the provenance attestation and talks to the registry.
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
 
-      # Trusted publishing needs npm 11.5.1 or later.
+      # Trusted publishing needs npm 11.5.1 or later, npm stage a later one still.
       - run: npm install -g npm@latest
 
       - run: bun install --frozen-lockfile
@@ -71,12 +73,12 @@ jobs:
             echo "::endgroup::"
           done
 
-      - name: Publish the versions npm lacks
+      - name: Stage the versions npm lacks
         env:
           DRY_RUN: ${{ inputs.dry-run == true }}
         run: |
           set -euo pipefail
-          published=""
+          staged=""
           skipped=""
           failed=""
           for dir in $PACKAGES; do
@@ -89,6 +91,12 @@ jobs:
               skipped="$skipped $name@$version"
               continue
             fi
+            # A staged version waits for its approval; staging it again would be refused. An unreadable list reads as empty.
+            if npm stage list "$name" --json 2>/dev/null | jq -e --arg v "$version" '[.. | objects | select(.version? == $v)] | length > 0' >/dev/null 2>&1; then
+              echo "$name@$version is staged already and waits for npm stage approve, skipped"
+              skipped="$skipped $name@$version(staged)"
+              continue
+            fi
             # Trusted publishing works only for a package npm knows: the first version is published by hand.
             if [ -z "$(npm view "$name" name 2>/dev/null || true)" ]; then
               echo "::error::$name is not on npm yet. Publish its first version by hand (npm publish --access public in $dir), then register this workflow as its trusted publisher on npmjs.com."
@@ -97,22 +105,26 @@ jobs:
             fi
             flags="--access public --provenance"
             if [ "$DRY_RUN" = "true" ]; then flags="$flags --dry-run"; fi
-            echo "::group::npm publish $name@$version"
+            echo "::group::npm stage publish $name@$version"
             # One failing package does not hold back the others; the step fails at the end.
-            if (cd "$dir" && npm publish $flags); then
-              published="$published $name@$version"
+            if (cd "$dir" && npm stage publish $flags); then
+              staged="$staged $name@$version"
             else
-              # A 404 on PUT here almost always means: no trusted publisher for this repository and workflow on npmjs.com.
-              echo "::error::npm publish $name@$version failed. If npm answered 404, register this workflow as the trusted publisher of $name on npmjs.com."
+              # 404: no trusted publisher for this repository and workflow. 403 "OIDC permission denied": it lacks "npm stage publish".
+              echo "::error::npm stage publish $name@$version failed. On npmjs.com, register this workflow as the trusted publisher of $name with the permission npm stage publish."
               failed="$failed $name@$version"
             fi
             echo "::endgroup::"
           done
           {
-            echo "## npm publish"
-            [ "$DRY_RUN" = "true" ] && echo "_dry run: nothing was published_"
+            echo "## npm stage publish"
+            [ "$DRY_RUN" = "true" ] && echo "_dry run: nothing was staged_"
             echo
-            echo "Published:${published:- nothing}"
+            echo "Staged:${staged:- nothing}"
+            if [ -n "$staged" ] && [ "$DRY_RUN" != "true" ]; then
+              echo
+              echo "Make them public with 2FA, in this order: \`npm stage list <name>\`, then \`npm stage approve <stage-id>\`."
+            fi
             echo
             echo "Already on npm:${skipped:- nothing}"
             echo
