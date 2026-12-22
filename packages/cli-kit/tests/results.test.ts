@@ -8,7 +8,7 @@ const tables = [
 ];
 
 describe('the short form of an answer', () => {
-  it('prints a list as a table: name, id, what differs, the age; never the shared or long fields', () => {
+  it('prints a list as a table: name, id, a few short fields, the age; never the long ones', () => {
     expect(formatResult(tables, 'table', { now: NOW }).split('\n')).toEqual([
       'NAME      ID                                     COLUMNS   AGE',
       'project   ef1bbf00-a8d2-457c-bfab-09d6d05cb618   3         23d',
@@ -61,5 +61,21 @@ describe('--details and --json', () => {
   it('counts the age as kubectl does', () => {
     expect(formatAge('2026-12-20T11:59:30Z', NOW)).toBe('30s');
     expect(formatAge('2026-12-18T12:00:00Z', NOW)).toBe('2d');
+  });
+});
+
+describe('the columns of a list', () => {
+  it('stay when the entries share a value, and go when all are empty or point at the same owner', async () => {
+    const { formatTable } = await import('../src/results');
+    const service = '237d8599-4cb0-4acf-9ebd-452fbc790d8f';
+    const rows = [
+      { id: '52e17ae9-0ad8-4066-89f8-7aa54c14f9d4', name: 'listPets', method: 'GET', path: '/pets', serviceId: service, bodyDatatypeId: null },
+      { id: '9398eb45-05f6-4492-aa3c-12233d1c83c9', name: 'getPet', method: 'GET', path: '/pets', serviceId: service, bodyDatatypeId: null },
+    ];
+    const header = formatTable(rows, 200).split('\n')[0]!;
+    expect(header).toContain('METHOD');
+    expect(header).toContain('PATH');
+    expect(header).not.toContain('SERVICE');
+    expect(header).not.toContain('BODY');
   });
 });

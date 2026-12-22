@@ -69,7 +69,7 @@ export const toYaml = (value: unknown): string => yamlLines(value, '').join('\n'
 
 const NAME_KEYS = ['name', 'slug', 'title', 'key', 'path', 'pluginPath', 'word'];
 const TIME_KEYS = ['updatedAt', 'createdAt'];
-// Fields a list leaves out: what every entry shares or a person does not read in a list.
+// Fields a list leaves out: what a person does not read in a list.
 const HIDDEN = new Set(['projectId', 'description', ...TIME_KEYS]);
 // Wide enough for an id, which a person copies from a list into the next command.
 const MAX_CELL = 36;
@@ -123,8 +123,11 @@ function chooseColumns(rows: Row[], now: number): Column[] {
     if (key === name || key === handle || key === 'id' || HIDDEN.has(key)) return false;
     const values = rows.map((row) => row[key]);
     const shown = values.map(cell);
-    // A field all entries share says nothing about one of them; a long text does not fit a list.
-    if (rows.length > 1 && new Set(shown).size === 1) return false;
+    // The same columns whatever the values: a column all entries leave empty goes, one they share stays (a list of
+    // GET endpoints keeps its METHOD), unless it points at what they all belong to (the service of a list of its
+    // endpoints). A long text does not fit a list.
+    if (shown.every((text) => text === '')) return false;
+    if (rows.length > 1 && new Set(shown).size === 1 && isReference(key, rows)) return false;
     return shown.every((text) => text.length <= MAX_CELL);
   });
   extra.sort((left, right) => rank(left, rows) - rank(right, rows));
