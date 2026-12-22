@@ -140,3 +140,21 @@ export function resolveExtension(words: string[], extensions: Map<string, FoundE
   }
   return null;
 }
+
+/**
+ * Names that read better than the ones the commands were built with; the old ones keep working. `pull` is what `run`
+ * does (fetch the platform's render), `plugin enable <plugin>` switches a plugin on in the project's model.
+ */
+export const ALIASES: { from: string[]; to: string[]; append?: string[]; help: string }[] = [
+  { from: ['pull'], to: ['run'], help: 'pull the render of the linked platform project into this folder (genara run)' },
+  { from: ['plugin', 'enable'], to: ['model', 'plugins', 'update'], append: ['--enabled'], help: 'switch a plugin on in the project: genara plugin enable genara/nestjs' },
+  { from: ['plugin', 'disable'], to: ['model', 'plugins', 'update'], append: ['--no-enabled'], help: 'switch a plugin off in the project' },
+];
+
+/** The command line with an alias in front replaced by the command it stands for. */
+export function expandAlias(argv: string[]): string[] {
+  for (const alias of ALIASES) {
+    if (alias.from.every((word, index) => argv[index] === word)) return [...alias.to, ...argv.slice(alias.from.length), ...(alias.append ?? [])];
+  }
+  return argv;
+}

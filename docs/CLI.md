@@ -229,6 +229,16 @@ through, each failure line says `stale since HH:MM:SS`.
 genara watch
 ```
 
+### pull, plugin enable
+
+Names that say what they do; the old ones keep working.
+
+```sh
+genara pull                              # the same as genara run: the platform's render into this folder
+genara plugin enable genara/nestjs       # genara model plugins update genara/nestjs --enabled
+genara plugin disable genara/nestjs      # … --no-enabled
+```
+
 ### render
 
 Renders a project, or a specification file, with plugins on disk. It needs no network.

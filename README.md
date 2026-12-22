@@ -188,7 +188,7 @@ genara model endpoints create --service orders --name list-orders --method GET -
 **4. Pick a plugin.** Plugins decide what code comes out. This one renders each service as a NestJS app:
 
 ```sh
-genara model plugins update genara/nestjs --enabled
+genara plugin enable genara/nestjs
 genara model plugins overview            # the plugins of the project
 ```
 
@@ -233,7 +233,7 @@ pull the code into a folder:
 ```sh
 genara login                       # sign in through the browser
 genara link                        # pick the platform project for this folder
-genara run                         # pull its render once; `genara watch` keeps pulling
+genara pull                        # pull its render once (also: genara run); `genara watch` keeps pulling
 genara model services list         # edit the linked project from the terminal
 ```
 

@@ -28,7 +28,7 @@ describe('usage errors', () => {
   });
 
   it('says what to do when no plugin is enabled, and how to see the plugins under --quiet', () => {
-    expect(buildRenderError({ errors: ['ERR_NO_PLUGIN_ENABLED'] }).hint).toContain('genara model plugins update genara/nestjs --enabled');
+    expect(buildRenderError({ errors: ['ERR_NO_PLUGIN_ENABLED'] }).hint).toContain('genara plugin enable genara/nestjs');
     expect(buildRenderError({ errors: ['boom'] }, { quiet: true }).hint).toBe('Run it again without --quiet to see what the plugins said.');
   });
 });

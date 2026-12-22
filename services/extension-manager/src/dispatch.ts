@@ -2,7 +2,7 @@
 import { classifyError, CliError } from '../../../packages/core/src/errors';
 import { findClosest } from '../../../packages/cli-kit/src/args';
 import { runInherited } from '../../../packages/cli-kit/src/child';
-import { findExtensions, resolveExtension, type FoundExtension } from '../../../packages/cli-kit/src/discovery';
+import { ALIASES, expandAlias, findExtensions, resolveExtension, type FoundExtension } from '../../../packages/cli-kit/src/discovery';
 import { formatCommonTail } from '../../../packages/cli-kit/src/help';
 import { wrapText } from '../../../packages/cli-kit/src/wrap';
 import { applyOutputMode, printOutput, reportError, type Flags } from '../../../packages/cli-kit/src/output';
@@ -90,6 +90,8 @@ export function formatOverview(extensions: Map<string, FoundExtension>): string 
     found.sort((left, right) => position(left.word) - position(right.word));
     for (const extension of found) rows.push([extension.word, extension.help || (found.length === 1 ? (summary ?? '') : '')]);
   }
+  // An alias is shown where the command it stands for is installed.
+  for (const alias of ALIASES) if (resolveExtension(alias.to, extensions)) rows.push([alias.from.join(' '), alias.help]);
   rows.push(...BUILT_IN);
   const width = Math.min(WORD_COLUMN, Math.max(...rows.map(([word]) => word.length)));
   const missing = CATALOG.filter((entry) => !byPackage.has(entry.package));
@@ -138,7 +140,8 @@ export type MainOptions = {
 
 const canAsk = (flags: Flags): boolean => Boolean(process.stdin.isTTY && process.stdout.isTTY) && flags.json !== true;
 
-export async function main(argv: string[], extensions: Map<string, FoundExtension> = findExtensions(), options: MainOptions = {}): Promise<number> {
+export async function main(given: string[], extensions: Map<string, FoundExtension> = findExtensions(), options: MainOptions = {}): Promise<number> {
+  const argv = given[0] === 'help' ? ['help', ...expandAlias(given.slice(1))] : expandAlias(given);
   const flags = readGlobalFlags(argv);
   try {
     const words = argv.filter((word) => !word.startsWith('-'));
