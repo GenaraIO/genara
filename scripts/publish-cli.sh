@@ -33,7 +33,7 @@ for service in extension-manager render-sync model-editor plugin-authoring local
     continue
   fi
   echo "publishing $name"
-  (cd "dist/npm/$service" && npm publish --access public "${dry[@]}")
+  (cd "dist/npm/$service" && npm publish --access public ${dry[@]+"${dry[@]}"})
 done
 
 echo "Done. For development, link this checkout again: bun scripts/build-cli.ts --local"
