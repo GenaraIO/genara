@@ -434,6 +434,34 @@ export function acceptWordAs(program: Command, words: string[], flag: string, la
   program.parseAsync = (argv, options) => parse(argv === undefined ? argv : wordAsOption(program, [...argv], words, flag), options);
 }
 
+/** The words with `alias` spelled as `long` where the command they call has `long` and no `alias` of its own. */
+export function renameOptionWord(program: Command, argv: string[], alias: string, long: string): string[] {
+  const { command, at } = leafOf(program, argv);
+  if (!command.options.some((option) => option.long === long) || command.options.some((option) => option.long === alias)) return argv;
+  const words = [...argv];
+  for (let index = at; index < words.length; index++) {
+    const word = words[index]!;
+    if (word === '--') break;
+    if (word === alias) words[index] = long;
+    else if (word.startsWith(`${alias}=`)) words[index] = `${long}${word.slice(alias.length)}`;
+    else if (word.startsWith('-')) {
+      const option = command.options.find((candidate) => candidate.long === word || candidate.short === word);
+      if (option && (option.required || option.optional)) index++;
+    }
+  }
+  return words;
+}
+
+/** Lets every command with the option `long` take it as `alias` too (`--service` for `--service-id`); its help says so. */
+export function acceptOptionAlias(program: Command, alias: string, long: string): void {
+  for (const command of allCommands(program)) {
+    const option = command.options.find((candidate) => candidate.long === long);
+    if (option && !command.options.some((candidate) => candidate.long === alias)) option.description = `${option.description}; also ${alias}`;
+  }
+  const parse = program.parseAsync.bind(program);
+  program.parseAsync = (argv, options) => parse(argv === undefined ? argv : renameOptionWord(program, [...argv], alias, long), options);
+}
+
 /** Lets every command of the program take a plugin as namespace/name, as the program shows it. */
 export function acceptPluginRefs(program: Command): void {
   const parse = program.parseAsync.bind(program);
