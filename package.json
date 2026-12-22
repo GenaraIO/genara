@@ -6,7 +6,7 @@
   "license": "SEE LICENSE IN LICENSE.md",
   "scripts": {
     "build": "bun run build:app && bun scripts/build-cli.ts",
-    "test": "bun test ./packages/core ./packages/cli-kit ./services && cd packages/frontend && bun run test",
+    "test": "bun test ./packages/core ./packages/cli-kit ./services ./scripts && cd packages/frontend && bun run test",
     "typecheck": "tsc --noEmit -p . && cd packages/frontend && bun run typecheck",
     "prisma:generate": "prisma generate --schema services/genara-oss/prisma/genara-db/schema.prisma",
     "prebuild": "bun run build:packages && bun run prisma:generate",

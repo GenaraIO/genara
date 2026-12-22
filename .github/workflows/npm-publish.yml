@@ -1,9 +1,11 @@
 # Publishes the workspace packages under packages/ and the command line packages (dist/npm/<service>, built by
-# scripts/build-cli.ts; one version for all, set with bun scripts/cli-version.ts) to npm.
+# scripts/build-cli.ts; one version for all) to npm.
 #
 # Staged publishing: the workflow STAGES every version npm lacks (npm stage publish), and a maintainer makes it
-# public with 2FA. So a release is: bump the version (packages/<name>/package.json, or for the command line
-# bun scripts/cli-version.ts <version>), merge to main, then approve under Staged Packages on npmjs.com, or
+# public with 2FA. A library goes out when its version in packages/<name>/package.json is bumped. The command line
+# chooses its version itself (scripts/cli-release.ts): a change since the newest version on npm goes out as the next
+# patch; a version set by hand (bun scripts/cli-version.ts 0.4.0) that is newer goes out as it is. Then approve under
+# Staged Packages on npmjs.com, or
 #   npm stage list @genara-io/<name>        shows the staged version and its stage id
 #   npm stage approve <stage-id>            publishes it, asking for the 2FA code
 # Approve in the order of PACKAGES, then CLI_PACKAGES below: a package after the ones it depends on.
@@ -19,11 +21,15 @@ name: Publish packages to npm
 on:
   push:
     branches: [main]
+    # The libraries' versions, and everything the command line is built from (the web app included).
     paths:
-      - 'packages/*/package.json'
-      - 'services/*/package.json'
-      - 'scripts/stage-npm.sh'
+      - 'packages/**'
+      - 'services/**'
+      - 'scripts/**'
+      - 'bun.lock'
       - '.github/workflows/npm-publish.yml'
+      - '!**/*.md'
+      - '!**/tests/**'
   workflow_dispatch:
     inputs:
       dry-run:
@@ -85,16 +91,19 @@ jobs:
         run: bash scripts/stage-npm.sh "Libraries" $PACKAGES
 
       # The command line packages (dist/npm/<service>) depend on the libraries above by version; staged ones are
-      # approved first. They carry the built web app (genara studio), so it is built here too.
-      - name: Build the command line
+      # approved first. They carry the built web app (genara studio), so it is built here too. cli-release.ts
+      # builds them at the version they go out with, or says that nothing changed since the newest on npm.
+      - name: Build the command line at its next version
+        id: release
         run: |
           set -euo pipefail
           # The web app and the local database code import the generated Prisma client.
           bun run prisma:generate
           bun run build:app
-          bun scripts/build-cli.ts
+          bun scripts/cli-release.ts
 
-      - name: Stage the command line packages npm lacks
+      - name: Stage the command line packages
+        if: steps.release.outputs.version != ''
         env:
           DRY_RUN: ${{ inputs.dry-run == true }}
-        run: bash scripts/stage-npm.sh "Command line" $CLI_PACKAGES
+        run: bash scripts/stage-npm.sh "Command line ${{ steps.release.outputs.version }}" $CLI_PACKAGES
