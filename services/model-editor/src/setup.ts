@@ -5,7 +5,8 @@ import { callPlatformProjectApi, fetchProjects, type ProjectSummary } from '../.
 import { openLocalApi, type ResourceLink } from '../../../packages/cli-kit/src/studio-link';
 import { acceptPluginRefs, addGlobalOptions, apiTransport, currentFlags, defaultProject, printAnswer, refuseEmptyUpdates, report as reportFailure } from '../../../packages/cli-kit/src/commander';
 import { nameOwners, unnamedOwners } from './owners.js';
-import { setDefaultTransport, setPrinter } from './transport.js';
+import { setDefaultTransport, setPrinter, type ApiRequest } from './transport.js';
+import { resolveNames } from '../../../packages/cli-kit/src/names';
 
 /**
  * `genara model …` edits the model of the project folder it runs in (or below): .genara/project.json says which project
@@ -41,13 +42,15 @@ export function setup(program: Command): void {
     const query = named !== undefined && request.query?.projectId === named ? { ...request.query, projectId: await resolveProject(credentials, named) } : request.query;
     return callPlatformProjectApi(credentials, { ...request, segments, query });
   });
-  setDefaultTransport(async (request) => {
+  const send = async (request: ApiRequest): Promise<unknown> => {
     if (backend === undefined) throw noFolder();
     if (backend === 'local') return local(request);
     const answer = await cloud(request);
     if (!currentFlags().json && unnamedOwners(answer).some((id) => !owners.has(id))) await learnOwners(requireCredentials());
     return answer;
-  });
+  };
+  // A name works wherever an id is asked for: `--service orders`, `services get orders`.
+  setDefaultTransport(async (request) => send(await resolveNames(request, (path) => send({ method: 'GET', path }))));
 }
 
 let backend: Backend | undefined;

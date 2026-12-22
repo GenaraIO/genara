@@ -82,7 +82,8 @@ const defaultHelp = new Help();
 
 /** An option's line in the help: commander's text, with "required" for an option the command cannot run without. */
 export const describeOption = (option: Option): string => {
-  const text = defaultHelp.optionDescription(option);
+  // Names are looked up where an id is asked for (names.ts), so the help says so.
+  const text = defaultHelp.optionDescription(option).replace(/^(ids?) of the (services?|data types?|databases?|enums?|events?|rule sets?)\b/, (_match, ids: string, what: string) => `${ids} or ${ids === 'ids' ? 'names' : 'name'} of the ${what}`);
   // --project falls back to the project of the folder; its own text says so.
   return option.mandatory && option.long !== '--project' ? (text ? `required: ${text}` : 'required') : text;
 };

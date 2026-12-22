@@ -155,7 +155,7 @@ for it on the PATH or in `GENARA_BUN`. `genara plugin dev` needs no Bun: it runs
 ## Tutorial: your first service
 
 This tutorial models a small shop with one service and two endpoints, renders it into NestJS code, and shows that
-your own edits survive the next render. Some steps read ids with [jq](https://jqlang.org).
+your own edits survive the next render.
 
 **1. Create a project.** A project is a model plus the folder it renders into.
 
@@ -177,20 +177,18 @@ genara model data-types create --name Order \
 
 `genara model predefined-data-types list` shows the types a field can have. A field can also have one of your data types.
 
-**3. Add endpoints.** An endpoint takes the id of its service and of its data types:
+**3. Add endpoints.** An endpoint names its service and its data types, by name or by id:
 
 ```sh
-SERVICE=$(genara model services list --json | jq -r '.[0].id')
-ORDER=$(genara model data-types list --json | jq -r '.[] | select(.name == "Order") | .id')
-genara model endpoints create --service "$SERVICE" --name create-order --method POST --path /orders --body-datatype-id "$ORDER"
-genara model endpoints create --service "$SERVICE" --name list-orders --method GET --path /orders \
-  --response-data-types "{\"httpStatusCode\":200,\"dataTypeId\":\"$ORDER\",\"isArray\":true}"
+genara model endpoints create --service orders --name create-order --method POST --path /orders --body-datatype-id Order
+genara model endpoints create --service orders --name list-orders --method GET --path /orders \
+  --response-data-types '{"httpStatusCode":200,"dataTypeId":"Order","isArray":true}'
 ```
 
 **4. Pick a plugin.** Plugins decide what code comes out. This one renders each service as a NestJS app:
 
 ```sh
-genara model plugins update genara nestjs --enabled
+genara model plugins update genara/nestjs --enabled
 genara model plugins overview            # the plugins of the project
 ```
 
@@ -200,8 +198,8 @@ Genara Studio shows every plugin there is.
 **5. Render.**
 
 ```sh
-genara render --project my-shop --plan   # what would change; writes nothing
-genara render --project my-shop          # writes services/orders/…
+genara render --plan   # what would change; writes nothing
+genara render          # writes services/orders/… into the project of this folder
 ```
 
 A second render without a model change says `nothing changed`.
@@ -210,8 +208,8 @@ A second render without a model change says `nothing changed`.
 method in `services/orders/src/orders.service.ts`. Then change the model and render:
 
 ```sh
-genara model endpoints create --service "$SERVICE" --name cancel-order --method DELETE --path /orders/:id
-genara render --project my-shop
+genara model endpoints create --service orders --name cancel-order --method DELETE --path /orders/:id
+genara render
 ```
 
 The new endpoint is in the controller, and your method is still there. When the model and your edit change the
@@ -244,7 +242,7 @@ genara model services list         # edit the linked project from the terminal
 ```sh
 genara studio [--port 3000]       # start the UI
 genara init my-shop              # create a project and its folder
-genara render --project my-shop  # render the model into the project folder
+genara render                    # render the model of this folder into it
 genara link                      # pick a project of the Genara platform with the arrow keys
 genara login --pat <token>       # sign in to the Genara platform
 genara publish --scan ./plugins  # push every plugin below ./plugins to the registry
