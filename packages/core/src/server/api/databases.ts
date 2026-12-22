@@ -6,8 +6,9 @@ import { recordVersion } from '../../history';
 import { dropCollectionReferences } from '../../modeling/collections';
 import { buildCollectionView, buildDatabaseSnapshot, buildTableView } from '../../modeling/views';
 import { Prisma, type Database } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
-import { resourceBodySchema } from '../../schemas/resource';
+import { accessLevelSchema, resourceBodySchema, type AccessLevel } from '../../schemas/resource';
 import { pickEngine, readPersistencePlugins } from '../../modeling/database-engines';
+import { drawArrow, readProjectAccess, withdrawArrow, type ArrowTarget } from './access-control';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { cutDrawnElements } from './workflow-support';
 import { buildBlocked, buildCanDelete, checkDeletePlan, failure, findDrawingWorkflows, isCascade, validateBody, type CanDelete, type ProjectRow } from './support';
@@ -28,10 +29,25 @@ async function readCounts(db: Db, projectId: string) {
   return { tables: new Map(tables.map((group) => [group.database_id, group._count._all])), collections: new Map(collections.map((group) => [group.database_id, group._count._all])), installed };
 }
 
-// What the UI lists: the engine of the enabled plugin that serves it (else the legacy one of the kind), the content counts and the access, which workflows draw and so stays empty here.
-function buildDatabaseView(row: Database, counts: Awaited<ReturnType<typeof readCounts>>) {
+type AccessView = { serviceId: string; level: AccessLevel; workflows: { id: string; name: string }[] };
+
+// What the workflow arrows grant on each database, per database id: the same access the plugins read at render.
+async function readDatabaseAccess(projectId: string): Promise<Map<string, AccessView[]>> {
+  const access = await readProjectAccess(getDb(), projectId);
+  const byDatabase = new Map<string, AccessView[]>();
+  for (const entry of access.resources) {
+    if (entry.kind !== 'database') continue;
+    const view = { serviceId: entry.serviceId, level: entry.level, workflows: entry.workflowIds.map((id) => ({ id, name: access.workflowNames[id] ?? id })) };
+    byDatabase.set(entry.resourceId, [...(byDatabase.get(entry.resourceId) ?? []), view]);
+  }
+  for (const list of byDatabase.values()) list.sort((a, b) => a.serviceId.localeCompare(b.serviceId));
+  return byDatabase;
+}
+
+// What the UI lists: the engine of the enabled plugin that serves it (else the legacy one of the kind), the content counts and the access the workflow arrows grant.
+function buildDatabaseView(row: Database, counts: Awaited<ReturnType<typeof readCounts>>, access: AccessView[] = []) {
   const kind = resolveKind({ kind: row.kind as DatabaseKind, engine: row.engine as DatabaseEngine });
-  const base = { id: row.id, name: row.name, description: row.description, createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(), access: [] };
+  const base = { id: row.id, name: row.name, description: row.description, createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(), access };
   const tables = counts.tables.get(row.id) ?? 0;
   const engine = pickEngine(counts.installed, { id: row.id, kind });
   if (kind === 'relational') return { ...base, kind, engine: engine ?? 'postgresql', tables };
@@ -40,7 +56,8 @@ function buildDatabaseView(row: Database, counts: Awaited<ReturnType<typeof read
 }
 
 async function readView(row: Database): Promise<ReturnType<typeof buildDatabaseView>> {
-  return buildDatabaseView(row, await readCounts(getDb(), row.project_id));
+  const [counts, access] = await Promise.all([readCounts(getDb(), row.project_id), readDatabaseAccess(row.project_id)]);
+  return buildDatabaseView(row, counts, access.get(row.id) ?? []);
 }
 
 const readKindColumns = (kind: DatabaseKind, validation: string | undefined) =>
@@ -174,14 +191,39 @@ async function deleteDatabase(project: ProjectRow, id: string, request: ApiReque
   return ok(view);
 }
 
-/** Answers project/<key>/databases/...; the links to services are workflow arrows and stay with the workflow module. */
+const linkBodySchema = z.object({ serviceId: z.string(), access: accessLevelSchema.optional() }).strict();
+const buildTarget = (databaseId: string): ArrowTarget => ({ type: 'database', databaseId });
+const findService = (projectId: string, id: string) => getDb().service.findFirst({ where: { id, project_id: projectId }, select: { id: true } });
+
+// Draws service -> database in "Accesses of <service>", from the service's first endpoint or process; a second link sets the level.
+async function linkDatabase(project: ProjectRow, id: string, request: ApiRequest): Promise<ApiResponse> {
+  const parsed = validateBody(linkBodySchema, request.body);
+  if ('response' in parsed) return parsed.response;
+  const { serviceId, access } = parsed.value;
+  if (!(await findDatabase(project.id, id))) return notFound(NOT_FOUND);
+  if (!(await findService(project.id, serviceId))) return notFound('ERR_SERVICE_NOT_FOUND');
+  const db = getDb();
+  const [endpoints, processes] = await Promise.all([db.endpoint.count({ where: { service_id: serviceId } }), db.process.count({ where: { service_id: serviceId } })]);
+  if (endpoints + processes === 0) return failure(422, 'ERR_SERVICE_HAS_NO_ENDPOINT');
+  return created(await db.$transaction((tx) => drawArrow(tx, project.id, { kind: 'service', serviceId }, buildTarget(id), access ?? 'readwrite')));
+}
+
+// An access ends only with its last arrow: when other workflows still draw it, the access stands and they are named.
+async function unlinkDatabase(project: ProjectRow, id: string, serviceId: string): Promise<ApiResponse> {
+  if (!(await findDatabase(project.id, id))) return notFound(NOT_FOUND);
+  if (!(await findService(project.id, serviceId))) return notFound('ERR_SERVICE_NOT_FOUND');
+  const remaining = await getDb().$transaction((tx) => withdrawArrow(tx, project.id, { kind: 'service', serviceId }, buildTarget(id)));
+  return remaining.length > 0 ? failure(409, 'ERR_ACCESS_DRAWN_IN_WORKFLOWS', { workflows: remaining.join(', ') }) : ok();
+}
+
+/** Answers project/<key>/databases/...; a link is a workflow arrow in "Accesses of <service>", drawn and withdrawn here. */
 export async function handleDatabases(request: ApiRequest, project: ProjectRow): Promise<ApiResponse | null> {
-  const [id, nested] = request.segments;
+  const [id, nested, serviceId] = request.segments;
   const { method } = request;
   if (!id) {
     if (method === 'GET') {
-      const [rows, counts] = await Promise.all([getDb().database.findMany({ where: { project_id: project.id }, orderBy: { name: 'asc' } }), readCounts(getDb(), project.id)]);
-      return ok(rows.map((row) => buildDatabaseView(row, counts)));
+      const [rows, counts, access] = await Promise.all([getDb().database.findMany({ where: { project_id: project.id }, orderBy: { name: 'asc' } }), readCounts(getDb(), project.id), readDatabaseAccess(project.id)]);
+      return ok(rows.map((row) => buildDatabaseView(row, counts, access.get(row.id) ?? [])));
     }
     return method === 'POST' ? createDatabase(project, request) : null;
   }
@@ -194,5 +236,7 @@ export async function handleDatabases(request: ApiRequest, project: ProjectRow):
     return method === 'DELETE' ? deleteDatabase(project, id, request) : null;
   }
   if (nested === 'can-delete' && method === 'GET') return (await findDatabase(project.id, id)) ? ok(await readCanDelete(project, id)) : notFound(NOT_FOUND);
+  if (nested === 'links' && !serviceId && method === 'POST') return linkDatabase(project, id, request);
+  if (nested === 'links' && serviceId && method === 'DELETE') return unlinkDatabase(project, id, serviceId);
   return null;
 }

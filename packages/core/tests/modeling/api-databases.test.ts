@@ -11,7 +11,8 @@ process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 const { prepareData } = await import('../../src/server/data');
 const { call, createTestProject, bodyOf } = await import('./api-call');
 
-type Database = { id: string; name: string; kind: string; engine?: string; validation?: string; tables?: number; collections?: number; access: unknown[] };
+type Access = { serviceId: string; level: string; workflows: { id: string; name: string }[] };
+type Database = { id: string; name: string; kind: string; engine?: string; validation?: string; tables?: number; collections?: number; access: Access[] };
 type Table = { id: string; databaseId: string; name: string; description: string | null; columns: { id: string; name: string; description?: string }[]; foreignKeys: { targetTableId: string }[]; indexes: unknown[] };
 type Collection = { id: string; databaseId: string; name: string; timestamps: boolean; fields: { name: string; reference?: unknown }[] };
 type Check = { canDelete: boolean; planHash: string; references: { type: string; label?: string; items: { id?: string; label: string }[] }[]; kept?: { type: string }[] };
@@ -70,7 +71,39 @@ describe('database routes', () => {
     expect((await call('POST', path('databases'), { name: 'not valid!' })).body).toMatchObject({ code: 'ERR_RESOURCE_NAME_INVALID' });
     expect((await call('POST', path('databases'), { name: 'plain', validation: 'off' })).body).toMatchObject({ code: 'ERR_DATABASE_OPTION_INVALID' });
     expect((await call('GET', `${path('databases')}/missing`)).body).toEqual({ code: 'ERR_DATABASE_NOT_FOUND' });
-    expect((await call('POST', `${path('databases')}/${relational}/links`, {})).status).toBe(501);
+  });
+
+  it('links a service to a database as a workflow arrow, lists it as access, sets the level and takes it away again (benchmark)', async () => {
+    const service = bodyOf<{ id: string }>(await call('POST', `project/${slug}/services`, { name: 'app' }));
+    await call('POST', `project/${slug}/services/${service.id}/endpoints`, { name: 'Ping', method: 'GET', path: '/ping' });
+    const db = bodyOf<Database>(await call('POST', path('databases'), { name: 'library', kind: 'relational' }));
+    const accessOf = async () => bodyOf<Database>(await call('GET', `${path('databases')}/${db.id}`)).access;
+
+    const linked = await call('POST', `${path('databases')}/${db.id}/links`, { serviceId: service.id, access: 'read' });
+    expect(linked.status).toBe(201);
+    const { workflowId } = bodyOf<{ workflowId: string }>(linked);
+    expect(await accessOf()).toEqual([{ serviceId: service.id, level: 'read', workflows: [{ id: workflowId, name: 'Accesses of app' }] }]);
+    expect(bodyOf<Database[]>(await call('GET', path('databases'))).find((row) => row.id === db.id)?.access).toHaveLength(1);
+
+    expect((await call('POST', `${path('databases')}/${db.id}/links`, { serviceId: service.id })).status).toBe(201);
+    expect(await accessOf()).toEqual([{ serviceId: service.id, level: 'readwrite', workflows: [{ id: workflowId, name: 'Accesses of app' }] }]);
+
+    expect((await call('DELETE', `${path('databases')}/${db.id}/links/${service.id}`)).status).toBe(204);
+    expect(await accessOf()).toEqual([]);
+    expect((await call('DELETE', `${path('databases')}/${db.id}`)).status).toBe(200);
+  });
+
+  it('refuses a link to an unknown database or service, a service without a way to call and an unknown level', async () => {
+    const bare = bodyOf<{ id: string }>(await call('POST', `project/${slug}/services`, { name: 'bare' }));
+    expect((await call('POST', `${path('databases')}/missing/links`, { serviceId: bare.id })).body).toEqual({ code: 'ERR_DATABASE_NOT_FOUND' });
+    expect((await call('POST', `${path('databases')}/${relational}/links`, { serviceId: 'missing' })).body).toEqual({ code: 'ERR_SERVICE_NOT_FOUND' });
+    const noEndpoint = await call('POST', `${path('databases')}/${relational}/links`, { serviceId: bare.id });
+    expect(noEndpoint.status).toBe(422);
+    expect(noEndpoint.body).toMatchObject({ code: 'ERR_SERVICE_HAS_NO_ENDPOINT' });
+    expect((await call('POST', `${path('databases')}/${relational}/links`, { serviceId: bare.id, access: 'write' })).status).toBe(400);
+    expect((await call('POST', `${path('databases')}/${relational}/links`, {})).status).toBe(400);
+    expect((await call('DELETE', `${path('databases')}/${relational}/links/missing`)).body).toEqual({ code: 'ERR_SERVICE_NOT_FOUND' });
+    expect(bodyOf<Database>(await call('GET', `${path('databases')}/${relational}`)).access).toEqual([]);
   });
 
   it('blocks the delete of a database with content and cascades on the plan, with history for every entity', async () => {
