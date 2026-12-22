@@ -227,7 +227,9 @@ The studio and the command line edit the same database, so what you did above sh
 
 **8. Let an agent drive it.** Every command takes `--json` for machine-readable output, never asks a question
 without a terminal, and ends with a fixed exit code (see [docs/CLI.md](docs/CLI.md)). `genara <command> --help`
-shows the options and examples of each command.
+shows the options and examples of each command. [skills/genara/SKILL.md](skills/genara/SKILL.md) is an
+[Agent Skill](https://agentskills.io) that walks an agent through a build. Copy its folder into `.agents/skills/` or
+`.claude/skills/` of your project.
 
 **9. Work with the Genara platform.** With an account on [genara.io](https://genara.io) you model in the browser and
 pull the code into a folder:
