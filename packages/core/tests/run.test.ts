@@ -134,6 +134,22 @@ describe('runOnce', () => {
     expect(logs.at(-1)).toBe(CONFLICT_HINT);
   });
 
+  // A second run with nothing new must not read as clean while the first one's .rej is unmerged.
+  it('keeps an earlier .rej open: the next run still ends in the conflict error until it is deleted', async () => {
+    const root = link(freshRoot());
+    const store = new DiskStore(root);
+    store.write('src/a.ts', 'mine\n');
+    store.write('src/a.ts.rej', '-x\n+y\n');
+    answer = { spec: {}, changeSet: { ops: [] } };
+
+    await expect(runCommand(root)).rejects.toMatchObject({ code: 'conflict', exit: 4 });
+    expect(logs).toContain('  conflict  src/a.ts (see src/a.ts.rej)');
+    expect(logs).toContain('nothing changed, 1 conflict(s)');
+
+    store.remove('src/a.ts.rej');
+    expect(await runCommand(root)).toMatchObject({ conflicts: [] });
+  });
+
   it('runCommand runs one sync', async () => {
     answer = { spec: {}, changeSet: { ops: [] } };
 

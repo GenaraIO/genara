@@ -234,14 +234,17 @@ genara watch
 Renders a project, or a specification file, with plugins on disk. It needs no network.
 
 ```sh
+genara render
 genara render --project shop
 genara render --project shop --plan --json
 genara render --spec spec.json --plugins ./plugins --out ./out
 genara render --spec spec.json --plugins ./plugins --into ./app
 ```
 
+Without options it renders the local project of the folder it runs in (or below), as `--project` would.
 `--project` renders a local project into its folder and keeps your edits.
 `--plan` shows what would change and writes nothing.
+A `.rej` file left by an earlier render keeps every later one in conflict (exit 4) until it is merged and deleted.
 `--spec` needs `--out` (an empty directory) or `--into` (an existing folder).
 `--services <ids>` limits the render. It repeats or takes commas.
 

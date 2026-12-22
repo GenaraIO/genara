@@ -16,7 +16,7 @@ const { renderProjectToFolder } = await import('../../src/spec/render');
 const { getDb } = await import('../../src/db');
 const { setRegistryFetch } = await import('../../src/plugins/registry');
 const { buildProgramBundle } = await import('../../src/plugins/bundle');
-const { syncRenderCommand, PREVIOUS_PLUGINS_HINT } = await import('../../src/sync/render');
+const { formatSyncResult, syncRenderCommand, PREVIOUS_PLUGINS_HINT } = await import('../../src/sync/render');
 const { buildProjectSpecification } = await import('../../src/spec/export');
 
 let projectId = '';
@@ -138,8 +138,25 @@ describe('render after a pin change', () => {
     const result = await syncRenderCommand({ spec: specFile, plugins: NEXT, into });
     expect(result.errors).toEqual([]);
     expect(readFileSync(join(into, '.gitignore'), 'utf8')).toContain('# next');
+    // A .rej an earlier sync left keeps the folder in conflict, though nothing new clashed.
+    writeFileSync(join(into, '.gitignore.rej'), '-a\n+b\n');
+    const open = await syncRenderCommand({ spec: specFile, plugins: NEXT, into });
+    expect(open).toMatchObject({ ok: false, conflicts: ['.gitignore'] });
+    rmSync(join(into, '.gitignore.rej'));
     writeSnapshot(into, '0.0.1');
     const missing = await syncRenderCommand({ spec: specFile, plugins: NEXT, into });
     expect(missing.errors).toEqual([expect.stringContaining(`previous render: ${BASE}@0.0.1: `)]);
+  });
+});
+
+describe('formatSyncResult', () => {
+  const result = { ok: true, written: ['a.ts'], deleted: ['b.ts'], merged: [], conflicts: [], logs: {}, errors: [], serviceIds: [] };
+
+  it('says what a run did', () => {
+    expect(formatSyncResult(result)).toEqual(['  written   a.ts', '  deleted   b.ts', '2 changed']);
+  });
+
+  it('says what --plan would do, and that it wrote nothing', () => {
+    expect(formatSyncResult({ ...result, dryRun: true })).toEqual(['  would write      a.ts', '  would delete     b.ts', '2 would change; nothing written (--plan)']);
   });
 });

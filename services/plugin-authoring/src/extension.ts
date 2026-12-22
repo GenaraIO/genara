@@ -1,4 +1,5 @@
 import { CliError, EXIT, isNetworkText } from '../../../packages/core/src/errors';
+import { findProjectRoot, readProjectState } from '../../../packages/core/src/config';
 import { formatSyncResult, formatWarnings, putWarningsFirst, renderCommand, syncRenderCommand } from '../../../packages/core/src/sync/render';
 import { readFlag, readList } from '../../../packages/cli-kit/src/flags';
 import { isJson, printOutput, type Flags } from '../../../packages/cli-kit/src/output';
@@ -26,8 +27,8 @@ export async function runPluginDev(flags: Flags): Promise<void> {
 }
 
 /** The words of `genara studio render-project` for a render with --project, the global flags carried over. */
-export function buildProjectRenderWords(flags: Flags): string[] {
-  const words = ['render-project', '--project', String(flags.project)];
+export function buildProjectRenderWords(flags: Flags, project = String(flags.project)): string[] {
+  const words = ['render-project', '--project', project];
   if (flags.plan === true) words.push('--plan');
   const plugins = readFlag(flags, 'plugins');
   if (plugins) words.push('--plugins', plugins);
@@ -37,23 +38,36 @@ export function buildProjectRenderWords(flags: Flags): string[] {
   return words;
 }
 
+/**
+ * The local project of the folder (or one above it, as git finds its repository), for a render without --project or --spec.
+ * A platform project renders on the platform: its folder is refused with the command that pulls it.
+ */
+export function readFolderProject(cwd = process.cwd()): string | null {
+  const root = findProjectRoot(cwd);
+  const state = root ? readProjectState(root) : null;
+  if (!state) return null;
+  if (state.backend === 'local') return state.projectId;
+  throw new CliError('usage', 'this folder belongs to a platform project, and genara render renders local ones', 'Pull the platform render with `genara run`, or render a spec file with `--spec <file> --into .`.');
+}
+
 export async function runRender(flags: Flags): Promise<void> {
   const services = readList(flags, 'services');
+  const spec = readFlag(flags, 'spec');
   // A local project lives in the database of local-workspace; it renders there, with this terminal.
-  if (readFlag(flags, 'project')) {
-    const code = await runStudioCommand(buildProjectRenderWords(flags));
+  const project = readFlag(flags, 'project') ?? (spec ? null : readFolderProject());
+  if (project) {
+    const code = await runStudioCommand(buildProjectRenderWords(flags, project));
     if (code !== 0) process.exitCode = code;
     return;
   }
-  const spec = readFlag(flags, 'spec');
   const into = readFlag(flags, 'into');
   const out = readFlag(flags, 'out');
-  if (!spec || (!into && !out)) throw new CliError('usage', 'render needs --project <slug>, or --spec <file> with --out <empty dir> or --into <folder>', 'See `genara render --help`.');
+  if (!spec || (!into && !out)) throw new CliError('usage', 'render needs a project: run it in a project folder, pass --project <slug>, or --spec <file> with --out <empty dir> or --into <folder>', 'Create a project here with `genara init`; see `genara render --help`.');
   const options = { spec, plugins: readFlag(flags, 'plugins'), services };
   if (into) {
     const result = putWarningsFirst(await syncRenderCommand({ ...options, into }));
     printOutput(flags, result, [...formatWarnings(result.warnings), ...formatSyncResult(result)]);
-    if (!result.ok) throw buildRenderError(result);
+    if (!result.ok) throw buildRenderError(result, { quiet: flags.quiet === true });
     return;
   }
   const result = putWarningsFirst(await renderCommand({ ...options, out: out! }));
@@ -64,7 +78,7 @@ export async function runRender(flags: Flags): Promise<void> {
     ...result.errors.map((error) => `error: ${error}`),
     `rendered ${result.files} file(s) into ${out}`,
   ]);
-  if (!result.ok) throw buildRenderError(result);
+  if (!result.ok) throw buildRenderError(result, { quiet: flags.quiet === true });
 }
 
 /** Signs in before an upload: a token wins; else a terminal signs in with the browser through `genara login`. */

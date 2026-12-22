@@ -9,7 +9,7 @@ import { DiskStore } from './disk-store';
 import { formatChangeSet, formatHints, writeRenderCopies } from './format-sync';
 import { readFormatSetup } from './formatter';
 import { readSpecSnapshot } from './spec-snapshot';
-import { applyDiff, CONFLICT_HINT, rejects } from './sync';
+import { applyDiff, CONFLICT_HINT, openConflicts, rejects } from './sync';
 
 export type RenderOptions = { spec: string; plugins?: string; out: string; services?: string[]; nodeModules?: string };
 
@@ -99,7 +99,7 @@ export async function syncRenderSpec(store: FileStore, specData: ProjectSpecific
   for (const [file, text] of rejects(changeSet, applied.conflicts)) store.write(`${file}.rej`, text);
   // The kernel always renders the snapshot, so the next sync diffs against exactly these bytes.
   store.write(SPEC_SNAPSHOT_PATH, after.tree.get(SPEC_SNAPSHOT_PATH)!);
-  const conflicts = applied.conflicts.map((conflict) => conflict.path);
+  const conflicts = openConflicts(store, applied.conflicts.map((conflict) => conflict.path));
   return { ok: conflicts.length === 0, written: applied.changed, deleted: applied.deleted, merged: applied.drifted, conflicts, logs: after.logs, errors: [], serviceIds: after.serviceIds, hints: formatHints(formatted) };
 }
 
@@ -121,16 +121,19 @@ export async function syncRenderCommand(options: SyncOptions): Promise<SyncResul
   return syncRenderSpec(store, specData, loaded.plugins, options.services, previous.plugins, options.into);
 }
 
-/** The lines `genara render --into` prints for a result. */
-export function formatSyncResult(result: SyncResult): string[] {
+/** The lines `genara render` prints for a result; a dry run (--plan) says what it would do, and that it wrote nothing. */
+export function formatSyncResult(result: SyncResult & { dryRun?: boolean }): string[] {
+  const would = result.dryRun === true;
+  const label = (word: string): string => (would ? `would ${word}` : word).padEnd(would ? 16 : 9);
   const lines = Object.entries(result.logs).flatMap(([id, log]) => log.map((line) => `${id}: ${line}`));
   for (const error of result.errors) lines.push(`error: ${error}`);
-  for (const file of result.written.filter((written) => !result.merged.includes(written))) lines.push(`  written   ${file}`);
-  for (const file of result.deleted) lines.push(`  deleted   ${file}`);
-  for (const file of result.merged) lines.push(`  merged    ${file} (your edits kept)`);
-  for (const file of result.conflicts) lines.push(`  conflict  ${file} (see ${file}.rej)`);
+  for (const file of result.written.filter((written) => !result.merged.includes(written))) lines.push(`  ${label(would ? 'write' : 'written')} ${file}`);
+  for (const file of result.deleted) lines.push(`  ${label(would ? 'delete' : 'deleted')} ${file}`);
+  for (const file of result.merged) lines.push(`  ${label(would ? 'merge' : 'merged')} ${file} (your edits kept)`);
+  for (const file of result.conflicts) lines.push(`  ${label('conflict')} ${file} (see ${file}.rej)`);
   const changed = result.written.length + result.deleted.length;
-  if (result.errors.length === 0) lines.push(`${changed || 'nothing'} changed${result.conflicts.length ? `, ${result.conflicts.length} conflict(s)` : ''}`);
+  const conflicts = result.conflicts.length ? `, ${result.conflicts.length} conflict(s)` : '';
+  if (result.errors.length === 0) lines.push(would ? `${changed || 'nothing'} would change${conflicts}; nothing written (--plan)` : `${changed || 'nothing'} changed${conflicts}`);
   if (result.errors.length === 0 && result.conflicts.length > 0) lines.push(CONFLICT_HINT);
   lines.push(...(result.hints ?? []));
   return lines;

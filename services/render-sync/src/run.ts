@@ -6,7 +6,7 @@ import { DiskStore } from '../../../packages/core/src/sync/disk-store';
 import { formatChangeSet, formatHints, writeRenderCopies } from '../../../packages/core/src/sync/format-sync';
 import { allowFormatCommands, readFormatSetup, type FormatCommand } from '../../../packages/core/src/sync/formatter';
 import { readSpecSnapshot, writeSpecSnapshot } from '../../../packages/core/src/sync/spec-snapshot';
-import { applyDiff, CONFLICT_HINT, rejects } from '../../../packages/core/src/sync/sync';
+import { applyDiff, CONFLICT_HINT, openConflicts, rejects } from '../../../packages/core/src/sync/sync';
 
 export type RunOutcome = { changed: number; written: string[]; deleted: string[]; merged: string[]; conflicts: string[] };
 
@@ -36,13 +36,15 @@ export async function runOnce(root: string): Promise<RunOutcome> {
   for (const path of applied.changed.filter((changed) => !applied.drifted.includes(changed))) console.log(`  written   ${path}`);
   for (const path of applied.deleted) console.log(`  deleted   ${path}`);
   for (const path of applied.drifted) console.log(`  merged    ${path} (your edits kept)`);
-  for (const { path } of applied.conflicts) console.log(`  conflict  ${path} (see ${path}.rej)`);
+  // An earlier run's .rej still counts: the clash is open until the file is merged and the .rej deleted.
+  const conflicts = openConflicts(store, applied.conflicts.map((conflict) => conflict.path));
+  for (const path of conflicts) console.log(`  conflict  ${path} (see ${path}.rej)`);
 
   const changed = applied.changed.length + applied.deleted.length;
-  console.log(`${changed || 'nothing'} changed${applied.conflicts.length ? `, ${applied.conflicts.length} conflict(s)` : ''}`);
-  if (applied.conflicts.length > 0) console.log(CONFLICT_HINT);
+  console.log(`${changed || 'nothing'} changed${conflicts.length ? `, ${conflicts.length} conflict(s)` : ''}`);
+  if (conflicts.length > 0) console.log(CONFLICT_HINT);
   for (const line of formatHints(formatted)) console.log(line);
-  return { changed, written: applied.changed, deleted: applied.deleted, merged: applied.drifted, conflicts: applied.conflicts.map((conflict) => conflict.path) };
+  return { changed, written: applied.changed, deleted: applied.deleted, merged: applied.drifted, conflicts };
 }
 
 /** Asks once whether the format commands of .genara/project.json may run here; without `ask` they stay blocked. */

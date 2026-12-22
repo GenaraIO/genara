@@ -1,4 +1,4 @@
-import { CommanderError, type Command } from 'commander';
+import { CommanderError, Help, type Command, type Option } from 'commander';
 import { classifyError, CliError, EXIT, markCommandLine } from '../../core/src/errors';
 import { applyOutputMode, reportError, type Flags } from './output';
 import { printResult } from './results';
@@ -40,6 +40,7 @@ export const globalWords = (flags: Flags = current): string[] =>
  * client prints nothing but its result: `silence: false` keeps console.log, which it prints the result with.
  */
 export function addGlobalOptions(program: Command, options: { silence?: boolean; details?: boolean } = {}): void {
+  endQuietlyOnClosedPipe();
   const globals = options.details ? [...GLOBAL_OPTIONS, DETAILS_OPTION] : GLOBAL_OPTIONS;
   for (const command of allCommands(program)) {
     for (const [flags, description] of globals) if (!command.options.some((option) => option.long === flags)) command.option(flags, description);
@@ -50,6 +51,8 @@ export function addGlobalOptions(program: Command, options: { silence?: boolean;
         throw error;
       })
       .showHelpAfterError(false)
+      // A required option says so in the help, as the error for a missing one does.
+      .configureHelp({ optionDescription: (option) => describeOption(option) })
       // The help and its text after (the description of the model) break at the terminal's width.
       .configureOutput({ outputError: () => undefined, writeOut: (text) => process.stdout.write(wrapText(text)) });
   }
@@ -60,6 +63,28 @@ export function addGlobalOptions(program: Command, options: { silence?: boolean;
     markCommandLine();
   });
 }
+
+/**
+ * `genara … | head` closes the pipe before the output is through: that is the reader's choice, not a failure, so the
+ * command ends at once and without a stack trace, as the classic tools do.
+ */
+export function endQuietlyOnClosedPipe(stream: NodeJS.WriteStream = process.stdout, exit: (code: number) => void = (code) => process.exit(code)): void {
+  if (stream.listeners('error').some((listener) => (listener as { closedPipe?: true }).closedPipe)) return;
+  const listener = Object.assign((error: NodeJS.ErrnoException) => {
+    if (error.code === 'EPIPE') return exit(0);
+    throw error;
+  }, { closedPipe: true as const });
+  stream.on('error', listener);
+}
+
+const defaultHelp = new Help();
+
+/** An option's line in the help: commander's text, with "required" for an option the command cannot run without. */
+export const describeOption = (option: Option): string => {
+  const text = defaultHelp.optionDescription(option);
+  // --project falls back to the project of the folder; its own text says so.
+  return option.mandatory && option.long !== '--project' ? (text ? `required: ${text}` : 'required') : text;
+};
 
 const kebab = (key: string): string => key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 
@@ -102,8 +127,15 @@ export function usageError(error: CommanderError, command = 'genara'): CliError 
 export function report(error: unknown): number {
   if (error instanceof CommanderError) {
     if (error.code === 'commander.helpDisplayed' || error.code === 'commander.version' || error.exitCode === 0) return EXIT.ok;
+    // A group without its verb (`genara model`) has shown its help already; that is the whole answer.
+    if (error.code === 'commander.help') return EXIT.usage;
     const flags = { ...current, json: current.json === true || process.argv.includes('--json') };
-    if (error.code === 'commander.missingMandatoryOptionValue' && failing) return reportMissingOptions(failing, flags);
+    if (error.code === 'commander.missingMandatoryOptionValue' && failing) {
+      // A mistyped option (--nme) is the cause of the missing one (--name): it is named first.
+      const unknown = unknownOptionOf(failing, process.argv);
+      if (unknown) return reportError(unknown, flags);
+      return reportMissingOptions(failing, flags);
+    }
     return reportError(usageError(error, failing ? commandPath(failing) : undefined), flags);
   }
   const code = reportError(classifyError(error), current);
@@ -139,6 +171,38 @@ class OptionsError extends CliError {
 const printOwnOptions = (command: Command): void => {
   process.stderr.write(wrapText(`\nOptions of ${commandPath(command)}:\n${formatOwnOptions(command)}\n`, terminalWidth(process.stderr)));
 };
+
+const distance = (a: string, b: string): number => {
+  const row = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    let previous = row[0]!;
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const current = row[j]!;
+      row[j] = Math.min(row[j]! + 1, row[j - 1]! + 1, previous + (a[i - 1] === b[j - 1] ? 0 : 1));
+      previous = current;
+    }
+  }
+  return row[b.length]!;
+};
+
+/** The first option word of the command line the command does not know, with the closest one it does as the hint. */
+export function unknownOptionOf(command: Command, argv: string[]): CliError | null {
+  const known = new Set<string>(['--help', '-h']);
+  for (let at: Command | null = command; at; at = at.parent) {
+    for (const option of at.options) {
+      if (option.long) known.add(option.long);
+      if (option.short) known.add(option.short);
+      if (option.negate && option.long) known.add(option.long);
+    }
+  }
+  const word = argv.map((arg) => arg.split('=')[0]!).find((arg) => arg.startsWith('-') && arg !== '-' && arg !== '--' && !known.has(arg));
+  if (!word) return null;
+  const longs = [...known].filter((option) => option.startsWith('--'));
+  const best = longs.map((option) => ({ option, cost: distance(word, option) })).sort((a, b) => a.cost - b.cost)[0];
+  const near = best && best.cost <= Math.max(2, Math.floor(word.length / 3)) ? best.option : undefined;
+  return new CliError('unknown_option', `unknown option ${word}`, near ? `Did you mean ${near}?` : `See \`${commandPath(command)} --help\`.`);
+}
 
 /** All required options that are missing, not only the first commander stops at; then every option of the command. */
 function reportMissingOptions(command: Command, flags: Flags): number {
@@ -237,4 +301,47 @@ export function defaultProject(program: Command, projectId: string | undefined):
     option.description = PROJECT_OPTION_HELP;
     if (projectId) command.setOptionValueWithSource('project', projectId, 'default');
   }
+}
+
+const PLUGIN_REF = /^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/i;
+
+/** The command the words name, and the index of the first word after its name. */
+function leafOf(program: Command, argv: string[]): { command: Command; at: number } {
+  let command = program;
+  let at = 0;
+  for (let index = 0; index < argv.length; index++) {
+    const next = command.commands.find((sub) => sub.name() === argv[index] || sub.aliases().includes(argv[index]!));
+    if (!next) continue;
+    command = next;
+    at = index + 1;
+  }
+  return { command, at };
+}
+
+/**
+ * Plugins are shown as namespace/name (genara/nestjs), and a command that takes <namespace> <name> accepts that form too:
+ * the first positional word with one slash becomes the two arguments. Values of options that take one are left alone.
+ */
+export function splitPluginRefs(program: Command, argv: string[]): string[] {
+  const { command, at } = leafOf(program, argv);
+  const names = command.registeredArguments.map((argument) => argument.name());
+  if (names[0] !== 'namespace' || names[1] !== 'name') return argv;
+  for (let index = at; index < argv.length; index++) {
+    const word = argv[index]!;
+    if (word.startsWith('-')) {
+      const option = command.options.find((candidate) => candidate.long === word || candidate.short === word);
+      if (option && (option.required || option.optional)) index++;
+      continue;
+    }
+    if (!PLUGIN_REF.test(word)) return argv;
+    const [namespace, name] = word.split('/') as [string, string];
+    return [...argv.slice(0, index), namespace, name, ...argv.slice(index + 1)];
+  }
+  return argv;
+}
+
+/** Lets every command of the program take a plugin as namespace/name, as the program shows it. */
+export function acceptPluginRefs(program: Command): void {
+  const parse = program.parseAsync.bind(program);
+  program.parseAsync = (argv, options) => parse(argv === undefined ? argv : splitPluginRefs(program, [...argv]), options);
 }

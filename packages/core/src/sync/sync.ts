@@ -60,5 +60,14 @@ export function rejects(changeSet: ChangeSet, conflicts: readonly Conflict[]): M
   return result;
 }
 
+/**
+ * The conflicts of this sync and every `.rej` file an earlier one left: a clash stays open until its `.rej` is gone,
+ * so a second run never reports a clean folder over an unmerged edit.
+ */
+export function openConflicts(store: FileStore, fresh: readonly string[]): string[] {
+  const left = store.list().filter((file) => file.endsWith('.rej')).map((file) => file.slice(0, -'.rej'.length));
+  return [...new Set([...fresh, ...left])].sort();
+}
+
 /** Printed once after a sync with conflicts: what a `.rej` file is and how to finish it. */
 export const CONFLICT_HINT = 'hint: each .rej file holds an edit that did not apply. Apply it by hand, then delete the .rej file.';

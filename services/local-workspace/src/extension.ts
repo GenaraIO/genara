@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { createServer } from 'node:net';
 import path from 'node:path';
 import { CliError, EXIT } from '../../../packages/core/src/errors';
 import { formatSyncResult, formatWarnings, putWarningsFirst } from '../../../packages/core/src/sync/render';
@@ -43,10 +44,50 @@ export async function announceWhenReady(
   return false;
 }
 
+/** Whether nothing listens on the port yet: a listen that succeeds and is closed again at once. */
+export const isPortFree = (host: string, port: number): Promise<boolean> =>
+  new Promise((resolve) => {
+    const probe = createServer();
+    probe.once('error', () => resolve(false));
+    probe.listen(port, host, () => probe.close(() => resolve(true)));
+  });
+
+/** Whether a Genara Studio answers at the address: its project API names the folder new projects go into. */
+export async function isGenaraStudio(url: string): Promise<boolean> {
+  try {
+    const answer = await fetch(`${url}/api/project/defaults`, { signal: AbortSignal.timeout(2000) });
+    const body = (await answer.json()) as { folderRoot?: unknown };
+    return answer.ok && typeof body.folderRoot === 'string';
+  } catch {
+    return false;
+  }
+}
+
+const PORTS_TRIED = 20;
+
+export type PortChoice = { port: string; running?: string; moved?: string };
+
+/**
+ * Where the web app starts. A taken port is never reported as a running studio: a Genara Studio there is opened
+ * instead of starting a second, else the next free port is taken; a port named with --port that is taken is refused.
+ */
+export async function choosePort(host: string, wanted: string, named: boolean, deps: { free?: typeof isPortFree; studio?: typeof isGenaraStudio } = {}): Promise<PortChoice> {
+  const free = deps.free ?? isPortFree;
+  const studio = deps.studio ?? isGenaraStudio;
+  const first = Number(wanted);
+  if (await free(host, first)) return { port: wanted };
+  if (await studio(studioAddress(host, wanted))) return { port: wanted, running: studioAddress(host, wanted) };
+  if (named) throw new CliError('usage', `port ${wanted} is taken by another program`, 'Name a free one with --port, or stop what listens there.');
+  for (let port = first + 1; port <= first + PORTS_TRIED; port += 1) if (await free(host, port)) return { port: String(port), moved: wanted };
+  throw new CliError('usage', `ports ${first} to ${first + PORTS_TRIED} are taken`, 'Name a free one with --port.');
+}
+
 // The built web app under node, or `next dev` in frontend/ of a checkout; signals reach the child, its exit code is ours.
 export async function runStudio(flags: Flags): Promise<void> {
-  const port = readFlag(flags, 'port') ?? process.env.PORT ?? '3000';
   const host = readFlag(flags, 'host') ?? process.env.HOST ?? '127.0.0.1';
+  const named = readFlag(flags, 'port') ?? process.env.PORT;
+  const choice = await choosePort(host, named ?? '3000', named !== undefined);
+  const port = choice.port;
   const built = findBuiltServer();
   const root = findCheckoutRoot();
   const frontend = root && path.join(root, 'packages', 'frontend');
@@ -61,12 +102,19 @@ export async function runStudio(flags: Flags): Promise<void> {
     return null;
   });
   if (folderProject) process.stderr.write(`Project ${folderProject.name}${folderProject.note ? `: ${folderProject.note}` : ''}\n`);
+  const page = folderProject ? `/project/${encodeURIComponent(folderProject.slug)}` : '';
+  const open = hasTerminal() && process.env.BROWSER !== 'none';
+  if (choice.running) {
+    process.stderr.write(`Genara Studio is running already at ${choice.running}${page}\n`);
+    if (open) openBrowser(`${choice.running}${page}`);
+    return;
+  }
+  if (choice.moved) process.stderr.write(`Port ${choice.moved} is taken, Genara Studio starts on ${port}.\n`);
   const running = runInherited(command, built ? { env: { ...process.env, PORT: port, HOSTNAME: host, GENARA_APP_DIR: appDir }, forwardSignals: true } : { cwd: frontend!, forwardSignals: true });
   let stopped = false;
   const stop = (): void => void (stopped = true);
   running.then(stop, stop);
-  const open = hasTerminal() && process.env.BROWSER !== 'none';
-  void announceWhenReady(studioAddress(host, port), { open, running: () => !stopped, page: folderProject ? `/project/${encodeURIComponent(folderProject.slug)}` : undefined });
+  void announceWhenReady(studioAddress(host, port), { open, running: () => !stopped, page: page || undefined });
   process.exitCode = await running;
 }
 
@@ -113,7 +161,19 @@ export async function runInit(flags: Flags, questions: InitQuestions | undefined
   }
   const from = readFlag(flags, 'from-spec');
   const project = from ? await importLocalProject(from, plan.folder, plan.name) : await initLocalProject(plan.name!, plan.folder);
-  printOutput(flags, project, [`Created project ${project.name} in ${project.folder}`, ...(questions ? ['Next: `genara studio` opens it in the web app.'] : [])]);
+  printOutput(flags, project, formatCreated(project));
+}
+
+/** What init made, with the slug commands take (it may differ from the name: shop-2 when shop exists), and what comes next. */
+export function formatCreated(project: { name: string; slug: string; folder: string }): string[] {
+  return [
+    `Created project ${project.name} (slug ${project.slug}) in ${project.folder}`,
+    'Next, in that folder:',
+    '  genara model services create --name orders           a service',
+    '  genara model plugins update genara/nestjs --enabled  a plugin that renders it',
+    '  genara render                                        the code, into the folder',
+    '  genara studio                                        all of it in the web app',
+  ];
 }
 
 export async function runApi(): Promise<void> {
@@ -128,5 +188,5 @@ export async function runRenderProject(flags: Flags): Promise<void> {
   const options = { pluginsDir: readFlag(flags, 'plugins'), services: readList(flags, 'services'), dryRun: flags.plan === true };
   const result = putWarningsFirst(await renderLocalProject(project, options));
   printOutput(flags, result, [...formatWarnings(result.warnings), ...formatSyncResult(result), `folder: ${result.folder}`]);
-  if (!result.ok) throw buildRenderError(result);
+  if (!result.ok) throw buildRenderError(result, { quiet: flags.quiet === true });
 }

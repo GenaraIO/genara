@@ -3,7 +3,7 @@ import { BACKENDS, backendOf, findProjectRoot, platformProjectOf, readProjectSta
 import { CliError } from '../../../packages/core/src/errors';
 import { callPlatformProjectApi, fetchProjects, type ProjectSummary } from '../../../packages/cli-kit/src/platform';
 import { openLocalApi, type ResourceLink } from '../../../packages/cli-kit/src/studio-link';
-import { addGlobalOptions, apiTransport, currentFlags, defaultProject, printAnswer, refuseEmptyUpdates, report as reportFailure } from '../../../packages/cli-kit/src/commander';
+import { acceptPluginRefs, addGlobalOptions, apiTransport, currentFlags, defaultProject, printAnswer, refuseEmptyUpdates, report as reportFailure } from '../../../packages/cli-kit/src/commander';
 import { nameOwners, unnamedOwners } from './owners.js';
 import { setDefaultTransport, setPrinter } from './transport.js';
 
@@ -24,6 +24,7 @@ export function setup(program: Command): void {
   // shown by its name, not the id of its namespace.
   setPrinter((value) => printAnswer(currentFlags().json || backend !== 'cloud' ? value : nameOwners(value, owners, currentFlags().details === true)));
   refuseEmptyUpdates(program);
+  acceptPluginRefs(program);
   defaultProject(program, state && backend ? projectOf(state, backend) : undefined);
   program.hook('preAction', (_program, action) => {
     named = projectKeyOf(action);
