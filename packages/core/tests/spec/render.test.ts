@@ -59,6 +59,15 @@ describe('render into the project folder', () => {
     const missing = await renderProjectToFolder(projectId, { pluginsDir: join(dir, 'empty') });
     expect(bodyOf<unknown>({ body: missing.errors })).toEqual(expect.arrayContaining([expect.stringContaining('genara/monorepo-base')]));
   });
+
+  it('reads the model fresh on every render: a change between two renders is in the second', async () => {
+    await renderProjectToFolder(projectId, { pluginsDir: PLUGINS });
+    const snapshot = () => readFileSync(join(folder, '.genara', 'spec.json'), 'utf8');
+    expect(snapshot()).not.toContain('"loans"');
+    await call('POST', `project/${projectId}/services`, { name: 'loans' });
+    expect((await renderProjectToFolder(projectId, { pluginsDir: PLUGINS })).errors).toEqual([]);
+    expect(snapshot()).toContain('"loans"');
+  });
 });
 
 const BASE = 'genara/monorepo-base';
@@ -166,6 +175,19 @@ describe('render after a pin change', () => {
     writeSnapshot(into, '0.0.1');
     const missing = await syncRenderCommand({ spec: specFile, plugins: NEXT, into });
     expect(missing.errors).toEqual([expect.stringContaining(`previous render: ${BASE}@0.0.1: `)]);
+  });
+
+  it('reads a spec file fresh on every render: an edit between two renders is in the second', async () => {
+    const into = join(dir, 'reread');
+    const spec = JSON.parse(JSON.stringify(await buildProjectSpecification(projectId))) as { name: string };
+    const specFile = join(dir, 'reread-spec.json');
+    const plugins = join(dir, 'reread-plugins');
+    cpSync(PLUGINS, plugins, { recursive: true });
+    writeFileSync(specFile, JSON.stringify(spec));
+    expect((await syncRenderCommand({ spec: specFile, plugins, into })).errors).toEqual([]);
+    writeFileSync(specFile, JSON.stringify({ ...spec, name: 'Renamed In The File' }));
+    expect((await syncRenderCommand({ spec: specFile, plugins, into })).errors).toEqual([]);
+    expect(readFileSync(join(into, '.genara', 'spec.json'), 'utf8')).toContain('"Renamed In The File"');
   });
 });
 

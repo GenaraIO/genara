@@ -258,6 +258,11 @@ A `.rej` file left by an earlier render keeps every later one in conflict (exit 
 The file is checked against the specification schema first. A file that fails renders nothing and names every failing field.
 `--services <ids>` limits the render. It repeats or takes commas.
 
+Every run reads the model, or the `--spec` file, anew. A change made with `genara model` or in the file is in the next render.
+There is no cache to clear.
+`.genara/spec.json` is the record of the last render, not the model: `genara render` does not read edits to it.
+It compares the next render against this file, so leave it as the render wrote it.
+
 The compiled program starts its web app under `node` for one render, on a free local port.
 Plugin code on disk needs `node` to find its packages. `node` must be on the PATH.
 
