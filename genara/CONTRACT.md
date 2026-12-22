@@ -599,7 +599,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `columns`: UNKNOWN[] — the columns, as JSON: {"id": "c1", "name": "id", "type": "uuid", "primaryKey": true}; type is one of text, uuid, integer, bigint, boolean, decimal …
   - `databaseId`: STRING — id of the database it belongs to
   - `description`: STRING? — what it is for, in a sentence or two
-  - `foreignKeys`: UNKNOWN[] — the foreign keys, as JSON: {"columnIds": ["c2"], "targetTableId": "<table id>", "targetColumnIds": ["c1"]}; [] for none
+  - `foreignKeys`: UNKNOWN[]? — the foreign keys, as JSON: {"columnIds": ["c2"], "targetTableId": "<table id>", "targetColumnIds": ["c1"]}; [] for none
   - `indexes`: UNKNOWN[]? — the indexes, as JSON: {"columns": [{"columnId": "c2"}], "unique": true}; an empty list removes them all
   - `name`: STRING — name of the table
 - **CreateVariable** — Source: services/project-service/src/variables/dto/create-variable.dto.ts

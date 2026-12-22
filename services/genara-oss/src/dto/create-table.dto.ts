@@ -12,7 +12,8 @@ export class CreateTable {
   @IsArray()
   columns: unknown[];
   @IsArray()
-  foreignKeys: unknown[];
+  @IsOptional()
+  foreignKeys?: unknown[];
   @IsArray()
   @IsOptional()
   indexes?: unknown[];

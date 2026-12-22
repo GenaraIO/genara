@@ -655,7 +655,7 @@ what CreateTable takes as its request body
 | columns | UNKNOWN[] | yes |
 | databaseId | STRING | yes |
 | description | STRING | no |
-| foreignKeys | UNKNOWN[] | yes |
+| foreignKeys | UNKNOWN[] | no |
 | indexes | UNKNOWN[] | no |
 | name | STRING | yes |
 

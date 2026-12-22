@@ -1073,7 +1073,7 @@ export interface ModelTablesCreateArgs {
   /** the columns, as JSON: {"id": "c1", "name": "id", "type": "uuid", "primaryKey": true}; type is one of text, uuid, integer, bigint, boolean, decimal … */
   columns: unknown[];
   /** the foreign keys, as JSON: {"columnIds": ["c2"], "targetTableId": "<table id>", "targetColumnIds": ["c1"]}; [] for none */
-  foreignKeys: unknown[];
+  foreignKeys?: unknown[];
   /** the indexes, as JSON: {"columns": [{"columnId": "c2"}], "unique": true}; an empty list removes them all */
   indexes?: unknown[];
 }

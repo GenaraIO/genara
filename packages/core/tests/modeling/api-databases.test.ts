@@ -109,6 +109,18 @@ describe('table routes', () => {
     expect((await call('GET', `${path('tables')}/${table.id}`)).body).toEqual({ code: 'ERR_TABLE_NOT_FOUND' });
   });
 
+  it('creates a table without foreign keys when the body leaves them out, and a replace without them keeps them (benchmark)', async () => {
+    const { foreignKeys: _left, ...body } = tableBody('books');
+    const made = await call('POST', path('tables'), body);
+    expect(made.status).toBe(201);
+    const table = bodyOf<Table>(made);
+    expect(table.foreignKeys).toEqual([]);
+    const pointing = bodyOf<Table>(await call('POST', path('tables'), tableBody('loans', { columns: [keyColumn('l-id'), { id: 'l-book', name: 'book_id', type: 'uuid' }], foreignKeys: [{ columnIds: ['l-book'], targetTableId: table.id, targetColumnIds: ['c-id'] }] })));
+    expect(bodyOf<Table>(await call('PUT', `${path('tables')}/${pointing.id}`, { name: 'loans2' })).foreignKeys).toHaveLength(1);
+    await call('DELETE', `${path('tables')}/${pointing.id}`);
+    await call('DELETE', `${path('tables')}/${table.id}`);
+  });
+
   it('refuses a taken name, a missing key, an index on a dropped column, a bad identifier and an unknown database', async () => {
     await call('POST', path('tables'), tableBody('dup'));
     expect((await call('POST', path('tables'), tableBody('dup'))).body).toMatchObject({ code: 'ERR_TABLE_NAME_TAKEN' });

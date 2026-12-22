@@ -37,7 +37,8 @@ const body = {
   foreignKeys: z.array(foreignKeySchema, { error: INVALID }).max(100, INVALID),
   indexes: z.array(indexSchema, { error: INVALID }).max(64, INVALID).optional(),
 };
-const createTableSchema = z.object({ databaseId: z.string({ error: 'ERR_DATABASE_NOT_FOUND' }).trim().min(1), ...body });
+// A new table without foreign keys has none; a replace that leaves them out keeps them, so only create defaults.
+const createTableSchema = z.object({ databaseId: z.string({ error: 'ERR_DATABASE_NOT_FOUND' }).trim().min(1), ...body, foreignKeys: body.foreignKeys.default([]) });
 const replaceTableSchema = z.object(body).partial();
 
 const findTable = (projectId: string, id: string) => getDb().databaseTable.findFirst({ where: { id, project_id: projectId } });
