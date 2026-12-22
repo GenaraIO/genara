@@ -3,7 +3,8 @@ import { applyChangeSet, unifiedDiff, type ChangeOp, type ChangeSet, type Confli
 /** Delivered agent tasks belong to the user once written: never removed. */
 export const KEPT_PREFIX = 'genara/tasks/';
 
-export type ApplyDiffResult = { changed: string[]; deleted: string[]; conflicts: Conflict[]; drifted: string[] };
+/** `created` are the changed files that were not on disk before. */
+export type ApplyDiffResult = { changed: string[]; created: string[]; deleted: string[]; conflicts: Conflict[]; drifted: string[] };
 
 const pathsOf = (op: ChangeOp): string[] => (op.op === 'rename' ? [op.from, op.to] : [op.path]);
 
@@ -22,6 +23,7 @@ export function applyDiff(store: FileStore, changeSet: ChangeSet): ApplyDiffResu
 
   const { files, conflicts, drifted } = applyChangeSet(before, { ops });
   const changed: string[] = [];
+  const created: string[] = [];
   const deleted: string[] = [];
   for (const path of paths) {
     const next = files.get(path);
@@ -32,9 +34,10 @@ export function applyDiff(store: FileStore, changeSet: ChangeSet): ApplyDiffResu
     } else if (next !== before.get(path)) {
       store.write(path, next);
       changed.push(path);
+      if (!before.has(path)) created.push(path);
     }
   }
-  return { changed, deleted, conflicts, drifted };
+  return { changed, created, deleted, conflicts, drifted };
 }
 
 const rejectOf = (op: ChangeOp): string => {

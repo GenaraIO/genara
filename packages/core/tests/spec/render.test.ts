@@ -191,6 +191,24 @@ describe('render after a pin change', () => {
   });
 });
 
+describe('the summary of a render', () => {
+  it('counts created, updated and unchanged files, per plugin, in the result and as the closing lines', async () => {
+    const project = await createTestProject('Summed Up');
+    await install(BASE, '1.9.0', project.id);
+    const root = (await getDb().project.findUniqueOrThrow({ where: { id: project.id } })).folder_path;
+    const first = await renderProjectToFolder(project.id, { pluginsDir: PLUGINS });
+    expect(first.summary).toEqual({ created: 2, updated: 0, deleted: 0, merged: 0, conflicts: 0, unchanged: 0, plugins: { [BASE]: { files: 2, changed: 2 } } });
+    expect(formatSyncResult(first).slice(-2)).toEqual(['summary: 2 created, 0 updated, 0 deleted, 0 merged, 0 conflict(s), 0 unchanged', `plugins: ${BASE} 2 file(s), 2 changed`]);
+    writeFileSync(join(root, '.gitignore'), 'mine\n');
+    const plan = await renderProjectToFolder(project.id, { pluginsDir: PLUGINS, dryRun: true });
+    expect(plan.summary).toMatchObject({ created: 0, unchanged: 2 });
+    expect(formatSyncResult(plan).at(-2)).toStartWith('summary (--plan, nothing written): ');
+    rmSync(join(root, '.editorconfig'));
+    const again = await renderProjectToFolder(project.id, { pluginsDir: PLUGINS });
+    expect(again.summary).toEqual({ created: 0, updated: 0, deleted: 0, merged: 0, conflicts: 0, unchanged: 2, plugins: { [BASE]: { files: 2, changed: 0 } } });
+  });
+});
+
 describe('formatSyncResult', () => {
   const result = { ok: true, written: ['a.ts'], deleted: ['b.ts'], merged: [], conflicts: [], logs: {}, errors: [], serviceIds: [] };
 

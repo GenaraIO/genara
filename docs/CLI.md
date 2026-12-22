@@ -263,6 +263,23 @@ There is no cache to clear.
 `.genara/spec.json` is the record of the last render, not the model: `genara render` does not read edits to it.
 It compares the next render against this file, so leave it as the render wrote it.
 
+A render into a folder (`--project`, `--into`, or none) lists each changed file and ends with its counts:
+
+```text
+  written   services/books/src/books.controller.ts
+  merged    services/books/src/main.ts (your edits kept)
+summary: 12 created, 2 updated, 0 deleted, 1 merged, 0 conflict(s), 30 unchanged
+plugins: genara/nestjs 30 file(s), 10 changed; genara/prisma 4 file(s), 4 changed
+```
+
+- `updated` counts the files that existed before; `merged` is the part of them that kept your edits.
+- `unchanged` counts the rendered files this render did not touch.
+- `plugins` counts per plugin the files it renders and how many of them this render changed, deleted or left in conflict.
+- With `--json` the same counts are the field `summary`:
+  `{"created","updated","deleted","merged","conflicts","unchanged","plugins":{"<plugin>":{"files","changed"}}}`,
+  next to the lists `written`, `deleted`, `merged` and `conflicts`.
+- With `--plan` the line starts `summary (--plan, nothing written):`.
+
 The compiled program starts its web app under `node` for one render, on a free local port.
 Plugin code on disk needs `node` to find its packages. `node` must be on the PATH.
 

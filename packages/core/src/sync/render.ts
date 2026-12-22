@@ -29,6 +29,20 @@ export type SyncResult = {
   serviceIds: string[];
   /** Formatters the project declares but has not installed: their files stay unformatted. */
   hints?: string[];
+  /** What the render did, counted; only a render into a folder has it. */
+  summary?: RenderSummary;
+};
+
+/** Files counted: `updated` holds the `merged` ones (hand edits kept), `unchanged` are rendered files the render left as they were. */
+export type RenderSummary = {
+  created: number;
+  updated: number;
+  deleted: number;
+  merged: number;
+  conflicts: number;
+  unchanged: number;
+  /** Per plugin: the files it renders, and how many of them this render changed, deleted or left in conflict. */
+  plugins: Record<string, { files: number; changed: number }>;
 };
 
 /** The plugins of the directory; the render needs one. */
@@ -66,15 +80,16 @@ export async function renderCommand(options: RenderOptions): Promise<RenderResul
   return { ok: result.errors.length === 0, files: result.rendered.length, serviceIds: result.serviceIds, logs: collectLogs(result.reports), errors: result.errors, messages: loaded.messages };
 }
 
-type TreeRender = { tree: FileTree | null; errors: string[]; logs: Record<string, string[]> };
+type TreeRender = { tree: FileTree | null; errors: string[]; logs: Record<string, string[]>; owners: Map<string, string> };
 
 // One render into memory, as a file tree.
 async function renderTree(specData: ProjectSpecification, plugins: LoadedPlugin[], serviceIds: string[] | undefined): Promise<TreeRender & { serviceIds: string[] }> {
   const store = new MemoryStore();
   const result = await renderProject(store, { specData, plugins, serviceIds });
   const logs = collectLogs(result.reports);
-  if (result.errors.length > 0) return { tree: null, errors: result.errors, logs, serviceIds: result.serviceIds };
-  return { tree: new Map(Object.entries(store.snapshot())), errors: [], logs, serviceIds: result.serviceIds };
+  const owners = new Map(result.rendered.map((file) => [file.path, file.pluginId]));
+  if (result.errors.length > 0) return { tree: null, errors: result.errors, logs, serviceIds: result.serviceIds, owners };
+  return { tree: new Map(Object.entries(store.snapshot())), errors: [], logs, serviceIds: result.serviceIds, owners };
 }
 
 export const PREVIOUS_PLUGINS_HINT = 'Without the old version, render into an empty folder (`genara render --spec <file> --out <empty dir>`) and carry the changes over by hand.';
@@ -100,7 +115,7 @@ export async function loadPreviousPlugins(store: FileStore, current: LoadedPlugi
 export async function syncRenderSpec(store: FileStore, specData: ProjectSpecification, plugins: LoadedPlugin[], serviceIds?: string[], previousPlugins: LoadedPlugin[] = plugins, root?: string): Promise<SyncResult> {
   const failed = (errors: string[], logs: Record<string, string[]> = {}): SyncResult => ({ ok: false, written: [], deleted: [], merged: [], conflicts: [], logs, errors, serviceIds: [] });
   const previous = readSnapshotSpec(store);
-  const before = previous ? await renderTree(previous, previousPlugins, serviceIds) : { tree: new Map<string, string>(), errors: [], logs: {}, serviceIds: [] };
+  const before = previous ? await renderTree(previous, previousPlugins, serviceIds) : { tree: new Map<string, string>(), errors: [], logs: {}, serviceIds: [], owners: new Map<string, string>() };
   const after = await renderTree(specData, plugins, serviceIds);
   if (!before.tree) return failed(before.errors.map((error) => `previous render: ${error}`), before.logs);
   if (!after.tree) return failed(after.errors, after.logs);
@@ -115,7 +130,32 @@ export async function syncRenderSpec(store: FileStore, specData: ProjectSpecific
   // The kernel always renders the snapshot, so the next sync diffs against exactly these bytes.
   store.write(SPEC_SNAPSHOT_PATH, after.tree.get(SPEC_SNAPSHOT_PATH)!);
   const conflicts = openConflicts(store, applied.conflicts.map((conflict) => conflict.path));
-  return { ok: conflicts.length === 0, written: applied.changed, deleted: applied.deleted, merged: applied.drifted, conflicts, logs: after.logs, errors: [], serviceIds: after.serviceIds, hints: formatHints(formatted) };
+  const summary = countRender(after.tree, after.owners, before.owners, { ...applied, conflicts });
+  return { ok: conflicts.length === 0, written: applied.changed, deleted: applied.deleted, merged: applied.drifted, conflicts, logs: after.logs, errors: [], serviceIds: after.serviceIds, hints: formatHints(formatted), summary };
+}
+
+/** The counts of one sync: the rendered files against what the sync changed, per plugin by the plugin that wrote each file. */
+export function countRender(tree: FileTree, owners: Map<string, string>, previousOwners: Map<string, string>, applied: { changed: string[]; created: string[]; deleted: string[]; drifted: string[]; conflicts: string[] }): RenderSummary {
+  const touched = new Set([...applied.changed, ...applied.conflicts]);
+  const files = [...tree.keys()].filter((file) => file !== SPEC_SNAPSHOT_PATH);
+  const plugins: RenderSummary['plugins'] = {};
+  const count = (pluginId: string | undefined, rendered: boolean, changed: boolean): void => {
+    if (!pluginId) return;
+    const entry = (plugins[pluginId] ??= { files: 0, changed: 0 });
+    if (rendered) entry.files += 1;
+    if (changed) entry.changed += 1;
+  };
+  for (const file of files) count(owners.get(file), true, touched.has(file));
+  for (const file of applied.deleted) count(previousOwners.get(file), false, true);
+  return {
+    created: applied.created.length,
+    updated: applied.changed.length - applied.created.length,
+    deleted: applied.deleted.length,
+    merged: applied.drifted.length,
+    conflicts: applied.conflicts.length,
+    unchanged: files.filter((file) => !touched.has(file)).length,
+    plugins,
+  };
 }
 
 /** The result with what the plugins warned about as its first field, so the caller reads them before files and logs. */
@@ -150,8 +190,17 @@ export function formatSyncResult(result: SyncResult & { dryRun?: boolean }): str
   for (const file of result.conflicts) lines.push(`  ${label('conflict')} ${file} (see ${file}.rej)`);
   const changed = result.written.length + result.deleted.length;
   const conflicts = result.conflicts.length ? `, ${result.conflicts.length} conflict(s)` : '';
-  if (result.errors.length === 0) lines.push(would ? `${changed || 'nothing'} would change${conflicts}; nothing written (--plan)` : `${changed || 'nothing'} changed${conflicts}`);
+  if (result.errors.length === 0 && !result.summary) lines.push(would ? `${changed || 'nothing'} would change${conflicts}; nothing written (--plan)` : `${changed || 'nothing'} changed${conflicts}`);
   if (result.errors.length === 0 && result.conflicts.length > 0) lines.push(CONFLICT_HINT);
   lines.push(...(result.hints ?? []));
+  // A render into a folder ends with its counts.
+  if (result.errors.length === 0 && result.summary) lines.push(...formatSummary(result.summary, would));
   return lines;
+}
+
+/** The closing lines of a render: the counts, then the files per plugin. */
+export function formatSummary(summary: RenderSummary, dryRun = false): string[] {
+  const counts = `${summary.created} created, ${summary.updated} updated, ${summary.deleted} deleted, ${summary.merged} merged, ${summary.conflicts} conflict(s), ${summary.unchanged} unchanged`;
+  const plugins = Object.entries(summary.plugins).map(([id, entry]) => `${id} ${entry.files} file(s), ${entry.changed} changed`);
+  return [dryRun ? `summary (--plan, nothing written): ${counts}` : `summary: ${counts}`, ...(plugins.length > 0 ? [`plugins: ${plugins.join('; ')}`] : [])];
 }

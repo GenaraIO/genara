@@ -56,9 +56,11 @@ describe('cli commands', () => {
   it('renders a project by slug, as text and as json, and keeps hand edits', async () => {
     const text = await capture(() => cli.genaraRender({ project: slug }));
     expect(text).toContain('written   .gitignore');
+    expect(text).toStartWith('folder: ');
+    expect(text).toEndWith('summary: 2 created, 0 updated, 0 deleted, 0 merged, 0 conflict(s), 0 unchanged\nplugins: genara/monorepo-base 2 file(s), 2 changed');
     writeFileSync(join(folder, '.gitignore'), `${readFileSync(join(folder, '.gitignore'), 'utf8')}# mine\n`);
     const json = JSON.parse(await capture(() => cli.genaraRender({ project: slug, json: true }))) as { unchanged: boolean; written: string[] };
-    expect(json).toMatchObject({ warnings: [], unchanged: true, written: [] });
+    expect(json).toMatchObject({ warnings: [], unchanged: true, written: [], summary: { created: 0, updated: 0, unchanged: 2 } });
     expect(Object.keys(json)[0]).toBe('warnings');
     expect(readFileSync(join(folder, '.gitignore'), 'utf8')).toContain('# mine');
     await expect(cli.genaraRender({ project: 'nope' })).rejects.toThrow('no project called nope');
