@@ -78,6 +78,13 @@ describe('endpoint routes', () => {
     expect((await call('POST', `project/${slug}/services/missing/endpoints`, { name: 'x', path: '/x' })).body).toEqual({ code: 'ERR_SERVICE_NOT_FOUND' });
   });
 
+  it('names the allowed characters when a name or path has others (benchmark: "list|books")', async () => {
+    const name = await call('POST', base(), { name: 'list|books', method: 'GET', path: '/books' });
+    expect(name.body).toMatchObject({ details: [{ field: 'name', code: 'ERR_INVALID_CHARACTERS', params: { reason: 'allowed: letters of any script, digits, emoji and _; after the first character also -, + and spaces' } }] });
+    const path = await call('POST', base(), { name: 'Books', method: 'GET', path: '/books|all' });
+    expect(path.body).toMatchObject({ details: [{ field: 'path', code: 'ERR_INVALID_CHARACTERS', params: { reason: 'allowed: a leading / then A-Z, a-z, digits and _ - . : { } / *' } }] });
+  });
+
   it('reports can-delete, lineage and draft, and deletes with a history entry', async () => {
     const endpoint = bodyOf<Endpoint>(await call('POST', base(), { name: 'Gone', method: 'GET', path: '/gone', responseDataTypes: [{ dataTypeId: userTypeId, httpStatusCode: 200 }] }));
     const check = bodyOf<{ canDelete: boolean; kept: { type: string; items: { label: string }[] }[] }>(await call('GET', `${base()}/${endpoint.id}/can-delete`));

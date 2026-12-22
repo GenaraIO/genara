@@ -14,10 +14,10 @@ export const failure = (status: number, code: string, params?: Record<string, un
 
 const ENGLISH = z.locales.en();
 
-/** Why a value failed, as a sentence: zod's own, or its default wording when the schema put a code in its place; none for a refinement. */
+/** Why a value failed, as a sentence: zod's own, or its default wording when the schema put a code in its place; a refinement's own params.reason. */
 function describeIssue(issue: z.core.$ZodIssue): string | undefined {
   if (!issue.message.startsWith('ERR_')) return issue.message;
-  if (issue.code === 'custom') return undefined;
+  if (issue.code === 'custom') return typeof issue.params?.reason === 'string' ? issue.params.reason : undefined;
   const text = ENGLISH.localeError(issue as never);
   return typeof text === 'string' ? text : text?.message;
 }

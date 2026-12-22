@@ -128,4 +128,11 @@ describe('a refused call', () => {
     expect(refusal({ method: 'POST', path: '/project-service/library/data-types' }, { status: 400, body }).message).toEndWith('ERR_VALIDATION: fields.0.isArray: Invalid input: expected boolean, received undefined)');
     expect(refusal({ method: 'POST', path: '/project-service/library/access-control/entries' }, { status: 400, body }).hint).not.toContain('genara model schema');
   });
+
+  it('names the field code and the allowed characters the API gives as its reason (benchmark: "list|books")', () => {
+    const body = { code: 'ERR_VALIDATION', details: [{ field: 'name', code: 'ERR_INVALID_CHARACTERS', params: { reason: 'allowed: letters of any script, digits, emoji and _' } }] };
+    expect(refusal({ method: 'POST', path: '/project-service/library/services/app/endpoints' }, { status: 400, body }).message).toEndWith(
+      '(400 ERR_VALIDATION: name: ERR_INVALID_CHARACTERS (allowed: letters of any script, digits, emoji and _))',
+    );
+  });
 });

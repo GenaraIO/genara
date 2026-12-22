@@ -255,9 +255,12 @@ const CODES: Record<number, string> = { 400: 'usage', 401: 'not_logged_in', 403:
 /** A refused call as an error: the API's code and message, the status as its kind. */
 export function refusal(request: ApiRequest, answer: { status: number; body: unknown }): CliError {
   const body = (answer.body ?? {}) as { code?: string; message?: string; error?: string; details?: { field?: string; code?: string; params?: { reason?: unknown } }[] };
-  // Each failing field with why: the API's reason, else its code unless that only repeats the answer's code.
-  const describe = (detail: { code?: string; params?: { reason?: unknown } }): string | undefined =>
-    typeof detail.params?.reason === 'string' ? detail.params.reason : detail.code !== body.code ? detail.code : undefined;
+  // Each failing field with why: its own code unless that only repeats the answer's code, and the API's reason.
+  const describe = (detail: { code?: string; params?: { reason?: unknown } }): string | undefined => {
+    const code = detail.code !== body.code ? detail.code : undefined;
+    const reason = typeof detail.params?.reason === 'string' ? detail.params.reason : undefined;
+    return code && reason ? `${code} (${reason})` : (reason ?? code);
+  };
   const details = (body.details ?? []).map((detail) => [detail.field, describe(detail)].filter(Boolean).join(': ')).join('; ');
   const reason = [body.code, body.message ?? body.error, details].filter(Boolean).join(': ') || JSON.stringify(answer.body).slice(0, 300);
   const explained = explainRefusal({ method: request.method, path: request.path, status: answer.status, body, sent: request.body });

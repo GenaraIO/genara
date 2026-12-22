@@ -36,6 +36,21 @@ const INJECTION_PATTERNS = {
 
 const hasNoInvisibleControlChars = (v: string) => !INVISIBLE_CONTROL_CHARS.test(v);
 
+// What each pattern above lets through, in words: a refusal names it as params.reason, so a caller without the form knows what to change.
+export const ALLOWED_CHARACTERS: Record<keyof typeof INJECTION_PATTERNS, string> = {
+  sql: "not allowed: ' \" ; / * \\ ` < > @ # $ % & ^ ( ) [ ] { } | ~ = + : -",
+  html: "not allowed: HTML tags",
+  path: "allowed: letters of any script, digits, emoji and _; after the first character also -, + and spaces",
+  version: "allowed: letters, digits and .",
+  "endpoint-path": "allowed: a leading / then A-Z, a-z, digits and _ - . : { } / *",
+  slug: "allowed: a-z and digits, single dashes between them",
+  identifier: "allowed: A-Z, a-z, digits and _, not starting with a digit",
+};
+
+// The charset check of a type, its code as the message and the allowed characters as params.reason.
+const checkCharset = (injectionType: keyof typeof INJECTION_PATTERNS, code: ErrorCode) =>
+  [INJECTION_PATTERNS[injectionType], { message: code, params: { reason: ALLOWED_CHARACTERS[injectionType] } }] as const;
+
 // Rejects instead of repairing, mirroring the backend: silently mutating an identifier would be wrong.
 export const safeStringSchema = (
   injectionType: keyof typeof INJECTION_PATTERNS = "sql",
@@ -45,7 +60,7 @@ export const safeStringSchema = (
     .string()
     .trim()
     .refine(hasNoInvisibleControlChars, "ERR_INVALID_INVISIBLE_CHARACTERS")
-    .refine(INJECTION_PATTERNS[injectionType], invalidCode);
+    .refine(...checkCharset(injectionType, invalidCode));
 
 // Length before charset: zod runs checks in order, and the whitelist would reject "" as "invalid characters".
 export const boundedSafeString = ({
@@ -67,7 +82,7 @@ export const boundedSafeString = ({
     .min(1, requiredCode)
     .max(max, tooLongCode)
     .refine(hasNoInvisibleControlChars, "ERR_INVALID_INVISIBLE_CHARACTERS")
-    .refine(INJECTION_PATTERNS[injectionType], invalidCode);
+    .refine(...checkCharset(injectionType, invalidCode));
 
 // Mirror of the project-service `urlPathSchema`.
 export const urlPathSchema = ({
@@ -102,7 +117,7 @@ export const urlPathSchema = ({
       }
 
       if (!SAFE_ENDPOINT_PATH_CHARS.test(value)) {
-        ctx.addIssue({ code: "custom", message: invalidCode });
+        ctx.addIssue({ code: "custom", message: invalidCode, params: { reason: ALLOWED_CHARACTERS["endpoint-path"] } });
       }
     });
 
