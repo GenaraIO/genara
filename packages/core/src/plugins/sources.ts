@@ -6,7 +6,7 @@ import { type LoadedPlugin } from '@genara-io/engine';
 import { loadPluginFromBundle } from '@genara-io/engine/runtime';
 import { getGenaraHome } from '../home';
 import { buildProgramBundle } from './bundle';
-import { buildArtifactId } from './pins';
+import { buildArtifactId, matchPin } from './pins';
 import { readRegistryArtifact, readRegistryCatalog, readRegistryVersions, RegistryError, type CatalogRow, type VersionRow } from './registry';
 
 export type LocalSource = { rowId: string | null; location: string; manifest: PluginManifestV2 };
@@ -37,14 +37,26 @@ export function scanLocalPath(location: string, rowId: string | null = null): Lo
   });
 }
 
-/** Everything the local_plugin table points at; later rows overlay earlier ones of the same id. */
-export async function listLocalSources(): Promise<LocalSource[]> {
-  // Loaded here, not at the top: the command line renders from a spec file without the SQLite driver.
-  const { getDb } = await import('../db');
-  const rows = await getDb().localPlugin.findMany({ orderBy: { created_at: 'asc' } });
+/** The local plugins and the folders they come from; `unavailable` says why none could be read. */
+export type LocalPlugins = { sources: LocalSource[]; folders: string[]; unavailable?: string };
+
+/** The plugins of registered folders, in their order; later folders overlay earlier ones of the same id. */
+export function collectLocalPlugins(rows: { id: string | null; path: string }[]): LocalPlugins {
   const byId = new Map<string, LocalSource>();
   for (const row of rows) for (const source of scanLocalPath(row.path, row.id)) byId.set(source.manifest.id, source);
-  return [...byId.values()];
+  return { sources: [...byId.values()], folders: rows.map((row) => row.path) };
+}
+
+/** Everything the local_plugin table points at, with its folders. */
+export async function readLocalPlugins(): Promise<LocalPlugins> {
+  // Loaded here, not at the top: the command line renders from a spec file without the SQLite driver.
+  const { getDb } = await import('../db');
+  return collectLocalPlugins(await getDb().localPlugin.findMany({ orderBy: { created_at: 'asc' } }));
+}
+
+/** Everything the local_plugin table points at; later rows overlay earlier ones of the same id. */
+export async function listLocalSources(): Promise<LocalSource[]> {
+  return (await readLocalPlugins()).sources;
 }
 
 /**
@@ -239,8 +251,27 @@ const readlinkOrNull = (target: string): string | null => {
 export type WantedPlugin = { id: string; version: string };
 export type PluginSet = { plugins: LoadedPlugin[]; errors: string[]; from: Record<string, 'local' | 'registry'>; lines: string[] };
 
+// Where a plugin that was not loaded was looked for among the local ones.
+function describeLocalSearch(entry: WantedPlugin, locals: Map<string, LocalSource>, options: LocalSearch): string {
+  if (options.unavailable) return `the local plugins were not read (${options.unavailable})`;
+  const nameMatch = matchPin(entry.id, [...locals.keys()]);
+  const local = locals.get(entry.id) ?? (nameMatch ? locals.get(nameMatch) : undefined);
+  if (local) return `the local plugin at ${local.location} is version ${local.manifest.version}`;
+  const folders = options.folders ?? [...new Set([...locals.values()].map((source) => source.location))];
+  return folders.length > 0 ? `no local plugin has this id (looked in ${folders.join(', ')})` : 'no local plugin folder is registered';
+}
+
+// The registry's part of a plugin that was not loaded; a 404 and a switched-off registry mean not found.
+function describeRegistryFailure(error: unknown): { notFound: boolean; text: string } {
+  if (error instanceof RegistryError && error.code === 'ERR_REGISTRY_NOT_CONFIGURED') return { notFound: true, text: 'the registry is switched off (GENARA_REGISTRY_URL is empty)' };
+  return { notFound: error instanceof RegistryError && error.status === 404, text: error instanceof Error ? error.message : String(error) };
+}
+
+/** The folders searched and why the local plugins could not be read, for the error of a plugin found nowhere. */
+type LocalSearch = { folders?: string[]; unavailable?: string };
+
 /** Loads exactly the wanted plugins: local sources of the same version first, then the registry (cached under GENARA_HOME). */
-export async function loadPluginSet(wanted: WantedPlugin[], options: { sources: LocalSource[]; nodeModules?: string }): Promise<PluginSet> {
+export async function loadPluginSet(wanted: WantedPlugin[], options: { sources: LocalSource[]; nodeModules?: string } & LocalSearch): Promise<PluginSet> {
   const nodeModules = options.nodeModules ?? findNodeModules();
   const result: PluginSet = { plugins: [], errors: [], from: {}, lines: [] };
   const locals = new Map(options.sources.map((source) => [source.manifest.id, source]));
@@ -252,7 +283,10 @@ export async function loadPluginSet(wanted: WantedPlugin[], options: { sources: 
         result.plugins.push(await loadDirectorySource(local, nodeModules));
         result.from[entry.id] = 'local';
       } else {
-        const pkg = await readRegistryArtifact(buildArtifactId(entry.id), entry.id, entry.version);
+        const pkg = await readRegistryArtifact(buildArtifactId(entry.id), entry.id, entry.version).catch((error: unknown) => {
+          const registry = describeRegistryFailure(error);
+          throw new Error(`${registry.notFound ? 'not found' : 'not loaded'}; local: ${describeLocalSearch(entry, locals, options)}; registry: ${registry.text}`);
+        });
         const parsed = parseManifestV2(pkg.manifest);
         if (!parsed.ok) throw new Error(`invalid manifest: ${parsed.errors.join('; ')}`);
         result.plugins.push(await loadBundle(parsed.manifest, pkg.bundle as Parameters<typeof loadPluginFromBundle>[1], nodeModules));

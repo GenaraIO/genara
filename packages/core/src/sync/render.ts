@@ -5,7 +5,7 @@ import { linkNodeModules, loadPluginsFrom } from '@genara-io/engine/runtime';
 import type { ProjectSpecification } from '@genara-io/model';
 import { collectPluginWarnings, type PluginWarning } from '../plugins/plugin-warnings';
 import { matchPin, pinLocalPlugins } from '../plugins/pins';
-import { findNodeModules, loadDirectorySource, loadPluginSet, scanLocalPath, type WantedPlugin } from '../plugins/sources';
+import { findNodeModules, loadDirectorySource, loadPluginSet, readLocalPlugins, scanLocalPath, type LocalPlugins, type WantedPlugin } from '../plugins/sources';
 import { DiskStore } from './disk-store';
 import { formatChangeSet, formatHints, writeRenderCopies } from './format-sync';
 import { readFormatSetup } from './formatter';
@@ -13,7 +13,15 @@ import { readSpecSnapshot } from './spec-snapshot';
 import { findSpecIssues, formatSpecIssues } from '../spec/check';
 import { applyDiff, CONFLICT_HINT, openConflicts, rejects } from './sync';
 
-export type RenderOptions = { spec: string; plugins?: string; out: string; services?: string[]; nodeModules?: string };
+export type RenderOptions = {
+  spec: string;
+  plugins?: string;
+  out: string;
+  services?: string[];
+  nodeModules?: string;
+  /** The plugins registered locally, for a render without `plugins`; the local database when left out. */
+  localPlugins?: () => Promise<LocalPlugins>;
+};
 
 export type SyncOptions = Omit<RenderOptions, 'out'> & { into: string };
 
@@ -46,15 +54,18 @@ export type RenderSummary = {
   plugins: Record<string, { files: number; changed: number }>;
 };
 
-const pinsOf = (spec: ProjectSpecification | undefined): string[] => (spec?.plugins ?? []).filter((entry) => entry.enabled).map((entry) => entry.id);
+const collectPins = (spec: ProjectSpecification | undefined): WantedPlugin[] => (spec?.plugins ?? []).filter((entry) => entry.enabled).map((entry) => ({ id: entry.id, version: entry.version }));
+
+const pinsOf = (spec: ProjectSpecification | undefined): string[] => collectPins(spec).map((entry) => entry.id);
+
+const formatPinned = (matched: string[]): string[] => (matched.length ? [`the platform's pins took the plugins of the same name: ${matched.join(', ')}`] : []);
 
 /**
- * The plugins of the directory; the render needs one. Bun imports their TypeScript as it is; node resolves no import
+ * The plugins of a `--plugins` directory. Bun imports their TypeScript as it is; node resolves no import
  * without its extension, so there the plugins the pins name are built to bundles first, as a local project renders
  * them. A pin of the platform (`<namespace id>/nestjs`) takes the plugin of the same name (genara/nestjs).
  */
-export async function loadPlugins(options: Pick<RenderOptions, 'plugins' | 'nodeModules'>, pins: string[] = []): Promise<{ plugins: LoadedPlugin[]; errors: string[]; messages: string[] }> {
-  if (!options.plugins) return { plugins: [], errors: ['render needs a plugins directory'], messages: [] };
+export async function loadPlugins(options: { plugins: string; nodeModules?: string }, pins: string[] = []): Promise<{ plugins: LoadedPlugin[]; errors: string[]; messages: string[] }> {
   const nodeModules = options.nodeModules ?? findNodeModules();
   let plugins: LoadedPlugin[];
   if (process.versions.bun) {
@@ -66,8 +77,35 @@ export async function loadPlugins(options: Pick<RenderOptions, 'plugins' | 'node
     plugins = await Promise.all(sources.filter((source) => wanted.has(source.manifest.id)).map((source) => loadDirectorySource(source, nodeModules)));
   }
   const pinned = pinLocalPlugins(pins, plugins);
-  const messages = pinned.matched.length ? [`the platform's pins took the plugins of the same name: ${pinned.matched.join(', ')}`] : [];
-  return { plugins: pinned.plugins, errors: [], messages };
+  return { plugins: pinned.plugins, errors: [], messages: formatPinned(pinned.matched) };
+}
+
+// The local database, or why it could not be read: a render then still tries the registry.
+async function readLocalPluginsSafely(): Promise<LocalPlugins> {
+  try {
+    return await readLocalPlugins();
+  } catch (error) {
+    return { sources: [], folders: [], unavailable: `the local database could not be opened: ${error instanceof Error ? error.message : String(error)}` };
+  }
+}
+
+type ResolvedPlugins = { plugins: LoadedPlugin[]; errors: string[]; messages: string[]; local: LocalPlugins };
+
+/**
+ * The plugins a spec pins, as `render --project` finds them: the plugins registered locally of the same version first,
+ * then the registry. `--plugins` wins over both. A platform pin takes the local plugin of the same name and version.
+ */
+export async function resolveSpecPlugins(options: Pick<RenderOptions, 'plugins' | 'nodeModules' | 'localPlugins'>, wanted: WantedPlugin[], pins: string[] = wanted.map((entry) => entry.id)): Promise<ResolvedPlugins> {
+  if (options.plugins) return { ...(await loadPlugins({ plugins: options.plugins, nodeModules: options.nodeModules }, pins)), local: { sources: scanLocalPath(options.plugins), folders: [options.plugins] } };
+  const local = await (options.localPlugins ?? readLocalPluginsSafely)();
+  const ids = local.sources.map((source) => source.manifest.id);
+  const byLocalName = wanted.map((entry) => {
+    const id = matchPin(entry.id, ids);
+    return id && local.sources.some((source) => source.manifest.id === id && source.manifest.version === entry.version) ? { ...entry, id } : entry;
+  });
+  const set = await loadPluginSet(byLocalName, { sources: local.sources, folders: local.folders, unavailable: local.unavailable, nodeModules: options.nodeModules });
+  const pinned = pinLocalPlugins(pins, set.plugins);
+  return { plugins: pinned.plugins, errors: set.errors, messages: formatPinned(pinned.matched), local };
 }
 
 /** A specification file, parsed and checked; a broken one comes back as one error per failing field, path first. */
@@ -85,13 +123,13 @@ export function readSpecFile(file: string): { spec: ProjectSpecification } | { e
 
 const collectLogs = (reports: Record<string, { log: string[] }>): Record<string, string[]> => Object.fromEntries(Object.entries(reports).map(([id, report]) => [id, report.log]));
 
-/** Renders a spec with the plugins on disk into an empty directory; offline, nothing leaves the machine. */
+/** Renders a spec into an empty directory with `--plugins`, else the local plugins, else the registry. */
 export async function renderCommand(options: RenderOptions): Promise<RenderResult> {
   const empty: RenderResult = { ok: false, files: 0, serviceIds: [], logs: {}, errors: [], messages: [] };
   if (existsSync(options.out) && readdirSync(options.out).length > 0) return { ...empty, errors: [`${options.out} is not empty; render writes into an empty directory`] };
   const read = readSpecFile(options.spec);
   if ('errors' in read) return { ...empty, errors: read.errors };
-  const loaded = await loadPlugins(options, pinsOf(read.spec));
+  const loaded = await resolveSpecPlugins(options, collectPins(read.spec));
   if (loaded.errors.length > 0) return { ...empty, errors: loaded.errors, messages: loaded.messages };
   const result = await renderProject(new DiskStore(options.out), { specData: read.spec, plugins: loaded.plugins, serviceIds: options.services });
   return { ok: result.errors.length === 0, files: result.rendered.length, serviceIds: result.serviceIds, logs: collectLogs(result.reports), errors: result.errors, messages: loaded.messages };
@@ -180,17 +218,17 @@ export const putWarningsFirst = <T extends { logs: Record<string, string[]> }>(r
 
 export const formatWarnings = (warnings: PluginWarning[]): string[] => warnings.map((warning) => `warning ${warning.plugin}: ${warning.message}`);
 
-/** Like `genara render --into`: a spec file and the plugins on disk, applied as a difference to the folder. */
+/** Like `genara render --into`: a spec file and its plugins (`--plugins`, else local, else registry), applied as a difference to the folder. */
 export async function syncRenderCommand(options: SyncOptions): Promise<SyncResult> {
   const failed = (errors: string[]): SyncResult => ({ ok: false, written: [], deleted: [], merged: [], conflicts: [], logs: {}, errors, serviceIds: [] });
   const read = readSpecFile(options.spec);
   if ('errors' in read) return failed(read.errors);
   const specData = read.spec;
   const store = new DiskStore(options.into);
-  const loaded = await loadPlugins(options, [...new Set([...pinsOf(specData), ...pinsOf(readSnapshotSpec(store))])]);
+  const loaded = await resolveSpecPlugins(options, collectPins(specData), [...new Set([...pinsOf(specData), ...pinsOf(readSnapshotSpec(store))])]);
   if (loaded.errors.length > 0) return failed(loaded.errors);
-  const sources = options.plugins ? scanLocalPath(options.plugins) : [];
-  const previous = await loadPreviousPlugins(store, loaded.plugins, (wanted) => loadPluginSet(wanted, { sources, nodeModules: options.nodeModules }));
+  const { sources, folders, unavailable } = loaded.local;
+  const previous = await loadPreviousPlugins(store, loaded.plugins, (wanted) => loadPluginSet(wanted, { sources, folders, unavailable, nodeModules: options.nodeModules }));
   if (previous.errors.length > 0) return failed(previous.errors);
   const result = await syncRenderSpec(store, specData, loaded.plugins, options.services, previous.plugins, options.into);
   return { ...result, hints: [...loaded.messages, ...(result.hints ?? [])] };

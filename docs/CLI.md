@@ -273,12 +273,13 @@ genara plugin disable genara/nestjs      # … --no-enabled
 
 ### render
 
-Renders a project, or a specification file, with plugins on disk. It needs no network.
+Renders a project, or a specification file, with its plugins. Local plugins need no network.
 
 ```sh
 genara render
 genara render --project shop
 genara render --project shop --plan --json
+genara render --spec spec.json --into ./app
 genara render --spec spec.json --plugins ./plugins --out ./out
 genara render --spec spec.json --plugins ./plugins --into ./app
 ```
@@ -288,8 +289,14 @@ Without options it renders the local project of the folder it runs in (or below)
 `--plan` shows what would change and writes nothing.
 A `.rej` file left by an earlier render keeps every later one in conflict (exit 4) until it is merged and deleted.
 `--spec` needs `--out` (an empty directory) or `--into` (an existing folder).
+`--spec` finds the pinned plugins as `--project` does. First it takes a local plugin of the same id and version.
+Local plugins are the plugin folders registered in the local database (local-workspace).
+Next it asks the registry. An empty `GENARA_REGISTRY_URL` switches the registry off.
+`--plugins <dir>` wins over both: the render then takes the plugins of that folder.
+A plugin found nowhere fails the render. The error names the plugin, the local folders searched and the registry's answer:
+`genara/nowhere@1.0.0: not found; local: no local plugin has this id (looked in /home/me/plugins); registry: the registry is switched off (GENARA_REGISTRY_URL is empty)`.
 The file is checked against the specification schema first. A file that fails renders nothing and names every failing field.
-A spec the platform pulled (`.genara/spec.json`) pins its plugins as `<namespace id>/nestjs`. Such a pin takes the plugin of the same name in `--plugins` (`genara/nestjs`) when exactly one has that name, and the render says which.
+A spec the platform pulled (`.genara/spec.json`) pins its plugins as `<namespace id>/nestjs`. Such a pin takes the plugin of the same name in `--plugins` or among the local plugins (`genara/nestjs`) when exactly one has that name, and the render says which.
 Under `node`, the plugins the spec pins are built with `bun` first, so `bun` must be on the PATH (or in `GENARA_BUN`).
 `--services <ids>` limits the render. It repeats or takes commas.
 

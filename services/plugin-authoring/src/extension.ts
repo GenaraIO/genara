@@ -4,11 +4,12 @@ import { formatSyncResult, formatWarnings, putWarningsFirst, renderCommand, sync
 import { readFlag, readList } from '../../../packages/cli-kit/src/flags';
 import { isJson, printOutput, type Flags } from '../../../packages/cli-kit/src/output';
 import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
-import { runStudioCommand } from '../../../packages/cli-kit/src/studio-link';
+import { openLocalApi, runStudioCommand, type ResourceLink } from '../../../packages/cli-kit/src/studio-link';
+import { collectLocalPlugins, type LocalPlugins } from '../../../packages/core/src/plugins/sources';
 import { pluginDevCommand } from './dev';
 import { publishCommand, type PublishResult } from './publish';
 import { buildRegistryAuth } from '../../../packages/core/src/plugins/registry';
-import { findExtensions } from '../../../packages/cli-kit/src/discovery';
+import { findExtensions, type FoundExtension } from '../../../packages/cli-kit/src/discovery';
 import { runInherited } from '../../../packages/cli-kit/src/child';
 import { hasTerminal } from '../../../packages/cli-kit/src/prompt';
 
@@ -50,6 +51,23 @@ export function readFolderProject(cwd = process.cwd()): string | null {
   throw new CliError('usage', 'this folder belongs to a platform project, and genara render renders local ones', 'Pull the platform render with `genara run`, or render a spec file with `--spec <file> --into .`.');
 }
 
+/** The plugin folders registered in the local database, read through local-workspace; without it there are none. */
+export async function readStudioPlugins(extensions: Map<string, FoundExtension> = findExtensions(), open: (studio: FoundExtension) => ResourceLink = openLocalApi): Promise<LocalPlugins> {
+  const none = (unavailable: string): LocalPlugins => ({ sources: [], folders: [], unavailable });
+  const studio = extensions.get('studio');
+  if (!studio) return none('local-workspace is not installed (genara extension install local-workspace)');
+  const link = open(studio);
+  try {
+    const answer = await link.call({ method: 'GET', segments: ['plugin', 'local'] });
+    if (answer.status !== 200 || !Array.isArray(answer.body)) return none(`the local plugin list answered ${answer.status}`);
+    return collectLocalPlugins(answer.body as { id: string; path: string }[]);
+  } catch (error) {
+    return none(error instanceof Error ? error.message : String(error));
+  } finally {
+    link.close();
+  }
+}
+
 export async function runRender(flags: Flags): Promise<void> {
   const services = readList(flags, 'services');
   const spec = readFlag(flags, 'spec');
@@ -63,7 +81,8 @@ export async function runRender(flags: Flags): Promise<void> {
   const into = readFlag(flags, 'into');
   const out = readFlag(flags, 'out');
   if (!spec || (!into && !out)) throw new CliError('usage', 'render needs a project: run it in a project folder, pass --project <slug>, or --spec <file> with --out <empty dir> or --into <folder>', 'Create a project here with `genara init`; see `genara render --help`.');
-  const options = { spec, plugins: readFlag(flags, 'plugins'), services };
+  // Without --plugins the spec's plugins come from the local database, as for --project, then from the registry.
+  const options = { spec, plugins: readFlag(flags, 'plugins'), services, localPlugins: () => readStudioPlugins() };
   if (into) {
     const result = putWarningsFirst(await syncRenderCommand({ ...options, into }));
     printOutput(flags, result, [...formatWarnings(result.warnings), ...formatSyncResult(result)]);

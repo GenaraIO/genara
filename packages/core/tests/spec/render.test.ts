@@ -14,9 +14,9 @@ const { prepareData } = await import('../../src/server/data');
 const { call, createTestProject, bodyOf } = await import('../modeling/api-call');
 const { renderProjectToFolder } = await import('../../src/spec/render');
 const { getDb } = await import('../../src/db');
-const { setRegistryFetch } = await import('../../src/plugins/registry');
+const { buildReadRoute, setRegistryFetch } = await import('../../src/plugins/registry');
 const { buildProgramBundle } = await import('../../src/plugins/bundle');
-const { formatSyncResult, syncRenderCommand, PREVIOUS_PLUGINS_HINT } = await import('../../src/sync/render');
+const { formatSyncResult, renderCommand, syncRenderCommand, PREVIOUS_PLUGINS_HINT } = await import('../../src/sync/render');
 const { buildProjectSpecification } = await import('../../src/spec/export');
 
 let projectId = '';
@@ -212,6 +212,84 @@ describe('render after a pin change', () => {
     writeFileSync(specFile, JSON.stringify({ ...spec, name: 'Renamed In The File' }));
     expect((await syncRenderCommand({ spec: specFile, plugins, into })).errors).toEqual([]);
     expect(readFileSync(join(into, '.genara', 'spec.json'), 'utf8')).toContain('"Renamed In The File"');
+  });
+});
+
+describe('a spec file render without --plugins', () => {
+  const LOCAL = join(dir, 'local-plugins');
+  const OWN = join(dir, 'own-plugins');
+  const NAMESPACE = '0b6f3c3e-8a51-4c47-9d2a-5f4e8c1b7a20';
+  let rowId = '';
+  let spec: { plugins: { id: string; version: string }[] } & Record<string, unknown>;
+
+  const writeSpec = (name: string, plugins: { id: string; version: string }[]): string => {
+    const file = join(dir, `${name}.json`);
+    writeFileSync(file, JSON.stringify({ ...spec, plugins: plugins.map((entry) => ({ ...spec.plugins[0], ...entry })) }));
+    return file;
+  };
+
+  beforeAll(async () => {
+    cpSync(PLUGINS, LOCAL, { recursive: true });
+    rowId = bodyOf<{ id: string }>(await call('POST', 'plugin/local', { path: LOCAL })).id;
+    // The same plugin and version, rendering one more line: a render with it shows that --plugins was taken.
+    cpSync(PLUGINS, OWN, { recursive: true });
+    const apply = join(OWN, 'io.genara.monorepo-base', 'src/apply.ts');
+    writeFileSync(apply, readFileSync(apply, 'utf8').replace('node_modules/\n', 'node_modules/\n# from --plugins\n'));
+    spec = JSON.parse(JSON.stringify(await buildProjectSpecification(projectId)));
+    process.env.GENARA_REGISTRY_URL = 'https://registry.test';
+    setRegistryFetch(async () => new Response('{}', { status: 404 }));
+  });
+
+  afterAll(async () => {
+    await call('DELETE', `plugin/local/${rowId}`);
+    delete process.env.GENARA_REGISTRY_URL;
+    setRegistryFetch(null);
+  });
+
+  it('takes the plugins registered locally, into a folder and into an empty one', async () => {
+    const specFile = writeSpec('local-spec', [{ id: BASE, version: '1.9.0' }]);
+    const into = join(dir, 'local-into');
+    const result = await syncRenderCommand({ spec: specFile, into });
+    expect(result.errors).toEqual([]);
+    expect(readFileSync(join(into, '.gitignore'), 'utf8')).toContain('node_modules/');
+    expect(readFileSync(join(into, '.gitignore'), 'utf8')).not.toContain('# from --plugins');
+    const out = join(dir, 'local-out');
+    const rendered = await renderCommand({ spec: specFile, out });
+    expect(rendered).toMatchObject({ ok: true, errors: [] });
+    expect(existsSync(join(out, '.gitignore'))).toBe(true);
+  });
+
+  it('takes the local plugin of the same name for a platform pin <namespace id>/<name>, and says so', async () => {
+    const result = await syncRenderCommand({ spec: writeSpec('platform-spec', [{ id: `${NAMESPACE}/monorepo-base`, version: '1.9.0' }]), into: join(dir, 'platform-into') });
+    expect(result.errors).toEqual([]);
+    expect(result.hints).toContain(`the platform's pins took the plugins of the same name: ${BASE}`);
+    expect(existsSync(join(dir, 'platform-into', '.gitignore'))).toBe(true);
+  });
+
+  it('names a plugin it cannot find, and where it looked: the local folders and the registry', async () => {
+    const specFile = writeSpec('unknown-spec', [{ id: 'genara/nowhere', version: '1.0.0' }]);
+    const into = join(dir, 'unknown-into');
+    expect((await syncRenderCommand({ spec: specFile, into })).errors).toEqual([
+      `genara/nowhere@1.0.0: not found; local: no local plugin has this id (looked in ${LOCAL}); registry: Registry https://registry.test answered 404 for ${buildReadRoute('/artifacts/genara/nowhere/1.0.0')}.`,
+    ]);
+    process.env.GENARA_REGISTRY_URL = '';
+    try {
+      expect((await renderCommand({ spec: specFile, out: join(dir, 'unknown-out') })).errors).toEqual([
+        `genara/nowhere@1.0.0: not found; local: no local plugin has this id (looked in ${LOCAL}); registry: the registry is switched off (GENARA_REGISTRY_URL is empty)`,
+      ]);
+      expect((await syncRenderCommand({ spec: writeSpec('other-version-spec', [{ id: BASE, version: '3.0.0' }]), into })).errors).toEqual([
+        `${BASE}@3.0.0: not found; local: the local plugin at ${join(LOCAL, 'io.genara.monorepo-base')} is version 1.9.0; registry: the registry is switched off (GENARA_REGISTRY_URL is empty)`,
+      ]);
+    } finally {
+      process.env.GENARA_REGISTRY_URL = 'https://registry.test';
+    }
+    expect(existsSync(join(into, '.gitignore'))).toBe(false);
+  });
+
+  it('takes --plugins over the local plugins when it is given', async () => {
+    const into = join(dir, 'own-into');
+    expect((await syncRenderCommand({ spec: writeSpec('own-spec', [{ id: BASE, version: '1.9.0' }]), plugins: OWN, into })).errors).toEqual([]);
+    expect(readFileSync(join(into, '.gitignore'), 'utf8')).toContain('# from --plugins');
   });
 });
 
