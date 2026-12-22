@@ -364,7 +364,7 @@ export interface ModelDatabasesCreateArgs {
   description?: string;
   /** its kind */
   kind?: string;
-  /** the database engine: postgresql or mongodb */
+  /** only for old projects, postgresql or mongodb: the plugin chooses the engine, so give --kind (relational with genara/sqlite or genara/postgresql) */
   engine?: string;
   /** how strictly documents are checked: strict, warn or off */
   validation?: string;

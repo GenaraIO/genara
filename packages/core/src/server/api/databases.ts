@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { DatabaseSchema, resolveKind, type CollectionField, type DatabaseEngine, type DatabaseKind, type Table } from '@genara-io/model';
+import { z } from 'zod';
+import { DATABASE_ENGINES, DatabaseSchema, resolveKind, type CollectionField, type DatabaseEngine, type DatabaseKind, type Table } from '@genara-io/model';
 import { getDb } from '../../db';
 import { recordVersion } from '../../history';
 import { dropCollectionReferences } from '../../modeling/collections';
@@ -45,14 +46,31 @@ const readKindColumns = (kind: DatabaseKind, validation: string | undefined) =>
 // The name rule of the specification, so a name that would fail at export is never stored.
 const isValidName = (name: string): boolean => DatabaseSchema.shape.name.safeParse(name).success;
 
+// engine is the field of old projects: postgresql or mongodb, read as the kind it stands for; the plugin chooses the engine.
+const createBodySchema = resourceBodySchema.extend({ engine: z.string().trim().optional() });
+const ENGINE_INVALID = 'ERR_DATABASE_ENGINE_INVALID';
+
+/** An engine that is none of the legacy two, or contradicts the kind: refused with the way to the engine that was meant. */
+function checkEngine(engine: string | undefined, kind: DatabaseKind | undefined): ApiResponse | null {
+  if (engine === undefined) return null;
+  const known = (DATABASE_ENGINES as readonly string[]).includes(engine);
+  if (known && (kind === undefined || resolveKind({ engine: engine as DatabaseEngine }) === kind)) return null;
+  const reason = known
+    ? `engine ${engine} is no ${kind} database; leave --engine out, --kind says what the database holds`
+    : `the plugin chooses the engine, not --engine: give --kind relational and enable genara/sqlite or genara/postgresql (collection: genara/mongodb); --engine takes only ${DATABASE_ENGINES.join(' or ')}, as old projects stored it`;
+  return { status: 400, body: { statusCode: 400, code: ENGINE_INVALID, details: [{ field: 'engine', code: ENGINE_INVALID, params: { reason } }] } };
+}
+
 const findNameClash = (projectId: string, name: string, exceptId?: string) =>
   getDb().database.findFirst({ where: { project_id: projectId, name, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { id: true } });
 
 async function createDatabase(project: ProjectRow, request: ApiRequest): Promise<ApiResponse> {
-  const parsed = validateBody(resourceBodySchema, request.body);
+  const parsed = validateBody(createBodySchema, request.body);
   if ('response' in parsed) return parsed.response;
-  const { name, description, validation } = parsed.value;
-  const kind: DatabaseKind = parsed.value.kind ?? resolveKind({});
+  const { name, description, validation, engine } = parsed.value;
+  const refused = checkEngine(engine, parsed.value.kind);
+  if (refused) return refused;
+  const kind: DatabaseKind = parsed.value.kind ?? resolveKind({ engine: engine as DatabaseEngine | undefined });
   if (!isValidName(name)) return failure(400, 'ERR_RESOURCE_NAME_INVALID');
   if (validation !== undefined && kind !== 'collection') return failure(400, 'ERR_DATABASE_OPTION_INVALID');
   if (await findNameClash(project.id, name)) return failure(409, 'ERR_DATABASE_NAME_TAKEN');

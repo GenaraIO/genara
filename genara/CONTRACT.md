@@ -514,7 +514,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `timezone`: STRING? — the time zone of the schedule, such as Europe/Berlin
 - **CreateDatabase** — what CreateDatabase takes as its request body
   - `description`: STRING? — what it is for, in a sentence or two
-  - `engine`: STRING? — the database engine: postgresql or mongodb
+  - `engine`: STRING? — only for old projects, postgresql or mongodb: the plugin chooses the engine, so give --kind (relational with genara/sqlite or genara/postgresql)
   - `kind`: STRING? — its kind
   - `name`: STRING — the name
   - `validation`: STRING? — how strictly documents are checked: strict, warn or off

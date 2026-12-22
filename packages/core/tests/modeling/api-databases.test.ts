@@ -50,6 +50,17 @@ describe('database routes', () => {
     expect(keyValue.engine).toBeUndefined();
   });
 
+  it('reads a legacy engine as its kind and refuses sqlite or a contradicting engine with the way to the meant engine (benchmark)', async () => {
+    expect(bodyOf<Database>(await call('POST', path('databases'), { name: 'legacy-docs', engine: 'mongodb' }))).toMatchObject({ kind: 'collection', engine: 'mongodb' });
+    expect(bodyOf<Database>(await call('POST', path('databases'), { name: 'legacy-rel', kind: 'relational', engine: 'postgresql' }))).toMatchObject({ kind: 'relational', engine: 'postgresql' });
+    const sqlite = await call('POST', path('databases'), { name: 'lite', kind: 'relational', engine: 'sqlite' });
+    expect(sqlite.status).toBe(400);
+    expect(sqlite.body).toMatchObject({ code: 'ERR_DATABASE_ENGINE_INVALID', details: [{ field: 'engine', params: { reason: expect.stringContaining('give --kind relational and enable genara/sqlite or genara/postgresql') } }] });
+    const contradicting = await call('POST', path('databases'), { name: 'mixed', kind: 'relational', engine: 'mongodb' });
+    expect(contradicting.body).toMatchObject({ code: 'ERR_DATABASE_ENGINE_INVALID', details: [{ params: { reason: 'engine mongodb is no relational database; leave --engine out, --kind says what the database holds' } }] });
+    expect((await call('GET', path('databases'))).body).not.toContainEqual(expect.objectContaining({ name: 'lite' }));
+  });
+
   it('updates name, description and validation, and refuses a bad name, an option of the wrong kind and a taken name', async () => {
     const row = bodyOf<Database>(await call('POST', path('databases'), { name: 'scratch', kind: 'collection', validation: 'warn' }));
     expect(row.validation).toBe('warn');

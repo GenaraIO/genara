@@ -12,7 +12,7 @@ export function register(program: Command): void {
     .requiredOption("--name <value>", "the name")
     .option("--description <value>", "what it is for, in a sentence or two")
     .option("--kind <value>", "its kind")
-    .option("--engine <value>", "the database engine: postgresql or mongodb")
+    .option("--engine <value>", "only for old projects, postgresql or mongodb: the plugin chooses the engine, so give --kind (relational with genara/sqlite or genara/postgresql)")
     .option("--validation <value>", "how strictly documents are checked: strict, warn or off")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;

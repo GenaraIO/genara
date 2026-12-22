@@ -606,6 +606,7 @@
     "ERR_DATABASE_NAME_TAKEN": "The project already has a database with this name.",
     "ERR_DATABASE_IN_USE": "This database still has tables or collections, or appears in a workflow ({workflows}). Remove those first.",
     "ERR_DATABASE_OPTION_INVALID": "Engine and validation only apply to a database, and validation only to MongoDB. The engine can't be changed later.",
+    "ERR_DATABASE_ENGINE_INVALID": "The plugin chooses the engine. Pick the kind of the database and enable a plugin for it, such as genara/sqlite or genara/postgresql.",
     "ERR_CLIENT_EXTERNAL_TOOL_SAVE_FAILED": "The tool could not be saved. Try again.",
     "ERR_CLIENT_EXTERNAL_TOOL_DELETE_FAILED": "The tool could not be deleted. Try again.",
     "ERR_CLIENT_EXTERNAL_TOOL_ACCESS_FAILED": "The access could not be changed. Try again.",
