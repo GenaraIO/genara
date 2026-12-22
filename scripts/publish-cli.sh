@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Publishes the npm packages of the command line (dist/npm/<service>, built by scripts/build-cli.ts) by hand.
-# A first version on npm has to come from a person (npm asks for the 2FA code per package); trusted publishing can
-# only be set up for a package that exists.
+# Publishes the FIRST version of the command line packages (dist/npm/<service>, built by scripts/build-cli.ts) by hand.
+# Trusted publishing can only be set up for a package that exists; once it is, npm-publish.yml stages every later
+# version and this script is not needed any more.
 #
 #   bash scripts/publish-cli.sh            build the web app and the packages, then publish them
 #   bash scripts/publish-cli.sh --dry-run  the same with npm publish --dry-run
