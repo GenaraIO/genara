@@ -354,6 +354,19 @@ genara model services delete <id> --project shop --cascade --plan <planHash of c
   `planHash`; `delete --cascade --plan <planHash>` deletes the record with everything listed, and only with that
   list: when the project changed in between, the command stops again.
 
+`genara model schema <part>` prints the JSON Schema of one part of the model, as the specification holds it:
+field names, types, required fields and allowed values. It works offline and needs no project.
+
+```sh
+genara model schema              # the parts: services, endpoints, data-types, fields, tables, databases …
+genara model schema tables       # one table: columns (id, name, type, primaryKey …), foreignKeys, indexes
+```
+
+- A part kept by id answers the schema of one entry. The schema comes from the spec library `@genara-io/model`.
+- It is also the format of `.genara/spec.json` and of a file for `genara render --spec`.
+- A create command takes the same field names. The server sets ids, the project and the timestamps.
+- Data types take their fields inline (`--fields`); one field is `genara model schema fields`.
+
 `genara model` works on the project folder it runs in, or the nearest one above, as git finds its repository:
 `.genara/project.json` names the project and its backend.
 

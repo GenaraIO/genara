@@ -6,6 +6,7 @@ import { openLocalApi, type ResourceLink } from '../../../packages/cli-kit/src/s
 import { acceptPluginRefs, addGlobalOptions, apiTransport, currentFlags, defaultProject, printAnswer, refuseEmptyUpdates, report as reportFailure } from '../../../packages/cli-kit/src/commander';
 import { nameOwners, unnamedOwners } from './owners.js';
 import { setDefaultTransport, setPrinter } from './transport.js';
+import { runSchema } from './schema.js';
 
 /**
  * `genara model …` edits the model of the project folder it runs in (or below): .genara/project.json says which project
@@ -23,6 +24,7 @@ export function setup(program: Command): void {
   // Answers print short, like kubectl get; --details as YAML, --json as JSON. On the platform the owner of a project is
   // shown by its name, not the id of its namespace.
   setPrinter((value) => printAnswer(currentFlags().json || backend !== 'cloud' ? value : nameOwners(value, owners, currentFlags().details === true)));
+  addSchemaCommand(program);
   refuseEmptyUpdates(program);
   acceptPluginRefs(program);
   defaultProject(program, state && backend ? projectOf(state, backend) : undefined);
@@ -48,6 +50,29 @@ export function setup(program: Command): void {
     if (!currentFlags().json && unnamedOwners(answer).some((id) => !owners.has(id))) await learnOwners(requireCredentials());
     return answer;
   });
+}
+
+const SCHEMA_HELP = `
+The format of the model as the specification holds it (.genara/spec.json, genara render --spec): field names, types,
+required fields, allowed values. A part kept by id (services, tables …) answers the schema of one entry.
+\`genara model <noun> create --help\` names the options of a command; the server sets ids, project and timestamps.
+Data types list their fields inline (--fields); one field is \`genara model schema fields\`.
+
+Examples:
+  genara model schema              the parts
+  genara model schema tables       one table: columns, foreignKeys, indexes
+  genara model schema endpoints`;
+
+/** `genara model schema [part]`, offline: the spec library's schema, no project needed. */
+function addSchemaCommand(program: Command): void {
+  const model = program.commands.find((command) => command.name() === 'model') ?? program.command('model');
+  model.addHelpText('after', '\nThe format of each part, with field names, types and allowed values: `genara model schema <part>`.');
+  model
+    .command('schema')
+    .description('print the JSON Schema of a part of the model: services, endpoints, data-types, fields, tables …')
+    .argument('[part]', 'a part of the specification, as the nouns name it; none lists them')
+    .addHelpText('after', SCHEMA_HELP)
+    .action((part: string | undefined) => runSchema(part, currentFlags().json === true));
 }
 
 let backend: Backend | undefined;
