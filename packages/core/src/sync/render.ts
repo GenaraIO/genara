@@ -1,10 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { diffRenders, MemoryStore, renderProject, SPEC_SNAPSHOT_PATH, type FileStore, type FileTree, type LoadedPlugin } from '@genara-io/engine';
+import { diffRenders, isPinnedAs, MemoryStore, renderProject, SPEC_SNAPSHOT_PATH, type FileStore, type FileTree, type LoadedPlugin } from '@genara-io/engine';
 import { linkNodeModules, loadPluginsFrom } from '@genara-io/engine/runtime';
 import type { ProjectSpecification } from '@genara-io/model';
 import { collectPluginWarnings, type PluginWarning } from '../plugins/plugin-warnings';
-import { findNodeModules, loadPluginSet, scanLocalPath, type WantedPlugin } from '../plugins/sources';
+import { matchPin, pinLocalPlugins } from '../plugins/pins';
+import { findNodeModules, loadDirectorySource, loadPluginSet, scanLocalPath, type WantedPlugin } from '../plugins/sources';
 import { DiskStore } from './disk-store';
 import { formatChangeSet, formatHints, writeRenderCopies } from './format-sync';
 import { readFormatSetup } from './formatter';
@@ -30,12 +31,28 @@ export type SyncResult = {
   hints?: string[];
 };
 
-/** The plugins of the directory; the render needs one. */
-export async function loadPlugins(options: Pick<RenderOptions, 'plugins' | 'nodeModules'>): Promise<{ plugins: LoadedPlugin[]; errors: string[]; messages: string[] }> {
+const pinsOf = (spec: ProjectSpecification | undefined): string[] => (spec?.plugins ?? []).filter((entry) => entry.enabled).map((entry) => entry.id);
+
+/**
+ * The plugins of the directory; the render needs one. Bun imports their TypeScript as it is; node resolves no import
+ * without its extension, so there the plugins the pins name are built to bundles first, as a local project renders
+ * them. A pin of the platform (`<namespace id>/nestjs`) takes the plugin of the same name (genara/nestjs).
+ */
+export async function loadPlugins(options: Pick<RenderOptions, 'plugins' | 'nodeModules'>, pins: string[] = []): Promise<{ plugins: LoadedPlugin[]; errors: string[]; messages: string[] }> {
   if (!options.plugins) return { plugins: [], errors: ['render needs a plugins directory'], messages: [] };
   const nodeModules = options.nodeModules ?? findNodeModules();
-  if (!existsSync(path.join(options.plugins, 'node_modules'))) linkNodeModules(options.plugins, nodeModules);
-  return { plugins: await loadPluginsFrom(options.plugins), errors: [], messages: [] };
+  let plugins: LoadedPlugin[];
+  if (process.versions.bun) {
+    if (!existsSync(path.join(options.plugins, 'node_modules'))) linkNodeModules(options.plugins, nodeModules);
+    plugins = await loadPluginsFrom(options.plugins);
+  } else {
+    const sources = scanLocalPath(options.plugins);
+    const wanted = new Set(pins.map((pin) => matchPin(pin, sources.map((source) => source.manifest.id))));
+    plugins = await Promise.all(sources.filter((source) => wanted.has(source.manifest.id)).map((source) => loadDirectorySource(source, nodeModules)));
+  }
+  const pinned = pinLocalPlugins(pins, plugins);
+  const messages = pinned.matched.length ? [`the platform's pins took the plugins of the same name: ${pinned.matched.join(', ')}`] : [];
+  return { plugins: pinned.plugins, errors: [], messages };
 }
 
 const collectLogs = (reports: Record<string, { log: string[] }>): Record<string, string[]> => Object.fromEntries(Object.entries(reports).map(([id, report]) => [id, report.log]));
@@ -45,7 +62,7 @@ export async function renderCommand(options: RenderOptions): Promise<RenderResul
   const empty: RenderResult = { ok: false, files: 0, serviceIds: [], logs: {}, errors: [], messages: [] };
   if (existsSync(options.out) && readdirSync(options.out).length > 0) return { ...empty, errors: [`${options.out} is not empty; render writes into an empty directory`] };
   const specData = JSON.parse(readFileSync(options.spec, 'utf8')) as ProjectSpecification;
-  const loaded = await loadPlugins(options);
+  const loaded = await loadPlugins(options, pinsOf(specData));
   if (loaded.errors.length > 0) return { ...empty, errors: loaded.errors, messages: loaded.messages };
   const result = await renderProject(new DiskStore(options.out), { specData, plugins: loaded.plugins, serviceIds: options.services });
   return { ok: result.errors.length === 0, files: result.rendered.length, serviceIds: result.serviceIds, logs: collectLogs(result.reports), errors: result.errors, messages: loaded.messages };
@@ -71,8 +88,8 @@ const readSnapshotSpec = (store: FileStore): ProjectSpecification | undefined =>
 /** The plugins the folder's last render pinned: the current ones where the version matches, the rest from `load`. */
 export async function loadPreviousPlugins(store: FileStore, current: LoadedPlugin[], load: PluginLoader): Promise<{ plugins: LoadedPlugin[]; errors: string[] }> {
   const wanted = (readSnapshotSpec(store)?.plugins ?? []).filter((entry) => entry.enabled).map((entry) => ({ id: entry.id, version: entry.version }));
-  const reused = current.filter((plugin) => wanted.some((entry) => entry.id === plugin.manifest.id && entry.version === plugin.manifest.version));
-  const missing = wanted.filter((entry) => !reused.some((plugin) => plugin.manifest.id === entry.id));
+  const reused = current.filter((plugin) => wanted.some((entry) => isPinnedAs(plugin, entry.id) && entry.version === plugin.manifest.version));
+  const missing = wanted.filter((entry) => !reused.some((plugin) => isPinnedAs(plugin, entry.id)));
   if (missing.length === 0) return { plugins: reused, errors: [] };
   const loaded = await load(missing);
   return { plugins: [...reused, ...loaded.plugins], errors: loaded.errors.map((error) => `previous render: ${error}. ${PREVIOUS_PLUGINS_HINT}`) };
@@ -111,14 +128,15 @@ export const formatWarnings = (warnings: PluginWarning[]): string[] => warnings.
 /** Like `genara render --into`: a spec file and the plugins on disk, applied as a difference to the folder. */
 export async function syncRenderCommand(options: SyncOptions): Promise<SyncResult> {
   const specData = JSON.parse(readFileSync(options.spec, 'utf8')) as ProjectSpecification;
-  const loaded = await loadPlugins(options);
+  const store = new DiskStore(options.into);
+  const loaded = await loadPlugins(options, [...new Set([...pinsOf(specData), ...pinsOf(readSnapshotSpec(store))])]);
   const failed = (errors: string[]): SyncResult => ({ ok: false, written: [], deleted: [], merged: [], conflicts: [], logs: {}, errors, serviceIds: [] });
   if (loaded.errors.length > 0) return failed(loaded.errors);
-  const store = new DiskStore(options.into);
   const sources = options.plugins ? scanLocalPath(options.plugins) : [];
   const previous = await loadPreviousPlugins(store, loaded.plugins, (wanted) => loadPluginSet(wanted, { sources, nodeModules: options.nodeModules }));
   if (previous.errors.length > 0) return failed(previous.errors);
-  return syncRenderSpec(store, specData, loaded.plugins, options.services, previous.plugins, options.into);
+  const result = await syncRenderSpec(store, specData, loaded.plugins, options.services, previous.plugins, options.into);
+  return { ...result, hints: [...loaded.messages, ...(result.hints ?? [])] };
 }
 
 /** The lines `genara render` prints for a result; a dry run (--plan) says what it would do, and that it wrote nothing. */

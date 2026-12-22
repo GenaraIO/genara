@@ -3,7 +3,7 @@ import {
   SPEC_VERSION,
   type ProjectSpecification,
 } from '@genara-io/model';
-import { generateStack, type GenerateResult, type LoadedPlugin } from './apply.js';
+import { generateStack, isPinnedAs, type GenerateResult, type LoadedPlugin } from './apply.js';
 import { transitionStack, type TransitionStackResult } from './transition.js';
 import type { FileStore } from './file-store.js';
 import { applyRefinements } from './refinements.js';
@@ -18,9 +18,11 @@ export type RenderProjectInput = {
 
 export type RenderProjectResult = GenerateResult & { serviceIds: string[] };
 
-/** Service scope per enabled installation; an empty scope covers every service. */
-export const scopeOf = (spec: ProjectSpecification): Record<string, string[]> =>
-  Object.fromEntries((spec.plugins ?? []).filter((entry) => entry.enabled).map((entry) => [entry.id, entry.serviceIds]));
+/** Service scope per enabled installation, by manifest id of the plugin pinned (a pin may name its registry id); an empty scope covers every service. */
+export const scopeOf = (spec: ProjectSpecification, plugins: Pick<LoadedPlugin, 'manifest' | 'artifactId'>[] = []): Record<string, string[]> =>
+  Object.fromEntries(
+    (spec.plugins ?? []).filter((entry) => entry.enabled).map((entry) => [plugins.find((plugin) => isPinnedAs(plugin, entry.id))?.manifest.id ?? entry.id, entry.serviceIds]),
+  );
 
 /** A service is generatable when at least one enabled per-service plugin applies to it, or a framework plugin that writes the apps of the services itself (a project plugin with a runtime profile). */
 export const generatableServiceIds = (
@@ -42,7 +44,7 @@ export function pinnedStack(spec: ProjectSpecification, available: LoadedPlugin[
   const plugins: LoadedPlugin[] = [];
   const errors: string[] = [];
   for (const entry of (spec.plugins ?? []).filter((reference) => reference.enabled)) {
-    const found = available.filter((plugin) => plugin.manifest.id === entry.id);
+    const found = available.filter((plugin) => isPinnedAs(plugin, entry.id));
     const exact = found.find((plugin) => plugin.manifest.version === entry.version);
     if (exact) plugins.push(exact);
     else if (found.length) errors.push(`${entry.id}: pinned ${entry.version}, found ${found.map((plugin) => plugin.manifest.version).join(', ')}`);
@@ -58,7 +60,7 @@ export async function renderProject(store: FileStore, request: RenderProjectInpu
   const { plugins, errors } = pinnedStack(input.specData, input.plugins);
   if (errors.length > 0) return { ordered: [], rendered: [], reports: {}, errors, serviceIds: [] };
 
-  const serviceScope = scopeOf(input.specData);
+  const serviceScope = scopeOf(input.specData, plugins);
   const generatable = generatableServiceIds(Object.keys(input.specData.services ?? {}), plugins, serviceScope);
   const serviceIds = input.serviceIds?.length ? generatable.filter((id) => input.serviceIds!.includes(id)) : generatable;
   const result = await generateStack(store, {
@@ -80,7 +82,7 @@ export async function transitionProject(request: TransitionProjectInput): Promis
   const { plugins, errors } = pinnedStack(input.specData, input.plugins);
   if (errors.length > 0) return { ordered: [], files: [], reports: {}, errors, serviceIds: [] };
 
-  const serviceScope = scopeOf(input.specData);
+  const serviceScope = scopeOf(input.specData, plugins);
   const generatable = generatableServiceIds(Object.keys(input.specData.services ?? {}), plugins, serviceScope);
   const serviceIds = input.serviceIds?.length ? generatable.filter((id) => input.serviceIds!.includes(id)) : generatable;
   const result = await transitionStack({

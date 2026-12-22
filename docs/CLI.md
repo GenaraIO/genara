@@ -256,6 +256,8 @@ Without options it renders the local project of the folder it runs in (or below)
 `--plan` shows what would change and writes nothing.
 A `.rej` file left by an earlier render keeps every later one in conflict (exit 4) until it is merged and deleted.
 `--spec` needs `--out` (an empty directory) or `--into` (an existing folder).
+A spec the platform pulled (`.genara/spec.json`) pins its plugins as `<namespace id>/nestjs`. Such a pin takes the plugin of the same name in `--plugins` (`genara/nestjs`) when exactly one has that name, and the render says which.
+Under `node`, the plugins the spec pins are built with `bun` first, so `bun` must be on the PATH (or in `GENARA_BUN`).
 `--services <ids>` limits the render. It repeats or takes commas.
 
 The compiled program starts its web app under `node` for one render, on a free local port.

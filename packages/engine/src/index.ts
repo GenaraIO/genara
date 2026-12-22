@@ -2,6 +2,7 @@
 export {
   applyStack,
   generateStack,
+  isPinnedAs,
   type ApplyStackInput,
   type ApplyStackResult,
   type GenerateResult,

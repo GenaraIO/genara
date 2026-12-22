@@ -33,6 +33,16 @@ const spec = (plugins: unknown[]): ProjectSpecification =>
   ({ name: 'demo', slug: 'demo', services: { a: { name: 'a' }, b: { name: 'b' } }, plugins }) as unknown as ProjectSpecification;
 
 describe('renderProject', () => {
+  it('takes a pin of the registry id (artifactId) for the plugin, with its scope and configuration', async () => {
+    const store = new MemoryStore();
+    const pinned: LoadedPlugin = { ...perService, artifactId: 'ns-uuid/svc' };
+    const specData = spec([{ id: 'ns-uuid/svc', version: '2.0.0', enabled: true, serviceIds: ['b'] }]);
+    const result = await renderProject(store, { specData, plugins: [pinned] });
+    expect(result.errors).toEqual([]);
+    expect(store.list().sort()).toEqual(['.genara/spec.json', 'services/b.txt']);
+    expect(pinnedStack(specData, [perService]).errors).toEqual(['ns-uuid/svc: pinned 2.0.0, not among the plugins at hand']);
+  });
+
   it('runs the enabled pins over every generatable service and writes the spec snapshot', async () => {
     const store = new MemoryStore();
     const specData = spec([

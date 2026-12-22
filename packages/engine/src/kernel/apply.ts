@@ -22,6 +22,9 @@ export type LoadedPlugin = {
   config?: Partial<PluginConfig>;
 };
 
+/** Whether a spec pin names this plugin: by its path (the manifest id) or by its registry pin (artifactId). */
+export const isPinnedAs = (plugin: Pick<LoadedPlugin, 'manifest' | 'artifactId'>, id: string): boolean => plugin.manifest.id === id || plugin.artifactId === id;
+
 // The spec types `configuration` as an open record; the installer stores a PluginConfig in it.
 type PluginReferenceLike = {
   id: string;
@@ -32,7 +35,7 @@ type PluginReferenceLike = {
 /** Project config from the spec reference, a service's override layered on top; manifest defaults fill the rest. */
 export function configFor(plugin: LoadedPlugin, specData: ProjectSpecification, serviceId?: string): PluginConfig {
   const reference = (specData.plugins as PluginReferenceLike[] | undefined)?.find(
-    (entry) => entry.id === plugin.manifest.id,
+    (entry) => isPinnedAs(plugin, entry.id),
   );
   const project = mergeConfig(plugin.manifest, plugin.config ?? reference?.configuration ?? null);
   const override = serviceId === undefined ? undefined : reference?.serviceConfiguration?.[serviceId];
