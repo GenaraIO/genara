@@ -54,7 +54,7 @@ export function explainRefusal(input: { method: string; path: string; status: nu
   if (/_IN_USE$|_REFERENCED$|_HAS_DEPENDENTS$/.test(code)) {
     return {
       message: `the ${noun} is still used by other parts of the model`,
-      hint: `\`${commands} can-delete ${id ?? '<id>'}\` shows by what; \`${commands} delete ${id ?? '<id>'} --cascade\` deletes it with them.`,
+      hint: `\`${commands} can-delete ${id ?? '<id>'}\` shows by what; \`${commands} delete ${id ?? '<id>'} --yes\` deletes it with them.`,
     };
   }
   if (code === 'ERR_FIELD_TYPE_UNKNOWN') {

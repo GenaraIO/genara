@@ -305,22 +305,26 @@ its verbs, and `genara model <noun> <verb> --help` the options.
 genara model projects list
 genara model services create --project shop --name orders --base-url /orders
 genara model services list --project shop
-genara model endpoints create --project shop --service <id> --name "List orders" --method GET --path /orders
+genara model endpoints create --project shop --service orders --name "List orders" --method GET --path /orders
 genara model data-types create --project shop --name Order --fields '[{"name":"id","type":"STRING","isRequired":true,"isArray":false}]'
-genara model services update <id> --project shop --description "the orders"
-genara model services can-delete <id> --project shop
-genara model services delete <id> --project shop --cascade --plan <planHash of can-delete>
+genara model services update orders --project shop --description "the orders"
+genara model services can-delete orders --project shop
+genara model services delete orders --project shop          # asks before it takes what uses it along
+genara model services delete orders --project shop --yes    # the same without the question
 ```
 
 - `--project <slug|id>` names the project; without it the command takes the project this folder is
   linked to (`.genara/project.json`). `projects` needs none.
-- `endpoints` and `processes` belong to a service: `--service <id>`.
+- `endpoints` and `processes` belong to a service: `--service <name or id>`.
+- Where an id is asked for, the name works too (services, data types, databases, enums, events, rule sets and the
+  other named entries); a name two entries share is refused with their ids.
 - Each modeled field of a body is an option; a JSON field takes JSON, or `@file` with it. A body without
   modeled fields is `--data <json>`.
-- The answer is printed as the API gives it, as JSON. A refused call names the API's code and the refused fields.
-- `delete` stops when something still points at the record (exit code 4). `can-delete` lists what and answers a
-  `planHash`; `delete --cascade --plan <planHash>` deletes the record with everything listed, and only with that
-  list: when the project changed in between, the command stops again.
+- A refused call says what is wrong and what to run next; the API's code and the refused fields follow in parentheses.
+- `delete` of a record something still points at lists what, and asks in a terminal whether to delete them together;
+  `--yes` answers yes. Without a terminal and without `--yes` it stops (exit code 4). For scripts: `can-delete` answers
+  a `planHash`, and `delete --cascade --plan <planHash>` deletes the record with exactly that list: when the project
+  changed in between, the command stops again.
 
 `genara model` works on the project folder it runs in, or the nearest one above, as git finds its repository:
 `.genara/project.json` names the project and its backend.

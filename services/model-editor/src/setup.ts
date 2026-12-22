@@ -7,6 +7,9 @@ import { acceptPluginRefs, addGlobalOptions, apiTransport, currentFlags, default
 import { nameOwners, unnamedOwners } from './owners.js';
 import { setDefaultTransport, setPrinter, type ApiRequest } from './transport.js';
 import { resolveNames } from '../../../packages/cli-kit/src/names';
+import { deleteAskingFirst } from '../../../packages/cli-kit/src/cascade';
+import { askYesNo } from '../../../packages/cli-kit/src/flags';
+import { hasTerminal } from '../../../packages/cli-kit/src/prompt';
 
 /**
  * `genara model …` edits the model of the project folder it runs in (or below): .genara/project.json says which project
@@ -50,7 +53,15 @@ export function setup(program: Command): void {
     return answer;
   };
   // A name works wherever an id is asked for: `--service orders`, `services get orders`.
-  setDefaultTransport(async (request) => send(await resolveNames(request, (path) => send({ method: 'GET', path }))));
+  // A delete that others depend on asks once, in a terminal or with --yes, instead of three commands and a hash.
+  const cascade = (request: ApiRequest) =>
+    deleteAskingFirst(request, send, {
+      yes: currentFlags().yes === true,
+      interactive: hasTerminal() && !currentFlags().json,
+      ask: (question) => askYesNo(question),
+      say: (line) => process.stderr.write(`${line}\n`),
+    });
+  setDefaultTransport(async (request) => cascade(await resolveNames(request, (path) => send({ method: 'GET', path }))));
 }
 
 let backend: Backend | undefined;
