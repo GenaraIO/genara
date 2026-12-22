@@ -34,9 +34,11 @@ genara has one version: the core and the official extensions are built and relea
 `genara version` (or `--version`, `-v`) prints it and the version of every installed extension; an official
 extension of another version is marked, and `genara extension upgrade` brings it in step. `--json` gives the same as data.
 
-Releasing: `bun scripts/cli-version.ts 0.3.0` sets the version in every command line service, `bun scripts/build-cli.ts`
-refuses to build when they differ. While the version starts with 0, a minor step may break, a patch only fixes.
-Tag the release `cli-v0.3.0`.
+Releasing: a push to main is enough. The workflow `npm-publish.yml` builds the command line and compares it with the
+newest version on npm (`scripts/cli-release.ts`); when the program changed, it stages the next patch (0.3.0, then
+0.3.1), and a maintainer approves it on npmjs.com. A new minor or major is set by hand, `bun scripts/cli-version.ts 0.4.0`
+in every command line service, and goes out as it is. While the version starts with 0, a minor step may break, a patch
+only fixes. A version that waits for its approval holds back the next one.
 
 ## Global options
 
