@@ -16,7 +16,8 @@ import { GITIGNORE } from './gitignore.js';
 import { CLAUDE_MD } from './claude-md.js';
 import { TSCONFIG_JSON } from './tsconfig.js';
 import { TSCONFIG_BUILD_JSON } from './tsconfig-build.js';
-import { declarationStyleRef, HELPERS, resolveDeclarationStyle, type PluginContext } from '@genara-io/plugin-sdk';
+import { DeclarationStyleError, declarationStyleRef, HELPERS, resolveDeclarationStyle, type PluginContext, type PluginManifestV2 } from '@genara-io/plugin-sdk';
+import { builtinModelStyleIds } from '@genara-io/plugin-sdk/declaration';
 import { renderService } from './template/render';
 import { templateDeclarations } from './template/declaration';
 import type { PluginInput } from './template/plugin-input';
@@ -74,11 +75,20 @@ function pluginInputOf(ctx: PluginContext): PluginInput {
   }
 
   const declarationByDataType: NonNullable<PluginInput['declarationByDataType']> = {};
+  // Per reason the data types it hits, so one render names every type to fix instead of the first.
+  const unresolved = new Map<string, string[]>();
   for (const [id, dataType] of Object.entries(ctx.specData.dataTypes ?? {})) {
     const ref = declarationStyleRef(dataType.declarationStyle, dataType.declarationStylePlugin);
     if (!ref) continue;
 
-    const owner = resolveDeclarationStyle(ref, manifests);
+    let owner: ReturnType<typeof resolveDeclarationStyle>;
+    try {
+      owner = resolveDeclarationStyle(ref, manifests);
+    } catch (error) {
+      if (!(error instanceof DeclarationStyleError)) throw error;
+      unresolved.set(error.message, [...(unresolved.get(error.message) ?? []), dataType.name]);
+      continue;
+    }
     // Another language's built-in, such as Go's `struct`: this TypeScript service renders its default.
     if (owner.language !== undefined) continue;
 
@@ -101,6 +111,7 @@ function pluginInputOf(ctx: PluginContext): PluginInput {
     }
     declarationByDataType[id] = owner.manifest.contributes.modelDeclaration;
   }
+  if (unresolved.size > 0) throw new Error(formatStyleErrors(unresolved, manifests));
 
   return {
     inputVersion: 1,
@@ -109,6 +120,20 @@ function pluginInputOf(ctx: PluginContext): PluginInput {
     ...(Object.keys(constraintMappings).length > 0 ? { constraintMappings } : {}),
     ...(Object.keys(declarationByDataType).length > 0 ? { declarationByDataType } : {}),
   };
+}
+
+/** The styles a data type of this TypeScript service can take: the built-in shapes and those an installed plugin renders. */
+function listDeclarationStyles(manifests: PluginManifestV2[]): string[] {
+  const contributed = manifests.flatMap((manifest) =>
+    manifest.contributes.modelDeclaration ? (manifest.contributes.declarationStyles ?? []).map((entry) => `${entry.id} (${manifest.id})`) : [],
+  );
+  return [...builtinModelStyleIds('typescript'), ...contributed];
+}
+
+// One line for every data type whose style did not resolve, then what would.
+function formatStyleErrors(unresolved: Map<string, string[]>, manifests: PluginManifestV2[]): string {
+  const reasons = [...unresolved].map(([reason, names]) => `${names.length === 1 ? 'data type' : 'data types'} ${names.join(', ')}: ${reason}`);
+  return `${reasons.join('; ')}; available declaration styles: ${listDeclarationStyles(manifests).join(', ')}`;
 }
 
 // Paired from ctx.specData, not ctx.spec.variableProvider: the SDK harness hands plugin tests

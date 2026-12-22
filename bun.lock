@@ -427,7 +427,7 @@
     },
     "plugins/nestjs": {
       "name": "@genara/nestjs",
-      "version": "0.10.0",
+      "version": "0.10.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "^0.13.0",
         "typescript": "^5.7.3",

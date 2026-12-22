@@ -521,7 +521,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - **CreateDataType** — Source: services/project-service/src/data-types/dto/create-data-type.dto.ts
   - `baseTypeIds`: STRING[]? — ids of the data types this one extends
   - `declaration`: CreateDataTypeDeclaration? — how the type is declared, as JSON: {"kind": "builtin" or "plugin", "style": "…", "pluginId": "…"}
-  - `declarationStyle`: STRING? — how the type is declared in code, such as class or interface
+  - `declarationStyle`: STRING? — how the type is declared in code: interface, type, or the style of a plugin such as class-validator or zod
   - `description`: STRING? — what the data type is for, in a sentence or two
   - `fields`: CreateDataTypeFields[]? — the fields, as JSON: {"name": "total", "type": "DOUBLE", "isRequired": true, "isArray": false}; replaces the whole list
   - `name`: STRING — name of the data type
@@ -1142,7 +1142,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - **UpdateDataType** — Source: services/project-service/src/data-types/dto/update-data-type.dto.ts
   - `baseTypeIds`: STRING[]? — ids of the data types this one extends
   - `declaration`: UpdateDataTypeDeclaration? — how the type is declared, as JSON: {"kind": "builtin" or "plugin", "style": "…", "pluginId": "…"}
-  - `declarationStyle`: STRING? — how the type is declared in code, such as class or interface
+  - `declarationStyle`: STRING? — how the type is declared in code: interface, type, or the style of a plugin such as class-validator or zod
   - `description`: STRING? — what the data type is for, in a sentence or two
   - `fields`: UpdateDataTypeFields[]? — the fields, as JSON: {"name": "total", "type": "DOUBLE", "isRequired": true, "isArray": false}; replaces the whole list
   - `name`: STRING? — name of the data type

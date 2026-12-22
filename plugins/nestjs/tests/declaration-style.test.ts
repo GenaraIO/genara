@@ -8,6 +8,7 @@ import { asNestjs } from './_as-nestjs';
 import module from '../src/apply';
 // The manifest only: the resolver reads contributions, it never runs the plugin.
 import zodManifestJson from '../../zod/plugin.json';
+import classValidatorManifestJson from '../../class-validator/plugin.json';
 
 const load = (raw: unknown): PluginManifestV2 => {
   const parsed = parseManifestV2(asNestjs(raw));
@@ -19,9 +20,10 @@ const contributesOnly = definePlugin({ async apply() {} });
 
 type Chosen = { declarationStyle?: string; declarationStylePlugin?: string };
 
-const stack = (chosen: Chosen, withZod = false): StackInput => ({
+const stack = (chosen: Chosen, withZod = false, extra: unknown[] = []): StackInput => ({
   plugins: [
     ...(withZod ? [{ manifest: load(zodManifestJson), module: contributesOnly }] : []),
+    ...extra.map((raw) => ({ manifest: load(raw), module: contributesOnly })),
     { manifest: load(manifestJson), module },
   ],
   services: [{ id: 'svc-api' }],
@@ -35,9 +37,9 @@ const stack = (chosen: Chosen, withZod = false): StackInput => ({
   } as never,
 });
 
-const run = async (chosen: Chosen, withZod = false) => {
+const run = async (chosen: Chosen, withZod = false, extra: unknown[] = []) => {
   const store = new MemoryStore();
-  const result = await runStack(store, stack(chosen, withZod));
+  const result = await runStack(store, stack(chosen, withZod, extra));
   return { errors: result.errors, dto: store.read('services/billing-api/src/dto/invoice.dto.ts') };
 };
 
@@ -89,6 +91,14 @@ describe('declaration styles', () => {
     });
 
     expect(errors.join('\n')).toContain('which is not installed');
+  });
+
+  it('names the data type and the styles it could take when no plugin provides the style (benchmark: "class" with class-validator)', async () => {
+    const { errors } = await run({ declarationStyle: 'class' }, false, [classValidatorManifestJson]);
+
+    expect(errors.join('\n')).toContain(
+      'data type Invoice: no installed plugin provides declaration style "class"; available declaration styles: interface, type, class-validator (genara/class-validator)',
+    );
   });
 
   it('refuses a built-in id the template cannot render', async () => {

@@ -284,7 +284,7 @@ export interface ModelDataTypesCreateArgs {
   name: string;
   /** what the data type is for, in a sentence or two */
   description?: string;
-  /** how the type is declared in code, such as class or interface */
+  /** how the type is declared in code: interface, type, or the style of a plugin such as class-validator or zod */
   declarationStyle?: string;
   /** how the type is declared, as JSON: {"kind": "builtin" or "plugin", "style": "…", "pluginId": "…"} */
   declaration?: unknown;
@@ -324,7 +324,7 @@ export interface ModelDataTypesUpdateArgs {
   name?: string;
   /** what the data type is for, in a sentence or two */
   description?: string;
-  /** how the type is declared in code, such as class or interface */
+  /** how the type is declared in code: interface, type, or the style of a plugin such as class-validator or zod */
   declarationStyle?: string;
   /** how the type is declared, as JSON: {"kind": "builtin" or "plugin", "style": "…", "pluginId": "…"} */
   declaration?: unknown;
