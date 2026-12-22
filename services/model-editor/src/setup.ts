@@ -3,7 +3,7 @@ import { BACKENDS, backendOf, findProjectRoot, readProjectState, requireCredenti
 import { CliError } from '../../../packages/core/src/errors';
 import { callPlatformProjectApi, fetchProjects, type ProjectSummary } from '../../../packages/cli-kit/src/platform';
 import { openLocalApi, type ResourceLink } from '../../../packages/cli-kit/src/studio-link';
-import { acceptPluginRefs, acceptShortFields, acceptWordAs, addGlobalOptions, apiTransport, currentFlags, defaultProject, printAnswer, refuseEmptyUpdates, report as reportFailure, requireBeforeAction, acceptOptionAlias } from '../../../packages/cli-kit/src/commander';
+import { acceptPluginRefs, acceptShortFields, acceptWordAs, addGlobalOptions, apiTransport, currentFlags, defaultProject, printAnswer, refuseEmptyUpdates, report as reportFailure, requireBeforeAction, acceptOptionAlias, refuseOptionAsValue } from '../../../packages/cli-kit/src/commander';
 import { nameOwners, unnamedOwners } from './owners.js';
 import { setDefaultTransport, setPrinter, type ApiRequest } from './transport.js';
 import { resolveNames } from '../../../packages/cli-kit/src/names';
@@ -40,6 +40,8 @@ export function setup(program: Command): void {
   acceptWordAs(program, ['model', 'search'], '--q', 'word');
   // `databases link` and `external-tools link` take the service as --service too, as the endpoints and processes commands do.
   acceptOptionAlias(program, '--service', '--service-id');
+  // `save-canvas --version --elements …` took --elements as the version: an option word is no value.
+  refuseOptionAsValue(program);
   defaultProject(program, state && backend ? projectOf(state, backend) : undefined);
   program.hook('preAction', (_program, action) => {
     named = projectKeyOf(action);

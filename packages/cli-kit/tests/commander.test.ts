@@ -174,3 +174,30 @@ describe('an option alias', () => {
     expect(renameOptionWord(program, ['list', '--service', 'app'], '--service', '--service-id')).toEqual(['list', '--service', 'app']);
   });
 });
+
+describe('an option word where a value belongs', () => {
+  it('is refused instead of taken as the value (benchmark: save-canvas --version --elements …)', async () => {
+    const { findOptionWithoutValue, refuseOptionAsValue } = await import('../src/commander');
+    const program = new Command('genara');
+    const seen: unknown[] = [];
+    program
+      .command('save')
+      .argument('<id>')
+      .option('--version <number>', 'version')
+      .option('--elements <json>', 'boxes')
+      .option('--tag [name]', 'optional value')
+      .option('--force', 'no value')
+      .action((_id: string, options: unknown) => void seen.push(options));
+    refuseOptionAsValue(program);
+    await expect(program.parseAsync(['save', 'w', '--version', '--elements', '{}'], { from: 'user' })).rejects.toMatchObject({
+      code: 'missing_value',
+      message: 'option --version needs a value, and --elements is the next option',
+      hint: 'Give it one: --version <value>, or leave --version out.',
+    });
+    await program.parseAsync(['save', 'w', '--version', '3', '--elements', '{}', '--tag', '--force'], { from: 'user' });
+    expect(seen).toEqual([{ version: '3', elements: '{}', tag: true, force: true }]);
+    expect(findOptionWithoutValue(program, ['save', 'w', '--version=--elements', '--elements', '--x'])).toBeNull();
+    expect(findOptionWithoutValue(program, ['save', 'w', '--', '--version', '--elements'])).toBeNull();
+    expect(findOptionWithoutValue(program, ['save', 'w', '--version'])).toBeNull();
+  });
+});

@@ -462,6 +462,32 @@ export function acceptOptionAlias(program: Command, alias: string, long: string)
   program.parseAsync = (argv, options) => parse(argv === undefined ? argv : renameOptionWord(program, [...argv], alias, long), options);
 }
 
+/** The first option of the words that takes a value but is followed by another option of the command instead of one. */
+export function findOptionWithoutValue(program: Command, argv: string[]): { option: string; next: string } | null {
+  const { command, at } = leafOf(program, argv);
+  const known = (word: string) => command.options.find((option) => option.long === word.split('=')[0] || option.short === word);
+  for (let index = at; index < argv.length; index++) {
+    const word = argv[index]!;
+    if (word === '--') return null;
+    const option = known(word);
+    if (!option || word.includes('=') || !(option.required || option.optional)) continue;
+    const next = argv[index + 1];
+    if (next !== undefined && known(next)) return option.required ? { option: option.long ?? word, next } : null;
+    index++;
+  }
+  return null;
+}
+
+/** Refuses `--version --elements …`: an option that needs a value would otherwise take the next option word as it. */
+export function refuseOptionAsValue(program: Command): void {
+  const parse = program.parseAsync.bind(program);
+  program.parseAsync = (argv, options) => {
+    const missing = argv === undefined ? null : findOptionWithoutValue(program, [...argv]);
+    if (missing) return Promise.reject(new CliError('missing_value', `option ${missing.option} needs a value, and ${missing.next} is the next option`, `Give it one: ${missing.option} <value>, or leave ${missing.option} out.`));
+    return parse(argv, options);
+  };
+}
+
 /** Lets every command of the program take a plugin as namespace/name, as the program shows it. */
 export function acceptPluginRefs(program: Command): void {
   const parse = program.parseAsync.bind(program);
