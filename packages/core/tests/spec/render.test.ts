@@ -177,6 +177,30 @@ describe('render after a pin change', () => {
     expect(missing.errors).toEqual([expect.stringContaining(`previous render: ${BASE}@0.0.1: `)]);
   });
 
+  it('keeps hand edits in a spec file render into a folder: merged where they do not clash, a .rej where they do', async () => {
+    const spec = JSON.parse(JSON.stringify(await buildProjectSpecification(pinnedId))) as { plugins: { version: string }[] };
+    const specFile = join(dir, 'hand-spec.json');
+    const old = join(dir, 'hand-old');
+    cpSync(PLUGINS, old, { recursive: true });
+    const pinTo = (version: string) => writeFileSync(specFile, JSON.stringify({ ...spec, plugins: spec.plugins.map((entry) => ({ ...entry, version })) }));
+    for (const [into, edit] of [
+      [join(dir, 'hand-merge'), (text: string) => `${text}# mine\n`],
+      [join(dir, 'hand-clash'), (text: string) => text.replace('node_modules/\n', 'node_modules/ # mine\n')],
+    ] as const) {
+      pinTo('1.9.0');
+      expect((await syncRenderCommand({ spec: specFile, plugins: old, into })).errors).toEqual([]);
+      writeFileSync(join(into, '.gitignore'), edit(readFileSync(join(into, '.gitignore'), 'utf8')));
+      pinTo('2.0.0');
+      const result = await syncRenderCommand({ spec: specFile, plugins: NEXT, into });
+      const text = readFileSync(join(into, '.gitignore'), 'utf8');
+      expect(text).toContain('# mine');
+      if (into.endsWith('merge')) expect(result).toMatchObject({ ok: true, merged: ['.gitignore'] });
+      if (into.endsWith('merge')) expect(text).toContain('# next');
+      if (into.endsWith('clash')) expect(result).toMatchObject({ ok: false, conflicts: ['.gitignore'] });
+      if (into.endsWith('clash')) expect(existsSync(join(into, '.gitignore.rej'))).toBe(true);
+    }
+  });
+
   it('reads a spec file fresh on every render: an edit between two renders is in the second', async () => {
     const into = join(dir, 'reread');
     const spec = JSON.parse(JSON.stringify(await buildProjectSpecification(projectId))) as { name: string };
