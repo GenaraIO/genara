@@ -319,6 +319,7 @@ genara model services create --project shop --name orders --base-url /orders
 genara model services list --project shop
 genara model endpoints create --project shop --service orders --name "List orders" --method GET --path /orders
 genara model data-types create --project shop --name Order --fields '[{"name":"id","type":"STRING","isRequired":true,"isArray":false}]'
+genara model data-types create --name Basket --field item:STRING --field 'tags:STRING[]?' --field pet:Pet
 genara model services update orders --project shop --description "the orders"
 genara model services can-delete orders --project shop
 genara model services delete orders --project shop          # asks before it takes what uses it along
@@ -330,6 +331,8 @@ genara model services delete orders --project shop --yes    # the same without t
 - `endpoints` and `processes` belong to a service: `--service <name or id>`.
 - Where an id is asked for, the name works too (services, data types, databases, enums, events, rule sets and the
   other named entries); a name two entries share is refused with their ids.
+- `--fields` takes a field in short as well: `name:TYPE`, `[]` after the type for a list, `?` for an optional field
+  (`tags:STRING[]?`); `--field` is the same option. The type is a built-in type or the name or id of a data type.
 - Each modeled field of a body is an option; a JSON field takes JSON, or `@file` with it. A body without
   modeled fields is `--data <json>`.
 - A refused call says what is wrong and what to run next; the API's code and the refused fields follow in parentheses.

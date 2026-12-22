@@ -56,15 +56,16 @@ export class NameResolver {
 /** The project part of a path of the model API, `/project-service/<project>`, or null for any other path. */
 const projectBase = (path: string): string | null => path.match(/^\/project-service\/[^/]+/)?.[0] ?? null;
 
-async function resolveBody(body: unknown, resolver: NameResolver, depth = 0): Promise<unknown> {
-  if (depth > 2 || body === null || typeof body !== 'object') return body;
-  if (Array.isArray(body)) return Promise.all(body.map((item) => resolveBody(item, resolver, depth + 1)));
+async function resolveBody(body: unknown, resolver: NameResolver, depth = 0, parent?: string): Promise<unknown> {
+  if (depth > 3 || body === null || typeof body !== 'object') return body;
+  if (Array.isArray(body)) return Promise.all(body.map((item) => resolveBody(item, resolver, depth + 1, parent)));
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(body)) {
-    const resource = resourceOfKey(key);
+    // The type of a field is a data type as well: `--fields order:Order`.
+    const resource = parent === 'fields' && key === 'type' ? 'data-types' : resourceOfKey(key);
     if (resource && typeof value === 'string') out[key] = await resolver.idOf(resource, value);
     else if (resource && Array.isArray(value)) out[key] = await Promise.all(value.map((item) => (typeof item === 'string' ? resolver.idOf(resource, item) : item)));
-    else out[key] = await resolveBody(value, resolver, depth + 1);
+    else out[key] = await resolveBody(value, resolver, depth + 1, key);
   }
   return out;
 }

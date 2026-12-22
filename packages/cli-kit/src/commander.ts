@@ -84,6 +84,8 @@ const defaultHelp = new Help();
 export const describeOption = (option: Option): string => {
   // Names are looked up where an id is asked for (names.ts), so the help says so.
   const text = defaultHelp.optionDescription(option).replace(/^(ids?) of the (services?|data types?|databases?|enums?|events?|rule sets?)\b/, (_match, ids: string, what: string) => `${ids} or ${ids === 'ids' ? 'names' : 'name'} of the ${what}`);
+  // --fields takes a field in short too (acceptShortFields).
+  if (option.long === '--fields') return `${text}; or in short: item:STRING, 'tags:STRING[]?' (a list, optional), --field once per field`;
   // --project falls back to the project of the folder; its own text says so.
   return option.mandatory && option.long !== '--project' ? (text ? `required: ${text}` : 'required') : text;
 };
@@ -343,6 +345,37 @@ export function splitPluginRefs(program: Command, argv: string[]): string[] {
     return [...argv.slice(0, index), namespace, name, ...argv.slice(index + 1)];
   }
   return argv;
+}
+
+// name:TYPE, [] after the type for a list, ? after the name or at the end for an optional field.
+const SHORT_FIELD = /^([A-Za-z_$][\w$-]*)(\?)?:([A-Za-z_][\w.-]*)(\[\])?(\?)?$/;
+
+export type ShortField = { name: string; type: string; isRequired: boolean; isArray: boolean };
+
+/** A field in short, `item:STRING` or `tags:STRING[]?`; null for anything else (JSON goes on as it is). */
+export function parseShortField(value: string): ShortField | null {
+  const match = SHORT_FIELD.exec(value.trim());
+  if (!match) return null;
+  const [, name, optionalName, type, list, optional] = match;
+  return { name: name!, type: type!, isRequired: !(optionalName || optional), isArray: Boolean(list) };
+}
+
+/**
+ * Every --fields of the program takes a field in short as well as JSON (`--fields item:STRING 'tags:STRING[]?'`), and
+ * --field is the same option, one field at a time.
+ */
+export function acceptShortFields(program: Command): void {
+  for (const command of allCommands(program)) {
+    const option = command.options.find((candidate) => candidate.long === '--fields');
+    const parse = option?.parseArg;
+    if (!option || !parse) continue;
+    option.parseArg = <T>(value: string, previous: T): T => {
+      const short = parseShortField(value);
+      return parse(short ? JSON.stringify(short) : value, previous);
+    };
+  }
+  const parse = program.parseAsync.bind(program);
+  program.parseAsync = (argv, options) => parse(argv === undefined ? argv : argv.map((word) => (word === '--field' ? '--fields' : word.startsWith('--field=') ? `--fields=${word.slice(8)}` : word)), options);
 }
 
 /** Lets every command of the program take a plugin as namespace/name, as the program shows it. */
