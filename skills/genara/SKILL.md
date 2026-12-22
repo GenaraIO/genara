@@ -8,6 +8,7 @@ compatibility: Needs the genara command line (npm @genara-io/cli), node and bun 
 
 Genara turns a model of the system into code. You change the model with `genara model`.
 `genara render` writes the code into the project folder. You write the business logic by hand in the generated files.
+`genara guide` prints this text.
 
 ## Find your way
 
@@ -26,9 +27,11 @@ Genara turns a model of the system into code. You change the model with `genara 
 3. Model the parts in this order. A later part names the earlier ones.
    1. A service: `genara model services create --name app --base-url /`.
    2. A database: `genara model databases create --name shop --kind relational`. The plugin chooses the engine.
-   3. Give the service access to the database: `genara model databases link shop --service-id app --access readwrite`.
-      Without it the service gets no database client and no models. The render warns about it.
-   4. Tables: `genara model tables create --database-id shop --name books --columns '{"id":"c1","name":"id","type":"uuid","primaryKey":true}' '{"id":"c2","name":"title","type":"text"}'`.
+   3. Connect the service to the database with a workflow arrow from app to the database, in genara studio or with:
+      `genara model workflows create --name "app uses shop" && genara model workflows save-canvas "app uses shop" --elements '{"s":{"type":"service","serviceId":"app","position":{"x":0,"y":0}},"d":{"type":"database","databaseId":"shop","position":{"x":300,"y":0}}}' --connectors '{"a":{"originId":"s","destinationId":"d","access":"readwrite"}}'`.
+      On the platform also: `genara model databases link shop --service app --access readwrite`.
+      Without it the service gets no database client and no models. The render warns about it and prints these commands.
+   4. Tables: `genara model tables create --database shop --name books --columns '{"id":"c1","name":"id","type":"uuid","primaryKey":true}' '{"id":"c2","name":"title","type":"text"}'`.
       Give `--foreign-keys` only when the table has some: `{"columnIds":["c2"],"targetTableId":"<table id>","targetColumnIds":["c1"]}`.
    5. Data types for request bodies, path parameters and answers:
       `genara model data-types create --name BookInput --declaration-style class-validator --fields 'title:STRING' 'tags:STRING[]?'`.

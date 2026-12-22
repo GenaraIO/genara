@@ -8,7 +8,7 @@ import { describeWord } from '../packages/cli-kit/src/discovery';
 // package.json names its npm package under "genara" (genara/commander renders them; packages/cli-kit is bundled in):
 //   extension-manager   @genara-io/cli                 `genara`: help, `extension list|install|...`, and the dispatch to genara-<word>
 //   render-sync         @genara-io/render-sync         login, link, run, watch: the renders of a platform project
-//   local-workspace     @genara-io/local-workspace     studio, init, and the local database; carries the built web app in app/
+//   local-workspace     @genara-io/local-workspace     studio, init, guide, and the local database; carries the built web app in app/
 //   model-editor        @genara-io/model-editor        model <noun> <verb> on the project of the folder, local or on the platform
 //   plugin-authoring    @genara-io/plugin-authoring    render, publish, plugin dev|pack|trust
 // Each package is one node bundle of the service's src/program.ts with a small bin per command word; what the bundle

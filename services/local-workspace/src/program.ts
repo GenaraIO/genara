@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { Command, InvalidArgumentError } from 'commander';
 import { report, setup } from './setup.js';
+import { register as registerGuide } from './commands/guide.js';
 import { register as registerInit } from './commands/init.js';
 import { register as registerStudio } from './commands/studio.js';
 import { register as registerStudioApi } from './commands/studio-api.js';
@@ -45,6 +46,7 @@ export function collect(parse: (value: string) => unknown) {
 
 export function buildProgram(): Command {
   const program = new Command("genara").showHelpAfterError();
+  registerGuide(program);
   registerInit(program);
   registerStudio(program);
   registerStudioApi(program);

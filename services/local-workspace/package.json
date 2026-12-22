@@ -1,10 +1,11 @@
 {
   "name": "local-workspace",
   "version": "0.3.0",
-  "description": "Genara extension with the web app and the local database: studio, init.",
+  "description": "Genara extension with the web app and the local database: studio, init, guide.",
   "private": true,
   "type": "module",
   "bin": {
+    "genara-guide": "dist/bin/guide.js",
     "genara-init": "dist/bin/init.js",
     "genara-studio": "dist/bin/studio.js"
   },
@@ -23,8 +24,9 @@
   },
   "genara": {
     "package": "@genara-io/local-workspace",
-    "summary": "the web app and the local database: studio, init",
+    "summary": "the web app and the local database: studio, init, guide",
     "commands": [
+      "guide",
       "init",
       "studio"
     ],

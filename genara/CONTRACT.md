@@ -67,6 +67,7 @@ The extension @genara-io/local-workspace: projects on this computer, in the loca
 
 **Endpoints**
 
+- `POST /local-workspace/guide` (genara guide) — print how a coding agent builds with Genara (skills/genara/SKILL.md) Prints the Agent Skill of the project: the commands that model, render and change a project, in the order they are needed. Give it to a coding agent before it starts. Examples: genara guide genara guide > GENARA.md
 - `POST /local-workspace/init` (genara init) — create a local project for a folder Creates a project in the local database and writes .genara/project.json into the folder. With --from-spec the project is a copy of the specification with ids of its own: a project lives local or on the platform, never in both, so the copy is not linked to where the specification came from. Examples: genara init shop genara init shop --folder ~/work/shop --json genara init shop-copy --folder ../shop-copy --from-spec .genara/spec.json
   - takes: body InitArgs
 - `POST /local-workspace/studio` (genara studio) — open Genara Studio, the web app, in the browser Starts the web app on localhost and opens it once it answers (BROWSER=none keeps the browser closed). In a folder of a local project it opens that project. In a folder of a platform project it opens the project on the platform instead, and the local web app starts all the same. Examples: genara studio genara studio --port 4000 BROWSER=none genara studio

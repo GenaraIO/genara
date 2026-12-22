@@ -7,7 +7,7 @@ the way kubectl runs its plugins. Install only the extensions you need:
 | --- | --- |
 | `@genara-io/cli` | `genara` itself: `help`, `version`, `status`, `doctor`, `completion`, `extension list`, and the dispatch to the extensions |
 | `@genara-io/render-sync` | `login`, `logout`, `link`, `pull` (`run`), `watch`: the Genara platform |
-| `@genara-io/local-workspace` | `studio`, `init`: the web app and the local database |
+| `@genara-io/local-workspace` | `studio`, `init`, `guide`: the web app, the local database and the guide for agents |
 | `@genara-io/model-editor` | `model <noun> <verb>` on the project of the folder: `model services list`, `model endpoints create`, ... (a local project needs local-workspace, a platform project `genara login`) |
 | `@genara-io/plugin-authoring` | `render`, `publish`, `plugin dev`, `plugin list`: plugin authoring |
 
@@ -164,6 +164,16 @@ genara init shop-copy --folder ../shop-copy --from-spec .genara/spec.json   # a 
 copy follow. The folder must be new or empty; a folder holds one project.
 
 Agent: the JSON result has `id`, `name`, `slug` and `folder`.
+
+### guide
+
+From `@genara-io/local-workspace`. Prints [skills/genara/SKILL.md](../skills/genara/SKILL.md), the Agent Skill that walks a
+coding agent through a build. The text is part of the program, so it works in any folder.
+
+```sh
+genara guide
+genara guide > GENARA.md
+```
 
 ### login
 
