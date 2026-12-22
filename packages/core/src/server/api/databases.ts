@@ -7,6 +7,7 @@ import { dropCollectionReferences } from '../../modeling/collections';
 import { buildCollectionView, buildDatabaseSnapshot, buildTableView } from '../../modeling/views';
 import { Prisma, type Database } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
 import { resourceBodySchema } from '../../schemas/resource';
+import { pickEngine, readPersistencePlugins } from '../../modeling/database-engines';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { cutDrawnElements } from './workflow-support';
 import { buildBlocked, buildCanDelete, checkDeletePlan, failure, findDrawingWorkflows, isCascade, validateBody, type CanDelete, type ProjectRow } from './support';
@@ -19,21 +20,23 @@ type Db = Pick<Prisma.TransactionClient, 'databaseTable' | 'databaseCollection'>
 const findDatabase = (projectId: string, id: string) => getDb().database.findFirst({ where: { id, project_id: projectId } });
 
 async function readCounts(db: Db, projectId: string) {
-  const [tables, collections] = await Promise.all([
+  const [tables, collections, installed] = await Promise.all([
     db.databaseTable.groupBy({ by: ['database_id'], where: { project_id: projectId }, _count: { _all: true } }),
     db.databaseCollection.groupBy({ by: ['database_id'], where: { project_id: projectId }, _count: { _all: true } }),
+    readPersistencePlugins(projectId),
   ]);
-  return { tables: new Map(tables.map((group) => [group.database_id, group._count._all])), collections: new Map(collections.map((group) => [group.database_id, group._count._all])) };
+  return { tables: new Map(tables.map((group) => [group.database_id, group._count._all])), collections: new Map(collections.map((group) => [group.database_id, group._count._all])), installed };
 }
 
-// What the UI lists: the engine of the kind, the content counts and the access, which workflows draw and so stays empty here.
+// What the UI lists: the engine of the enabled plugin that serves it (else the legacy one of the kind), the content counts and the access, which workflows draw and so stays empty here.
 function buildDatabaseView(row: Database, counts: Awaited<ReturnType<typeof readCounts>>) {
   const kind = resolveKind({ kind: row.kind as DatabaseKind, engine: row.engine as DatabaseEngine });
   const base = { id: row.id, name: row.name, description: row.description, createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(), access: [] };
   const tables = counts.tables.get(row.id) ?? 0;
-  if (kind === 'relational') return { ...base, kind, engine: 'postgresql', tables };
-  if (kind === 'collection') return { ...base, kind, engine: 'mongodb', validation: row.validation ?? DEFAULT_VALIDATION, tables, collections: counts.collections.get(row.id) ?? 0 };
-  return { ...base, kind };
+  const engine = pickEngine(counts.installed, { id: row.id, kind });
+  if (kind === 'relational') return { ...base, kind, engine: engine ?? 'postgresql', tables };
+  if (kind === 'collection') return { ...base, kind, engine: engine ?? 'mongodb', validation: row.validation ?? DEFAULT_VALIDATION, tables, collections: counts.collections.get(row.id) ?? 0 };
+  return engine ? { ...base, kind, engine } : { ...base, kind };
 }
 
 async function readView(row: Database): Promise<ReturnType<typeof buildDatabaseView>> {
@@ -82,7 +85,7 @@ async function createDatabase(project: ProjectRow, request: ApiRequest): Promise
     await recordVersion(tx, { projectId: project.id, entityType: 'DATABASE', entityId: made.id, entityName: name, action: 'CREATED', state: buildDatabaseSnapshot(made) });
     return made;
   });
-  return created(buildDatabaseView(row, { tables: new Map(), collections: new Map() }));
+  return created(buildDatabaseView(row, { tables: new Map(), collections: new Map(), installed: await readPersistencePlugins(project.id) }));
 }
 
 async function updateDatabase(project: ProjectRow, id: string, request: ApiRequest): Promise<ApiResponse> {

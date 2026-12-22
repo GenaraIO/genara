@@ -11,7 +11,8 @@ export const resourceResponseSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string().nullable().optional(),
-  engine: databaseEngineSchema.optional(),
+  // The engine of the plugin that serves the database (sqlite, postgresql, valkey …), else the legacy one of its kind.
+  engine: z.string().optional(),
   kind: databaseKindSchema.optional(),
   validation: documentValidationSchema.optional(),
   tables: z.number().optional(),
