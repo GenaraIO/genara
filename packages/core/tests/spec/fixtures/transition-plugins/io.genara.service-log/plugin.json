@@ -1,0 +1,20 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/service-log",
+  "version": "1.0.0",
+  "displayName": "Service Log",
+  "description": "Test fixture: renders the service names and appends one step file per sync that changes them.",
+  "vendor": "Genara",
+  "category": "foundation",
+  "engines": { "genara": "^2.0.0", "spec": "^12.0.0" },
+  "main": "src/apply.ts",
+  "ownedPaths": ["services.txt"],
+  "appendPaths": ["log/*/step.txt"],
+  "dependencies": {},
+  "extends": {},
+  "compatibleWith": {},
+  "conflictsWith": [],
+  "target": "project",
+  "contributes": {},
+  "migratesFrom": []
+}

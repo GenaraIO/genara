@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import type { ProjectSpecification } from '@genara-io/model';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -329,5 +330,63 @@ describe('formatSyncResult', () => {
 
   it('says what --plan would do, and that it wrote nothing', () => {
     expect(formatSyncResult({ ...result, dryRun: true })).toEqual(['  would write      a.ts', '  would delete     b.ts', '2 would change; nothing written (--plan)']);
+  });
+});
+
+describe('what plugins append on a sync (migrations), as the platform does', () => {
+  const LOG = 'genara/service-log';
+  const plugins = join(dir, 'append-plugins');
+  const into = join(dir, 'append-into');
+  let spec: ProjectSpecification;
+
+  const writeSpec = (name: string, value: ProjectSpecification, pins: string[]): string => {
+    const file = join(dir, `${name}.json`);
+    const pin = (spec.plugins as unknown as Record<string, unknown>[])[0]!;
+    writeFileSync(file, JSON.stringify({ ...value, plugins: pins.map((id) => ({ ...pin, id, version: id === LOG ? '1.0.0' : '1.9.0' })) }));
+    return file;
+  };
+  const withService = (value: ProjectSpecification, name: string): ProjectSpecification => {
+    const [id, service] = Object.entries(value.services)[0]!;
+    return { ...value, services: { ...value.services, [`${id.slice(0, -4)}beef`]: { ...service, id: `${id.slice(0, -4)}beef`, name } } } as ProjectSpecification;
+  };
+  const steps = (): string[] => (existsSync(join(into, 'log')) ? readdirSync(join(into, 'log')).sort() : []);
+
+  beforeAll(async () => {
+    cpSync(PLUGINS, plugins, { recursive: true });
+    cpSync(resolve(import.meta.dir, 'fixtures/transition-plugins'), plugins, { recursive: true });
+    spec = JSON.parse(JSON.stringify(await buildProjectSpecification(projectId))) as ProjectSpecification;
+  });
+
+  it('starts a folder rendered before it had any with the first step, then one per change, never twice', async () => {
+    expect((await syncRenderCommand({ spec: writeSpec('append-1', spec, [BASE]), plugins, into })).errors).toEqual([]);
+    expect(steps()).toEqual([]);
+    const names = Object.values(spec.services).map((service) => service.name).sort().join(', ');
+    const first = await syncRenderCommand({ spec: writeSpec('append-2', spec, [BASE, LOG]), plugins, into });
+    expect(first.errors).toEqual([]);
+    expect(first.written).toContain('log/0_init/step.txt');
+    expect(first.summary?.created).toBeGreaterThanOrEqual(1);
+    expect(readFileSync(join(into, 'log/0_init/step.txt'), 'utf8')).toBe(`init: ${names}\n`);
+    const started = Date.now();
+    const second = await syncRenderCommand({ spec: writeSpec('append-3', withService(spec, 'billing'), [BASE, LOG]), plugins, into });
+    expect(second.errors).toEqual([]);
+    const step = steps().find((name) => name.endsWith('_billing'))!;
+    expect(second.written).toContain(`log/${step}/step.txt`);
+    // Named by the time of the sync, not the spec's updatedAt, which a model edit leaves as it is.
+    expect(Number(step.slice(0, 14))).toBeGreaterThanOrEqual(Number(new Date(started - 1000).toISOString().replace(/\D/g, '').slice(0, 14)));
+    const again = await syncRenderCommand({ spec: writeSpec('append-3', withService(spec, 'billing'), [BASE, LOG]), plugins, into });
+    expect(again.written).toEqual([]);
+    expect(steps()).toEqual(['0_init', step]);
+  });
+
+  it('fails without writing when a transition fails, and an empty folder render gets the first step', async () => {
+    const failed = await syncRenderCommand({ spec: writeSpec('append-boom', withService(spec, 'boom'), [BASE, LOG]), plugins, into });
+    expect(failed.ok).toBe(false);
+    expect(failed.errors.join('\n')).toContain('service-log refuses a service named boom');
+    expect(readFileSync(join(into, 'services.txt'), 'utf8')).not.toContain('boom');
+    const out = join(dir, 'append-out');
+    const rendered = await renderCommand({ spec: writeSpec('append-out', spec, [BASE, LOG]), plugins, out });
+    expect(rendered.errors).toEqual([]);
+    expect(existsSync(join(out, 'log/0_init/step.txt'))).toBe(true);
+    expect(existsSync(join(out, 'services.txt'))).toBe(true);
   });
 });

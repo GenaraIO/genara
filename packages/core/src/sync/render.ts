@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { diffRenders, isPinnedAs, MemoryStore, renderProject, SPEC_SNAPSHOT_PATH, type FileStore, type FileTree, type LoadedPlugin } from '@genara-io/engine';
+import { diffRenders, isPinnedAs, matchesOwnedPath, MemoryStore, renderProject, SPEC_SNAPSHOT_PATH, transitionProject, type FileStore, type FileTree, type LoadedPlugin } from '@genara-io/engine';
 import { linkNodeModules, loadPluginsFrom } from '@genara-io/engine/runtime';
 import type { ProjectSpecification } from '@genara-io/model';
 import { collectPluginWarnings, type PluginWarning } from '../plugins/plugin-warnings';
@@ -126,6 +126,26 @@ export function readSpecFile(file: string): { spec: ProjectSpecification } | { e
 
 const collectLogs = (reports: Record<string, { log: string[] }>): Record<string, string[]> => Object.fromEntries(Object.entries(reports).map(([id, report]) => [id, report.log]));
 
+const mergeLogs = (first: Record<string, string[]>, second: Record<string, string[]>): Record<string, string[]> =>
+  Object.fromEntries([...new Set([...Object.keys(first), ...Object.keys(second)])].map((id) => [id, [...(first[id] ?? []), ...(second[id] ?? [])]]));
+
+// A folder without one appended file starts now: rendered before it had migrations, it gets the first one, not a step.
+function hasAppended(store: FileStore, plugins: LoadedPlugin[]): boolean {
+  const patterns = plugins.flatMap((plugin) => plugin.manifest.appendPaths ?? []);
+  return patterns.length > 0 && store.list().some((file) => patterns.some((pattern) => matchesOwnedPath(pattern, file)));
+}
+
+type Appended = { files: { path: string; content: string }[]; errors: string[]; logs: Record<string, string[]> };
+
+/** What the plugins append for the step to this spec, such as SQL migrations, as the platform's sync does; an existing file stays. */
+async function readTransition(store: FileStore, previous: ProjectSpecification | null, specData: ProjectSpecification, plugins: LoadedPlugin[], serviceIds?: string[]): Promise<Appended> {
+  const before = previous && hasAppended(store, plugins) ? previous : null;
+  // A step is named by updatedAt, which a model edit leaves as it is: the time of this sync keeps the steps in order.
+  const stamp = new Date(Math.max(Date.now(), new Date(String(specData.updatedAt)).getTime() || 0));
+  const result = await transitionProject({ before, specData: before ? { ...specData, updatedAt: stamp } : specData, plugins, serviceIds });
+  return { files: result.files.filter((file) => store.read(file.path) === null), errors: result.errors, logs: collectLogs(result.reports) };
+}
+
 /** Renders a spec into an empty directory with `--plugins`, else the local plugins, else the registry. */
 export async function renderCommand(options: RenderOptions): Promise<RenderResult> {
   const empty: RenderResult = { ok: false, files: 0, serviceIds: [], logs: {}, errors: [], messages: [] };
@@ -134,8 +154,13 @@ export async function renderCommand(options: RenderOptions): Promise<RenderResul
   if ('errors' in read) return { ...empty, errors: read.errors };
   const loaded = await resolveSpecPlugins(options, collectPins(read.spec));
   if (loaded.errors.length > 0) return { ...empty, errors: loaded.errors, messages: loaded.messages };
-  const result = await renderProject(new DiskStore(options.out), { specData: read.spec, plugins: loaded.plugins, serviceIds: options.services });
-  return { ok: result.errors.length === 0, files: result.rendered.length, serviceIds: result.serviceIds, logs: collectLogs(result.reports), errors: result.errors, messages: loaded.messages, warnings: findUnreachedDatabases(read.spec) };
+  const store = new DiskStore(options.out);
+  const result = await renderProject(store, { specData: read.spec, plugins: loaded.plugins, serviceIds: options.services });
+  // Like the platform's export: the render plus what a transition from nothing appends (the first migration).
+  const appended = result.errors.length === 0 ? await readTransition(store, null, read.spec, loaded.plugins, options.services) : { files: [], errors: [], logs: {} };
+  for (const file of appended.files) store.write(file.path, file.content);
+  const errors = [...result.errors, ...appended.errors];
+  return { ok: errors.length === 0, files: result.rendered.length + appended.files.length, serviceIds: result.serviceIds, logs: mergeLogs(collectLogs(result.reports), appended.logs), errors, messages: loaded.messages, warnings: findUnreachedDatabases(read.spec) };
 }
 
 type TreeRender = { tree: FileTree | null; errors: string[]; logs: Record<string, string[]>; owners: Map<string, string> };
@@ -177,6 +202,8 @@ export async function syncRenderSpec(store: FileStore, specData: ProjectSpecific
   const after = await renderTree(specData, plugins, serviceIds);
   if (!before.tree) return failed(before.errors.map((error) => `previous render: ${error}`), before.logs);
   if (!after.tree) return failed(after.errors, after.logs);
+  const appended = await readTransition(store, previous ?? null, specData, plugins, serviceIds);
+  if (appended.errors.length > 0) return failed(appended.errors, mergeLogs(after.logs, appended.logs));
 
   const diff = diffRenders(before.tree, after.tree);
   // Without a folder on disk there is no formatter to ask; the server's edits apply as they are.
@@ -185,11 +212,13 @@ export async function syncRenderSpec(store: FileStore, specData: ProjectSpecific
   const applied = applyDiff(store, changeSet);
   writeRenderCopies(store, formatted.copies);
   for (const [file, text] of rejects(changeSet, applied.conflicts)) store.write(`${file}.rej`, text);
+  for (const file of appended.files) store.write(file.path, file.content);
+  const added = appended.files.map((file) => file.path);
   // The kernel always renders the snapshot, so the next sync diffs against exactly these bytes.
   store.write(SPEC_SNAPSHOT_PATH, after.tree.get(SPEC_SNAPSHOT_PATH)!);
   const conflicts = openConflicts(store, applied.conflicts.map((conflict) => conflict.path));
-  const summary = countRender(after.tree, after.owners, before.owners, { ...applied, conflicts });
-  return { ok: conflicts.length === 0, written: applied.changed, deleted: applied.deleted, merged: applied.drifted, conflicts, logs: after.logs, errors: [], serviceIds: after.serviceIds, hints: formatHints(formatted), summary, warnings: findUnreachedDatabases(specData) };
+  const summary = countRender(after.tree, after.owners, before.owners, { ...applied, changed: [...applied.changed, ...added], created: [...applied.created, ...added], conflicts });
+  return { ok: conflicts.length === 0, written: [...applied.changed, ...added], deleted: applied.deleted, merged: applied.drifted, conflicts, logs: mergeLogs(after.logs, appended.logs), errors: [], serviceIds: after.serviceIds, hints: formatHints(formatted), summary, warnings: findUnreachedDatabases(specData) };
 }
 
 /** The counts of one sync: the rendered files against what the sync changed, per plugin by the plugin that wrote each file. */
