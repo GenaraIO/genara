@@ -137,6 +137,19 @@ describe('workflow routes', () => {
     expect((await readCanvas(flow.id)).version).toBe(3);
   });
 
+  it('places elements saved without a position in columns along the arrows, below the drawn ones, and keeps the drawn ones', async () => {
+    const flow = await createFlow('Unplaced');
+    const elements = { a: { type: 'actor', name: 'Ann', position: { x: 40, y: 0 } }, e: { type: 'endpoint', endpointId }, p: { type: 'process', processId } };
+    const saved = await call('PUT', `${base()}/${flow.id}/canvas`, { elements, connectors: { c1: { originId: 'a', destinationId: 'e' }, c2: { originId: 'e', destinationId: 'p' } } });
+    expect(saved.status).toBe(200);
+    const canvas = await readCanvas(flow.id);
+    expect(Object.fromEntries(Object.entries(canvas.elements).map(([id, element]) => [id, (element as { position: unknown }).position]))).toEqual({
+      a: { x: 40, y: 0 },
+      e: { x: 280, y: 160 },
+      p: { x: 560, y: 160 },
+    });
+  });
+
   it('refuses a malformed canvas and an arrow into a process of another service', async () => {
     const flow = await createFlow('Bad');
     expect((await call('PUT', `${base()}/${flow.id}/canvas`, { elements: [], connectors: {} })).status).toBe(400);

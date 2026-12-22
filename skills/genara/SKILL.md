@@ -28,7 +28,7 @@ Genara turns a model of the system into code. You change the model with `genara 
    1. A service: `genara model services create --name app --base-url /`.
    2. A database: `genara model databases create --name shop --kind relational`. The plugin chooses the engine.
    3. Connect the service to the database with a workflow arrow from app to the database, in genara studio or with:
-      `genara model workflows create --name "app uses shop" && genara model workflows save-canvas "app uses shop" --elements '{"s":{"type":"service","serviceId":"app","position":{"x":0,"y":0}},"d":{"type":"database","databaseId":"shop","position":{"x":300,"y":0}}}' --connectors '{"a":{"originId":"s","destinationId":"d","access":"readwrite"}}'`.
+      `genara model workflows create --name "app uses shop" && genara model workflows save-canvas "app uses shop" --elements '{"s":{"type":"service","serviceId":"app"},"d":{"type":"database","databaseId":"shop"}}' --connectors '{"a":{"originId":"s","destinationId":"d","access":"readwrite"}}'`.
       On the platform also: `genara model databases link shop --service app --access readwrite`.
       Without it the service gets no database client and no models. The render warns about it and prints these commands.
    4. Tables: `genara model tables create --database shop --name books --columns '{"id":"c1","name":"id","type":"uuid","primaryKey":true}' '{"id":"c2","name":"title","type":"text"}'`.

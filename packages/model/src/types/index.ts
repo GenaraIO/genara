@@ -29,6 +29,7 @@ export * from "./workflow-element.js";
 export * from "./workflow-actor-element.js";
 export * from "./workflow-cron-job-element.js";
 export * from "./workflow-position.js";
+export * from "./workflow-layout.js";
 export * from "./workflow-connector.js";
 export * from "./workflow-endpoint-element.js";
 export * from "./workflow-event-element.js";

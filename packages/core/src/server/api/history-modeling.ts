@@ -1,4 +1,4 @@
-import type { CollectionField, EnumDefinition, Table } from '@genara-io/model';
+import { placeMissingPositions, type CollectionField, type EnumDefinition, type Table } from '@genara-io/model';
 import { toSnapshot, type Snapshot } from '../../history';
 import { hasCollectionReference, hasTableReference } from '../../modeling/collections';
 import { findEnumUsages, type EnumShape } from '../../modeling/enum-usages';
@@ -162,7 +162,8 @@ async function restoreWorkflow(tx: Tx, project: ProjectRow, id: string, state: S
   if (await tx.workflow.findFirst({ where: { project_id: project.id, name, id: { not: id } }, select: { id: true } })) return failure(409, 'ERR_WORKFLOW_NAME_EXISTS');
   const now = new Date();
   const canvas = parseCanvas(state.canvas);
-  const kept = canvas ? await keepProjectRefs(tx, project.id, canvas) : null;
+  // A canvas saved before positions were filled in gets them back, as a save would place them now.
+  const kept = canvas ? placeMissingPositions(await keepProjectRefs(tx, project.id, canvas)) : null;
   const data = { name, description: readText(state.description) ?? '', ...(kept ? { elements: kept.elements as Prisma.InputJsonValue, connectors: kept.connectors as Prisma.InputJsonValue } : {}), updated_at: now };
   const exists = await tx.workflow.findFirst({ where: { id, project_id: project.id }, select: { id: true } });
   if (exists) await tx.workflow.update({ where: { id }, data: { ...data, canvas_version: { increment: 1 } } });

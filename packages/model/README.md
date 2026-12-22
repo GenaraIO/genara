@@ -27,6 +27,11 @@ How ever how to handle that when its derived?
   An arrow into another service's endpoint allows that call. An arrow from an actor allows the named actor.
   `accessControlAllowList` is the derived form of those calls.
 
+## Canvas layout (package 19.5.0)
+
+- `placeMissingPositions(canvas)` gives each workflow element without a `position` one. Its column comes from the arrows: a caller sits left of its callee. Its row lies below everything already drawn. An element with a position keeps it.
+- `layeredLayout(ids, edges)` is the layout underneath (`COLUMN_WIDTH` 280, `ROW_HEIGHT` 160). Hosts use it instead of a copy of their own.
+
 ## Roles in the access list (spec 9.24.0)
 
 - `accessControlAllowList[].actorType` is `SERVICE`, `NAMED_ACTOR` or `ROLE`.
