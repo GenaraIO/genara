@@ -67,9 +67,9 @@ The extension @genara-io/local-workspace: projects on this computer, in the loca
 
 **Endpoints**
 
-- `POST /local-workspace/init` (genara init) — create a local project for a folder Creates a project in the local database and writes .genara/project.json into the folder. With --from-spec the project is the specification, every id kept. Examples: genara init shop genara init shop --folder ~/work/shop --json genara init --from-spec .genara/spec.json
+- `POST /local-workspace/init` (genara init) — create a local project for a folder Creates a project in the local database and writes .genara/project.json into the folder. With --from-spec the project is a copy of the specification with ids of its own: a project lives local or on the platform, never in both, so the copy is not linked to where the specification came from. Examples: genara init shop genara init shop --folder ~/work/shop --json genara init shop-copy --folder ../shop-copy --from-spec .genara/spec.json
   - takes: body InitArgs
-- `POST /local-workspace/studio` (genara studio) — open Genara Studio, the web app, in the browser Starts the web app on localhost and opens it once it answers (BROWSER=none keeps the browser closed). In a folder of a platform project it shows the copy the last genara run pulled; a copy changed in the web app is replaced only after asking, or with --refresh. Examples: genara studio genara studio --port 4000 genara studio --refresh BROWSER=none genara studio
+- `POST /local-workspace/studio` (genara studio) — open Genara Studio, the web app, in the browser Starts the web app on localhost and opens it once it answers (BROWSER=none keeps the browser closed). In a folder of a local project it opens that project. In a folder of a platform project it opens the project on the platform instead, and the local web app starts all the same. Examples: genara studio genara studio --port 4000 BROWSER=none genara studio
   - takes: body StudioArgs
 - `POST /local-workspace/studio/api` (genara studio api) — the local API over stdin and stdout, for the other extensions Reads one JSON request per line and writes one JSON answer per line, until stdin ends. Internal: genara-services and the rest call it.
 - `POST /local-workspace/studio/render-project` (genara studio render-project) — render a local project into its folder, for genara render --project Internal: the plugin extension calls it, since the project lives in the database of this extension.
@@ -352,7 +352,7 @@ The extension @genara-io/render-sync: the renders of a platform project in a fol
 
 **Endpoints**
 
-- `POST /render-sync/link` (genara link) — choose the platform project this folder renders Writes .genara/project.json with the project and, optionally, the services this folder renders; nothing is downloaded yet. genara run and genara watch then pull the renders of this project, and genara cloud edits it without --project. Like git remote add, once per folder. --list shows the projects. Examples: genara link genara link --list --json genara link shop genara link shop svc-1 svc-2
+- `POST /render-sync/link` (genara link) — choose the platform project this folder renders Writes .genara/project.json with the project and the services this folder renders, if named. genara run and genara watch then pull its renders, genara model edits it. Once per folder; the folder of a local project is refused, since a project lives local or on the platform. --list shows the projects. Examples: genara link genara link --list --json genara link shop genara link shop svc-1 svc-2
   - takes: body LinkArgs
 - `POST /render-sync/login` (genara login) — sign in to the Genara platform Opens the browser to sign in, or takes a personal access token with --pat. --logout forgets the stored login. Examples: genara login genara login --pat genara_pat_abc... GENARA_PAT=genara_pat_abc... genara link --list --json genara login --logout
   - takes: body LoginArgs
@@ -1123,7 +1123,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - **StudioArgs** — The arguments of `genara studio`.
   - `host`: STRING? — --host: address to listen on (default 127.0.0.1)
   - `port`: STRING? — --port: port (default 3000)
-  - `refresh`: BOOLEAN? — --refresh: replace the copy of a platform project without asking, even when it was changed in the web app
 - **StudioRenderProjectArgs** — The arguments of `genara studio render-project`.
   - `plan`: BOOLEAN? — --plan: show what would change and write nothing
   - `plugins`: STRING? — --plugins: directory with one folder per plugin

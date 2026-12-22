@@ -9,7 +9,7 @@ import { CATALOG } from './catalog';
 
 export type Status = {
   login: { email: string | null; apiBase: string; method: 'session' | 'token' } | null;
-  project: { folder: string; projectId: string; backend: 'local' | 'cloud'; platformProjectId: string | null } | null;
+  project: { folder: string; projectId: string; backend: 'local' | 'cloud' } | null;
 };
 
 export function readStatus(cwd = process.cwd(), credentials: Credentials | null = readCredentials()): Status {
@@ -19,7 +19,7 @@ export function readStatus(cwd = process.cwd(), credentials: Credentials | null 
     login: credentials ? { email: credentials.email ?? null, apiBase: credentials.apiBase, method: credentials.pat ? 'token' : 'session' } : null,
     project:
       root && state
-        ? { folder: root, projectId: state.projectId, backend: backendOf(state), platformProjectId: backendOf(state) === 'cloud' ? state.projectId : (state.cloud?.projectId ?? null) }
+        ? { folder: root, projectId: state.projectId, backend: backendOf(state) }
         : null,
   };
 }
@@ -29,8 +29,8 @@ export function formatStatus(status: Status): string[] {
     ? `signed in${status.login.email ? ` as ${status.login.email}` : ''} at ${status.login.apiBase}${status.login.method === 'token' ? ' (with a token)' : ''}`
     : 'not signed in (genara login)';
   if (!status.project) return [login, 'this folder belongs to no project (genara init, or genara link for one of the platform)'];
-  const { folder, projectId, backend, platformProjectId } = status.project;
-  const where = backend === 'local' ? `local, in the database of genara studio${platformProjectId ? `; genara run pulls the platform project ${platformProjectId}` : ''}` : 'on the platform';
+  const { folder, projectId, backend } = status.project;
+  const where = backend === 'local' ? 'local, in the database of genara studio' : 'on the platform';
   return [login, `project ${projectId} in ${folder}`, `the model lives ${where}`];
 }
 

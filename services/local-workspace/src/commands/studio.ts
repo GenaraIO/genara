@@ -7,17 +7,14 @@ import { studio } from '../handlers/studio.js';
 export function register(program: Command): void {
   commandFor(program, ["studio"])
     .description("open Genara Studio, the web app, in the browser")
-    .addHelpText('after', "\nStarts the web app on localhost and opens it once it answers (BROWSER=none keeps the browser closed). In a folder of a platform project it shows the copy the last genara run pulled; a copy changed in the web app is replaced only after asking, or with --refresh.\n\nExamples:\n  genara studio\n  genara studio --port 4000\n  genara studio --refresh\n  BROWSER=none genara studio")
+    .addHelpText('after', "\nStarts the web app on localhost and opens it once it answers (BROWSER=none keeps the browser closed). In a folder of a local project it opens that project. In a folder of a platform project it opens the project on the platform instead, and the local web app starts all the same.\n\nExamples:\n  genara studio\n  genara studio --port 4000\n  BROWSER=none genara studio")
     .option("--port <value>", "port (default 3000)")
     .option("--host <value>", "address to listen on (default 127.0.0.1)")
-    .option("--refresh", "replace the copy of a platform project without asking, even when it was changed in the web app")
-    .option("--no-refresh", "the opposite of --refresh")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {
       "port": options["port"],
       "host": options["host"],
-      "refresh": options["refresh"],
       } as StudioArgs;
       await studio(args);
     });

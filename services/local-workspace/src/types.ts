@@ -16,8 +16,6 @@ export interface StudioArgs {
   port?: string;
   /** address to listen on (default 127.0.0.1) */
   host?: string;
-  /** replace the copy of a platform project without asking, even when it was changed in the web app */
-  refresh?: boolean;
 }
 
 /** The input of `studio api`. */

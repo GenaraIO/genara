@@ -320,14 +320,18 @@ bun run build        # the frontend's Next.js app, then every command line packa
 | `packages/` | Beside the three above: the SDK packages and `genarajs`, the template engine the nestjs and swagger plugins use |
 
 This repository is modeled in Genara and rendered with its own plugins: the services, the Nest modules, the command
-line programs and the docs under `genara/` come from `.genara/spec.json`. To change the structure, change the model and
-render; code in handlers, `setup.ts` and every file the plugins do not own stays yours:
+line programs and the docs under `genara/` come from `.genara/spec.json`. The model lives in the platform project
+genara-oss, which `.genara/project.json` links this folder to. To change the structure, change the model and render;
+code in handlers, `setup.ts` and every file the plugins do not own stays yours:
 
 ```sh
-bun run genara init --from-spec .genara/spec.json         # once: the model as a local project, every id kept
-bun run genara model services list                              # edit it with the CLI, or in the web app (bun run serve)
-bun run genara render --project genara-oss --plugins ./plugins
+bun run genara model services list                                          # with access to the platform project
+bun run genara pull                                                         # its render, after a change of the model
+bun run genara render --spec .genara/spec.json --plugins ./plugins --into . # the same render with the plugins of this checkout
 ```
+
+Without access to the platform project, `bun run genara init --from-spec .genara/spec.json --folder ../genara-model`
+makes a local copy to try a change on, with ids of its own.
 
 The SDK packages live beside the app in this repository and are built first by `bun run build`:
 

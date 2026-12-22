@@ -27,10 +27,10 @@ describe('the backend of a project folder', () => {
     expect(() => chooseBackend('ftp', null)).toThrow('--backend is ftp');
   });
 
-  it('names the project of the folder on each backend', () => {
-    const linked = { projectId: 'local-1', backend: 'local' as const, cloud: { projectId: 'cloud-1' } };
-    expect(projectOf(linked, 'local')).toBe('local-1');
-    expect(projectOf(linked, 'cloud')).toBe('cloud-1');
+  it('names the project of the folder on its own backend only: a project lives local or on the platform', () => {
+    const local = { projectId: 'local-1', backend: 'local' as const };
+    expect(projectOf(local, 'local')).toBe('local-1');
+    expect(projectOf(local, 'cloud')).toBeUndefined();
     expect(platformProjectOf({ projectId: 'local-2', backend: 'local' })).toBeUndefined();
     expect(projectOf({ projectId: 'cloud-2', backend: 'cloud' }, 'local')).toBeUndefined();
   });

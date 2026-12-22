@@ -12,6 +12,8 @@ import { openBrowser } from '../../../packages/cli-kit/src/browser';
 import { assertFolderFree, readFolderProject, resolveProjectFolder } from '../../../packages/core/src/project-folder';
 import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
 import { serveApiLines } from './local-api';
+import { backendOf, findProjectRoot, readCredentials, readProjectState, type Credentials } from '../../../packages/core/src/config';
+import { DEFAULT_API_BASE, fetchProject } from '../../../packages/cli-kit/src/platform';
 import { importLocalProject, initLocalProject, prepareFolderProject, renderLocalProject } from './local-project';
 import { findAppDir, findBuiltServer, findNodeBinary, linkExternals, useBuiltApp } from './server-process';
 
@@ -95,19 +97,26 @@ export async function runStudio(flags: Flags): Promise<void> {
   const command = built ? [findNodeBinary(), built] : ['bunx', 'next', 'dev', '-H', host, '-p', port];
   const appDir = built ? findAppDir(built) : undefined;
   if (appDir) linkExternals(appDir);
-  // In a project folder the web app opens on its project; a project of the platform shows as its pulled copy.
+  // In a folder of a local project the web app opens on it. A project of the platform is not copied here: the
+  // platform's page of it opens instead, and the local web app starts all the same, for the local projects.
   useBuiltApp();
-  const copyChoice = { replace: flags.refresh === true, ask: hasTerminal() ? (question: string) => askYesNo(`${question} [y/N] `, false) : undefined };
-  const folderProject = await prepareFolderProject(process.cwd(), copyChoice).catch((error: unknown) => {
-    process.stderr.write(`genara: the project of this folder cannot be shown: ${error instanceof Error ? error.message : String(error)}\n`);
-    return null;
-  });
+  const platformPage = await findPlatformPage(process.cwd());
+  const folderProject = platformPage
+    ? null
+    : await prepareFolderProject(process.cwd()).catch((error: unknown) => {
+        process.stderr.write(`genara: the project of this folder cannot be shown: ${error instanceof Error ? error.message : String(error)}\n`);
+        return null;
+      });
   if (folderProject) process.stderr.write(`Project ${folderProject.name}${folderProject.note ? `: ${folderProject.note}` : ''}\n`);
   const page = folderProject ? `/project/${encodeURIComponent(folderProject.slug)}` : '';
   const open = hasTerminal() && process.env.BROWSER !== 'none';
+  if (platformPage) {
+    process.stderr.write(`${platformPage.note} ${platformPage.url}\n`);
+    if (open) openBrowser(platformPage.url);
+  }
   if (choice.running) {
     process.stderr.write(`Genara Studio is running already at ${choice.running}${page}\n`);
-    if (open) openBrowser(`${choice.running}${page}`);
+    if (open && !platformPage) openBrowser(`${choice.running}${page}`);
     return;
   }
   if (choice.moved) process.stderr.write(`Port ${choice.moved} is taken, Genara Studio starts on ${port}.\n`);
@@ -115,8 +124,29 @@ export async function runStudio(flags: Flags): Promise<void> {
   let stopped = false;
   const stop = (): void => void (stopped = true);
   running.then(stop, stop);
-  void announceWhenReady(studioAddress(host, port), { open, running: () => !stopped, page: page || undefined });
+  void announceWhenReady(studioAddress(host, port), { open: open && !platformPage, running: () => !stopped, page: page || undefined });
   process.exitCode = await running;
+}
+
+export type PlatformPage = { url: string; note: string };
+
+/**
+ * The page of the folder's platform project on the platform, `<platform>/project/<owner>/<slug>`; null outside a folder
+ * of a platform project. Without a login, or when the platform does not answer, its list of projects.
+ */
+export async function findPlatformPage(cwd: string, credentials: Credentials | null = readCredentials(), lookUp: typeof fetchProject = fetchProject): Promise<PlatformPage | null> {
+  const root = findProjectRoot(cwd);
+  const state = root ? readProjectState(root) : null;
+  if (!state || backendOf(state) !== 'cloud') return null;
+  const base = (credentials?.apiBase ?? DEFAULT_API_BASE).replace(/\/$/, '');
+  if (!credentials) return { url: `${base}/projects`, note: 'The project of this folder lives on the platform; after genara login, genara studio opens it directly. The projects of the platform:' };
+  try {
+    const project = await lookUp(credentials, state.projectId);
+    if (project.owner && project.slug) return { url: `${base}/project/${encodeURIComponent(project.owner.name)}/${encodeURIComponent(project.slug)}`, note: `${project.name} lives on the platform:` };
+  } catch {
+    // The list of projects instead, below.
+  }
+  return { url: `${base}/projects`, note: `Project ${state.projectId} lives on the platform, which lists it among its projects:` };
 }
 
 /** How init asks; a test passes answers instead of a terminal. */

@@ -8,11 +8,11 @@ export function linkCommand(root: string, projectId: string, serviceIds: string[
   const current = readProjectState(root);
   const format = current?.format;
   const services = serviceIds.length > 0 ? { serviceIds } : {};
-  // A local project keeps its model here and is bound to the platform project: genara push and genara run use that.
+  // A project lives local or on the platform, never both: the folder of a local project is not given to another.
   if (current?.backend === 'local') {
-    const { serviceIds: _old, ...rest } = current;
-    writeProjectState(root, { ...rest, cloud: { projectId }, ...services });
-  } else writeProjectState(root, { projectId, backend: 'cloud', ...services, ...(format !== undefined ? { format } : {}) });
+    throw new CliError('conflict_exists', `${root} holds the local project ${current.projectId}`, 'Link the platform project in a folder of its own, or delete .genara here to give this folder to it.');
+  }
+  writeProjectState(root, { projectId, backend: 'cloud', ...services, ...(format !== undefined ? { format } : {}) });
   const label = project ? `${project.name || project.slug}${project.slug && project.name ? ` (${project.slug})` : ''}` : projectId;
   console.log(`linked ${root} to project ${label}`);
 }

@@ -41,15 +41,13 @@ export const BACKENDS: readonly Backend[] = ['local', 'cloud'];
 
 /**
  * The project of a folder, .genara/project.json: written by `genara init` (backend local) and `genara link` (backend
- * cloud), read by every command run in the folder or below it. A local project that `genara link` binds to a platform
- * project keeps its backend and names the platform project in cloud. A file without backend predates it: written by
+ * cloud), read by every command run in the folder or below it. A project lives in one of the two, never in both: a
+ * copy of it in the other is a project of its own, with ids of its own. A file without backend predates it: written by
  * link, so it is read as cloud.
  */
 export type ProjectState = {
   projectId: string;
   backend?: Backend;
-  /** The platform project a local one is linked to, for genara run and genara push. */
-  cloud?: { projectId: string };
   serviceIds?: string[];
   /** Read and checked by formatter.ts; kept as written. */
   format?: unknown;
@@ -57,8 +55,8 @@ export type ProjectState = {
 
 export const backendOf = (state: ProjectState): Backend => state.backend ?? 'cloud';
 
-/** The platform project of a folder: its own on the platform, else the one its local project is linked to. */
-export const platformProjectOf = (state: ProjectState): string | undefined => (backendOf(state) === 'cloud' ? state.projectId : state.cloud?.projectId);
+/** The platform project of a folder; none for a folder of a local project. */
+export const platformProjectOf = (state: ProjectState): string | undefined => (backendOf(state) === 'cloud' ? state.projectId : undefined);
 
 const readJson = <T>(file: string): T | null => {
   if (!existsSync(file)) return null;
@@ -134,10 +132,10 @@ export const requireProjectState = (root: string): ProjectState => {
   return state;
 };
 
-/** The platform project of a folder, for the commands that pull from the platform; a local project must be linked. */
+/** The platform project of a folder, for the commands that pull from the platform; a local project has none. */
 export function requirePlatformProject(root: string): ProjectState & { platformProjectId: string } {
   const state = requireProjectState(root);
   const platformProjectId = platformProjectOf(state);
-  if (!platformProjectId) throw new CliError('not_linked', `${root} holds a local project that is not linked to a platform project`, 'Run `genara link` to bind it to one; `genara push` then puts the model there.');
+  if (!platformProjectId) throw new CliError('not_linked', `${root} holds a local project, and genara run pulls the renders of a platform project`, 'Render it here with `genara render`; a project of the platform has a folder of its own (`genara link` in a new folder).');
   return { ...state, platformProjectId };
 }

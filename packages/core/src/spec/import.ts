@@ -1,17 +1,19 @@
+import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import type { ProjectSpecification } from '@genara-io/model';
-import { linkFolderToLocalProject } from '../config';
+import { linkFolderToLocalProject, readProjectState, writeProjectState } from '../config';
 import { getDb } from '../db';
 import { pickFreeSlug } from '../projects';
 import { assertFolderFree } from '../project-folder';
 
-// The way back from a specification to the tables: `genara init --from-spec`. The ids stay, so plugin installations,
-// workflows and a folder's .genara/project.json keep pointing at the same things. What the export derives is not stored:
+// The way back from a specification to the tables: `genara init --from-spec`. The project is a copy with ids of its
+// own: a project lives on the platform or in the local database, never in both, so a copy shares no id with where its
+// specification came from. Every reference inside the copy follows its new ids. What the export derives is not stored:
 // predefined data types, inherited field copies, and access entries other than roles and AUTHENTICATED.
 
 export class SpecImportError extends Error {
   constructor(
-    readonly code: 'ERR_PROJECT_EXISTS' | 'ERR_SPEC_INVALID',
+    readonly code: 'ERR_SPEC_INVALID',
     message: string,
   ) {
     super(message);
@@ -24,18 +26,47 @@ type Row = { id?: string; createdAt?: unknown; updatedAt?: unknown };
 const json = (value: unknown, fallback: unknown): never => (value ?? fallback) as never;
 const values = <T>(record: Record<string, T> | undefined): T[] => Object.values(record ?? {});
 
-export type ImportOptions = { folder: string; name?: string; slug?: string; projectId?: string; now?: Date };
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
-/** Creates a local project from a specification, with every element under its own id, and the folder's pointer file. */
-export async function importProjectSpecification(spec: Spec, options: ImportOptions): Promise<{ id: string; name: string; slug: string; folder: string }> {
+/**
+ * The specification with a new id for the project and for every entry of its lists (services, data types, fields …),
+ * and each place that names one of them, in a key or a value, renamed with it. Other ids (the namespace in a plugin's
+ * registry id, a user) stay as they are.
+ */
+export function renewIds<T extends Spec>(spec: T, newId: () => string = randomUUID): T {
+  const renewed = new Map<string, string>();
+  const take = (id: unknown): void => {
+    if (typeof id === 'string' && new RegExp(`^${UUID.source}$`, 'i').test(id) && !renewed.has(id.toLowerCase())) renewed.set(id.toLowerCase(), newId());
+  };
+  take(spec.id);
+  for (const list of Object.values(spec)) {
+    if (list === null || typeof list !== 'object' || Array.isArray(list)) continue;
+    for (const row of Object.values(list)) if (row !== null && typeof row === 'object') take((row as Row).id);
+  }
+  return JSON.parse(JSON.stringify(spec).replace(UUID, (id) => renewed.get(id.toLowerCase()) ?? id)) as T;
+}
+
+export type ImportOptions = {
+  folder: string;
+  name?: string;
+  slug?: string;
+  /** The project the folder holds now, which the copy replaces there: a cloned folder of a local project. */
+  replacing?: string;
+  now?: Date;
+  /** Makes the new ids; a test passes one that counts. */
+  newId?: () => string;
+};
+
+/** Creates a local project as a copy of a specification, every id new, and the folder's pointer file. */
+export async function importProjectSpecification(given: Spec, options: ImportOptions): Promise<{ id: string; name: string; slug: string; folder: string }> {
   const db = getDb();
   const now = options.now ?? new Date();
-  const id = options.projectId ?? spec.id;
-  if (!id) throw new SpecImportError('ERR_SPEC_INVALID', 'the specification has no project id');
-  if (await db.project.findUnique({ where: { id } })) throw new SpecImportError('ERR_PROJECT_EXISTS', `a local project with the id ${id} exists already`);
+  if (!given.id) throw new SpecImportError('ERR_SPEC_INVALID', 'the specification has no project id');
+  const spec = renewIds(given, options.newId);
+  const id = spec.id!;
   const folder = resolve(options.folder);
-  // The folder may already be this project's (genara run left it there), never another's.
-  assertFolderFree(folder, id);
+  // A folder belongs to one project: a new or empty one, or the folder of the project this copy replaces.
+  assertFolderFree(folder, options.replacing);
   const name = options.name ?? spec.name;
   const slug = options.slug ?? (await pickFreeSlug(spec.slug || name));
   const stamp = (row: Row) => ({
@@ -150,7 +181,7 @@ export async function importProjectSpecification(spec: Spec, options: ImportOpti
         })),
       });
   });
-  // A pointer that names its backend stays: the copy of a platform project keeps pointing at the platform.
-  linkFolderToLocalProject(folder, id);
+  if (options.replacing) writeProjectState(folder, { ...readProjectState(folder), projectId: id, backend: 'local' });
+  else linkFolderToLocalProject(folder, id);
   return { id, name, slug, folder };
 }

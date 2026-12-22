@@ -1,5 +1,5 @@
 import { CommanderError, type Command } from 'commander';
-import { BACKENDS, backendOf, findProjectRoot, platformProjectOf, readProjectState, requireCredentials, type Backend, type Credentials, type ProjectState } from '../../../packages/core/src/config';
+import { BACKENDS, backendOf, findProjectRoot, readProjectState, requireCredentials, type Backend, type Credentials, type ProjectState } from '../../../packages/core/src/config';
 import { CliError } from '../../../packages/core/src/errors';
 import { callPlatformProjectApi, fetchProjects, type ProjectSummary } from '../../../packages/cli-kit/src/platform';
 import { openLocalApi, type ResourceLink } from '../../../packages/cli-kit/src/studio-link';
@@ -139,9 +139,9 @@ export function chooseBackend(flag: string | undefined, state: ProjectState | nu
   return state ? backendOf(state) : undefined;
 }
 
-/** The folder's project on a backend: its own there, or on the platform the one a local project is linked to. */
+/** The folder's project on a backend: its own when it lives there; on the other one the folder has none. */
 export function projectOf(state: ProjectState, on: Backend): string | undefined {
-  return on === 'cloud' ? platformProjectOf(state) : backendOf(state) === 'local' ? state.projectId : undefined;
+  return backendOf(state) === on ? state.projectId : undefined;
 }
 
 async function learnOwners(credentials: Credentials): Promise<void> {

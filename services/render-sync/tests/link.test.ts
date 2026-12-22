@@ -205,13 +205,10 @@ test('quitting the picker binds nothing and says so', async () => {
   expect(readProjectState(root)).toBeNull();
 });
 
-test('a link of a local project keeps it local and names the platform project', () => {
-  const log = spyOn(console, 'log').mockImplementation(() => {});
+test('the folder of a local project is not linked to a platform project: a project lives in one of the two', () => {
   const root = fresh();
   writeProjectState(root, { projectId: 'local-1', backend: 'local' });
 
-  linkCommand(root, 'cloud-1', ['svc-1']);
-
-  expect(readProjectState(root)).toEqual({ projectId: 'local-1', backend: 'local', cloud: { projectId: 'cloud-1' }, serviceIds: ['svc-1'] });
-  log.mockRestore();
+  expect(() => linkCommand(root, 'cloud-1', ['svc-1'])).toThrow('holds the local project local-1');
+  expect(readProjectState(root)).toEqual({ projectId: 'local-1', backend: 'local' });
 });

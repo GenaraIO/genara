@@ -116,14 +116,18 @@ genara studio
 genara studio --port 4000
 ```
 
-Options: `--port <n>` (default 3000, or `PORT`), `--host <address>` (default `127.0.0.1`, or `HOST`), `--refresh` (replace the copy of a platform project without asking, see below).
+Options: `--port <n>` (default 3000, or `PORT`), `--host <address>` (default `127.0.0.1`, or `HOST`).
 
 In a project folder (or below one) the web app opens on that folder's project:
 
 | `.genara/project.json` | What the web app shows |
 | --- | --- |
-| `backend: local` | the local project; one the local database lacks (a cloned repository) is created from `.genara/spec.json`, every id kept |
-| `backend: cloud` | a copy of the platform project from `.genara/spec.json`, as the last `genara run` pulled it; refreshed when that file changed. Edit the platform project with `genara model`: changes in the web app stay in the local copy. A copy changed in the web app is replaced only after asking in the terminal; without a terminal it stays, and `genara studio --refresh` replaces it |
+| `backend: local` | the local project. One the local database lacks (a cloned repository) is created from `.genara/spec.json` as a copy with ids of its own, and `.genara/project.json` then names the copy |
+| `backend: cloud` | the project on the platform, `app.genara.io/project/<owner>/<slug>`, in the browser (with `genara login`; else the platform's list of projects). The local web app starts all the same, for the local projects |
+
+A project lives in the local database or on the platform, never in both, and nothing syncs between them. A copy from
+one to the other is a project of its own: `genara init --from-spec <spec.json> --folder <new folder>` makes a local one
+from a platform project's `.genara/spec.json`, with new ids.
 
 A local render (the export of the web app, `genara render --project`) links its folder: a folder without
 `.genara/project.json` gets one with `backend: local`.
@@ -140,7 +144,11 @@ With `--yes`, `--json` or without a terminal it asks nothing: the folder is `.` 
 ```sh
 genara init                              # asks
 genara init shop --folder ~/work/shop --json
+genara init shop-copy --folder ../shop-copy --from-spec .genara/spec.json   # a local copy, ids of its own
 ```
+
+`--from-spec` creates the project from a specification file as a copy: every id is new, and the references inside the
+copy follow. The folder must be new or empty; a folder holds one project.
 
 Agent: the JSON result has `id`, `name`, `slug` and `folder`.
 
@@ -394,9 +402,9 @@ A change replaces what the entry gives: the fields of a data type are its whole 
 | `local` | `genara init` | the local database, through `genara studio api`, a hidden command of local-workspace that answers one JSON request per line |
 | `cloud` | `genara link` in a folder without a project | the project service of the platform, with the login of `genara login` |
 
-`genara link` in a folder with a local project keeps it local and names the platform project in `cloud`: `genara run`
-pulls the renders of that one. `--backend local|cloud` sends one command elsewhere, `--project` names another project;
-outside a project folder a command needs both. A project.json without `backend` predates it and is read as `cloud`.
+A project lives in one of the two: `genara link` refuses the folder of a local project, and `genara run` renders only a
+platform project's folder. `--backend local|cloud` with `--project` sends one command to another project; outside a
+project folder a command needs both. A project.json without `backend` predates it and is read as `cloud`.
 
 ## Environment
 

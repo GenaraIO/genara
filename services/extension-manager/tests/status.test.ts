@@ -13,10 +13,10 @@ describe('genara status', () => {
   it('names the login and the project of the folder, from the files alone', () => {
     const root = path.join(dir, 'shop');
     mkdirSync(path.join(root, '.genara', 'sub'), { recursive: true });
-    writeFileSync(path.join(root, '.genara', 'project.json'), JSON.stringify({ projectId: 'p1', backend: 'local', cloud: { projectId: 'c1' } }));
+    writeFileSync(path.join(root, '.genara', 'project.json'), JSON.stringify({ projectId: 'p1', backend: 'local' }));
     const status = readStatus(path.join(root, '.genara', 'sub'), { apiBase: 'https://app.genara.io', pat: 'x' });
-    expect(status).toEqual({ login: { email: null, apiBase: 'https://app.genara.io', method: 'token' }, project: { folder: root, projectId: 'p1', backend: 'local', platformProjectId: 'c1' } });
-    expect(formatStatus(status)).toEqual(['signed in at https://app.genara.io (with a token)', `project p1 in ${root}`, 'the model lives local, in the database of genara studio; genara run pulls the platform project c1']);
+    expect(status).toEqual({ login: { email: null, apiBase: 'https://app.genara.io', method: 'token' }, project: { folder: root, projectId: 'p1', backend: 'local' } });
+    expect(formatStatus(status)).toEqual(['signed in at https://app.genara.io (with a token)', `project p1 in ${root}`, 'the model lives local, in the database of genara studio']);
     expect(formatStatus(readStatus(dir, null))).toEqual(['not signed in (genara login)', 'this folder belongs to no project (genara init, or genara link for one of the platform)']);
   });
 
