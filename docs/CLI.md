@@ -331,6 +331,7 @@ genara model services delete orders --project shop --yes    # the same without t
 - `endpoints` and `processes` belong to a service: `--service <name or id>`.
 - Where an id is asked for, the name works too (services, data types, databases, enums, events, rule sets and the
   other named entries); a name two entries share is refused with their ids.
+- `model search order` looks for order in the names (the same as `--q order`).
 - `--fields` takes a field in short as well: `name:TYPE`, `[]` after the type for a list, `?` for an optional field
   (`tags:STRING[]?`); `--field` is the same option. The type is a built-in type or the name or id of a data type.
 - Each modeled field of a body is an option; a JSON field takes JSON, or `@file` with it. A body without

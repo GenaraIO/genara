@@ -36,3 +36,14 @@ describe('fields in short', () => {
     expect(resolved.body).toEqual({ name: 'Basket', fields: [{ name: 'pet', type: '7607741b-b8e4-4b23-b135-f7f994fbe733' }, { name: 'item', type: 'STRING' }] });
   });
 });
+
+describe('a word for an option', () => {
+  it('model search order is model search --q order; option values stay as they are', async () => {
+    const { wordAsOption } = await import('../src/commander');
+    const program = new Command('genara');
+    program.command('model').command('search').option('--q <value>').option('--scope <value>');
+    expect(wordAsOption(program, ['model', 'search', 'order'], ['model', 'search'], '--q')).toEqual(['model', 'search', '--q', 'order']);
+    expect(wordAsOption(program, ['model', 'search', '--scope', 'service', 'order'], ['model', 'search'], '--q')).toEqual(['model', 'search', '--scope', 'service', '--q', 'order']);
+    expect(wordAsOption(program, ['model', 'search', '--q', 'x'], ['model', 'search'], '--q')).toEqual(['model', 'search', '--q', 'x']);
+  });
+});

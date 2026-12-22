@@ -378,6 +378,34 @@ export function acceptShortFields(program: Command): void {
   program.parseAsync = (argv, options) => parse(argv === undefined ? argv : argv.map((word) => (word === '--field' ? '--fields' : word.startsWith('--field=') ? `--fields=${word.slice(8)}` : word)), options);
 }
 
+/** The first positional word after the command the words name, as the value of an option: `model search order` is `--q order`. */
+export function wordAsOption(program: Command, argv: string[], words: string[], flag: string): string[] {
+  const { command, at } = leafOf(program, argv);
+  let named: Command | null = program;
+  for (const word of words) named = named?.commands.find((sub) => sub.name() === word) ?? null;
+  if (!named || command !== named || argv.includes(flag)) return argv;
+  for (let index = at; index < argv.length; index++) {
+    const word = argv[index]!;
+    if (word === '--') return argv;
+    if (word.startsWith('-')) {
+      const option = command.options.find((candidate) => candidate.long === word || candidate.short === word);
+      if (option && (option.required || option.optional)) index++;
+      continue;
+    }
+    return [...argv.slice(0, index), flag, word, ...argv.slice(index + 1)];
+  }
+  return argv;
+}
+
+/** Lets the command the words name take the value of an option as its first word, and says so in its usage line. */
+export function acceptWordAs(program: Command, words: string[], flag: string, label: string): void {
+  let command: Command | undefined = program;
+  for (const word of words) command = command?.commands.find((sub) => sub.name() === word);
+  command?.usage(`[options] [${label}]`);
+  const parse = program.parseAsync.bind(program);
+  program.parseAsync = (argv, options) => parse(argv === undefined ? argv : wordAsOption(program, [...argv], words, flag), options);
+}
+
 /** Lets every command of the program take a plugin as namespace/name, as the program shows it. */
 export function acceptPluginRefs(program: Command): void {
   const parse = program.parseAsync.bind(program);

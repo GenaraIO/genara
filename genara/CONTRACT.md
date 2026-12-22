@@ -21,7 +21,7 @@ The core program genara (@genara-io/cli) and the extensions installed with it: h
   - takes: body ExtensionUninstallArgs
 - `POST /extension-manager/extension/upgrade` (genara extension upgrade) — move extensions to their latest version Without names every official extension that is installed. Examples: genara extension upgrade genara extension upgrade plugin
   - takes: body ExtensionUpgradeArgs
-- `POST /extension-manager/help` (genara help) — help for genara, a command or a group of commands genara help alone lists the installed extensions and their words; genara help <words> shows the help of the extension that answers them. Examples: genara help genara help render genara help services list
+- `POST /extension-manager/help` (genara help) — help for genara, a command or a group of commands genara help alone lists the installed extensions and their words; genara help <words> shows the help of the extension that answers them. Examples: genara help genara help render genara help model services list
   - takes: body HelpArgs
 
 **Processes**
