@@ -97,7 +97,8 @@ export async function runStudio(flags: Flags): Promise<void> {
   if (appDir) linkExternals(appDir);
   // In a project folder the web app opens on its project; a project of the platform shows as its pulled copy.
   useBuiltApp();
-  const folderProject = await prepareFolderProject(process.cwd()).catch((error: unknown) => {
+  const copyChoice = { replace: flags.refresh === true, ask: hasTerminal() ? (question: string) => askYesNo(`${question} [y/N] `, false) : undefined };
+  const folderProject = await prepareFolderProject(process.cwd(), copyChoice).catch((error: unknown) => {
     process.stderr.write(`genara: the project of this folder cannot be shown: ${error instanceof Error ? error.message : String(error)}\n`);
     return null;
   });

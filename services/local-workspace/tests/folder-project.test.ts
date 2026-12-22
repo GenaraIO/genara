@@ -59,6 +59,28 @@ describe('genara studio in a project folder', () => {
     expect(again?.slug).toBe('platform');
     expect((await db.service.findMany({ where: { project_id: id } })).map((row) => row.name)).toEqual(['invoices']);
   });
+
+  it('keeps a copy changed in the web app unless the user says to replace it', async () => {
+    const id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const root = folder('edited', { projectId: id, backend: 'cloud' }, spec(id, 'Edited', 'billing'));
+    await prepareFolderProject(root);
+    const db = await openLocalDb();
+    // A change in the web app, after the copy was taken.
+    await db.entityVersion.create({ data: { id: crypto.randomUUID(), project_id: id, entity_type: 'service', entity_id: 'x', version: 1, action: 'UPDATE', created_at: new Date(Date.now() + 1000) } });
+    writeFileSync(path.join(root, '.genara', 'spec.json'), JSON.stringify(spec(id, 'Edited', 'invoices')));
+    const names = async () => (await db.service.findMany({ where: { project_id: id } })).map((row) => row.name);
+
+    const questions: string[] = [];
+    const kept = await prepareFolderProject(root, { ask: async (question) => (questions.push(question), false) });
+    expect(questions[0]).toContain('1 change made in the web app');
+    expect(kept?.note).toContain('genara studio --refresh');
+    expect(await names()).toEqual(['billing']);
+    // Without a terminal nobody is asked, and the copy stays as well.
+    expect((await prepareFolderProject(root))?.note).toContain('--refresh');
+
+    await prepareFolderProject(root, { replace: true });
+    expect(await names()).toEqual(['invoices']);
+  });
 });
 
 describe('the folder a local project renders into', () => {

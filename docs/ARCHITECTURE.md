@@ -1682,6 +1682,7 @@ The arguments of `genara studio`.
 | --- | --- | --- |
 | host | STRING | no |
 | port | STRING | no |
+| refresh | BOOLEAN | no |
 
 ### StudioRenderProjectArgs
 

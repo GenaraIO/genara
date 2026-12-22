@@ -53,6 +53,13 @@ export async function importLocalProject(file: string, folder: string | undefine
 export type FolderProject = { slug: string; name: string; note?: string };
 
 /**
+ * What to do with changes made in the web app to the copy of a platform project, once a newer `genara run` pulled a
+ * changed model: replace says yes without asking (`genara studio --refresh`); ask puts the question in a terminal.
+ * Without either the copy and its changes stay.
+ */
+export type CopyChoice = { replace?: boolean; ask?: (question: string) => Promise<boolean> };
+
+/**
  * The project of a folder, ready for the web app: what `genara studio` opens when it starts in a project folder.
  * - backend local: the project of the local database; a project the database lacks (a cloned repository) is created
  *   from the folder's .genara/spec.json, every id kept.
@@ -60,7 +67,7 @@ export type FolderProject = { slug: string; name: string; note?: string };
  *   copy from .genara/spec.json, as the last `genara run` pulled it, refreshed whenever that file changed.
  * Null outside a project folder, or when there is nothing to show.
  */
-export async function prepareFolderProject(cwd: string): Promise<FolderProject | null> {
+export async function prepareFolderProject(cwd: string, choice: CopyChoice = {}): Promise<FolderProject | null> {
   const { backendOf, findProjectRoot, readProjectState } = await import('../../../packages/core/src/config');
   const root = findProjectRoot(cwd);
   const state = root ? readProjectState(root) : null;
@@ -78,9 +85,17 @@ export async function prepareFolderProject(cwd: string): Promise<FolderProject |
   }
   // A copy of a platform project: replaced when the specification changed since it was taken.
   const { readMirror, writeMirror } = await import('./mirrors');
-  const fresh = row && readMirror(state.projectId) === spec.sha;
+  const mirror = readMirror(state.projectId);
   const pulled = `the model as the last \`genara run\` pulled it (${spec.modified.toISOString()}); edit it with \`genara model\`, changes in the web app stay local`;
-  if (fresh) return { slug: row.slug, name: row.name, note: pulled };
+  if (row && mirror?.specSha === spec.sha) return { slug: row.slug, name: row.name, note: pulled };
+  // Changes made in the web app since the copy was taken are lost when it is replaced: asked first, kept otherwise.
+  const changed = row && mirror ? await db.entityVersion.count({ where: { project_id: state.projectId, created_at: { gt: mirror.takenAt } } }) : 0;
+  if (row && changed > 0 && !choice.replace) {
+    const question = `The model on the platform changed since this copy was taken. Replace the copy and its ${changed} change${changed === 1 ? '' : 's'} made in the web app?`;
+    if (!(choice.ask && (await choice.ask(question)))) {
+      return { slug: row.slug, name: row.name, note: `the copy with its ${changed} change${changed === 1 ? '' : 's'} made in the web app, not the newer model the last \`genara run\` pulled; \`genara studio --refresh\` replaces it` };
+    }
+  }
   if (row) await db.project.delete({ where: { id: row.id } });
   const created = await importProjectSpecification(spec.value as never, { folder: root, projectId: state.projectId, slug: row?.slug });
   writeMirror(state.projectId, spec.sha);

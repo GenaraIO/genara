@@ -103,14 +103,14 @@ genara studio
 genara studio --port 4000
 ```
 
-Options: `--port <n>` (default 3000, or `PORT`), `--host <address>` (default `127.0.0.1`, or `HOST`).
+Options: `--port <n>` (default 3000, or `PORT`), `--host <address>` (default `127.0.0.1`, or `HOST`), `--refresh` (replace the copy of a platform project without asking, see below).
 
 In a project folder (or below one) the web app opens on that folder's project:
 
 | `.genara/project.json` | What the web app shows |
 | --- | --- |
 | `backend: local` | the local project; one the local database lacks (a cloned repository) is created from `.genara/spec.json`, every id kept |
-| `backend: cloud` | a copy of the platform project from `.genara/spec.json`, as the last `genara run` pulled it; refreshed when that file changed. Edit the platform project with `genara model`: changes in the web app stay in the local copy and are replaced at the next refresh |
+| `backend: cloud` | a copy of the platform project from `.genara/spec.json`, as the last `genara run` pulled it; refreshed when that file changed. Edit the platform project with `genara model`: changes in the web app stay in the local copy. A copy changed in the web app is replaced only after asking in the terminal; without a terminal it stays, and `genara studio --refresh` replaces it |
 
 A local render (the export of the web app, `genara render --project`) links its folder: a folder without
 `.genara/project.json` gets one with `backend: local`.

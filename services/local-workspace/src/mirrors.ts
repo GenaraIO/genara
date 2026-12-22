@@ -6,11 +6,14 @@ import { getGenaraHome } from '../../../packages/core/src/home';
 // GENARA_HOME, so a project folder carries nothing of it.
 const mirrorFile = (projectId: string): string => path.join(getGenaraHome(), 'mirrors', `${projectId}.json`);
 
-export function readMirror(projectId: string): string | null {
+export type Mirror = { specSha: string; takenAt: Date };
+
+export function readMirror(projectId: string): Mirror | null {
   const file = mirrorFile(projectId);
   if (!existsSync(file)) return null;
   try {
-    return (JSON.parse(readFileSync(file, 'utf8')) as { specSha?: string }).specSha ?? null;
+    const { specSha, takenAt } = JSON.parse(readFileSync(file, 'utf8')) as { specSha?: string; takenAt?: string };
+    return specSha ? { specSha, takenAt: new Date(takenAt ?? 0) } : null;
   } catch {
     return null;
   }

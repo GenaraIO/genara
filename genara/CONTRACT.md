@@ -69,7 +69,7 @@ The extension @genara-io/local-workspace: projects on this computer, in the loca
 
 - `POST /local-workspace/init` (genara init) — create a local project for a folder Creates a project in the local database and writes .genara/project.json into the folder. With --from-spec the project is the specification, every id kept. Examples: genara init shop genara init shop --folder ~/work/shop --json genara init --from-spec .genara/spec.json
   - takes: body InitArgs
-- `POST /local-workspace/studio` (genara studio) — open Genara Studio, the web app, in the browser Starts the web app on localhost, prints its address and opens it in the browser once it answers. BROWSER=none keeps the browser closed. Stop with ctrl-c. Examples: genara studio genara studio --port 4000 BROWSER=none genara studio
+- `POST /local-workspace/studio` (genara studio) — open Genara Studio, the web app, in the browser Starts the web app on localhost and opens it once it answers (BROWSER=none keeps the browser closed). In a folder of a platform project it shows the copy the last genara run pulled; a copy changed in the web app is replaced only after asking, or with --refresh. Examples: genara studio genara studio --port 4000 genara studio --refresh BROWSER=none genara studio
   - takes: body StudioArgs
 - `POST /local-workspace/studio/api` (genara studio api) — the local API over stdin and stdout, for the other extensions Reads one JSON request per line and writes one JSON answer per line, until stdin ends. Internal: genara-services and the rest call it.
 - `POST /local-workspace/studio/render-project` (genara studio render-project) — render a local project into its folder, for genara render --project Internal: the plugin extension calls it, since the project lives in the database of this extension.
@@ -1122,6 +1122,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - **StudioArgs** — The arguments of `genara studio`.
   - `host`: STRING? — --host: address to listen on (default 127.0.0.1)
   - `port`: STRING? — --port: port (default 3000)
+  - `refresh`: BOOLEAN? — --refresh: replace the copy of a platform project without asking, even when it was changed in the web app
 - **StudioRenderProjectArgs** — The arguments of `genara studio render-project`.
   - `plan`: BOOLEAN? — --plan: show what would change and write nothing
   - `plugins`: STRING? — --plugins: directory with one folder per plugin
