@@ -623,7 +623,6 @@ Source: services/project-service/src/dto/create-project.dto.ts
 | name | STRING | yes |
 | slug | STRING | yes |
 | updatedAt | STRING | yes |
-| userId | STRING | yes |
 
 ### CreateRuleSet
 
@@ -996,7 +995,6 @@ Source: services/project-service/src/dto/find-project.dto.ts
 | name | STRING | yes |
 | slug | STRING | yes |
 | updatedAt | STRING | yes |
-| userId | STRING | yes |
 
 ### GetProjectResponse
 
@@ -1011,7 +1009,6 @@ Source: services/project-service/src/dto/get-project.dto.ts
 | name | STRING | yes |
 | slug | STRING | yes |
 | updatedAt | STRING | yes |
-| userId | STRING | yes |
 
 ### HelpArgs
 
@@ -1416,7 +1413,6 @@ Project with all rows from projectGraphInclude (services/project-service/src/pro
 | services | ServiceRecord[] | yes |
 | slug | STRING | yes |
 | updatedAt | STRING | yes |
-| userId | STRING | yes |
 | variables | EnvironmentVariableRow[] | yes |
 | variableServiceAssociations | VariableServiceAssociationRow[] | yes |
 | workflows | WorkflowRow[] | yes |
@@ -1895,7 +1891,6 @@ Source: services/project-service/src/dto/update-project.dto.ts
 | name | STRING | yes |
 | slug | STRING | yes |
 | updatedAt | STRING | yes |
-| userId | STRING | yes |
 
 ### UpdateRuleSet
 

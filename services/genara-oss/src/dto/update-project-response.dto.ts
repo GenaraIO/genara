@@ -12,8 +12,6 @@ export class UpdateProjectResponse {
   @IsOptional()
   description?: string;
   @IsString()
-  userId: string;
-  @IsString()
   createdAt: string;
   @IsString()
   updatedAt: string;

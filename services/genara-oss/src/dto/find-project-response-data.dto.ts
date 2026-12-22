@@ -14,8 +14,6 @@ export class FindProjectResponseData {
   @IsString()
   architecture: string;
   @IsString()
-  userId: string;
-  @IsString()
   createdAt: string;
   @IsString()
   updatedAt: string;

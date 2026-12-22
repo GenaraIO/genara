@@ -16,8 +16,6 @@ import { PluginInstallationRow } from './plugin-installation-row.dto';
 
 export class ProjectGraphResponse {
   @IsString()
-  id: string;
-  @IsString()
   name: string;
   @IsString()
   @IsOptional()
@@ -31,12 +29,12 @@ export class ProjectGraphResponse {
   @IsString()
   architecture: string;
   @IsString()
-  userId: string;
-  @IsString()
   @IsOptional()
   deletedAt?: string;
   @IsArray()
   services: ServiceRecord[];
+  @IsString()
+  id: string;
   @IsArray()
   dataTypes: DataTypeRecord[];
   @IsArray()

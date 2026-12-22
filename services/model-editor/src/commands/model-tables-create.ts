@@ -12,9 +12,9 @@ export function register(program: Command): void {
     .requiredOption("--database-id <value>", "id of the database it belongs to")
     .requiredOption("--name <value>", "name of the table")
     .option("--description <value>", "what it is for, in a sentence or two")
-    .requiredOption("--columns <json...>", "the columns, as JSON: {\"name\": \"id\", \"type\": \"uuid\", \"isPrimaryKey\": true}", collect(parseJson))
-    .requiredOption("--foreign-keys <json...>", "the foreign keys, as JSON: {\"columns\": [\"userId\"], \"references\": {\"table\": \"users\", \"columns\": [\"id\"]}}", collect(parseJson))
-    .option("--indexes <json...>", "the indexes, as JSON: {\"columns\": [\"email\"], \"unique\": true}; an empty list removes them all", collect(parseJson))
+    .requiredOption("--columns <json...>", "the columns, as JSON: {\"id\": \"c1\", \"name\": \"id\", \"type\": \"uuid\", \"primaryKey\": true}; type is one of text, uuid, integer, bigint, boolean, decimal …", collect(parseJson))
+    .requiredOption("--foreign-keys <json...>", "the foreign keys, as JSON: {\"columnIds\": [\"c2\"], \"targetTableId\": \"<table id>\", \"targetColumnIds\": [\"c1\"]}; [] for none", collect(parseJson))
+    .option("--indexes <json...>", "the indexes, as JSON: {\"columns\": [{\"columnId\": \"c2\"}], \"unique\": true}; an empty list removes them all", collect(parseJson))
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

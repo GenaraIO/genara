@@ -585,7 +585,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `name`: STRING
   - `slug`: STRING
   - `updatedAt`: STRING
-  - `userId`: STRING
 - **CreateRuleSet** — what CreateRuleSet takes as its request body
   - `constraints`: UNKNOWN — the rules, as JSON: {"minLength": 3, "pattern": "^[a-z]+$"}
   - `description`: STRING? — what it is for, in a sentence or two
@@ -597,11 +596,11 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `description`: STRING? — what the service is for, in a sentence or two
   - `name`: STRING — name of the service
 - **CreateTable** — what CreateTable takes as its request body
-  - `columns`: UNKNOWN[] — the columns, as JSON: {"name": "id", "type": "uuid", "isPrimaryKey": true}
+  - `columns`: UNKNOWN[] — the columns, as JSON: {"id": "c1", "name": "id", "type": "uuid", "primaryKey": true}; type is one of text, uuid, integer, bigint, boolean, decimal …
   - `databaseId`: STRING — id of the database it belongs to
   - `description`: STRING? — what it is for, in a sentence or two
-  - `foreignKeys`: UNKNOWN[] — the foreign keys, as JSON: {"columns": ["userId"], "references": {"table": "users", "columns": ["id"]}}
-  - `indexes`: UNKNOWN[]? — the indexes, as JSON: {"columns": ["email"], "unique": true}; an empty list removes them all
+  - `foreignKeys`: UNKNOWN[] — the foreign keys, as JSON: {"columnIds": ["c2"], "targetTableId": "<table id>", "targetColumnIds": ["c1"]}; [] for none
+  - `indexes`: UNKNOWN[]? — the indexes, as JSON: {"columns": [{"columnId": "c2"}], "unique": true}; an empty list removes them all
   - `name`: STRING — name of the table
 - **CreateVariable** — Source: services/project-service/src/variables/dto/create-variable.dto.ts
   - `appliesToFutureServices`: BOOLEAN? — give the variable to services created later too
@@ -778,7 +777,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `name`: STRING
   - `slug`: STRING
   - `updatedAt`: STRING
-  - `userId`: STRING
 - **GetProjectResponse** — Source: services/project-service/src/dto/get-project.dto.ts
   - `architecture`: STRING
   - `createdAt`: STRING
@@ -787,7 +785,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `name`: STRING
   - `slug`: STRING
   - `updatedAt`: STRING
-  - `userId`: STRING
 - **HelpArgs** — The arguments of `genara help`.
   - `topic`: STRING[]? — the command words
 - **HistoryFeedQuery** — which changes the feed shows
@@ -1000,7 +997,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `services`: ServiceRecord[]
   - `slug`: STRING
   - `updatedAt`: STRING
-  - `userId`: STRING
   - `variables`: EnvironmentVariableRow[]
   - `variableServiceAssociations`: VariableServiceAssociationRow[]
   - `workflows`: WorkflowRow[]
@@ -1075,10 +1071,10 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `name`: STRING — the name
   - `timestamps`: BOOLEAN — add createdAt and updatedAt to every document
 - **ReplaceTable** — what ReplaceTable takes as its request body
-  - `columns`: UNKNOWN[]? — the columns, as JSON: {"name": "id", "type": "uuid", "isPrimaryKey": true}
+  - `columns`: UNKNOWN[]? — the columns, as JSON: {"id": "c1", "name": "id", "type": "uuid", "primaryKey": true}; type is one of text, uuid, integer, bigint, boolean, decimal …
   - `description`: STRING? — what it is for, in a sentence or two
-  - `foreignKeys`: UNKNOWN[]? — the foreign keys, as JSON: {"columns": ["userId"], "references": {"table": "users", "columns": ["id"]}}
-  - `indexes`: UNKNOWN[]? — the indexes, as JSON: {"columns": ["email"], "unique": true}; an empty list removes them all
+  - `foreignKeys`: UNKNOWN[]? — the foreign keys, as JSON: {"columnIds": ["c2"], "targetTableId": "<table id>", "targetColumnIds": ["c1"]}; [] for none
+  - `indexes`: UNKNOWN[]? — the indexes, as JSON: {"columns": [{"columnId": "c2"}], "unique": true}; an empty list removes them all
   - `name`: STRING? — the name
 - **ResponseDataType** — Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
   - `dataTypeId`: STRING
@@ -1221,7 +1217,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `name`: STRING
   - `slug`: STRING
   - `updatedAt`: STRING
-  - `userId`: STRING
 - **UpdateRuleSet** — what UpdateRuleSet takes as its request body
   - `constraints`: UNKNOWN? — the rules, as JSON: {"minLength": 3, "pattern": "^[a-z]+$"}
   - `description`: STRING? — what it is for, in a sentence or two

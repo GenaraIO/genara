@@ -3,6 +3,12 @@ import { IsString, IsOptional } from 'class-validator';
 
 export class CreateProjectResponse {
   @IsString()
+  architecture: string;
+  @IsString()
+  createdAt: string;
+  @IsString()
+  updatedAt: string;
+  @IsString()
   id: string;
   @IsString()
   name: string;
@@ -11,12 +17,4 @@ export class CreateProjectResponse {
   @IsString()
   @IsOptional()
   description?: string;
-  @IsString()
-  architecture: string;
-  @IsString()
-  userId: string;
-  @IsString()
-  createdAt: string;
-  @IsString()
-  updatedAt: string;
 }

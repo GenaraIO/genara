@@ -1070,11 +1070,11 @@ export interface ModelTablesCreateArgs {
   name: string;
   /** what it is for, in a sentence or two */
   description?: string;
-  /** the columns, as JSON: {"name": "id", "type": "uuid", "isPrimaryKey": true} */
+  /** the columns, as JSON: {"id": "c1", "name": "id", "type": "uuid", "primaryKey": true}; type is one of text, uuid, integer, bigint, boolean, decimal … */
   columns: unknown[];
-  /** the foreign keys, as JSON: {"columns": ["userId"], "references": {"table": "users", "columns": ["id"]}} */
+  /** the foreign keys, as JSON: {"columnIds": ["c2"], "targetTableId": "<table id>", "targetColumnIds": ["c1"]}; [] for none */
   foreignKeys: unknown[];
-  /** the indexes, as JSON: {"columns": ["email"], "unique": true}; an empty list removes them all */
+  /** the indexes, as JSON: {"columns": [{"columnId": "c2"}], "unique": true}; an empty list removes them all */
   indexes?: unknown[];
 }
 
@@ -1108,11 +1108,11 @@ export interface ModelTablesReplaceArgs {
   name?: string;
   /** what it is for, in a sentence or two */
   description?: string;
-  /** the columns, as JSON: {"name": "id", "type": "uuid", "isPrimaryKey": true} */
+  /** the columns, as JSON: {"id": "c1", "name": "id", "type": "uuid", "primaryKey": true}; type is one of text, uuid, integer, bigint, boolean, decimal … */
   columns?: unknown[];
-  /** the foreign keys, as JSON: {"columns": ["userId"], "references": {"table": "users", "columns": ["id"]}} */
+  /** the foreign keys, as JSON: {"columnIds": ["c2"], "targetTableId": "<table id>", "targetColumnIds": ["c1"]}; [] for none */
   foreignKeys?: unknown[];
-  /** the indexes, as JSON: {"columns": ["email"], "unique": true}; an empty list removes them all */
+  /** the indexes, as JSON: {"columns": [{"columnId": "c2"}], "unique": true}; an empty list removes them all */
   indexes?: unknown[];
 }
 
