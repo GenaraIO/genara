@@ -89,6 +89,8 @@ jobs:
       - name: Build the command line
         run: |
           set -euo pipefail
+          # The web app and the local database code import the generated Prisma client.
+          bun run prisma:generate
           bun run build:app
           bun scripts/build-cli.ts
 
