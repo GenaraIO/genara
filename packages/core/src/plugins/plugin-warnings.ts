@@ -1,4 +1,5 @@
-export type PluginWarning = { plugin: string; message: string };
+/** A warning of a render: from a plugin (its id), or from the model itself (no plugin). */
+export type PluginWarning = { plugin?: string; message: string };
 
 const WARN_PREFIX = 'warn: ';
 

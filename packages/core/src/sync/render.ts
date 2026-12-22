@@ -11,6 +11,7 @@ import { formatChangeSet, formatHints, writeRenderCopies } from './format-sync';
 import { readFormatSetup } from './formatter';
 import { readSpecSnapshot } from './spec-snapshot';
 import { findSpecIssues, formatSpecIssues } from '../spec/check';
+import { findUnreachedDatabases } from '../spec/model-warnings';
 import { applyDiff, CONFLICT_HINT, openConflicts, rejects } from './sync';
 
 export type RenderOptions = {
@@ -25,7 +26,7 @@ export type RenderOptions = {
 
 export type SyncOptions = Omit<RenderOptions, 'out'> & { into: string };
 
-export type RenderResult = { ok: boolean; files: number; serviceIds: string[]; logs: Record<string, string[]>; errors: string[]; messages: string[] };
+export type RenderResult = { ok: boolean; files: number; serviceIds: string[]; logs: Record<string, string[]>; errors: string[]; messages: string[]; warnings?: PluginWarning[] };
 
 export type SyncResult = {
   ok: boolean;
@@ -40,6 +41,8 @@ export type SyncResult = {
   hints?: string[];
   /** What the render did, counted; only a render into a folder has it. */
   summary?: RenderSummary;
+  /** What the model itself warns about, such as a database no service reaches; putWarningsFirst adds the plugins' warnings. */
+  warnings?: PluginWarning[];
 };
 
 /** Files counted: `updated` holds the `merged` ones (hand edits kept), `unchanged` are rendered files the render left as they were. */
@@ -132,7 +135,7 @@ export async function renderCommand(options: RenderOptions): Promise<RenderResul
   const loaded = await resolveSpecPlugins(options, collectPins(read.spec));
   if (loaded.errors.length > 0) return { ...empty, errors: loaded.errors, messages: loaded.messages };
   const result = await renderProject(new DiskStore(options.out), { specData: read.spec, plugins: loaded.plugins, serviceIds: options.services });
-  return { ok: result.errors.length === 0, files: result.rendered.length, serviceIds: result.serviceIds, logs: collectLogs(result.reports), errors: result.errors, messages: loaded.messages };
+  return { ok: result.errors.length === 0, files: result.rendered.length, serviceIds: result.serviceIds, logs: collectLogs(result.reports), errors: result.errors, messages: loaded.messages, warnings: findUnreachedDatabases(read.spec) };
 }
 
 type TreeRender = { tree: FileTree | null; errors: string[]; logs: Record<string, string[]>; owners: Map<string, string> };
@@ -186,7 +189,7 @@ export async function syncRenderSpec(store: FileStore, specData: ProjectSpecific
   store.write(SPEC_SNAPSHOT_PATH, after.tree.get(SPEC_SNAPSHOT_PATH)!);
   const conflicts = openConflicts(store, applied.conflicts.map((conflict) => conflict.path));
   const summary = countRender(after.tree, after.owners, before.owners, { ...applied, conflicts });
-  return { ok: conflicts.length === 0, written: applied.changed, deleted: applied.deleted, merged: applied.drifted, conflicts, logs: after.logs, errors: [], serviceIds: after.serviceIds, hints: formatHints(formatted), summary };
+  return { ok: conflicts.length === 0, written: applied.changed, deleted: applied.deleted, merged: applied.drifted, conflicts, logs: after.logs, errors: [], serviceIds: after.serviceIds, hints: formatHints(formatted), summary, warnings: findUnreachedDatabases(specData) };
 }
 
 /** The counts of one sync: the rendered files against what the sync changed, per plugin by the plugin that wrote each file. */
@@ -213,10 +216,13 @@ export function countRender(tree: FileTree, owners: Map<string, string>, previou
   };
 }
 
-/** The result with what the plugins warned about as its first field, so the caller reads them before files and logs. */
-export const putWarningsFirst = <T extends { logs: Record<string, string[]> }>(result: T): { warnings: PluginWarning[] } & T => ({ warnings: collectPluginWarnings(result.logs), ...result });
+/** The result with what the model and the plugins warned about as its first field, so the caller reads them before files and logs. */
+export const putWarningsFirst = <T extends { logs: Record<string, string[]>; warnings?: PluginWarning[] }>(result: T): { warnings: PluginWarning[] } & Omit<T, 'warnings'> => {
+  const { warnings = [], ...rest } = result;
+  return { warnings: [...warnings, ...collectPluginWarnings(result.logs)], ...rest };
+};
 
-export const formatWarnings = (warnings: PluginWarning[]): string[] => warnings.map((warning) => `warning ${warning.plugin}: ${warning.message}`);
+export const formatWarnings = (warnings: PluginWarning[]): string[] => warnings.map((warning) => `warning${warning.plugin ? ` ${warning.plugin}` : ''}: ${warning.message}`);
 
 /** Like `genara render --into`: a spec file and its plugins (`--plugins`, else local, else registry), applied as a difference to the folder. */
 export async function syncRenderCommand(options: SyncOptions): Promise<SyncResult> {

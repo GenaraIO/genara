@@ -241,4 +241,11 @@ describe('render warnings', () => {
     expect(shown.warnings).toEqual([{ plugin: 'genara/nestjs', message: '0 route(s) reachable' }]);
     expect(formatWarnings(shown.warnings)).toEqual(['warning genara/nestjs: 0 route(s) reachable']);
   });
+
+  it('puts the warnings of the model before those of the plugins, a model warning without a plugin name', async () => {
+    const { formatWarnings, putWarningsFirst } = await import('../src/sync/render');
+    const shown = putWarningsFirst({ ok: true, warnings: [{ message: 'database library is connected to no service' }], logs: { 'genara/prisma': ['warn: x'] } });
+    expect(Object.keys(shown)).toEqual(['warnings', 'ok', 'logs']);
+    expect(formatWarnings(shown.warnings)).toEqual(['warning: database library is connected to no service', 'warning genara/prisma: x']);
+  });
 });
