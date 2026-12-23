@@ -193,7 +193,7 @@ easy way Raphael wants. A flow collected automatically from one entry point (`--
 | Surface | Change |
 |---|---|
 | project-service prisma `model Workflow` (`workflow`, schema.prisma:410) | Tables for connections (id derived as above), actors and flows (nodes and connection ids). A data migration applies the algorithm above to every project. |
-| history-service | Stores spec 13 versions. Diffs use the stable connection ids. Older versions are read through the migration. |
+| history-service | Stores spec 13 versions. Versions with `workflows` stay as stored and are read through the migration `12 → 13`, so `restore_version` and diffs keep working on them. A restore writes the migrated spec 13. Diffs use the stable connection ids, so an old and a new version compare connection by connection. |
 | mcp-server (8 workflow tools) | `connect` and `disconnect` replace `add_workflow_steps` and `remove_workflow_elements` for agents, with the recognition rules above and conflicts that list the ids. `create/get/list/update/delete_flow`, `layout_flow`. The `World` rule reads `spec.actors`. |
 | web-frontend canvas | A canvas edits one flow. Drawing an edge creates the connection (or finds it) and adds the edge to the flow. Deleting asks whether to delete it from this flow or everywhere. A connection register lists the whole graph. |
 | allow list / `query_access` | Derived from connections through `effectiveAccess`, as today from arrows. |
