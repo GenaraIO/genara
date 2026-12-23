@@ -74,6 +74,13 @@ export function scanPluginDirs(root: string): PluginScan {
  */
 const findBun = (): string => (process.versions.bun ? process.execPath : 'bun');
 
+// A module comment of bun that climbs out of the plugin folder into a node_modules, e.g. "// ../../node_modules/yaml/x.js":
+// the climb depends on where the folder sits, so it becomes "// node_modules/yaml/x.js".
+const OUTSIDE_MODULE = /^\/\/ (?:\.\.\/)+(?:[^\n]*?\/)?node_modules\//gm;
+
+/** The bundle text without the parts that depend on where the plugin folder sits. */
+export const normalizeModulePaths = (text: string): string => text.replace(OUTSIDE_MODULE, '// node_modules/');
+
 /**
  * --target node, not bun: the runtime that imports these bundles is the service image, and that
  * is distroless nodejs24 running `node dist/main`. A bun-targeted bundle dies there with
@@ -93,11 +100,12 @@ export async function buildProgramBundle(
     // --external on the host API: `engines.genara` is a range against the HOST's SDK version,
     // so freezing a copy into every bundle contradicts the field that governs compatibility.
     // Measured on io.genara.prettier: 9093 KB inlined against 0.9 KB external — inlined, one
-    // artifact was 12 MB of base64 and /publish answered 413. Same flags as
-    // code-generator-service/src/orchestrator/bundle.ts; die beiden wandern zusammen.
+    // artifact was 12 MB of base64 and /publish answered 413.
+    // Run in the plugin folder: bun names each module by its path from the working directory, and the registry
+    // fingerprints these bytes, so a patch built from another folder would count as changed output.
     await execFileAsync(bunBin, [
       'build',
-      path.join(pluginDir, manifest.main),
+      `./${path.normalize(manifest.main)}`,
       '--target',
       'node',
       '--external',
@@ -110,12 +118,12 @@ export async function buildProgramBundle(
       'typescript',
       '--outfile',
       outFile,
-    ], { env: { ...process.env, BUN_BE_BUN: '1' } }).catch((error: NodeJS.ErrnoException) => {
+    ], { cwd: pluginDir, env: { ...process.env, BUN_BE_BUN: '1' } }).catch((error: NodeJS.ErrnoException) => {
       throw error.code === 'ENOENT' ? new Error(`building a plugin needs bun: ${bunBin} was not found (https://bun.sh)`) : error;
     });
 
     const files: Record<string, string> = {
-      'dist/plugin.js': readFileSync(outFile).toString('base64'),
+      'dist/plugin.js': Buffer.from(normalizeModulePaths(readFileSync(outFile, 'utf8'))).toString('base64'),
     };
     return { manifest, bundle: { formatVersion: 4, entry: 'dist/plugin.js', files } };
   } finally {
