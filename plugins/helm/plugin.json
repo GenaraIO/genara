@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/helm",
-  "version": "1.48.0",
+  "version": "1.49.0",
   "displayName": "Helm Chart",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -36,8 +36,8 @@
     "genara/dockerfile": "^1.0.0",
     "genara/gitlab-ci-yml": "^1.0.0",
     "genara/postgresql": "^2.17.0",
-    "genara/goose": ">=0.2.0 <0.10.0",
-    "genara/alembic": ">=0.6.0 <0.13.0"
+    "genara/goose": ">=0.2.0 <0.11.0",
+    "genara/alembic": ">=0.6.0 <0.14.0"
   },
   "compatibleWith": {},
   "conflictsWith": ["genara/helm-chart"],
