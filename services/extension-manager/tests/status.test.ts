@@ -3,11 +3,16 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { completeWords, completionScript, readHelpWords } from '../src/completion';
-import { formatDoctor, formatStatus, readStatus } from '../src/status';
+import { formatDoctor, formatStatus, readStatus, runDoctor } from '../src/status';
 import type { FoundExtension } from '../../../packages/cli-kit/src/discovery';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'genara-status-'));
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
+const credentialsFile = process.env.GENARA_CREDENTIALS_FILE;
+afterAll(() => {
+  rmSync(dir, { recursive: true, force: true });
+  if (credentialsFile === undefined) delete process.env.GENARA_CREDENTIALS_FILE;
+  else process.env.GENARA_CREDENTIALS_FILE = credentialsFile;
+});
 
 describe('genara status', () => {
   it('names the login and the project of the folder, from the files alone', () => {
@@ -16,8 +21,23 @@ describe('genara status', () => {
     writeFileSync(path.join(root, '.genara', 'project.json'), JSON.stringify({ projectId: 'p1', backend: 'local' }));
     const status = readStatus(path.join(root, '.genara', 'sub'), { apiBase: 'https://app.genara.io', pat: 'x' });
     expect(status).toEqual({ login: { email: null, apiBase: 'https://app.genara.io', method: 'token' }, project: { folder: root, projectId: 'p1', backend: 'local' } });
-    expect(formatStatus(status)).toEqual(['signed in at https://app.genara.io (with a token)', `project p1 in ${root}`, 'the model lives local, in the database of genara studio']);
+    expect(formatStatus(status)).toEqual([`project p1 in ${root}`, 'the model lives local, in the database of genara studio', 'platform: signed in at https://app.genara.io (with a token)']);
     expect(formatStatus(readStatus(dir, null))).toEqual(['not signed in (genara login)', 'this folder belongs to no project (genara init, or genara link for one of the platform)']);
+  });
+
+  it('puts no login first in a local project (benchmark: an agent tried to log in), and keeps it first for a platform project', () => {
+    const local = path.join(dir, 'local');
+    const cloud = path.join(dir, 'cloud');
+    mkdirSync(path.join(local, '.genara'), { recursive: true });
+    mkdirSync(path.join(cloud, '.genara'), { recursive: true });
+    writeFileSync(path.join(local, '.genara', 'project.json'), JSON.stringify({ projectId: 'p2', backend: 'local' }));
+    writeFileSync(path.join(cloud, '.genara', 'project.json'), JSON.stringify({ projectId: 'p3', backend: 'cloud' }));
+    expect(formatStatus(readStatus(local, null))).toEqual([`project p2 in ${local}`, 'the model lives local, in the database of genara studio', 'platform: not signed in (only needed for platform projects)']);
+    expect(formatStatus(readStatus(cloud, null))).toEqual(['not signed in (genara login)', `project p3 in ${cloud}`, 'the model lives on the platform']);
+    process.env.GENARA_CREDENTIALS_FILE = path.join(dir, 'no-credentials.json');
+    const login = (cwd: string) => runDoctor(new Map(), '0.0.0', cwd).find((check) => check.check === 'login')!.detail;
+    expect(login(local)).toBe('platform: not signed in (only needed for platform projects)');
+    expect(login(cloud)).toBe('not signed in (genara login)');
   });
 
   it('doctor says what to fix', () => {

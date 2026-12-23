@@ -12,7 +12,7 @@ Genara turns a model of the system into code. You change the model with `genara 
 
 ## Find your way
 
-- `genara status` says which project this folder belongs to and where its model lives.
+- `genara status` says which project this folder belongs to and where its model lives. A local project needs no login.
 - `genara model --help` lists the parts of the model. `genara model <part> <verb> --help` shows each option with an example.
 - `genara model schema <part>` prints the fields and allowed values of a part, such as `tables` or `endpoints`.
 - Add `--json` to get JSON. An error names the field that failed and ends with a fixed exit code.

@@ -24,14 +24,18 @@ export function readStatus(cwd = process.cwd(), credentials: Credentials | null 
   };
 }
 
+const formatLogin = (login: Status['login']): string =>
+  login ? `signed in${login.email ? ` as ${login.email}` : ''} at ${login.apiBase}${login.method === 'token' ? ' (with a token)' : ''}` : 'not signed in (genara login)';
+
+// A local project needs no login: the project comes first, the platform login last and marked as optional.
+const formatLocalLogin = (login: Status['login']): string => `platform: ${login ? formatLogin(login) : 'not signed in (only needed for platform projects)'}`;
+
 export function formatStatus(status: Status): string[] {
-  const login = status.login
-    ? `signed in${status.login.email ? ` as ${status.login.email}` : ''} at ${status.login.apiBase}${status.login.method === 'token' ? ' (with a token)' : ''}`
-    : 'not signed in (genara login)';
+  const login = formatLogin(status.login);
   if (!status.project) return [login, 'this folder belongs to no project (genara init, or genara link for one of the platform)'];
   const { folder, projectId, backend } = status.project;
-  const where = backend === 'local' ? 'local, in the database of genara studio' : 'on the platform';
-  return [login, `project ${projectId} in ${folder}`, `the model lives ${where}`];
+  if (backend === 'local') return [`project ${projectId} in ${folder}`, 'the model lives local, in the database of genara studio', formatLocalLogin(status.login)];
+  return [login, `project ${projectId} in ${folder}`, 'the model lives on the platform'];
 }
 
 // bun on the PATH or in GENARA_BUN, as the render looks for it to build plugins in a folder.
@@ -57,7 +61,7 @@ export function runDoctor(extensions: Map<string, FoundExtension>, coreVersion: 
     else checks.push({ check: entry.name, ok: extension.version === coreVersion, detail: extension.version ?? 'unknown version', hint: extension.version === coreVersion ? undefined : `It differs from genara ${coreVersion}: genara extension upgrade.` });
   }
   const status = readStatus(cwd);
-  checks.push({ check: 'login', ok: true, detail: formatStatus(status)[0]! });
+  checks.push({ check: 'login', ok: true, detail: status.project?.backend === 'local' ? formatLocalLogin(status.login) : formatLogin(status.login) });
   if (status.project) {
     const spec = path.join(status.project.folder, '.genara', 'spec.json');
     const cloud = status.project.backend === 'cloud';
