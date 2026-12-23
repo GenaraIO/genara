@@ -15,9 +15,7 @@
 # - Trusted publisher on registry.genara.io for this repository and this workflow file, ref refs/heads/main.
 #   The job trades GitHub's OIDC token (audience registry.genara.io) at /oidc/token for a 15-minute publish token
 #   and ends it at /oidc/token/revoke when the step exits.
-# - Fallback while it exists: environment secret GENARA_CATALOG_PAT, a PAT of the catalog owner, scope
-#   plugin-service:write only. Remove it once trusted publishing has published once.
-#   Neither works: the publish job says so and stays green. Forks have no trusted publisher and no secrets.
+#   There is no fallback: when the trade fails, the publish job fails.
 name: Publish plugins to the catalog
 
 on:
@@ -132,8 +130,6 @@ jobs:
       # - Until then the old one refuses with "Unrecognized key": wait, retry, at most 30 times 60 s.
       # - Any other refusal stops at once. Versions published on an earlier attempt are skipped on the next.
       - name: Publish the versions the registry lacks
-        env:
-          PAT: ${{ secrets.GENARA_CATALOG_PAT }}
         run: |
           set -euo pipefail
           # Trusted publishing: a fresh GitHub OIDC token per attempt, traded for a publish token that lasts 15 minutes.
@@ -151,21 +147,16 @@ jobs:
             traded=
           }
           trap revoke EXIT
-          # The publish token may only write, so it reads the public catalog; the PAT reads the full one.
           sign_in() {
             revoke
-            if TOKEN=$(trade); then echo "::add-mask::$TOKEN"; traded=$TOKEN; catalog=/public/catalog
-            elif [ -n "$PAT" ]; then echo "::warning::Trusted publishing failed, publishing with GENARA_CATALOG_PAT."; TOKEN=$PAT; catalog=/catalog
-            else return 1
-            fi
+            TOKEN=$(trade) || return 1
+            echo "::add-mask::$TOKEN"; traded=$TOKEN
             auth="authorization: Bearer $TOKEN"
           }
           for attempt in $(seq 1 30); do
-            if ! sign_in; then
-              [ "$attempt" = 1 ] || { echo "::error::Trusted publishing stopped working after attempt 1."; exit 1; }
-              echo "::notice::No trusted publisher matched and GENARA_CATALOG_PAT is not set, nothing published."; exit 0
-            fi
-            curl -fsS -H "$auth" "$REGISTRY$catalog" | jq -r '.[] | "\(.path // .id)@\(.version)"' > live.txt
+            sign_in || { echo "::error::Trusted publishing failed on attempt $attempt: no publish token from $REGISTRY/oidc/token."; exit 1; }
+            # The publish token may only write, so it reads the public catalog.
+            curl -fsS -H "$auth" "$REGISTRY/public/catalog" | jq -r '.[] | "\(.path // .id)@\(.version)"' > live.txt
             failed=0 waiting=0
             for file in catalog/*.json; do
               ref=$(jq -r '"\(.manifest.id)@\(.version)"' "$file")
