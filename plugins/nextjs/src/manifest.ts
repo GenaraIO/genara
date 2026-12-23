@@ -3,9 +3,10 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/nextjs',
-  version: '0.14.0',
+  version: '0.14.1',
   displayName: 'Next.js UI for the monolith',
-  icon: 'file-code',
+  icon: 'assets/icon.png',
+  iconDark: 'assets/icon-dark.png',
   description:
     'Puts a Next.js app on top of the NestJS monolith, in the same process. Every GET endpoint of the UI service becomes a page, every endpoint an actor calls becomes a route handler, and the commands of the CLI service become a command line with a serve command. Pages and routes reach the services through the Nest app context, so calls between services stay in-process. bun run serve starts the UI, bun run build builds the app and one executable.',
   vendor: 'Genara',

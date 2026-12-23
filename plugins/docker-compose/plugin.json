@@ -1,9 +1,10 @@
 {
   "manifestVersion": 2,
   "id": "genara/docker-compose",
-  "version": "1.37.0",
+  "version": "1.37.1",
   "displayName": "Docker Compose",
-  "icon": "docker",
+  "icon": "assets/icon.png",
+  "iconDark": "assets/icon-dark.png",
   "description": "Alternative deployment backend: docker compose output that refuses loudly whenever a declared guarantee has no compose equivalent. One container per service, or, with one group of every service in io.genara.nestjs, one app container plus a container per database. Valkey and pgvector tools go into their own docker-compose.tools.yaml.",
   "vendor": "Genara",
   "category": "deployment",

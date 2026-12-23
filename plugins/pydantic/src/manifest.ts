@@ -17,9 +17,10 @@ const constraintMappings = Object.fromEntries(
 export const manifestSource = {
   manifestVersion: 2,
   id: 'genara/pydantic',
-  version: '1.20.0',
+  version: '1.20.1',
   displayName: 'Pydantic',
-  icon: 'pydantic',
+  icon: 'assets/icon.png',
+  iconDark: 'assets/icon-dark.png',
   description:
     'Generates each data type as a Pydantic BaseModel — the first declaration style outside TypeScript.',
   vendor: 'Genara',

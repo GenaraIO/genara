@@ -3,9 +3,10 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/valkey',
-  version: '0.11.0',
+  version: '0.11.1',
   displayName: 'Valkey',
-  icon: 'database-zap',
+  icon: 'assets/icon.png',
+  iconDark: 'assets/icon-dark.png',
   description:
     'Runs Valkey, the BSD-licensed Redis fork, as an external tool: a StatefulSet with the upstream image and a volume, every capability dropped, a Service for the Redis protocol port and the network rules its workflow arrows draw. Install it on a tool of the project. With genara/nestjs, every NestJS app with an arrow to the tool gets an ioredis client in its app module, reading <TOOL>_URL.',
   vendor: 'Genara',

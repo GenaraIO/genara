@@ -1,9 +1,10 @@
 {
   "manifestVersion": 2,
   "id": "genara/k3s",
-  "version": "1.14.0",
+  "version": "1.14.1",
   "displayName": "k3s",
-  "icon": "terraform",
+  "icon": "assets/icon.png",
+  "iconDark": "assets/icon-dark.png",
   "description": "Provisions machines and the k3s cluster as an OpenTofu root under operator-config/remote-server, plus the ordered genesis checklist GENESIS.md at the repository root.",
   "vendor": "Genara",
   "category": "infrastructure",

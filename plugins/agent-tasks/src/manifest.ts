@@ -3,9 +3,10 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/agent-tasks',
-  version: '0.11.0',
+  version: '0.11.1',
   displayName: 'Agent tasks',
-  icon: 'list-checks',
+  icon: 'assets/icon.png',
+  iconDark: 'assets/icon-dark.png',
   description:
     'One Markdown file, genara/tasks/requirements.md, stating what the specification asks for. When it changes, your own coding agent carries out the difference.',
   vendor: 'Genara',

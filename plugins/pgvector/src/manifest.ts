@@ -3,9 +3,10 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/pgvector',
-  version: '0.11.0',
+  version: '0.11.1',
   displayName: 'pgvector',
-  icon: 'postgresql',
+  icon: 'assets/icon.png',
+  iconDark: 'assets/icon-dark.png',
   description:
     'Runs PostgreSQL with the pgvector extension as an external tool: a StatefulSet with the upstream image and a volume, an identity, a Service for the SQL port and the network rules its workflow arrows draw. Dimension, vector type, metric and index are configured here and become an items table in the init script. With genara/nestjs, every NestJS app with an arrow to the tool gets a typed client in its app module.',
   vendor: 'Genara',

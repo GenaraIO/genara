@@ -1,9 +1,10 @@
 {
   "manifestVersion": 2,
   "id": "genara/valibot",
-  "version": "1.24.0",
+  "version": "1.24.1",
   "displayName": "Valibot",
-  "icon": "braces",
+  "icon": "assets/icon.png",
+  "iconDark": "assets/icon-dark.png",
   "description": "Generates each data type as a valibot schema plus its inferred type.",
   "vendor": "Genara",
   "category": "validation",

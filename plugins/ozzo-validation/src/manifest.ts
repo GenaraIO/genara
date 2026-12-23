@@ -8,9 +8,10 @@ const SELECTOR = `go+${STYLE}`;
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/ozzo-validation',
-  version: '0.6.0',
+  version: '0.6.1',
   displayName: 'Go ozzo-validation',
-  icon: 'list-checks',
+  icon: 'assets/icon.png',
+  iconDark: 'assets/icon-dark.png',
   description:
     'Generates each data type as a plain Go struct with a Validate() method: the rules as ozzo-validation code instead of tags. Gin calls Validate after the bind.',
   vendor: 'Genara',

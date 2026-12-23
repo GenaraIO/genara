@@ -3,9 +3,10 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/contract-md',
-  version: '0.6.0',
+  version: '0.6.1',
   displayName: 'Contract as Markdown',
-  icon: 'file-text',
+  icon: 'assets/icon.png',
+  iconDark: 'assets/icon-dark.png',
   description:
     'The specification as one Markdown contract, genara/CONTRACT.md, and a task file that tells your coding agent to check that the code implements every line of it.',
   vendor: 'Genara',

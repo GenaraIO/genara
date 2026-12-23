@@ -3,9 +3,10 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/renovate',
-  version: '0.6.0',
+  version: '0.6.1',
   displayName: 'Dependency updates (Renovate)',
-  icon: 'renovate',
+  icon: 'assets/icon.png',
+  iconDark: 'assets/icon-dark.png',
   description:
     'renovate.json5 at the repository root, so Renovate opens pull requests for outdated dependencies. The range strategy, schedule, automerge, labels, ignored paths and the pull request limit are options.',
   vendor: 'Genara',

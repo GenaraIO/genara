@@ -1,9 +1,10 @@
 {
   "manifestVersion": 2,
   "id": "genara/mongoose",
-  "version": "0.17.0",
+  "version": "0.17.1",
   "displayName": "Mongoose",
-  "icon": "mongoose",
+  "icon": "assets/icon.png",
+  "iconDark": "assets/icon-dark.png",
   "description": "Mongoose for a NestJS app: one @Schema class per collection of every MongoDB database its workflows connect it to (the whole project as one app: every database), a module per MongoDB database of genara/mongodb (a group of databases shares one) with MongooseModule wiring, and the connection variable. The collections, validators and migrate script come from genara/mongodb.",
   "vendor": "Genara",
   "category": "persistence",

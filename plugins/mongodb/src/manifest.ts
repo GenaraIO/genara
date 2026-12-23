@@ -3,9 +3,10 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/mongodb',
-  version: '2.18.0',
+  version: '2.18.1',
   displayName: 'MongoDB',
-  icon: 'mongodb',
+  icon: 'assets/icon.png',
+  iconDark: 'assets/icon-dark.png',
   description:
     'The document databases of the spec as MongoDB, for any language or ODM. The groups option says which databases share one MongoDB database; the others get one each. Per database databases/<group>/ holds collections.json (validator and indexes per collection, enum fields as allowed values), a migrate.mjs that makes the database match it on every deploy, its package.json, a Dockerfile.migrate and, with io.genara.gitlab-ci-yml, its own pipeline.',
   vendor: 'Genara',

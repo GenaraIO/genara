@@ -1,9 +1,10 @@
 {
   "manifestVersion": 2,
   "id": "genara/openbao",
-  "version": "1.21.0",
+  "version": "1.21.1",
   "displayName": "OpenBao",
-  "icon": "openbao",
+  "icon": "assets/icon.png",
+  "iconDark": "assets/icon-dark.png",
   "description": "Delivers declared secrets: KV paths, read policies and the service_secrets HCL on the OpenTofu side, the ESO wiring in the chart, and per service whether values arrive as environment variables or as files under /run/secrets.",
   "vendor": "Genara",
   "category": "secrets",

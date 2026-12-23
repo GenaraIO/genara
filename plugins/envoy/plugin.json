@@ -1,9 +1,10 @@
 {
   "manifestVersion": 2,
   "id": "genara/envoy",
-  "version": "0.19.0",
+  "version": "0.19.1",
   "displayName": "Front door (Envoy)",
-  "icon": "envoyproxy",
+  "icon": "assets/icon.png",
+  "iconDark": "assets/icon-dark.png",
   "description": "One stock Envoy as the single origin in front of every exposed service: it routes /<workload>/… to each one and strips identity headers. An endpoint an actor reaches in a workflow is public; every other path gets 403 until an authorization plugin wires ext_authz in. Per service: one workload may be served at / (catchAll), session-keyed paths may keep the cookie (cookiePrefixes). Additional hosts reach the same origin. Spans go to the collector globalEnv.OTEL_EXPORTER_OTLP_ENDPOINT names.",
   "vendor": "Genara",
   "category": "networking",

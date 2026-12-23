@@ -3,9 +3,10 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/spec-docs',
-  version: '0.14.0',
+  version: '0.14.1',
   displayName: 'Architecture document',
-  icon: 'book-open',
+  icon: 'assets/icon.png',
+  iconDark: 'assets/icon-dark.png',
   description:
     'docs/ARCHITECTURE.md rendered from the spec: services, their endpoints, the data types, the events and who may call whom — always current, because it is generated.',
   vendor: 'Genara',

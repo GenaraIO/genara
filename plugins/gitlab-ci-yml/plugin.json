@@ -1,9 +1,10 @@
 {
   "manifestVersion": 2,
   "id": "genara/gitlab-ci-yml",
-  "version": "1.25.0",
+  "version": "1.25.1",
   "displayName": "GitLab CI",
-  "icon": "gitlab",
+  "icon": "assets/icon.png",
+  "iconDark": "assets/icon-dark.png",
   "description": "Root child-pipeline wiring plus per-service test pipelines; later plugins append their own jobs to these files.",
   "vendor": "Genara",
   "category": "infrastructure",

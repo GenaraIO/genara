@@ -1,9 +1,10 @@
 {
   "manifestVersion": 2,
   "id": "genara/prettier",
-  "version": "1.19.0",
+  "version": "1.19.1",
   "displayName": "Prettier",
-  "icon": "prettier",
+  "icon": "assets/icon.png",
+  "iconDark": "assets/icon-dark.png",
   "description": "Formatting for a generated service: .prettierrc from options, ignore file, format script.",
   "vendor": "Genara",
   "category": "code-quality",

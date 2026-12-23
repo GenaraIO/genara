@@ -1,9 +1,10 @@
 {
   "manifestVersion": 2,
   "id": "genara/nestjs",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "displayName": "NestJS",
-  "icon": "nestjs",
+  "icon": "assets/icon.png",
+  "iconDark": "assets/icon-dark.png",
   "description": "NestJS apps for the services of a project. Each service is its own app, or you group services into one app: a module per service, direct calls inside the group and a controller only for what an actor calls. One group with every service is the whole project as one app. Every app gets health routes and, when it has variables, a zod schema of them checked at boot.",
   "vendor": "Genara",
   "category": "framework",

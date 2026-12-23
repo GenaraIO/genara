@@ -4,9 +4,10 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/fastapi',
-  version: '1.18.0',
+  version: '1.18.1',
   displayName: 'FastAPI',
-  icon: 'fastapi',
+  icon: 'assets/icon.png',
+  iconDark: 'assets/icon-dark.png',
   description:
     'A FastAPI service per spec service: router, Pydantic schemas, app entry point and project files — the Python counterpart of NestJS.',
   vendor: 'Genara',

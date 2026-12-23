@@ -19,9 +19,10 @@ const constraintMappings = Object.fromEntries(
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: "genara/zod",
-  version: "1.27.0",
+  version: "1.27.1",
   displayName: "Zod",
-  icon: "zod",
+  icon: "assets/icon.png",
+  iconDark: "assets/icon-dark.png",
   description:
     "Generates each data type as a zod schema plus its inferred type, instead of a class with decorators.",
   vendor: "Genara",

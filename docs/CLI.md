@@ -374,6 +374,10 @@ genara checks it first as the registry does and stops with the registry's code:
 - `ERR_ICON_NOT_SQUARE`: the picture is not square.
 - `ERR_ICON_MALFORMED`: the PNG cannot be read.
 
+The plugins of this repository carry `assets/icon.png` and `assets/icon-dark.png`. `bun scripts/plugin-icons.ts` draws
+them for a plugin whose `icon` still names a built-in mark (a simple-icons slug or a lucide name) and points its manifest
+at the two files. Raise the plugin's version with it, so the catalog workflow publishes the pictures.
+
 A published version keeps its icon; a new icon needs a new version.
 
 #### Trusted publishing from CI

@@ -3,9 +3,10 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/nats',
-  version: '0.9.0',
+  version: '0.9.1',
   displayName: 'NATS accounts',
-  icon: 'natsdotio',
+  icon: 'assets/icon.png',
+  iconDark: 'assets/icon-dark.png',
   description:
     'One NATS account per service identity: every stream lives in one STREAMS account, and each service imports only what its workflow arrows draw — publishing an event it emits, pulling and acking its own durable for an event it consumes.',
   vendor: 'Genara',

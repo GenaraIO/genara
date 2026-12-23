@@ -1,9 +1,10 @@
 {
   "manifestVersion": 2,
   "id": "genara/dockerfile",
-  "version": "1.29.0",
+  "version": "1.29.1",
   "displayName": "Dockerfile",
-  "icon": "docker",
+  "icon": "assets/icon.png",
+  "iconDark": "assets/icon-dark.png",
   "description": "Distroless container build per service from the framework plugin’s runtime profile, plus the image/manifest/scan CI jobs when gitlab-ci is installed.",
   "vendor": "Genara",
   "category": "infrastructure",

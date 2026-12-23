@@ -1,9 +1,10 @@
 {
   "manifestVersion": 2,
   "id": "genara/helm",
-  "version": "1.45.0",
+  "version": "1.45.1",
   "displayName": "Helm Chart",
-  "icon": "helm",
+  "icon": "assets/icon.png",
+  "iconDark": "assets/icon-dark.png",
   "description": "Generates the deployment Helm chart (workloads, identity, secrets wiring, routes) from the spec.",
   "vendor": "Genara",
   "category": "deployment",

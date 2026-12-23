@@ -34,9 +34,10 @@ const constraintMappings = Object.fromEntries(
 export const manifestSource = {
   manifestVersion: 2,
   id: 'genara/sqlmodel',
-  version: '1.18.0',
+  version: '1.18.1',
   displayName: 'SQLModel',
-  icon: 'table-2',
+  icon: 'assets/icon.png',
+  iconDark: 'assets/icon-dark.png',
   description:
     'Generates each data type as a SQLModel model — the base a SQLModel table builds on, without being one.',
   vendor: 'Genara',
