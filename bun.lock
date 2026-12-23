@@ -283,7 +283,7 @@
     },
     "plugins/docker-compose": {
       "name": "@genara/docker-compose",
-      "version": "1.38.0",
+      "version": "1.39.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -358,7 +358,7 @@
     },
     "plugins/helm": {
       "name": "@genara/helm",
-      "version": "1.46.0",
+      "version": "1.47.0",
       "dependencies": {
         "@genara-io/model": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
