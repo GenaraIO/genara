@@ -158,15 +158,27 @@ const argumentWord = (input: InputModel): string => {
   return input.required ? `<${name}>` : `[${name}]`;
 };
 
-function optionLine(input: InputModel): string {
-  const value = input.kind === 'boolean' ? '' : input.kind === 'number' ? ` <number${input.array ? '...' : ''}>` : input.kind === 'json' ? ` <json${input.array ? '...' : ''}>` : ` <value${input.array ? '...' : ''}>`;
+/** The value word of an option in help: the one the model names, else number or json by its kind, else the flag's own name. */
+const valueWord = (input: InputModel): string => input.placeholder ?? (input.kind === 'number' ? 'number' : input.kind === 'json' ? 'json' : input.flag);
+
+/**
+ * An option, and for a switch of a command that changes something (PATCH, PUT) its --no- form: there --no-x sends false,
+ * which is not the same as leaving x out. It is hidden in help and named in the switch's own line. A command of its own,
+ * or one that creates, takes the switch alone: leaving it out is its opposite.
+ */
+function optionLine(input: InputModel, negatable = false): string {
+  const value = input.kind === 'boolean' ? '' : ` <${valueWord(input)}${input.array ? '...' : ''}>`;
   const single = input.kind === 'number' ? 'parseNumber' : input.kind === 'json' ? 'parseJson' : '';
   const parser = !single ? '' : input.array ? `, collect(${single})` : `, ${single}`;
   const method = input.required && input.kind !== 'boolean' ? 'requiredOption' : 'option';
-  const line = `    .${method}(${q(`--${input.flag}${value}`)}, ${q(input.description || input.key)}${parser})`;
-  // A switch takes no value: --x sets it, --no-x clears it, neither leaves it out of the call.
-  return input.kind === 'boolean' ? `${line}\n    .option(${q(`--no-${input.flag}`)}, ${q(`the opposite of --${input.flag}`)})` : line;
+  const negated = negatable && input.kind === 'boolean';
+  const description = `${input.description || input.key}${negated ? `; --no-${input.flag} sets it to false` : ''}`;
+  const line = `    .${method}(${q(`--${input.flag}${value}`)}, ${q(description)}${parser})`;
+  return negated ? `${line}\n    .addOption(new Option(${q(`--no-${input.flag}`)}).hideHelp())` : line;
 }
+
+/** Whether the switches of a command have a --no- form: a client call that changes an entry. */
+const isNegatable = (command: CommandModel, mode: AppModel['mode']): boolean => mode === 'client' && ['PATCH', 'PUT'].includes(command.call?.method ?? '');
 
 // The args object from commander's values: positional arguments in order, then the options by their camel-case names.
 function collectArgs(command: CommandModel): string {
@@ -189,9 +201,10 @@ const helpers = (command: CommandModel): string[] => {
 };
 
 export function renderCommand(command: CommandModel, mode: AppModel['mode']): string {
+  const negatable = isNegatable(command, mode) && command.options.some((input) => input.kind === 'boolean');
   const head = [
     GENERATED,
-    "import type { Command } from 'commander';",
+    negatable ? "import { Option, type Command } from 'commander';" : "import type { Command } from 'commander';",
     `import { ${['commandFor', ...helpers(command)].join(', ')} } from '../program.js';`,
     `import type { ${command.argsType} } from '../types.js';`,
     mode === 'commands' ? `import { ${command.symbol} } from '../handlers/${command.file}.js';` : "import { call, print } from '../transport.js';",
@@ -201,7 +214,7 @@ export function renderCommand(command: CommandModel, mode: AppModel['mode']): st
     `    .description(${q(command.description)})`,
     ...(command.details ? [`    .addHelpText('after', ${q(`\n${command.details}`)})`] : []),
     ...command.arguments.map((input) => `    .argument(${q(argumentWord(input))}, ${q(input.description || input.key)})`),
-    ...command.options.map(optionLine),
+    ...command.options.map((input) => optionLine(input, negatable)),
     collectArgs(command),
   ];
   let body: string;

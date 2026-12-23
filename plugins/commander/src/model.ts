@@ -18,6 +18,8 @@ export type InputModel = {
   kind: ValueKind;
   array: boolean;
   required: boolean;
+  /** The word an option's value shows in help, from `--name <word>: text`; without one the help shows the flag's own name. */
+  placeholder?: string;
 };
 
 /** For a REST client command: the call it makes. */
@@ -111,14 +113,16 @@ const fieldsOf = (spec: Spec, dataTypeId: string | undefined): Field[] =>
         .sort((left, right) => String(left.createdAt ?? '').localeCompare(String(right.createdAt ?? '')) || String(left.id ?? left.name).localeCompare(String(right.id ?? right.name)))
     : [];
 
-// The modeling convention of a command line: a description `--name: text` makes the field an option, any other a positional argument.
-const OPTION_NOTE = /^--[a-z0-9-]+:\s*/i;
+// The modeling convention of a command line: a description `--name: text` makes the field an option, any other a positional
+// argument. `--name <word>: text` also names what the value is: `--spec <file>: the specification` shows `--spec <file>`.
+const OPTION_NOTE = /^--[a-z0-9-]+(?:\s+<([a-z0-9-]+)>)?:\s*/i;
 
 // Project, service and database are one word on every command, as in a path: serviceId is --service, serviceIds --services.
 const ENTITY_FLAGS: Record<string, string> = { projectId: 'project', serviceId: 'service', serviceIds: 'services', databaseId: 'database', databaseIds: 'databases' };
 
 function toInput(field: Field, inQuery = false): InputModel & { positional: boolean } {
   const description = (field.description ?? '').trim();
+  const placeholder = OPTION_NOTE.exec(description)?.[1];
   return {
     key: field.name,
     // A query names what it filters by as a path does (entityId is --entity), so a command and its list say it alike.
@@ -127,6 +131,7 @@ function toInput(field: Field, inQuery = false): InputModel & { positional: bool
     kind: field.enumId ? 'string' : (KINDS[field.dataTypeId] ?? 'json'),
     array: field.isArray === true,
     required: field.isRequired === true,
+    ...(placeholder ? { placeholder } : {}),
     positional: description !== '' && !OPTION_NOTE.test(description),
   };
 }

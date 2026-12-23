@@ -21,10 +21,12 @@ describe('a command line service', () => {
     const pack = store.read('services/tool-cli/src/commands/plugin-pack.ts')!;
     expect(pack).toContain('commandFor(program, ["plugin","pack"])');
     expect(pack).toContain('.argument("[dir]", "Plugin directory, default .")');
-    expect(pack).toContain('.option("--out <value>", "archive file")');
+    expect(pack).toContain('.option("--out <out>", "archive file")');
+    expect(pack).toContain('.option("--spec <file>", "the specification")');
     expect(pack).toContain('.option("--level <number>", "compression level", parseNumber)');
     expect(pack).toContain('.option("--dry-run", "write nothing")');
-    expect(pack).toContain('.option("--no-dry-run", "the opposite of --dry-run")');
+    // A command of its own takes a switch alone: leaving it out is its opposite.
+    expect(pack).not.toContain('--no-dry-run');
     expect(pack).toContain('.option("--weights <number...>", "one per file", collect(parseNumber))');
     expect(pack).toContain('"dryRun": options["dryRun"]');
     expect(store.read('services/tool-cli/src/handlers/plugin-pack.ts')).toContain('export async function pluginPack(args: PluginPackArgs)');
@@ -45,9 +47,15 @@ describe('a REST client group', () => {
   test('maps collection, item and action routes to nouns and verbs', async () => {
     const store = await render();
     const files = store.list().filter((path) => path.startsWith('services/shop-cli/src/commands/')).sort();
-    expect(files).toEqual(['orders-cancel.ts', 'orders-create.ts', 'orders-get.ts', 'orders-list.ts', 'shops-list.ts'].map((file) => `services/shop-cli/src/commands/${file}`));
+    expect(files).toEqual(['orders-cancel.ts', 'orders-create.ts', 'orders-get.ts', 'orders-list.ts', 'orders-update.ts', 'shops-list.ts'].map((file) => `services/shop-cli/src/commands/${file}`));
     const create = store.read('services/shop-cli/src/commands/orders-create.ts')!;
-    expect(create).toContain('.requiredOption("--shop <value>", "id of the shop")');
+    expect(create).toContain('.requiredOption("--shop <shop>", "id of the shop")');
+    expect(create).toContain('.option("--items <items...>", "Item ids")');
+    // A change sends false with --no-x, which is not leaving x out: hidden in help, named in the switch's line.
+    const update = store.read('services/shop-cli/src/commands/orders-update.ts')!;
+    expect(update).toContain("import { Option, type Command } from 'commander';");
+    expect(update).toContain('.option("--paid", "whether it is paid; --no-paid sets it to false")');
+    expect(update).toContain('.addOption(new Option("--no-paid").hideHelp())');
     expect(create).toContain('.requiredOption("--total <number>", "Total amount", parseNumber)');
     expect(create).toContain('path: `/shop-service/${encodeURIComponent(String(args["shop"]))}/orders`');
     expect(create).toContain('body: { "total": args["total"], "items": args["items"] }');

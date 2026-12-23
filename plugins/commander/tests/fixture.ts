@@ -19,6 +19,7 @@ export const SPEC: Partial<ProjectSpecification> = {
   dataTypes: {
     packArgs: { id: 'packArgs', name: 'PackArgs', createdAt: at, updatedAt: at },
     orderBody: { id: 'orderBody', name: 'OrderBody', createdAt: at, updatedAt: at },
+    orderPatch: { id: 'orderPatch', name: 'OrderPatch', createdAt: at, updatedAt: at },
   } as never,
   fields: {
     ...field('f1', 'packArgs', 'dir', 'STRING', 'Plugin directory, default .'),
@@ -28,6 +29,8 @@ export const SPEC: Partial<ProjectSpecification> = {
     ...field('f7', 'packArgs', 'weights', 'INTEGER', '--weights: one per file', { isArray: true }),
     ...field('f5', 'orderBody', 'total', 'DOUBLE', 'Total amount', { isRequired: true }),
     ...field('f6', 'orderBody', 'items', 'STRING', 'Item ids', { isArray: true }),
+    ...field('f8', 'packArgs', 'spec', 'STRING', '--spec <file>: the specification'),
+    ...field('f9', 'orderPatch', 'paid', 'BOOLEAN', 'whether it is paid'),
   } as never,
   endpoints: {
     e1: { id: 'e1', serviceId: 'cli', name: 'genara plugin pack', method: 'POST', path: '/plugin/pack', bodyDatatypeId: 'packArgs', description: 'Builds a plugin archive.' },
@@ -38,6 +41,7 @@ export const SPEC: Partial<ProjectSpecification> = {
     e6: { id: 'e6', serviceId: 'api', name: 'cancelOrder', method: 'POST', path: '/:shopId/orders/:id/cancel' },
     e7: { id: 'e7', serviceId: 'api', name: 'findShops', method: 'GET', path: '/' },
     e8: { id: 'e8', serviceId: 'cli', name: 'genara plugin', method: 'POST', path: '/plugin', description: 'Lists the plugins.\nExamples:\n  tool plugin' },
+    e9: { id: 'e9', serviceId: 'api', name: 'updateOrder', method: 'PATCH', path: '/:shopId/orders/:id', bodyDatatypeId: 'orderPatch' },
   } as never,
   plugins: [{ id: 'genara/commander', version: '0.2.0', enabled: true, serviceIds: ['cli'], configuration: { rules: {}, options: { clients: [{ name: 'shop-cli', serviceIds: ['api'] }], binPrefix: '' } } }] as never,
 };
