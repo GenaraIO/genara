@@ -1,5 +1,5 @@
 {
-  "name": "io.genara.service-log",
+  "name": "@genara/service-log",
   "version": "1.0.0",
   "private": true,
   "type": "module",

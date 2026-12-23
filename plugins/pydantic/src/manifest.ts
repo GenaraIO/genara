@@ -58,7 +58,6 @@ export const manifestSource = {
     ],
   },
   recognizes: RECOGNIZES,
-  migratesFrom: [],
 };
 
 const parsed = parseManifestV2(manifestSource);

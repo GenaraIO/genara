@@ -121,6 +121,5 @@
         "pathModels": "depends"
       }
     }
-  },
-  "migratesFrom": []
+  }
 }

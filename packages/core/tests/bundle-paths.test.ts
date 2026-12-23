@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { buildProgramBundle, normalizeModulePaths } from '../src/plugins/bundle';
 
-const PLUGIN = resolve(import.meta.dir, 'spec/fixtures/plugins/io.genara.monorepo-base');
+const PLUGIN = resolve(import.meta.dir, 'spec/fixtures/plugins/monorepo-base');
 const start = process.cwd();
 afterAll(() => process.chdir(start));
 

@@ -1,5 +1,5 @@
 {
-  "name": "io.genara.typescript",
+  "name": "@genara/typescript",
   "version": "1.4.0",
   "private": true,
   "type": "module",
@@ -13,6 +13,6 @@
   },
   "devDependencies": {
     "@types/bun": "latest",
-    "io.genara.monorepo-base": "workspace:*"
+    "@genara/monorepo-base": "workspace:*"
   }
 }

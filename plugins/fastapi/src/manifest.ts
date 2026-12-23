@@ -89,7 +89,6 @@ export const manifestSource = defineManifest({
       features: { pathModels: 'depends' },
     },
   },
-  migratesFrom: [],
 });
 
 export default manifestSource;

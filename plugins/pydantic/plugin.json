@@ -286,6 +286,5 @@
       "max_digits",
       "decimal_places"
     ]
-  },
-  "migratesFrom": []
+  }
 }

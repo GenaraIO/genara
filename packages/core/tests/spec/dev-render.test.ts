@@ -20,7 +20,7 @@ const { scanLocalPath } = await import('../../src/plugins/sources');
 const { watchProjectChanges } = await import('../../src/sync/changes');
 
 const DEV = join(dir, 'dev');
-const BASE = join(DEV, 'io.genara.monorepo-base');
+const BASE = join(DEV, 'monorepo-base');
 let specFile = '';
 const none = async () => ({ sources: [], folders: [] });
 

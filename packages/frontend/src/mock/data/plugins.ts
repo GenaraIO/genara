@@ -26,7 +26,6 @@ const classValidator: Plugin = {
     compatibleWith: {},
     conflictsWith: [],
     target: "service",
-    migratesFrom: ["class-validator"],
     contributes: {
       options: [
         {
@@ -126,7 +125,6 @@ const eslint: Plugin = {
     compatibleWith: {},
     conflictsWith: [],
     target: "service",
-    migratesFrom: ["eslint"],
     contributes: {
       options: [
         {
@@ -225,7 +223,6 @@ const prettier: Plugin = {
     compatibleWith: { "io.genara.eslint": "^1.0.0" },
     conflictsWith: [],
     target: "service",
-    migratesFrom: ["prettier"],
     contributes: {
       options: [
         {
@@ -275,7 +272,6 @@ const openApi: Plugin = {
     compatibleWith: {},
     conflictsWith: [],
     target: "service",
-    migratesFrom: ["openapi"],
     contributes: {
       options: [
         {

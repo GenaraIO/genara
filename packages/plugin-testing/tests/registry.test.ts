@@ -16,8 +16,6 @@ import {
   loadRegistryStack,
   readRegistryArtifact,
   readRegistryCatalog,
-  renameLegacyHostPackage,
-  renameLegacyImports,
   resolveRegistryPins,
   runStack,
   setRegistryFetch,
@@ -229,30 +227,6 @@ describe('a loaded plugin', () => {
     });
     const stack = await loadRegistryStack(pins, 'genara/app', { nodeModules: nodeModules() });
     expect(stack.map((plugin) => plugin.manifest.id)).toEqual(['genara/base', 'genara/lint', 'genara/app']);
-  });
-});
-
-describe('bundles built under an older SDK name', () => {
-  it('renames the four old package names with their subpaths, and nothing else', () => {
-    expect(renameLegacyHostPackage('@genara-io/sdk')).toBe('@genara-io/plugin-sdk');
-    expect(renameLegacyHostPackage('@genara-io/sdk/declaration')).toBe('@genara-io/plugin-sdk/declaration');
-    expect(renameLegacyHostPackage('@genara-io/sdk-spec')).toBe('@genara-io/model');
-    expect(renameLegacyHostPackage('@knochengesichters1/plugin-sdk')).toBe('@genara-io/plugin-sdk');
-    expect(renameLegacyHostPackage('@knochengesichters1/project-specification-ts')).toBe('@genara-io/model');
-    expect(renameLegacyHostPackage('@knochengesichters1/genarajs')).toBe('@knochengesichters1/genarajs');
-    expect(renameLegacyHostPackage('@genara-io/sdkx')).toBe('@genara-io/sdkx');
-  });
-
-  it('rewrites static and dynamic imports in the .js files and leaves other files alone', () => {
-    const files = {
-      'plugin.js': base64(`import { a } from "@genara-io/sdk";\nconst b = await import('@genara-io/sdk-spec');\nimport c from "@knochengesichters1/genarajs";`),
-      'data.json': base64('{"from": "@genara-io/sdk"}'),
-    };
-    const out = renameLegacyImports({ formatVersion: 4, entry: 'plugin.js', files });
-    expect(Buffer.from(out.files['plugin.js']!, 'base64').toString('utf8')).toBe(`import { a } from "@genara-io/plugin-sdk";\nconst b = await import('@genara-io/model');\nimport c from "@knochengesichters1/genarajs";`);
-    expect(out.files['data.json']).toBe(files['data.json']);
-    const plain = { 'plugin.js': base64('export default {};') };
-    expect(renameLegacyImports({ formatVersion: 4, entry: 'plugin.js', files: plain }).files).toEqual(plain);
   });
 });
 

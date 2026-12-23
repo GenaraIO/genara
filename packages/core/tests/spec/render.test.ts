@@ -86,12 +86,12 @@ const registryCalls: string[] = [];
 
 // The fixture as 2.0.0 with one more ignore line; the registry fake serves only 1.9.0.
 async function prepareNextVersion(): Promise<void> {
-  const target = join(NEXT, 'io.genara.monorepo-base');
-  cpSync(join(PLUGINS, 'io.genara.monorepo-base'), target, { recursive: true });
+  const target = join(NEXT, 'monorepo-base');
+  cpSync(join(PLUGINS, 'monorepo-base'), target, { recursive: true });
   const manifest = JSON.parse(readFileSync(join(target, 'plugin.json'), 'utf8')) as Record<string, unknown>;
   writeFileSync(join(target, 'plugin.json'), JSON.stringify({ ...manifest, version: '2.0.0' }));
   writeFileSync(join(target, 'src/apply.ts'), readFileSync(join(target, 'src/apply.ts'), 'utf8').replace('node_modules/\n', 'node_modules/\n# next\n'));
-  const old = await buildProgramBundle(join(PLUGINS, 'io.genara.monorepo-base'));
+  const old = await buildProgramBundle(join(PLUGINS, 'monorepo-base'));
   setRegistryFetch(async (input) => {
     registryCalls.push(input);
     if (input.endsWith('/1.9.0')) return new Response(JSON.stringify({ packageVersion: 1, manifest: old.manifest, bundle: old.bundle }), { status: 200 });
@@ -243,7 +243,7 @@ describe('a spec file render without --plugins', () => {
     rowId = bodyOf<{ id: string }>(await call('POST', 'plugin/local', { path: LOCAL })).id;
     // The same plugin and version, rendering one more line: a render with it shows that --plugins was taken.
     cpSync(PLUGINS, OWN, { recursive: true });
-    const apply = join(OWN, 'io.genara.monorepo-base', 'src/apply.ts');
+    const apply = join(OWN, 'monorepo-base', 'src/apply.ts');
     writeFileSync(apply, readFileSync(apply, 'utf8').replace('node_modules/\n', 'node_modules/\n# from --plugins\n'));
     spec = JSON.parse(JSON.stringify(await buildProjectSpecification(projectId)));
     process.env.GENARA_REGISTRY_URL = 'https://registry.test';
@@ -288,7 +288,7 @@ describe('a spec file render without --plugins', () => {
         `genara/nowhere@1.0.0: not found; local: no local plugin has this id (looked in ${LOCAL}); registry: the registry is switched off (GENARA_REGISTRY_URL is empty)`,
       ]);
       expect((await syncRenderCommand({ spec: writeSpec('other-version-spec', [{ id: BASE, version: '3.0.0' }]), into })).errors).toEqual([
-        `${BASE}@3.0.0: not found; local: the local plugin at ${join(LOCAL, 'io.genara.monorepo-base')} is version 1.9.0; registry: the registry is switched off (GENARA_REGISTRY_URL is empty)`,
+        `${BASE}@3.0.0: not found; local: the local plugin at ${join(LOCAL, 'monorepo-base')} is version 1.9.0; registry: the registry is switched off (GENARA_REGISTRY_URL is empty)`,
       ]);
     } finally {
       process.env.GENARA_REGISTRY_URL = 'https://registry.test';

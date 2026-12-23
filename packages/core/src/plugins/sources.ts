@@ -169,23 +169,8 @@ export async function loadDirectorySource(source: LocalSource, nodeModules: stri
   return loadBundle(manifest, bundle, findAncestorModules(source.location) ?? nodeModules);
 }
 
-// A bare import of the host packages inside a bundle: from or import( , then @knochengesichters1/name or @genara-io/name with an optional subpath, or typescript.
-const HOST_IMPORT = /(\bfrom\s*|\bimport\s*\(\s*)(["'])((?:@(?:knochengesichters1|genara-io)\/[a-z-]+|typescript)(?:\/[A-Za-z/-]+)?)\2/g;
-
-// Bundles built before a rename import the SDK under an older name; the same code ships under the current ones.
-const LEGACY_HOST_PACKAGES: Record<string, string> = {
-  '@knochengesichters1/plugin-sdk': '@genara-io/plugin-sdk',
-  '@knochengesichters1/project-specification-ts': '@genara-io/model',
-  '@genara-io/sdk': '@genara-io/plugin-sdk',
-  '@genara-io/sdk-spec': '@genara-io/model',
-  '@knochengesichters1/genarajs': '@genara-io/genarajs',
-};
-
-/** The specifier under the current package name; a specifier that was never renamed comes back as it is. */
-export function renameLegacyHostPackage(specifier: string): string {
-  const legacy = Object.keys(LEGACY_HOST_PACKAGES).find((name) => specifier === name || specifier.startsWith(`${name}/`));
-  return legacy ? LEGACY_HOST_PACKAGES[legacy]! + specifier.slice(legacy.length) : specifier;
-}
+// A bare import of the host packages inside a bundle: from or import( , then @genara-io/name with an optional subpath, or typescript.
+const HOST_IMPORT = /(\bfrom\s*|\bimport\s*\(\s*)(["'])((?:@genara-io\/[a-z-]+|typescript)(?:\/[A-Za-z/-]+)?)\2/g;
 
 // The file a package specifier points to, read from the package's own exports or main; null when it cannot be told.
 function resolveHostEntry(specifier: string, nodeModules: string): string | null {
@@ -209,9 +194,8 @@ export function pinHostImports(bundle: Parameters<typeof loadPluginFromBundle>[1
     Object.entries(bundle.files).map(([file, base64]) => {
       if (!file.endsWith('.js')) return [file, base64];
       const text = Buffer.from(base64, 'base64').toString('utf8').replace(HOST_IMPORT, (_match, lead: string, quote: string, specifier: string) => {
-        const current = renameLegacyHostPackage(specifier);
-        const target = resolveHostEntry(current, nodeModules);
-        return `${lead}${quote}${target ?? current}${quote}`;
+        const target = resolveHostEntry(specifier, nodeModules);
+        return `${lead}${quote}${target ?? specifier}${quote}`;
       });
       return [file, Buffer.from(text, 'utf8').toString('base64')];
     }),

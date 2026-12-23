@@ -255,6 +255,5 @@
     "formats": {
       "isoDate": "date"
     }
-  },
-  "migratesFrom": []
+  }
 }

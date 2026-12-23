@@ -1,4 +1,4 @@
-export { GENARA_ENGINE_VERSION, TEMPLIFY_ENGINE_VERSION } from './engine-version.js';
+export { GENARA_ENGINE_VERSION } from './engine-version.js';
 export { definePlugin, type PluginModule } from './define-plugin.js';
 export { PLUGIN_ICONS, type PluginIconName } from './plugin-icons.js';
 export type {
@@ -26,7 +26,6 @@ export {
   checkTextValue,
   compileTextPattern,
   defineManifest,
-  engineRange,
   MAX_TEXT_LENGTH,
   parseManifestV2,
   pathEntrySchema,

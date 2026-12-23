@@ -1,6 +1,6 @@
 import { satisfies } from '@genara-io/plugin-sdk';
 import { GENARA_ENGINE_VERSION } from '@genara-io/plugin-sdk';
-import { engineRange, type PluginManifestV2 } from '@genara-io/plugin-sdk';
+import type { PluginManifestV2 } from '@genara-io/plugin-sdk';
 
 /**
  * Root→leaf total order. Edges are hard dependencies plus soft extends targets that are present;
@@ -69,9 +69,9 @@ export function validateStack(manifests: PluginManifestV2[], context: ValidateCo
   }
 
   for (const manifest of manifests) {
-    if (!satisfies(engineVersion, engineRange(manifest))) {
+    if (!satisfies(engineVersion, manifest.engines.genara)) {
       errors.push(
-        `${manifest.id}: needs engine ${engineRange(manifest)}, this host is ${engineVersion}`,
+        `${manifest.id}: needs engine ${manifest.engines.genara}, this host is ${engineVersion}`,
       );
     }
     if (manifest.engines.spec && context.specVersion && !satisfies(context.specVersion, manifest.engines.spec)) {

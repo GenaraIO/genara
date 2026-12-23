@@ -40,6 +40,5 @@
     "module": "@nestjs/swagger",
     "optionalMarkers": ["ApiPropertyOptional"],
     "optionKeys": { "required": "required", "isArray": "isArray", "type": "type" }
-  },
-  "migratesFrom": []
+  }
 }

@@ -15,6 +15,5 @@
   "compatibleWith": {},
   "conflictsWith": [],
   "target": "project",
-  "contributes": {},
-  "migratesFrom": []
+  "contributes": {}
 }

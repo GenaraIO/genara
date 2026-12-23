@@ -204,7 +204,7 @@ export type PluginManifest = PluginIconUrls & {
   vendor: string;
   category?: PluginCategory;
   docsUrl?: string;
-  engines?: { genara?: string; templify?: string; spec?: string };
+  engines?: { genara?: string; spec?: string };
   main?: string;
   ownedPaths?: string[];
   dependencies?: Record<string, string>;
@@ -215,7 +215,6 @@ export type PluginManifest = PluginIconUrls & {
   // What the drawer offers to limit an installation to; absent means derived (scopeOf).
   scope?: ScopeKind[];
   contributes?: PluginContributes;
-  migratesFrom?: string[];
 };
 
 export type ContributedDeclarationStyle = DeclarationStyleContribution & {

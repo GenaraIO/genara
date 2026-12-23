@@ -139,6 +139,5 @@
         "default": true
       }
     ]
-  },
-  "migratesFrom": []
+  }
 }

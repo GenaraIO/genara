@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { checkTextValue, compileTextPattern, engineRange, parseManifestV2, pluginManifestV2Schema } from '../src/manifest';
+import { checkTextValue, compileTextPattern, parseManifestV2, pluginManifestV2Schema } from '../src/manifest';
 import { configSchemaFor, defaultConfig, mergeConfig } from '../src/manifest-config';
 
 const base = {
@@ -88,20 +88,12 @@ describe('manifest v2', () => {
     expect(result.errors.some((error) => error.includes('engines.genara'))).toBe(true);
   });
 
-  it('still parses engines.templify from manifests published before the rename, unchanged', () => {
-    const result = parseManifestV2({ ...base, engines: { templify: '^2.0.0' } });
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.manifest.engines).toEqual({ templify: '^2.0.0' });
-    expect(engineRange(result.manifest)).toBe('^2.0.0');
-  });
-
-  it('wants exactly one of engines.genara and engines.templify', () => {
-    for (const engines of [{}, { spec: '^9.0.0' }, { genara: '^2.0.0', templify: '^2.0.0' }]) {
+  it('wants engines.genara, and refuses its old name templify', () => {
+    for (const engines of [{}, { spec: '^9.0.0' }, { templify: '^2.0.0' }, { genara: '^2.0.0', templify: '^2.0.0' }]) {
       const result = parseManifestV2({ ...base, engines });
       expect(result.ok).toBe(false);
       if (result.ok) continue;
-      expect(result.errors.some((error) => error.startsWith('engines.genara'))).toBe(true);
+      expect(result.errors.some((error) => error.startsWith('engines.genara') || error.includes('templify'))).toBe(true);
     }
   });
 });

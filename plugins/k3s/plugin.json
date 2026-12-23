@@ -24,6 +24,5 @@
   "compatibleWith": {},
   "conflictsWith": ["genara/terraform-node"],
   "target": "project",
-  "contributes": {},
-  "migratesFrom": []
+  "contributes": {}
 }

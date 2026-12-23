@@ -59,7 +59,7 @@
     },
     "packages/engine": {
       "name": "@genara-io/engine",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "dependencies": {
         "@genara-io/model": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -132,7 +132,7 @@
     },
     "packages/plugin-sdk": {
       "name": "@genara-io/plugin-sdk",
-      "version": "0.13.0",
+      "version": "0.14.0",
       "bin": {
         "genara-plugin-manifest": "bin/genara-plugin-manifest",
       },
@@ -154,7 +154,7 @@
     },
     "packages/plugin-testing": {
       "name": "@genara-io/plugin-testing",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@genara-io/engine": "workspace:^",
         "@genara-io/model": "workspace:^",
@@ -172,7 +172,7 @@
     },
     "packages/sync": {
       "name": "@genara-io/sync",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": {
         "@genara-io/engine": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -769,6 +769,9 @@
       "version": "0.4.0",
       "bin": {
         "genara-model": "dist/bin/model.js",
+        "genara-install": "dist/bin/install.js",
+        "genara-uninstall": "dist/bin/uninstall.js",
+        "genara-ls": "dist/bin/ls.js",
       },
       "dependencies": {
         "commander": "^14.0.0",
@@ -784,8 +787,6 @@
       "version": "0.4.0",
       "bin": {
         "genara-plugin": "dist/bin/plugin.js",
-        "genara-publish": "dist/bin/publish.js",
-        "genara-render": "dist/bin/render.js",
       },
       "dependencies": {
         "commander": "^14.0.0",

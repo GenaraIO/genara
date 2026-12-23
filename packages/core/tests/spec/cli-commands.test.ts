@@ -68,7 +68,7 @@ describe('cli commands', () => {
 
   it('publishes the plugin of one folder, whatever the folder is called, through the registry fake', async () => {
     const plugin = join(dir, 'single', 'anything');
-    cpSync(join(PLUGINS, 'io.genara.monorepo-base'), plugin, { recursive: true, filter: (source) => !source.includes('node_modules') });
+    cpSync(join(PLUGINS, 'monorepo-base'), plugin, { recursive: true, filter: (source) => !source.includes('node_modules') });
     const posts: string[] = [];
     setRegistryFetch(async (input, init) => {
       if (input.endsWith('/catalog')) return new Response('[]', { status: 200 });
@@ -82,7 +82,7 @@ describe('cli commands', () => {
 
   it('in CI with only an identity token trades it, publishes with the publish token and ends it afterwards', async () => {
     const plugin = join(dir, 'trusted', 'base');
-    cpSync(join(PLUGINS, 'io.genara.monorepo-base'), plugin, { recursive: true, filter: (source) => !source.includes('node_modules') });
+    cpSync(join(PLUGINS, 'monorepo-base'), plugin, { recursive: true, filter: (source) => !source.includes('node_modules') });
     const calls: string[] = [];
     setRegistryFetch(async (input, init) => {
       const auth = (init?.headers as Record<string, string> | undefined)?.authorization ?? 'none';
@@ -115,13 +115,13 @@ describe('cli commands', () => {
 
   it('with --scan publishes every plugin below the folder, skips what genara refuses and never enters node_modules or tests', async () => {
     const root = join(dir, 'scan');
-    cpSync(join(PLUGINS, 'io.genara.monorepo-base'), join(root, 'nested', 'base'), { recursive: true, filter: (source) => !source.includes('node_modules') });
+    cpSync(join(PLUGINS, 'monorepo-base'), join(root, 'nested', 'base'), { recursive: true, filter: (source) => !source.includes('node_modules') });
     mkdirSync(join(root, 'other'), { recursive: true });
     writeFileSync(join(root, 'other', 'plugin.json'), '{"manifestVersion":2,"name":"a broken plugin"}');
     mkdirSync(join(root, 'i18n', 'de'), { recursive: true });
     writeFileSync(join(root, 'i18n', 'de', 'plugin.json'), '{"title":"Plugins"}');
-    cpSync(join(PLUGINS, 'io.genara.monorepo-base'), join(root, 'tests', 'fixtures', 'base'), { recursive: true, filter: (source) => !source.includes('node_modules') });
-    cpSync(join(PLUGINS, 'io.genara.monorepo-base'), join(root, 'node_modules', 'copy'), { recursive: true, filter: (source) => !source.includes('node_modules') });
+    cpSync(join(PLUGINS, 'monorepo-base'), join(root, 'tests', 'fixtures', 'base'), { recursive: true, filter: (source) => !source.includes('node_modules') });
+    cpSync(join(PLUGINS, 'monorepo-base'), join(root, 'node_modules', 'copy'), { recursive: true, filter: (source) => !source.includes('node_modules') });
     const posts: string[] = [];
     setRegistryFetch(async (input, init) => {
       if (input.endsWith('/catalog')) return new Response('[]', { status: 200 });
@@ -137,7 +137,7 @@ describe('cli commands', () => {
 
   it('names the registry it publishes to and the code a refused version came back with', async () => {
     const catalog = join(dir, 'refused');
-    cpSync(join(PLUGINS, 'io.genara.monorepo-base'), join(catalog, 'base'), { recursive: true, filter: (source) => !source.includes('node_modules') });
+    cpSync(join(PLUGINS, 'monorepo-base'), join(catalog, 'base'), { recursive: true, filter: (source) => !source.includes('node_modules') });
     setRegistryFetch(async (input) => {
       if (input.endsWith('/catalog')) return new Response('[]', { status: 200 });
       return new Response(JSON.stringify({ status: 400, code: 'ERR_ARTIFACT_VERSION_NOT_A_BUMP' }), { status: 400 });

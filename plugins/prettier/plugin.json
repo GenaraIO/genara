@@ -40,6 +40,5 @@
         ]
       }
     ]
-  },
-  "migratesFrom": ["prettier"]
+  }
 }

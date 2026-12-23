@@ -298,8 +298,5 @@
       "ValidateNested",
       "Validate"
     ]
-  },
-  "migratesFrom": [
-    "class-validator"
-  ]
+  }
 }

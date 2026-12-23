@@ -1,5 +1,5 @@
 // The SCHEMA version a plugin's `engines.spec` range is checked against — not this package's
-// npm version. 9.0.0 removed `repository`: the layout is the io.genara.monorepo-base plugin again.
+// npm version. 9.0.0 removed `repository`: the layout is the genara/monorepo-base plugin again.
 // 9.1.0 added the optional `plugins[].serviceConfiguration`, 9.2.0 the `cronjob` workflow element,
 // 9.3.0 the optional `relations` (project-specification-ts#15), 9.4.0 the optional `tables`. 9.5.0: tables belong
 // to `databases`, workflows gain database/bucket elements with an access level on the arrow, access comes from arrows.

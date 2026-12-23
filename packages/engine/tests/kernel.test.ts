@@ -81,7 +81,7 @@ describe('orderPlugins', () => {
 describe('validateStack', () => {
   it('flags missing hard dependencies, engine mismatches and conflicts', () => {
     const needy = manifest({ id: 'genara/needy', dependencies: { 'genara/absent': '^1.0.0' } });
-    const oldEngine = manifest({ id: 'genara/old', engines: { templify: '^1.0.0' } });
+    const oldEngine = manifest({ id: 'genara/old', engines: { genara: '^1.0.0' } });
     const first = manifest({ id: 'genara/first', conflictsWith: ['genara/second'] });
     const second = manifest({ id: 'genara/second' });
 

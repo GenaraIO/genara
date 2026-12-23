@@ -26,6 +26,5 @@
   "compatibleWith": {},
   "conflictsWith": ["genara/gitlab-ci"],
   "target": "project",
-  "contributes": {},
-  "migratesFrom": []
+  "contributes": {}
 }

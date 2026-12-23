@@ -188,30 +188,16 @@
           "pattern": "^\\s*(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?)(\\s+(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?))*\\s*$",
           "description": "SemVer range against the host API version (GENARA_ENGINE_VERSION), e.g. ^2.0.0."
         },
-        "templify": {
-          "type": "string",
-          "pattern": "^\\s*(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?)(\\s+(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?))*\\s*$",
-          "description": "Old name of `genara`, still read so published manifests parse. Write `genara`; never both."
-        },
         "spec": {
           "type": "string",
           "pattern": "^\\s*(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?)(\\s+(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?))*\\s*$"
         }
       },
+      "required": [
+        "genara"
+      ],
       "additionalProperties": false,
-      "description": "Engine ranges the plugin is built against. `spec` is the specification major the host pins.",
-      "oneOf": [
-        {
-          "required": [
-            "genara"
-          ]
-        },
-        {
-          "required": [
-            "templify"
-          ]
-        }
-      ]
+      "description": "Engine ranges the plugin is built against. `spec` is the specification major the host pins."
     },
     "main": {
       "type": "string",
@@ -2144,12 +2130,11 @@
       "description": "The task an AI plugin carries, as Markdown, versioned with the artifact (KONZEPT §10.1)."
     },
     "migratesFrom": {
-      "default": [],
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "Inert since 2026-09-08; still parsed for existing published manifests."
+      "description": "Inert; accepted only so manifests published before 2026-12-23 parse. Leave it out."
     }
   },
   "required": [

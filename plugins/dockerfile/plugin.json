@@ -33,6 +33,5 @@
   "conflictsWith": [],
   "target": "project",
   "scope": ["service"],
-  "contributes": {},
-  "migratesFrom": []
+  "contributes": {}
 }

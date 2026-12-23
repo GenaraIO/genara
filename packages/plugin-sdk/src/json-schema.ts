@@ -41,7 +41,6 @@ const DESCRIPTIONS: Record<string, string> = {
   iconDark: 'The relative path of a PNG for dark backgrounds, with the same rules as an icon file; a path only, never a name.',
   engines: 'Engine ranges the plugin is built against. `spec` is the specification major the host pins.',
   'engines.genara': 'SemVer range against the host API version (GENARA_ENGINE_VERSION), e.g. ^2.0.0.',
-  'engines.templify': 'Old name of `genara`, still read so published manifests parse. Write `genara`; never both.',
   main: 'Entry module exporting `default { apply }` (use `definePlugin`). Relative path inside the plugin.',
   skill: 'The task an AI plugin carries, as Markdown, versioned with the artifact (KONZEPT §10.1).',
   appendPaths: 'Paths only transition(before, now) may create, such as migrations: render never writes there and a sync never deletes there. Same glob rules as ownedPaths.',
@@ -54,7 +53,7 @@ const DESCRIPTIONS: Record<string, string> = {
   scope: 'What the installation can be limited to: `service`, `database`, `job`, `tool`; empty offers nothing. Absent: derived from `target` and `contributes`.',
   contributes: 'What the plugin adds beyond files: user-facing options and rules, data types, type mappings, and the model declaration it renders types with.',
   recognizes: 'Reading direction for the spec importer: how this plugin’s output is recognised in foreign code. Only what inverting `typeMappings` cannot say.',
-  migratesFrom: 'Inert since 2026-09-08; still parsed for existing published manifests.',
+  migratesFrom: 'Inert; accepted only so manifests published before 2026-12-23 parse. Leave it out.',
   'contributes.options': 'Settings the user can change in the stack builder. Read them from `ctx.config.options`.',
   'contributes.rules': 'Lint-style rules with a severity the user can override. Read them from `ctx.config.rules`.',
   'contributes.dataTypes': 'New data types the spec may reference, each with its mappings per selector.',
@@ -142,11 +141,6 @@ export function pluginManifestJsonSchema(): JsonSchema {
     if (!node) throw new Error(`json-schema: no field at "${path}" to describe`);
     node.description = description;
   }
-
-  // The parser wants exactly one of engines.genara / engines.templify (superRefine), which
-  // toJSONSchema drops — same check, put back.
-  const engines = at(schema, 'engines');
-  if (engines) engines.oneOf = [{ required: ['genara'] }, { required: ['templify'] }];
 
   return {
     $schema: 'http://json-schema.org/draft-07/schema#',

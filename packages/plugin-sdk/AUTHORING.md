@@ -6,7 +6,7 @@
 ## Folder layout
 
 ```
-plugins/io.genara.<name>/
+plugins/<name>/
 ├── plugin.json          the manifest (schema: src/manifest.ts in this package)
 ├── src/apply.ts         the program: export default definePlugin({ apply })
 ├── src/manifest.ts      recommended: the source of plugin.json, `export default defineManifest({…})`
@@ -40,7 +40,7 @@ import { defineManifest } from "@genara-io/plugin-sdk";
 
 export default defineManifest({
   manifestVersion: 2,
-  id: "io.genara.example",
+  id: "genara/example",
   // …
 });
 ```
@@ -60,8 +60,8 @@ test("plugin.json is up to date", async () => {
 
 - `bun run manifest` writes `plugin.json`. `genara-plugin-manifest --check` only checks and exits with 1 when the file is stale.
 - `defineManifest` returns the object unchanged. `plugin.json` holds exactly what you wrote, no defaults filled in.
-- `defineManifest` checks at load time what TypeScript cannot see: the reverse-DNS id, semver ranges and paths.
-- The model is `io.genara.zod`. pydantic and sqlmodel still use their own `scripts/write-manifest.ts`. The rest has handwritten JSON.
+- `defineManifest` checks at load time what TypeScript cannot see: the namespace-path id, semver ranges and paths.
+- The model is `genara/zod`. pydantic and sqlmodel still use their own `scripts/write-manifest.ts`. The rest has handwritten JSON.
 
 ### Write the declaration (`modelDeclaration`) with types
 
@@ -105,7 +105,7 @@ The orchestrator refuses it with a clear error.
 ```jsonc
 {
   "manifestVersion": 2,
-  "id": "io.genara.eslint",
+  "id": "genara/eslint",
   "version": "1.0.0",
   "displayName": "ESLint",
   "description": "Flat-config linting for generated services.",
@@ -115,13 +115,12 @@ The orchestrator refuses it with a clear error.
   "engines": { "genara": "^2.0.0", "spec": "^9.0.0" },
   "main": "src/apply.ts",
   "ownedPaths": [],
-  "dependencies": { "io.genara.nestjs": ">=0.1.0 <0.3.0" },
-  "extends": { "io.genara.prettier": "^1.0.0", "io.genara.gitlab-ci": "^1.0.0" },
+  "dependencies": { "genara/nestjs": ">=0.1.0 <0.3.0" },
+  "extends": { "genara/prettier": "^1.0.0", "genara/gitlab-ci-yml": "^1.0.0" },
   "compatibleWith": {},
   "conflictsWith": [],
   "target": "service",
-  "contributes": { "options": [/* … */], "rules": [/* … */] },
-  "migratesFrom": ["eslint"]
+  "contributes": { "options": [/* … */], "rules": [/* … */] }
 }
 ```
 
@@ -188,7 +187,7 @@ export default definePlugin({
     });
 
     // React to other plugins: manifests are data, visible to all:
-    if (ctx.plugins.has("io.genara.prettier")) { /* … */ }
+    if (ctx.plugins.has("genara/prettier")) { /* … */ }
   },
 });
 ```

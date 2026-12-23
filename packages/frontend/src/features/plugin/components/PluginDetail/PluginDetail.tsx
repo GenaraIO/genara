@@ -130,8 +130,7 @@ function PluginDetailView({
       t("detail.updated", { name, version: manifest.version }),
     );
 
-  // Manifests published before the rename carry the same range as engines.templify.
-  const engine = manifest.engines?.genara ?? manifest.engines?.templify;
+  const engine = manifest.engines?.genara;
   const released = releaseDateOf(versions, manifest.version);
   const firstRelease = firstReleaseOf(versions);
   const detailRows: [string, string][] = [

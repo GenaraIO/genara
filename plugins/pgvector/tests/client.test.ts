@@ -153,7 +153,7 @@ describe('genara/pgvector clients for NestJS', () => {
   it('renders the same files from the built bundle as from the source', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'pgvector-client-run-'));
     try {
-      const build = await Bun.build({ entrypoints: [join(import.meta.dir, '../src/apply.ts')], target: 'node', external: ['@knochengesichters1/*', '@genara-io/*', 'typescript'], outdir: dir, naming: 'plugin.js' });
+      const build = await Bun.build({ entrypoints: [join(import.meta.dir, '../src/apply.ts')], target: 'node', external: ['@genara-io/*', 'typescript'], outdir: dir, naming: 'plugin.js' });
       expect(build.success).toBe(true);
       const bundle: ProgramBundle = { formatVersion: 4, entry: 'dist/plugin.js', files: { 'dist/plugin.js': readFileSync(join(dir, 'plugin.js')).toString('base64') } };
       const loaded = await loadPluginFromBundle(load(manifestJson), bundle, { runRoot: join(dir, 'run'), nodeModules: join(import.meta.dir, '../../../node_modules') });

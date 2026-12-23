@@ -196,6 +196,5 @@
       "sa_column",
       "sa_relationship_kwargs"
     ]
-  },
-  "migratesFrom": []
+  }
 }

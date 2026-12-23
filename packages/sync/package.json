@@ -1,6 +1,6 @@
 {
   "name": "@genara-io/sync",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The sync of a Genara project folder, for node: the edits of a render land on the files on disk, through the project's formatter, hand edits kept, a .rej per clash. What genara run, the local Studio and git-publisher share.",
   "homepage": "https://github.com/GenaraIO/genara/tree/main/packages/sync#readme",
   "repository": {

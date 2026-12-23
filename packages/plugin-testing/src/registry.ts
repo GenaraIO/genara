@@ -134,36 +134,6 @@ export function findHostNodeModules(start: string = process.cwd()): string {
   }
 }
 
-// A bare import inside a bundle: from or import( , then a quoted @knochengesichters1/name or @genara-io/name with an optional subpath.
-const HOST_IMPORT = /(\bfrom\s*|\bimport\s*\(\s*)(["'])(@(?:knochengesichters1|genara-io)\/[a-z-]+(?:\/[A-Za-z/-]+)?)\2/g;
-
-// Bundles built before a rename import the SDK under an older name; the same code ships under the current ones.
-const LEGACY_HOST_PACKAGES: Record<string, string> = {
-  '@knochengesichters1/plugin-sdk': '@genara-io/plugin-sdk',
-  '@knochengesichters1/project-specification-ts': '@genara-io/model',
-  '@genara-io/sdk': '@genara-io/plugin-sdk',
-  '@genara-io/sdk-spec': '@genara-io/model',
-};
-
-/** The specifier under the current package name; a specifier that was never renamed comes back as it is. */
-export function renameLegacyHostPackage(specifier: string): string {
-  const legacy = Object.keys(LEGACY_HOST_PACKAGES).find((name) => specifier === name || specifier.startsWith(`${name}/`));
-  return legacy ? LEGACY_HOST_PACKAGES[legacy]! + specifier.slice(legacy.length) : specifier;
-}
-
-/** The bundle with every renamed SDK import under its current name, so it resolves against today's node_modules. */
-export function renameLegacyImports(bundle: ProgramBundle): ProgramBundle {
-  const files = Object.fromEntries(
-    Object.entries(bundle.files).map(([file, base64]) => {
-      if (!file.endsWith('.js')) return [file, base64];
-      const text = Buffer.from(base64, 'base64').toString('utf8');
-      const renamed = text.replace(HOST_IMPORT, (_match, lead: string, quote: string, specifier: string) => `${lead}${quote}${renameLegacyHostPackage(specifier)}${quote}`);
-      return [file, renamed === text ? base64 : Buffer.from(renamed, 'utf8').toString('base64')];
-    }),
-  );
-  return { ...bundle, files };
-}
-
 // Under the unit's own node_modules: the link inside always points at that unit, so two units never share a stale one.
 const buildRunRoot = (nodeModules: string): string => path.join(nodeModules, '.cache', 'genara-plugin-run');
 
@@ -173,7 +143,7 @@ export async function loadRegistryPlugin(row: Omit<RegistryPin, 'id'>, options: 
   const artifact = await readRegistryArtifact(row);
   const parsed = parseManifestV2(artifact.manifest);
   if (!parsed.ok) throw new Error(`${row.path}@${row.version}: ${parsed.errors.join('\n')}`);
-  return loadPluginFromBundle(parsed.manifest, renameLegacyImports(artifact.bundle), { nodeModules, runRoot: buildRunRoot(nodeModules) });
+  return loadPluginFromBundle(parsed.manifest, artifact.bundle, { nodeModules, runRoot: buildRunRoot(nodeModules) });
 }
 
 /** A plugin with its manifest dependencies, dependencies first, each once: the order a stack runs in. */

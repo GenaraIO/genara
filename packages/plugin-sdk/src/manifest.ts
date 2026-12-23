@@ -989,8 +989,7 @@ export const pluginManifestV2Schema: z.ZodObject<
     iconDark: z.ZodOptional<typeof iconPathSchema>;
     engines: z.ZodObject<
       {
-        genara: z.ZodOptional<typeof semverRange>;
-        templify: z.ZodOptional<typeof semverRange>;
+        genara: typeof semverRange;
         spec: z.ZodOptional<typeof semverRange>;
       },
       z.core.$strict
@@ -1011,7 +1010,7 @@ export const pluginManifestV2Schema: z.ZodObject<
     contributes: z.ZodDefault<typeof contributesSchema>;
     recognizes: z.ZodOptional<typeof recognizesSchema>;
     skill: z.ZodOptional<z.ZodString>;
-    migratesFrom: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    migratesFrom: z.ZodOptional<z.ZodArray<z.ZodString>>;
   },
   z.core.$strict
 > = z
@@ -1034,12 +1033,9 @@ export const pluginManifestV2Schema: z.ZodObject<
     icon: z.union([z.enum(PLUGIN_ICONS), iconPathSchema]).optional(),
     // The PNG for a dark background; a path only, never a name.
     iconDark: iconPathSchema.optional(),
-    // `templify` is the old name of `genara`, kept as-is: `engines` is part of the published output
-    // fingerprint. Exactly one of the two (superRefine); read it through `engineRange()`.
     engines: z
       .object({
-        genara: semverRange.optional(),
-        templify: semverRange.optional(),
+        genara: semverRange,
         spec: semverRange.optional(),
       })
       .strict(),
@@ -1066,24 +1062,12 @@ export const pluginManifestV2Schema: z.ZodObject<
     // Optional without default, so every existing plugin.json stays byte-identical.
     // KONZEPT §10.1: the task an AI plugin carries, versioned with the artifact (Markdown).
     skill: z.string().trim().min(1).max(20000).optional(),
-    // Inert since 2026-09-08: plugin-service dropped ArtifactAlias, so nothing acts on this.
-    // Still parsed, and it has to stay that way — this schema is .strict() and every published
-    // ArtifactVersion.manifest already contains the key (insert-only rows, never rewritten).
-    migratesFrom: z.array(z.string()).default([]),
+    // Inert since 2026-09-08 (plugin-service dropped ArtifactAlias). Accepted only because the schema is
+    // .strict() and every version published before 2026-12-23 carries `migratesFrom: []`; write nothing here.
+    migratesFrom: z.array(z.string()).optional(),
   })
   .strict()
   .superRefine((manifest, ctx) => {
-    const { genara, templify } = manifest.engines;
-    if ((genara === undefined) === (templify === undefined)) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["engines", "genara"],
-        message:
-          genara === undefined
-            ? "Required: the engine range the plugin is built against"
-            : "Set `genara` only — `templify` is its old name, not a second range",
-      });
-    }
     for (const key of Object.keys(manifest.extends)) {
       if (key in manifest.dependencies) {
         ctx.addIssue({
@@ -1165,11 +1149,6 @@ export type PluginManifestInput = z.input<typeof pluginManifestV2Schema>;
 export type PluginRecognizes = z.infer<typeof recognizesSchema>;
 export type PluginOption = z.infer<typeof pluginOptionSchema>;
 export type PluginRule = z.infer<typeof pluginRuleSchema>;
-
-/** The host API range the plugin pins — `engines.genara`, or `engines.templify` in older manifests. */
-export function engineRange(manifest: Pick<PluginManifestV2, "engines">): string {
-  return manifest.engines.genara ?? manifest.engines.templify ?? "";
-}
 
 export function parseManifestV2(
   value: unknown,

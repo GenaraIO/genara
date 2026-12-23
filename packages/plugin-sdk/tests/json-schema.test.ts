@@ -77,7 +77,6 @@ describe('plugin-manifest.schema.json', () => {
   it('accepts what the parser accepts', () => {
     expect(verdicts(base)).toEqual({ editor: true, parser: true });
     expect(verdicts(declarative)).toEqual({ editor: true, parser: true });
-    expect(verdicts({ ...base, engines: { templify: '^2.0.0' } })).toEqual({ editor: true, parser: true });
   });
 
   it('rejects what the parser rejects, including the refinements zod drops', () => {
@@ -85,13 +84,9 @@ describe('plugin-manifest.schema.json', () => {
       'version is not x.y.z': { ...base, version: '1.0' },
       'version is a range': { ...base, version: '^1.0.0' },
       'engines.genara is not a range': { ...base, engines: { genara: 'latest' } },
-      'engines.templify is not a range': { ...base, engines: { templify: 'latest' } },
       'engines.spec is not a range': { ...base, engines: { genara: '^2.0.0', spec: 'abc' } },
-      'engines has neither genara nor templify': { ...base, engines: { spec: '^9.0.0' } },
-      'engines has both genara and templify': {
-        ...base,
-        engines: { genara: '^2.0.0', templify: '^2.0.0' },
-      },
+      'engines has no genara': { ...base, engines: { spec: '^9.0.0' } },
+      'engines keeps the old name templify': { ...base, engines: { templify: '^2.0.0' } },
       'dependency range is garbage': { ...base, dependencies: { 'genara/x': 'abc' } },
       'dependency id is not reverse-DNS': { ...base, dependencies: { zod: '^1.0.0' } },
       'conflictsWith holds a bare name': { ...base, conflictsWith: ['zod'] },

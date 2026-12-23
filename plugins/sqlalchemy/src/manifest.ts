@@ -39,7 +39,6 @@ export const manifestSource = defineManifest({
       },
     ],
   },
-  migratesFrom: [],
 });
 
 export default manifestSource;
