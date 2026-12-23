@@ -22,7 +22,7 @@ const [{ runRenderProject }, { runPublish, ensureRegistryLogin }] = await Promis
   import('../../../../services/plugin-authoring/src/extension'),
 ]);
 
-// The command bodies as the extensions run them; `genara render --project` hands over to `genara studio render-project`.
+// The command bodies as the extensions run them; `genara pull` of a local project hands over to `genara studio render-project`.
 const cli = {
   genaraRender: runRenderProject,
   genaraPublish: runPublish,
@@ -110,7 +110,7 @@ describe('cli commands', () => {
     mkdirSync(empty);
     const error = await cli.genaraPublish({ dir: empty }).then(() => null, (caught: unknown) => caught as { code: string; hint: string });
     expect(error?.code).toBe('usage');
-    expect(error?.hint).toContain('genara publish --scan');
+    expect(error?.hint).toContain('genara plugin publish --scan');
   });
 
   it('with --scan publishes every plugin below the folder, skips what genara refuses and never enters node_modules or tests', async () => {

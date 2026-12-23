@@ -82,7 +82,7 @@ export interface ExportHistoryEntry {
   status: ExportHistoryStatus;
   actorUserId: string;
   actorTokenName?: string;
-  /** The project folder the run rendered into, as genara render does. */
+  /** The project folder the run rendered into, as genara pull does. */
   folder?: string;
   byteSize?: number;
   errorCode?: string;

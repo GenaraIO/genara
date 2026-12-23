@@ -89,8 +89,9 @@ export const SHAPE = defineDeclaration({
 
 - `schema/plugin-manifest.schema.json` is the JSON Schema of the manifest. It is generated from `src/manifest.ts` (`bun run json-schema`).
   In VS Code it is bound to `plugins/*/plugin.json` through `json.schemas`. That gives autocomplete, inline errors and hover docs per field.
-- `genara plugin dev [dir] [--with <dir>]…` (genara CLI) runs `bun run manifest` on every change, when the script exists.
-  For declarative plugins it does more:
+- `genara plugin dev [dir...] [--spec <file>] [--out <dir>]` (genara CLI) renders the specification with the plugins of the
+  folders into `--out`, again on every change, and lists the files that are new, changed or removed. It runs
+  `bun run manifest` first, when the script exists. For declarative plugins it also serves a preview page:
   - It renders the `modelDeclaration` live against demo types.
   - It shows manifest errors, placeholder typos (`lintDeclaration`) and whitespace.
   - It reloads on every change.
@@ -133,7 +134,7 @@ It is a name from `PLUGIN_ICONS` (`src/plugin-icons.ts`) or a PNG file in your p
 - If a name is missing, it goes into `PLUGIN_ICONS` first and then into the icon file of the frontend.
 - For your own picture, give the relative path of a PNG, such as `"icon": "assets/icon.png"`.
   `"iconDark"` names a second PNG for dark backgrounds; it is always a path.
-  `genara publish` checks both files and sends them with the plugin.
+  `genara plugin publish` checks both files and sends them with the plugin.
 
 An icon file must be:
 
@@ -280,7 +281,7 @@ SemVer applies unchanged from the old model:
 
 Rule of thumb: a description is a patch, a new option a minor, a different generated shape a major.
 
-Publish runs with `genara publish` or directly over the HTTP API of the registry. The steps:
+Publish runs with `genara plugin publish` or directly over the HTTP API of the registry. The steps:
 
 1. POST of the bundle.
 2. Validation.

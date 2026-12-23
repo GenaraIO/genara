@@ -120,7 +120,7 @@
   "instant.done_other": "{count} Dateien geschrieben",
   "actor.you": "Du",
   "destination.folder": "Projektordner",
-  "panel.folderNote": "wie genara render · kein Download",
+  "panel.folderNote": "wie genara pull · kein Download",
   "panel.folder": "Ordner",
   "panel.command": "Im Terminal",
   "panel.folderNoteLong": "Der Export schreibt die Dateien direkt in den Ordner des Projekts, genau wie der Befehl darüber. Eigene Änderungen in diesem Ordner bleiben erhalten; wo sie mit einer neuen Fassung kollidieren, liegt eine .rej-Datei daneben.",

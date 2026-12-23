@@ -14,7 +14,8 @@ import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
 import { serveApiLines } from './local-api';
 import { backendOf, findProjectRoot, readCredentials, readProjectState, type Credentials } from '../../../packages/core/src/config';
 import { DEFAULT_API_BASE, fetchProject } from '../../../packages/cli-kit/src/platform';
-import { importLocalProject, initLocalProject, prepareFolderProject, renderLocalProject } from './local-project';
+import { findLocalProjectId, importLocalProject, initLocalProject, prepareFolderProject, renderLocalProject } from './local-project';
+import { watchProjectChanges } from '../../../packages/core/src/sync/changes';
 import { findAppDir, findBuiltServer, findNodeBinary, linkExternals, useBuiltApp } from './server-process';
 
 // The local side of Genara: the web app, the local database, and local projects. The other extensions reach the
@@ -203,7 +204,7 @@ export function formatCreated(project: { name: string; slug: string; folder: str
     '  genara model schema tables                   the format of a part of the model',
     '  genara model services create --name orders   a service',
     '  genara install genara/nestjs                a plugin that renders it',
-    '  genara render                                the code, into the folder',
+    '  genara pull                                  the code, into the folder',
     '  genara studio                                all of it in the web app',
   ];
 }
@@ -221,4 +222,25 @@ export async function runRenderProject(flags: Flags): Promise<void> {
   const result = putWarningsFirst(await renderLocalProject(project, options));
   printOutput(flags, result, [...formatWarnings(result.warnings), `folder: ${result.folder}`, ...formatSyncResult(result)]);
   if (!result.ok) throw buildRenderError(result, { quiet: flags.quiet === true });
+}
+
+/**
+ * `studio changes`: one JSON line on stdout for every change of the project, until ctrl-c or the end of stdin, so the
+ * process that reads it (genara watch) ends it by closing the pipe. It is the local twin of the platform's change stream.
+ */
+export async function runChanges(flags: Flags, write: (line: string) => void = (line) => void process.stdout.write(`${line}\n`)): Promise<void> {
+  useBuiltApp();
+  const project = readFlag(flags, 'project');
+  if (!project) throw new CliError('usage', 'studio changes needs --project <slug>');
+  const projectId = await findLocalProjectId(project);
+  const controller = new AbortController();
+  const stop = (): void => controller.abort();
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+  process.stdin.on('end', stop).on('close', stop).resume();
+  write(JSON.stringify({ event: 'ready', projectId }));
+  await watchProjectChanges(projectId, () => write(JSON.stringify({ event: 'change', projectId, at: new Date().toISOString() })), controller.signal, {
+    onError: (error) => process.stderr.write(`genara: the local database could not be read: ${error instanceof Error ? error.message : String(error)}\n`),
+  });
+  process.stdin.pause();
 }

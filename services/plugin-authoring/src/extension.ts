@@ -1,55 +1,69 @@
 import { CliError, EXIT, isNetworkText } from '../../../packages/core/src/errors';
-import { findProjectRoot, readProjectState } from '../../../packages/core/src/config';
-import { formatSyncResult, formatWarnings, putWarningsFirst, renderCommand, syncRenderCommand } from '../../../packages/core/src/sync/render';
+import { putWarningsFirst, renderDevCommand } from '../../../packages/core/src/sync/render';
 import { readFlag, readList } from '../../../packages/cli-kit/src/flags';
-import { isJson, printOutput, type Flags } from '../../../packages/cli-kit/src/output';
+import { isJson, printOutput, writeLine, type Flags } from '../../../packages/cli-kit/src/output';
 import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
-import { openLocalApi, runStudioCommand, type ResourceLink } from '../../../packages/cli-kit/src/studio-link';
+import { openLocalApi, type ResourceLink } from '../../../packages/cli-kit/src/studio-link';
 import { collectLocalPlugins, type LocalPlugins } from '../../../packages/core/src/plugins/sources';
-import { pluginDevCommand } from './dev';
+import { formatDevResult, regenerateManifests, resolveDevSetup, showPath, startDeclarativePreview, watchDevInputs } from './dev';
 import { publishCommand, type PublishResult } from './publish';
 import { buildRegistryAuth, readOidcToken } from '../../../packages/core/src/plugins/registry';
 import { findExtensions, type FoundExtension } from '../../../packages/cli-kit/src/discovery';
 import { runInherited } from '../../../packages/cli-kit/src/child';
 import { hasTerminal } from '../../../packages/cli-kit/src/prompt';
 
-// Plugin authoring offline: preview a plugin, render a specification file with plugins.
-
-export async function runPluginDev(flags: Flags): Promise<void> {
-  const port = Number(readFlag(flags, 'port') ?? 4000);
-  const preview = pluginDevCommand(process.cwd(), readFlag(flags, 'dir') ?? '.', { with: readList(flags, 'with') ?? [], port });
-  console.log(`preview: ${preview.url} (ctrl-c to stop)`);
-  await new Promise<void>((resolve) => {
-    process.once('SIGINT', () => {
-      preview.stop();
-      resolve();
-    });
-  });
-}
-
-/** The words of `genara studio render-project` for a render with --project, the global flags carried over. */
-export function buildProjectRenderWords(flags: Flags, project = String(flags.project)): string[] {
-  const words = ['render-project', '--project', project];
-  if (flags.plan === true) words.push('--plan');
-  const plugins = readFlag(flags, 'plugins');
-  if (plugins) words.push('--plugins', plugins);
-  const services = readList(flags, 'services');
-  if (services && services.length > 0) words.push('--services', services.join(','));
-  for (const name of ['json', 'quiet', 'no-color', 'yes']) if (flags[name] === true) words.push(`--${name}`);
-  return words;
-}
+// Plugin authoring offline: render a specification with the plugins in development, again on every change.
 
 /**
- * The local project of the folder (or one above it, as git finds its repository), for a render without --project or --spec.
- * A platform project renders on the platform: its folder is refused with the command that pulls it.
+ * `genara plugin dev`: renders the spec with the plugins of the folders into --out, then again on every change to them or
+ * to the spec; a declarative plugin also gets its preview page. --once renders once and ends with the render's exit code.
  */
-export function readFolderProject(cwd = process.cwd()): string | null {
-  const root = findProjectRoot(cwd);
-  const state = root ? readProjectState(root) : null;
-  if (!state) return null;
-  if (state.backend === 'local') return state.projectId;
-  throw new CliError('usage', 'this folder belongs to a platform project, and genara render renders local ones', 'Pull the platform render with `genara run`, or render a spec file with `--spec <file> --into .`.');
+export async function runPluginDev(flags: Flags): Promise<void> {
+  const setup = resolveDevSetup(process.cwd(), { dirs: readList(flags, 'dirs'), spec: readFlag(flags, 'spec'), out: readFlag(flags, 'out'), port: readFlag(flags, 'port') });
+  const render = async () => {
+    await regenerateManifests(setup.dirs);
+    return putWarningsFirst(await renderDevCommand({ spec: setup.spec, dirs: setup.dirs, out: setup.out, localPlugins: () => readStudioPlugins() }));
+  };
+  if (flags.once === true) {
+    const result = await render();
+    printOutput(flags, result, formatDevResult(result, setup.out));
+    if (!result.ok) throw buildRenderError(result, { quiet: flags.quiet === true });
+    return;
+  }
+  // One render at a time: a change that arrives meanwhile queues exactly one more.
+  let running: Promise<void> = Promise.resolve();
+  let queued = false;
+  const again = (): void => {
+    if (queued) return;
+    queued = true;
+    running = running.then(async () => {
+      queued = false;
+      const result = await render().catch((error: unknown) => ({ failed: error instanceof Error ? error.message : String(error) }));
+      if ('failed' in result) {
+        if (isJson(flags)) writeLine(JSON.stringify({ event: 'render', ok: false, errors: [result.failed] }));
+        else console.error(`${formatClock()} error: ${result.failed}`);
+        return;
+      }
+      if (isJson(flags)) return writeLine(JSON.stringify({ event: 'render', ...result }));
+      console.log(`${formatClock()} render`);
+      for (const line of formatDevResult(result, setup.out)) console.log(line);
+    });
+  };
+  const shown = startDeclarativePreview(setup.dirs, setup.port);
+  if (!isJson(flags)) {
+    console.log(`rendering ${showPath(setup.spec)} into ${showPath(setup.out)} on every change — ctrl-c to stop`);
+    if (shown) console.log(`preview of ${showPath(shown.dir)}: ${shown.preview.url}${shown.skipped.length ? ` (one page; not shown: ${shown.skipped.join(', ')})` : ''}`);
+  }
+  again();
+  const stopWatching = watchDevInputs(setup, again);
+  await new Promise<void>((resolve) => process.once('SIGINT', () => resolve()));
+  stopWatching();
+  shown?.preview.stop();
+  await running;
 }
+
+/** Local wall-clock time as HH:MM:SS, so a long session shows when each render ran. */
+const formatClock = (date: Date = new Date()): string => [date.getHours(), date.getMinutes(), date.getSeconds()].map((part) => String(part).padStart(2, '0')).join(':');
 
 /** The plugin folders registered in the local database, read through local-workspace; without it there are none. */
 export async function readStudioPlugins(extensions: Map<string, FoundExtension> = findExtensions(), open: (studio: FoundExtension) => ResourceLink = openLocalApi): Promise<LocalPlugins> {
@@ -66,38 +80,6 @@ export async function readStudioPlugins(extensions: Map<string, FoundExtension> 
   } finally {
     link.close();
   }
-}
-
-export async function runRender(flags: Flags): Promise<void> {
-  const services = readList(flags, 'services');
-  const spec = readFlag(flags, 'spec');
-  // A local project lives in the database of local-workspace; it renders there, with this terminal.
-  const project = readFlag(flags, 'project') ?? (spec ? null : readFolderProject());
-  if (project) {
-    const code = await runStudioCommand(buildProjectRenderWords(flags, project));
-    if (code !== 0) process.exitCode = code;
-    return;
-  }
-  const into = readFlag(flags, 'into');
-  const out = readFlag(flags, 'out');
-  if (!spec || (!into && !out)) throw new CliError('usage', 'render needs a project: run it in a project folder, pass --project <slug>, or --spec <file> with --out <empty dir> or --into <folder>', 'Create a project here with `genara init`; see `genara render --help`.');
-  // Without --plugins the spec's plugins come from the local database, as for --project, then from the registry.
-  const options = { spec, plugins: readFlag(flags, 'plugins'), services, localPlugins: () => readStudioPlugins() };
-  if (into) {
-    const result = putWarningsFirst(await syncRenderCommand({ ...options, into }));
-    printOutput(flags, result, [...formatWarnings(result.warnings), ...formatSyncResult(result)]);
-    if (!result.ok) throw buildRenderError(result, { quiet: flags.quiet === true });
-    return;
-  }
-  const result = putWarningsFirst(await renderCommand({ ...options, out: out! }));
-  printOutput(flags, result, [
-    ...formatWarnings(result.warnings),
-    ...result.messages,
-    ...Object.entries(result.logs).flatMap(([id, log]) => log.map((line) => `${id}: ${line}`)),
-    ...result.errors.map((error) => `error: ${error}`),
-    `rendered ${result.files} file(s) into ${out}`,
-  ]);
-  if (!result.ok) throw buildRenderError(result, { quiet: flags.quiet === true });
 }
 
 /** Signs in before an upload: a token wins; else a terminal signs in with the browser through `genara login`. */

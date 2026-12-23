@@ -22,18 +22,18 @@ uses it, so a feature is written once.
 
 | Feature | Lives in | Command line | Studio | Platform | Plugins |
 |---|---|---|---|---|---|
-| Render a spec with a plugin stack | `@genara-io/engine` (`renderProject`, `applyStack`) | `genara render` | export, render to folder | code generator, plugin runner | `plugin-testing` |
+| Render a spec with a plugin stack | `@genara-io/engine` (`renderProject`, `applyStack`) | `genara pull` (local), `genara plugin dev` | export, render to folder | code generator, plugin runner | `plugin-testing` |
 | Change sets: diff two renders, apply edits with merge | `@genara-io/engine` (`diffRenders`, `applyChangeSet`, `syncChangeSet`) | via the sync | via the sync | code generator (`/sync`) | – |
-| Sync a project folder: edits on disk, formatter, `.rej` on conflicts, spec snapshot | `@genara-io/sync` (`syncFolder`, `platformSync`, `DiskStore`) | `genara run`, `genara watch` | render to folder | git-publisher | – |
-| Load plugin bundles and folders, runner protocol | `@genara-io/engine/runtime` | `genara render`, `genara plugin dev` | render | code generator, plugin runner | – |
+| Sync a project folder: edits on disk, formatter, `.rej` on conflicts, spec snapshot | `@genara-io/sync` (`syncFolder`, `platformSync`, `DiskStore`) | `genara pull`, `genara watch` | render to folder | git-publisher | – |
+| Load plugin bundles and folders, runner protocol | `@genara-io/engine/runtime` | `genara pull` (local), `genara plugin dev` | render | code generator, plugin runner | – |
 | The model types and the spec | `@genara-io/model` | everywhere | everywhere | everywhere | everywhere |
 | Plugin API: manifest, workspace, helpers | `@genara-io/plugin-sdk` | plugin commands | – | plugin runner, plugin service | every plugin |
 | The local database and its modeling API | `packages/core` (`db`, `modeling/`, `server/api/`) | `genara model` (local backend), `genara init` | everything | – (the platform has project-service) | – |
 | Spec import and export (local projects) | `packages/core` (`spec/`) | `genara init --from-spec` | import, export | – | – |
 | Request and response schemas of the local API | `packages/core` (`schemas/`) | – | the web app (`@core/schemas`) | – | – |
 | Folder pointer and credentials (`.genara/project.json`, `credentials.json`) | `packages/core` (`config`) | every command | – | – | – |
-| Trust of format commands and plugins on this computer | `packages/core` (`plugins/trust`, `sync/formatter`) | `genara run`, `genara render` | render | – (a platform host decides itself) | – |
-| Plugin registry: catalog, publish | `packages/core` (`plugins/registry`, `plugins/bundle`) | `genara plugin list`, `genara publish` | – | – | `scripts/build-catalog.ts` |
+| Trust of format commands and plugins on this computer | `packages/core` (`plugins/trust`, `sync/formatter`) | `genara pull`, `genara plugin dev` | render | – (a platform host decides itself) | – |
+| Plugin registry: catalog, publish | `packages/core` (`plugins/registry`, `plugins/bundle`) | `genara plugin list`, `genara plugin publish` | – | – | `scripts/build-catalog.ts` |
 | REST client of the platform, output, prompts, help | `packages/cli-kit` | every command | – | – | – |
 
 ## The sync for a host outside this repository

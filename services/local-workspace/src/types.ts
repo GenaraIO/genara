@@ -26,6 +26,12 @@ export interface StudioArgs {
 export interface StudioApiArgs {
 }
 
+/** The input of `studio changes`. */
+export interface StudioChangesArgs {
+  /** local project, slug or id */
+  project?: string;
+}
+
 /** The input of `studio render-project`. */
 export interface StudioRenderProjectArgs {
   /** local project, slug or id */

@@ -1,7 +1,8 @@
 import { fetchProject, streamChanges } from '../../../packages/cli-kit/src/platform';
-import { requireCredentials, requirePlatformProject, type Credentials } from '../../../packages/core/src/config';
+import { backendOf, requireCredentials, requirePlatformProject, requireProjectState, type Credentials } from '../../../packages/core/src/config';
 import { CliError } from '../../../packages/core/src/errors';
-import { runOnce, type RunOutcome } from './run';
+import { openLocalApi, streamStudioLines, type ResourceLink } from '../../../packages/cli-kit/src/studio-link';
+import { pullOnce, type RunOutcome } from './run';
 
 /** Local wall-clock time as HH:MM:SS, so a long watch shows when each sync ran. */
 export const formatClock = (date: Date = new Date()): string =>
@@ -21,6 +22,51 @@ export async function describeProject(credentials: Credentials, projectId: strin
   } catch {
     return `project ${projectId}`;
   }
+}
+
+/** "Shop (shop, local)" for the start line of a local project; the bare id when local-workspace does not answer. */
+export async function describeLocalProject(projectId: string, open: () => ResourceLink = () => openLocalApi()): Promise<string> {
+  let link: ResourceLink | undefined;
+  try {
+    link = open();
+    const answer = await link.call({ method: 'GET', segments: ['project', projectId] });
+    const project = answer.body as { name?: string; slug?: string };
+    if (answer.status !== 200 || !project.name) return `local project ${projectId}`;
+    return `${project.name} (${project.slug && project.slug !== project.name ? `${project.slug}, ` : ''}local)`;
+  } catch {
+    return `local project ${projectId}`;
+  } finally {
+    link?.close();
+  }
+}
+
+/**
+ * Where watch learns of changes: the project's name for the start line, and its change stream, which calls onTick for
+ * every change until it ends or the signal aborts. A cloud project streams from the platform, a local one from the
+ * local database through local-workspace; the loop around them is the same.
+ */
+export type ChangeSource = {
+  describe: () => Promise<string>;
+  stream: (onTick: () => void, signal: AbortSignal) => Promise<void>;
+};
+
+/** The change stream of a cloud project: `changes/stream` of the platform. */
+export function cloudSource(root: string, options: Pick<WatchOptions, 'stream' | 'describe'> = {}): ChangeSource {
+  const credentials = requireCredentials();
+  const state = requirePlatformProject(root);
+  return {
+    describe: () => (options.describe ?? describeProject)(credentials, state.platformProjectId),
+    stream: (onTick, signal) => (options.stream ?? streamChanges)(credentials, state.platformProjectId, onTick, signal),
+  };
+}
+
+/** The change stream of a local project: `genara studio changes`, one line per change of its specification. */
+export function localSource(root: string): ChangeSource {
+  const { projectId } = requireProjectState(root);
+  return {
+    describe: () => describeLocalProject(projectId),
+    stream: (onTick, signal) => streamStudioLines(['changes', '--project', projectId], (event) => event.event === 'change' && onTick(), signal),
+  };
 }
 
 // Ends early on abort, so ctrl-c during a retry wait does not sit out the backoff.
@@ -57,14 +103,16 @@ export const pullRetryAfter = (error: unknown, previous: number, base: number): 
 };
 
 /**
- * Pulls once, then again for every change the server announces. Deliberately not a file watcher: the
- * trigger is a specification change on genara.io. A tick missed while the stream was down is healed
- * by the next one. A failed pull is retried until it goes through, so no change is lost.
+ * Pulls once, then again for every change the project's change stream announces. Deliberately not a file watcher:
+ * the trigger is a change of the specification, on genara.io or in the local database. A tick missed while the stream
+ * was down is healed by the next one. A failed pull is retried until it goes through, so no change is lost.
  */
 export type WatchOptions = {
   onPull?: (outcome: RunOutcome) => void;
-  /** Replaceable for tests: one pull, and the change stream. */
+  /** Replaceable for tests: one pull, and where the changes come from (by default by the folder's backend). */
   pull?: (root: string) => Promise<RunOutcome>;
+  source?: ChangeSource;
+  /** The platform's stream and project lookup of a cloud project; tests replace them. */
   stream?: typeof streamChanges;
   describe?: typeof describeProject;
   /** First wait before a failed pull runs again; tests shorten it. */
@@ -72,11 +120,10 @@ export type WatchOptions = {
 };
 
 export async function watchCommand(root: string, options: WatchOptions = {}): Promise<void> {
-  const credentials = requireCredentials();
-  const state = requirePlatformProject(root);
+  const source = options.source ?? (backendOf(requireProjectState(root)) === 'local' ? localSource(root) : cloudSource(root, options));
   const controller = new AbortController();
 
-  console.log(`watching ${await (options.describe ?? describeProject)(credentials, state.platformProjectId)} — ctrl-c to stop`);
+  console.log(`watching ${await source.describe()} — ctrl-c to stop`);
   let stopped = false;
   process.on('SIGINT', () => {
     stopped = true;
@@ -94,7 +141,7 @@ export async function watchCommand(root: string, options: WatchOptions = {}): Pr
     running = running
       .then(async () => {
         console.log(`${formatClock()} sync`);
-        const outcome = await (options.pull ?? runOnce)(root);
+        const outcome = await (options.pull ?? pullOnce)(root);
         if (staleSince !== undefined) console.log(`  caught up (stale since ${staleSince})`);
         staleSince = undefined;
         retryWait = 0;
@@ -120,7 +167,7 @@ export async function watchCommand(root: string, options: WatchOptions = {}): Pr
   let backoff = 0;
   while (!stopped) {
     try {
-      await (options.stream ?? streamChanges)(credentials, state.platformProjectId, onTick, controller.signal);
+      await source.stream(onTick, controller.signal);
       backoff = 0;
     } catch (error) {
       if (stopped) break;

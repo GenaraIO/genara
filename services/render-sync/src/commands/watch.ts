@@ -6,8 +6,8 @@ import { watch } from '../handlers/watch.js';
 
 export function register(program: Command): void {
   commandFor(program, ["watch"])
-    .description("pull every render of the linked project as it happens")
-    .addHelpText('after', "\nRuns until ctrl-c; retries with backoff when the platform cannot be reached.\n\nExamples:\n  genara watch")
+    .description("pull again on every change of the linked project")
+    .addHelpText('after', "\nFollows the change stream of the project, of the platform for a cloud one, of the local database for a local one, and pulls after each change. Runs until ctrl-c; retries with backoff when the backend cannot be reached.\n\nExamples:\n  genara watch\n  genara watch --json")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

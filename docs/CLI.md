@@ -101,7 +101,7 @@ genara: spec.json: services.<id>.name: Invalid input: expected string, received 
 ```
 
 The first two lines are a refused `genara model` call. `genara model apply` puts the entry of the file in front
-(`data-types Order: …`). The last line is a spec file that `genara render --spec` checks before it renders.
+(`data-types Order: …`). The last line is a spec file that `genara plugin dev --spec` checks before it renders.
 
 Codes you may meet: `usage`, `unknown_command`, `unknown_option`, `missing_value`, `no_terminal`,
 `not_logged_in`, `not_linked`, `not_found`, `conflict`, `network`, `http_error`, `render_failed`,
@@ -146,7 +146,7 @@ A project lives in the local database or on the platform, never in both, and not
 one to the other is a project of its own: `genara init --from-spec <spec.json> --folder <new folder>` makes a local one
 from a platform project's `.genara/spec.json`, with new ids.
 
-A local render (the export of the web app, `genara render --project`) links its folder: a folder without
+A local render (the export of the web app, `genara pull` of a local project) links its folder: a folder without
 `.genara/project.json` gets one with `backend: local`.
 
 ### init
@@ -221,17 +221,22 @@ A bound project answers `{"linked":true,"projectId","slug","name","serviceIds"}`
 
 ### pull
 
-Pulls the current render of the linked project once and writes it into this directory.
+Renders the linked project once and writes it into its folder (the one with `.genara/project.json`, here or above).
 Your own edits stay. A clash becomes a `.rej` file next to the file. (Before CLI 0.4 this was `genara run`, which still
 works.)
+
+The backend comes from `.genara/project.json`. A cloud project renders on the platform; a local one renders from the
+local database, through the extension local-workspace. Either way the output, the JSON and the exit codes are the same.
 
 ```sh
 genara pull
 genara pull --json
 ```
 
-Exit code 4 means a `.rej` file was written. The JSON result has
-`changed`, `written`, `deleted`, `merged` and `conflicts`.
+Exit code 4 means a `.rej` file was written. A `.rej` file left by an earlier pull keeps every later one in conflict
+until it is merged and deleted. The JSON result has `changed`, `written`, `deleted`, `merged` and `conflicts`.
+`.genara/spec.json` is the record of the last pull, not the model: edits to it are not read. The next pull compares
+against it, so leave it as the pull wrote it.
 
 #### Formatting
 
@@ -267,7 +272,10 @@ On Windows, `command` must name an `.exe`; a `.cmd` shim such as `npx` does not 
 
 ### watch
 
-Runs once, then again at each change of the specification, until Ctrl-C.
+Pulls once, then again at each change of the specification, until Ctrl-C. It follows the change stream of the project:
+the platform's for a cloud project, the local database's for a local one (`genara studio changes`, from
+local-workspace). A local stream announces a change of the project from any process: the web app, `genara model`, an
+agent. Changes that come in a burst become one pull.
 With `--json` it prints one JSON line per pull: `{"event":"pull","changed":...}`.
 
 A failed sync runs again until it goes through: after the wait a `429` asks for, otherwise after 5 s,
@@ -295,71 +303,19 @@ genara ls                                                 # what the project has
 `install` on an installed plugin changes it: the version and the options named now, the rest stays. Further options:
 `--cron-jobs`, `--tools`, `--service-config`, `--project`. `genara plugin list` shows the catalog.
 
-### render
-
-Renders a project, or a specification file, with its plugins. Local plugins need no network.
-
-```sh
-genara render
-genara render --project shop
-genara render --project shop --plan --json
-genara render --spec spec.json --into ./app
-genara render --spec spec.json --plugins ./plugins --out ./out
-genara render --spec spec.json --plugins ./plugins --into ./app
-```
-
-Without options it renders the local project of the folder it runs in (or below), as `--project` would.
-`--project` renders a local project into its folder and keeps your edits.
-`--plan` shows what would change and writes nothing.
-A `.rej` file left by an earlier render keeps every later one in conflict (exit 4) until it is merged and deleted.
-`--spec` needs `--out` (an empty directory) or `--into` (an existing folder).
-`--spec` finds the pinned plugins as `--project` does. First it takes a local plugin of the same id and version.
-Local plugins are the plugin folders registered in the local database (local-workspace).
-Next it asks the registry. An empty `GENARA_REGISTRY_URL` switches the registry off.
-`--plugins <dir>` wins over both: the render then takes the plugins of that folder.
-A plugin found nowhere fails the render. The error names the plugin, the local folders searched and the registry's answer:
-`genara/nowhere@1.0.0: not found; local: no local plugin has this id (looked in /home/me/plugins); registry: the registry is switched off (GENARA_REGISTRY_URL is empty)`.
-The file is checked against the specification schema first. A file that fails renders nothing and names every failing field.
-A spec the platform pulled (`.genara/spec.json`) pins its plugins as `<namespace id>/nestjs`. Such a pin takes the plugin of the same name in `--plugins` or among the local plugins (`genara/nestjs`) when exactly one has that name, and the render says which.
-Under `node`, the plugins the spec pins are built with `bun` first, so `bun` must be on the PATH (or in `GENARA_BUN`).
-`--services <ids>` limits the render. It repeats or takes commas.
-
-Every run reads the model, or the `--spec` file, anew. A change made with `genara model` or in the file is in the next render.
-There is no cache to clear.
-`.genara/spec.json` is the record of the last render, not the model: `genara render` does not read edits to it.
-It compares the next render against this file, so leave it as the render wrote it.
-
-A render into a folder (`--project`, `--into`, or none) lists each changed file and ends with its counts:
-
-```text
-  written   services/books/src/books.controller.ts
-  merged    services/books/src/main.ts (your edits kept)
-summary: 12 created, 2 updated, 0 deleted, 1 merged, 0 conflict(s), 30 unchanged
-plugins: genara/nestjs 30 file(s), 10 changed; genara/prisma 4 file(s), 4 changed
-```
-
-- `updated` counts the files that existed before; `merged` is the part of them that kept your edits.
-- `unchanged` counts the rendered files this render did not touch.
-- `plugins` counts per plugin the files it renders and how many of them this render changed, deleted or left in conflict.
-- With `--json` the same counts are the field `summary`:
-  `{"created","updated","deleted","merged","conflicts","unchanged","plugins":{"<plugin>":{"files","changed"}}}`,
-  next to the lists `written`, `deleted`, `merged` and `conflicts`.
-- With `--plan` the line starts `summary (--plan, nothing written):`.
-
-The compiled program starts its web app under `node` for one render, on a free local port.
-Plugin code on disk needs `node` to find its packages. `node` must be on the PATH.
-
-### publish
+### plugin publish
 
 Builds the plugin of a folder and publishes its version unless the registry has it. A plugin is a folder with a
 `plugin.json` genara accepts; the manifest names the plugin, the folder's name says nothing.
 
 ```sh
-genara publish                  # the plugin of this folder
-genara publish ./zod            # the plugin of that folder
-genara publish --scan ./plugins # every plugin below the folder; node_modules, dist and hidden folders are skipped
-genara publish --pat <token>    # with a personal access token instead of the login
+genara plugin publish                  # the plugin of this folder
+genara plugin publish ./zod            # the plugin of that folder
+genara plugin publish --scan ./plugins # every plugin below the folder; node_modules, dist and hidden folders are skipped
+genara plugin publish --pat <token>    # with a personal access token instead of the login
 ```
+
+`genara publish` is the old name; it still works for one version.
 
 Without a `plugin.json` in the folder it stops and points to `--scan`. With `--scan` a `plugin.json` genara refuses
 is listed as skipped, with the reason, and the folders of a plugin are not searched further.
@@ -414,7 +370,7 @@ publish-plugins:
   script:
     - npm install -g @genara-io/cli
     - genara extension install plugin-authoring
-    - genara publish --scan ./plugins
+    - genara plugin publish --scan ./plugins
 ```
 
 GitHub Actions: give the job `permissions: id-token: write` and fetch the token for audience
@@ -423,11 +379,31 @@ GitHub Actions: give the job `permissions: id-token: write` and fetch the token 
 
 ### plugin dev
 
-Serves a live preview of a declarative plugin. Stop with Ctrl-C.
+Renders a specification with the plugins in development, and again on every change to them or to the specification,
+until Ctrl-C. It is for working on a plugin; a project's own code comes with `genara pull` and `genara watch`.
 
 ```sh
-genara plugin dev ./my-plugin --with ../base --port 4321
+genara plugin dev                                  # the plugin of this folder, the spec of its project, into ./out
+genara plugin dev ./my-plugin ../base --out ./out  # two plugins in development
+genara plugin dev --spec spec.json --once --json   # render once, for agents and CI
 ```
+
+- The plugin folders (default `.`): each one plugin or a folder of plugins. A plugin of them replaces the one the
+  specification pins under its name, whatever version it pins. A plugin the specification does not name does not
+  render, and the output says so. The other plugins come from the local plugins (local-workspace), then the registry.
+- `--spec <file>`: the specification, by default `.genara/spec.json` of the project of this folder (written by its last
+  pull). The file is checked against the specification schema first. `genara model schema spec` shows the format.
+- `--out <dir>`: the output, by default `./out`, written fresh on each render: afterwards it holds exactly that render,
+  and edits there are lost. A file `.genara-dev` marks it. A folder with other files and without that mark is refused.
+  A failed render leaves the last good one in place.
+- Each render prints what the plugins said (warnings once, then their log lines under their name), the files that are
+  `new`, `changed` or `removed`, then a count. With `--json` each render is one JSON line, `{"event":"render",...}`,
+  with `created`, `changed`, `removed`, `files`, `logs`, `errors` and `warnings`.
+- A declarative plugin (one with a `modelDeclaration`) also gets a preview page on `--port` (default 4000), which
+  reloads as you edit. A manifest kept as code is rebuilt before each render (`bun run manifest`).
+- `--once` renders once and exits: 0 when it rendered, 1 when it failed (code `render_failed`). `genara render` is the old name of
+  `genara plugin dev --once`; it still works for one version.
+- Under `node`, plugin folders are built with `bun` first, so `bun` must be on the PATH (or in `GENARA_BUN`).
 
 ### Resources: `model <noun> <verb>`
 
@@ -501,7 +477,7 @@ field names, types, required fields and allowed values. It works offline and nee
 
 ```sh
 genara model schema              # the parts: spec, services, endpoints, data-types, fields, tables, databases …
-genara model schema spec         # the whole specification file, as genara render --spec takes it
+genara model schema spec         # the whole specification file, as genara plugin dev --spec takes it
 genara model schema tables       # one table: columns (id, name, type, primaryKey …), foreignKeys, indexes
 ```
 

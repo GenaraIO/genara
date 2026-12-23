@@ -1,7 +1,7 @@
 /** A warning of a render: from a plugin (its id), or from the model itself (no plugin). */
 export type PluginWarning = { plugin?: string; message: string };
 
-const WARN_PREFIX = 'warn: ';
+export const WARN_PREFIX = 'warn: ';
 
 /** Picks the lines a plugin logged with ctx.log('warn', …) out of a run's logs, keyed by plugin id. */
 export const collectPluginWarnings = (logs: Record<string, string[]>): PluginWarning[] =>

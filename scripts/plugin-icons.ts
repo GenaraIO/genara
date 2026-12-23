@@ -1,4 +1,4 @@
-// Gives every plugin under plugins/ its picture as PNG files, which genara publish and the catalog workflow send to the
+// Gives every plugin under plugins/ its picture as PNG files, which genara plugin publish and the catalog workflow send to the
 // registry with the bundle (packages/core/src/plugins/icons.ts):
 //   bun scripts/plugin-icons.ts [plugin ...]   (default: every plugin whose manifest still names a built-in icon)
 // A plugin whose manifest.icon is a built-in name (a simple-icons slug or a lucide name) gets assets/icon.png and

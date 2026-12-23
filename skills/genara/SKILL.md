@@ -7,7 +7,7 @@ compatibility: Needs the genara command line (npm @genara-io/cli), node and bun 
 # Build with Genara
 
 Genara turns a model of the system into code. You change the model with `genara model`.
-`genara render` writes the code into the project folder. You write the business logic by hand in the generated files.
+`genara pull` writes the code into the project folder. You write the business logic by hand in the generated files.
 `genara guide` prints this text.
 
 ## Find your way
@@ -36,13 +36,12 @@ Genara turns a model of the system into code. You change the model with `genara 
       A path parameter needs its own data type: `--path-param-datatype-id BookId`.
    6. Give the service access to the database: `genara model databases link shop --service app --access readwrite`.
       The service needs an endpoint first. Without the link it gets no database client and no models; the render warns.
-4. Run `genara render` in the project folder. It lists every file it wrote.
+4. Run `genara pull` in the project folder. It lists every file it wrote. `genara watch` pulls again on every model change.
    The service lands in `services/<service>/`, the database in `databases/<database>/`. The render writes no business logic.
 5. Write the logic in the generated files.
 
 ## Change a project
 
-- Change the model first, then render again. Do not build a part by hand that the model can say.
-- Your hand edits stay. A clash lands in a `*.rej` file. Merge it by hand and delete it: while one is left, every render ends with exit code 4.
-- `genara render --plan` shows what a render would change and writes nothing.
-- Leave `.genara/` as it is. `.genara/spec.json` is the record of the last render, not the model.
+- Change the model first, then pull again. Do not build a part by hand that the model can say.
+- Your hand edits stay. A clash lands in a `*.rej` file. Merge it by hand and delete it: while one is left, every pull ends with exit code 4.
+- Leave `.genara/` as it is. `.genara/spec.json` is the record of the last pull, not the model.

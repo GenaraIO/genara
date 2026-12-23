@@ -4,8 +4,7 @@ import { Command, InvalidArgumentError } from 'commander';
 import { report, setup } from './setup.js';
 import { register as registerPluginDev } from './commands/plugin-dev.js';
 import { register as registerPluginList } from './commands/plugin-list.js';
-import { register as registerPublish } from './commands/publish.js';
-import { register as registerRender } from './commands/render.js';
+import { register as registerPluginPublish } from './commands/plugin-publish.js';
 
 /**
  * The command for a list of words, creating the group commands on the way: ['plugin', 'dev'] is `plugin dev`. A word
@@ -47,8 +46,7 @@ export function buildProgram(): Command {
   const program = new Command("genara").showHelpAfterError();
   registerPluginDev(program);
   registerPluginList(program);
-  registerPublish(program);
-  registerRender(program);
+  registerPluginPublish(program);
 
   setup(program);
   return program;

@@ -59,15 +59,15 @@ Create a project, add a service, a data type and an endpoint. Switch on a few pl
 render it into the project folder, from the **Export** page or from the terminal:
 
 ```sh
-genara render --project my-shop --plugins ./plugins
+genara pull                      # in the project's folder; the Export page shows where it is
 ```
 
 The examples call the program `genara`. Put a link or an alias with that name on your PATH.
-The program runs from any folder: `genara init`, `genara render` and `genara studio` find the web app beside the
+The program runs from any folder: `genara init`, `genara pull` and `genara studio` find the web app beside the
 executable and start it under node when they need the database.
 
-The first render writes the files. A second render without a model change says `unchanged`. Edit
-a generated file by hand and render again: your lines stay, and a clash lands in a `*.rej` file.
+The first pull writes the files. A second pull without a model change says `nothing changed`. Edit
+a generated file by hand and pull again: your lines stay, and a clash lands in a `*.rej` file.
 
 ## See it
 
@@ -143,14 +143,14 @@ The five packages:
 | `local-workspace` | `studio`, `init`: the web app and the local database |
 | `model-editor` | `model services list`, `model endpoints create`, …, `install`, `uninstall`, `ls`: edit the model of the project folder and its plugins, local or on the platform |
 | `render-sync` | `login`, `logout`, `link`, `pull`, `watch`: the renders of a project on the Genara platform |
-| `plugin-authoring` | `render`, `publish`, `plugin dev`, `plugin list`: plugin authoring |
+| `plugin-authoring` | `plugin dev`, `plugin publish`, `plugin list`: plugin authoring |
 
 Once the packages are on npm, `npm install -g @genara-io/cli` installs the core, and
 `genara extension install <name>` adds an extension. `genara help` lists what is installed;
 [docs/CLI.md](docs/CLI.md) has every command.
 
-Rendering with a plugin folder and `genara publish` build the plugin program with Bun. They look
-for it on the PATH or in `GENARA_BUN`. `genara plugin dev` needs no Bun: it runs under node as well.
+`genara plugin dev` and `genara plugin publish` build the plugin program from its folder with Bun. They look
+for it on the PATH or in `GENARA_BUN`.
 
 ## Tutorial: your first service
 
@@ -200,18 +200,18 @@ Genara Studio shows every plugin there is.
 **5. Render.**
 
 ```sh
-genara render --plan   # what would change; writes nothing
-genara render          # writes services/orders/… into the project of this folder
+genara pull            # writes services/orders/… into the project of this folder
 ```
 
-A second render without a model change says `nothing changed`.
+A second pull without a model change says `nothing changed`. `genara watch` pulls again on every change of the model,
+from the terminal, the studio or an agent.
 
-**6. Edit the code, change the model, render again.** Write your own code into a generated file, for example a
-method in `services/orders/src/orders.service.ts`. Then change the model and render:
+**6. Edit the code, change the model, pull again.** Write your own code into a generated file, for example a
+method in `services/orders/src/orders.service.ts`. Then change the model and pull:
 
 ```sh
 genara model endpoints create --service orders --name cancel-order --method DELETE --path /orders/:id
-genara render
+genara pull
 ```
 
 The new endpoint is in the controller, and your method is still there. When the model and your edit change the
@@ -246,11 +246,11 @@ genara model services list         # edit the linked project from the terminal
 ```sh
 genara studio [--port 3000]       # start the UI
 genara init my-shop              # create a project and its folder
-genara render                    # render the model of this folder into it
+genara pull                      # render the model of this folder into it; genara watch keeps doing it
 genara link                      # pick a project of the Genara platform with the arrow keys
 genara login --pat <token>       # sign in to the Genara platform
-genara publish --scan ./plugins  # push every plugin below ./plugins to the registry
-genara plugin dev                # preview a plugin
+genara plugin publish --scan ./plugins  # push every plugin below ./plugins to the registry
+genara plugin dev                # render a spec with the plugin of this folder, on every change
 genara plugin list [search]      # the plugins of the catalog
 genara guide                     # how a coding agent builds with Genara
 genara help [command]            # every option, with examples
@@ -274,7 +274,7 @@ ask a question when there is no terminal. See [docs/CLI.md](docs/CLI.md) for the
 | Registry plugins ask for trust before they run | Planned |
 | Public SDK for plugin authors | `@genara-io/plugin-sdk` on npm; the newest version is in `packages/` |
 | Plugins: 36 under `plugins/`, each with its tests | Working; `cd plugins && bun test` |
-| Export in the web app: renders into the project folder, as `genara render --project` does; no ZIP | Working |
+| Export in the web app: renders into the project folder, as `genara pull` does; no ZIP | Working |
 
 The UI has been opened in a real browser, but not clicked through end to end. Expect rough edges.
 Some texts still come from the hosted product.

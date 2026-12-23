@@ -26,7 +26,7 @@ function buildRunView(run: RunRecord) {
 
 const toHistoryStatus = (status: RunRecord['status']): string => (status === 'ready' ? 'succeeded' : status);
 
-// No archive: a run renders into the project folder, as genara render does.
+// No archive: a run renders into the project folder, as genara pull does for a local project.
 function buildHistoryEntry(run: RunRecord) {
   return {
     id: run.id,

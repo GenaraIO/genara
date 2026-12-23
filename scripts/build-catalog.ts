@@ -13,7 +13,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 const failed: string[] = [];
-// The plugins as `genara publish --scan plugins` finds them: each folder with a plugin.json genara accepts.
+// The plugins as `genara plugin publish --scan plugins` finds them: each folder with a plugin.json genara accepts.
 const scan = scanPluginDirs(path.join(root, 'plugins'));
 for (const { dir, reason } of scan.skipped) console.warn(`skipped ${path.relative(root, dir)}: ${reason}`);
 for (const dir of scan.plugins) {
@@ -24,7 +24,7 @@ for (const dir of scan.plugins) {
     writeFileSync(file, JSON.stringify({ version: manifest.version, manifest, bundle, ...readPluginIcons(dir, manifest) }));
     console.log(`built ${manifest.id}@${manifest.version}`);
   } catch (error) {
-    // Every plugin is attempted before giving up, as genara publish does.
+    // Every plugin is attempted before giving up, as genara plugin publish does.
     failed.push(`${path.basename(dir)}: ${error instanceof Error ? error.message : String(error)}`);
   }
 }

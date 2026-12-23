@@ -63,7 +63,7 @@ Change history/versions (:3004, historydb). Public under /api/history-service. C
 
 ### local-workspace (`/local-workspace`)
 
-The extension @genara-io/local-workspace: projects on this computer, in the local database, and the web app on localhost. genara studio opens the web app, genara init creates a project; the hidden studio api and studio render-project let the other extensions use the database.
+The extension @genara-io/local-workspace: projects on this computer, in the local database, and the web app on localhost. genara studio opens the web app, genara init creates a project; the hidden studio api, studio render-project and studio changes let the other extensions use the database.
 
 **Endpoints**
 
@@ -73,7 +73,9 @@ The extension @genara-io/local-workspace: projects on this computer, in the loca
 - `POST /local-workspace/studio` (genara studio) — open Genara Studio, the web app, in the browser Starts the web app on localhost and opens it once it answers (BROWSER=none keeps the browser closed). In a folder of a local project it opens that project. In a folder of a platform project it opens the project on the platform instead, and the local web app starts all the same. Examples: genara studio genara studio --port 4000 BROWSER=none genara studio
   - takes: body StudioArgs
 - `POST /local-workspace/studio/api` (genara studio api) — the local API over stdin and stdout, for the other extensions Reads one JSON request per line and writes one JSON answer per line, until stdin ends. Internal: genara-services and the rest call it.
-- `POST /local-workspace/studio/render-project` (genara studio render-project) — render a local project into its folder, for genara render --project Internal: the plugin extension calls it, since the project lives in the database of this extension.
+- `POST /local-workspace/studio/changes` (genara studio changes) — the change stream of a local project, for genara watch Internal: render-sync calls it, since the project lives in the database of this extension. Prints one JSON line for every change of the specification of the project, as the platform streams the changes of a cloud one, until ctrl-c or the end of stdin.
+  - takes: body StudioChangesArgs
+- `POST /local-workspace/studio/render-project` (genara studio render-project) — render a local project into its folder, for genara pull and genara watch Internal: render-sync calls it, since the project lives in the database of this extension.
   - takes: body StudioRenderProjectArgs
 
 **Processes**
@@ -82,18 +84,16 @@ The extension @genara-io/local-workspace: projects on this computer, in the loca
 
 ### plugin-authoring (`/plugin-authoring`)
 
-The extension @genara-io/plugin-authoring: building and shipping plugins. genara render renders a project or a spec file with plugins offline; genara plugin dev|pack|trust previews, packs and trusts a plugin; genara publish uploads the plugins of a catalog folder to the registry.
+The extension @genara-io/plugin-authoring: building and shipping plugins. genara plugin dev renders a specification with the plugins in development, again on every change, and previews a declarative one; genara plugin list shows the catalog; genara plugin publish uploads a plugin, or every plugin of a folder, to the registry.
 
 **Endpoints**
 
-- `POST /plugin-authoring/plugin/dev` (genara plugin dev) — live preview of a declarative plugin Serves a preview page for the plugin and reloads it when files change. Stop with ctrl-c. Examples: genara plugin dev genara plugin dev ./my-plugin --with ../base --port 4321
+- `POST /plugin-authoring/plugin/dev` (genara plugin dev) — render a specification with the plugins in development, again on every change Renders the spec (.genara/spec.json unless --spec) with the plugins of the folders given (default .) into --out, written fresh each run. Each change renders again and prints new, changed and removed files, errors and plugin logs. Declarative plugins get a preview page. --once renders once, for CI. Examples: genara plugin dev genara plugin dev ./my-plugin ../base --out ./out genara plugin dev --once --json
   - takes: body PluginDevArgs
 - `POST /plugin-authoring/plugin/list` (genara plugin list) — list the plugins of the Genara catalog Version and what each does, by category, from registry.genara.io; no login needed. A plugin listed under an older name as well shows once, under its current one (--all shows both). Install one in the project with genara install genara/nestjs. Examples: genara plugin list genara plugin list postgres genara plugin list --json
   - takes: body PluginListArgs
-- `POST /plugin-authoring/publish` (genara publish) — publish a plugin to the Genara catalog Builds the plugin of the folder, the one its plugin.json names, and uploads its version unless the catalog has it already. --scan publishes every plugin below the folder instead. Without a login it signs in with the browser first; --pat or GENARA_REGISTRY_TOKEN upload with a token instead. Examples: genara publish genara publish ./zod genara publish --scan ./plugins genara publish --pat <token>
+- `POST /plugin-authoring/plugin/publish` (genara plugin publish) — publish a plugin to the Genara catalog Builds the plugin of the folder, the one its plugin.json names, and uploads its version unless the catalog has it already. --scan publishes every plugin below the folder instead. Without a login it signs in with the browser first; --pat or GENARA_REGISTRY_TOKEN upload with a token instead. Examples: genara plugin publish genara plugin publish ./zod genara plugin publish --scan ./plugins genara plugin publish --pat <token>
   - takes: body PublishArgs
-- `POST /plugin-authoring/render` (genara render) — render a project or a spec file with plugins, offline With --spec it renders a specification file into --out (empty) or --into (existing). With --project it renders a local project into its folder; that needs the extension local-workspace. Examples: genara render --spec spec.json --plugins ./plugins --out ./out genara render --spec spec.json --into . genara render --project shop --plan --json
-  - takes: body RenderArgs
 
 **Processes**
 
@@ -349,7 +349,7 @@ The specification of a project and its meta information: name, address, folder i
 
 ### render-sync (`/render-sync`)
 
-The extension @genara-io/render-sync: the renders of a platform project in a folder. Sign in, link the folder to a project, pull its renders once or continuously.
+The extension @genara-io/render-sync: the renders of a project in its folder. Sign in and link the folder to a platform project; genara pull renders the linked project once and genara watch on every change, for a cloud project on the platform, for a local one in the local database through local-workspace.
 
 **Endpoints**
 
@@ -357,8 +357,8 @@ The extension @genara-io/render-sync: the renders of a platform project in a fol
   - takes: body LinkArgs
 - `POST /render-sync/login` (genara login) — sign in to the Genara platform Opens the browser to sign in, or takes a personal access token with --pat. --logout forgets the stored login. Examples: genara login genara login --pat genara_pat_abc... GENARA_PAT=genara_pat_abc... genara link --list --json genara login --logout
   - takes: body LoginArgs
-- `POST /render-sync/pull` (genara pull) — pull the render of the linked project once Applies the changes of the platform render to this folder, keeping your edits. Examples: genara run genara run --json genara run --yes
-- `POST /render-sync/watch` (genara watch) — pull every render of the linked project as it happens Runs until ctrl-c; retries with backoff when the platform cannot be reached. Examples: genara watch
+- `POST /render-sync/pull` (genara pull) — render the linked project into this folder once, keeping your edits A cloud project renders on the platform, a local one in the local database (with the extension local-workspace); either way the changes land here the same way: edits kept, clashes as .rej files. Examples: genara pull genara pull --json genara pull --yes
+- `POST /render-sync/watch` (genara watch) — pull again on every change of the linked project Follows the change stream of the project, of the platform for a cloud one, of the local database for a local one, and pulls after each change. Runs until ctrl-c; retries with backoff when the backend cannot be reached. Examples: genara watch genara watch --json
 
 **Processes**
 
@@ -905,10 +905,12 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `removePaths`: STRING[]
   - `scripts`: UNKNOWN
   - `serviceIds`: STRING[]
-- **PluginDevArgs** — The arguments of `genara plugin dev`.
-  - `dir`: STRING? — plugin directory (default .)
-  - `port`: STRING? — --port: port for the preview (default 4000)
-  - `with`: STRING[]? — --with: another plugin that contributes types
+- **PluginDevArgs** — What genara plugin dev takes: the plugins in development, the specification, the output folder.
+  - `dirs`: STRING[]? — plugin folders in development (default .)
+  - `once`: BOOLEAN? — --once: render once and exit, for agents and CI
+  - `out`: STRING? — --out <dir>: the folder written fresh on each render (default ./out)
+  - `port`: STRING? — --port <port>: port of the preview page of declarative plugins (default 4000)
+  - `spec`: STRING? — --spec <file>: the specification to render (default .genara/spec.json of this project)
 - **PluginInstallationRow** — Prisma row PluginInstallation; config is a Json column, empty serviceIds means all services
   - `config`: UNKNOWN
   - `createdAt`: STRING
@@ -1015,9 +1017,9 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `projectId`: STRING
   - `serviceId`: STRING?
   - `updatedAt`: STRING
-- **PublishArgs** — The arguments of `genara publish`.
+- **PublishArgs** — The arguments of `genara plugin publish`.
   - `dir`: STRING? — plugin folder, or the folder to search with --scan (default .)
-  - `pat`: STRING? — --pat: personal access token for this upload, instead of the login of genara login
+  - `pat`: STRING? — --pat <token>: personal access token for this upload, instead of the login of genara login
   - `scan`: BOOLEAN? — --scan: publish every plugin below the folder, each folder with a plugin.json genara accepts
 - **PublishArtifact** — Source: services/plugin-service/src/dto/publish-artifact.dto.ts
   - `bundle`: UNKNOWN?
@@ -1057,14 +1059,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - **ReferenceItem** — Return type, derived by the TypeScript compiler from services/project-service
   - `id`: STRING
   - `label`: STRING
-- **RenderArgs** — The arguments of `genara render`.
-  - `into`: STRING? — --into: existing folder to update, keeping your edits (with --spec)
-  - `out`: STRING? — --out: empty directory to write into (with --spec)
-  - `plan`: BOOLEAN? — --plan: with --project: show what would change and write nothing
-  - `plugins`: STRING? — --plugins: directory with one folder per plugin
-  - `project`: STRING? — --project: local project to render into its folder (needs local-workspace)
-  - `services`: STRING[]? — --services: limit the render to these service ids
-  - `spec`: STRING? — --spec: specification as JSON
 - **ReplaceCollection** — what ReplaceCollection takes as its request body
   - `dataTypeId`: STRING? — id of the data type the documents follow
   - `description`: STRING? — what it is for, in a sentence or two
@@ -1124,6 +1118,8 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - **StudioArgs** — The arguments of `genara studio`.
   - `host`: STRING? — --host: address to listen on (default 127.0.0.1)
   - `port`: STRING? — --port: port (default 3000)
+- **StudioChangesArgs** — The input of `studio changes`.
+  - `project`: STRING? — --project: local project, slug or id
 - **StudioRenderProjectArgs** — The arguments of `genara studio render-project`.
   - `plan`: BOOLEAN? — --plan: show what would change and write nothing
   - `plugins`: STRING? — --plugins: directory with one folder per plugin
@@ -1357,8 +1353,8 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - Mit der CLI anmelden: As a developer, I log in the genara-cli. It uses browser login with loopback redirect and PKCE, or PAT or password for headless use. The session then lives in ~/.genara/credentials.json.
 - Modell im Browser aendern: As a developer, I start the interface on localhost with genara studio and change a data type. The frontend calls project-service directly. It writes to genara-db and reports the change to history-service. The change stream keeps open pages up to date.
 - Per MCP das Modell aendern: As a developer, I let an AI client change the model through MCP. mcp-service (public, local only) calls the specification services. They write to genara-db and report to history-service. A canvas is written with its version; a mismatch returns 409.
-- Plugin lokal entwickeln: As a plugin author, I develop offline. plugin dev shows a live preview. render renders a specification with the plugin folder. Nothing leaves the machine.
-- Plugin-Katalog ueber die oeffentliche Registry: plugin-service is a proxy: catalog, artifacts and publishing go to the public registry that genara.io operates. genara publish publishes through it.
+- Plugin lokal entwickeln: As a plugin author, I develop offline. plugin dev renders a specification with my plugin folders into ./out, again on every change, and shows a preview of declarative plugins; --once renders once for CI. Nothing leaves the machine.
+- Plugin-Katalog ueber die oeffentliche Registry: plugin-service is a proxy: catalog, artifacts and publishing go to the public registry that genara.io operates. genara plugin publish publishes through it.
 - Plugins im Projekt verwalten: As a developer, I see the catalog of the public registry. I install a plugin in the project and remember local plugins. project-service keeps the installations of a project in genara-db and reads the catalog through plugin-service; plugin-service also remembers the locations of local plugins.
 - Projekt anlegen: As a developer, I create a project by calling genara init in a folder. project-service creates .genara/project.json in the folder, registers the project in genara-db and reports the change to history-service.
 - Projekt mit der CLI abgleichen: As a developer, I keep my code in line with the specification. link binds the folder. run fetches the project graph from project-service and plugins through plugin-service. It renders locally and writes only the changes to the folder. watch calls run on every specification change.

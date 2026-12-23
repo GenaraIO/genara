@@ -1,11 +1,11 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { diffRenders, isPinnedAs, matchesOwnedPath, MemoryStore, renderProject, SPEC_SNAPSHOT_PATH, transitionProject, type FileStore, type FileTree, type LoadedPlugin } from '@genara-io/engine';
 import { linkNodeModules, loadPluginsFrom } from '@genara-io/engine/runtime';
 import type { ProjectSpecification } from '@genara-io/model';
 import { collectPluginWarnings, type PluginWarning } from '../plugins/plugin-warnings';
 import { matchPin, pinLocalPlugins } from '../plugins/pins';
-import { findNodeModules, loadDirectorySource, loadPluginSet, readLocalPlugins, scanLocalPath, type LocalPlugins, type WantedPlugin } from '../plugins/sources';
+import { findNodeModules, loadDirectorySource, loadPluginSet, readLocalPlugins, scanLocalPath, type LocalPlugins, type LocalSource, type WantedPlugin } from '../plugins/sources';
 import { CONFLICT_HINT, DiskStore, readSpecSnapshot, syncFolder } from '@genara-io/sync';
 import { formatHints, readFormatSetup } from './formatter';
 import { findSpecIssues, formatSpecIssues } from '../spec/check';
@@ -92,7 +92,7 @@ async function readLocalPluginsSafely(): Promise<LocalPlugins> {
 type ResolvedPlugins = { plugins: LoadedPlugin[]; errors: string[]; messages: string[]; local: LocalPlugins };
 
 /**
- * The plugins a spec pins, as `render --project` finds them: the plugins registered locally of the same version first,
+ * The plugins a spec pins, as the render of a local project finds them: the plugins registered locally of the same version first,
  * then the registry. `--plugins` wins over both. A platform pin takes the local plugin of the same name and version.
  */
 export async function resolveSpecPlugins(options: Pick<RenderOptions, 'plugins' | 'nodeModules' | 'localPlugins'>, wanted: WantedPlugin[], pins: string[] = wanted.map((entry) => entry.id)): Promise<ResolvedPlugins> {
@@ -172,7 +172,7 @@ async function renderTree(specData: ProjectSpecification, plugins: LoadedPlugin[
   return { tree: new Map(Object.entries(store.snapshot())), errors: [], logs, serviceIds: result.serviceIds, owners };
 }
 
-export const PREVIOUS_PLUGINS_HINT = 'Without the old version, render into an empty folder (`genara render --spec <file> --out <empty dir>`) and carry the changes over by hand.';
+export const PREVIOUS_PLUGINS_HINT = 'Without the old version, render into a folder of its own (`genara plugin dev --once --spec <file> --out <dir>`) and carry the changes over by hand.';
 
 export type PluginLoader = (wanted: WantedPlugin[]) => Promise<{ plugins: LoadedPlugin[]; errors: string[] }>;
 
@@ -251,7 +251,7 @@ export const putWarningsFirst = <T extends { logs: Record<string, string[]>; war
 
 export const formatWarnings = (warnings: PluginWarning[]): string[] => warnings.map((warning) => `warning${warning.plugin ? ` ${warning.plugin}` : ''}: ${warning.message}`);
 
-/** Like `genara render --into`: a spec file and its plugins (`--plugins`, else local, else registry), applied as a difference to the folder. */
+/** A spec file rendered into a folder: its plugins (`--plugins`, else local, else registry), applied as a difference to the folder. */
 export async function syncRenderCommand(options: SyncOptions): Promise<SyncResult> {
   const failed = (errors: string[]): SyncResult => ({ ok: false, written: [], deleted: [], merged: [], conflicts: [], logs: {}, errors, serviceIds: [] });
   const read = readSpecFile(options.spec);
@@ -267,7 +267,7 @@ export async function syncRenderCommand(options: SyncOptions): Promise<SyncResul
   return { ...result, hints: [...loaded.messages, ...(result.hints ?? [])] };
 }
 
-/** The lines `genara render` prints for a result; a dry run (--plan) says what it would do, and that it wrote nothing. */
+/** The lines of a render into a folder (a local project's pull); a dry run (--plan) says what it would do, and that it wrote nothing. */
 export function formatSyncResult(result: SyncResult & { dryRun?: boolean }): string[] {
   const would = result.dryRun === true;
   const label = (word: string): string => (would ? `would ${word}` : word).padEnd(would ? 16 : 9);
@@ -292,4 +292,132 @@ export function formatSummary(summary: RenderSummary, dryRun = false): string[] 
   const counts = `${summary.created} created, ${summary.updated} updated, ${summary.deleted} deleted, ${summary.merged} merged, ${summary.conflicts} conflict(s), ${summary.unchanged} unchanged`;
   const plugins = Object.entries(summary.plugins).map(([id, entry]) => `${id} ${entry.files} file(s), ${entry.changed} changed`);
   return [dryRun ? `summary (--plan, nothing written): ${counts}` : `summary: ${counts}`, ...(plugins.length > 0 ? [`plugins: ${plugins.join('; ')}`] : [])];
+}
+
+/** The file `genara plugin dev` leaves in its output folder: a folder with it is one an earlier run wrote, and may be written fresh. */
+export const DEV_MARKER = '.genara-dev';
+
+export type DevRenderOptions = {
+  spec: string;
+  /** The plugin folders in development: each one plugin or a folder of plugins; they win over the version the spec pins. */
+  dirs: string[];
+  out: string;
+  nodeModules?: string;
+  /** The plugins registered locally, for the spec's other plugins; the local database when left out. */
+  localPlugins?: () => Promise<LocalPlugins>;
+};
+
+export type DevRenderResult = {
+  ok: boolean;
+  created: string[];
+  changed: string[];
+  removed: string[];
+  files: number;
+  logs: Record<string, string[]>;
+  errors: string[];
+  messages: string[];
+  warnings?: PluginWarning[];
+};
+
+/** Every file below a folder, by its path relative to it; the marker is not part of a render. */
+function readFolderTree(root: string): Map<string, string> {
+  const tree = new Map<string, string>();
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile()) tree.set(path.relative(root, full).split(path.sep).join('/'), readFileSync(full, 'utf8'));
+    }
+  };
+  if (existsSync(root)) walk(root);
+  tree.delete(DEV_MARKER);
+  return tree;
+}
+
+/** Why `out` may not be written fresh, or null: it is missing, empty, or carries the marker of an earlier run. */
+export function refuseDevOut(out: string): string | null {
+  if (!existsSync(out)) return null;
+  if (!statSync(out).isDirectory()) return `${out} is a file; --out names the folder plugin dev writes`;
+  const entries = readdirSync(out);
+  if (entries.length === 0 || entries.includes(DEV_MARKER)) return null;
+  return `${out} holds files that genara plugin dev did not write; it writes --out fresh on each render`;
+}
+
+/**
+ * The spec for a render with plugins in development: a plugin of those folders replaces the one the spec pins under its
+ * name, whatever version it pins, so the spec's entry takes the folder's version. A folder's plugin the spec does not
+ * name is left out (`unused`).
+ */
+export function pinDevPlugins(spec: ProjectSpecification, dev: LocalSource[]): { spec: ProjectSpecification; wanted: WantedPlugin[]; unused: string[] } {
+  const ids = dev.map((source) => source.manifest.id);
+  const used = new Set<string>();
+  const plugins = (spec.plugins ?? []).map((entry) => {
+    const id = entry.enabled ? matchPin(entry.id, ids) : undefined;
+    if (!id) return entry;
+    used.add(id);
+    return { ...entry, version: dev.find((source) => source.manifest.id === id)!.manifest.version };
+  });
+  const pinned = { ...spec, plugins };
+  const wanted = collectPins(pinned).map((entry) => ({ ...entry, id: matchPin(entry.id, ids) ?? entry.id }));
+  return { spec: pinned, wanted, unused: ids.filter((id) => !used.has(id)) };
+}
+
+/**
+ * `genara plugin dev`: the spec rendered with the plugins in development into `out`, which afterwards holds exactly
+ * this render. Files are written only where they changed, so an editor or watcher on `out` sees the difference alone.
+ */
+export async function renderDevCommand(options: DevRenderOptions): Promise<DevRenderResult> {
+  const empty: DevRenderResult = { ok: false, created: [], changed: [], removed: [], files: 0, logs: {}, errors: [], messages: [] };
+  const refused = refuseDevOut(options.out);
+  if (refused) return { ...empty, errors: [refused] };
+  const read = readSpecFile(options.spec);
+  if ('errors' in read) return { ...empty, errors: read.errors };
+  const dev = options.dirs.flatMap((dir) => scanLocalPath(dir));
+  const missing = options.dirs.filter((dir) => scanLocalPath(dir).length === 0);
+  if (missing.length > 0) return { ...empty, errors: missing.map((dir) => `${dir} holds no plugin: no plugin.json genara accepts in it or in a folder below it`) };
+  const { spec, wanted, unused } = pinDevPlugins(read.spec, dev);
+  const messages = unused.map((id) => `${id} is not in the specification, so it does not render; add it to the project (genara install) or to the spec file`);
+  const devIds = new Set(dev.map((source) => source.manifest.id));
+  const localPlugins = async (): Promise<LocalPlugins> => {
+    const local = await (options.localPlugins ?? readLocalPluginsSafely)();
+    return { ...local, sources: [...dev, ...local.sources.filter((source) => !devIds.has(source.manifest.id))], folders: [...options.dirs, ...local.folders] };
+  };
+  const loaded = await resolveSpecPlugins({ nodeModules: options.nodeModules, localPlugins }, wanted, pinsOf(spec));
+  if (loaded.errors.length > 0) return { ...empty, errors: loaded.errors, messages: [...messages, ...loaded.messages] };
+  const store = new MemoryStore();
+  const result = await renderProject(store, { specData: spec, plugins: loaded.plugins });
+  const appended = result.errors.length === 0 ? await readTransition(store, null, spec, loaded.plugins) : { files: [], errors: [], logs: {} };
+  for (const file of appended.files) store.write(file.path, file.content);
+  const logs = mergeLogs(collectLogs(result.reports), appended.logs);
+  const errors = [...result.errors, ...appended.errors];
+  const base = { logs, messages: [...messages, ...loaded.messages], warnings: findUnreachedDatabases(spec) };
+  // A failed render leaves the last good one in place.
+  if (errors.length > 0) return { ...empty, ...base, errors };
+  const next = new Map(Object.entries(store.snapshot()));
+  const before = readFolderTree(options.out);
+  const created = [...next.keys()].filter((file) => !before.has(file)).sort();
+  const changed = [...next.keys()].filter((file) => before.has(file) && before.get(file) !== next.get(file)).sort();
+  const removed = [...before.keys()].filter((file) => !next.has(file)).sort();
+  mkdirSync(options.out, { recursive: true });
+  writeFileSync(path.join(options.out, DEV_MARKER), 'Written by genara plugin dev, fresh on each render: edits here are lost.\n');
+  // Plain files, so the folder holds exactly the render (a DiskStore adds .genara/.gitignore of its own).
+  for (const file of [...created, ...changed]) {
+    const target = path.join(options.out, file);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, next.get(file)!);
+  }
+  for (const file of removed) rmSync(path.join(options.out, file));
+  removeEmptyFolders(options.out);
+  return { ...empty, ...base, ok: true, created, changed, removed, files: next.size };
+}
+
+// The folders a removed file leaves empty; the output folder itself stays.
+function removeEmptyFolders(root: string): void {
+  const prune = (dir: string): boolean => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) if (entry.isDirectory()) prune(path.join(dir, entry.name));
+    const emptied = readdirSync(dir).length === 0;
+    if (emptied && dir !== root) rmSync(dir, { recursive: true });
+    return emptied;
+  };
+  prune(root);
 }

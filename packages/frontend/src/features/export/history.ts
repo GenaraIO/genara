@@ -17,7 +17,7 @@ export function formatDuration(run: ExportHistoryEntry): string | null {
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-/** Where the run wrote: the project folder, as genara render writes it. */
+/** Where the run wrote: the project folder, as genara pull writes it. */
 export const describeDestination = (run: ExportHistoryEntry): string =>
   run.folder ?? translate("export", "destination.folder");
 

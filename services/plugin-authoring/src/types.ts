@@ -2,12 +2,16 @@
 
 /** The input of `plugin dev`. */
 export interface PluginDevArgs {
-  /** plugin directory (default .) */
-  dir?: string;
-  /** another plugin that contributes types */
-  with?: string[];
-  /** port for the preview (default 4000) */
+  /** --port <port>: port of the preview page of declarative plugins (default 4000) */
   port?: string;
+  /** plugin folders in development (default .) */
+  dirs?: string[];
+  /** --spec <file>: the specification to render (default .genara/spec.json of this project) */
+  spec?: string;
+  /** --out <dir>: the folder written fresh on each render (default ./out) */
+  out?: string;
+  /** render once and exit, for agents and CI */
+  once?: boolean;
 }
 
 /** The input of `plugin list`. */
@@ -18,30 +22,12 @@ export interface PluginListArgs {
   all?: boolean;
 }
 
-/** The input of `publish`. */
-export interface PublishArgs {
+/** The input of `plugin publish`. */
+export interface PluginPublishArgs {
   /** plugin folder, or the folder to search with --scan (default .) */
   dir?: string;
+  /** --pat <token>: personal access token for this upload, instead of the login of genara login */
+  pat?: string;
   /** publish every plugin below the folder, each folder with a plugin.json genara accepts */
   scan?: boolean;
-  /** personal access token for this upload, instead of the login of genara login */
-  pat?: string;
-}
-
-/** The input of `render`. */
-export interface RenderArgs {
-  /** specification as JSON */
-  spec?: string;
-  /** directory with one folder per plugin */
-  plugins?: string;
-  /** empty directory to write into (with --spec) */
-  out?: string;
-  /** limit the render to these service ids */
-  services?: string[];
-  /** local project to render into its folder (needs local-workspace) */
-  project?: string;
-  /** with --project: show what would change and write nothing */
-  plan?: boolean;
-  /** existing folder to update, keeping your edits (with --spec) */
-  into?: string;
 }

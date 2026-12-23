@@ -7,6 +7,12 @@ describe('aliases', () => {
     expect(ALIASES.find((alias) => alias.from[0] === 'run')?.hidden).toBe(true);
   });
 
+  it('render is plugin dev --once and publish is plugin publish, both hidden for one version', () => {
+    expect(expandAlias(['render', '--spec', 'spec.json', '--out', 'out'])).toEqual(['plugin', 'dev', '--spec', 'spec.json', '--out', 'out', '--once']);
+    expect(expandAlias(['publish', '--scan', './plugins'])).toEqual(['plugin', 'publish', '--scan', './plugins']);
+    for (const word of ['render', 'publish']) expect(ALIASES.find((alias) => alias.from[0] === word)?.hidden).toBe(true);
+  });
+
   it('logout signs out', () => {
     expect(expandAlias(['logout'])).toEqual(['login', '--logout']);
   });

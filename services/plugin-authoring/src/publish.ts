@@ -8,7 +8,7 @@ export type PublishResult = { ok: boolean; root: string; registry: string | null
 
 /** Why a folder without a plugin is no mistake of genara's, and the two ways on. */
 export const SCAN_HINT =
-  'genara publish uploads the plugin of one folder: the folder with its plugin.json. Run it there or name the folder (`genara publish ./zod`). To publish every plugin below a folder, run `genara publish --scan`.';
+  'genara plugin publish uploads the plugin of one folder: the folder with its plugin.json. Run it there or name the folder (`genara plugin publish ./zod`). To publish every plugin below a folder, run `genara plugin publish --scan`.';
 
 /** The plugin folders to publish: the one folder, or with scan every plugin below it. */
 export function selectPluginDirs(root: string, scan: boolean): { dirs: string[]; skipped: string[] } {

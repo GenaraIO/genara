@@ -159,6 +159,8 @@ export function resolveExtension(words: string[], extensions: Map<string, FoundE
 export const ALIASES: { from: string[]; to: string[]; append?: string[]; help: string; hidden?: boolean }[] = [
   { from: ['logout'], to: ['login'], append: ['--logout'], help: 'sign out of the platform (genara login --logout)' },
   { from: ['run'], to: ['pull'], help: 'pull the render of the linked project once (now genara pull)', hidden: true },
+  { from: ['render'], to: ['plugin', 'dev'], append: ['--once'], help: 'render a specification with plugins once (now genara plugin dev --once)', hidden: true },
+  { from: ['publish'], to: ['plugin', 'publish'], help: 'publish a plugin to the catalog (now genara plugin publish)', hidden: true },
 ];
 
 /** The command line with an alias in front replaced by the command it stands for. */

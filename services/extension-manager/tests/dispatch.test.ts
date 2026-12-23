@@ -89,10 +89,10 @@ describe('the command line as a process', () => {
   });
 
   it('answers an unknown option with exit 2, as JSON under --json', async () => {
-    const result = await run(['render', '--projct', 'x', '--json']);
+    const result = await run(['plugin', 'dev', '--spc', 'x', '--json']);
 
     expect(result.code).toBe(2);
-    expect(JSON.parse(result.err)).toMatchObject({ error: { code: 'unknown_option', hint: expect.stringContaining('--project') } });
+    expect(JSON.parse(result.err)).toMatchObject({ error: { code: 'unknown_option', hint: expect.stringContaining('--spec') } });
     expect(result.out).toBe('');
   });
 

@@ -104,7 +104,7 @@ export function writeProjectState(root: string, state: ProjectState): void {
 }
 
 /**
- * Links a folder to the local project rendered into it, so the CLI knows it there (genara model, genara render): a
+ * Links a folder to the local project rendered into it, so the CLI knows it there (genara model, genara pull): a
  * folder without .genara/project.json gets one with backend local, a pointer of that project without a backend (written
  * before there were backends) gets backend local. A pointer that names a backend or another project stays as it is.
  */
@@ -124,6 +124,6 @@ export const requireProjectState = (root: string): ProjectState => {
 export function requirePlatformProject(root: string): ProjectState & { platformProjectId: string } {
   const state = requireProjectState(root);
   const platformProjectId = platformProjectOf(state);
-  if (!platformProjectId) throw new CliError('not_linked', `${root} holds a local project, and genara run pulls the renders of a platform project`, 'Render it here with `genara render`; a project of the platform has a folder of its own (`genara link` in a new folder).');
+  if (!platformProjectId) throw new CliError('not_linked', `${root} holds a local project, and this command works on a platform project`, '`genara pull` and `genara watch` work for both; a project of the platform has a folder of its own (`genara link` in a new folder).');
   return { ...state, platformProjectId };
 }

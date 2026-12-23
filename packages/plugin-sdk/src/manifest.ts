@@ -1030,7 +1030,7 @@ export const pluginManifestV2Schema: z.ZodObject<
     docsUrl: z.httpUrl().optional(),
     // The picture the catalog, the store and every chip show. Optional: a plugin without it falls back
     // to the frontend's own table, then to a puzzle piece. A name from PLUGIN_ICONS, or a PNG in the plugin folder
-    // that genara publish sends along (the registry checks it: square, 128 to 1024 px, at most 100 KB).
+    // that genara plugin publish sends along (the registry checks it: square, 128 to 1024 px, at most 100 KB).
     icon: z.union([z.enum(PLUGIN_ICONS), iconPathSchema]).optional(),
     // The PNG for a dark background; a path only, never a name.
     iconDark: iconPathSchema.optional(),

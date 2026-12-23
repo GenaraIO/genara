@@ -5,9 +5,7 @@
   "private": true,
   "type": "module",
   "bin": {
-    "genara-plugin": "dist/bin/plugin.js",
-    "genara-publish": "dist/bin/publish.js",
-    "genara-render": "dist/bin/render.js"
+    "genara-plugin": "dist/bin/plugin.js"
   },
   "scripts": {
     "build": "bun build src/main.ts src/bin/*.ts --target node --root src --outdir dist",
@@ -24,11 +22,9 @@
   },
   "genara": {
     "package": "@genara-io/plugin-authoring",
-    "summary": "plugin authoring: preview, pack, trust and publish plugins, render a spec file offline",
+    "summary": "plugin authoring: develop plugins against a specification, list and publish them",
     "commands": [
-      "plugin",
-      "publish",
-      "render"
+      "plugin"
     ],
     "source": "src/main.ts"
   }

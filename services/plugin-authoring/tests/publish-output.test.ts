@@ -3,7 +3,7 @@ import { formatPublishResult, shortenReason } from '../src/extension';
 
 const icons = Array.from({ length: 85 }, (_, index) => `"icon${index}"`).join('|');
 
-describe('the output of genara publish', () => {
+describe('the output of genara plugin publish', () => {
   it('counts the unchanged plugins and shortens refusals', () => {
     const lines = formatPublishResult({
       ok: false,

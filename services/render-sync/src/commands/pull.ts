@@ -6,8 +6,8 @@ import { pull } from '../handlers/pull.js';
 
 export function register(program: Command): void {
   commandFor(program, ["pull"])
-    .description("pull the render of the linked project once")
-    .addHelpText('after', "\nApplies the changes of the platform render to this folder, keeping your edits.\n\nExamples:\n  genara run\n  genara run --json\n  genara run --yes")
+    .description("render the linked project into this folder once, keeping your edits")
+    .addHelpText('after', "\nA cloud project renders on the platform, a local one in the local database (with the extension local-workspace); either way the changes land here the same way: edits kept, clashes as .rej files.\n\nExamples:\n  genara pull\n  genara pull --json\n  genara pull --yes")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

@@ -2,7 +2,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 // A plugin's picture as a file: manifest.icon names a PNG in the plugin folder (or a built-in name), iconDark always a
-// file. genara publish checks them as the registry does (plugin-service, registry-store/icon.ts) and sends them along,
+// file. genara plugin publish checks them as the registry does (plugin-service, registry-store/icon.ts) and sends them along,
 // so a wrong file fails here with the registry's own code, before anything is built or uploaded. PNG only: an SVG can
 // carry script (Open VSX, CVE-2026-4983).
 

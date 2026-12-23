@@ -6,8 +6,8 @@ import { studioRenderProject } from '../handlers/studio-render-project.js';
 
 export function register(program: Command): void {
   commandFor(program, ["studio","render-project"])
-    .description("render a local project into its folder, for genara render --project")
-    .addHelpText('after', "\nInternal: the plugin extension calls it, since the project lives in the database of this extension.")
+    .description("render a local project into its folder, for genara pull and genara watch")
+    .addHelpText('after', "\nInternal: render-sync calls it, since the project lives in the database of this extension.")
     .option("--project <value>", "local project, slug or id")
     .option("--plan", "show what would change and write nothing")
     .option("--no-plan", "the opposite of --plan")

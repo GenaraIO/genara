@@ -15,6 +15,14 @@ export async function renderLocalProject(project: string, options: RenderToFolde
   return renderProjectToFolder(row.id, resolveOptionPaths(options));
 }
 
+/** The id of a local project, found by slug or id. */
+export async function findLocalProjectId(project: string): Promise<string> {
+  const db = await openLocalDb();
+  const row = await db.project.findFirst({ where: { OR: [{ slug: project }, { id: project }], deleted_at: null }, select: { id: true } });
+  if (!row) throw new CliError('not_found', `no project called ${project}`, 'It must be a local project: list them with `genara model projects list`, or create one with `genara init <name>`.');
+  return row.id;
+}
+
 /** Creates one local project in the database and its folder with the pointer file; the folder is resolved where the user stands. */
 export async function initLocalProject(name: string, folder: string | undefined): Promise<InitProjectResult> {
   await openLocalDb();

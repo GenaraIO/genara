@@ -61,3 +61,65 @@ export function openLocalApi(studio: FoundExtension = requireStudio()): Resource
 
 /** Runs one hidden command of local-workspace with this terminal, as if the user had typed it; resolves its exit code. */
 export const runStudioCommand = (words: string[], studio: FoundExtension = requireStudio()): Promise<number> => runInherited([...studio.command, ...words], { forwardSignals: true });
+
+const parseJson = <T>(text: string): T | null => {
+  try {
+    return text.trim() === '' ? null : (JSON.parse(text) as T);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Runs one hidden command of local-workspace with --json and reads its answer from stdout. A failure it reports as
+ * JSON on stderr comes back as the same CliError, unless it answered on stdout as well (a render that failed says
+ * why in its answer); any other line on stderr reaches this terminal. Resolves the exit code with the answer.
+ */
+export function runStudioJson<T>(words: string[], studio: FoundExtension = requireStudio()): Promise<{ code: number; answer: T | null }> {
+  const [program, ...leading] = studio.command;
+  return new Promise((resolve, reject) => {
+    const child = spawn(program!, [...leading, ...words, '--json'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    let failure: CliError | null = null;
+    child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()));
+    createInterface({ input: child.stderr }).on('line', (line) => {
+      const error = parseJson<{ error?: { code?: string; message?: string; hint?: string } }>(line)?.error;
+      if (error?.message) failure = new CliError(error.code ?? 'error', error.message, error.hint);
+      else process.stderr.write(`${line}\n`);
+    });
+    child.once('error', reject);
+    child.once('close', (code) => {
+      const answer = parseJson<T>(out);
+      if (!answer && failure) reject(failure);
+      else resolve({ code: code ?? 1, answer });
+    });
+  });
+}
+
+/**
+ * Runs a long-lived hidden command of local-workspace that prints one JSON line per event, and calls onLine with each
+ * until it ends or the signal aborts; aborting closes its stdin, which ends it. Rejects when it ends with a failure.
+ */
+export function streamStudioLines(words: string[], onLine: (value: Record<string, unknown>) => void, signal: AbortSignal, studio: FoundExtension = requireStudio()): Promise<void> {
+  const [program, ...leading] = studio.command;
+  return new Promise((resolve, reject) => {
+    const child = spawn(program!, [...leading, ...words], { stdio: ['pipe', 'pipe', 'pipe'] });
+    let errors = '';
+    child.stderr.on('data', (chunk: Buffer) => (errors = `${errors}${chunk.toString()}`.slice(-2000)));
+    createInterface({ input: child.stdout }).on('line', (line) => {
+      try {
+        onLine(JSON.parse(line) as Record<string, unknown>);
+      } catch {
+        // A line that is not JSON is no event.
+      }
+    });
+    const stop = (): void => void child.stdin.end();
+    signal.addEventListener('abort', stop, { once: true });
+    child.once('error', reject);
+    child.once('close', (code) => {
+      signal.removeEventListener('abort', stop);
+      if (signal.aborted || code === 0) resolve();
+      else reject(new CliError('error', `the change stream of local-workspace ended: ${errors.trim() || `exit code ${code}`}`));
+    });
+  });
+}

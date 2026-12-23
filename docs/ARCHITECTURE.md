@@ -34,25 +34,25 @@ Change history/versions (:3004, historydb). Public under /api/history-service. C
 
 ### local-workspace
 
-The extension @genara-io/local-workspace: projects on this computer, in the local database, and the web app on localhost. genara studio opens the web app, genara init creates a project; the hidden studio api and studio render-project let the other extensions use the database.
+The extension @genara-io/local-workspace: projects on this computer, in the local database, and the web app on localhost. genara studio opens the web app, genara init creates a project; the hidden studio api, studio render-project and studio changes let the other extensions use the database.
 
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |
 | POST | `/init` | InitArgs | — |
 | POST | `/studio` | StudioArgs | — |
 | POST | `/studio/api` | — | — |
+| POST | `/studio/changes` | StudioChangesArgs | — |
 | POST | `/studio/render-project` | StudioRenderProjectArgs | — |
 
 ### plugin-authoring
 
-The extension @genara-io/plugin-authoring: building and shipping plugins. genara render renders a project or a spec file with plugins offline; genara plugin dev previews a plugin and genara plugin list lists the catalog; genara publish uploads the plugins of a catalog folder to the registry.
+The extension @genara-io/plugin-authoring: building and shipping plugins. genara plugin dev renders a specification with the plugins in development, again on every change, and previews a declarative one; genara plugin list shows the catalog; genara plugin publish uploads a plugin, or every plugin of a folder, to the registry.
 
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |
 | POST | `/plugin/dev` | PluginDevArgs | — |
 | POST | `/plugin/list` | PluginListArgs | — |
-| POST | `/publish` | PublishArgs | — |
-| POST | `/render` | RenderArgs | — |
+| POST | `/plugin/publish` | PublishArgs | — |
 
 ### plugin-service
 
@@ -223,7 +223,7 @@ The specification of a project and its meta information: name, address, folder i
 
 ### render-sync
 
-The extension @genara-io/render-sync: the renders of a platform project in a folder. Sign in, link the folder to a project, pull its renders once or continuously.
+The extension @genara-io/render-sync: the renders of a project in its folder. Sign in and link the folder to a platform project; genara pull renders the linked project once and genara watch on every change, for a cloud project on the platform, for a local one in the local database through local-workspace.
 
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |
@@ -1251,13 +1251,15 @@ Return type, derived by the TypeScript compiler from services/plugin-service
 
 ### PluginDevArgs
 
-The arguments of `genara plugin dev`.
+What genara plugin dev takes: the plugins in development, the specification, the output folder.
 
 | Field | Type | Required |
 | --- | --- | --- |
-| dir | STRING | no |
+| dirs | STRING[] | no |
+| once | BOOLEAN | no |
+| out | STRING | no |
 | port | STRING | no |
-| with | STRING[] | no |
+| spec | STRING | no |
 
 ### PluginInstallationRow
 
@@ -1445,7 +1447,7 @@ Return type, derived by the TypeScript compiler from services/project-service �
 
 ### PublishArgs
 
-The arguments of `genara publish`.
+The arguments of `genara plugin publish`.
 
 | Field | Type | Required |
 | --- | --- | --- |
@@ -1538,20 +1540,6 @@ Return type, derived by the TypeScript compiler from services/project-service
 | --- | --- | --- |
 | id | STRING | yes |
 | label | STRING | yes |
-
-### RenderArgs
-
-The arguments of `genara render`.
-
-| Field | Type | Required |
-| --- | --- | --- |
-| into | STRING | no |
-| out | STRING | no |
-| plan | BOOLEAN | no |
-| plugins | STRING | no |
-| project | STRING | no |
-| services | STRING[] | no |
-| spec | STRING | no |
 
 ### ReplaceCollection
 
@@ -1683,6 +1671,14 @@ The arguments of `genara studio`.
 | --- | --- | --- |
 | host | STRING | no |
 | port | STRING | no |
+
+### StudioChangesArgs
+
+The input of `studio changes`.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| project | STRING | no |
 
 ### StudioRenderProjectArgs
 

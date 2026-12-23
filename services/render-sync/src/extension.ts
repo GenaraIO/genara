@@ -3,7 +3,7 @@ import { buildFormatQuestion, readFlag, readList } from '../../../packages/cli-k
 import { isColor, isJson, printOutput, writeLine, type Flags } from '../../../packages/cli-kit/src/output';
 import { formatProjectLines, runLink } from './link';
 import { loginCommand } from './login';
-import { assertNoConflicts, confirmFormatCommands, runOnce } from './run';
+import { assertNoConflicts, confirmFormatCommands, findPullRoot, pullOnce } from './run';
 import { watchCommand } from './watch';
 
 // The renders of a platform project in a folder: sign in, bind the folder to the project, pull its render.
@@ -25,14 +25,16 @@ export async function runLinkCommand(flags: Flags): Promise<void> {
 
 export async function runPull(flags: Flags): Promise<void> {
   assertCommandLine();
-  await confirmFormatCommands(process.cwd(), buildFormatQuestion(flags));
-  const outcome = await runOnce(process.cwd());
+  const root = findPullRoot();
+  await confirmFormatCommands(root, buildFormatQuestion(flags));
+  const outcome = await pullOnce(root);
   printOutput(flags, outcome, []);
   assertNoConflicts(outcome);
 }
 
 export async function runWatch(flags: Flags): Promise<void> {
   assertCommandLine();
-  await confirmFormatCommands(process.cwd(), buildFormatQuestion(flags));
-  await watchCommand(process.cwd(), { onPull: isJson(flags) ? (outcome) => writeLine(JSON.stringify({ event: 'pull', ...outcome })) : undefined });
+  const root = findPullRoot();
+  await confirmFormatCommands(root, buildFormatQuestion(flags));
+  await watchCommand(root, { onPull: isJson(flags) ? (outcome) => writeLine(JSON.stringify({ event: 'pull', ...outcome })) : undefined });
 }
