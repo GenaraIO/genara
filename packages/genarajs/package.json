@@ -2,7 +2,6 @@
   "name": "@genara-io/genarajs",
   "version": "0.2.6",
   "description": "Templating engine for Genara: renders a project tree from a template, with components for case conversion, conditionals, loops and regex-backed reverse formatting.",
-  "license": "SEE LICENSE IN LICENSE.md",
   "homepage": "https://github.com/GenaraIO/genara/tree/main/packages/genarajs#readme",
   "repository": {
     "type": "git",

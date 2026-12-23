@@ -81,7 +81,7 @@ function listImports(dir: string): Set<string> {
 const PLUGIN_HOST = ['@genara-io/declaration', '@genara-io/plugin-sdk', '@genara-io/engine', '@genara-io/plugin-testing', '@genara-io/genarajs', '@genara-io/model', 'typescript'];
 const RENDERS = new Set(['plugin-authoring', 'local-workspace']);
 
-const shared = { license: 'SEE LICENSE IN LICENSE.md', engines: { node: '>=24' }, repository: { type: 'git', url: 'git+https://github.com/GenaraIO/genara.git' } };
+const shared = { engines: { node: '>=24' }, repository: { type: 'git', url: 'git+https://github.com/GenaraIO/genara.git' } };
 
 // The web app for the local-workspace package: the standalone server without its traced node_modules (npm never packs those; the
 // package's dependencies stand in), the static files, the migrations, and the hashed externals to link at start.
@@ -169,7 +169,7 @@ for (const name of selected) {
 
   const needed = listImports(join(target, 'dist'));
   if (RENDERS.has(name)) for (const pkg of PLUGIN_HOST) needed.add(pkg);
-  const files = ['dist', 'README.md', 'LICENSE.md'];
+  const files = ['dist', 'README.md'];
   if (name === 'local-workspace') {
     for (const pkg of copyWebApp(target)) needed.add(pkg);
     files.push('app');
@@ -186,7 +186,6 @@ for (const name of selected) {
     ...(isCore ? {} : { genara: { summary: manifest.genara.summary, commands: words, help } }),
     dependencies,
   });
-  cpSync(join(root, 'LICENSE.md'), join(target, 'LICENSE.md'));
   cpSync(join(root, 'docs', 'CLI.md'), join(target, 'README.md'));
   console.log(`built ${manifest.genara.package} in ${target}: ${Object.keys(bin).join(', ')}; ${Object.keys(dependencies).length} dependencies`);
 }

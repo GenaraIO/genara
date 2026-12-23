@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "description": "Genara OSS: model your backend offline, then generate it. A local-first app with a visual modeling UI (services, endpoints, data types, tables, workflows), a plugin-based code generator (plugins from disk or the registry) and a CLI for people and AI agents. Everything lives in one SQLite file and your project folders.",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE.md",
   "scripts": {
     "build": "bun run build:app && bun scripts/build-cli.ts",
     "test": "bun test ./packages/core ./packages/cli-kit ./services ./scripts && cd packages/frontend && bun run test",

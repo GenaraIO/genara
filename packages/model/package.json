@@ -11,7 +11,6 @@
     "url": "git+https://github.com/GenaraIO/genara.git",
     "directory": "packages/model"
   },
-  "license": "SEE LICENSE IN LICENSE.md",
   "author": "Raphael Schütz, Temesgen Abebe",
   "type": "module",
   "main": "dist/index.cjs",

@@ -348,10 +348,4 @@ The SDK packages live beside the app in this repository and are built first by `
 | `packages/plugin-testing` | `@genara-io/plugin-testing`: the test harness and `MINI_SPEC`. |
 | `packages/model` | `@genara-io/model`: the project specification, schemas and types. |
 
-They will be published to npm before the first release.
-
-## License
-
-[Sustainable Use License](LICENSE.md), Version 1.0, the fair-code license n8n publishes. You may use and
-modify Genara for your own internal business purposes or for non-commercial or personal use. Selling it,
-hosting it for others or building a paid product on it needs a commercial license from Genara ([genara.io](https://genara.io)).
+Each of them is on npm under its name.

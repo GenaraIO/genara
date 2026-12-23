@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "description": "The Genara studio: the web app (Next.js) for modeling a backend. Its /api routes run the backend (packages/core and the Nest services of services/genara-oss) in the same process.",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE.md",
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
     "build": "next build",

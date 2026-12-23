@@ -31,8 +31,3 @@ bun run serve    # the same, then the web app at http://127.0.0.1:3000
 
 A plugin is a folder with a `plugin.json` and a program. Run `genara plugin dev` in its folder to render a
 specification with it on every change. Ship it with `genara plugin publish`.
-
-## License
-
-Genara is published under the [Sustainable Use License](LICENSE.md). By contributing you agree that your
-contribution is licensed under the same terms and that Genara may also offer it under a commercial license.
