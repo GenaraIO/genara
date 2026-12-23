@@ -26,7 +26,7 @@
 
 ## What is it?
 
-Genara OSS is the open-source version of [genara.io](https://genara.io). You describe a system:
+Genara OSS is the local version of [genara.io](https://genara.io). You describe a system:
 services, endpoints, data types, tables, workflows. Plugins turn that description into code for
 the stack you pick.
 
