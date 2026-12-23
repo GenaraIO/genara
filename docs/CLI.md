@@ -6,10 +6,10 @@ the way kubectl runs its plugins. Install only the extensions you need:
 | Package | Commands |
 | --- | --- |
 | `@genara-io/cli` | `genara` itself: `help`, `version`, `status`, `doctor`, `completion`, `extension list`, and the dispatch to the extensions |
-| `@genara-io/render-sync` | `login`, `logout`, `link`, `pull`, `watch`: the Genara platform |
+| `@genara-io/render-sync` | `login`, `logout`, `link`, `pull`, `watch`: render a project into its folder, local or on the Genara platform |
 | `@genara-io/local-workspace` | `studio`, `init`, `guide`: the web app, the local database and the guide for agents |
 | `@genara-io/model-editor` | `model <noun> <verb>` on the project of the folder: `model services list`, `model endpoints create`, ... (a local project needs local-workspace, a platform project `genara login`) |
-| `@genara-io/plugin-authoring` | `render`, `publish`, `plugin dev`, `plugin list`: plugin authoring |
+| `@genara-io/plugin-authoring` | `plugin dev`, `plugin publish`, `plugin list`: plugin authoring |
 
 ```sh
 npm install -g @genara-io/cli         # the core, once

@@ -46,12 +46,22 @@ edits stay. Everything runs on your machine. There is no account and no cloud.
 
 ## Quick start
 
-You need [Bun](https://bun.sh) and Node 24. Run from the root of the repository, which builds the SDK
-packages first and then this app:
+You need Node 24. The command line and the web app are on npm:
+
+```sh
+npm install -g @genara-io/cli
+genara extension install local-workspace model-editor render-sync
+genara studio                    # Genara Studio at http://127.0.0.1:3000
+```
+
+`genara help` lists every command; [docs/CLI.md](docs/CLI.md) explains them. `plugin-authoring` is the extension
+for writing plugins.
+
+From source you need [Bun](https://bun.sh) as well. In the root of the repository:
 
 ```sh
 bun install
-bun run serve                    # http://127.0.0.1:3000, the web app with hot reload
+bun run serve                    # builds the SDK packages, then the web app with hot reload at http://127.0.0.1:3000
 bun run genara help              # the command line from source, every extension included
 ```
 
@@ -62,8 +72,7 @@ render it into the project folder, from the **Export** page or from the terminal
 genara pull                      # in the project's folder; the Export page shows where it is
 ```
 
-The examples call the program `genara`. Put a link or an alias with that name on your PATH.
-The program runs from any folder: `genara init`, `genara pull` and `genara studio` find the web app beside the
+`genara init`, `genara pull` and `genara studio` run from any folder: they find the web app beside the
 executable and start it under node when they need the database.
 
 The first pull writes the files. A second pull without a model change says `nothing changed`. Edit
@@ -115,13 +124,22 @@ module, and modules call each other as plain functions. There is no network betw
 
 ## Install
 
-The command line is a small core plus extensions, each its own package for Node 24, like kubectl and its plugins.
-Its packages are not on npm yet, so you build them from this repository. You need git, [Bun](https://bun.sh) and
-Node 24.
+The command line is a small core plus extensions, each its own npm package for Node 24, like kubectl and its plugins.
+`npm install -g @genara-io/cli` installs the core, `genara extension install <name>` adds an extension, and
+`genara extension upgrade` brings every one to its latest version. `genara help` lists what is installed;
+[docs/CLI.md](docs/CLI.md) has every command.
+
+| Package | Commands |
+| --- | --- |
+| `@genara-io/cli` | `genara` itself: help, version, status, doctor, completion, `extension`, and the dispatch to the others |
+| `@genara-io/local-workspace` | `studio`, `init`, `guide`: the web app and the local database |
+| `@genara-io/model-editor` | `model services list`, `model endpoints create`, …, `install`, `uninstall`, `ls`: edit the model of the project folder and its plugins, local or on the platform |
+| `@genara-io/render-sync` | `login`, `logout`, `link`, `pull`, `watch`: render a project into its folder, local or on the Genara platform |
+| `@genara-io/plugin-authoring` | `plugin dev`, `plugin publish`, `plugin list`: plugin authoring |
+
+To install your own build of a checkout instead:
 
 ```sh
-git clone https://github.com/GenaraIO/genara.git
-cd genara
 bun install
 bun run build:app && bun scripts/build-cli.ts --local
 cd "$(mktemp -d)"
@@ -129,25 +147,10 @@ for p in extension-manager local-workspace model-editor render-sync plugin-autho
   npm pack "$OLDPWD/dist/npm/$p"
 done
 npm install -g ./*.tgz
-genara version
 ```
 
 `--local` points the `@genara-io/*` dependencies at the folders of your checkout, so keep the checkout where it is.
 Install the packed files, not the folders: npm links a folder instead of installing its dependencies.
-
-The five packages:
-
-| Package | Commands |
-| --- | --- |
-| `extension-manager` | `genara` itself: help, version, status, doctor, completion, `extension`, and the dispatch to the others |
-| `local-workspace` | `studio`, `init`: the web app and the local database |
-| `model-editor` | `model services list`, `model endpoints create`, …, `install`, `uninstall`, `ls`: edit the model of the project folder and its plugins, local or on the platform |
-| `render-sync` | `login`, `logout`, `link`, `pull`, `watch`: the renders of a project on the Genara platform |
-| `plugin-authoring` | `plugin dev`, `plugin publish`, `plugin list`: plugin authoring |
-
-Once the packages are on npm, `npm install -g @genara-io/cli` installs the core, and
-`genara extension install <name>` adds an extension. `genara help` lists what is installed;
-[docs/CLI.md](docs/CLI.md) has every command.
 
 `genara plugin dev` and `genara plugin publish` build the plugin program from its folder with Bun. They look
 for it on the PATH or in `GENARA_BUN`.
@@ -237,7 +240,7 @@ pull the code into a folder:
 ```sh
 genara login                       # sign in through the browser
 genara link                        # pick the platform project for this folder
-genara pull                        # pull its render once (also: genara run); `genara watch` keeps pulling
+genara pull                        # pull its render once; `genara watch` keeps pulling
 genara model services list         # edit the linked project from the terminal
 ```
 
@@ -269,8 +272,8 @@ ask a question when there is no terminal. See [docs/CLI.md](docs/CLI.md) for the
 | Environment variables, rule sets, external tools, search | Working |
 | History and restore | Working |
 | Render from the database, plugins from disk and registry | Working; reading the registry needs no login |
-| CLI: `genara model <noun> <verb>` with list, get, create, update, delete for projects, services, endpoints and twelve more resources | Working, against the local database |
-| CLI: `login`, `link`, `pull`, `watch` against the Genara platform | Working, tested against a fake server only |
+| CLI: `genara model <noun> <verb>` with list, get, create, update, delete for projects, services, endpoints and twelve more resources | Working, local and on the Genara platform |
+| CLI: `pull`, `watch` | Working, local and on the Genara platform (`login`, `link`) |
 | Registry plugins ask for trust before they run | Planned |
 | Public SDK for plugin authors | `@genara-io/plugin-sdk` on npm; the newest version is in `packages/` |
 | Plugins: 36 under `plugins/`, each with its tests | Working; `cd plugins && bun test` |
@@ -301,9 +304,8 @@ guide will follow with the first release.
 
 ```sh
 bun install
-bun run prisma:generate
-bun run test         # core, command line and service tests, then the frontend's
-bun run serve        # dev server with hot reload
+bun run test         # builds the SDK packages, then core, command line and service tests and the frontend's
+bun run serve        # builds the SDK packages, then the dev server with hot reload
 bun run genara help  # the command line from source
 bun run build        # the frontend's Next.js app, then every command line package into dist/npm/
 ```

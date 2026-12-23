@@ -14,14 +14,13 @@ You need [Bun](https://bun.sh) and Node 24.
 
 ```sh
 bun install
-bun run prisma:generate
-bun test src
-bun run serve
+bun run test     # builds the SDK packages and the Prisma client first
+bun run serve    # the same, then the web app at http://127.0.0.1:3000
 ```
 
 ## Rules for a change
 
-- Write a test for every change. `bun test src` must pass.
+- Write a test for every change. `bun run test` must pass.
 - Comments are the exception. Write one line, in English, and only when the code cannot say it.
 - Every regular expression gets a one-line comment above it: what it accepts and what it rejects.
 - Name a function with a verb: `parseSlug`, `buildPlan`, `findProject`.
