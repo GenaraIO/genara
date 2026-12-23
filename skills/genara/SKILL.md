@@ -27,17 +27,15 @@ Genara turns a model of the system into code. You change the model with `genara 
 3. Model the parts in this order. A later part names the earlier ones.
    1. A service: `genara model services create --name app --base-url /`.
    2. A database: `genara model databases create --name shop --kind relational`. The plugin chooses the engine.
-   3. Connect the service to the database with a workflow arrow from app to the database, in genara studio or with:
-      `genara model workflows create --name "app uses shop" && genara model workflows save-canvas "app uses shop" --elements '{"s":{"type":"service","serviceId":"app"},"d":{"type":"database","databaseId":"shop"}}' --connectors '{"a":{"originId":"s","destinationId":"d","access":"readwrite"}}'`.
-      On the platform also: `genara model databases link shop --service app --access readwrite`.
-      Without it the service gets no database client and no models. The render warns about it and prints these commands.
-   4. Tables: `genara model tables create --database shop --name books --columns '{"id":"c1","name":"id","type":"uuid","primaryKey":true}' '{"id":"c2","name":"title","type":"text"}'`.
+   3. Tables: `genara model tables create --database shop --name books --columns '{"id":"c1","name":"id","type":"uuid","primaryKey":true}' '{"id":"c2","name":"title","type":"text"}'`.
       Give `--foreign-keys` only when the table has some: `{"columnIds":["c2"],"targetTableId":"<table id>","targetColumnIds":["c1"]}`.
-   5. Data types for request bodies, path parameters and answers:
+   4. Data types for request bodies, path parameters and answers:
       `genara model data-types create --name BookInput --declaration-style class-validator --fields 'title:STRING' 'tags:STRING[]?'`.
       `[]` makes a list, `?` makes a field optional.
-   6. Endpoints: `genara model endpoints create --service app --name 'create book' --method POST --path /books --body-datatype-id BookInput --response-data-types '{"httpStatusCode":201,"dataTypeId":"Book"}'`.
+   5. Endpoints: `genara model endpoints create --service app --name 'create book' --method POST --path /books --body-datatype-id BookInput --response-data-types '{"httpStatusCode":201,"dataTypeId":"Book"}'`.
       A path parameter needs its own data type: `--path-param-datatype-id BookId`.
+   6. Give the service access to the database: `genara model databases link shop --service app --access readwrite`.
+      The service needs an endpoint first. Without the link it gets no database client and no models; the render warns.
 4. Run `genara render` in the project folder. It lists every file it wrote.
    The service lands in `services/<service>/`, the database in `databases/<database>/`. The render writes no business logic.
 5. Write the logic in the generated files.
