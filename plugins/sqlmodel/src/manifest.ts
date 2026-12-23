@@ -34,7 +34,7 @@ const constraintMappings = Object.fromEntries(
 export const manifestSource = {
   manifestVersion: 2,
   id: 'genara/sqlmodel',
-  version: '1.19.1',
+  version: '1.20.0',
   displayName: 'SQLModel',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',

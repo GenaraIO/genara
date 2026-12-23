@@ -4,7 +4,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/fastapi',
-  version: '1.19.1',
+  version: '1.20.0',
   displayName: 'FastAPI',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',

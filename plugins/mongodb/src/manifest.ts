@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/mongodb',
-  version: '2.19.1',
+  version: '2.20.0',
   displayName: 'MongoDB',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
