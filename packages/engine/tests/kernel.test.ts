@@ -392,17 +392,6 @@ describe('applyStack — ownedPaths', () => {
   });
 });
 
-describe('applyStack — plugins built before 0.3.0', () => {
-  it('still hands them specDiff null, which they read as a full render', async () => {
-    const seen: unknown[] = [];
-    const legacy = plugin('genara/legacy', (ctx) => {
-      seen.push((ctx as unknown as { specDiff: unknown }).specDiff);
-    });
-    await applyStack(stack([legacy]));
-    expect(seen).toEqual([null]);
-  });
-});
-
 describe('generateStack — spec snapshot', () => {
   it('writes the spec next to the rendered files', async () => {
     const store = new MemoryStore();

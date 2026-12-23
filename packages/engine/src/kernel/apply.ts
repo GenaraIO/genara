@@ -135,9 +135,7 @@ export async function applyStack(input: ApplyStackInput): Promise<ApplyStackResu
         : [{ serviceId: undefined, config: configFor(plugin, input.specData) }];
 
     for (const run of runs) {
-      // Published versions before 0.3.0 gate on ctx.specDiff; null is what they read as "render everything".
-      const ctx: PluginContext & { specDiff: null } = {
-        specDiff: null,
+      const ctx: PluginContext = {
         spec: input.spec,
         specData: input.specData,
         ...(run.serviceId === undefined ? {} : { serviceId: run.serviceId }),

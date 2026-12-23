@@ -41,8 +41,7 @@ import {
  *   • edges      — accessControlAllowList. One entry per (endpoint, calling service). This is the
  *                  spec's `allowedActors`, and it sits at the CALLEE while producing rules at both
  *                  ends. That inversion is why this is computed, not templated.
- *   • database   — measured, not declared: genara/prisma's write report says which services got
- *                  a schema. A capability is what a plugin DID, not what someone ticked.
+ *   • database   — a workflow arrow into a database that a plugin lays out (contributes.databaseLayout).
  *   • exposed    — graph roots: a service with endpoints, or one an actor reaches as a whole (a `service`
  *                  element), that no other service is allowed to call is an entry point. Derived, and it is also the seed the reachability pass needs.
  *   • port /
@@ -77,7 +76,7 @@ export type Workload = {
   name: string;
   port: number;
   replicas: number;
-  /** capability:database — a workflow connects it to a laid-out database, or genara/prisma left a schema. */
+  /** capability:database — a workflow connects it to a laid-out database. */
   database: boolean;
   /** The databases the workflows connect it to, with the effective level; empty unless a plugin lays them out (contributes.databaseLayout, or genara/databases). */
   databases: ResourceUse[];
@@ -131,7 +130,6 @@ export type Graph = {
 };
 
 
-const PRISMA = 'genara/prisma';
 const DEFAULT_BASE_PORT = 3000;
 const DEFAULT_REPLICAS = 1;
 
@@ -147,19 +145,6 @@ const numberOption = (ctx: PluginContext, key: string, fallback: number): number
   const value = ctx.config.options[key];
   return typeof value === 'number' ? value : fallback;
 };
-
-/** Which services genara/prisma actually wrote a schema for. */
-function databasesOf(ctx: PluginContext): Set<string> {
-  const report = ctx.plugins.get(PRISMA)?.report;
-  if (!report) return new Set();
-
-  const names = new Set<string>();
-  for (const path of [...report.created, ...report.modified]) {
-    const match = /^services\/([^/]+)\/prisma\/schema\.prisma$/.exec(path);
-    if (match?.[1]) names.add(match[1]);
-  }
-  return names;
-}
 
 /**
  * The databases the stack lays out; undefined when no plugin lays out any. genara/databases (old pins) lays out all of them,
@@ -427,10 +412,8 @@ export function buildGraph(ctx: PluginContext): Graph {
 
   const basePort = numberOption(ctx, 'basePort', DEFAULT_BASE_PORT);
   const replicas = numberOption(ctx, 'replicas', DEFAULT_REPLICAS);
-  const declared = collectDatabaseLayout(ctx);
-  const layout = declared ?? [];
+  const layout = collectDatabaseLayout(ctx) ?? [];
   const buckets = ctx.plugins.has(BUCKETS_PLUGIN) ? bucketLayout(ctx.specData) : [];
-  const legacy = declared ? new Set<string>() : databasesOf(ctx);
   const secrets = secretsOf(ctx);
   const secretFiles = secretFilesOf(ctx);
   const env = envOf(ctx);
@@ -456,7 +439,7 @@ export function buildGraph(ctx: PluginContext): Graph {
     // names that DO address state (namespace, KV path, SPIFFE DNS name) come from the slug.
     port: basePort + index,
     replicas,
-    database: legacy.has(service.name) || usesOf(layout, service.id).length > 0,
+    database: usesOf(layout, service.id).length > 0,
     databases: usesOf(layout, service.id),
     buckets: usesOf(buckets, service.id),
     exposed: canBeEntered.has(service.id) && !called.has(service.name),

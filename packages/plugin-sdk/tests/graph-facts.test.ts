@@ -11,22 +11,16 @@ const now = new Date('2026-01-01T00:00:00.000Z');
 type Ctx = {
   specData: Partial<ProjectSpecification>;
   options?: Record<string, unknown>;
-  prismaWrote?: string[];
 };
 
-function ctxWith({ specData, options = {}, prismaWrote }: Ctx): PluginContext {
-  const report = prismaWrote
-    ? { created: prismaWrote, modified: [] as string[], deleted: [] as string[] }
-    : undefined;
-
+function ctxWith({ specData, options = {} }: Ctx): PluginContext {
   return {
     specData: { name: 'p', slug: 'p', ...specData } as ProjectSpecification,
     config: { options, rules: {} },
     serviceConfig: {},
     plugins: {
-      has: (id: string) => id === 'genara/prisma' && report !== undefined,
-      get: (id: string) =>
-        id === 'genara/prisma' && report ? ({ report } as never) : undefined,
+      has: () => false,
+      get: () => undefined,
       all: () => [],
     },
     workspace: {} as PluginContext['workspace'],
@@ -92,28 +86,6 @@ describe('ports', () => {
 
   it('answers 0 for a workload the graph does not have', () => {
     expect(portOf(buildGraph(ctxWith({ specData: twoServices })), 'nope')).toBe(0);
-  });
-});
-
-describe('databases', () => {
-  // Not "was prisma enabled" but "did prisma write a schema for THIS service" -- a plugin that
-  // ran without producing one must not get a database provisioned.
-  it('marks only the services prisma actually wrote a schema for', () => {
-    const graph = buildGraph(
-      ctxWith({
-        specData: twoServices,
-        prismaWrote: ['services/billing-api/prisma/schema.prisma', 'services/billing-api/README.md'],
-      }),
-    );
-
-    expect(graph.workloads.find((w) => w.name === 'billing-api')?.database).toBe(true);
-    expect(graph.workloads.find((w) => w.name === 'web-frontend')?.database).toBe(false);
-  });
-
-  it('marks none at all when prisma did not run', () => {
-    const graph = buildGraph(ctxWith({ specData: twoServices }));
-
-    expect(graph.workloads.every((workload) => workload.database === false)).toBe(true);
   });
 });
 
