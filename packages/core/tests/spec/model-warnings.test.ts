@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { ProjectSpecification } from '@genara-io/model';
-import { findUnreachedDatabases } from '../../src/spec/model-warnings';
+import { findEmptyServices, findModelWarnings, findUnreachedDatabases } from '../../src/spec/model-warnings';
 
 const table = (databaseId: string) => ({ databaseId, name: 't', columns: [], foreignKeys: [] });
 const spec = (extra: Record<string, unknown> = {}) =>
@@ -50,5 +50,20 @@ describe('findUnreachedDatabases', () => {
     ]);
     expect(findUnreachedDatabases(spec({ services: undefined, databases: undefined }))).toEqual([]);
     expect(findUnreachedDatabases(spec({ tables: undefined, collections: undefined, services: {} }))[0]!.message).toStartWith('database docs is connected');
+  });
+});
+
+describe('findEmptyServices', () => {
+  it('names each service with no endpoint and no process, and the command that adds one (benchmark)', () => {
+    const empty = spec({ services: { 'svc-app': { name: 'app' }, 'svc-clinic': { name: 'clinic' }, 'svc-worker': { name: 'worker' } }, processes: { p: { serviceId: 'svc-worker' } } });
+    expect(findEmptyServices(empty).map((warning) => warning.message)).toEqual([
+      'service clinic has no endpoint, so it renders as an empty app: no routes, no database client. Model its endpoints before you write code:\n' +
+        '  genara model endpoints create --service clinic --name <name> --method GET --path /<path>',
+    ]);
+  });
+
+  it('comes before the database warnings', () => {
+    const messages = findModelWarnings(spec({ endpoints: {} })).map((warning) => warning.message.split(' ').slice(0, 2).join(' '));
+    expect(messages).toEqual(['service app', 'database docs', 'database library']);
   });
 });

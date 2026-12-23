@@ -6,7 +6,7 @@ import { openLocalApi, type ResourceLink } from '../../../packages/cli-kit/src/s
 import { acceptPluginRefs, acceptShortFields, acceptWordAs, addGlobalOptions, apiTransport, currentFlags, defaultProject, printAnswer, refuseEmptyUpdates, report as reportFailure, requireBeforeAction, acceptOptionAlias, refuseOptionAsValue } from '../../../packages/cli-kit/src/commander';
 import { nameOwners, unnamedOwners } from './owners.js';
 import { setDefaultTransport, setPrinter, type ApiRequest } from './transport.js';
-import { resolveNames } from '../../../packages/cli-kit/src/names';
+import { sendWithNames } from '../../../packages/cli-kit/src/names';
 import { deleteAskingFirst } from '../../../packages/cli-kit/src/cascade';
 import { applyModel, readModelFile } from './apply.js';
 import { commandFor } from './program.js';
@@ -85,7 +85,7 @@ export function setup(program: Command): void {
       ask: (question) => askYesNo(question),
       say: (line) => process.stderr.write(`${line}\n`),
     });
-  setDefaultTransport(async (request) => cascade(await resolveNames(request, (path) => send({ method: 'GET', path }))));
+  setDefaultTransport((request) => sendWithNames(request, (path) => send({ method: 'GET', path }), cascade));
 }
 
 /** `genara model apply -f shop.yaml`: the model of a file, created or changed entry by entry (apply.ts). */

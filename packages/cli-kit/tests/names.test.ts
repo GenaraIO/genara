@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { resolveNames } from '../src/names';
+import { resolveNames, sendWithNames } from '../src/names';
+import { CliError } from '../../core/src/errors';
 import { describeOption } from '../src/commander';
 import { Option } from 'commander';
 
@@ -22,6 +23,16 @@ describe('names where ids are asked for', () => {
     expect(request.path).toBe(`/project-service/p/services/${S1}/endpoints`);
     expect(request.body).toEqual({ bodyDatatypeId: D1, responseDataTypes: [{ dataTypeId: D1 }] });
     expect(calls).toEqual(['/project-service/p/services', '/project-service/p/data-types']);
+  });
+
+  it('speaks of the typed name again when the call is refused', async () => {
+    const send = async (request: { body?: unknown }) => {
+      const id = (request.body as { serviceId: string }).serviceId;
+      throw new CliError('usage', `service ${id} has no endpoint yet`, `genara model endpoints create --service ${id}`, { status: 422 });
+    };
+    const refused = await sendWithNames({ method: 'POST', path: '/project-service/p/databases/d/links', body: { serviceId: 'orders' } }, list, send).catch((error: CliError) => error);
+    expect(refused).toBeInstanceOf(CliError);
+    expect([refused.message, refused.hint, refused.status]).toEqual(['service orders has no endpoint yet', 'genara model endpoints create --service orders', 422]);
   });
 
   it('leaves ids, unknown names and other paths alone', async () => {

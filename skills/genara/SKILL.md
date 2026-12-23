@@ -32,12 +32,16 @@ Genara turns a model of the system into code. You change the model with `genara 
    4. Data types for request bodies, path parameters and answers:
       `genara model data-types create --name BookInput --declaration-style class-validator --fields 'title:STRING' 'tags:STRING[]?'`.
       `[]` makes a list, `?` makes a field optional.
-   5. Endpoints: `genara model endpoints create --service app --name 'create book' --method POST --path /books --body-datatype-id BookInput --response-data-types '{"httpStatusCode":201,"dataTypeId":"Book"}'`.
+   5. Endpoints, every one the task needs: `genara model endpoints create --service app --name 'create book' --method POST --path /books --body-datatype-id BookInput --response-data-types '{"httpStatusCode":201,"dataTypeId":"Book"}'`.
       A path parameter needs its own data type: `--path-param-datatype-id BookId`.
+      Do not skip this step. A service without endpoints renders as an empty app with no routes and no database client.
    6. Give the service access to the database: `genara model databases link shop --service app --access readwrite`.
-      The service needs an endpoint first. Without the link it gets no database client and no models; the render warns.
+      This works only after step 5: a service without an endpoint is refused. Without the link the service gets no database
+      client and no models.
 4. Run `genara pull` in the project folder. It lists every file it wrote. `genara watch` pulls again on every model change.
    The service lands in `services/<service>/`, the database in `databases/<database>/`. The render writes no business logic.
+   When the pull prints a `warning:`, the model lacks a part. Run the command the warning names, pull again, and only then
+   write code. An empty controller or a schema with only a datasource means a missing endpoint or link, not a broken render.
 5. Write the logic in the generated files.
 
 ## Change a project

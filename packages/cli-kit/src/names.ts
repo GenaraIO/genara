@@ -33,6 +33,9 @@ const rowsOf = (answer: unknown): Entry[] => {
 export class NameResolver {
   private readonly lists = new Map<string, Promise<Entry[]>>();
 
+  /** The names this resolver replaced, by the id it put in their place. */
+  readonly named = new Map<string, string>();
+
   constructor(
     private readonly base: string,
     private readonly list: ListCall,
@@ -49,6 +52,7 @@ export class NameResolver {
     if (matches.length > 1) {
       throw new CliError('usage', `${matches.length} ${resource} are called "${value}"`, `Name one by its id: ${matches.map((row) => row.id).join(', ')}.`);
     }
+    if (matches[0]) this.named.set(matches[0].id, value);
     return matches[0]?.id ?? value;
   }
 }
@@ -70,11 +74,38 @@ async function resolveBody(body: unknown, resolver: NameResolver, depth = 0, par
   return out;
 }
 
-/** The request with every name, in the path and in the body, replaced by the id of the entry it names. */
-export async function resolveNames<T extends { method: string; path: string; body?: unknown }>(request: T, list: ListCall): Promise<T> {
+/**
+ * The request with every name, in the path and in the body, replaced by the id of the entry it names. `named` collects
+ * each replaced name by its id.
+ */
+export async function resolveNames<T extends { method: string; path: string; body?: unknown }>(request: T, list: ListCall, named?: Map<string, string>): Promise<T> {
   const base = projectBase(request.path);
   if (!base) return request;
   const resolver = new NameResolver(base, list);
+  try {
+    return await resolveWith(request, base, resolver);
+  } finally {
+    for (const [id, name] of resolver.named) named?.set(id, name);
+  }
+}
+
+/**
+ * Sends the request with its names resolved. A refusal speaks of what was typed: each id that stood in for a name is
+ * that name again in its message and hint (`service clinic has no endpoint`, not its uuid).
+ */
+export async function sendWithNames<T extends { method: string; path: string; body?: unknown }, R>(request: T, list: ListCall, send: (request: T) => Promise<R>): Promise<R> {
+  const named = new Map<string, string>();
+  const resolved = await resolveNames(request, list, named);
+  try {
+    return await send(resolved);
+  } catch (error) {
+    if (!(error instanceof CliError) || named.size === 0) throw error;
+    const restore = (text: string) => [...named].reduce((out, [id, name]) => out.split(id).join(name), text);
+    throw new CliError(error.code, restore(error.message), error.hint === undefined ? undefined : restore(error.hint), { status: error.status, retryAfterMs: error.retryAfterMs });
+  }
+}
+
+async function resolveWith<T extends { method: string; path: string; body?: unknown }>(request: T, base: string, resolver: NameResolver): Promise<T> {
   const segments = request.path.slice(base.length).split('/');
   for (let index = 1; index + 1 < segments.length; index += 2) {
     const resource = segments[index]!;

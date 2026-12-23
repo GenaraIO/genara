@@ -29,3 +29,25 @@ export function findUnreachedDatabases(spec: ProjectSpecification): PluginWarnin
       };
     });
 }
+
+/**
+ * The services with no endpoint and no process: they render as an empty app, with no routes and no database client, and
+ * `databases link` refuses them. Each warning names the command that adds an endpoint (benchmark: an agent took the empty
+ * controller for a broken render and gave up).
+ */
+export function findEmptyServices(spec: ProjectSpecification): PluginWarning[] {
+  const used = new Set([...Object.values(spec.endpoints ?? {}), ...Object.values(spec.processes ?? {})].map((part) => part.serviceId));
+  return Object.entries(spec.services ?? {})
+    .filter(([id]) => !used.has(id))
+    .map(([, service]) => service.name)
+    .sort()
+    .map((name) => ({
+      message: [
+        `service ${name} has no endpoint, so it renders as an empty app: no routes, no database client. Model its endpoints before you write code:`,
+        `  genara model endpoints create --service ${name} --name <name> --method GET --path /<path>`,
+      ].join('\n'),
+    }));
+}
+
+/** What the model lacks for a useful render, the empty services first: a database link needs an endpoint. */
+export const findModelWarnings = (spec: ProjectSpecification): PluginWarning[] => [...findEmptyServices(spec), ...findUnreachedDatabases(spec)];

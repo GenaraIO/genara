@@ -9,7 +9,7 @@ import { findNodeModules, loadDirectorySource, loadPluginSet, readLocalPlugins, 
 import { CONFLICT_HINT, DiskStore, readSpecSnapshot, syncFolder } from '@genara-io/sync';
 import { formatHints, readFormatSetup } from './formatter';
 import { findSpecIssues, formatSpecIssues } from '../spec/check';
-import { findUnreachedDatabases } from '../spec/model-warnings';
+import { findModelWarnings } from '../spec/model-warnings';
 
 export type RenderOptions = {
   spec: string;
@@ -157,7 +157,7 @@ export async function renderCommand(options: RenderOptions): Promise<RenderResul
   const appended = result.errors.length === 0 ? await readTransition(store, null, read.spec, loaded.plugins, options.services) : { files: [], errors: [], logs: {} };
   for (const file of appended.files) store.write(file.path, file.content);
   const errors = [...result.errors, ...appended.errors];
-  return { ok: errors.length === 0, files: result.rendered.length + appended.files.length, serviceIds: result.serviceIds, logs: mergeLogs(collectLogs(result.reports), appended.logs), errors, messages: loaded.messages, warnings: findUnreachedDatabases(read.spec) };
+  return { ok: errors.length === 0, files: result.rendered.length + appended.files.length, serviceIds: result.serviceIds, logs: mergeLogs(collectLogs(result.reports), appended.logs), errors, messages: loaded.messages, warnings: findModelWarnings(read.spec) };
 }
 
 type TreeRender = { tree: FileTree | null; errors: string[]; logs: Record<string, string[]>; owners: Map<string, string> };
@@ -216,7 +216,7 @@ export async function syncRenderSpec(store: FileStore, specData: ProjectSpecific
   const applied = { changed: synced.written, created: synced.created, deleted: synced.deleted, drifted: synced.merged };
   const conflicts = synced.conflicts;
   const summary = countRender(after.tree, after.owners, before.owners, { ...applied, changed: [...applied.changed, ...added], created: [...applied.created, ...added], conflicts });
-  return { ok: conflicts.length === 0, written: [...applied.changed, ...added], deleted: applied.deleted, merged: applied.drifted, conflicts, logs: mergeLogs(after.logs, appended.logs), errors: [], serviceIds: after.serviceIds, hints: formatHints(synced), summary, warnings: findUnreachedDatabases(specData) };
+  return { ok: conflicts.length === 0, written: [...applied.changed, ...added], deleted: applied.deleted, merged: applied.drifted, conflicts, logs: mergeLogs(after.logs, appended.logs), errors: [], serviceIds: after.serviceIds, hints: formatHints(synced), summary, warnings: findModelWarnings(specData) };
 }
 
 /** The counts of one sync: the rendered files against what the sync changed, per plugin by the plugin that wrote each file. */
@@ -390,7 +390,7 @@ export async function renderDevCommand(options: DevRenderOptions): Promise<DevRe
   for (const file of appended.files) store.write(file.path, file.content);
   const logs = mergeLogs(collectLogs(result.reports), appended.logs);
   const errors = [...result.errors, ...appended.errors];
-  const base = { logs, messages: [...messages, ...loaded.messages], warnings: findUnreachedDatabases(spec) };
+  const base = { logs, messages: [...messages, ...loaded.messages], warnings: findModelWarnings(spec) };
   // A failed render leaves the last good one in place.
   if (errors.length > 0) return { ...empty, ...base, errors };
   const next = new Map(Object.entries(store.snapshot()));

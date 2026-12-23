@@ -69,6 +69,16 @@ export function explainRefusal(input: { method: string; path: string; status: nu
       hint: `\`${commands} can-delete ${id ?? '<id>'}\` shows by what; \`${commands} delete ${id ?? '<id>'} --yes\` deletes it with them.`,
     };
   }
+  if (code === 'ERR_SERVICE_HAS_NO_ENDPOINT') {
+    const sent = input.sent as { serviceId?: unknown } | undefined;
+    const service = typeof sent?.serviceId === 'string' && sent.serviceId !== '' ? sent.serviceId : '<service>';
+    return {
+      message: `service ${service} has no endpoint yet, and a service is linked through its endpoints`,
+      hint:
+        `Create an endpoint first, then run this command again: ` +
+        `\`genara model endpoints create --service ${service} --name <name> --method GET --path /<path>\`.`,
+    };
+  }
   if (code === 'ERR_FIELD_TYPE_UNKNOWN') {
     const typed = ((input.sent as { fields?: { type?: unknown }[] } | undefined)?.fields ?? []).map((field) => field.type).find((type): type is string => typeof type === 'string' && /^[A-Za-z]+$/.test(type) && !BUILT_IN.includes(type as never));
     const near = typed ? BUILT_IN.find((type) => closeTo(typed.toUpperCase(), type)) : undefined;
