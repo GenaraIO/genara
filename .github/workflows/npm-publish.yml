@@ -30,6 +30,8 @@ on:
       - '.github/workflows/npm-publish.yml'
       - '!**/*.md'
       - '!**/tests/**'
+      # After the exclusions, since the last matching pattern wins: `genara guide` bundles this file.
+      - 'skills/genara/SKILL.md'
   workflow_dispatch:
     inputs:
       dry-run:
