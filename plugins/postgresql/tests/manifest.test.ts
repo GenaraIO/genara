@@ -6,7 +6,7 @@ import { POSTGRES_VERSIONS } from '../src/versions';
 // The schema version orchestrateExport validates engines.spec against; not resolvable as a package here.
 import { SPEC_VERSION } from '@genara-io/model';
 
-describe('io.genara.postgresql manifest', () => {
+describe('genara/postgresql manifest', () => {
   it('plugin.json is the output of src/manifest.ts', async () => {
     await assertManifestInSync(`${import.meta.dir}/..`);
   });

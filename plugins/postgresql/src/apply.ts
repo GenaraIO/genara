@@ -10,10 +10,10 @@ const DOCKERFILE = 'genara/dockerfile';
 
 type GroupContext = Pick<PluginContext, 'specData' | 'plugins'>;
 
-// A database io.genara.alembic or io.genara.goose migrates has its own migrations there, so it leaves its group.
+// A database genara/alembic or genara/goose migrates has its own migrations there, so it leaves its group.
 const buildGroups = (ctx: GroupContext): DatabaseFile[] => pruneMigratedDatabases(ctx, buildDatabaseFiles(ctx, PLUGIN_ID));
 
-/** Whether io.genara.prisma deploys this SQL with `prisma migrate deploy`: installed, with its option migrations on. */
+/** Whether genara/prisma deploys this SQL with `prisma migrate deploy`: installed, with its option migrations on. */
 function readPrismaMigrations(ctx: GroupContext): boolean {
   const info = ctx.plugins.get(PRISMA);
   if (!info) return false;
@@ -64,7 +64,7 @@ export default definePlugin({
       if (viaPrisma) continue;
       await ctx.workspace.write(`${dir}/migrate.sh`, buildMigrateScript(group.name, group.members, single));
       await ctx.workspace.write(`${dir}/Dockerfile.migrate`, buildMigrateDockerfile(group.name, version));
-      // The image needs a registry pipeline to push to; without io.genara.dockerfile there is none.
+      // The image needs a registry pipeline to push to; without genara/dockerfile there is none.
       if (ctx.plugins.has(GITLAB_CI)) await ctx.workspace.write(`${dir}/.gitlab-ci.yml`, buildPipeline(group.name, ctx.plugins.has(DOCKERFILE), version));
     }
     ctx.log('info', `${groups.length} PostgreSQL ${version} database(s): ${groups.map((group) => `${group.name} (${group.members.join(', ')})`).join(', ')}`);

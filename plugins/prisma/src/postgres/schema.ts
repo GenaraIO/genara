@@ -151,7 +151,7 @@ export const listOwnTables = (databaseIds: string | readonly string[], tables: T
     .sort(([, a], [, b]) => a.name.localeCompare(b.name));
 };
 
-/** The enums of one database (or group) as Prisma names them: io.genara.postgresql creates each enum type under that name. */
+/** The enums of one database (or group) as Prisma names them: genara/postgresql creates each enum type under that name. */
 export function planDatabaseEnums(databaseIds: string | readonly string[], tables: Tables, enums: Enums = {}): EnumPlan {
   const own = listOwnTables(databaseIds, tables);
   // Prisma keeps models and enums in one namespace.

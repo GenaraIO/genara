@@ -55,7 +55,7 @@ describe('genara/repo-readme', () => {
     expect(readme).toContain('- [billing-api](services/billing-api)');
   });
 
-  it('lists a group of io.genara.nestjs once, linked to services/<group>, with its services', async () => {
+  it('lists a group of genara/nestjs once, linked to services/<group>, with its services', async () => {
     const store = new MemoryStore();
     const grouped = { ...specData, plugins: [{ id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: { groups: [{ name: 'app', serviceIds: ['s1', 's2'] }] }, rules: {} }, serviceIds: [] }] } as Partial<ProjectSpecification>;
     const nestjs = { manifest: load(nestManifestJson), module: { apply: async () => {} } };

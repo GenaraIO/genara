@@ -33,7 +33,7 @@ export const stepLabel = (phase: string): string =>
 export const formatStepDuration = (ms: number): string =>
   ms < 100 ? "<0.1 s" : `${(ms / 1000).toFixed(1)} s`;
 
-export const shortPluginName = (id: string): string => id.replace(/^io\.genara\./, "");
+export const shortPluginName = (id: string): string => id.replace(/^genara\//, "");
 
 export const FULL_LOG = "all";
 

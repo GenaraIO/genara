@@ -52,7 +52,7 @@ describe('genara/nestjs validated environment', () => {
     expect(env).toContain('/** Upstream API key. Secret — never log it. */');
     expect(env).not.toContain('UNRELATED');
     expect(env).toContain('export function loadEnv(');
-    // File delivery (io.genara.openbao, mode file): one file per key under SECRETS_DIR.
+    // File delivery (genara/openbao, mode file): one file per key under SECRETS_DIR.
     expect(env).toContain('const dir = source.SECRETS_DIR;');
     expect(env).toContain("readFileSync(file, 'utf8').trim()");
     expect(JSON.parse(store.read('services/billing-api/package.json')!).dependencies.zod).toBe('^4.4.3');

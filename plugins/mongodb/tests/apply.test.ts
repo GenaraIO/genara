@@ -83,7 +83,7 @@ describe('genara/mongodb', () => {
     expect(store.read('databases/feeds/README.md')).toContain('FEEDS_DATABASE_URL=mongodb://… bun run migrate:deploy');
   });
 
-  it('writes a pipeline per database only next to io.genara.gitlab-ci-yml', async () => {
+  it('writes a pipeline per database only next to genara/gitlab-ci-yml', async () => {
     const store = await render(buildSpec(), true);
     expect(store.read('databases/feeds/.gitlab-ci.yml')).toContain('SERVICE_PATH: databases/feeds');
     expect(store.read('databases/feeds/.gitlab-ci.yml')).toContain('node --check migrate.mjs');

@@ -42,7 +42,7 @@ export async function writeHealth(ctx: PluginContext): Promise<void> {
     // app.module.ts is rewritten fresh every run, so this weave must run every time.
     const modulePath = inUnit(unit, 'src/app.module.ts');
     const source = await ctx.workspace.read(modulePath);
-    if (source === null) throw new Error(`io.genara.nestjs left no ${modulePath} to register into`);
+    if (source === null) throw new Error(`genara/nestjs left no ${modulePath} to register into`);
 
     const result = applyModuleRegistration({ path: modulePath, source }, 'imports', [
       { symbol: 'HealthModule', from: './health/health.module' },

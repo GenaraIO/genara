@@ -102,7 +102,7 @@ function buildDefault(column: EnumColumn, table: Table, soleUuidKey: boolean, fi
   if (value === 'now()') return `server_default=${file.use('sqlalchemy', 'func')}.now()`;
   if (!isSafeDefault(value)) {
     throw new Error(
-      `${table.name}.${column.name}: the default ${JSON.stringify(value)} is no SQL literal and none of now(), CURRENT_TIMESTAMP, CURRENT_DATE, gen_random_uuid(), uuid_generate_v4(). io.genara.sqlalchemy writes no other expression into the schema; change the default in Genara.`,
+      `${table.name}.${column.name}: the default ${JSON.stringify(value)} is no SQL literal and none of now(), CURRENT_TIMESTAMP, CURRENT_DATE, gen_random_uuid(), uuid_generate_v4(). genara/sqlalchemy writes no other expression into the schema; change the default in Genara.`,
     );
   }
   return `server_default=${file.use('sqlalchemy', 'text')}(${formatPythonString(value)})`;

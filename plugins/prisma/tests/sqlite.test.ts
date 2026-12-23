@@ -32,7 +32,7 @@ const stack = (specData: Spec): StackInput => ({
 
 const withPlugins = (specData: Spec, extra: unknown[]): Spec => ({ ...specData, plugins: [...((specData as { plugins?: unknown[] }).plugins ?? []), ...extra] }) as Spec;
 const sqliteRef = (groups: unknown[] = []) => ({ id: 'genara/sqlite', version: '0.1.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] });
-// The option migrations off, for io.genara.prisma and for io.genara.sqlite, which reads it from the spec.
+// The option migrations off, for genara/prisma and for genara/sqlite, which reads it from the spec.
 const scriptRef = { id: 'genara/prisma', version: '4.18.0', enabled: true, configuration: { options: { migrations: false }, rules: {} }, serviceIds: [] };
 const nestRef = (groups: unknown[]) => ({ id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] });
 

@@ -3,7 +3,7 @@ import { parseManifestV2 } from '@genara-io/plugin-sdk';
 import { assertManifestInSync } from '@genara-io/plugin-testing';
 import committed from '../plugin.json';
 
-describe('io.genara.constitution-md manifest', () => {
+describe('genara/constitution-md manifest', () => {
   it('plugin.json is the output of src/manifest.ts', async () => {
     await assertManifestInSync(`${import.meta.dir}/..`);
   });

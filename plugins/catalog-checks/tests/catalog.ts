@@ -12,8 +12,8 @@ export const listPluginIds = (): string[] =>
     .sort();
 
 // A catalog directory is named after its manifest id genara/<name>: genara/zod lives in zod.
-// Takes "genara/zod", the older "io.genara.zod" or "zod" and returns "zod".
-export const dirOf = (id: string): string => id.replace(/^genara\//, '').replace(/^io\.genara\./, '');
+// Takes "genara/zod", the older "genara/zod" or "zod" and returns "zod".
+export const dirOf = (id: string): string => id.replace(/^genara\//, '');
 
 export function readManifest(rawId: string): PluginManifestV2 {
   const id = dirOf(rawId);

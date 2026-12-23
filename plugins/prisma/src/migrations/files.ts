@@ -1,8 +1,8 @@
-// "order-db" → "ORDER_DB_DATABASE_URL": the key io.genara.helm and io.genara.docker-compose set.
+// "order-db" → "ORDER_DB_DATABASE_URL": the key genara/helm and genara/docker-compose set.
 // The regex turns every dash into an underscore.
 export const buildEnvKey = (name: string): string => `${name.toUpperCase().replace(/-/g, '_')}_DATABASE_URL`;
 
-/** The config of the deploy of one PostgreSQL database: the schema next to it, the SQL of io.genara.postgresql in migrations/. The migrate steps of compose and the chart set DATABASE_URL. */
+/** The config of the deploy of one PostgreSQL database: the schema next to it, the SQL of genara/postgresql in migrations/. The migrate steps of compose and the chart set DATABASE_URL. */
 export const POSTGRES_CONFIG = `import "dotenv/config";
 import { defineConfig } from "prisma/config";
 
@@ -37,7 +37,7 @@ export const buildPackageJson = (group: string): string =>
 /** Which file does what in the folder of one PostgreSQL database. */
 export const buildReadme = (group: string, members: string[]): string => `# ${group} database
 
-Holds ${members.map((member) => `\`${member}\``).join(', ')}. The SQL in \`migrations/\` comes from io.genara.postgresql:
+Holds ${members.map((member) => `\`${member}\``).join(', ')}. The SQL in \`migrations/\` comes from genara/postgresql:
 the first migration, then one per sync. \`prisma/schema.prisma\` is the same tables as a Prisma schema, regenerated on
 every export. Prisma applies the migrations; the migrate step of compose and the cluster runs exactly \`migrate:deploy\`.
 
@@ -104,7 +104,7 @@ const buildSidecar = (postgresMajor: string): string => `  services:
 
 // Exit code 2 from `migrate diff --exit-code` means "the schema is ahead of the migrations".
 export const buildDriftJob = (postgresMajor: string): string => `
-# --- appended by io.genara.prisma ---
+# --- appended by genara/prisma ---
 "$[[ inputs.unit ]]:migrations:drift":
   stage: test
   image: oven/bun:1.3.14
@@ -139,7 +139,7 @@ ${buildSidecar(postgresMajor)}
 `;
 
 export const IMAGE_JOBS = `
-# --- appended by io.genara.prisma ---
+# --- appended by genara/prisma ---
 "$[[ inputs.unit ]]:build:migrate":
   stage: build
   needs: ["$[[ inputs.unit ]]:test"]
@@ -173,7 +173,7 @@ export const IMAGE_JOBS = `
 `;
 
 export const BASE_CI_TEMPLATES = `
-# --- appended by io.genara.prisma ---
+# --- appended by genara/prisma ---
 .image-migrate:
   stage: package
   needs: ["$[[ inputs.unit ]]:build:migrate"]
@@ -209,7 +209,7 @@ export const SQLITE_SCHEMA = `datasource db {
 }
 `;
 
-/** The config of the migrate image, which installs prisma next to it; the file comes from the env key io.genara.helm and io.genara.docker-compose set. */
+/** The config of the migrate image, which installs prisma next to it; the file comes from the env key genara/helm and genara/docker-compose set. */
 export const buildSqliteConfig = (file: string): string => `import { defineConfig } from "prisma/config";
 
 export default defineConfig({

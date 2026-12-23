@@ -16,7 +16,7 @@ import { listReadPaths, type SecretPaths } from './secret-paths.js';
 export const STATE_ROOT = 'deployment-config/state';
 export const DECLARATION_PATH = `${STATE_ROOT}/service-secrets.json`;
 
-/** The declaration io.genara.auth-guard also writes into, so a later plugin can add a key. */
+/** The declaration genara/auth-guard also writes into, so a later plugin can add a key. */
 export type SecretDeclaration = Record<string, { namespace: string; keys: string[]; readPaths?: string[] }>;
 
 /** The pseudo service the registry pull secret hangs on: role and KV path the chart's SecretStore names. */
@@ -47,7 +47,7 @@ export const OPENBAO_TF = `# ---------------------------------------------------
 #  an option: a role sees one path.
 #
 #  The service list is READ FROM JSON rather than written as HCL, and that is deliberate. Later
-#  plugins add keys to it (io.genara.auth-guard adds its token verification key), and a JSON file
+#  plugins add keys to it (genara/auth-guard adds its token verification key), and a JSON file
 #  can be merged key by key; an HCL map would have to be edited as text.
 # ---------------------------------------------------------------------------
 
@@ -196,7 +196,7 @@ const buildExternalPaths = (paths: SecretPaths): string => {
 };
 
 export const CHECKLIST_ENTRY = (graph: Graph, registryPull = false, paths: SecretPaths = {}): string => `
-## Secrets (io.genara.openbao)
+## Secrets (genara/openbao)
 
 | Seed | Destination | Why no code can produce it |
 | --- | --- | --- |

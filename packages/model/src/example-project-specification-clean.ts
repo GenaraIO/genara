@@ -295,14 +295,14 @@ const example_spec: ProjectSpecification = {
   // name and could express neither a pinned version nor a service scope.
   plugins: [
     {
-      id: "io.genara.dockerfile",
+      id: "genara/dockerfile",
       version: "1.0.0",
       enabled: true,
       configuration: { baseImage: "node:24-slim" },
       serviceIds: [],
     },
     {
-      id: "io.genara.prisma",
+      id: "genara/prisma",
       version: "1.0.0",
       enabled: true,
       configuration: { provider: "postgresql" },

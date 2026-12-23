@@ -1,4 +1,4 @@
-# io.genara.openbao — Konzept
+# genara/openbao — Konzept
 
 > Herleitung des Plugins. Seit 2026-08-25 implementiert (src/ + tests/). Tier 5 (Infrastruktur).
 > Quellen: `deployment-config/deployment-state/{openbao,service-secrets,oidc}.tf` und `secrets.md`.
@@ -20,8 +20,8 @@ Dieses Plugin erzeugt alle drei aus EINEM Schlüssel. Die Fehlerklasse verschwin
 
 - Harte Abhängigkeit auf `genara/monorepo-base` (Betreiber-Entscheidung 2026-09-27).
   Das Repo-Layout ist wieder ein Eltern-Plugin. Seine Pfade sind hier fest eingebaut.
-- `extends: io.genara.helm` (weich) — trägt die ESO-/Secrets-Verkabelung in dessen Workloads ein.
-- `extends: io.genara.opentofu` (weich) — legt die HCL-Seite in dessen Tofu-Baum. Sonst landet sie in einem eigenen `deployment-config/state/`-Baum.
+- `extends: genara/helm` (weich) — trägt die ESO-/Secrets-Verkabelung in dessen Workloads ein.
+- `extends: genara/opentofu` (weich) — legt die HCL-Seite in dessen Tofu-Baum. Sonst landet sie in einem eigenen `deployment-config/state/`-Baum.
 
 ## Schreibt / ändert
 

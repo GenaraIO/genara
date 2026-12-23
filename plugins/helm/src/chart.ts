@@ -63,11 +63,11 @@ const workloadEntry = (workload: Workload, graph: Graph): string => {
       '    # The databases its workflows connect it to; access levels become grants (templates/migration-jobs.yaml).',
       `    databases: ${yamlList(workload.databases.map((use) => use.name))}`,
     );
-    if (workload.grouped) lines.push('    # A group of genara/nestjs: io.genara.prisma reads <DATABASE>_DATABASE_URL even for one database.', '    grouped: true');
+    if (workload.grouped) lines.push('    # A group of genara/nestjs: genara/prisma reads <DATABASE>_DATABASE_URL even for one database.', '    grouped: true');
   }
   if (workload.buckets.length > 0) {
     lines.push(
-      '    # The buckets its workflows connect it to; every service with an arrow into the tool reads and writes (io.genara.buckets).',
+      '    # The buckets its workflows connect it to; every service with an arrow into the tool reads and writes (genara/buckets).',
       `    buckets: ${yamlList(workload.buckets.map((use) => use.name))}`,
     );
   }
@@ -136,7 +136,7 @@ gateway:
 globalEnv: {}
 
 # How each workload's secrets reach its container: { <name>: { mode: env | file } }. Written by the
-# delivery plugin (io.genara.openbao) into values-secrets.yaml, not here. Empty means a
+# delivery plugin (genara/openbao) into values-secrets.yaml, not here. Empty means a
 # workload that declares secrets gets none — reported at generation time, not discovered in the pod.
 secretDelivery: {}
 
@@ -150,7 +150,7 @@ ${graph.workloads
   .map((workload) => `  ${workload.name}:\n${Object.entries(workload.env).map(([key, value]) => `    ${key}: ${JSON.stringify(value)}`).join('\n')}`)
   .join('\n')}
 
-# The front door, when io.genara.envoy is in the stack (values-edge.yaml): one HTTPRoute for
+# The front door, when genara/envoy is in the stack (values-edge.yaml): one HTTPRoute for
 # the project host then lands on edge.frontDoor, and the per-workload routes are not rendered.
 edge: {}
 
@@ -158,7 +158,7 @@ edge: {}
 # today: <workload>: [{ name, port }]. Each becomes a container port and a Service port.
 extraPorts: {}
 
-# Secret files per workload, written by a secrets plugin (io.genara.openbao) into its
+# Secret files per workload, written by a secrets plugin (genara/openbao) into its
 # values file: <workload>: [{ key, fileName, path }]. Each is mounted from the Secret
 # <workload>-secret-files and its env var \`key\` holds the path.
 secretFiles: {}
@@ -167,7 +167,7 @@ postgres:
   # Stateful. Read templates/postgres.yaml before changing anything here.
   storage: 10Gi
   instances: 1
-  # PostgreSQL ${graph.postgres.version}: option version of io.genara.postgresql, the same the CI check and the migrate image use.
+  # PostgreSQL ${graph.postgres.version}: option version of genara/postgresql, the same the CI check and the migrate image use.
   # A new major here is an offline major upgrade of the running cluster: read CloudNativePG's "PostgreSQL Upgrades" first.
   imageName: ${buildPostgresImage(graph.postgres.version)}
   # cnpg: CloudNativePG's own CA. openbao: cert-manager issues the server and replication certificates
@@ -183,14 +183,14 @@ postgres:
 workloads:
 ${graph.workloads.map((workload) => workloadEntry(workload, graph)).join('\n')}
 
-# One entry per database: a group of io.genara.postgresql is one. A migrator role owns it and its tables;
-# each service gets the grants its workflow arrows give it. migrate: io.genara.prisma, io.genara.goose,
-# io.genara.alembic or io.genara.postgresql built the migrate image; runner: goose, alembic or psql for
+# One entry per database: a group of genara/postgresql is one. A migrator role owns it and its tables;
+# each service gets the grants its workflow arrows give it. migrate: genara/prisma, genara/goose,
+# genara/alembic or genara/postgresql built the migrate image; runner: goose, alembic or psql for
 # theirs, Prisma's image otherwise.
 databases:${graph.databases.length === 0 ? ' []' : ''}
 ${graph.databases.map(databaseEntry).join('\n')}
 
-# One entry per bucket of the spec (io.genara.buckets): each service gets read or read and write
+# One entry per bucket of the spec (genara/buckets): each service gets read or read and write
 # through the bucket policy, with its own object store user.
 buckets:${graph.buckets.length === 0 ? ' []' : ''}
 ${graph.buckets.map(bucketEntry).join('\n')}
@@ -247,7 +247,7 @@ https://{{ $target }}.{{ $root.Values.namespace }}.svc.cluster.local:{{ $port }}
 
 {{/*
   The migrate image of a database (unit databases/<name>/, image <name>-database), tag
-  \`migrate\`. Built by the CI jobs of io.genara.prisma, io.genara.goose, io.genara.alembic or io.genara.postgresql; the digest machinery does not cover
+  \`migrate\`. Built by the CI jobs of genara/prisma, genara/goose, genara/alembic or genara/postgresql; the digest machinery does not cover
   this second image yet.
 */}}
 {{- define "genara.migrateImage" -}}
@@ -653,7 +653,7 @@ export const HTTPROUTES_YAML = `{{- $root := . }}
 # belong here, in the business namespace, so backendRef stays same-namespace and no
 # ReferenceGrant (and no cross-namespace trust) is needed.
 {{- if $root.Values.edge.frontDoor }}
-# One origin: the front door (io.genara.envoy) takes the project host and routes by path.
+# One origin: the front door (genara/envoy) takes the project host and routes by path.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -870,7 +870,7 @@ spec:
       {{- end }}
 ---
 # Without this the managed default-deny leaves the instance manager no route to the API server and the cluster never starts.
-# Ingress half of every database edge; the egress half sits on each caller (io.genara.zero-trust-netpol) and on the migrate jobs.
+# Ingress half of every database edge; the egress half sits on each caller (genara/zero-trust-netpol) and on the migrate jobs.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -1020,12 +1020,12 @@ export const MIGRATION_JOBS_YAML = `{{- $root := . }}
 #
 # After the migrations the job applies the grants the workflows draw: read -> SELECT, readwrite ->
 # SELECT/INSERT/UPDATE/DELETE, on existing tables and by default on future ones. A role that no
-# longer has an arrow loses its grants on the next run. Without io.genara.prisma (option migrations),
-# io.genara.postgresql, io.genara.goose or io.genara.alembic there is no migrate image, so no job runs and the database stays empty.
+# longer has an arrow loses its grants on the next run. Without genara/prisma (option migrations),
+# genara/postgresql, genara/goose or genara/alembic there is no migrate image, so no job runs and the database stays empty.
 # Alembic's image runs \`alembic upgrade head\`, then grants.py with GENARA_GRANTS; psycopg reads the PEM files.
 # goose's runner is a static binary on distroless: \`migrate deploy\` applies the migrations and then
 # the grants from GENARA_GRANTS itself, and pgx reads the PEM certificate without a conversion.
-# io.genara.postgresql's image runs migrate.sh with psql over <NAME>_DATABASE_URL, then the grants with psql in one transaction.
+# genara/postgresql's image runs migrate.sh with psql over <NAME>_DATABASE_URL, then the grants with psql in one transaction.
 {{- range .Values.databases }}
 {{- $db := . }}
 {{- if $db.migrate }}

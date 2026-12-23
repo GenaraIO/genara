@@ -1,4 +1,4 @@
-# io.genara.k3s — Konzept
+# genara/k3s — Konzept
 
 Maschinen und k3s-Cluster als OpenTofu-Root plus Genesis-Checkliste. Setzt `terraform-node` fort (1.12.0, dann
 kurz Teil `cluster` von `opentofu`). Eigenes Plugin seit 2026-12-10 (Raphael: „k3s gehört nicht in opentofu“).

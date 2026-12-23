@@ -197,8 +197,8 @@ const serviceBlock = (workload: Workload & { dir?: string; grouped?: boolean }, 
   for (const [key, value] of Object.entries(workload.env)) {
     lines.push(`      ${key}: ${composeLiteral(value)}`);
   }
-  // One key per engine when the service has one database of it, one per database otherwise — what io.genara.prisma and io.genara.mongoose read.
-  // A group of genara/nestjs always gets the named key: io.genara.prisma writes one client per database there.
+  // One key per engine when the service has one database of it, one per database otherwise — what genara/prisma and genara/mongoose read.
+  // A group of genara/nestjs always gets the named key: genara/prisma writes one client per database there.
   const postgres = workload.databases.filter((use) => use.engine !== 'mongodb');
   const mongo = workload.databases.filter((use) => use.engine === 'mongodb');
   if (postgres.length === 1 && workload.grouped !== true) {
@@ -355,7 +355,7 @@ const migrateBlock = (database: string): string =>
     `      - ${database}-db`,
   ].join('\n');
 
-// Alembic's migrate step: the image io.genara.alembic's Dockerfile.migrate builds, the one the cluster's job runs too.
+// Alembic's migrate step: the image genara/alembic's Dockerfile.migrate builds, the one the cluster's job runs too.
 const alembicMigrateBlock = (database: string): string =>
   [
     `  ${database}-migrate:`,
@@ -377,7 +377,7 @@ const alembicMigrateBlock = (database: string): string =>
     `      - ${database}-db`,
   ].join('\n');
 
-// The migrate step of io.genara.postgresql: its image, built from the folder of the database, applies the SQL with psql.
+// The migrate step of genara/postgresql: its image, built from the folder of the database, applies the SQL with psql.
 const psqlMigrateBlock = (database: string): string =>
   [
     `  ${database}-migrate:`,
@@ -573,7 +573,7 @@ export const envExample = (graph: Graph): string => {
 
 const POSTGRES_NOTE = `
 A PostgreSQL database runs \`prisma migrate deploy\` over \`databases/<name>/migrations\`, the SQL of
-io.genara.postgresql. The export already wrote the first migration, so a fresh export needs no extra step.
+genara/postgresql. The export already wrote the first migration, so a fresh export needs no extra step.
 `;
 
 const PSQL_NOTE = `

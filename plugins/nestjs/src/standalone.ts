@@ -22,7 +22,7 @@ import { renderService } from './template/render';
 import { templateDeclarations } from './template/declaration';
 import type { PluginInput } from './template/plugin-input';
 
-// Owned by io.genara.prisma / prettier / eslint — not taken over here.
+// Owned by genara/prisma / prettier / eslint — not taken over here.
 const FOREIGN_PATHS = new Set([
   'prisma/schema.prisma',
   'prisma.config.ts',
@@ -32,7 +32,7 @@ const FOREIGN_PATHS = new Set([
 ]);
 
 // Written from own content, skipped when harvesting the template. `src/main.ts` belongs under
-// MAIN_TS_PATH instead: io.genara.swagger reads it back every run and aborts if it is missing.
+// MAIN_TS_PATH instead: genara/swagger reads it back every run and aborts if it is missing.
 const OWNED_PATHS = new Map<string, string>([['nest-cli.json', NEST_CLI_JSON], ['src/decorators/cookies-dto.decorator.ts', COOKIES_DTO_DECORATOR], ['.gitignore', GITIGNORE], ['CLAUDE.md', CLAUDE_MD], ['tsconfig.json', TSCONFIG_JSON], ['tsconfig.build.json', TSCONFIG_BUILD_JSON]]);
 
 const MAIN_TS_PATH = 'src/main.ts';

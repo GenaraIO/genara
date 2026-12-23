@@ -115,7 +115,7 @@ function composeConfig(store: MemoryStore): { ok: boolean; out: string } {
   }
 }
 
-describe('io.genara.docker-compose with a group of every service', () => {
+describe('genara/docker-compose with a group of every service', () => {
   it('exports ONE app service and nothing else without a persistence plugin', async () => {
     const store = await render(buildSpec());
     const compose = store.read(FILE)!;
@@ -139,7 +139,7 @@ describe('io.genara.docker-compose with a group of every service', () => {
     expect(store.read(FILE)).toContain('      PORT: "4100"');
   });
 
-  it('gives io.genara.postgresql one postgres service with a volume, one database per spec database and a migrate step', async () => {
+  it('gives genara/postgresql one postgres service with a volume, one database per spec database and a migrate step', async () => {
     const spec = withDatabase(withDatabase(buildSpec(), 'svc-api', 'billing-api', 'read'), 'svc-api', 'order-db');
     const store = await render(spec, ['postgres']);
     const compose = store.read(FILE)!;
@@ -173,7 +173,7 @@ describe('io.genara.docker-compose with a group of every service', () => {
     expect(store.read(`${COMPOSE_ROOT}/README.md`)).toContain('databases/<name>/migrations/0_init');
   });
 
-  it('builds the psql step of io.genara.postgresql from its folder when the option migrations of io.genara.prisma is off', async () => {
+  it('builds the psql step of genara/postgresql from its folder when the option migrations of genara/prisma is off', async () => {
     const stack = buildStack(withDatabase(buildSpec(), 'svc-api', 'billing-api'), ['postgres']);
     const off = { options: { migrations: false } as never };
     stack.plugins = stack.plugins.map((plugin) => (plugin.manifest.id === 'genara/prisma' ? { ...plugin, config: off } : plugin));
@@ -248,7 +248,7 @@ describe('io.genara.docker-compose with a group of every service', () => {
     expect(store.read(`${COMPOSE_ROOT}/README.md`)).toContain('`main.db` holds audit, billing-api');
   });
 
-  it('creates one database and one URL per group of io.genara.postgresql', async () => {
+  it('creates one database and one URL per group of genara/postgresql', async () => {
     const spec = withDatabase(withDatabase(buildSpec(), 'svc-api', 'billing-api', 'read'), 'svc-api', 'order-db');
     spec.plugins = [{ id: 'genara/postgresql', version: '2.17.0', enabled: true, configuration: { options: { groups: [{ name: 'shop', databaseIds: ['db-billing-api', 'db-order-db'] }] }, rules: {} }, serviceIds: [] }] as never;
     const compose = (await render(spec, ['postgres'])).read(FILE)!;
@@ -258,7 +258,7 @@ describe('io.genara.docker-compose with a group of every service', () => {
     expect(compose).not.toContain('order-db');
   });
 
-  it('gives io.genara.mongodb one mongo service with a volume and a migrate step', async () => {
+  it('gives genara/mongodb one mongo service with a volume and a migrate step', async () => {
     const store = await render(withDatabase(buildSpec(), 'svc-api', 'events', 'readwrite', 'mongodb'), ['mongodb']);
     const compose = store.read(FILE)!;
     const mongo = sections(compose, 'mongo');
@@ -356,12 +356,12 @@ describe('io.genara.docker-compose with a group of every service', () => {
   });
 });
 
-describe('io.genara.docker-compose without io.genara.nestjs-monolith', () => {
-  /** SHA-256 of the three files for this stack, since Prisma deploys the SQL of io.genara.postgresql; any change to the microservice output moves them. */
+describe('genara/docker-compose without genara/nestjs-monolith', () => {
+  /** SHA-256 of the three files for this stack, since Prisma deploys the SQL of genara/postgresql; any change to the microservice output moves them. */
   const GOLDEN: Record<string, string> = {
     'docker-compose.yaml': 'f5d9ad0582c274616a861918ff663f07fc28c4d535649aadce6b1840bba441b4',
     '.env.example': '03c7b058600b7737a5752b48b8b36f493669d03f4e444357901e1876b8324ab2',
-    'README.md': '24717b7ea9cffcb702ed2b8c489245ff579ebec6344392528a80129ca18ca6e1',
+    'README.md': '434f40e8748ef37cd0b174ff3813c83e51fd96820c1589269cb74104321379fe',
   };
 
   it('writes the microservice output byte for byte as before', async () => {

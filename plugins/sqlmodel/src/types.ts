@@ -26,7 +26,7 @@ export const PYDANTIC_REQUIREMENT = 'pydantic>=2.11,<3';
 /** EmailStr validates through this package; neither SQLModel nor pydantic installs it. */
 export const EMAIL_REQUIREMENT = 'email-validator>=2,<3';
 
-/** A format is a pydantic type in SQLModel too, the same three io.genara.pydantic writes. */
+/** A format is a pydantic type in SQLModel too, the same three genara/pydantic writes. */
 export const SQLMODEL_FORMATS = {
   'format:email': { type: 'EmailStr', imports: ['from pydantic import EmailStr'] },
   'format:uuid': { type: 'UUID', imports: ['from uuid import UUID'] },
@@ -53,7 +53,7 @@ export const SHAPE = {
   optionalTemplate: '{type} | None = None',
   nullableTemplate: '{type} | None',
   nullishTemplate: '{type} | None = None',
-  // The same alias io.genara.pydantic writes; SQLModel takes pydantic's Field inside Annotated (measured on 0.0.22 and 0.0.50).
+  // The same alias genara/pydantic writes; SQLModel takes pydantic's Field inside Annotated (measured on 0.0.22 and 0.0.50).
   aliasTemplate: 'Annotated[{type}, Field(alias={alias})]',
   aliasImports: ['from typing import Annotated', 'from pydantic import ConfigDict, Field'],
   aliasConfig: '    model_config = ConfigDict(validate_by_name=True, serialize_by_alias=True)',

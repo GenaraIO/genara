@@ -6,7 +6,7 @@ export const ALEMBIC_PLUGIN = 'genara/alembic';
 export const POSTGRESQL_PLUGIN = 'genara/postgresql';
 
 export type ChartWorkload = AppWorkload;
-/** A database with whether a migrations plugin built its migrate image, and which one: Prisma's, goose's, Alembic's or the psql one of io.genara.postgresql. */
+/** A database with whether a migrations plugin built its migrate image, and which one: Prisma's, goose's, Alembic's or the psql one of genara/postgresql. */
 export type ChartDatabase = PhysicalResource & { migrate: boolean; runner: 'prisma' | 'goose' | 'alembic' | 'psql' };
 export type PostgresSettings = { backup: boolean; backupHour: number; retentionDays: number; certificates: 'cnpg' | 'openbao'; version: string };
 export type ChartModel = Omit<Graph, 'workloads' | 'databases'> & {
@@ -20,11 +20,11 @@ export type ChartModel = Omit<Graph, 'workloads' | 'databases'> & {
 const intOption = (value: unknown, fallback: number, min: number, max: number): number =>
   typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max ? value : fallback;
 
-// The versions io.genara.postgresql offers; CloudNativePG publishes <version>-standard-trixie for each (ghcr.io, read 2026-12-10).
+// The versions genara/postgresql offers; CloudNativePG publishes <version>-standard-trixie for each (ghcr.io, read 2026-12-10).
 export const POSTGRES_VERSIONS = ['15.20', '16.16', '17.12', '18.7', '19.0'];
 export const DEFAULT_POSTGRES_VERSION = '17.12';
 
-/** The option version of io.genara.postgresql; without the plugin, or with a value it does not offer, 17.12. */
+/** The option version of genara/postgresql; without the plugin, or with a value it does not offer, 17.12. */
 export function readPostgresVersion(ctx: Pick<PluginContext, 'specData' | 'plugins'>): string {
   const info = ctx.plugins.get(POSTGRESQL_PLUGIN);
   if (!info) return DEFAULT_POSTGRES_VERSION;
@@ -58,11 +58,11 @@ export function foldersWritten(ctx: PluginContext, pluginId: string, pattern: Re
 export function chartModelOf(ctx: PluginContext, graph: Omit<Graph, 'workloads'> & { workloads: AppWorkload[]; warnings: string[] }): ChartModel {
   // The database folder of databases/<name>/Dockerfile.migrate.
   const migrate = foldersWritten(ctx, MIGRATIONS_PLUGIN, /^databases\/([^/]+)\/Dockerfile\.migrate$/);
-  // The same file, written by io.genara.goose: its Go runner instead of Prisma's image.
+  // The same file, written by genara/goose: its Go runner instead of Prisma's image.
   const goose = foldersWritten(ctx, GOOSE_PLUGIN, /^databases\/([^/]+)\/Dockerfile\.migrate$/);
-  // And by io.genara.alembic: Alembic and grants.py in a Python image.
+  // And by genara/alembic: Alembic and grants.py in a Python image.
   const alembic = foldersWritten(ctx, ALEMBIC_PLUGIN, /^databases\/([^/]+)\/Dockerfile\.migrate$/);
-  // And by io.genara.postgresql when Prisma does not deploy: migrate.sh with psql in a small image.
+  // And by genara/postgresql when Prisma does not deploy: migrate.sh with psql in a small image.
   const psql = foldersWritten(ctx, POSTGRESQL_PLUGIN, /^databases\/([^/]+)\/Dockerfile\.migrate$/);
   return {
     ...graph,
@@ -75,7 +75,7 @@ export function chartModelOf(ctx: PluginContext, graph: Omit<Graph, 'workloads'>
   };
 }
 
-/** The PostgreSQL databases of io.genara.postgresql: one per group; a database io.genara.alembic or io.genara.goose migrates stays on its own. */
+/** The PostgreSQL databases of genara/postgresql: one per group; a database genara/alembic or genara/goose migrates stays on its own. */
 export function listPostgresFiles(ctx: PluginContext): DatabaseFile[] {
   return ctx.plugins.has(POSTGRESQL_PLUGIN) ? pruneMigratedDatabases(ctx, buildDatabaseFiles(ctx, POSTGRESQL_PLUGIN)) : [];
 }

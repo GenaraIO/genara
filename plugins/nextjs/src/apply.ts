@@ -73,7 +73,7 @@ export default definePlugin({
     const units = buildAppUnits(ctx);
     const app = units.find((unit) => ui !== undefined && unit.serviceIds.includes(ui.id!)) ?? units.find((unit) => unit.grouped);
     if (!app) {
-      ctx.log('warn', `no app of io.genara.nestjs holds ${uiName} and there is no group: nothing to join, no Next app written`);
+      ctx.log('warn', `no app of genara/nestjs holds ${uiName} and there is no group: nothing to join, no Next app written`);
       return;
     }
     const at = (path: string): string => `${app.dir}/${path}`;

@@ -18,7 +18,7 @@ export function findPython(packages: string[], modules: string[]): string[] {
   throw new Error(`neither python3 with ${modules.join(', ')} nor uv is on PATH`);
 }
 
-// The config io.genara.ruff writes into a service, so a check here judges what the service's CI gate judges.
+// The config genara/ruff writes into a service, so a check here judges what the service's CI gate judges.
 const RUFF_TOML = `line-length = 120\ntarget-version = "py313"\n\n[lint]\nselect = ["E4", "E7", "E9", "F", "I", "UP", "B"]\n\n[lint.isort]\nknown-first-party = ["app"]\n\n[format]\nquote-style = "double"\n`;
 
 /** Ruff 0.15.0 through uv, else the ruff on PATH. */

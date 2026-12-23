@@ -29,7 +29,7 @@ export default definePlugin({
   async apply(ctx) {
     const service = ctx.specData.services[ctx.serviceId!];
     if (!service) throw new Error(`unknown service id ${ctx.serviceId}`);
-    // In a mixed project a TypeScript service is io.genara.prisma's.
+    // In a mixed project a TypeScript service is genara/prisma's.
     if (!rendersService(ctx, FASTAPI)) return;
     const root = `services/${service.name}`;
 

@@ -12,7 +12,7 @@ export const buildDefaultUrl = (group: string): string => `file:./data/${group}.
 
 export const groupDir = (group: string): string => `databases/${group}`;
 
-/** Where the SQL migrations of a group are: next to the schema Prisma reads when io.genara.prisma deploys them, else beside the script. */
+/** Where the SQL migrations of a group are: next to the schema Prisma reads when genara/prisma deploys them, else beside the script. */
 export const migrationsDir = (group: string, viaPrisma: boolean): string => `${groupDir(group)}/${viaPrisma ? 'prisma/' : ''}migrations`;
 
 /** Applies the migrations of one group to its file with the sqlite3 shell; every migration runs once, in one transaction with its entry. */

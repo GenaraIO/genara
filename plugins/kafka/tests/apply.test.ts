@@ -75,7 +75,7 @@ describe('genara/kafka', () => {
     await runStack(store, stack());
     await runStack(store, stack());
 
-    expect(store.read(`${SERVICE}/.env-example`)!.split('# Kafka (io.genara.kafka)').length).toBe(2);
+    expect(store.read(`${SERVICE}/.env-example`)!.split('# Kafka (genara/kafka)').length).toBe(2);
     expect(store.read(`${SERVICE}/src/app.module.ts`)!.split('KafkaService').length - 1).toBeLessThanOrEqual(3);
   });
 

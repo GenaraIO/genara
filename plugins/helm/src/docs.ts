@@ -2,7 +2,7 @@ import type { ChartModel as Graph } from './capabilities.js';
 
 /**
  * The two documents that make this backend's promises checkable from outside. They are not
- * decoration: GUARANTEES.md is the list io.genara.docker-compose has to answer item by item, and
+ * decoration: GUARANTEES.md is the list genara/docker-compose has to answer item by item, and
  * STATEFUL.md is what turns "do not delete the database" from a hope into a named decision.
  */
 
@@ -10,7 +10,7 @@ export const GUARANTEES_MD = (graph: Graph): string => `# Guarantees this deploy
 
 Generated. One line per guarantee the specification implies, and what THIS backend does about it.
 The list exists so a second backend can be held to it: a backend that cannot deliver a guarantee
-must refuse or warn loudly — never degrade silently. \`io.genara.docker-compose\` answers exactly
+must refuse or warn loudly — never degrade silently. \`genara/docker-compose\` answers exactly
 this table.
 
 | Guarantee | Where it comes from | How this chart delivers it |
@@ -21,10 +21,10 @@ this table.
 | Mutual TLS | implied by every internal edge | not delivered: no catalog plugin writes the policies that would require it |
 | Default deny | platform baseline | the namespace carries \`genara.io/managed\`, which is what the cluster-wide deny policy selects on |
 | Pod Security Standards | platform baseline | \`pod-security.kubernetes.io/enforce: restricted\` on the namespace, plus per-container \`drop: ["ALL"]\` |
-| Relational database | \`capability:database\` (a workflow arrow into a database) | one CNPG \`Database\` per spec database (a group of io.genara.postgresql is one), owned by its migrator; a role per service with grants from the arrow's access level; certificate auth, CN = database user |
-| Public route | graph root (nothing may call it) | \`HTTPRoute\` on the platform gateway, identity headers stripped at the edge; with \`io.genara.envoy\` one route for the project host lands on its Envoy (\`edge.frontDoor\`), which fans out by \`/<workload>\` |
+| Relational database | \`capability:database\` (a workflow arrow into a database) | one CNPG \`Database\` per spec database (a group of genara/postgresql is one), owned by its migrator; a role per service with grants from the arrow's access level; certificate auth, CN = database user |
+| Public route | graph root (nothing may call it) | \`HTTPRoute\` on the platform gateway, identity headers stripped at the edge; with \`genara/envoy\` one route for the project host lands on its Envoy (\`edge.frontDoor\`), which fans out by \`/<workload>\` |
 | Plaintext variable | \`variables\` (kind plaintext) + \`variableServiceAssociations\` | \`workloadEnv.<workload>\`: the service's own value, else the project default; a values file per environment overrides single keys (a map merges, a list would be replaced) |
-| Secret delivery | \`variables\` (kind secret) + \`variableServiceAssociations\` | \`workloads[].secrets\` names the keys; \`io.genara.openbao\` delivers them (ExternalSecret, then env or \`/run/secrets/<KEY>\` per \`secretDelivery\`). Without it the generation warns |
+| Secret delivery | \`variables\` (kind secret) + \`variableServiceAssociations\` | \`workloads[].secrets\` names the keys; \`genara/openbao\` delivers them (ExternalSecret, then env or \`/run/secrets/<KEY>\` per \`secretDelivery\`). Without it the generation warns |
 
 ## What this chart does NOT decide
 

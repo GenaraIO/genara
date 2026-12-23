@@ -1,4 +1,4 @@
-# io.genara.helm — Konzept
+# genara/helm — Konzept
 
 > Herleitung des Plugins. Seit 2026-08-25 implementiert (src/ + tests/). Tier 5 (Infrastruktur).
 > Quelle: `deployment-config/app-argocd/` (values.yaml `workloads[]`, templates/
@@ -26,7 +26,7 @@ Dieses Plugin macht daraus Compiler-Output.
   - `prisma` (`capability:database` → Postgres-Artefakte),
   - `dockerfile` (Image-Referenzen),
   - `gitlab-ci` (trägt den Deploy-Job in die Service-CI-Dateien nach; der image-digests-Commit ist der Rollout).
-- `conflictsWith: io.genara.docker-compose` — es gibt genau ein Deployment-Backend pro Projekt.
+- `conflictsWith: genara/docker-compose` — es gibt genau ein Deployment-Backend pro Projekt.
 
 ## Schreibt / ändert
 

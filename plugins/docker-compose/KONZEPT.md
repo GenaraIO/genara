@@ -1,4 +1,4 @@
-# io.genara.docker-compose — Konzept
+# genara/docker-compose — Konzept
 
 > Herleitung des Plugins. Seit 2026-08-25 implementiert (src/ + tests/). Tier 5 (Infrastruktur).
 > Quelle: [`plugins/META-TEMPLATE.md`](../META-TEMPLATE.md) §6.
@@ -20,7 +20,7 @@ Ein Feld wie `needsAuthentikHostAlias` (belegter Leak, k3s-DNS-Detail) fällt hi
 - Harte Abhängigkeit auf `genara/monorepo-base` (Betreiber-Entscheidung 2026-09-27).
   Das Repo-Layout ist wieder ein Eltern-Plugin. Seine Pfade sind hier fest eingebaut.
 - `extends` (weich): `nestjs-service`, `prisma` (Container und Volume je `capability:database`).
-- `conflictsWith: io.genara.helm` — es gibt genau ein Deployment-Backend.
+- `conflictsWith: genara/helm` — es gibt genau ein Deployment-Backend.
 
 ## Die Garantie-Tabelle IST das Konzept (META-TEMPLATE §6)
 

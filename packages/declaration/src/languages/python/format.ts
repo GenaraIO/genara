@@ -1,4 +1,4 @@
-/** The line length io.genara.ruff configures; generated code stays inside it so `ruff format --check` passes. */
+/** The line length genara/ruff configures; generated code stays inside it so `ruff format --check` passes. */
 export const PYTHON_LINE_LENGTH = 120;
 
 // `sys.stdlib_module_names` of CPython 3.13 (the ruff target), private modules left out.

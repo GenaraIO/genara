@@ -5,7 +5,7 @@ import { inScope, inUnit, optionsFor, referenceOf, unitsOf, type Unit } from './
 
 /**
  * Tier 4: this plugin writes one file of its own and CHANGES a shared one (`src/main.ts`, owned
- * by io.genara.nestjs-service, and edited by the user as well). Two things make that safe, and
+ * by genara/nestjs-service, and edited by the user as well). Two things make that safe, and
  * neither is a comment marker — a marker is something a user can delete by accident:
  *
  *  1. `applyBootstrap` anchors on the `app.listen(...)` CALL and is idempotent: if the call is
@@ -71,12 +71,12 @@ export default definePlugin({
       const mainPath = inUnit(unit, 'src/main.ts');
       const main = await ctx.workspace.read(mainPath);
       if (main === null) {
-        throw new Error(`io.genara.nestjs left no ${mainPath} to weave into`);
+        throw new Error(`genara/nestjs left no ${mainPath} to weave into`);
       }
 
       await ctx.workspace.write(inUnit(unit, 'src/swagger.ts'), renderSetup(ctx, unit, name, description, optionsFor(ctx, own, unit).exposeUi));
 
-      // Not gated: io.genara.nestjs rewrites package.json fresh every render (unconditional),
+      // Not gated: genara/nestjs rewrites package.json fresh every render (unconditional),
       // so re-merging the dependency has to happen every time too.
       await ctx.workspace.mergeJson(inUnit(unit, 'package.json'), {
         dependencies: { '@nestjs/swagger': SWAGGER_VERSION },

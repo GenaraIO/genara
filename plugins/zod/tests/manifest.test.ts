@@ -7,7 +7,7 @@ import { manifestSource } from '../src/manifest';
 import { RECOGNIZES } from '../src/recognizes';
 import { SELECTOR, ZOD_CONSTRAINTS, ZOD_TYPES, type SpecTypeId } from '../src/types';
 
-describe('io.genara.zod manifest', () => {
+describe('genara/zod manifest', () => {
   it('plugin.json is the output of src/manifest.ts (run `bun run manifest` after a change)', async () => {
     await assertManifestInSync(`${import.meta.dir}/..`);
   });

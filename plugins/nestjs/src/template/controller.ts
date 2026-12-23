@@ -150,7 +150,7 @@ export const projectController = (
 ) => {
   const dtos: Record<string, ResolvedDataType> = {};
   const eps = resolveServiceEndpoints(api.project, thisService.id!);
-  // Only what a parameter names: a response type is imported by io.genara.swagger, which writes @ApiResponse.
+  // Only what a parameter names: a response type is imported by genara/swagger, which writes @ApiResponse.
   for (const { inputs } of eps) {
     for (const dt of [inputs.query, inputs.path, inputs.body, inputs.headers, inputs.form]) {
       if (dt !== undefined && !dt.isPredefined) dtos[dt.id] = dt;

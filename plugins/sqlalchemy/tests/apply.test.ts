@@ -13,7 +13,7 @@ async function render(specData: ProjectSpecification = SPEC): Promise<MemoryStor
   return store;
 }
 
-describe('io.genara.sqlalchemy', () => {
+describe('genara/sqlalchemy', () => {
   it('writes the models, the session module, the requirements and the connection key', async () => {
     const store = await render();
     expect(store.read('services/billing-api/app/db/orders.py')).toContain('class OrderLine(Base):');

@@ -14,7 +14,7 @@ const className = (file: string): string => `${pascal(file)}PrismaService`;
 // The name of the client a service holds: "library" → libraryPrisma.
 const fieldName = (file: string): string => `${HELPERS.camel(file)}Prisma`;
 
-// Versions match io.genara.monolith-sqlite; adapter-libsql 7.10.1 is the line's latest (npm, 2026-11-15).
+// Versions match genara/monolith-sqlite; adapter-libsql 7.10.1 is the line's latest (npm, 2026-11-15).
 const PACKAGE_PATCH = {
   dependencies: {
     '@prisma/adapter-libsql': '^7.8.0',
@@ -23,7 +23,7 @@ const PACKAGE_PATCH = {
   },
 };
 
-// Client only: the migrations are the SQL of io.genara.sqlite in databases/<file>/; the config names one schema for `prisma generate`.
+// Client only: the migrations are the SQL of genara/sqlite in databases/<file>/; the config names one schema for `prisma generate`.
 const prismaConfig = (schemaPath: string): string => `import "dotenv/config";
 import { defineConfig } from "prisma/config";
 

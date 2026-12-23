@@ -26,12 +26,12 @@ export default definePlugin({
     for (const other of ['genara/nestjs', 'genara/nestjs-service']) {
       if (rendersService(ctx, other)) {
         throw new Error(
-          `service "${service.name}" is rendered by io.${other.replace('/', '.')} too; scope one of the two to the service it owns`,
+          `service "${service.name}" is rendered by ${other} too; scope one of the two to the service it owns`,
         );
       }
     }
 
-    // The same directory io.genara.pydantic writes requirements.txt into.
+    // The same directory genara/pydantic writes requirements.txt into.
     const root = `services/${service.name}`;
     const manifests = ctx.plugins.all().map((info) => info.manifest);
 

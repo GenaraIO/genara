@@ -1,7 +1,7 @@
 import type { ExportHistoryPage, ExportRun } from "@/features/export";
 
 const FOLDER = "/Users/you/genara/e-commerce-backend";
-const PLUGINS = { "io.genara.nestjs": "0.7.0", "io.genara.class-validator": "1.2.1", "io.genara.eslint": "0.9.0" };
+const PLUGINS = { "genara/nestjs": "0.7.0", "genara/class-validator": "1.2.1", "genara/eslint": "0.9.0" };
 
 export const MOCK_EXPORT_RUNS: ExportRun[] = [
   {
@@ -31,8 +31,8 @@ export const MOCK_EXPORT_HISTORY: ExportHistoryPage = {
       ],
       log: [
         { kind: "service", name: "User Service" },
-        { kind: "plugin", source: "io.genara.nestjs", version: "0.7.0" },
-        { kind: "wrote", source: "io.genara.nestjs", files: 42, paths: ["src/main.ts", "src/app.module.ts"] },
+        { kind: "plugin", source: "genara/nestjs", version: "0.7.0" },
+        { kind: "wrote", source: "genara/nestjs", files: 42, paths: ["src/main.ts", "src/app.module.ts"] },
       ],
       startedAt: "2026-11-25T16:20:00Z",
       finishedAt: "2026-11-25T16:20:42Z",
@@ -48,7 +48,7 @@ export const MOCK_EXPORT_HISTORY: ExportHistoryPage = {
         { phase: "resolve", ms: 640, status: "done" },
         { phase: "render", ms: 5_200, status: "failed" },
       ],
-      log: [{ kind: "failed", source: "io.genara.eslint", code: "ERR_RENDER_PLUGIN_CRASHED" }],
+      log: [{ kind: "failed", source: "genara/eslint", code: "ERR_RENDER_PLUGIN_CRASHED" }],
       startedAt: "2026-11-24T09:02:00Z",
       finishedAt: "2026-11-24T09:02:06Z",
     },

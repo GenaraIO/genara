@@ -27,7 +27,7 @@ const load = (raw: unknown): PluginManifestV2 => {
 
 import { mergeConfig } from '@genara-io/plugin-sdk';
 
-// A double for io.genara.opentofu (not in this repository): this plugin only reads the forge root's
+// A double for genara/opentofu (not in this repository): this plugin only reads the forge root's
 // versions.tf and GENESIS-CHECKLISTE.md and expects gitlab.tf to exist while the forge part is on.
 const gitlabManifestJson = {
   manifestVersion: 2, id: 'genara/opentofu', version: '1.14.0', displayName: 'opentofu', description: 'test double', vendor: 'Genara',
@@ -139,7 +139,7 @@ describe('genara/openbao', () => {
     await runStack(store, stack());
     expect(store.read('deployment-config/app/templates/secrets.yaml')).toContain('kind: ExternalSecret');
     expect(store.read('deployment-config/app/values-secrets.yaml')).toBe(
-      `# Written by io.genara.openbao; the chart reads it as a second values file.
+      `# Written by genara/openbao; the chart reads it as a second values file.
 # env: the ExternalSecret's target Secret as environment variables. file: the same Secret mounted
 # under /run/secrets/<KEY>, with SECRETS_DIR set so the generated env loader finds them.
 secretDelivery:
@@ -277,7 +277,7 @@ secretDelivery:
     expect(store.read('deployment-config/app/values-secrets.yaml')).toContain('  billing-api:\n    mode: file');
   });
 
-  it('writes nothing into the chart without io.genara.helm in the stack', async () => {
+  it('writes nothing into the chart without genara/helm in the stack', async () => {
     const store = new MemoryStore();
     const result = await runStack(store, stack({ helm: false }));
     expect(result.errors).toEqual([]);
@@ -364,10 +364,10 @@ secretDelivery:
     await runStack(store, stack({ gitlab: true }));
     const checklist = store.read(`${STATE_ROOT}/GENESIS-CHECKLISTE.md`)!;
     expect(checklist).toContain('TF_VAR_gitlab_token');
-    expect(checklist).toContain('## Secrets (io.genara.openbao)');
+    expect(checklist).toContain('## Secrets (genara/openbao)');
   });
 
-  it('brings its own versions.tf when io.genara.opentofu has its forge part switched off', async () => {
+  it('brings its own versions.tf when genara/opentofu has its forge part switched off', async () => {
     const store = new MemoryStore();
     const result = await runStack(store, stack({ gitlab: true, forgeOff: true }));
     expect(result.errors).toEqual([]);
@@ -470,7 +470,7 @@ secretDelivery:
     expect(validated.out).not.toContain('Error:');
     expect(validated.ok).toBe(true);
     // Shells out to the real tofu: 3.7s on the CI runner against bun's 5s default (measured
-    // 2026-09-08, the same margin that timed out io.genara.helm's helm test).
+    // 2026-09-08, the same margin that timed out genara/helm's helm test).
   }, 30_000);
 
   it('is deterministic (mandatory)', async () => {

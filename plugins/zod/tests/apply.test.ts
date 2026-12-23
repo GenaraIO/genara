@@ -54,7 +54,7 @@ describe('genara/zod', () => {
   });
 
   it('a schema style brings the validation pipe with it', async () => {
-    // Since 2026-08-26 io.genara.nestjs-service writes this file itself instead of harvesting it
+    // Since 2026-08-26 genara/nestjs-service writes this file itself instead of harvesting it
     // from the template, under the same condition. This is the only suite that reaches that branch:
     // MINI_SPEC alone has no schema-style type, so neither the parity proof nor nestjs-service's own
     // tests ever render the pipe.

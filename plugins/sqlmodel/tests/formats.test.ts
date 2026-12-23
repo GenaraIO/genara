@@ -37,7 +37,7 @@ const buildContext = (fields: Record<string, { constraints?: object }>, files: R
 
 const REQUIREMENTS = 'services/orders-service/requirements.txt';
 
-describe('io.genara.sqlmodel formats', () => {
+describe('genara/sqlmodel formats', () => {
   // Formats are constraints, not types: what the generator writes for `format:x` reads back as format x.
   it('reads back every format type the constraint table writes', () => {
     const written = Object.entries(manifestSource.contributes.constraintMappings).map(

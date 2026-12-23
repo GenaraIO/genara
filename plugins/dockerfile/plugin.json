@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/dockerfile",
-  "version": "1.30.0",
+  "version": "1.31.0",
   "displayName": "Dockerfile",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",

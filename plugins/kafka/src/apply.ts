@@ -20,14 +20,14 @@ export default definePlugin({
 
       const modulePath = inUnit(unit, 'src/app.module.ts');
       const source = await ctx.workspace.read(modulePath);
-      if (source === null) throw new Error(`io.genara.nestjs left no ${modulePath} to register into`);
+      if (source === null) throw new Error(`genara/nestjs left no ${modulePath} to register into`);
       const result = applyModuleRegistration({ path: modulePath, source }, 'providers', [
         { symbol: 'KafkaService', from: './kafka.service' },
       ]);
       for (const skipped of result.skipped) ctx.log('info', `${modulePath}: ${skipped}`);
       if (result.source !== source) await ctx.workspace.write(modulePath, result.source);
 
-      // io.genara.nestjs rewrites package.json every run; the merge has to follow every run.
+      // genara/nestjs rewrites package.json every run; the merge has to follow every run.
       await ctx.workspace.mergeJson(inUnit(unit, 'package.json'), { dependencies: { '@confluentinc/kafka-javascript': CONFLUENT_KAFKA_VERSION } });
 
       const envPath = inUnit(unit, '.env-example');

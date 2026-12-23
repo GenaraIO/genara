@@ -68,7 +68,7 @@ const buildImageJob = (arch: string): string => `
       --destination "$CI_REGISTRY_IMAGE/$SERVICE_NAME:migrate-$CI_COMMIT_SHORT_SHA-${arch}"
 `;
 
-// Same registry path and tag as the migrate image of io.genara.prisma: io.genara.helm pulls <unit>:migrate.
+// Same registry path and tag as the migrate image of genara/prisma: genara/helm pulls <unit>:migrate.
 const IMAGE_JOBS = `${buildImageJob('amd64')}${buildImageJob('arm64')}
 "$[[ inputs.unit ]]:manifest:migrate":
   stage: manifest

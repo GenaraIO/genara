@@ -85,10 +85,10 @@ export default definePlugin({
       }),
     );
 
-    // io.genara.helm rewrites its checklist every run; this section has to follow every run.
+    // genara/helm rewrites its checklist every run; this section has to follow every run.
     const checklistPath = `${CHART_ROOT}/GENESIS-CHECKLISTE.md`;
     const checklist = await ctx.workspace.read(checklistPath);
-    if (checklist !== null && !checklist.includes('## Front door (io.genara.envoy)')) {
+    if (checklist !== null && !checklist.includes('## Front door (genara/envoy)')) {
       await ctx.workspace.write(checklistPath, checklist + CHECKLIST_ENTRY);
     }
   },

@@ -12,7 +12,7 @@ const render = async (...input: Parameters<typeof stack>): Promise<MemoryStore> 
   return store;
 };
 
-describe('io.genara.fastapi on MINI_SPEC', () => {
+describe('genara/fastapi on MINI_SPEC', () => {
   it('writes the service files', async () => {
     const store = await render();
     expect(store.list().filter((path) => path.startsWith('services/billing-api/')).sort()).toEqual([
@@ -94,7 +94,7 @@ class Customer(BaseModel):
   });
 });
 
-describe('io.genara.fastapi on every slot', () => {
+describe('genara/fastapi on every slot', () => {
   it('writes query, header and form as parameter models, with the response', async () => {
     const routes = (await render(RICH_SPEC)).read('services/billing-api/app/routes.py')!;
     expect(routes).toContain('from typing import Annotated\n\nfrom fastapi import APIRouter, Depends, Form, Header, HTTPException, Query, status');
@@ -209,7 +209,7 @@ GREETING="hi there"
   });
 });
 
-describe('io.genara.fastapi in a mixed project', () => {
+describe('genara/fastapi in a mixed project', () => {
   const scoped = (fastapi: string[], nest: string[]) =>
     ({
       ...(RICH_SPEC as unknown as Record<string, unknown>),
@@ -244,6 +244,6 @@ describe('io.genara.fastapi in a mixed project', () => {
     const input = stack(scoped([], []), true);
     const store = new MemoryStore();
     const result = await runStack(store, { ...input, plugins: [...input.plugins, nestDouble] });
-    expect(result.errors.join('\n')).toContain('is rendered by io.genara.nestjs too');
+    expect(result.errors.join('\n')).toContain('is rendered by genara/nestjs too');
   });
 });

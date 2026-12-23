@@ -1,5 +1,5 @@
 {
-  "$comment": "One corpus for every target language: each pattern must match and reject the same strings in each engine. Read by tests/pattern-corpus.test.ts (JavaScript) and io.genara.pydantic tests/patterns.test.ts (pydantic). A pattern under `textCheck` is what buildTextCheckPattern writes; under `constant`, an exported pattern.",
+  "$comment": "One corpus for every target language: each pattern must match and reject the same strings in each engine. Read by tests/pattern-corpus.test.ts (JavaScript) and genara/pydantic tests/patterns.test.ts (pydantic). A pattern under `textCheck` is what buildTextCheckPattern writes; under `constant`, an exported pattern.",
   "patterns": [
     {
       "pattern": "^[a-z]+$",

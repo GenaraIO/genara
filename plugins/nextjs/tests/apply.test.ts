@@ -128,7 +128,7 @@ describe('genara/nextjs', () => {
     expect(store.read('services/app/.gitignore')).toBe('node_modules/\n\n# next\n.next/\nnext-env.d.ts\n/data/\n');
   });
 
-  it('writes nothing without an app of io.genara.nestjs to join', async () => {
+  it('writes nothing without an app of genara/nestjs to join', async () => {
     const input = stack({ ...spec(), services: {}, endpoints: {}, processes: {}, workflows: {} } as ProjectSpecification);
     const store = new MemoryStore();
     const result = await runStack(store, input);

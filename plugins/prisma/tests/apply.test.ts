@@ -139,7 +139,7 @@ describe('genara/prisma', () => {
     expect(store.read(`${root}/.env-example`)!.match(/ARCHIVE_DATABASE_URL=/g)).toHaveLength(1);
   });
 
-  it('gives the service a client only for the databases io.genara.postgresql was chosen for', async () => {
+  it('gives the service a client only for the databases genara/postgresql was chosen for', async () => {
     const specData = withDatabase(withTable, 'svc-api', 'archive');
     specData.plugins = [
       ...(specData.plugins ?? []),

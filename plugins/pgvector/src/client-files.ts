@@ -15,7 +15,7 @@ export function readVectorSettings(options: Record<string, unknown>): VectorSett
 }
 
 export const PG_VERSION = '^8.23.1';
-export const ENV_MARKER = '# pgvector (io.genara.pgvector)';
+export const ENV_MARKER = '# pgvector (genara/pgvector)';
 
 // "search-index" becomes "SEARCH_INDEX": a tool name is lowercase letters, digits and dashes, and the regex turns every dash into an underscore.
 export const envPrefix = (tool: string): string => tool.toUpperCase().replace(/-/g, '_');

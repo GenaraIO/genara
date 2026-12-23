@@ -26,7 +26,7 @@ export function pickMigratedDatabases(ctx: ScopeContext, pluginId: string): Phys
     const users = listPrismaUsers(database);
     if (users.length > 0) {
       throw new Error(
-        `io.${pluginId.replace('/', '.')} is scoped to the database ${database.name}, but io.genara.prisma serves it to ${users.join(', ')} and needs its Prisma schema. Take ${database.name} out of the scope, or render those services without Prisma.`,
+        `${pluginId} is scoped to the database ${database.name}, but ${PRISMA} serves it to ${users.join(', ')} and needs its Prisma schema. Take ${database.name} out of the scope, or render those services without Prisma.`,
       );
     }
   }

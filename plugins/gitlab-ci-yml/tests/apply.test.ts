@@ -209,7 +209,7 @@ variables:
     expect(root).toContain('reporting:trigger:');
   });
 
-  it('adds one trigger per physical database when io.genara.postgresql is in the stack', async () => {
+  it('adds one trigger per physical database when genara/postgresql is in the stack', async () => {
     const databasesDouble = parseManifestV2({ ...nestManifest.manifest, id: 'genara/postgresql', target: 'project', contributes: {} });
     if (!databasesDouble.ok) throw new Error('test double invalid');
     const withTables = { ...specData, workflows: {}, endpoints: {}, processes: {}, databases: { d1: { name: 'billingdb' } } } as never;
@@ -227,8 +227,8 @@ variables:
     expect(root).toContain('      - local: databases/billingdb/.gitlab-ci.yml');
   });
 
-  it('triggers a group of io.genara.postgresql once and each database of io.genara.mongodb', async () => {
-    // The real manifest of io.genara.postgresql: its option groups decides the folders.
+  it('triggers a group of genara/postgresql once and each database of genara/mongodb', async () => {
+    // The real manifest of genara/postgresql: its option groups decides the folders.
     const double = (id: string) => {
       const parsed = parseManifestV2(id === 'genara/postgresql' ? postgresqlManifestJson : { ...nestManifest.manifest, id, target: 'project', contributes: {} });
       if (!parsed.ok) throw new Error('test double invalid');
@@ -246,7 +246,7 @@ variables:
     expect(root).not.toContain('billingdb-database:trigger:');
   });
 
-  it('triggers a group of io.genara.mongodb once, each database of alembic or goose, and only where the file exists', async () => {
+  it('triggers a group of genara/mongodb once, each database of alembic or goose, and only where the file exists', async () => {
     const double = (id: string) => {
       const parsed = parseManifestV2({ ...nestManifest.manifest, id, target: 'project', contributes: id === 'genara/mongodb' ? { options: [{ key: 'groups', label: 'Groups', kind: 'groups', of: 'databases', default: [], maxGroups: 5 }] } : {} });
       if (!parsed.ok) throw new Error('test double invalid');

@@ -50,7 +50,7 @@ const FILE_NOTE = 'File: the deployment mounts it and sets this variable to its 
 
 /**
  * Die Schluessel, die jeder generierte Service kennt, unabhaengig vom Spec. `DATABASE_URL` steht
- * hier, weil das Template es hier hatte -- korrekter waere, dass io.genara.prisma es anhaengt
+ * hier, weil das Template es hier hatte -- korrekter waere, dass genara/prisma es anhaengt
  * (es besitzt die Datenbank und haengt schon Jobs an .gitlab-ci.yml an). Das ist ein
  * Eigentumswechsel zwischen zwei Plugins und wird vorgelegt, nicht beilaeufig mitgenommen.
  */

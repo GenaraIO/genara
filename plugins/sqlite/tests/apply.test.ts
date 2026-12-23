@@ -46,7 +46,7 @@ const buildSpec = (groups?: unknown[]): ProjectSpecification =>
     plugins: groups === undefined ? [] : [{ id: 'genara/sqlite', version: '0.1.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] }],
   }) as unknown as ProjectSpecification;
 
-// A double for io.genara.prisma: genara/sqlite only reads that it is installed with its option migrations on.
+// A double for genara/prisma: genara/sqlite only reads that it is installed with its option migrations on.
 const prismaMigrations = {
   manifest: load({ manifestVersion: 2, id: 'genara/prisma', version: '4.18.0', displayName: 'prisma', description: 'test double', vendor: 'Genara', engines: { genara: '^2.1.0' }, main: 'src/apply.ts', target: 'project', contributes: { options: [{ kind: 'boolean', key: 'migrations', label: 'Migrations', default: true }] } }),
   module: { apply: async () => {} },
@@ -173,7 +173,7 @@ describe('migrate.sh', () => {
   });
 });
 
-describe('with io.genara.prisma deploying the migrations', () => {
+describe('with genara/prisma deploying the migrations', () => {
   it('writes the SQL and the lock where Prisma reads them, and no script or image of its own', async () => {
     const store = await render(buildSpec(), true);
     expect(store.read('databases/order-db/prisma/migrations/migration_lock.toml')).toContain('provider = "sqlite"');
@@ -183,7 +183,7 @@ describe('with io.genara.prisma deploying the migrations', () => {
     expect((await migrationsOf(buildSpec(), null, true)).get('databases/order-db/prisma/migrations/0_init/migration.sql')).toContain('CREATE TABLE "customers"');
   });
 
-  it('keeps its own script when the option migrations of io.genara.prisma is off', async () => {
+  it('keeps its own script when the option migrations of genara/prisma is off', async () => {
     const specData = buildSpec();
     (specData as { plugins: unknown[] }).plugins = [{ id: 'genara/prisma', version: '4.18.0', enabled: true, configuration: { options: { migrations: false }, rules: {} }, serviceIds: [] }];
     const store = await render(specData, true);

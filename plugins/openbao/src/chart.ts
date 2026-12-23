@@ -26,7 +26,7 @@ const buildSecretPaths = (paths: SecretPaths): string => {
 export const SECRET_VALUES_YAML = (graph: Graph, modeOf: (workload: Workload) => DeliveryMode, registryPull = false, paths: SecretPaths = {}): string => {
   const entries = graph.workloads.filter((workload) => workload.secrets.length > 0);
   const withFiles = graph.workloads.filter((workload) => workload.secretFiles.length > 0);
-  return `# Written by io.genara.openbao; the chart reads it as a second values file.
+  return `# Written by genara/openbao; the chart reads it as a second values file.
 # env: the ExternalSecret's target Secret as environment variables. file: the same Secret mounted
 # under /run/secrets/<KEY>, with SECRETS_DIR set so the generated env loader finds them.
 ${entries.length === 0 ? 'secretDelivery: {}' : `secretDelivery:\n${entries.map((w) => `  ${w.name}:\n    mode: ${modeOf(w)}`).join('\n')}`}${withFiles.length === 0 ? '' : `\n# A file variable: mounted from <workload>-secret-files, its env var holds the path.\nsecretFiles:\n${withFiles.map((w) => `  ${w.name}:\n${w.secretFiles.map((file) => `    - { key: ${file.key}, fileName: ${JSON.stringify(file.fileName)}, path: ${JSON.stringify(file.path)} }`).join('\n')}`).join('\n')}`}${buildSecretPaths(paths)}${registryPull ? '\n# The pull secret registry-pull.yaml builds; the workloads reference it by this name.\nimagePullSecret: registry-pull' : ''}

@@ -40,7 +40,7 @@ const now = '2026-01-01T00:00:00.000Z';
  * Two services, one edge between them, one secret — enough for every derivation to show.
  *
  * `description` is set on the service AND on the variable although the spec schema marks both
- * optional: io.genara.nestjs-service crashes without them ("undefined is not an object (evaluating
+ * optional: genara/nestjs-service crashes without them ("undefined is not an object (evaluating
  * 'value.toString')" for a service, "'input.replace'" for a variable). Measured, not assumed — the
  * template dereferences both unconditionally. That is a defect in the template, not in this
  * plugin, so the fixture works around it instead of hiding it.
@@ -120,14 +120,14 @@ const stack = (
   if (options.prisma) plugins.push({ manifest: load(prismaManifestJson), module: prismaModule, config: { options: { migrations: options.migrations === true } as never } });
   if (options.ci) plugins.push({ manifest: load(ciManifestJson), module: ciModule });
   if (options.goose) {
-    // A double for io.genara.goose: the chart only reads which units got a goose Dockerfile.migrate.
+    // A double for genara/goose: the chart only reads which units got a goose Dockerfile.migrate.
     plugins.push({
       manifest: load({ manifestVersion: 2, id: 'genara/goose', version: '0.2.0', displayName: 'goose', description: 'test double', vendor: 'Genara', engines: { genara: '^2.1.0' }, main: 'src/apply.ts', target: 'project', ownedPaths: ['databases/*/Dockerfile.migrate'] }),
       module: { apply: async (ctx) => ctx.workspace.write('databases/billing-api/Dockerfile.migrate', 'FROM scratch\n') },
     });
   }
   if (options.alembic) {
-    // A double for io.genara.alembic: the chart only reads which units got an Alembic Dockerfile.migrate.
+    // A double for genara/alembic: the chart only reads which units got an Alembic Dockerfile.migrate.
     plugins.push({
       manifest: load({ manifestVersion: 2, id: 'genara/alembic', version: '0.6.0', displayName: 'alembic', description: 'test double', vendor: 'Genara', engines: { genara: '^2.1.0' }, main: 'src/apply.ts', target: 'project', ownedPaths: ['databases/*/Dockerfile.migrate'] }),
       module: { apply: async (ctx) => ctx.workspace.write('databases/billing-api/Dockerfile.migrate', 'FROM scratch\n') },
@@ -143,7 +143,7 @@ const stack = (
   };
 };
 
-// io.genara.postgresql reads the option migrations of io.genara.prisma from the specification, as the kernel would.
+// genara/postgresql reads the option migrations of genara/prisma from the specification, as the kernel would.
 const withPrismaRef = (specData: ProjectSpecification, options: { prisma?: boolean; migrations?: boolean }): ProjectSpecification =>
   options.prisma ? ({ ...specData, plugins: [...((specData as { plugins?: unknown[] }).plugins ?? []), { id: 'genara/prisma', version: '4.18.0', enabled: true, configuration: { options: { migrations: options.migrations === true }, rules: {} }, serviceIds: [] }] } as ProjectSpecification) : specData;
 
@@ -285,7 +285,7 @@ describe('genara/helm', () => {
     expect(rendered.out).toContain('postgresql://web-frontend@billing-postgres-rw.billing.svc.cluster.local:5432/shop?');
   }, 30_000);
 
-  it('deploys a group of io.genara.postgresql as one database with one migrator and one URL per workload', async () => {
+  it('deploys a group of genara/postgresql as one database with one migrator and one URL per workload', async () => {
     if (!helmAvailable()) throw new Error('helm is not on PATH');
     const base = withDatabase(withDatabase(withDatabase(twoServiceSpec(), 'svc-api', 'orders'), 'svc-api', 'users', 'read'), 'svc-web', 'users', 'read');
     const group = { id: 'genara/postgresql', version: '2.17.0', enabled: true, configuration: { options: { groups: [{ name: 'shop', databaseIds: ['db-orders', 'db-users'] }] }, rules: {} }, serviceIds: [] };
@@ -306,7 +306,7 @@ describe('genara/helm', () => {
     expect(rendered.out).toContain('- name: DATABASE_URL\n              value: "postgresql://billing-api@billing-postgres-rw.billing.svc.cluster.local:5432/shop?');
   }, 30_000);
 
-  it('keeps a database io.genara.alembic migrates out of its group, as io.genara.postgresql does', async () => {
+  it('keeps a database genara/alembic migrates out of its group, as genara/postgresql does', async () => {
     const base = withDatabase(withDatabase(twoServiceSpec(), 'svc-api', 'orders'), 'svc-api', 'billing-api');
     const group = { id: 'genara/postgresql', version: '2.17.0', enabled: true, configuration: { options: { groups: [{ name: 'shop', databaseIds: ['db-orders', 'db-billing-api'] }] }, rules: {} }, serviceIds: [] };
     const alembicDouble = {
@@ -635,7 +635,7 @@ describe('genara/helm', () => {
     expect(renderWith(goose).out).toContain('{\\"owner\\":\\"billing-api-migrator\\",\\"services\\":[{\\"access\\":\\"readwrite\\",\\"name\\":\\"core\\"}]}');
   }, 30_000);
 
-  it('runs the PostgreSQL version io.genara.postgresql is set to', async () => {
+  it('runs the PostgreSQL version genara/postgresql is set to', async () => {
     const base = withTable(twoServiceSpec());
     const reference = (version: string) => ({ id: 'genara/postgresql', version: '2.17.0', enabled: true, configuration: { options: { version }, rules: {} }, serviceIds: [] });
     const store = new MemoryStore();
@@ -643,7 +643,7 @@ describe('genara/helm', () => {
     expect(store.read(`${CHART_ROOT}/values.yaml`)).toContain('  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie\n');
   });
 
-  it('falls back to 17.12 without io.genara.postgresql or with a version it does not offer', () => {
+  it('falls back to 17.12 without genara/postgresql or with a version it does not offer', () => {
     const info = { manifest: load(postgresqlManifestJson) };
     const plugins = (present: boolean) => ({ has: () => present, get: () => (present ? info : undefined), all: () => [] }) as never;
     const specData = (version: string) => ({ plugins: [{ id: 'genara/postgresql', configuration: { options: { version } } }] }) as never;
@@ -652,7 +652,7 @@ describe('genara/helm', () => {
     expect(readPostgresVersion({ plugins: plugins(true), specData: specData('14.1') })).toBe('17.12');
   });
 
-  it('gives a group of genara/nestjs the named URL even for one database, as io.genara.prisma reads it', async () => {
+  it('gives a group of genara/nestjs the named URL even for one database, as genara/prisma reads it', async () => {
     if (!helmAvailable()) throw new Error('helm is not on PATH');
     const base = withTable(twoServiceSpec());
     const nest = { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: { groups: [{ name: 'core', serviceIds: ['svc-api'] }] }, rules: {} }, serviceIds: [] };
@@ -660,7 +660,7 @@ describe('genara/helm', () => {
     expect((await runStack(store, stack({ databases: true, specData: { ...base, plugins: [...(base.plugins ?? []), nest] } as ProjectSpecification }))).errors).toEqual([]);
     const values = store.read(`${CHART_ROOT}/values.yaml`)!;
     expect(values).toContain('  - name: core\n');
-    expect(values).toContain('    databases: [billing-api]\n    # A group of genara/nestjs: io.genara.prisma reads <DATABASE>_DATABASE_URL even for one database.\n    grouped: true\n');
+    expect(values).toContain('    databases: [billing-api]\n    # A group of genara/nestjs: genara/prisma reads <DATABASE>_DATABASE_URL even for one database.\n    grouped: true\n');
     const rendered = renderWith(store);
     expect(rendered.code).toBe(0);
     expect(rendered.out).toContain('- name: BILLING_API_DATABASE_URL\n              value: "postgresql://core@billing-postgres-rw.billing.svc.cluster.local:5432/billing-api?');
@@ -756,7 +756,7 @@ describe('genara/helm', () => {
     expect(plain.code).toBe(0);
     expect(plain.out).toContain('postgresql://billing-api@billing-postgres-rw.billing.svc.cluster.local:5432/billing-api?sslmode=verify-full&sslcert=/certs/spiffe/fullchain.pem');
     expect(plain.out).not.toContain('prisma:migrate');
-    // Without Prisma's deploy the psql image of io.genara.postgresql migrates, over <NAME>_DATABASE_URL with the PEM certificate.
+    // Without Prisma's deploy the psql image of genara/postgresql migrates, over <NAME>_DATABASE_URL with the PEM certificate.
     const start = plain.out.indexOf('kind: Job');
     const job = plain.out.slice(start, plain.out.indexOf('\n---', start));
     expect(job).toContain('image: "billing-api-database:migrate"');
@@ -783,7 +783,7 @@ describe('genara/helm', () => {
     expect(rendered.out).not.toContain('"npm", "run", "prisma:migrate"');
   }, 30_000);
 
-  it('runs goose\'s runner with deploy for a database io.genara.goose migrates: PEM certificate, grants as JSON', async () => {
+  it('runs goose\'s runner with deploy for a database genara/goose migrates: PEM certificate, grants as JSON', async () => {
     if (!helmAvailable()) throw new Error('helm is not on PATH');
     const store = new MemoryStore();
     const result = await runStack(store, stack({ databases: true, goose: true, specData: withTable(twoServiceSpec()) }));
@@ -804,7 +804,7 @@ describe('genara/helm', () => {
     expect(lint.code).toBe(0);
   }, 30_000);
 
-  it('runs alembic upgrade head and grants.py for a database io.genara.alembic migrates, with the PEM certificate', async () => {
+  it('runs alembic upgrade head and grants.py for a database genara/alembic migrates, with the PEM certificate', async () => {
     if (!helmAvailable()) throw new Error('helm is not on PATH');
     const store = new MemoryStore();
     const result = await runStack(store, stack({ databases: true, alembic: true, specData: withTable(twoServiceSpec()) }));

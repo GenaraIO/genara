@@ -1,6 +1,6 @@
 import type { ConstraintMappings } from '../../src/index.js';
 
-// The field rules io.genara.class-validator declares in its manifest; the SDK itself knows no library.
+// The field rules genara/class-validator declares in its manifest; the SDK itself knows no library.
 export const CLASS_VALIDATOR_CONSTRAINT_MAPPINGS: ConstraintMappings = {
   "minLength": {
     "typescript+class-validator": {

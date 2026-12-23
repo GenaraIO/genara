@@ -126,7 +126,7 @@ describe('genara/envoy', () => {
     // /customers/:id is public under /customers; POST /invoices has no actor arrow, GET /invoices has.
     expect(values).toContain('    billing-api: ["/customers", "/invoices"]');
     expect(store.read(EDGE_TEMPLATE)).toContain('kind: ConfigMap');
-    expect(store.read(`${CHART_ROOT}/GENESIS-CHECKLISTE.md`)).toContain('## Front door (io.genara.envoy)');
+    expect(store.read(`${CHART_ROOT}/GENESIS-CHECKLISTE.md`)).toContain('## Front door (genara/envoy)');
   });
 
   it('takes the connection cap from its option', async () => {

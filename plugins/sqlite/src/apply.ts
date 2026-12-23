@@ -7,7 +7,7 @@ import { buildMigrationName, renderTransition } from './transition.js';
 const PLUGIN_ID = 'genara/sqlite';
 const PRISMA = 'genara/prisma';
 
-/** Whether io.genara.prisma deploys this SQL with `prisma migrate deploy`: installed, with its option migrations on. */
+/** Whether genara/prisma deploys this SQL with `prisma migrate deploy`: installed, with its option migrations on. */
 function readPrismaMigrations(ctx: Pick<PluginContext, 'specData' | 'plugins'>): boolean {
   const info = ctx.plugins.get(PRISMA);
   if (!info) return false;

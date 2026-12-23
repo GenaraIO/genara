@@ -22,7 +22,7 @@ const load = (raw: unknown): PluginManifestV2 => {
 
 type Spec = typeof MINI_SPEC;
 
-// The option migrations off, for io.genara.prisma and for io.genara.sqlite, which reads it from the spec.
+// The option migrations off, for genara/prisma and for genara/sqlite, which reads it from the spec.
 const scriptRef = { id: "genara/prisma", version: "4.18.0", enabled: true, configuration: { options: { migrations: false }, rules: {} }, serviceIds: [] };
 
 const stack = (specData: Spec): StackInput => ({

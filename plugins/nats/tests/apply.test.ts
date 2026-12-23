@@ -86,7 +86,7 @@ describe('genara/nats', () => {
     expect(rendered.out).toContain('maxAge: 720h');
   }, 30_000);
 
-  it('writes nothing without io.genara.helm or without event arrows', async () => {
+  it('writes nothing without genara/helm or without event arrows', async () => {
     const bare = new MemoryStore();
     await runStack(bare, stack(cleanEvents(), false));
     expect(bare.read(ACCOUNTS_TEMPLATE)).toBeNull();

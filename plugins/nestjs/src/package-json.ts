@@ -2,7 +2,7 @@
  * `package.json` des generierten Service -- aus dem eingefrorenen
  * nestjs-prisma-Template uebernommen, und zwar in der Fassung NACH dem
  * Beschnitt: `stripForeignFromPackageJson` warf bisher heraus, was
- * io.genara.prisma, io.genara.eslint und io.genara.prettier anschliessend selbst
+ * genara/prisma, genara/eslint und genara/prettier anschliessend selbst
  * wieder hineinmergen. Dieses Modul schreibt direkt das Ergebnis, damit der
  * Beschnitt und die beiden FOREIGN_*-Listen verschwinden koennen.
  *
@@ -18,7 +18,7 @@
  * scheitert. Hier wird daraus ein leerer String.
  *
  * Die Schluessel-Reihenfolge ist die des Templates, nicht alphabetisch, und das
- * ist Absicht: io.genara.prisma merged per `mergeJson` in genau diese Struktur
+ * ist Absicht: genara/prisma merged per `mergeJson` in genau diese Struktur
  * hinein, und der Pflicht-Test `assertDeterministic` vergleicht BYTES.
  */
 

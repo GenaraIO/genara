@@ -23,7 +23,7 @@ type CorpusEntry = {
 
 type Corpus = { patterns: CorpusEntry[]; unsupported: { pattern: string; code: string }[] };
 
-// The same file io.genara.pydantic runs through real pydantic; a third language reads it too.
+// The same file genara/pydantic runs through real pydantic; a third language reads it too.
 const corpus = JSON.parse(readFileSync(join(import.meta.dir, 'fixtures/pattern-corpus.json'), 'utf8')) as Corpus;
 
 const CONSTANTS = { DATE_PATTERN, TIME_PATTERN };

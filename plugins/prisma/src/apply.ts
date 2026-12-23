@@ -142,7 +142,7 @@ async function applySeveral(ctx: PluginContext, unit: Unit, groups: DatabaseFile
     scripts: { 'prisma:generate': names.map((name) => `prisma generate --schema prisma/${name}/schema.prisma`).join(' && ') },
   });
 
-  // An app of one service has the .env-example of io.genara.nestjs; a group gets its own .env.example.
+  // An app of one service has the .env-example of genara/nestjs; a group gets its own .env.example.
   const envPath = at(unit.grouped ? '.env.example' : '.env-example');
   const env = await ctx.workspace.read(envPath);
   if (env !== null || unit.grouped) {
@@ -203,7 +203,7 @@ async function applyService(ctx: PluginContext, unit: Unit, groups: DatabaseFile
       await ctx.workspace.write(servicePath, withImports(injected, imports));
     }
 
-    // io.genara.nestjs-service rewrites package.json unconditionally every run, so this merge must
+    // genara/nestjs-service rewrites package.json unconditionally every run, so this merge must
     // run every time too or the dependency/script keys added here disappear again.
     await ctx.workspace.mergeJson(`services/${name}/package.json`, PACKAGE_PATCH);
   }
@@ -219,7 +219,7 @@ export default definePlugin({
     const nest = ctx.plugins.has('genara/nestjs');
     // With genara/sqlite in the stack the databases are SQLite files, whatever the app looks like; its clients are written here.
     const files = ctx.plugins.has(SQLITE) ? buildDatabaseFiles(ctx, SQLITE) : [];
-    // The PostgreSQL databases of io.genara.postgresql: a group of spec databases shares one.
+    // The PostgreSQL databases of genara/postgresql: a group of spec databases shares one.
     const groups = ctx.plugins.has(POSTGRESQL) ? buildDatabaseFiles(ctx, POSTGRESQL) : [];
     const units = unitsOf(ctx);
     for (const unit of units) {

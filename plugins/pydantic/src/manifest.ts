@@ -17,7 +17,7 @@ const constraintMappings = Object.fromEntries(
 export const manifestSource = {
   manifestVersion: 2,
   id: 'genara/pydantic',
-  version: '1.21.0',
+  version: '1.21.1',
   displayName: 'Pydantic',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -61,6 +61,6 @@ export const manifestSource = {
 };
 
 const parsed = parseManifestV2(manifestSource);
-if (!parsed.ok) throw new Error(`io.genara.pydantic manifest: ${parsed.errors.join('; ')}`);
+if (!parsed.ok) throw new Error(`genara/pydantic manifest: ${parsed.errors.join('; ')}`);
 
 export const manifest: PluginManifestV2 = parsed.manifest;

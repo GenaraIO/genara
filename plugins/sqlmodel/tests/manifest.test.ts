@@ -12,7 +12,7 @@ import {
   type SpecTypeId,
 } from '../src/types';
 
-describe('io.genara.sqlmodel manifest', () => {
+describe('genara/sqlmodel manifest', () => {
   // Through JSON, because that is what plugin.json is: an optional field the source declares and
   // the file carries concretely is the same value, and only the types disagree.
   it('plugin.json is the output of src/manifest.ts (run `bun run manifest` after a change)', () => {

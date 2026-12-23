@@ -11,7 +11,7 @@ import {
   type GuaranteeCheck,
 } from './compose.js';
 
-/** The database plugins of PostgreSQL and MongoDB; the clients in the app are io.genara.prisma's and io.genara.mongoose's. */
+/** The database plugins of PostgreSQL and MongoDB; the clients in the app are genara/prisma's and genara/mongoose's. */
 export const POSTGRESQL_PLUGIN = 'genara/postgresql';
 export const MONGODB_PLUGIN = 'genara/mongodb';
 export const MONOLITH_SQLITE = 'genara/monolith-sqlite';
@@ -31,7 +31,7 @@ export type MonolithPlan = {
   secrets: string[];
   env: Record<string, string>;
   postgres: string[];
-  /** The PostgreSQL databases io.genara.postgresql migrates with psql; the others run Prisma's deploy. */
+  /** The PostgreSQL databases genara/postgresql migrates with psql; the others run Prisma's deploy. */
   psql: string[];
   sqlite: string[];
   /** The files of genara/sqlite: one per group, with the databases in it. */
@@ -39,10 +39,10 @@ export type MonolithPlan = {
   mongodb: string[];
 };
 
-// "order-db" becomes "ORDER_DB_DATABASE_URL": the key io.genara.prisma and the migrate steps read.
+// "order-db" becomes "ORDER_DB_DATABASE_URL": the key genara/prisma and the migrate steps read.
 // The regex turns every dash into an underscore.
 const buildUrlKey = (database: string): string => `${database.toUpperCase().replace(/-/g, '_')}_DATABASE_URL`;
-// io.genara.mongoose reads MONGODB_URI for one database, ORDER_DB_MONGODB_URI for each of several.
+// genara/mongoose reads MONGODB_URI for one database, ORDER_DB_MONGODB_URI for each of several.
 // The regex turns every dash into an underscore.
 const buildMongoKey = (database: string, several: boolean): string => (several ? `${database.toUpperCase().replace(/-/g, '_')}_MONGODB_URI` : 'MONGODB_URI');
 const buildPostgresUrl = (database: string): string =>
@@ -294,7 +294,7 @@ const buildPersistenceNotes = (plan: MonolithPlan): string => {
   const notes: string[] = [];
   if (plan.postgres.length > 0) {
     notes.push(
-      `- **PostgreSQL:** one \`postgres\` container, one database per spec database or group (${plan.postgres.join(', ')}), created on the first start of an empty volume. A database added later needs \`docker compose down -v\` or a manual \`CREATE DATABASE\`. one \`migrate-<database>\` container per database applies the SQL of \`databases/<name>/migrations\`, with \`prisma migrate deploy\` or the \`migrate.sh\` of io.genara.postgresql; the export ships the first migration (\`databases/<name>/migrations/0_init\`) and one per sync, so a fresh export needs no extra step. The password goes into the connection URL, so keep it free of \`@ : / ? #\`.`,
+      `- **PostgreSQL:** one \`postgres\` container, one database per spec database or group (${plan.postgres.join(', ')}), created on the first start of an empty volume. A database added later needs \`docker compose down -v\` or a manual \`CREATE DATABASE\`. one \`migrate-<database>\` container per database applies the SQL of \`databases/<name>/migrations\`, with \`prisma migrate deploy\` or the \`migrate.sh\` of genara/postgresql; the export ships the first migration (\`databases/<name>/migrations/0_init\`) and one per sync, so a fresh export needs no extra step. The password goes into the connection URL, so keep it free of \`@ : / ? #\`.`,
     );
   }
   if (plan.sqlite.length > 0) {

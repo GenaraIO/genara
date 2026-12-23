@@ -17,7 +17,7 @@ export async function writeClients(ctx: PluginContext): Promise<void> {
 
     const modulePath = inUnit(unit, 'src/app.module.ts');
     const moduleSource = await ctx.workspace.read(modulePath);
-    if (moduleSource === null) throw new Error(`io.genara.nestjs left no ${modulePath} to register into`);
+    if (moduleSource === null) throw new Error(`genara/nestjs left no ${modulePath} to register into`);
 
     const registrations = reached.map((tool) => ({ symbol: `${HELPERS.pascal(tool)}VectorService`, from: `./${tool}.pgvector.service` }));
     for (const [index, tool] of reached.entries()) {
@@ -27,7 +27,7 @@ export async function writeClients(ctx: PluginContext): Promise<void> {
     for (const skipped of result.skipped) ctx.log('info', `${modulePath}: ${skipped}`);
     if (result.source !== moduleSource) await ctx.workspace.write(modulePath, result.source);
 
-    // io.genara.nestjs rewrites package.json every run; the merge has to follow every run.
+    // genara/nestjs rewrites package.json every run; the merge has to follow every run.
     await ctx.workspace.mergeJson(inUnit(unit, 'package.json'), { dependencies: { pg: PG_VERSION }, devDependencies: { '@types/pg': PG_VERSION } });
 
     const envPath = inUnit(unit, '.env-example');

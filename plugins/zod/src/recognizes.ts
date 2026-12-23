@@ -34,7 +34,7 @@ const STRING_FORMATS = [
   "xid",
 ] as const;
 
-/** EMAIL is io.genara.extended-types' type; the class-validator reader reads IsEmail the same way. */
+/** EMAIL is genara/extended-types' type; the class-validator reader reads IsEmail the same way. */
 type ReadType = SpecTypeId | "EMAIL";
 
 export type Recognizes = {

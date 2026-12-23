@@ -16,7 +16,7 @@ export const EDGE_VALUES_YAML = (graph: Graph, publicPrefixes: Map<string, strin
   const cookieEntries = [...settings.cookiePrefixes.entries()].map(
     ([name, prefixes]) => `    ${name}: [${prefixes.map((prefix) => JSON.stringify(prefix)).join(', ')}]`,
   );
-  return `# Written by io.genara.envoy; the chart reads it as a second values file.
+  return `# Written by genara/envoy; the chart reads it as a second values file.
 # One origin: the chart's HTTPRoute sends edge.host to this Envoy, which routes /<workload>/… to
 # each exposed workload (the same path → audience convention the token issuer uses).
 edge:
@@ -535,7 +535,7 @@ spec:
 `;
 
 export const CHECKLIST_ENTRY = `
-## Front door (io.genara.envoy)
+## Front door (genara/envoy)
 
 | Value | Goes to | Must equal |
 | --- | --- | --- |

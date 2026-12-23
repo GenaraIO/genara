@@ -34,7 +34,7 @@ const constraintMappings = Object.fromEntries(
 export const manifestSource = {
   manifestVersion: 2,
   id: 'genara/sqlmodel',
-  version: '1.19.0',
+  version: '1.19.1',
   displayName: 'SQLModel',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -80,6 +80,6 @@ export const manifestSource = {
 };
 
 const parsed = parseManifestV2(manifestSource);
-if (!parsed.ok) throw new Error(`io.genara.sqlmodel manifest: ${parsed.errors.join('; ')}`);
+if (!parsed.ok) throw new Error(`genara/sqlmodel manifest: ${parsed.errors.join('; ')}`);
 
 export const manifest: PluginManifestV2 = parsed.manifest;

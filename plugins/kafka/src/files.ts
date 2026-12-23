@@ -1,6 +1,6 @@
 import type { ServiceTopics } from './flows.js';
 
-export const ENV_MARKER = '# Kafka (io.genara.kafka)';
+export const ENV_MARKER = '# Kafka (genara/kafka)';
 
 export const envBlock = (serviceName: string): string => `
 ${ENV_MARKER}

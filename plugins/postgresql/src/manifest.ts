@@ -3,12 +3,12 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/postgresql',
-  version: '2.19.0',
+  version: '2.19.1',
   displayName: 'PostgreSQL',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
   description:
-    'The relational databases of the spec as plain PostgreSQL SQL, for any language or ORM. The groups option says which databases share one PostgreSQL database; the others get one each. Per database databases/<group>/ holds schema.sql, SQL migrations (the first, then one per sync), a migrate.sh for psql, a Dockerfile.migrate and, with io.genara.gitlab-ci-yml, a pipeline that checks the SQL. io.genara.prisma may deploy it instead; alembic or goose take their own databases.',
+    'The relational databases of the spec as plain PostgreSQL SQL, for any language or ORM. The groups option says which databases share one PostgreSQL database; the others get one each. Per database databases/<group>/ holds schema.sql, SQL migrations (the first, then one per sync), a migrate.sh for psql, a Dockerfile.migrate and, with genara/gitlab-ci-yml, a pipeline that checks the SQL. genara/prisma may deploy it instead; alembic or goose take their own databases.',
   vendor: 'Genara',
   category: 'persistence',
   docsUrl: 'https://www.postgresql.org/docs/current/ddl.html',

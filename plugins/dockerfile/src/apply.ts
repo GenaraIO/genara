@@ -55,7 +55,7 @@ function renderDockerfile(container: Container, extraCopies: Copy[]): string {
 
 // Registry mechanics shared by every service pipeline — appended to the base file once.
 const BASE_CI_TEMPLATES = `
-# --- appended by io.genara.dockerfile ---
+# --- appended by genara/dockerfile ---
 .image:
   stage: package
   needs: ["$[[ inputs.unit ]]:build"]
@@ -133,7 +133,7 @@ ${waitOnTests ? '  needs: ["$[[ inputs.unit ]]:test"]\n' : ''}  tags: [${arch}]
 // Appended to the per-service pipeline gitlab-ci wrote. Top-level YAML keys append
 // safely as text; a structural YAML merge is not needed for whole-job blocks.
 const renderServiceJobs = (runtime: RuntimeProfile): string => `
-# --- appended by io.genara.dockerfile ---
+# --- appended by genara/dockerfile ---
 ${buildJob(runtime)}${imageJob('amd64', !runtime.build)}
 ${imageJob('arm64', !runtime.build)}
 "$[[ inputs.unit ]]:manifest":

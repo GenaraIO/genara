@@ -110,7 +110,7 @@ const stack = (
   }
   if (options.alembic) {
     plugins.push(databases[0]!);
-    // A double for io.genara.alembic (not in this repository): compose-backend only reads which databases got an alembic.ini.
+    // A double for genara/alembic (not in this repository): compose-backend only reads which databases got an alembic.ini.
     plugins.push({
       manifest: load({ manifestVersion: 2, id: 'genara/alembic', version: '0.11.0', displayName: 'alembic', description: 'test double', vendor: 'Genara', engines: { genara: '^2.1.0' }, main: 'src/apply.ts', target: 'project', ownedPaths: ['databases/*/alembic.ini'] }),
       module: { apply: async (ctx) => ctx.workspace.write('databases/billing-api/alembic.ini', '[alembic]\n') },
@@ -119,7 +119,7 @@ const stack = (
   if (options.sqlite) plugins.push({ manifest: load(sqliteManifestJson), module: sqliteModule });
   if (options.goose) {
     plugins.push(databases[0]!);
-    // A double for io.genara.goose: compose-backend only reads which units got a goose Dockerfile.migrate.
+    // A double for genara/goose: compose-backend only reads which units got a goose Dockerfile.migrate.
     plugins.push({
       manifest: load({ manifestVersion: 2, id: 'genara/goose', version: '0.2.0', displayName: 'goose', description: 'test double', vendor: 'Genara', engines: { genara: '^2.1.0' }, main: 'src/apply.ts', target: 'project', ownedPaths: ['databases/*/Dockerfile.migrate'] }),
       module: { apply: async (ctx) => ctx.workspace.write('databases/billing-api/Dockerfile.migrate', 'FROM scratch\n') },
@@ -142,7 +142,7 @@ const stack = (
   };
 };
 
-// io.genara.postgresql reads the option migrations of io.genara.prisma from the specification, as the kernel would.
+// genara/postgresql reads the option migrations of genara/prisma from the specification, as the kernel would.
 const withPrismaRef = (specData: ProjectSpecification, options: { prisma?: boolean; migrations?: boolean }): ProjectSpecification =>
   options.prisma ? { ...specData, plugins: [...((specData as { plugins?: unknown[] }).plugins ?? []), { id: 'genara/prisma', version: '4.18.0', enabled: true, configuration: { options: { migrations: options.migrations === true }, rules: {} }, serviceIds: [] }] } as ProjectSpecification : specData;
 
@@ -305,7 +305,7 @@ describe('genara/docker-compose', () => {
     expect(store.read(`${COMPOSE_ROOT}/README.md`)).not.toContain('migrate:init');
   });
 
-  it('runs alembic upgrade head for a database io.genara.alembic migrates', async () => {
+  it('runs alembic upgrade head for a database genara/alembic migrates', async () => {
     const store = new MemoryStore();
     expect((await runStack(store, stack({ alembic: true }))).errors).toEqual([]);
     const compose = store.read(`${COMPOSE_ROOT}/docker-compose.yaml`)!;
@@ -319,7 +319,7 @@ describe('genara/docker-compose', () => {
     if (dockerAvailable()) expect(composeConfig(store).ok).toBe(true);
   });
 
-  it('builds the migrate step from the unit\'s Dockerfile.migrate for a database io.genara.goose migrates', async () => {
+  it('builds the migrate step from the unit\'s Dockerfile.migrate for a database genara/goose migrates', async () => {
     const store = new MemoryStore();
     expect((await runStack(store, stack({ goose: true }))).errors).toEqual([]);
     const compose = store.read(`${COMPOSE_ROOT}/docker-compose.yaml`)!;
@@ -366,7 +366,7 @@ describe('genara/docker-compose', () => {
     expect(store.read(`${COMPOSE_ROOT}/README.md`)).not.toContain('prisma migrate deploy');
   });
 
-  it('builds the psql step of io.genara.postgresql from its folder when the option migrations of io.genara.prisma is off', async () => {
+  it('builds the psql step of genara/postgresql from its folder when the option migrations of genara/prisma is off', async () => {
     const store = new MemoryStore();
     expect((await runStack(store, stack({ prisma: true }))).errors).toEqual([]);
     const compose = store.read(`${COMPOSE_ROOT}/docker-compose.yaml`)!;
@@ -379,7 +379,7 @@ describe('genara/docker-compose', () => {
     if (dockerAvailable()) expect(composeConfig(store).ok).toBe(true);
   });
 
-  it('runs a group of io.genara.postgresql or io.genara.mongodb as one container with one URL', async () => {
+  it('runs a group of genara/postgresql or genara/mongodb as one container with one URL', async () => {
     const base = withDatabase(withDatabase(withDatabase(withDatabase(standaloneSpec(), 'svc-api', 'orders'), 'svc-api', 'users', 'read'), 'svc-api', 'feeds', 'readwrite', 'mongodb'), 'svc-api', 'log-db', 'read', 'mongodb');
     const logs = Object.values(base.collections ?? {}).find((collection) => collection.databaseId === 'db-log-db')!;
     logs.name = 'entries';
@@ -400,7 +400,7 @@ describe('genara/docker-compose', () => {
     if (dockerAvailable()) expect(composeConfig(store).ok).toBe(true);
   });
 
-  it('gives a group of genara/nestjs the named URL even for one database, as io.genara.prisma reads it', async () => {
+  it('gives a group of genara/nestjs the named URL even for one database, as genara/prisma reads it', async () => {
     const base = withTable(edgeSpec());
     const nest = { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: { groups: [{ name: 'core', serviceIds: ['svc-api'] }] }, rules: {} }, serviceIds: [] };
     const store = new MemoryStore();
@@ -413,7 +413,7 @@ describe('genara/docker-compose', () => {
     expect(compose).not.toMatch(/^ {6}DATABASE_URL:/m);
   });
 
-  it('keeps a database io.genara.alembic migrates out of its group', async () => {
+  it('keeps a database genara/alembic migrates out of its group', async () => {
     const base = withDatabase(withTable(standaloneSpec()), 'svc-api', 'orders');
     const scope = { id: 'genara/alembic', version: '0.10.0', enabled: true, configuration: {}, databaseIds: ['db-billing-api'] };
     const group = { id: 'genara/postgresql', version: '2.17.0', enabled: true, configuration: { options: { groups: [{ name: 'shop', databaseIds: ['db-orders', 'db-billing-api'] }] }, rules: {} }, serviceIds: [] };

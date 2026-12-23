@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { formatPythonDocstring, formatPythonImports, formatPythonString, PYTHON_LINE_LENGTH } from '../src/index.js';
 
-// The real ruff, pinned like io.genara.ruff; the SDK pipeline image has neither ruff nor uv, so it skips there.
+// The real ruff, pinned like genara/ruff; the SDK pipeline image has neither ruff nor uv, so it skips there.
 const RUFF_VERSION = '0.15.0';
 const pickRuff = (): string[] | undefined => {
   if (Bun.which('uv') !== null) return ['uv', 'tool', 'run', `ruff@${RUFF_VERSION}`];

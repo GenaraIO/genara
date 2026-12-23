@@ -26,7 +26,7 @@ describe('die drei Merge-Faelle', () => {
       const moduleTs = appModuleTs(name);
       expect(moduleTs).toContain(`import { ${pascal}Controller } from './${kebab}.controller';`);
       expect(moduleTs).toContain(`providers: [${pascal}Service],`);
-      // Prisma is NOT in here. io.genara.prisma adds it itself via applyModuleRegistration.
+      // Prisma is NOT in here. genara/prisma adds it itself via applyModuleRegistration.
       expect(moduleTs).not.toContain('PrismaService');
 
       const service = serviceTs(name);
@@ -65,7 +65,7 @@ describe('die drei Merge-Faelle', () => {
       Record<string, string>
     >;
 
-    // io.genara.prisma
+    // genara/prisma
     for (const key of ['prisma', '@prisma/client', '@prisma/adapter-pg', 'pg']) {
       expect(pkg.dependencies?.[key]).toBeUndefined();
     }
@@ -73,7 +73,7 @@ describe('die drei Merge-Faelle', () => {
     for (const key of ['prisma:generate', 'prisma:migrate']) {
       expect(pkg.scripts?.[key]).toBeUndefined();
     }
-    // io.genara.eslint / io.genara.prettier
+    // genara/eslint / genara/prettier
     for (const key of ['eslint', 'prettier', 'typescript-eslint', 'eslint-config-prettier']) {
       expect(pkg.devDependencies?.[key]).toBeUndefined();
     }
@@ -81,7 +81,7 @@ describe('die drei Merge-Faelle', () => {
       expect(pkg.scripts?.[key]).toBeUndefined();
     }
 
-    // io.genara.zod
+    // genara/zod
     expect(pkg.dependencies?.zod).toBeUndefined();
 
     // What this plugin owns itself is present.
@@ -100,7 +100,7 @@ describe('die drei Merge-Faelle', () => {
   });
 
   it('die Schluessel-Reihenfolge ist die des Templates, nicht alphabetisch', () => {
-    // io.genara.prisma merges into this structure via mergeJson, and the mandatory test
+    // genara/prisma merges into this structure via mergeJson, and the mandatory test
     // assertDeterministic compares BYTES. A reordered file would fail there.
     expect(Object.keys(JSON.parse(packageJson('billing-api', 'x')))).toEqual([
       'name',

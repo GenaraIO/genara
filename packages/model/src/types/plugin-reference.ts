@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { idPattern, versionPattern } from "./helpers/regex-validation-patterns";
 
-// The id forms of a plugin: reverse-DNS ("io.genara.zod", until the namespace cut), the namespace path
+// The id forms of a plugin: reverse-DNS ("genara/zod", until the namespace cut), the namespace path
 // ("genara/zod", "acme/team-x/zod") and the pin at rest, a namespace id and the name ("<uuid>/zod").
 // Deliberately not `idPattern`: that one forbids the dots and slashes these ids are made of, which is also
 // why the plugins live in an array here instead of a record keyed by id.

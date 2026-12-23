@@ -230,7 +230,7 @@ async function bootstrap() {
 bootstrap();
 `;
 
-// Same distroless line and digest as io.genara.dockerfile (digest, not a tag: a tag rots silently).
+// Same distroless line and digest as genara/dockerfile (digest, not a tag: a tag rots silently).
 export const packageJson = (name: string, description?: string): string =>
   `${JSON.stringify(
     {

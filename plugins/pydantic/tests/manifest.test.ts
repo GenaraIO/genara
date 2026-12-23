@@ -5,7 +5,7 @@ import { manifestSource } from '../src/manifest';
 import { RECOGNIZES } from '../src/recognizes';
 import { IMPORTS_BY_TYPE, PYDANTIC_TYPES, SELECTOR, SHAPE, STYLE } from '../src/types';
 
-describe('io.genara.pydantic manifest', () => {
+describe('genara/pydantic manifest', () => {
   it('plugin.json is the output of src/manifest.ts (run `bun run manifest` after a change)', () => {
     expect(committed).toEqual(manifestSource as never);
   });

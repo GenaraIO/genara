@@ -117,7 +117,7 @@ describe('genara/dockerfile', () => {
     expect(store.read('services/.gitlab-ci-service-base.yml')).toBeNull();
   });
 
-  it('copies prisma schema and config into the image when io.genara.prisma is in the stack', async () => {
+  it('copies prisma schema and config into the image when genara/prisma is in the stack', async () => {
     const store = new MemoryStore();
     const result = await runStack(store, stack({ prisma: true }));
     expect(result.errors).toEqual([]);

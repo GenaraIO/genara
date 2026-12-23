@@ -1,7 +1,7 @@
 // A verbatim copy lives in every plugin that writes per app (plugins/*/src/units.ts); plugins/catalog-checks keeps the copies equal.
 import { mergeConfig, type PluginConfig, type PluginContext, type ServiceGroup } from '@genara-io/plugin-sdk';
 
-/** One app that io.genara.nestjs writes: `dir` is always services/<name>, `grouped` is true for a group (a module per service, routes under the folder of the service). */
+/** One app that genara/nestjs writes: `dir` is always services/<name>, `grouped` is true for a group (a module per service, routes under the folder of the service). */
 export type Unit = { name: string; dir: string; serviceIds: string[]; grouped: boolean };
 
 type SpecReference = { id: string; configuration?: unknown; serviceIds?: string[]; serviceConfiguration?: Record<string, { options?: Record<string, unknown> }> };
@@ -12,10 +12,10 @@ export function referenceOf(ctx: PluginContext, pluginId: string): SpecReference
   return ((ctx.specData.plugins ?? []) as SpecReference[]).find((entry) => entry.id === pluginId || entry.id === artifactId);
 }
 
-/** The apps io.genara.nestjs writes, read off its groups in the spec: a group in services/<name>, every other service on its own in services/<name>. */
+/** The apps genara/nestjs writes, read off its groups in the spec: a group in services/<name>, every other service on its own in services/<name>. */
 export function unitsOf(ctx: PluginContext): Unit[] {
   const nestjs = referenceOf(ctx, 'genara/nestjs');
-  // The services io.genara.nestjs serves: its own scope, empty meaning every service.
+  // The services genara/nestjs serves: its own scope, empty meaning every service.
   const services = Object.values(ctx.specData.services ?? {})
     .filter((service) => Boolean(service.id) && (!nestjs?.serviceIds?.length || nestjs.serviceIds.includes(service.id!)))
     .sort((left, right) => left.name.localeCompare(right.name));

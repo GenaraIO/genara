@@ -1,4 +1,4 @@
-# io.genara.swagger — Konzept
+# genara/swagger — Konzept
 
 > Herleitung des Plugins. Seit 2026-08-25 implementiert (src/ + tests/). Tier 4 (querschneidend).
 > **Gate erfüllt** (gemessen 2026-08-25): PLUGIN-SYSTEM-CHECKLIST.md §D sperrt Tier 4, „bis A steht".
@@ -24,7 +24,7 @@ Es ist Tier 4, weil es sich in eine GETEILTE Datei webt.
 
 ## Beziehungen
 
-- `dependencies: io.genara.nestjs-service` — dessen `main.ts` ist der Anker.
+- `dependencies: genara/nestjs-service` — dessen `main.ts` ist der Anker.
 
 ## Schreibt / ändert
 
@@ -34,10 +34,10 @@ Es ist Tier 4, weil es sich in eine GETEILTE Datei webt.
   Einen Marker kann der Nutzer versehentlich löschen (Begründung im Kopf von `poc/engine/src/ast/seams.ts`).
   Der Helfer ist idempotent: Existiert der Aufruf, passiert nichts.
 - Ändert `package.json` (mergeJson): `@nestjs/swagger`.
-- ÄNDERT seit 1.16.0 die Controller einer einzelnen App mit `applyDecorators` (wie `io.genara.auth-guard`).
+- ÄNDERT seit 1.16.0 die Controller einer einzelnen App mit `applyDecorators` (wie `genara/auth-guard`).
   Jede Route bekommt `@ApiOperation({ operationId })` und je Status ein `@ApiResponse`.
   Das Plugin importiert die genannten DTOs. Gruppen-Apps lässt es aus.
-  `io.genara.nestjs` schreibt seit 0.4.0 kein `@nestjs/swagger` mehr.
+  `genara/nestjs` schreibt seit 0.4.0 kein `@nestjs/swagger` mehr.
   Ohne dieses Plugin liest der Spec-Importer keine Endpunktnamen und keine Antworten zurück.
 
 ## Spec-Treiber

@@ -61,14 +61,14 @@ describe('genara/prisma deploying the migrations', () => {
     expect(dockerfile).toContain('CMD ["node_modules/.bin/prisma", "migrate", "deploy"]');
     expect(dockerfile).toContain('COPY --chown=1000:1000 migrations ./migrations');
     expect(store.read('services/billing-api/Dockerfile.migrate')).toBeNull();
-    // The SQL is io.genara.postgresql's; Prisma reads it from migrations/ next to its own schema.
+    // The SQL is genara/postgresql's; Prisma reads it from migrations/ next to its own schema.
     expect(store.read(`${SERVICE}/prisma.config.ts`)).toContain('path: "migrations"');
     expect(store.read(`${SERVICE}/prisma/schema.prisma`)).toContain('model Record {');
     expect(store.read(`${SERVICE}/migrate.sh`)).toBeNull();
     expect(JSON.parse(store.read(`${SERVICE}/package.json`)!).scripts['migrate:deploy']).toBe('prisma migrate deploy');
   });
 
-  it('leaves the deploy to io.genara.postgresql with the option migrations off', async () => {
+  it('leaves the deploy to genara/postgresql with the option migrations off', async () => {
     const input = stack({ options: { migrations: false } });
     input.specData = { ...WITH_TABLE, plugins: [...(WITH_TABLE.plugins ?? []), { id: 'genara/prisma', version: '4.18.0', enabled: true, configuration: { options: { migrations: false }, rules: {} }, serviceIds: [] }] } as typeof WITH_TABLE;
     const store = new MemoryStore();
@@ -78,7 +78,7 @@ describe('genara/prisma deploying the migrations', () => {
     expect(store.read(`${SERVICE}/prisma.config.ts`)).toBeNull();
   });
 
-  it('builds a migrate chain only for the databases io.genara.postgresql was chosen for', async () => {
+  it('builds a migrate chain only for the databases genara/postgresql was chosen for', async () => {
     const specData = withDatabase(WITH_TABLE, 'svc-api', 'archive');
     specData.plugins = [
       ...(specData.plugins ?? []),

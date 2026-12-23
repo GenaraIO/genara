@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/valkey',
-  version: '0.12.0',
+  version: '0.12.1',
   displayName: 'Valkey',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',

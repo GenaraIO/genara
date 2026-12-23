@@ -46,7 +46,7 @@ const buildSpec = (groups?: unknown[], extra: unknown[] = []): ProjectSpecificat
     plugins: [...(groups === undefined ? [] : [{ id: 'genara/postgresql', version: '2.17.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] }]), ...extra],
   }) as unknown as ProjectSpecification;
 
-// A double for io.genara.prisma: genara/postgresql only reads that it is installed with its option migrations on.
+// A double for genara/prisma: genara/postgresql only reads that it is installed with its option migrations on.
 const prismaDouble = {
   manifest: load({ manifestVersion: 2, id: 'genara/prisma', version: '4.18.0', displayName: 'prisma', description: 'test double', vendor: 'Genara', engines: { genara: '^2.1.0' }, main: 'src/apply.ts', target: 'project', contributes: { options: [{ kind: 'boolean', key: 'migrations', label: 'Migrations', default: true }] } }),
   module: { apply: async () => {} },
@@ -93,7 +93,7 @@ const buildVersionSpec = (version: string): ProjectSpecification => {
 };
 
 describe('genara/postgresql', () => {
-  it('leaves the image and the script to io.genara.prisma when it deploys the SQL', async () => {
+  it('leaves the image and the script to genara/prisma when it deploys the SQL', async () => {
     const store = new MemoryStore();
     const input = buildStack(buildSpec());
     input.plugins.push(prismaDouble);
@@ -154,7 +154,7 @@ describe('genara/postgresql', () => {
     expect(result.errors.join('\n')).toContain('no installed plugin offers the list type "genara/sqlite/array"');
   });
 
-  it('leaves a database io.genara.alembic or io.genara.goose migrates to them, and drops a group they take whole', async () => {
+  it('leaves a database genara/alembic or genara/goose migrates to them, and drops a group they take whole', async () => {
     const goose = { id: 'genara/goose', version: '1.0.0', enabled: true, configuration: {}, databaseIds: ['d2'] };
     const store = await render(buildSpec(undefined, [goose]), ['genara/goose']);
     expect(store.list().filter((path) => path.endsWith('/schema.sql'))).toEqual(['databases/order-db/schema.sql']);
@@ -166,7 +166,7 @@ describe('genara/postgresql', () => {
     expect((await render(buildSpec(undefined, [all]), ['genara/alembic'])).list().filter((path) => path.startsWith('databases/'))).toEqual([]);
   });
 
-  it('writes a pipeline per group that checks the SQL with psql, with the image jobs only next to io.genara.dockerfile', async () => {
+  it('writes a pipeline per group that checks the SQL with psql, with the image jobs only next to genara/dockerfile', async () => {
     const spec = buildSpec([{ name: 'main', databaseIds: ['d1', 'd2'] }]);
     expect((await render(spec)).list().some((path) => path.endsWith('.gitlab-ci.yml'))).toBe(false);
     const plain = (await render(spec, ['genara/gitlab-ci-yml'])).read('databases/main/.gitlab-ci.yml')!;
@@ -206,7 +206,7 @@ describe('genara/postgresql', () => {
     expect(quiet).toEqual([]);
   });
 
-  it('leaves the pipeline to io.genara.prisma when it deploys the SQL', async () => {
+  it('leaves the pipeline to genara/prisma when it deploys the SQL', async () => {
     const store = new MemoryStore();
     const input = buildStack(buildSpec(), ['genara/gitlab-ci-yml']);
     input.plugins.push(prismaDouble);

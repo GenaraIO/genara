@@ -80,7 +80,7 @@ export async function writeEnvConfig(ctx: PluginContext): Promise<void> {
 
     const mainPath = inUnit(unit, 'src/main.ts');
     const main = await ctx.workspace.read(mainPath);
-    if (main === null) throw new Error(`io.genara.nestjs left no ${mainPath} to weave into`);
+    if (main === null) throw new Error(`genara/nestjs left no ${mainPath} to weave into`);
 
     const result = applyBootstrap({ path: mainPath, source: main }, [{ hook: 'beforeListen', call: 'loadEnv()' }]);
     for (const skipped of result.skipped) ctx.log('info', `${mainPath}: ${skipped}`);

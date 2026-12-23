@@ -27,7 +27,7 @@ export { keyOf };
 const OPENTOFU = 'genara/opentofu';
 const HELM_CHART = 'genara/helm';
 
-// Whether io.genara.opentofu writes the state root this plugin extends: its forge part, on unless switched off.
+// Whether genara/opentofu writes the state root this plugin extends: its forge part, on unless switched off.
 function readForgeEnabled(ctx: PluginContext): boolean {
   const info = ctx.plugins.get(OPENTOFU);
   if (!info) return false;
@@ -96,7 +96,7 @@ export default definePlugin({
     await ctx.workspace.write(`${STATE_ROOT}/openbao-variables.tf`, OPENBAO_VARIABLES_TF);
     await ctx.workspace.write(`${STATE_ROOT}/openbao-providers.tf`, OPENBAO_PROVIDERS_TF);
 
-    // With the forge part of io.genara.opentofu the state root already has a versions.tf, and
+    // With the forge part of genara/opentofu the state root already has a versions.tf, and
     // it may hold only one required_providers block — so this extends it. Without it the
     // root is ours alone and gets its own.
     const versionsPath = `${STATE_ROOT}/versions.tf`;
@@ -116,12 +116,13 @@ export default definePlugin({
     const checklistPath = `${STATE_ROOT}/GENESIS-CHECKLISTE.md`;
     const existing = await ctx.workspace.read(checklistPath);
     const entry = CHECKLIST_ENTRY(graph, registryPull, paths);
+    // Matched without the plugin's name: this file is written once, and its heading read io.genara.openbao until 2026-12.
     if (existing === null) {
       await ctx.workspace.write(
         checklistPath,
         `# Genesis checklist — state root\n\nValues this configuration NAMES and cannot produce.\n${entry}`,
       );
-    } else if (!existing.includes('## Secrets (io.genara.openbao)')) {
+    } else if (!existing.includes('## Secrets (')) {
       await ctx.workspace.write(checklistPath, existing + entry);
     }
 

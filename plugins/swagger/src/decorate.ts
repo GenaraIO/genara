@@ -54,7 +54,7 @@ export async function decorateControllers(ctx: PluginContext, unit: Unit): Promi
   if (endpoints.length === 0) return;
 
   const classes = new Map<string, boolean>();
-  // Read off the DTO file io.genara.nestjs wrote: only a class exists at runtime, a schema or a type alias cannot be named.
+  // Read off the DTO file genara/nestjs wrote: only a class exists at runtime, a schema or a type alias cannot be named.
   const hasRuntimeClass = async (name: string): Promise<boolean> => {
     const path = inUnit(unit, `src/dto/${kebabCase(name)().toString()}.dto.ts`);
     if (!classes.has(path)) {
@@ -101,7 +101,7 @@ export async function decorateControllers(ctx: PluginContext, unit: Unit): Promi
     ]);
     if (decorated.applied.length === 0) continue;
 
-    // No `imports` on the contributions: mergeImports would re-sort every import of a file io.genara.nestjs owns.
+    // No `imports` on the contributions: mergeImports would re-sort every import of a file genara/nestjs owns.
     const names = statuses.size > 0 ? 'ApiOperation, ApiResponse' : 'ApiOperation';
     let woven = addImport(decorated.source, `import { ${names} } from '@nestjs/swagger';`);
     const dtoPath = buildDtoImportPath(path, unit);

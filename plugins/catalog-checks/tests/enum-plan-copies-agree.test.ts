@@ -4,7 +4,7 @@ import { listOwnTables as listOwnTablesPrisma, planDatabaseEnums as planPrisma }
 import { listOwnTables as listOwnTablesSqlalchemy, planDatabaseEnums as planSqlalchemy } from '../../sqlalchemy/src/enum-plan';
 import { EDGE_ENUMS, EDGE_TABLES, ENUMS, TABLES } from '../../sqlalchemy/tests/tables';
 
-// sqlalchemy and prisma hold their own copies of the table and enum planning of io.genara.postgresql
+// sqlalchemy and prisma hold their own copies of the table and enum planning of genara/postgresql
 // (a plugin imports no other plugin's code). These tests feed both copies the same specs, so a change in one shows up as a failure here.
 
 type Tables = Parameters<typeof listOwnTablesDatabases>[1];

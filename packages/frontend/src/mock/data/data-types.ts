@@ -8,7 +8,7 @@ export const MOCK_DATA_TYPES: Record<string, DataTypeResponse[]> = {
       name: "User",
       description: "Represents a registered user account",
       declarationStyle: "class-validator",
-      declarationStylePlugin: "io.genara.class-validator",
+      declarationStylePlugin: "genara/class-validator",
       baseTypeIds: ["mock-dt-009", "mock-dt-010"],
       fields: [
         {
@@ -222,7 +222,7 @@ export const MOCK_DATA_TYPES: Record<string, DataTypeResponse[]> = {
       name: "AuthToken",
       description: "JWT authentication token payload",
       declarationStyle: "class-validator",
-      declarationStylePlugin: "io.genara.class-validator",
+      declarationStylePlugin: "genara/class-validator",
       fields: [
         { name: "token", type: "string", isRequired: true, isArray: false },
         { name: "expiresAt", type: "string", isRequired: true, isArray: false },

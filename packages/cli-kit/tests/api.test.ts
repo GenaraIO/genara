@@ -170,10 +170,10 @@ test('names the failing plugin of a render, even when the body is long', async (
     title: 'Unprocessable Entity',
     status: 422,
     code: 'ERR_RENDER_FAILED',
-    params: { plugins: ['genara/fastapi-service'], logs: { 'genara/python': ['info: ok'], 'genara/fastapi-service': ['error: apply failed — service "Hondus" is rendered by io.genara.nestjs too', 7], 'genara/x': 'nope', ...Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`genara/p${i}`, []])) } },
+    params: { plugins: ['genara/fastapi-service'], logs: { 'genara/python': ['info: ok'], 'genara/fastapi-service': ['error: apply failed — service "Hondus" is rendered by genara/nestjs too', 7], 'genara/x': 'nope', ...Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`genara/p${i}`, []])) } },
   });
   expect(body.length).toBeGreaterThan(300);
-  expect(formatErrorBody(body)).toEqual({ code: 'ERR_RENDER_FAILED', text: 'ERR_RENDER_FAILED\n  genara/fastapi-service: error: apply failed — service "Hondus" is rendered by io.genara.nestjs too' });
+  expect(formatErrorBody(body)).toEqual({ code: 'ERR_RENDER_FAILED', text: 'ERR_RENDER_FAILED\n  genara/fastapi-service: error: apply failed — service "Hondus" is rendered by genara/nestjs too' });
   expect(formatErrorBody('{"code":"ERR_X","params":null}')).toEqual({ code: 'ERR_X', text: 'ERR_X' });
   expect(formatErrorBody('x'.repeat(400)).text).toHaveLength(300);
   expect(pickErrorHint('sync', 422, 'ERR_RENDER_FAILED')).toContain('lines above');

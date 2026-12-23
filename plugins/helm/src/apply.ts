@@ -18,7 +18,7 @@ const OPENBAO_SECRETS = 'genara/openbao';
 export const CHART_ROOT = 'deployment-config/app';
 
 const deployJob = (name: string): string => `
-# --- appended by io.genara.helm ---
+# --- appended by genara/helm ---
 # The pipeline does not run helm. It commits the digest it just built into an overlay values file
 # and the GitOps controller rolls the change out — so the diff in git IS the rollout, and a deploy
 # nobody can point at a commit for cannot happen.
@@ -85,7 +85,7 @@ async function writeChart(ctx: PluginContext, chart: ChartModel): Promise<void> 
 
 export default definePlugin({
   async apply(ctx) {
-    // A group of io.genara.postgresql is one database of the cluster: one Database, one migrator, one URL.
+    // A group of genara/postgresql is one database of the cluster: one Database, one migrator, one URL.
     const graph = mergeDatabaseFiles(buildAppGraph(ctx), listPostgresFiles(ctx));
 
     if (graph.workloads.length === 0) {
@@ -98,7 +98,7 @@ export default definePlugin({
     if (documentDatabases.length > 0) {
       throw new Error(
         `the helm chart cannot deploy MongoDB databases yet (${documentDatabases.join(', ')}). ` +
-          'Remove io.genara.helm from the stack and use io.genara.docker-compose, or keep these databases out of this export.',
+          'Remove genara/helm from the stack and use genara/docker-compose, or keep these databases out of this export.',
       );
     }
 
@@ -127,7 +127,7 @@ export default definePlugin({
     await writeChart(ctx, chart);
 
     if (!ctx.plugins.has(GITLAB_CI)) return;
-    // Not gated: io.genara.gitlab-ci-yml writes the pipeline of every app unconditionally, BY
+    // Not gated: genara/gitlab-ci-yml writes the pipeline of every app unconditionally, BY
     // DESIGN, exactly so readers like this one always see it fresh this same run.
     for (const workload of graph.workloads) {
       const path = ciFileOf(workload);

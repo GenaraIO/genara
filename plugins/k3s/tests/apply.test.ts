@@ -145,7 +145,7 @@ describe('genara/k3s', () => {
     expect(validated.out).not.toContain('Error:');
     expect(validated.ok).toBe(true);
     // Shells out to the real tofu: 1.7s on the CI runner against bun's 5s default (measured
-    // 2026-09-08, the same margin that timed out io.genara.helm's helm test).
+    // 2026-09-08, the same margin that timed out genara/helm's helm test).
   }, 30_000);
 
   it('is deterministic (mandatory)', async () => {

@@ -33,7 +33,7 @@ const listNames = (ctx: Parameters<typeof pickMigratedDatabases>[0]): string[] =
 const buildPlugins = (...ids: string[]) => ({ has: (id: string) => ids.includes(id) }) as never;
 
 describe('pickMigratedDatabases', () => {
-  it('takes nothing without io.genara.alembic in the stack', () => {
+  it('takes nothing without genara/alembic in the stack', () => {
     expect(listNames({ specData: withPlugins(undefined), plugins: buildPlugins('genara/prisma') })).toEqual([]);
   });
 
@@ -48,9 +48,9 @@ describe('pickMigratedDatabases', () => {
   it('takes exactly its scope, and fails on a database in it that a Prisma service reads', () => {
     expect(listNames({ specData: withPlugins(['svc-mail'], ['db-orders']), plugins: buildPlugins('genara/alembic', 'genara/prisma') })).toEqual(['orders']);
     expect(() => listNames({ specData: withPlugins(['svc-mail'], ['db-orders', 'db-shared']), plugins: buildPlugins('genara/alembic', 'genara/prisma') })).toThrow(
-      'io.genara.alembic is scoped to the database shared, but io.genara.prisma serves it to mail-api',
+      'genara/alembic is scoped to the database shared, but genara/prisma serves it to mail-api',
     );
-    expect(() => pickMigratedDatabases({ specData: { ...withPlugins(['svc-mail']), plugins: [{ id: 'genara/prisma', version: '1.0.0', enabled: true, serviceIds: ['svc-mail'], configuration: {} }, { id: 'genara/goose', version: '1.0.0', enabled: true, configuration: {}, databaseIds: ['db-shared'] }] } as never, plugins: buildPlugins('genara/goose', 'genara/prisma') }, 'genara/goose')).toThrow('io.genara.goose is scoped to the database shared');
+    expect(() => pickMigratedDatabases({ specData: { ...withPlugins(['svc-mail']), plugins: [{ id: 'genara/prisma', version: '1.0.0', enabled: true, serviceIds: ['svc-mail'], configuration: {} }, { id: 'genara/goose', version: '1.0.0', enabled: true, configuration: {}, databaseIds: ['db-shared'] }] } as never, plugins: buildPlugins('genara/goose', 'genara/prisma') }, 'genara/goose')).toThrow('genara/goose is scoped to the database shared');
   });
 });
 
@@ -58,7 +58,7 @@ describe('pruneMigratedDatabases', () => {
   const group: DatabaseFile = { name: 'main', databaseIds: ['db-orders', 'db-shared'], members: ['orders', 'shared'], services: [] };
   const alone: DatabaseFile = { name: 'idle', databaseIds: ['db-idle'], members: ['idle'], services: [] };
 
-  it('keeps every file without io.genara.alembic or io.genara.goose', () => {
+  it('keeps every file without genara/alembic or genara/goose', () => {
     const files = [group, alone];
     expect(pruneMigratedDatabases({ specData: withPlugins(undefined), plugins: buildPlugins('genara/postgresql') }, files)).toBe(files);
   });

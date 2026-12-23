@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/swagger",
-  "version": "1.22.0",
+  "version": "1.22.1",
   "displayName": "Swagger / OpenAPI",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",

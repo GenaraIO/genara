@@ -5,7 +5,7 @@ export const CONSTITUTION_PATH = 'CONSTITUTION.md';
 export const CONSTITUTION = `# Constitution
 
 The principles below are non-negotiable for this project. Every plan, review and change is
-measured against them. Generated once by \`io.genara.constitution-md\`; from now on this file is
+measured against them. Generated once by \`genara/constitution-md\`; from now on this file is
 yours — edit it, Genara will not touch it again.
 
 ## Core principles

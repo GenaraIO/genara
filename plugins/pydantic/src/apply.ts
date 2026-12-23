@@ -9,7 +9,7 @@ const PACKAGE_NAME = /[<>=!~ ]/;
  * itself already ships in the SDK (declaration/languages/python), so a new one costs a manifest.
  *
  * No framework plugin depends on this yet — nothing renders services/<name>/*.py today, which is
- * why `dependencies` is empty where the TypeScript validators name io.genara.nestjs-service. What
+ * why `dependencies` is empty where the TypeScript validators name genara/nestjs-service. What
  * this program does write is the one file a Python service always has.
  */
 export default definePlugin({

@@ -1,4 +1,4 @@
-# io.genara.valibot — Konzept
+# genara/valibot — Konzept
 
 > Herleitung des Plugins. Seit 2026-08-25 implementiert (src/ + tests/). Tier 3 (Strategie).
 > Quelle: `poc/engine/src/plugins/catalog.ts` (Eintrag `VALIBOT`).
@@ -16,7 +16,7 @@ Gelingt das nicht, ist das ein Befund über das Modell, kein Arbeitsauftrag an d
 
 ## Beziehungen
 
-- `dependencies: io.genara.nestjs-service` — liefert die Services und rendert Referenzen auf Deklarationen anhand der statischen `contributes`-Daten.
+- `dependencies: genara/nestjs-service` — liefert die Services und rendert Referenzen auf Deklarationen anhand der statischen `contributes`-Daten.
 - Es koexistiert mit zod/class-validator. `model-declaration` ist NICHT exklusiv.
   Der Dispatch läuft pro DataType über `DataType.declarationStyle`.
 

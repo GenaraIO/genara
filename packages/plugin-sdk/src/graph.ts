@@ -16,7 +16,7 @@ import {
  * The derived deployment graph — one place, so every downstream plugin answers from the same
  * numbers instead of recomputing them.
  *
- * WARUM DAS HIER IM SDK LIEGT UND NICHT MEHR IN io.genara.helm-chart (verlegt 2026-08-26):
+ * WARUM DAS HIER IM SDK LIEGT UND NICHT MEHR IN genara/helm-chart (verlegt 2026-08-26):
  * fuenf Plugins (argocd-app, compose-backend, observability, openbao-secrets,
  * zero-trust-netpol) importierten diese Datei zur LAUFZEIT aus dem helm-chart-Paket. Ansage des
  * Nutzers: Plugins duerfen sich untereinander nicht importieren, um auszufuehren -- kein Plugin
@@ -41,7 +41,7 @@ import {
  *   • edges      — accessControlAllowList. One entry per (endpoint, calling service). This is the
  *                  spec's `allowedActors`, and it sits at the CALLEE while producing rules at both
  *                  ends. That inversion is why this is computed, not templated.
- *   • database   — measured, not declared: io.genara.prisma's write report says which services got
+ *   • database   — measured, not declared: genara/prisma's write report says which services got
  *                  a schema. A capability is what a plugin DID, not what someone ticked.
  *   • exposed    — graph roots: a service with endpoints, or one an actor reaches as a whole (a `service`
  *                  element), that no other service is allowed to call is an entry point. Derived, and it is also the seed the reachability pass needs.
@@ -77,11 +77,11 @@ export type Workload = {
   name: string;
   port: number;
   replicas: number;
-  /** capability:database — a workflow connects it to a laid-out database, or io.genara.prisma left a schema. */
+  /** capability:database — a workflow connects it to a laid-out database, or genara/prisma left a schema. */
   database: boolean;
-  /** The databases the workflows connect it to, with the effective level; empty unless a plugin lays them out (contributes.databaseLayout, or io.genara.databases). */
+  /** The databases the workflows connect it to, with the effective level; empty unless a plugin lays them out (contributes.databaseLayout, or genara/databases). */
   databases: ResourceUse[];
-  /** The buckets the workflows connect it to; empty without io.genara.buckets. */
+  /** The buckets the workflows connect it to; empty without genara/buckets. */
   buckets: ResourceUse[];
   /** A graph root: nothing in the spec is allowed to call it, so it is the way in. */
   exposed: boolean;
@@ -118,7 +118,7 @@ export type Graph = {
   project: string;
   slug: string;
   workloads: Workload[];
-  /** Physical databases laid out by contributes.databaseLayout plugins, or all with io.genara.databases; empty without either. */
+  /** Physical databases laid out by contributes.databaseLayout plugins, or all with genara/databases; empty without either. */
   databases: PhysicalResource[];
   buckets: PhysicalResource[];
   edges: Edge[];
@@ -139,7 +139,7 @@ const DEFAULT_REPLICAS = 1;
  * The one function that turns a declared name into a key. KV property, env var and the chart's
  * `workloads[].secrets` entry are all THIS string — that is the triple name match from
  * plugins/META-TEMPLATE.md §3, and it holds by construction because there is one function, not
- * three conventions. io.genara.openbao-secrets imports it for the HCL side.
+ * three conventions. genara/openbao-secrets imports it for the HCL side.
  */
 export const keyOf = (variableName: string): string => HELPERS.constant(variableName);
 
@@ -148,7 +148,7 @@ const numberOption = (ctx: PluginContext, key: string, fallback: number): number
   return typeof value === 'number' ? value : fallback;
 };
 
-/** Which services io.genara.prisma actually wrote a schema for. */
+/** Which services genara/prisma actually wrote a schema for. */
 function databasesOf(ctx: PluginContext): Set<string> {
   const report = ctx.plugins.get(PRISMA)?.report;
   if (!report) return new Set();

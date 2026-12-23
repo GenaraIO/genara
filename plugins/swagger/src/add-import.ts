@@ -6,7 +6,7 @@ import ts from 'typescript';
  * Why not the SDK's `mergeImports`/`withImports`: they canonicalise the whole import block
  * (external packages first, then relative, alphabetically inside each group). For a file the
  * plugin OWNS that is exactly right — a stable order keeps re-renders diff-free. For a file it
- * only visits it is not: `src/main.ts` belongs to io.genara.nestjs-service, whose template emits
+ * only visits it is not: `src/main.ts` belongs to genara/nestjs-service, whose template emits
  * a deliberate order (NestFactory, AppModule, ValidationPipe, dotenv). Rewriting it makes the
  * mandatory add/remove test fail for a reason that has nothing to do with Swagger — measured:
  * after add-then-remove, main.ts came back with sorted imports and the round-trip was no longer

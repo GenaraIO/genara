@@ -4,7 +4,7 @@ import { HELPERS } from '@genara-io/plugin-sdk';
  * `src/app.module.ts` -- aus dem eingefrorenen nestjs-prisma-Template uebernommen,
  * in der Fassung NACH dem Beschnitt. Das Template rendert das Modul MIT
  * `PrismaService` in `providers` und dem zugehoerigen Import; `stripPrismaFromModule`
- * nahm beides wieder heraus, weil io.genara.prisma es anschliessend per
+ * nahm beides wieder heraus, weil genara/prisma es anschliessend per
  * `applyModuleRegistration` selbst hineinsetzt. Dieses Modul schreibt direkt das
  * Ergebnis, damit der Beschnitt verschwinden kann.
  *

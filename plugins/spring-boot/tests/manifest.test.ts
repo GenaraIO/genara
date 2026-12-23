@@ -3,7 +3,7 @@ import { parseManifestV2 } from '@genara-io/plugin-sdk';
 import { assertManifestInSync } from '@genara-io/plugin-testing';
 import committed from '../plugin.json';
 
-describe('io.genara.spring-boot manifest', () => {
+describe('genara/spring-boot manifest', () => {
   it('plugin.json is the output of src/manifest.ts (run `bun run manifest` after a change)', async () => {
     await assertManifestInSync(`${import.meta.dir}/..`);
   });

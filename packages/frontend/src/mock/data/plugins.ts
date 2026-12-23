@@ -10,7 +10,7 @@ const ENGINES = { genara: "^2.0.0", spec: "^7.0.0" };
 const classValidator: Plugin = {
   manifest: {
     manifestVersion: 2,
-    id: "io.genara.class-validator",
+    id: "genara/class-validator",
     version: "0.14.2",
     displayName: "class-validator",
     vendor: "typestack",
@@ -21,7 +21,7 @@ const classValidator: Plugin = {
     engines: ENGINES,
     main: "src/apply.ts",
     ownedPaths: ["src/**/dto"],
-    dependencies: { "io.genara.nestjs": "^0.7.0" },
+    dependencies: { "genara/nestjs": "^0.7.0" },
     extends: {},
     compatibleWith: {},
     conflictsWith: [],
@@ -92,7 +92,7 @@ const classValidator: Plugin = {
     },
   },
   installation: {
-    pluginId: "io.genara.class-validator",
+    pluginId: "genara/class-validator",
     enabled: true,
     config: {
       options: { whitelist: true, errorHttpStatus: 400 },
@@ -109,7 +109,7 @@ const classValidator: Plugin = {
 const eslint: Plugin = {
   manifest: {
     manifestVersion: 2,
-    id: "io.genara.eslint",
+    id: "genara/eslint",
     version: "9.24.0",
     displayName: "ESLint",
     vendor: "ESLint",
@@ -120,8 +120,8 @@ const eslint: Plugin = {
     engines: ENGINES,
     main: "src/apply.ts",
     ownedPaths: ["eslint.config.mjs", ".eslintrc.json"],
-    dependencies: { "io.genara.nestjs": "^0.7.0" },
-    extends: { "io.genara.prettier": "^1.0.0" },
+    dependencies: { "genara/nestjs": "^0.7.0" },
+    extends: { "genara/prettier": "^1.0.0" },
     compatibleWith: {},
     conflictsWith: [],
     target: "service",
@@ -183,7 +183,7 @@ const eslint: Plugin = {
     },
   },
   installation: {
-    pluginId: "io.genara.eslint",
+    pluginId: "genara/eslint",
     enabled: true,
     config: {
       options: {
@@ -207,7 +207,7 @@ const eslint: Plugin = {
 const prettier: Plugin = {
   manifest: {
     manifestVersion: 2,
-    id: "io.genara.prettier",
+    id: "genara/prettier",
     version: "3.5.3",
     displayName: "Prettier",
     vendor: "Prettier",
@@ -218,9 +218,9 @@ const prettier: Plugin = {
     engines: ENGINES,
     main: "src/apply.ts",
     ownedPaths: [".prettierrc"],
-    dependencies: { "io.genara.nestjs": "^0.7.0" },
+    dependencies: { "genara/nestjs": "^0.7.0" },
     extends: {},
-    compatibleWith: { "io.genara.eslint": "^1.0.0" },
+    compatibleWith: { "genara/eslint": "^1.0.0" },
     conflictsWith: [],
     target: "service",
     contributes: {
@@ -245,7 +245,7 @@ const prettier: Plugin = {
     },
   },
   installation: {
-    pluginId: "io.genara.prettier",
+    pluginId: "genara/prettier",
     enabled: false,
     config: { options: {}, rules: {} },
     serviceIds: [],
@@ -258,7 +258,7 @@ const prettier: Plugin = {
 const openApi: Plugin = {
   manifest: {
     manifestVersion: 2,
-    id: "io.genara.swagger",
+    id: "genara/swagger",
     version: "1.3.1",
     displayName: "OpenAPI",
     vendor: "Genara",
@@ -267,7 +267,7 @@ const openApi: Plugin = {
     engines: ENGINES,
     main: "src/apply.ts",
     ownedPaths: ["openapi.yaml"],
-    dependencies: { "io.genara.nestjs": "^0.7.0" },
+    dependencies: { "genara/nestjs": "^0.7.0" },
     extends: {},
     compatibleWith: {},
     conflictsWith: [],
@@ -298,7 +298,7 @@ const openApi: Plugin = {
     },
   },
   installation: {
-    pluginId: "io.genara.swagger",
+    pluginId: "genara/swagger",
     enabled: true,
     config: {
       options: { version: "3.1" },
@@ -314,7 +314,7 @@ const openApi: Plugin = {
 // plugin-service has one global catalog; installation state is per project, on project-service.
 // The catalog serves each row under its manifest id with `path` and `artifactId` (the pin) next to it.
 export const MOCK_NAMESPACE_ID = "3f8a1c52-6d47-4b90-a2e3-7c5d9b0e1f64";
-const nameOf = (manifestId: string): string => manifestId.replace(/^io\.genara\./, "");
+const nameOf = (manifestId: string): string => manifestId.replace(/^genara\//, "");
 export const mockPin = (manifestId: string): string => `${MOCK_NAMESPACE_ID}/${nameOf(manifestId)}`;
 
 export const MOCK_CATALOG: (PluginManifest & { path: string; artifactId: string })[] = [

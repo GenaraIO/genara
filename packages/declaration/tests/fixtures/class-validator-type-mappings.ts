@@ -1,6 +1,6 @@
 import type { TypeMappings } from '../../src/index.js';
 
-// The decorators io.genara.class-validator declares in its manifest; the SDK itself knows no library.
+// The decorators genara/class-validator declares in its manifest; the SDK itself knows no library.
 export const CLASS_VALIDATOR_TYPE_MAPPINGS: TypeMappings = {
   STRING: { 'typescript+class-validator': { annotations: ['IsString'] } },
   NUMBER: { 'typescript+class-validator': { annotations: ['IsNumber'] } },

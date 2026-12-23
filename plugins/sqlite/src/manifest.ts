@@ -3,12 +3,12 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/sqlite',
-  version: '0.6.0',
+  version: '0.6.1',
   displayName: 'SQLite',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
   description:
-    'The relational databases of the spec as SQLite files, for any language or ORM. The groups option says which databases share one file (all of them: a monolith); the others get a file each. Per file databases/<group>/ holds schema.sql, SQL migrations (the first, then one per sync), a migrate.sh for the sqlite3 shell and a Dockerfile.migrate. When io.genara.prisma deploys them, the SQL goes to databases/<group>/prisma/migrations. An enum column gets a CHECK.',
+    'The relational databases of the spec as SQLite files, for any language or ORM. The groups option says which databases share one file (all of them: a monolith); the others get a file each. Per file databases/<group>/ holds schema.sql, SQL migrations (the first, then one per sync), a migrate.sh for the sqlite3 shell and a Dockerfile.migrate. When genara/prisma deploys them, the SQL goes to databases/<group>/prisma/migrations. An enum column gets a CHECK.',
   vendor: 'Genara',
   category: 'persistence',
   docsUrl: 'https://www.sqlite.org/lang.html',

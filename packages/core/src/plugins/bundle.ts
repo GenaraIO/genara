@@ -99,7 +99,7 @@ export async function buildProgramBundle(
     const outFile = path.join(outDir, 'plugin.js');
     // --external on the host API: `engines.genara` is a range against the HOST's SDK version,
     // so freezing a copy into every bundle contradicts the field that governs compatibility.
-    // Measured on io.genara.prettier: 9093 KB inlined against 0.9 KB external — inlined, one
+    // Measured on genara/prettier: 9093 KB inlined against 0.9 KB external — inlined, one
     // artifact was 12 MB of base64 and /publish answered 413.
     // Run in the plugin folder: bun names each module by its path from the working directory, and the registry
     // fingerprints these bytes, so a patch built from another folder would count as changed output.

@@ -4,7 +4,7 @@ export const buildEnvKey = (database: string): string => `${database.toUpperCase
 
 export const databaseDir = (database: string): string => `databases/${database}`;
 
-// Versions match io.genara.mongoose; mongodb is what migrate.mjs imports.
+// Versions match genara/mongoose; mongodb is what migrate.mjs imports.
 export const buildPackageJson = (database: string): string =>
   `${JSON.stringify(
     {

@@ -24,16 +24,16 @@ export { ENV_FILE, README_FILE, TOOLS_FILE, escapeDollars } from './tools.js';
 
 const PRISMA_PLUGIN = 'genara/prisma';
 const MONGODB_PLUGIN = 'genara/mongodb';
-// The database folder of databases/<name>/Dockerfile.migrate (PostgreSQL: Prisma's image, or the psql one of io.genara.postgresql).
+// The database folder of databases/<name>/Dockerfile.migrate (PostgreSQL: Prisma's image, or the psql one of genara/postgresql).
 const MIGRATE_IMAGE = /^databases\/([^/]+)\/Dockerfile\.migrate$/;
-// The database folder of databases/<name>/migrate.mjs (MongoDB, io.genara.mongodb's own script).
+// The database folder of databases/<name>/migrate.mjs (MongoDB, genara/mongodb's own script).
 const MIGRATE_SCRIPT = /^databases\/([^/]+)\/migrate\.mjs$/;
 const ALEMBIC_PLUGIN = 'genara/alembic';
-// The database folder of databases/<name>/alembic.ini (PostgreSQL migrated by io.genara.alembic).
+// The database folder of databases/<name>/alembic.ini (PostgreSQL migrated by genara/alembic).
 const ALEMBIC_INI = /^databases\/([^/]+)\/alembic\.ini$/;
 
 const GOOSE_PLUGIN = 'genara/goose';
-// The database folder of databases/<name>/Dockerfile.migrate when io.genara.goose wrote it (its Go runner).
+// The database folder of databases/<name>/Dockerfile.migrate when genara/goose wrote it (its Go runner).
 const GOOSE_IMAGE = /^databases\/([^/]+)\/Dockerfile\.migrate$/;
 
 function written(ctx: PluginContext, pluginId: string, pattern: RegExp): string[] {
@@ -46,7 +46,7 @@ function migratingDatabases(ctx: PluginContext): Set<string> {
   return new Set([...written(ctx, PRISMA_PLUGIN, MIGRATE_IMAGE), ...written(ctx, POSTGRESQL_PLUGIN, MIGRATE_IMAGE), ...written(ctx, MONGODB_PLUGIN, MIGRATE_SCRIPT), ...written(ctx, ALEMBIC_PLUGIN, ALEMBIC_INI), ...written(ctx, GOOSE_PLUGIN, GOOSE_IMAGE)]);
 }
 
-/** The databases of io.genara.postgresql and io.genara.mongodb: one per group; a database io.genara.alembic or io.genara.goose migrates stays on its own. */
+/** The databases of genara/postgresql and genara/mongodb: one per group; a database genara/alembic or genara/goose migrates stays on its own. */
 function listDatabaseFiles(ctx: PluginContext): DatabaseFile[] {
   const postgres = ctx.plugins.has(POSTGRESQL_PLUGIN) ? pruneMigratedDatabases(ctx, buildDatabaseFiles(ctx, POSTGRESQL_PLUGIN)) : [];
   const mongo = ctx.plugins.has(MONGODB_PLUGIN) ? buildDatabaseFiles(ctx, MONGODB_PLUGIN, 'collection') : [];
@@ -65,7 +65,7 @@ function buildSqliteFile(file: DatabaseFile, workloads: AppWorkload[]): SqliteFi
 
 /** The services, their databases and migrate steps as docker-compose.yaml. */
 async function writeServices(ctx: PluginContext): Promise<void> {
-  // A group of io.genara.postgresql or io.genara.mongodb is one database: one container, one URL.
+  // A group of genara/postgresql or genara/mongodb is one database: one container, one URL.
   const files = listDatabaseFiles(ctx);
   const graph = mergeDatabaseFiles(buildAppGraph(ctx), files);
   for (const warning of graph.warnings) ctx.log('warn', warning);
@@ -81,7 +81,7 @@ async function writeServices(ctx: PluginContext): Promise<void> {
   // The whole project as one app: genara/nestjs with a group of every service, in services/<group>.
   const monolith = graph.workloads.length === 1 && graph.workloads[0]!.grouped;
   const layout = monolith ? mergeDatabaseFiles({ databases: databaseLayout(ctx.specData), workloads: [] }, files).databases : [];
-  // The databases of genara/sqlite are files, not containers (it conflicts with io.genara.postgresql, so the graph holds none of them): each file is passed on with the apps that reach it.
+  // The databases of genara/sqlite are files, not containers (it conflicts with genara/postgresql, so the graph holds none of them): each file is passed on with the apps that reach it.
   const sqlite: SqliteFile[] = ctx.plugins.has(SQLITE_PLUGIN) ? buildDatabaseFiles(ctx, SQLITE_PLUGIN).map((file) => buildSqliteFile(file, graph.workloads)) : [];
   const serverless = !ctx.plugins.has(POSTGRESQL_PLUGIN) && !ctx.plugins.has(MONGODB_PLUGIN) && (sqlite.length > 0 || ctx.plugins.has(MONOLITH_SQLITE));
   const checks = monolith ? buildMonolithGuarantees(graph, layout, acknowledged, serverless) : guarantees(graph, acknowledged, sqlite);

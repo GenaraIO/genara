@@ -42,7 +42,7 @@ async function registerModules(ctx: PluginContext, unit: Unit, databases: string
   if (result.source !== source) await ctx.workspace.write(modulePath, result.source);
 }
 
-// An app of one service has the .env-example of io.genara.nestjs; a group gets its own .env.example.
+// An app of one service has the .env-example of genara/nestjs; a group gets its own .env.example.
 async function addEnvKeys(ctx: PluginContext, unit: Unit, keys: string[]): Promise<void> {
   const envPath = inUnit(unit, unit.grouped ? '.env.example' : '.env-example');
   const env = (await ctx.workspace.read(envPath)) ?? (unit.grouped ? '' : null);
