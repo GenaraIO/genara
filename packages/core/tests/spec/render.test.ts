@@ -70,13 +70,13 @@ describe('render into the project folder', () => {
     expect(snapshot()).toContain('"loans"');
   });
 
-  it('warns about a database no service reaches with the local way only: the workflow arrow, not databases link (501 here)', async () => {
+  it('warns about a database no service reaches with databases link, which works locally too', async () => {
     const database = bodyOf<{ id: string }>(await call('POST', `project/${projectId}/databases`, { name: 'sales', kind: 'relational' }));
     const result = await renderProjectToFolder(projectId, { pluginsDir: PLUGINS, dryRun: true });
     await call('DELETE', `project/${projectId}/databases/${database.id}`);
     const message = result.warnings?.find((warning) => warning.message.startsWith('database sales'))?.message ?? '';
-    expect(message).toContain('genara model workflows save-canvas "<service> uses sales"');
-    expect(message).not.toContain('databases link');
+    expect(message).toContain('genara model databases link sales --service <service> --access readwrite');
+    expect(message).not.toContain('save-canvas');
   });
 });
 

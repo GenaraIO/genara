@@ -3,20 +3,12 @@ import type { PluginWarning } from '../plugins/plugin-warnings';
 
 const countItems = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
-/** The two commands that draw an arrow from the service into the database in a workflow of its own; the save places the boxes. */
-export function buildArrowCommands(service: string, database: string): string {
-  const workflow = `"${service} uses ${database}"`;
-  const elements = JSON.stringify({ s: { type: 'service', serviceId: service }, d: { type: 'database', databaseId: database } });
-  const connectors = JSON.stringify({ a: { originId: 's', destinationId: 'd', access: 'readwrite' } });
-  return `genara model workflows create --name ${workflow} && genara model workflows save-canvas ${workflow} --elements '${elements}' --connectors '${connectors}'`;
-}
-
 /**
  * The databases no workflow arrow connects to a service: their own files render, but no service gets a client or models
- * for them (genara/prisma, an ORM). Each warning names the database and the commands that connect it; `databases link`
- * only where it works, on the platform (local: false when the spec may come from there).
+ * for them (genara/prisma, an ORM). Each warning names the database and `databases link`, which draws that arrow locally and
+ * on the platform alike.
  */
-export function findUnreachedDatabases(spec: ProjectSpecification, options: { local?: boolean } = {}): PluginWarning[] {
+export function findUnreachedDatabases(spec: ProjectSpecification): PluginWarning[] {
   const reached = new Set(effectiveAccess({ ...spec, workflows: spec.workflows ?? {} }).resources.map((entry) => entry.resourceId));
   const names = Object.values(spec.services ?? {}).map((service) => service.name).sort();
   const service = names.length === 1 ? names[0]! : '<service>';
@@ -30,9 +22,9 @@ export function findUnreachedDatabases(spec: ProjectSpecification, options: { lo
       return {
         message: [
           `database ${database.name}${content ? ` (${content})` : ''} is connected to no service, so no service gets a client or models for it. ` +
-            `Connect it with a workflow arrow from ${service} to the database, in genara studio or with:`,
-          `  ${buildArrowCommands(service, database.name)}`,
-          ...(options.local ? [] : [`On the platform also: genara model databases link ${database.name} --service ${service} --access readwrite`]),
+            `Connect it, once ${service} has an endpoint:`,
+          `  genara model databases link ${database.name} --service ${service} --access readwrite`,
+          `or draw a workflow arrow from ${service} to the database in genara studio.`,
         ].join('\n'),
       };
     });
