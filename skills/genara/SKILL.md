@@ -28,17 +28,17 @@ Genara turns a model of the system into code. You change the model with `genara 
    `genara install genara/nestjs` installs `genara/nestjs`; `genara ls` lists what the project has.
    A NestJS service on SQLite takes `nestjs`, `sqlite`, `prisma` and `class-validator`.
 3. Model the parts in this order. A later part names the earlier ones.
-   1. A service: `genara model services create --name app --base-url /`.
+   1. A service: `genara model services create --name <service> --base-url /`. Choose the name yourself.
    2. A database: `genara model databases create --name shop --kind relational`. The plugin chooses the engine.
    3. Tables: `genara model tables create --database shop --name books --columns '{"id":"c1","name":"id","type":"uuid","primaryKey":true}' '{"id":"c2","name":"title","type":"text"}'`.
       Give `--foreign-keys` only when the table has some: `{"columnIds":["c2"],"targetTableId":"<table id>","targetColumnIds":["c1"]}`.
    4. Data types for request bodies, path parameters and answers:
       `genara model data-types create --name BookInput --declaration-style class-validator --fields 'title:STRING' 'tags:STRING[]?'`.
       `[]` makes a list, `?` makes a field optional.
-   5. Endpoints, every one the task needs: `genara model endpoints create --service app --name 'create book' --method POST --path /books --body-datatype-id BookInput --response-data-types '{"httpStatusCode":201,"dataTypeId":"Book"}'`.
+   5. Endpoints, every one the task needs: `genara model endpoints create --service <service> --name 'create book' --method POST --path /books --body-datatype-id BookInput --response-data-types '{"httpStatusCode":201,"dataTypeId":"Book"}'`.
       A path parameter needs its own data type: `--path-param-datatype-id BookId`.
       Do not skip this step. A service without endpoints renders as an empty app with no routes and no database client.
-   6. Give the service access to the database: `genara model databases link shop --service app --access readwrite`.
+   6. Give the service access to the database: `genara model databases link shop --service <service> --access readwrite`.
       This works only after step 5: a service without an endpoint is refused. Without the link the service gets no database
       client and no models.
 4. Run `genara pull` in the project folder. It lists every file it wrote. `genara watch` pulls again on every model change.
