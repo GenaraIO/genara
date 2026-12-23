@@ -1,9 +1,9 @@
 # Connections and flows: one graph, workflows as views
 
-Status: **draft, not agreed**. Nothing is implemented. The names `connections` and `flows` are working titles. Raphael has
-not chosen them yet (see [Open questions](#open-questions)). `@genara-io/model` lives in this repository and is the
-contract: the platform (project-service, history-service, mcp-server, web-frontend, plugin-runner) follows this
-document once it is agreed.
+Status: **agreed in its core, not implemented** (Raphael, 2026-12-23). The names are `connections` and `flows`. One element
+may stand twice on a flow. The short forms `databases link` and `tools link` go away. How a flow gets created is still
+open (see [Open questions](#open-questions)). `@genara-io/model` lives in this repository and is the contract: the
+platform (project-service, history-service, mcp-server, web-frontend, plugin-runner) follows this document.
 
 ## Why
 
@@ -29,7 +29,8 @@ Raphael's request (2026-12-23):
 |---|---|---|
 | connector (per workflow) | **connection** | One directed edge between two model elements, once per project. |
 | workflow | **flow** | A named, described view: which elements and which connections it shows, where they sit. |
-| workflow element | **node** (of a flow) | One element placed on one flow. |
+| workflow element | **node** (of a flow) | One element placed on one flow. One element may have several nodes on one flow. |
+| connector | **edge** (of a flow) | One connection drawn on one flow, between two of its nodes. |
 | actor element (per workflow) | **actor** | A named outside caller ("World", "Admin"), once per project. |
 
 ## Schema (spec 13.0.0)
@@ -58,7 +59,7 @@ spec.flows: Record<FlowId, {
   name: string;                    // displayNameType, as workflow names today
   description?: string;
   nodes: Record<NodeKey, { ref: ElementRef; position: { x: number; y: number } }>;
-  connectionIds: ConnectionId[];   // what this flow shows; both ends must be nodes of the flow
+  edges: Record<EdgeKey, { connectionId: ConnectionId; fromNode: NodeKey; toNode: NodeKey }>;
   createdAt?; updatedAt?;
 }>;
 
@@ -77,9 +78,10 @@ A **connection id is derived from its two ends**, not from a counter:
 - Element ids are stable already. A connection disappears only when one of its ends is deleted, and then it is gone
   everywhere (cascade).
 
-A **flow id** stays the workflow id it was migrated from; new flows get an id as workflows do today. A **node key** is
-`<type>:<id>`, derived from its ref, so an element appears at most once per flow. Today's canvases allow two boxes for
-one element; the migration merges them (see below).
+A **flow id** stays the workflow id it was migrated from; new flows get an id as workflows do today. **Node and edge keys**
+are keys within their flow, as element and connector keys are today, and they keep those keys in the migration. One
+element may have several nodes on one flow, for readability. That is why an edge names its two nodes and not only its
+connection: with two boxes of the same element, the edge must say which box it leaves or reaches.
 
 ### Positions
 
@@ -99,9 +101,10 @@ and case-insensitive. `World` stays the reserved actor that makes an endpoint pu
 1. Both ends of a connection exist in the spec.
 2. The pair is one of the allowed kinds (table below), in its direction.
 3. `access` only on a connection into a database.
-4. Every id in `flow.connectionIds` exists, and both its ends are nodes of that flow.
-5. Deleting an element deletes its connections and its nodes in every flow. Deleting a connection removes it from every
-   flow. Removing it from one flow only hides it there.
+4. Every edge names an existing connection and two nodes of its flow. The refs of those nodes are the connection's `from`
+   and `to`, in that order.
+5. Deleting an element deletes its connections, and its nodes and edges in every flow. Deleting a connection removes its
+   edges from every flow. Removing an edge from one flow only hides the connection there.
 
 ## Allowed pairs and direction
 
@@ -127,8 +130,8 @@ first argument is the origin. The command line never guesses a direction it cann
 ## Derivation
 
 `effectiveAccess`, `cronJobLayout` and the plugin-sdk graph read `spec.connections` instead of walking the workflows.
-Their outputs stay the same. `workflowIds` becomes `flowIds`, computed from `flow.connectionIds`, and stays only as the
-information where an edge is drawn. Plugins that read `spec.workflows` themselves (kafka, nats, nestjs and others) move
+Their outputs stay the same. `workflowIds` becomes `flowIds`, computed from the edges of the flows, and stays only as the
+information where a connection is drawn. Plugins that read `spec.workflows` themselves (kafka, nats, nestjs and others) move
 to the graph or to `spec.connections`. That is the spec major, and each such plugin takes its next minor (house rule).
 
 ## Migration 12 → 13
@@ -139,17 +142,17 @@ For each project, deterministic and idempotent:
 2. **Connections:** every connector resolves its two elements to refs. Arrows with the same ref pair become one connection
    with the derived id, at the highest `access`. A connector whose element is missing or whose pair is not allowed is
    dropped and reported in the migration log, the way `workflowIssues` reports it today.
-3. **Flows:** every workflow becomes a flow with the same id, name and description. Each element becomes the node
-   `<type>:<id>` at its position. Two boxes of one element merge into one node at the first box's position.
-   `connectionIds` lists the connections its connectors became.
+3. **Flows:** every workflow becomes a flow with the same id, name and description. Each element becomes a node with
+   the same key and position, so two boxes of one element stay two nodes. Each connector becomes an edge with the same
+   key, naming the connection it became and its two nodes.
 
-Digital Twin: 959 connectors become about 860 connections, 1003 elements become nodes in 110 flows, and 91 actor elements
-become the distinct actors they name.
+Digital Twin: 959 connectors become about 860 connections and 959 edges, 1003 elements become 1003 nodes in 110 flows,
+and 91 actor elements become the distinct actors they name.
 
 ## Size
 
-A flow then holds only refs and positions. The edges are stored once, not per canvas, and the 99 duplicate edges of the
-twin go away. That helps, but it does not fix the sync limit. A second `genara pull` of the twin fails with 413
+A flow then holds refs, positions and edges that point at connections. The meaning of an edge (its pair and access) is
+stored once, not per canvas. That helps a little, but it does not fix the sync limit. A second `genara pull` of the twin fails with 413
 `ERR_SYNC_SPEC_TOO_LARGE` (code-generator-service `MAX_PREVIOUS_SPEC_CHARS` 1,000,000 and the 2 MB body limit). The sync
 contract should send a version id or hash of the previous spec instead of the whole spec. This is a separate change, in
 `@genara-io/sync` (`RequestSync`) and code-generator-service.
@@ -157,35 +160,33 @@ contract should send a version id or hash of the previous spec instead of the wh
 ## Command line
 
 ```
-genara model connections <a> <b> [--access read|readwrite] [--flow <flow>]   # create (or raise access); idempotent
+genara model connections <a> <b> [--access read|readwrite]   # create (or raise access); idempotent
 genara model connections list [--of <element>] [--flow <flow>]
 genara model connections delete <a> <b> | <connection-id>
-genara model flows list | get <flow> | create <name> [--from <element>] [--description …] | update | delete
-genara model flows add <flow> <a> <b>        # show an existing connection on a flow (adds the nodes)
-genara model flows remove <flow> <a> <b>     # hide it on that flow only
+genara model actors list | create <name> | delete <actor>
+genara model flows list | get <flow> | create <name> [--description …] | update | delete
+genara model flows add <flow> <a> <b>        # draw an existing connection on a flow, adding a node for each end it lacks
+genara model flows remove <flow> <a> <b>     # remove its edge from that flow only
 ```
 
 **Recognising an argument**, in this order:
 
-1. a connection or element id;
-2. a kind prefix: `db:shop`, `service:orders`, `actor:World`, `event:OrderPlaced`, `cron:nightly`, `tool:stripe`,
-   `process:charge`;
-3. an endpoint as `<service>:<METHOD> <path>` (`orders:POST /orders`), or `<METHOD> <path>` when only one service has it;
-4. a bare name, matched across every kind.
+1. an element or connection id;
+2. an endpoint as `<METHOD> <path>` (`POST /orders`), optionally with its service: `orders:POST /orders`;
+3. a name, matched across every kind of element.
 
-More than one match is an error that lists the candidates with their prefixed form, so the next call can be exact. No
-match names the closest names. `World` and any other unknown name after `actor:` creates the actor; a bare unknown name
-does not.
+**No guessing.** More than one match is a conflict. The error lists every candidate with its kind, name and id, so the next
+call names the id. No match names the closest names. `World` always resolves: it is created on first use. Other actors
+are created with `actors create`.
 
-`databases link`/`unlink` and `tools link`/`unlink` become short forms of `connections` and stay for compatibility.
-`workflows …` stays as a deprecated alias of `flows …` for one CLI minor.
+`databases link`/`unlink` and `tools link`/`unlink` are removed with the CLI minor that brings `connections`, and
+`workflows …` with it. The render warning for an unconnected database (`packages/core/src/spec/model-warnings.ts`) and the
+genara skill name `connections` instead.
 
-### Creating a flow (proposal)
+### Creating a flow
 
-`genara model flows create Checkout --from "orders:POST /orders"` starts at an entry point: an endpoint, an actor or a cron
-job. It takes every connection reachable downstream from there, places the nodes, and saves the flow. Trim it with
-`flows remove`. In the studio, the same thing is "Flow from here" on a node. A flow is then "the data flow from one entry
-point". An agent creates one with one command, and people can still read it.
+Open. A connection made on the command line lands in no flow. `flows create` plus `flows add` works, but it is not yet the
+easy way Raphael wants. A flow collected automatically from one entry point (`--from`) was proposed and rejected.
 
 ## Platform
 
@@ -193,8 +194,8 @@ point". An agent creates one with one command, and people can still read it.
 |---|---|
 | project-service prisma `model Workflow` (`workflow`, schema.prisma:410) | Tables for connections (id derived as above), actors and flows (nodes and connection ids). A data migration applies the algorithm above to every project. |
 | history-service | Stores spec 13 versions. Diffs use the stable connection ids. Older versions are read through the migration. |
-| mcp-server (8 workflow tools) | `connect` and `disconnect` replace `add_workflow_steps` and `remove_workflow_elements` for agents, with the recognition rules above. `create/get/list/update/delete_flow`, `layout_flow`. The `World` rule reads `spec.actors`. |
-| web-frontend canvas | A canvas edits one flow. Drawing an edge creates the connection (or finds it) and adds it to the flow. Deleting asks whether to delete it from this flow or everywhere. A connection register lists the whole graph. The 2 MB canvas PUT shrinks, because edges are not duplicated. |
+| mcp-server (8 workflow tools) | `connect` and `disconnect` replace `add_workflow_steps` and `remove_workflow_elements` for agents, with the recognition rules above and conflicts that list the ids. `create/get/list/update/delete_flow`, `layout_flow`. The `World` rule reads `spec.actors`. |
+| web-frontend canvas | A canvas edits one flow. Drawing an edge creates the connection (or finds it) and adds the edge to the flow. Deleting asks whether to delete it from this flow or everywhere. A connection register lists the whole graph. |
 | allow list / `query_access` | Derived from connections through `effectiveAccess`, as today from arrows. |
 | plugin-runner | Ships model 13 before any plugin pin moves to a version that reads `spec.connections`. |
 
@@ -207,12 +208,16 @@ point". An agent creates one with one command, and people can still read it.
 4. Platform: plugin-runner first, then project-service (with the data migration), history-service, mcp-server and
    web-frontend.
 
+## Decided (2026-12-23)
+
+- Names: `connections` (the global edges) and `flows` (the views, today's workflows).
+- Flows stay as workflows are: a name, a description, a canvas people read. A human drawing an edge creates a connection.
+  A connection created on the command line creates no flow.
+- One element may stand several times on one flow.
+- `databases link` and `tools link` go away. Ambiguous arguments are conflicts that list the ids to retry with.
+- A flow is not collected automatically from an entry point (`--from`).
+
 ## Open questions
 
-1. **Names.** Proposal: `connections` + `flows`. Alternatives: connections + diagrams, links + flows (but `link` is
-   already a verb of databases and tools), dependencies + views, connections + journeys or scenarios. `processes` is taken.
-2. **Creating a flow.** Is `flows create --from <entry>` the right UX, and "Flow from here" in the studio?
-3. **Same element twice on one canvas.** The migration merges the boxes. Does any canvas need two boxes of one element for
-   readability?
-4. **Short forms.** Keep `databases link` and `tools link` as aliases, or remove them with the CLI minor that brings
-   `connections`?
+1. **Creating a flow.** How does someone get from a set of connections to a readable flow with little effort, on the
+   command line and in the studio?
