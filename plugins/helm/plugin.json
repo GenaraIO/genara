@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/helm",
-  "version": "1.44.1",
+  "version": "1.45.0",
   "displayName": "Helm Chart",
   "icon": "helm",
   "description": "Generates the deployment Helm chart (workloads, identity, secrets wiring, routes) from the spec.",
@@ -30,7 +30,7 @@
     "ci/*.gitlab-ci.yml"
   ],
   "dependencies": {},
-  "extends": { "genara/nestjs": ">=0.7.0 <0.12.0",
+  "extends": { "genara/nestjs": ">=0.7.0 <0.13.0",
     "genara/prisma": "^4.0.0",
     "genara/dockerfile": "^1.0.0",
     "genara/gitlab-ci-yml": "^1.0.0",

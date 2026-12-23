@@ -22,7 +22,7 @@
     "services/*/.env.example"
   ],
   "dependencies": {
-    "genara/nestjs": ">=0.7.0 <0.12.0",
+    "genara/nestjs": ">=0.7.0 <0.13.0",
     "genara/mongodb": "^2.17.0"
   },
   "extends": {},

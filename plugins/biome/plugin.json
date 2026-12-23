@@ -14,7 +14,7 @@
     "services/*/biome.json",
     "services/*/package.json"
   ],
-  "dependencies": { "genara/nestjs": ">=0.7.0 <0.12.0" },
+  "dependencies": { "genara/nestjs": ">=0.7.0 <0.13.0" },
   "extends": {},
   "compatibleWith": { "genara/eslint": "^1.0.0" },
   "conflictsWith": ["genara/prettier"],

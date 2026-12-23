@@ -23,7 +23,7 @@ export const manifestSource = defineManifest({
     'services/*/src/app/**',
     'services/*/src/cli/main.ts',
   ],
-  dependencies: { 'genara/nestjs': '>=0.7.0 <0.12.0' },
+  dependencies: { 'genara/nestjs': '>=0.7.0 <0.13.0' },
   extends: {},
   compatibleWith: {},
   conflictsWith: ['genara/nextjs-ui'],
