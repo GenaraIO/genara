@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/helm",
-  "version": "1.45.1",
+  "version": "1.46.0",
   "displayName": "Helm Chart",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -31,7 +31,7 @@
     "ci/*.gitlab-ci.yml"
   ],
   "dependencies": {},
-  "extends": { "genara/nestjs": ">=0.7.0 <0.13.0",
+  "extends": { "genara/nestjs": ">=0.7.0 <0.14.0",
     "genara/prisma": "^4.0.0",
     "genara/dockerfile": "^1.0.0",
     "genara/gitlab-ci-yml": "^1.0.0",

@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/valibot",
-  "version": "1.24.1",
+  "version": "1.25.0",
   "displayName": "Valibot",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -18,7 +18,7 @@
     "services/*/package.json"
   ],
   "dependencies": {
-    "genara/nestjs": ">=0.7.0 <0.13.0"
+    "genara/nestjs": ">=0.7.0 <0.14.0"
   },
   "extends": {},
   "compatibleWith": {

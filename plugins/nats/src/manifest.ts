@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/nats',
-  version: '0.9.1',
+  version: '0.10.0',
   displayName: 'NATS accounts',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',

@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/postgresql',
-  version: '2.18.1',
+  version: '2.19.0',
   displayName: 'PostgreSQL',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',

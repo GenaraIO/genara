@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/gitlab-ci-yml",
-  "version": "1.25.1",
+  "version": "1.26.0",
   "displayName": "GitLab CI",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -20,7 +20,7 @@
     "ci/*.gitlab-ci.yml"
   ],
   "dependencies": {},
-  "extends": { "genara/nestjs": ">=0.7.0 <0.13.0",
+  "extends": { "genara/nestjs": ">=0.7.0 <0.14.0",
     "genara/fastapi": "^1.2.0"
   },
   "compatibleWith": {},

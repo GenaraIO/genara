@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/repo-readme',
-  version: '0.8.1',
+  version: '0.9.0',
   displayName: 'Repository README',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',

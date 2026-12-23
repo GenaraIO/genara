@@ -4,7 +4,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/spring-boot',
-  version: '0.7.1',
+  version: '0.8.0',
   displayName: 'Spring Boot',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',

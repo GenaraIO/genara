@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/contract-md',
-  version: '0.6.1',
+  version: '0.7.0',
   displayName: 'Contract as Markdown',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',

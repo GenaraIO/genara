@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/openbao",
-  "version": "1.21.1",
+  "version": "1.22.0",
   "displayName": "OpenBao",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",

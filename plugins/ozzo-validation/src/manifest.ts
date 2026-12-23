@@ -8,7 +8,7 @@ const SELECTOR = `go+${STYLE}`;
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/ozzo-validation',
-  version: '0.6.1',
+  version: '0.7.0',
   displayName: 'Go ozzo-validation',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',

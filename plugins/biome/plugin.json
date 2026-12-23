@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/biome",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "displayName": "Biome",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -15,7 +15,7 @@
     "services/*/biome.json",
     "services/*/package.json"
   ],
-  "dependencies": { "genara/nestjs": ">=0.7.0 <0.13.0" },
+  "dependencies": { "genara/nestjs": ">=0.7.0 <0.14.0" },
   "extends": {},
   "compatibleWith": { "genara/eslint": "^1.0.0" },
   "conflictsWith": ["genara/prettier"],

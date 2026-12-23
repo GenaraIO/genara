@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/dockerfile",
-  "version": "1.29.1",
+  "version": "1.30.0",
   "displayName": "Dockerfile",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -24,7 +24,7 @@
   ],
   "dependencies": {},
   "extends": {
-    "genara/nestjs": ">=0.7.0 <0.13.0",
+    "genara/nestjs": ">=0.7.0 <0.14.0",
     "genara/fastapi": "^1.2.0",
     "genara/gitlab-ci-yml": "^1.0.0",
     "genara/prisma": ">=1.0.0 <5.0.0"

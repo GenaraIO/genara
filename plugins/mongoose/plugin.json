@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/mongoose",
-  "version": "0.17.1",
+  "version": "0.18.0",
   "displayName": "Mongoose",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -23,7 +23,7 @@
     "services/*/.env.example"
   ],
   "dependencies": {
-    "genara/nestjs": ">=0.7.0 <0.13.0",
+    "genara/nestjs": ">=0.7.0 <0.14.0",
     "genara/mongodb": "^2.17.0"
   },
   "extends": {},

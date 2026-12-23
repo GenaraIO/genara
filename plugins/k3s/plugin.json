@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/k3s",
-  "version": "1.14.1",
+  "version": "1.15.0",
   "displayName": "k3s",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",

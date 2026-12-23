@@ -17,7 +17,7 @@ const constraintMappings = Object.fromEntries(
 export const manifestSource = {
   manifestVersion: 2,
   id: 'genara/pydantic',
-  version: '1.20.1',
+  version: '1.21.0',
   displayName: 'Pydantic',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',

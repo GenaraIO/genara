@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/swagger",
-  "version": "1.21.1",
+  "version": "1.22.0",
   "displayName": "Swagger / OpenAPI",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -17,7 +17,7 @@
     "services/*/src/main.ts",
     "services/*/src/**/*.controller.ts"
   ],
-  "dependencies": { "genara/nestjs": ">=0.7.0 <0.13.0" },
+  "dependencies": { "genara/nestjs": ">=0.7.0 <0.14.0" },
   "extends": {},
   "compatibleWith": {},
   "conflictsWith": [],

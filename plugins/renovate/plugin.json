@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/renovate",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "displayName": "Dependency updates (Renovate)",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
