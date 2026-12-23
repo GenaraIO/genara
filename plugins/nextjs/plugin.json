@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/nextjs",
-  "version": "0.13.1",
+  "version": "0.14.0",
   "displayName": "Next.js UI for the monolith",
   "icon": "file-code",
   "description": "Puts a Next.js app on top of the NestJS monolith, in the same process. Every GET endpoint of the UI service becomes a page, every endpoint an actor calls becomes a route handler, and the commands of the CLI service become a command line with a serve command. Pages and routes reach the services through the Nest app context, so calls between services stay in-process. bun run serve starts the UI, bun run build builds the app and one executable.",

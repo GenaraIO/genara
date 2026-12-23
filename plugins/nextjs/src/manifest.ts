@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/nextjs',
-  version: '0.13.1',
+  version: '0.14.0',
   displayName: 'Next.js UI for the monolith',
   icon: 'file-code',
   description:

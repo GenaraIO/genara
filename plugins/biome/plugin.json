@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/biome",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "displayName": "Biome",
   "icon": "biome",
   "description": "Formatting for a generated service with Biome: biome.json from options, format script. Formatting only; linting stays with ESLint.",

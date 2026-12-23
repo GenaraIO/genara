@@ -19,7 +19,7 @@ const constraintMappings = Object.fromEntries(
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: "genara/zod",
-  version: "1.26.1",
+  version: "1.27.0",
   displayName: "Zod",
   icon: "zod",
   description:

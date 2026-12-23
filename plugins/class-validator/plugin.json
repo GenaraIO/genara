@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/class-validator",
-  "version": "1.22.1",
+  "version": "1.23.0",
   "displayName": "class-validator",
   "icon": "file-check",
   "description": "Generates each data type as a class with class-validator decorators; class-transformer turns JSON values such as dates into their types first.",

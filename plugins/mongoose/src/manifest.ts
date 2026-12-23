@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/mongoose',
-  version: '0.16.1',
+  version: '0.17.0',
   displayName: 'Mongoose',
   icon: 'mongoose',
   description:

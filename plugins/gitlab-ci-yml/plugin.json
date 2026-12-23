@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/gitlab-ci-yml",
-  "version": "1.24.1",
+  "version": "1.25.0",
   "displayName": "GitLab CI",
   "icon": "gitlab",
   "description": "Root child-pipeline wiring plus per-service test pipelines; later plugins append their own jobs to these files.",

@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/kafka",
-  "version": "0.14.1",
+  "version": "0.15.0",
   "displayName": "Kafka",
   "icon": "apachekafka",
   "description": "A Kafka client for a NestJS service, installed per service: KafkaService on the Confluent client, one topic per event of the spec, producing the events this service sends and consuming the ones it receives, as its workflow arrows draw them.",

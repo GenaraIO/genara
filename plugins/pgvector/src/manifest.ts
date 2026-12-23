@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/pgvector',
-  version: '0.10.1',
+  version: '0.11.0',
   displayName: 'pgvector',
   icon: 'postgresql',
   description:
