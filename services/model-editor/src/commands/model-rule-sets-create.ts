@@ -7,12 +7,12 @@ import { call, print } from '../transport.js';
 export function register(program: Command): void {
   commandFor(program, ["model","rule-sets","create"])
     .description("create a rule set: constraints for fields of one type")
-    .requiredOption("--project <value>", "id of the project")
-    .requiredOption("--name <value>", "name of the rule set")
-    .requiredOption("--field-type <value>", "the type of field the rule set fits, such as STRING")
-    .option("--description <value>", "what it is for, in a sentence or two")
+    .requiredOption("--project <project>", "id of the project")
+    .requiredOption("--name <name>", "name of the rule set")
+    .requiredOption("--field-type <field-type>", "the type of field the rule set fits, such as STRING")
+    .option("--description <description>", "what it is for, in a sentence or two")
     .requiredOption("--constraints <json>", "the rules, as JSON: {\"minLength\": 3, \"pattern\": \"^[a-z]+$\"}", parseJson)
-    .option("--suggest-for <value...>", "field names the studio suggests the rule set for, such as email")
+    .option("--suggest-for <suggest-for...>", "field names the studio suggests the rule set for, such as email")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

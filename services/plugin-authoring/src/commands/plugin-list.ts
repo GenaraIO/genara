@@ -10,7 +10,6 @@ export function register(program: Command): void {
     .addHelpText('after', "\nVersion and what each does, by category, from registry.genara.io; no login needed. A plugin listed under an older name as well shows once, under its current one (--all shows both). Install one in the project with genara install genara/nestjs.\n\nExamples:\n  genara plugin list\n  genara plugin list postgres\n  genara plugin list --json")
     .argument("[search]", "only the plugins whose path, name or description contains this, case ignored")
     .option("--all", "also the older names of a plugin, which the list leaves out")
-    .option("--no-all", "the opposite of --all")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

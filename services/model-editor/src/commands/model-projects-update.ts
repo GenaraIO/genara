@@ -8,9 +8,9 @@ export function register(program: Command): void {
   commandFor(program, ["model","projects","update"])
     .description("rename a project or change its description")
     .argument("<project>", "id of the project")
-    .option("--name <value>", "name of the project")
-    .option("--description <value>", "what the project is for, in a sentence or two")
-    .option("--tags <value...>", "the tags")
+    .option("--name <name>", "name of the project")
+    .option("--description <description>", "what the project is for, in a sentence or two")
+    .option("--tags <tags...>", "the tags")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

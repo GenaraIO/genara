@@ -9,7 +9,7 @@ export function register(program: Command): void {
     .description("take away a service's access to a database")
     .argument("<id>", "id of the database")
     .argument("<service>", "id of the service")
-    .requiredOption("--project <value>", "id of the project")
+    .requiredOption("--project <project>", "id of the project")
     .action(async (...values: unknown[]) => {
       const options = (values[2] ?? {}) as Record<string, unknown>;
       const args = {

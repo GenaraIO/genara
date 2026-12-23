@@ -8,10 +8,10 @@ export function register(program: Command): void {
   commandFor(program, ["model","events","create"])
     .description("create an event")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
-    .requiredOption("--project <value>", "id of the project")
-    .requiredOption("--name <value>", "name of the event")
-    .option("--description <value>", "what the event is for, in a sentence or two")
-    .requiredOption("--payload-data-type-id <value>", "id of the data type the event carries")
+    .requiredOption("--project <project>", "id of the project")
+    .requiredOption("--name <name>", "name of the event")
+    .option("--description <description>", "what the event is for, in a sentence or two")
+    .requiredOption("--payload-data-type-id <payload-data-type-id>", "id of the data type the event carries")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

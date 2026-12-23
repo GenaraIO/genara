@@ -7,11 +7,10 @@ import { call, print } from '../transport.js';
 export function register(program: Command): void {
   commandFor(program, ["model","search"])
     .description("search the names of everything in a project")
-    .requiredOption("--project <value>", "id of the project")
-    .option("--q <value>", "text to look for in the names")
-    .option("--scope <value>", "where to search: all, service, endpoint, data-type, variable, workflow, event or process")
+    .requiredOption("--project <project>", "id of the project")
+    .option("--q <q>", "text to look for in the names")
+    .option("--scope <scope>", "where to search: all, service, endpoint, data-type, variable, workflow, event or process")
     .option("--exclude-description", "leave the descriptions out of the answer")
-    .option("--no-exclude-description", "the opposite of --exclude-description")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

@@ -8,7 +8,7 @@ export function register(program: Command): void {
   commandFor(program, ["model","services","duplicate"])
     .description("copy a service with its endpoints and processes")
     .argument("<id>", "id of the service")
-    .requiredOption("--project <value>", "id of the project")
+    .requiredOption("--project <project>", "id of the project")
     .option("--data <json>", "The request body as JSON, or @file with it.", parseJson)
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;

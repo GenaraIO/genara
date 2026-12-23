@@ -9,8 +9,8 @@ export function register(program: Command): void {
     .description("remove the arrow from a service to an external tool")
     .argument("<id>", "id of the external tool")
     .argument("<service>", "id of the service")
-    .requiredOption("--project <value>", "id of the project")
-    .option("--endpoint-key <value>", "the endpoint of the tool the service calls, as the tool's plugin names it")
+    .requiredOption("--project <project>", "id of the project")
+    .option("--endpoint-key <endpoint-key>", "the endpoint of the tool the service calls, as the tool's plugin names it")
     .action(async (...values: unknown[]) => {
       const options = (values[2] ?? {}) as Record<string, unknown>;
       const args = {

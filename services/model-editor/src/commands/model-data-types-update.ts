@@ -9,13 +9,13 @@ export function register(program: Command): void {
     .description("change a data type")
     .addHelpText('after', "\nThe fields you pass replace its field list. The change goes into the project history, so you can restore it.")
     .argument("<id>", "id of the data type")
-    .requiredOption("--project <value>", "id of the project")
-    .option("--name <value>", "name of the data type")
-    .option("--description <value>", "what the data type is for, in a sentence or two")
-    .option("--declaration-style <value>", "how the type is declared in code: interface, type, or the style of a plugin such as class-validator or zod")
+    .requiredOption("--project <project>", "id of the project")
+    .option("--name <name>", "name of the data type")
+    .option("--description <description>", "what the data type is for, in a sentence or two")
+    .option("--declaration-style <declaration-style>", "how the type is declared in code: interface, type, or the style of a plugin such as class-validator or zod")
     .option("--declaration <json>", "how the type is declared, as JSON: {\"kind\": \"builtin\" or \"plugin\", \"style\": \"…\", \"pluginId\": \"…\"}", parseJson)
     .option("--fields <json...>", "the fields, as JSON: {\"name\": \"total\", \"type\": \"DOUBLE\", \"isRequired\": true, \"isArray\": false}; replaces the whole list", collect(parseJson))
-    .option("--base-type-ids <value...>", "ids of the data types this one extends")
+    .option("--base-type-ids <base-type-ids...>", "ids of the data types this one extends")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

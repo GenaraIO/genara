@@ -9,7 +9,7 @@ export function register(program: Command): void {
     .description("take a rule set off a field")
     .argument("<id>", "id of the rule set")
     .argument("<field>", "id of the field")
-    .requiredOption("--project <value>", "id of the project")
+    .requiredOption("--project <project>", "id of the project")
     .action(async (...values: unknown[]) => {
       const options = (values[2] ?? {}) as Record<string, unknown>;
       const args = {

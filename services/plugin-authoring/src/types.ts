@@ -2,13 +2,13 @@
 
 /** The input of `plugin dev`. */
 export interface PluginDevArgs {
-  /** --port <port>: port of the preview page of declarative plugins (default 4000) */
-  port?: string;
   /** plugin folders in development (default .) */
   dirs?: string[];
-  /** --spec <file>: the specification to render (default .genara/spec.json of this project) */
+  /** port of the preview page of declarative plugins (default 4000) */
+  port?: string;
+  /** the specification to render (default .genara/spec.json of this project) */
   spec?: string;
-  /** --out <dir>: the folder written fresh on each render (default ./out) */
+  /** the folder written fresh on each render (default ./out) */
   out?: string;
   /** render once and exit, for agents and CI */
   once?: boolean;
@@ -26,8 +26,8 @@ export interface PluginListArgs {
 export interface PluginPublishArgs {
   /** plugin folder, or the folder to search with --scan (default .) */
   dir?: string;
-  /** --pat <token>: personal access token for this upload, instead of the login of genara login */
-  pat?: string;
   /** publish every plugin below the folder, each folder with a plugin.json genara accepts */
   scan?: boolean;
+  /** personal access token for this upload, instead of the login of genara login */
+  pat?: string;
 }

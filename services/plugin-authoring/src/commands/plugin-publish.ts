@@ -9,15 +9,14 @@ export function register(program: Command): void {
     .description("publish a plugin to the Genara catalog")
     .addHelpText('after', "\nBuilds the plugin of the folder, the one its plugin.json names, and uploads its version unless the catalog has it already. --scan publishes every plugin below the folder instead. Without a login it signs in with the browser first; --pat or GENARA_REGISTRY_TOKEN upload with a token instead.\n\nExamples:\n  genara plugin publish\n  genara plugin publish ./zod\n  genara plugin publish --scan ./plugins\n  genara plugin publish --pat <token>")
     .argument("[dir]", "plugin folder, or the folder to search with --scan (default .)")
-    .argument("[pat]", "--pat <token>: personal access token for this upload, instead of the login of genara login")
     .option("--scan", "publish every plugin below the folder, each folder with a plugin.json genara accepts")
-    .option("--no-scan", "the opposite of --scan")
+    .option("--pat <token>", "personal access token for this upload, instead of the login of genara login")
     .action(async (...values: unknown[]) => {
-      const options = (values[2] ?? {}) as Record<string, unknown>;
+      const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {
       "dir": values[0],
-      "pat": values[1],
       "scan": options["scan"],
+      "pat": options["pat"],
       } as PluginPublishArgs;
       await pluginPublish(args);
     });

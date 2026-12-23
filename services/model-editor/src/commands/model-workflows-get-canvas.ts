@@ -9,7 +9,7 @@ export function register(program: Command): void {
     .description("show the canvas of a workflow")
     .addHelpText('after', "\nAs JSON, with the canvasVersion a save must name.")
     .argument("<id>", "id of the workflow")
-    .requiredOption("--project <value>", "id of the project")
+    .requiredOption("--project <project>", "id of the project")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

@@ -8,7 +8,7 @@ export function register(program: Command): void {
   commandFor(program, ["model","variables","import"])
     .description("import environment variables from a .env file")
     .addHelpText('after', "\nTakes the names only, never the values.")
-    .requiredOption("--project <value>", "id of the project")
+    .requiredOption("--project <project>", "id of the project")
     .requiredOption("--variables <json...>", "the variables", collect(parseJson))
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;

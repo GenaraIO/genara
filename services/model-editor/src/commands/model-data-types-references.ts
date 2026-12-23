@@ -7,7 +7,7 @@ import { call, print } from '../transport.js';
 export function register(program: Command): void {
   commandFor(program, ["model","data-types","references"])
     .description("show where each data type is used")
-    .requiredOption("--project <value>", "id of the project")
+    .requiredOption("--project <project>", "id of the project")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

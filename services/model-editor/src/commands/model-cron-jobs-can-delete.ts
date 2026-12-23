@@ -9,7 +9,7 @@ export function register(program: Command): void {
     .description("check whether a cron job can be deleted")
     .addHelpText('after', "\nLists the workflow steps and plugins that still use it.")
     .argument("<id>", "id of the cron job")
-    .requiredOption("--project <value>", "id of the project")
+    .requiredOption("--project <project>", "id of the project")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

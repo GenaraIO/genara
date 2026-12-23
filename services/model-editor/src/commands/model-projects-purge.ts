@@ -8,7 +8,7 @@ export function register(program: Command): void {
   commandFor(program, ["model","projects","purge"])
     .description("delete a project from the trash for good")
     .addHelpText('after', "\nThis cannot be undone.")
-    .requiredOption("--project <value>", "id of the project")
+    .requiredOption("--project <project>", "id of the project")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

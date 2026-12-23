@@ -8,12 +8,12 @@ export function register(program: Command): void {
   commandFor(program, ["model","projects","create"])
     .description("create a project")
     .addHelpText('after', "\nStarts an empty project. The change goes into the project history, so you can restore it.")
-    .requiredOption("--name <value>", "name of the project")
-    .requiredOption("--slug <value>", "short name for addresses and commands; made from the name when left out")
-    .option("--description <value>", "what the project is for, in a sentence or two")
-    .option("--architecture <value>", "microservice or monolith")
-    .option("--template <value>", "template to start the project from")
-    .option("--organization-id <value>", "the organization that owns the project; your own namespace when left out")
+    .requiredOption("--name <name>", "name of the project")
+    .requiredOption("--slug <slug>", "short name for addresses and commands; made from the name when left out")
+    .option("--description <description>", "what the project is for, in a sentence or two")
+    .option("--architecture <architecture>", "microservice or monolith")
+    .option("--template <template>", "template to start the project from")
+    .option("--organization-id <organization-id>", "the organization that owns the project; your own namespace when left out")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

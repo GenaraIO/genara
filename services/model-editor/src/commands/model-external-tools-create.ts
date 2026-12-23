@@ -8,9 +8,9 @@ export function register(program: Command): void {
   commandFor(program, ["model","external-tools","create"])
     .description("create an external tool")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
-    .requiredOption("--project <value>", "id of the project")
-    .requiredOption("--name <value>", "name of the external tool")
-    .option("--description <value>", "what it is for, in a sentence or two")
+    .requiredOption("--project <project>", "id of the project")
+    .requiredOption("--name <name>", "name of the external tool")
+    .option("--description <description>", "what it is for, in a sentence or two")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

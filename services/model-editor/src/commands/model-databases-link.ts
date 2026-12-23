@@ -9,9 +9,9 @@ export function register(program: Command): void {
     .description("give a service access to a database")
     .addHelpText('after', "\nRead only or read and write; drawn in the workflow \"Accesses of <service>\".")
     .argument("<id>", "id of the database")
-    .requiredOption("--project <value>", "id of the project")
-    .requiredOption("--service <value>", "id of the service")
-    .option("--access <value>", "what the service may do with the database: read or readwrite")
+    .requiredOption("--project <project>", "id of the project")
+    .requiredOption("--service <service>", "id of the service")
+    .option("--access <access>", "what the service may do with the database: read or readwrite")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

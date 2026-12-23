@@ -7,8 +7,8 @@ import { call, print } from '../transport.js';
 export function register(program: Command): void {
   commandFor(program, ["model","endpoints","list"])
     .description("list the endpoints of a service")
-    .requiredOption("--project <value>", "id of the project")
-    .requiredOption("--service <value>", "id of the service")
+    .requiredOption("--project <project>", "id of the project")
+    .requiredOption("--service <service>", "id of the service")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

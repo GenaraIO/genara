@@ -8,7 +8,7 @@ export function register(program: Command): void {
   commandFor(program, ["studio","changes"])
     .description("the change stream of a local project, for genara watch")
     .addHelpText('after', "\nInternal: render-sync calls it, since the project lives in the database of this extension. Prints one JSON line for every change of the specification of the project, as the platform streams the changes of a cloud one, until ctrl-c or the end of stdin.")
-    .option("--project <value>", "local project, slug or id")
+    .option("--project <project>", "local project, slug or id")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

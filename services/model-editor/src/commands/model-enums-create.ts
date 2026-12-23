@@ -8,10 +8,10 @@ export function register(program: Command): void {
   commandFor(program, ["model","enums","create"])
     .description("create an enum")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
-    .requiredOption("--project <value>", "id of the project")
-    .requiredOption("--name <value>", "name of the enum")
-    .option("--description <value>", "what it is for, in a sentence or two")
-    .requiredOption("--kind <value>", "what the members are: string or number")
+    .requiredOption("--project <project>", "id of the project")
+    .requiredOption("--name <name>", "name of the enum")
+    .option("--description <description>", "what it is for, in a sentence or two")
+    .requiredOption("--kind <kind>", "what the members are: string or number")
     .requiredOption("--members <json...>", "the members, as JSON: {\"name\": \"OPEN\", \"value\": \"open\", \"description\": \"…\"}", collect(parseJson))
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;

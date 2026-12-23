@@ -7,9 +7,9 @@ import { call, print } from '../transport.js';
 export function register(program: Command): void {
   commandFor(program, ["model","workflows","create"])
     .description("create a workflow")
-    .requiredOption("--project <value>", "id of the project")
-    .requiredOption("--name <value>", "name of the workflow")
-    .option("--description <value>", "what the workflow is for, in a sentence or two")
+    .requiredOption("--project <project>", "id of the project")
+    .requiredOption("--name <name>", "name of the workflow")
+    .option("--description <description>", "what the workflow is for, in a sentence or two")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

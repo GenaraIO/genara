@@ -8,11 +8,11 @@ export function register(program: Command): void {
   commandFor(program, ["model","cron-jobs","create"])
     .description("create a cron job")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
-    .requiredOption("--project <value>", "id of the project")
-    .requiredOption("--name <value>", "name of the cron job")
-    .option("--description <value>", "what it is for, in a sentence or two")
-    .requiredOption("--schedule <value>", "when it runs, as a cron expression such as 0 3 * * *")
-    .option("--timezone <value>", "the time zone of the schedule, such as Europe/Berlin")
+    .requiredOption("--project <project>", "id of the project")
+    .requiredOption("--name <name>", "name of the cron job")
+    .option("--description <description>", "what it is for, in a sentence or two")
+    .requiredOption("--schedule <schedule>", "when it runs, as a cron expression such as 0 3 * * *")
+    .option("--timezone <timezone>", "the time zone of the schedule, such as Europe/Berlin")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

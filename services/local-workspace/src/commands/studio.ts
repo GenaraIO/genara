@@ -8,8 +8,8 @@ export function register(program: Command): void {
   commandFor(program, ["studio"])
     .description("open Genara Studio, the web app, in the browser")
     .addHelpText('after', "\nStarts the web app on localhost and opens it once it answers (BROWSER=none keeps the browser closed). In a folder of a local project it opens that project. In a folder of a platform project it opens the project on the platform instead, and the local web app starts all the same.\n\nExamples:\n  genara studio\n  genara studio --port 4000\n  BROWSER=none genara studio")
-    .option("--port <value>", "port (default 3000)")
-    .option("--host <value>", "address to listen on (default 127.0.0.1)")
+    .option("--port <port>", "port (default 3000)")
+    .option("--host <host>", "address to listen on (default 127.0.0.1)")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

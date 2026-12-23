@@ -9,9 +9,9 @@ export function register(program: Command): void {
     .description("change an external tool")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
     .argument("<id>", "id of the external tool")
-    .requiredOption("--project <value>", "id of the project")
-    .option("--name <value>", "name of the external tool")
-    .option("--description <value>", "what it is for, in a sentence or two")
+    .requiredOption("--project <project>", "id of the project")
+    .option("--name <name>", "name of the external tool")
+    .option("--description <description>", "what it is for, in a sentence or two")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

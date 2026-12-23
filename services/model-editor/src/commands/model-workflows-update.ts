@@ -8,9 +8,9 @@ export function register(program: Command): void {
   commandFor(program, ["model","workflows","update"])
     .description("rename a workflow or change its description")
     .argument("<id>", "id of the workflow")
-    .requiredOption("--project <value>", "id of the project")
-    .option("--name <value>", "name of the workflow")
-    .option("--description <value>", "what the workflow is for, in a sentence or two")
+    .requiredOption("--project <project>", "id of the project")
+    .option("--name <name>", "name of the workflow")
+    .option("--description <description>", "what the workflow is for, in a sentence or two")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

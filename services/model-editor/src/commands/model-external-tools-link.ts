@@ -8,9 +8,9 @@ export function register(program: Command): void {
   commandFor(program, ["model","external-tools","link"])
     .description("let a service call an external tool: a workflow arrow from the service to the tool")
     .argument("<id>", "id of the external tool")
-    .requiredOption("--project <value>", "id of the project")
-    .requiredOption("--service <value>", "id of the service")
-    .option("--endpoint-key <value>", "the endpoint of the tool the service calls, as the tool's plugin names it")
+    .requiredOption("--project <project>", "id of the project")
+    .requiredOption("--service <service>", "id of the service")
+    .option("--endpoint-key <endpoint-key>", "the endpoint of the tool the service calls, as the tool's plugin names it")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

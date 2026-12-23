@@ -9,11 +9,10 @@ export function register(program: Command): void {
     .description("delete a process")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
     .argument("<id>", "id of the process")
-    .requiredOption("--project <value>", "id of the project")
-    .requiredOption("--service <value>", "id of the service")
+    .requiredOption("--project <project>", "id of the project")
+    .requiredOption("--service <service>", "id of the service")
     .option("--cascade", "also delete what uses it, as the can-delete check listed")
-    .option("--no-cascade", "the opposite of --cascade")
-    .option("--plan <value>", "the planHash of that check")
+    .option("--plan <plan>", "the planHash of that check")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

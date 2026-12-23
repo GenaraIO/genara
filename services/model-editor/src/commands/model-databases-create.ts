@@ -8,12 +8,12 @@ export function register(program: Command): void {
   commandFor(program, ["model","databases","create"])
     .description("create a database")
     .addHelpText('after', "\nKind relational, collection, keyvalue or vector. The change goes into the project history, so you can restore it.")
-    .requiredOption("--project <value>", "id of the project")
-    .requiredOption("--name <value>", "the name")
-    .option("--description <value>", "what it is for, in a sentence or two")
-    .option("--kind <value>", "its kind")
-    .option("--engine <value>", "only for old projects, postgresql or mongodb: the plugin chooses the engine, so give --kind (relational with genara/sqlite or genara/postgresql)")
-    .option("--validation <value>", "how strictly documents are checked: strict, warn or off")
+    .requiredOption("--project <project>", "id of the project")
+    .requiredOption("--name <name>", "the name")
+    .option("--description <description>", "what it is for, in a sentence or two")
+    .option("--kind <kind>", "its kind")
+    .option("--engine <engine>", "only for old projects, postgresql or mongodb: the plugin chooses the engine, so give --kind (relational with genara/sqlite or genara/postgresql)")
+    .option("--validation <validation>", "how strictly documents are checked: strict, warn or off")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

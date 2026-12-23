@@ -9,10 +9,10 @@ export function register(program: Command): void {
     .description("change an event")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
     .argument("<id>", "id of the event")
-    .requiredOption("--project <value>", "id of the project")
-    .option("--name <value>", "name of the event")
-    .option("--description <value>", "what the event is for, in a sentence or two")
-    .option("--payload-data-type-id <value>", "id of the data type the event carries")
+    .requiredOption("--project <project>", "id of the project")
+    .option("--name <name>", "name of the event")
+    .option("--description <description>", "what the event is for, in a sentence or two")
+    .option("--payload-data-type-id <payload-data-type-id>", "id of the data type the event carries")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

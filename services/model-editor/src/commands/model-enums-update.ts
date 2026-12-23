@@ -9,10 +9,10 @@ export function register(program: Command): void {
     .description("change an enum")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
     .argument("<id>", "id of the enum")
-    .requiredOption("--project <value>", "id of the project")
-    .option("--name <value>", "name of the enum")
-    .option("--description <value>", "what it is for, in a sentence or two")
-    .option("--kind <value>", "what the members are: string or number")
+    .requiredOption("--project <project>", "id of the project")
+    .option("--name <name>", "name of the enum")
+    .option("--description <description>", "what it is for, in a sentence or two")
+    .option("--kind <kind>", "what the members are: string or number")
     .option("--members <json...>", "the members, as JSON: {\"name\": \"OPEN\", \"value\": \"open\", \"description\": \"…\"}; replaces the whole list", collect(parseJson))
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;

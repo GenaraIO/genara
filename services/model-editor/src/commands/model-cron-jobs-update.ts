@@ -9,11 +9,11 @@ export function register(program: Command): void {
     .description("change a cron job")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
     .argument("<id>", "id of the cron job")
-    .requiredOption("--project <value>", "id of the project")
-    .option("--name <value>", "name of the cron job")
-    .option("--description <value>", "what it is for, in a sentence or two")
-    .option("--schedule <value>", "when it runs, as a cron expression such as 0 3 * * *")
-    .option("--timezone <value>", "the time zone of the schedule, such as Europe/Berlin")
+    .requiredOption("--project <project>", "id of the project")
+    .option("--name <name>", "name of the cron job")
+    .option("--description <description>", "what it is for, in a sentence or two")
+    .option("--schedule <schedule>", "when it runs, as a cron expression such as 0 3 * * *")
+    .option("--timezone <timezone>", "the time zone of the schedule, such as Europe/Berlin")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

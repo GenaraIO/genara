@@ -9,8 +9,8 @@ export function register(program: Command): void {
     .description("check whether a process can be deleted")
     .addHelpText('after', "\nLists what still uses it.")
     .argument("<id>", "id of the process")
-    .requiredOption("--project <value>", "id of the project")
-    .requiredOption("--service <value>", "id of the service")
+    .requiredOption("--project <project>", "id of the project")
+    .requiredOption("--service <service>", "id of the service")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

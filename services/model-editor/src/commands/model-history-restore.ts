@@ -7,9 +7,9 @@ import { call, print } from '../transport.js';
 export function register(program: Command): void {
   commandFor(program, ["model","history","restore"])
     .description("bring an element back to an earlier version; the restore is itself a new version")
-    .requiredOption("--project <value>", "the project: its id, slug or name")
-    .requiredOption("--entity-type <value>", "kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, PROCESS, CRON_JOB, WORKFLOW or PLUGIN")
-    .requiredOption("--entity <value>", "id of the element")
+    .requiredOption("--project <project>", "the project: its id, slug or name")
+    .requiredOption("--entity-type <entity-type>", "kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, PROCESS, CRON_JOB, WORKFLOW or PLUGIN")
+    .requiredOption("--entity <entity>", "id of the element")
     .requiredOption("--version <number>", "number of the version to restore; to redo, restore the version before the revert", parseNumber)
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;

@@ -9,10 +9,9 @@ export function register(program: Command): void {
     .description("delete a table")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
     .argument("<id>", "id of the table")
-    .requiredOption("--project <value>", "id of the project")
+    .requiredOption("--project <project>", "id of the project")
     .option("--cascade", "also delete what uses it, as the can-delete check listed")
-    .option("--no-cascade", "the opposite of --cascade")
-    .option("--plan <value>", "the planHash of that check")
+    .option("--plan <plan>", "the planHash of that check")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

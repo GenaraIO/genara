@@ -8,8 +8,8 @@ export function register(program: Command): void {
   commandFor(program, ["model","endpoints","lineage"])
     .description("show what calls an endpoint in the workflows and what it calls")
     .argument("<id>", "id of the endpoint")
-    .requiredOption("--project <value>", "id of the project")
-    .requiredOption("--service <value>", "id of the service")
+    .requiredOption("--project <project>", "id of the project")
+    .requiredOption("--service <service>", "id of the service")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

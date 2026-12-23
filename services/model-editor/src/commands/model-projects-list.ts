@@ -9,14 +9,13 @@ export function register(program: Command): void {
     .description("list your projects")
     .option("--page <number>", "the page, from 1", parseNumber)
     .option("--limit <number>", "how many to answer at most", parseNumber)
-    .option("--search <value>", "only projects whose name or description holds this text")
-    .option("--sort <value>", "the order: updated, name, created, services or endpoints")
-    .option("--tags <value>", "the tags")
-    .option("--plugins <value>", "the plugins")
-    .option("--namespace <value>", "only projects of this namespace")
-    .option("--exclude-namespaces <value>", "leave out projects of these namespaces, comma separated")
+    .option("--search <search>", "only projects whose name or description holds this text")
+    .option("--sort <sort>", "the order: updated, name, created, services or endpoints")
+    .option("--tags <tags>", "the tags")
+    .option("--plugins <plugins>", "the plugins")
+    .option("--namespace <namespace>", "only projects of this namespace")
+    .option("--exclude-namespaces <exclude-namespaces>", "leave out projects of these namespaces, comma separated")
     .option("--exclude-description", "leave the descriptions out of the answer")
-    .option("--no-exclude-description", "the opposite of --exclude-description")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

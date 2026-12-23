@@ -8,7 +8,7 @@ export function register(program: Command): void {
   commandFor(program, ["model","variables","get"])
     .description("show an environment variable")
     .argument("<id>", "id of the variable")
-    .requiredOption("--project <value>", "id of the project")
+    .requiredOption("--project <project>", "id of the project")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

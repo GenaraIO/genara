@@ -9,7 +9,7 @@ export function register(program: Command): void {
     .description("save the canvas of a workflow")
     .addHelpText('after', "\nName the canvasVersion you read; if someone saved in between, it is refused (up to 2 MB). The change goes into the project history, so you can restore it.")
     .argument("<id>", "id of the workflow")
-    .requiredOption("--project <value>", "id of the project")
+    .requiredOption("--project <project>", "id of the project")
     .requiredOption("--elements <json>", "the boxes of the canvas, as JSON", parseJson)
     .requiredOption("--connectors <json>", "the arrows of the canvas, as JSON", parseJson)
     .option("--version <number>", "the version of the canvas you edited; a newer one on the server refuses the save", parseNumber)

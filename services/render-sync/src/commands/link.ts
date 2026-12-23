@@ -11,7 +11,6 @@ export function register(program: Command): void {
     .argument("[project]", "project slug or id")
     .argument("[service]", "service ids this folder renders, comma-separated")
     .option("--list", "list the projects instead")
-    .option("--no-list", "the opposite of --list")
     .action(async (...values: unknown[]) => {
       const options = (values[2] ?? {}) as Record<string, unknown>;
       const args = {

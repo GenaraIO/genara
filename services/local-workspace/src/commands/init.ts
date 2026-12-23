@@ -9,8 +9,8 @@ export function register(program: Command): void {
     .description("create a local project for a folder")
     .addHelpText('after', "\nCreates a project in the local database and writes .genara/project.json into the folder. With --from-spec the project is a copy of the specification with ids of its own: a project lives local or on the platform, never in both, so the copy is not linked to where the specification came from.\n\nExamples:\n  genara init shop\n  genara init shop --folder ~/work/shop --json\n  genara init shop-copy --folder ../shop-copy --from-spec .genara/spec.json")
     .argument("[name]", "project name (default the folder name)")
-    .option("--folder <value>", "project folder (default .)")
-    .option("--from-spec <value>", "a specification file to create the project from")
+    .option("--folder <folder>", "project folder (default .)")
+    .option("--from-spec <from-spec>", "a specification file to create the project from")
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {

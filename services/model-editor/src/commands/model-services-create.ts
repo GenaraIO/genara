@@ -8,10 +8,10 @@ export function register(program: Command): void {
   commandFor(program, ["model","services","create"])
     .description("create a service")
     .addHelpText('after', "\nThe change goes into the project history, so you can restore it.")
-    .requiredOption("--project <value>", "id of the project")
-    .requiredOption("--name <value>", "name of the service")
-    .option("--description <value>", "what the service is for, in a sentence or two")
-    .option("--base-url <value>", "path the service is reached under, such as /orders")
+    .requiredOption("--project <project>", "id of the project")
+    .requiredOption("--name <name>", "name of the service")
+    .option("--description <description>", "what the service is for, in a sentence or two")
+    .option("--base-url <base-url>", "path the service is reached under, such as /orders")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {

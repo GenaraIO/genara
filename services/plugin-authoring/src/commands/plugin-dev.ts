@@ -8,17 +8,16 @@ export function register(program: Command): void {
   commandFor(program, ["plugin","dev"])
     .description("render a specification with the plugins in development, again on every change")
     .addHelpText('after', "\nRenders the spec (.genara/spec.json unless --spec) with the plugins of the folders given (default .) into --out, written fresh each run. Each change renders again and prints new, changed and removed files, errors and plugin logs. Declarative plugins get a preview page. --once renders once, for CI.\n\nExamples:\n  genara plugin dev\n  genara plugin dev ./my-plugin ../base --out ./out\n  genara plugin dev --once --json")
-    .argument("[port]", "--port <port>: port of the preview page of declarative plugins (default 4000)")
     .argument("[dirs...]", "plugin folders in development (default .)")
-    .option("--spec <value>", "--spec <file>: the specification to render (default .genara/spec.json of this project)")
-    .option("--out <value>", "--out <dir>: the folder written fresh on each render (default ./out)")
+    .option("--port <port>", "port of the preview page of declarative plugins (default 4000)")
+    .option("--spec <file>", "the specification to render (default .genara/spec.json of this project)")
+    .option("--out <dir>", "the folder written fresh on each render (default ./out)")
     .option("--once", "render once and exit, for agents and CI")
-    .option("--no-once", "the opposite of --once")
     .action(async (...values: unknown[]) => {
-      const options = (values[2] ?? {}) as Record<string, unknown>;
+      const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {
-      "port": values[0],
-      "dirs": values[1],
+      "dirs": values[0],
+      "port": options["port"],
       "spec": options["spec"],
       "out": options["out"],
       "once": options["once"],
