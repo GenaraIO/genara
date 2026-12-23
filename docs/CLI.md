@@ -12,7 +12,7 @@ the way kubectl runs its plugins. Install only the extensions you need:
 | `@genara-io/plugin-authoring` | `plugin dev`, `plugin publish`, `plugin list`: plugin authoring |
 
 ```sh
-npm install -g @genara-io/cli         # the core, once
+npm install -g @genara-io/cli         # the core, once; then call `genara`, never `npx genara` (an unrelated npm package)
 genara extension install render-sync  # then only what you need: render-sync, local-workspace, model-editor, plugin-authoring
 genara extension list --all           # what is installed, where, and what is not
 genara extension upgrade              # every official extension to its latest version

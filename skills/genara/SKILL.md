@@ -1,7 +1,7 @@
 ---
 name: genara
 description: Build a backend with Genara. Model services, data types, databases, tables and endpoints with the genara command line, render the code, then write the logic in the generated files. Use when a task says to use Genara, or when the folder holds .genara/project.json.
-compatibility: Needs the genara command line (npm @genara-io/cli), node and bun on the PATH.
+compatibility: Needs the genara command line (npm @genara-io/cli, installed globally; never `npx genara`), node and bun on the PATH.
 ---
 
 # Build with Genara
@@ -12,6 +12,9 @@ Genara turns a model of the system into code. You change the model with `genara 
 
 ## Find your way
 
+- Run the command line as `genara`. When it is missing, install it with `npm install -g @genara-io/cli`, then
+  `genara extension install local-workspace model-editor render-sync`. Never run `npx genara`: the npm package
+  `genara` is an unrelated program by someone else.
 - `genara status` says which project this folder belongs to and where its model lives. A local project needs no login.
 - `genara model --help` lists the parts of the model. `genara model <part> <verb> --help` shows each option with an example.
 - `genara model schema <part>` prints the fields and allowed values of a part, such as `tables` or `endpoints`.

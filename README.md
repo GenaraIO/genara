@@ -54,8 +54,9 @@ genara extension install local-workspace model-editor render-sync
 genara studio                    # Genara Studio at http://127.0.0.1:3000
 ```
 
-`genara help` lists every command; [docs/CLI.md](docs/CLI.md) explains them. `plugin-authoring` is the extension
-for writing plugins.
+`genara help` lists every command; [docs/CLI.md](docs/CLI.md) explains them. Install the package globally and call
+`genara`. Do not use `npx genara`: the npm package `genara` is an unrelated program by someone else.
+`plugin-authoring` is the extension for writing plugins.
 
 From source you need [Bun](https://bun.sh) as well. In the root of the repository:
 
