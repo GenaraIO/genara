@@ -21,8 +21,8 @@ Genara turns a model of the system into code. You change the model with `genara 
 ## Build a project
 
 1. Run `genara init <name> --yes` once in the project folder. It writes `.genara/project.json`.
-2. Switch on the plugins of your stack. `genara plugin list` shows the catalog.
-   `genara model plugins update genara nestjs --enabled` switches on `genara/nestjs`.
+2. Install the plugins of your stack. `genara plugin list` shows the catalog.
+   `genara install genara/nestjs` installs `genara/nestjs`; `genara ls` lists what the project has.
    A NestJS service on SQLite takes `nestjs`, `sqlite`, `prisma` and `class-validator`.
 3. Model the parts in this order. A later part names the earlier ones.
    1. A service: `genara model services create --name app --base-url /`.

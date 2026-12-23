@@ -60,9 +60,6 @@ import { register as registerModelExternalToolsUpdate } from './commands/model-e
 import { register as registerModelExternalToolsLink } from './commands/model-external-tools-link.js';
 import { register as registerModelExternalToolsUnlink } from './commands/model-external-tools-unlink.js';
 import { register as registerModelProjectsGraph } from './commands/model-projects-graph.js';
-import { register as registerModelPluginsOverview } from './commands/model-plugins-overview.js';
-import { register as registerModelPluginsDelete } from './commands/model-plugins-delete.js';
-import { register as registerModelPluginsUpdate } from './commands/model-plugins-update.js';
 import { register as registerModelProcessesListAll } from './commands/model-processes-list-all.js';
 import { register as registerModelProjectsPurge } from './commands/model-projects-purge.js';
 import { register as registerModelProjectsRestore } from './commands/model-projects-restore.js';
@@ -219,9 +216,6 @@ export function buildProgram(): Command {
   registerModelExternalToolsLink(program);
   registerModelExternalToolsUnlink(program);
   registerModelProjectsGraph(program);
-  registerModelPluginsOverview(program);
-  registerModelPluginsDelete(program);
-  registerModelPluginsUpdate(program);
   registerModelProcessesListAll(program);
   registerModelProjectsPurge(program);
   registerModelProjectsRestore(program);
@@ -290,7 +284,6 @@ export function buildProgram(): Command {
   commandFor(program, ["model","enums"]).description("the enums: list, create, delete, get, update, can-delete");
   commandFor(program, ["model","events"]).description("the events: list, create, delete, get, update, can-delete");
   commandFor(program, ["model","external-tools"]).description("the external tools: list, create, delete, get, update, link, unlink");
-  commandFor(program, ["model","plugins"]).description("overview, delete, update");
   commandFor(program, ["model","processes"]).description("the processes of a service: list-all, list, create, delete, get, update, can-delete");
   commandFor(program, ["model","rule-sets"]).description("the rule sets: list, create, delete, update, can-delete, attach-fields, detach");
   commandFor(program, ["model"]).description("");

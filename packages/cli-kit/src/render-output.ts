@@ -4,7 +4,7 @@ import { CliError } from '../../core/src/errors';
 const KNOWN: Record<string, { message: string; hint: string }> = {
   ERR_NO_PLUGIN_ENABLED: {
     message: 'no plugin is enabled in this project, so there is nothing to render',
-    hint: 'Enable one, for example `genara plugin enable genara/nestjs`; `genara plugin list` shows them all.',
+    hint: 'Install one, for example `genara install genara/nestjs`; `genara plugin list` shows them all.',
   },
 };
 

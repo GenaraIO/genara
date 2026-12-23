@@ -88,7 +88,7 @@ The extension @genara-io/plugin-authoring: building and shipping plugins. genara
 
 - `POST /plugin-authoring/plugin/dev` (genara plugin dev) — live preview of a declarative plugin Serves a preview page for the plugin and reloads it when files change. Stop with ctrl-c. Examples: genara plugin dev genara plugin dev ./my-plugin --with ../base --port 4321
   - takes: body PluginDevArgs
-- `POST /plugin-authoring/plugin/list` (genara plugin list) — list the plugins of the Genara catalog Version and what each does, by category, from registry.genara.io; no login needed. A plugin listed under an older name as well shows once, under its current one (--all shows both). Switch one on in the project with genara plugin enable genara/nestjs. Examples: genara plugin list genara plugin list postgres genara plugin list --json
+- `POST /plugin-authoring/plugin/list` (genara plugin list) — list the plugins of the Genara catalog Version and what each does, by category, from registry.genara.io; no login needed. A plugin listed under an older name as well shows once, under its current one (--all shows both). Install one in the project with genara install genara/nestjs. Examples: genara plugin list genara plugin list postgres genara plugin list --json
   - takes: body PluginListArgs
 - `POST /plugin-authoring/publish` (genara publish) — publish a plugin to the Genara catalog Builds the plugin of the folder, the one its plugin.json names, and uploads its version unless the catalog has it already. --scan publishes every plugin below the folder instead. Without a login it signs in with the browser first; --pat or GENARA_REGISTRY_TOKEN upload with a token instead. Examples: genara publish genara publish ./zod genara publish --scan ./plugins genara publish --pat <token>
   - takes: body PublishArgs
@@ -357,7 +357,7 @@ The extension @genara-io/render-sync: the renders of a platform project in a fol
   - takes: body LinkArgs
 - `POST /render-sync/login` (genara login) — sign in to the Genara platform Opens the browser to sign in, or takes a personal access token with --pat. --logout forgets the stored login. Examples: genara login genara login --pat genara_pat_abc... GENARA_PAT=genara_pat_abc... genara link --list --json genara login --logout
   - takes: body LoginArgs
-- `POST /render-sync/run` (genara run) — pull the render of the linked project once Applies the changes of the platform render to this folder, keeping your edits. Examples: genara run genara run --json genara run --yes
+- `POST /render-sync/pull` (genara pull) — pull the render of the linked project once Applies the changes of the platform render to this folder, keeping your edits. Examples: genara run genara run --json genara run --yes
 - `POST /render-sync/watch` (genara watch) — pull every render of the linked project as it happens Runs until ctrl-c; retries with backoff when the platform cannot be reached. Examples: genara watch
 
 **Processes**

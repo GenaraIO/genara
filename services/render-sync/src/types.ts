@@ -22,8 +22,8 @@ export interface LoginArgs {
   logout?: boolean;
 }
 
-/** The input of `run`. */
-export interface RunArgs {
+/** The input of `pull`. */
+export interface PullArgs {
 }
 
 /** The input of `watch`. */

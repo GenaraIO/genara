@@ -202,7 +202,7 @@ export function formatCreated(project: { name: string; slug: string; folder: str
     'Next, in that folder:',
     '  genara model schema tables                   the format of a part of the model',
     '  genara model services create --name orders   a service',
-    '  genara plugin enable genara/nestjs           a plugin that renders it',
+    '  genara install genara/nestjs                a plugin that renders it',
     '  genara render                                the code, into the folder',
     '  genara studio                                all of it in the web app',
   ];

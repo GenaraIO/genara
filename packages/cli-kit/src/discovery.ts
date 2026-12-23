@@ -95,11 +95,22 @@ export function describeWord(description: string, below: string[]): string {
   return below.length > 0 && below.length <= MAX_LISTED ? below.join(', ') : '';
 }
 
+// A word src/setup.ts adds by hand (`commandFor(program, ['install'])` in a file of src/): its description, else none.
+function describeHandWritten(serviceDir: string, word: string): string {
+  const src = path.join(serviceDir, 'src');
+  const pattern = new RegExp(`commandFor\\(program, \\[['"]${word}['"]\\]\\)\\s*\\.description\\((['"])((?:(?!\\1)[^\\\\]|\\\\.)*)\\1\\)`);
+  for (const file of existsSync(src) ? readdirSync(src).filter((name) => name.endsWith('.ts')) : []) {
+    const match = pattern.exec(readFileSync(path.join(src, file), 'utf8'));
+    if (match) return match[2]!;
+  }
+  return '';
+}
+
 // In a checkout the line comes from the rendered commands: src/commands/<word>.ts, or the files of the words below it.
 function describeFromSource(serviceDir: string, word: string): string {
   const commands = path.join(serviceDir, 'src', 'commands');
   const own = path.join(commands, `${word}.ts`);
-  const description = existsSync(own) ? (/\.description\(("(?:[^"\\]|\\.)*")\)/.exec(readFileSync(own, 'utf8'))?.[1] ?? '""') : '""';
+  const description = existsSync(own) ? (/\.description\(("(?:[^"\\]|\\.)*")\)/.exec(readFileSync(own, 'utf8'))?.[1] ?? '""') : JSON.stringify(describeHandWritten(serviceDir, word));
   const files = existsSync(commands) ? readdirSync(commands) : [];
   const below = [...new Set(files.filter((file) => file.startsWith(`${word}-`)).map((file) => file.slice(word.length + 1).replace(/\.ts$/, '').split('-')[0]!))];
   return describeWord(JSON.parse(description) as string, below.sort());
@@ -142,14 +153,12 @@ export function resolveExtension(words: string[], extensions: Map<string, FoundE
 }
 
 /**
- * Names that read better than the ones the commands were built with; the old ones keep working. `pull` is what `run`
- * does (fetch the platform's render), `plugin enable <plugin>` switches a plugin on in the project's model.
+ * Names that read better than the ones the commands were built with, or that an older version had; the old ones keep
+ * working. A hidden alias is accepted but not listed: `pull` was called `run` before CLI 0.4.
  */
-export const ALIASES: { from: string[]; to: string[]; append?: string[]; help: string }[] = [
-  { from: ['pull'], to: ['run'], help: 'pull the render of the linked platform project into this folder (genara run)' },
-  { from: ['plugin', 'enable'], to: ['model', 'plugins', 'update'], append: ['--enabled'], help: 'switch a plugin on in the project: genara plugin enable genara/nestjs' },
+export const ALIASES: { from: string[]; to: string[]; append?: string[]; help: string; hidden?: boolean }[] = [
   { from: ['logout'], to: ['login'], append: ['--logout'], help: 'sign out of the platform (genara login --logout)' },
-  { from: ['plugin', 'disable'], to: ['model', 'plugins', 'update'], append: ['--no-enabled'], help: 'switch a plugin off in the project' },
+  { from: ['run'], to: ['pull'], help: 'pull the render of the linked project once (now genara pull)', hidden: true },
 ];
 
 /** The command line with an alias in front replaced by the command it stands for. */

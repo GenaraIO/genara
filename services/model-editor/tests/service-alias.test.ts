@@ -39,7 +39,7 @@ test('the spellings before commander 0.15.0 still work, unlisted in help', async
   const seen = await record([
     ['model', 'databases', 'link', 'db', '--project', 'p', '--service-id', 'app'],
     ['model', 'tables', 'create', '--project', 'p', '--database-id=lib', '--name', 'books', '--columns', '{"id":"c1","name":"id","type":"uuid","primaryKey":true}'],
-    ['model', 'plugins', 'update', 'genara/prisma', '--project', 'p', '--service-ids', 'app', '--database-ids', 'lib'],
+    ['install', 'genara/prisma', '--project', 'p', '--service-ids', 'app', '--database-ids', 'lib'],
   ]);
   expect(seen.map((request) => request.body)).toEqual([
     { serviceId: 'app', access: undefined },

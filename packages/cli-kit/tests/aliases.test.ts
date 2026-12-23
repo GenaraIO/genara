@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'bun:test';
-import { expandAlias } from '../src/discovery';
+import { ALIASES, expandAlias } from '../src/discovery';
 
 describe('aliases', () => {
-  it('pull is run', () => {
-    expect(expandAlias(['pull', '--json'])).toEqual(['run', '--json']);
+  it('run is pull, hidden from the overview', () => {
+    expect(expandAlias(['run', '--json'])).toEqual(['pull', '--json']);
+    expect(ALIASES.find((alias) => alias.from[0] === 'run')?.hidden).toBe(true);
   });
 
-  it('plugin enable and disable switch a plugin in the model', () => {
-    expect(expandAlias(['plugin', 'enable', 'genara/nestjs'])).toEqual(['model', 'plugins', 'update', 'genara/nestjs', '--enabled']);
-    expect(expandAlias(['plugin', 'disable', 'genara/nestjs', '--json'])).toEqual(['model', 'plugins', 'update', 'genara/nestjs', '--json', '--no-enabled']);
+  it('logout signs out', () => {
+    expect(expandAlias(['logout'])).toEqual(['login', '--logout']);
   });
 
-  it('leaves every other command alone', () => {
+  it('leaves every other command alone: plugin enable and disable are gone, install takes their place', () => {
     expect(expandAlias(['plugin', 'list'])).toEqual(['plugin', 'list']);
-    expect(expandAlias(['run'])).toEqual(['run']);
+    expect(expandAlias(['pull'])).toEqual(['pull']);
+    expect(expandAlias(['plugin', 'enable', 'genara/nestjs'])).toEqual(['plugin', 'enable', 'genara/nestjs']);
   });
 });

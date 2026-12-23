@@ -65,7 +65,7 @@ export async function pluginList(args: PluginListArgs): Promise<void> {
   if (rows.length === 0) return void console.log(args.search ? `no plugin in the catalog matches ${args.search}` : 'the catalog is empty');
   console.log(formatCatalog(rows, process.stdout.isTTY ? process.stdout.columns : undefined));
   if (older.length > 0) console.log(`\n${older.length} older name${older.length === 1 ? '' : 's'} of these plugins left out (${older.map((row) => row.path ?? row.id).join(', ')}); --all shows them.`);
-  console.log('\nSwitch one on in the project: genara plugin enable genara/nestjs');
+  console.log('\nInstall one in the project: genara install genara/nestjs');
 }
 
 /** By category, each plugin with its version and the first sentence of what it does; the description is cut to the width. */

@@ -4,7 +4,7 @@ import { Command, InvalidArgumentError } from 'commander';
 import { report, setup } from './setup.js';
 import { register as registerLink } from './commands/link.js';
 import { register as registerLogin } from './commands/login.js';
-import { register as registerRun } from './commands/run.js';
+import { register as registerPull } from './commands/pull.js';
 import { register as registerWatch } from './commands/watch.js';
 
 /**
@@ -47,7 +47,7 @@ export function buildProgram(): Command {
   const program = new Command("genara").showHelpAfterError();
   registerLink(program);
   registerLogin(program);
-  registerRun(program);
+  registerPull(program);
   registerWatch(program);
 
   setup(program);

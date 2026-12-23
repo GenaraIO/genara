@@ -14,6 +14,7 @@ import { call, print } from './transport.js';
 import { askYesNo } from '../../../packages/cli-kit/src/flags';
 import { hasTerminal } from '../../../packages/cli-kit/src/prompt';
 import { runSchema } from './schema.js';
+import { registerPluginCommands } from './install.js';
 
 const OLD_SPELLINGS = [
   ['--service-id', '--service'],
@@ -30,6 +31,7 @@ const OLD_SPELLINGS = [
  */
 export function setup(program: Command): void {
   registerApply(program);
+  registerPluginCommands(program);
   addGlobalOptions(program, { silence: false, details: true });
   program.option('--backend <name>', 'local or cloud: where the model is edited; defaults to the backend of the project folder');
   const root = findProjectRoot(process.cwd());

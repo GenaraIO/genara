@@ -23,7 +23,7 @@ export async function runLinkCommand(flags: Flags): Promise<void> {
   else printOutput(flags, result, []);
 }
 
-export async function runRun(flags: Flags): Promise<void> {
+export async function runPull(flags: Flags): Promise<void> {
   assertCommandLine();
   await confirmFormatCommands(process.cwd(), buildFormatQuestion(flags));
   const outcome = await runOnce(process.cwd());

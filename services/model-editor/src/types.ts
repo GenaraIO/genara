@@ -648,52 +648,6 @@ export interface ModelProjectsGraphArgs {
   project: string;
 }
 
-/** The input of `model plugins overview`. */
-export interface ModelPluginsOverviewArgs {
-  /** id of the project */
-  project: string;
-}
-
-/** The input of `model plugins delete`. */
-export interface ModelPluginsDeleteArgs {
-  /** namespace of the plugin, the part before the slash: genara in genara/nestjs */
-  namespace: string;
-  /** name of the plugin, the part after the slash: nestjs in genara/nestjs */
-  name: string;
-  /** the project: its id, slug or name */
-  project: string;
-}
-
-/** The input of `model plugins update`. */
-export interface ModelPluginsUpdateArgs {
-  /** namespace of the plugin, the part before the slash: genara in genara/nestjs */
-  namespace: string;
-  /** name of the plugin, the part after the slash: nestjs in genara/nestjs */
-  name: string;
-  /** the project: its id, slug or name */
-  project: string;
-  /** --enabled switches the plugin on, --no-enabled off */
-  enabled?: boolean;
-  /** plugin version to use */
-  version?: string;
-  /** ids of the services the plugin renders */
-  serviceIds?: string[];
-  /** plugin options, as JSON */
-  config?: unknown;
-  /** ids of the cron jobs the plugin renders; empty for all */
-  cronJobIds?: string[];
-  /** ids of the databases the plugin renders; empty for all */
-  databaseIds?: string[];
-  /** ids of the external tools the plugin renders; empty for all */
-  toolIds?: string[];
-  /** plugin options per service, as JSON: {"<service id>": {...}} */
-  serviceConfig?: unknown;
-  /** plugins that depend on this one and are switched off with it */
-  alsoDisable?: string[];
-  /** files the plugin wrote that stay when it is switched off */
-  keep?: string[];
-}
-
 /** The input of `model processes list-all`. */
 export interface ModelProcessesListAllArgs {
   /** id of the project */

@@ -229,7 +229,7 @@ The extension @genara-io/render-sync: the renders of a platform project in a fol
 | --- | --- | --- | --- |
 | POST | `/link` | LinkArgs | — |
 | POST | `/login` | LoginArgs | — |
-| POST | `/run` | — | — |
+| POST | `/pull` | — | — |
 | POST | `/watch` | — | — |
 
 ### ui-service

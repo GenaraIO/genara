@@ -710,7 +710,7 @@
     },
     "services/extension-manager": {
       "name": "extension-manager",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "bin": {
         "genara": "dist/main.js",
       },
@@ -750,7 +750,7 @@
     },
     "services/local-workspace": {
       "name": "local-workspace",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "bin": {
         "genara-guide": "dist/bin/guide.js",
         "genara-init": "dist/bin/init.js",
@@ -766,7 +766,7 @@
     },
     "services/model-editor": {
       "name": "model-editor",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "bin": {
         "genara-model": "dist/bin/model.js",
       },
@@ -781,7 +781,7 @@
     },
     "services/plugin-authoring": {
       "name": "plugin-authoring",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "bin": {
         "genara-plugin": "dist/bin/plugin.js",
         "genara-publish": "dist/bin/publish.js",
@@ -797,11 +797,11 @@
     },
     "services/render-sync": {
       "name": "render-sync",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "bin": {
         "genara-link": "dist/bin/link.js",
         "genara-login": "dist/bin/login.js",
-        "genara-run": "dist/bin/run.js",
+        "genara-pull": "dist/bin/pull.js",
         "genara-watch": "dist/bin/watch.js",
       },
       "dependencies": {

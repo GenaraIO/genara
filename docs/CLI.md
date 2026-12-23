@@ -6,7 +6,7 @@ the way kubectl runs its plugins. Install only the extensions you need:
 | Package | Commands |
 | --- | --- |
 | `@genara-io/cli` | `genara` itself: `help`, `version`, `status`, `doctor`, `completion`, `extension list`, and the dispatch to the extensions |
-| `@genara-io/render-sync` | `login`, `logout`, `link`, `pull` (`run`), `watch`: the Genara platform |
+| `@genara-io/render-sync` | `login`, `logout`, `link`, `pull`, `watch`: the Genara platform |
 | `@genara-io/local-workspace` | `studio`, `init`, `guide`: the web app, the local database and the guide for agents |
 | `@genara-io/model-editor` | `model <noun> <verb>` on the project of the folder: `model services list`, `model endpoints create`, ... (a local project needs local-workspace, a platform project `genara login`) |
 | `@genara-io/plugin-authoring` | `render`, `publish`, `plugin dev`, `plugin list`: plugin authoring |
@@ -201,7 +201,7 @@ Without a value, `--pat` reads `GENARA_PAT`.
 ### link
 
 Binds the current directory to a project on the platform.
-The binding is written to `.genara/project.json`. `run` and `watch` read it.
+The binding is written to `.genara/project.json`. `pull` and `watch` read it.
 
 ```sh
 genara link                      # list your projects, choose with the arrow keys
@@ -219,14 +219,15 @@ Agent: run `genara link --list --json`, then `genara link <slug>`.
 The list is `{"linked":false,"projects":[{"id","name","slug"}]}`.
 A bound project answers `{"linked":true,"projectId","slug","name","serviceIds"}`.
 
-### run
+### pull
 
 Pulls the current render of the linked project once and writes it into this directory.
-Your own edits stay. A clash becomes a `.rej` file next to the file.
+Your own edits stay. A clash becomes a `.rej` file next to the file. (Before CLI 0.4 this was `genara run`, which still
+works.)
 
 ```sh
-genara run
-genara run --json
+genara pull
+genara pull --json
 ```
 
 Exit code 4 means a `.rej` file was written. The JSON result has
@@ -234,7 +235,7 @@ Exit code 4 means a `.rej` file was written. The JSON result has
 
 #### Formatting
 
-`run` formats each synced code file with the Prettier or Biome that a `package.json` declares.
+`pull` formats each synced code file with the Prettier or Biome that a `package.json` declares.
 The formatter must be installed there. Without a formatter, files stay as rendered.
 `.genara/render/` keeps the unformatted render. The next sync compares against it, so formatting causes no `.rej`.
 It is a cache: genara writes `.genara/.gitignore` with `render/` when it creates `.genara/`, and the platform sends the
@@ -256,12 +257,12 @@ To use another formatter, list it in `.genara/project.json`:
 - `command` is the program and its arguments. It runs from the project root, without a shell.
 - The command reads the file on stdin and prints the formatted text on stdout.
 - `{file}` in an argument becomes the file's path from the project root.
-- A command that fails leaves the file unformatted, and `run` prints a hint.
+- A command that fails leaves the file unformatted, and `pull` prints a hint.
 - `genara link` keeps the list.
 
-The commands run on your machine with your rights. `run` and `watch` therefore ask once before
+The commands run on your machine with your rights. `pull` and `watch` therefore ask once before
 they run them. The answer is stored per machine. A changed list asks again.
-`--yes` allows without a question. Without a terminal or with `--json`, `run` skips the commands and prints a hint.
+`--yes` allows without a question. Without a terminal or with `--json`, `pull` skips the commands and prints a hint.
 On Windows, `command` must name an `.exe`; a `.cmd` shim such as `npx` does not start without a shell.
 
 ### watch
@@ -277,15 +278,22 @@ through, each failure line says `stale since HH:MM:SS`.
 genara watch
 ```
 
-### pull, plugin enable
+### install, uninstall, ls
 
-Names that say what they do; the old ones keep working.
+The plugins of the project, as npm handles the packages of one. A plugin is in the specification and renders, or it is
+not. These commands come with the `model-editor` extension and work on the project of the folder, local or on the
+platform.
 
 ```sh
-genara pull                              # the same as genara run: the platform's render into this folder
-genara plugin enable genara/nestjs       # genara model plugins update genara/nestjs --enabled
-genara plugin disable genara/nestjs      # … --no-enabled
+genara install genara/nestjs                              # the latest version, with the plugins it depends on
+genara install genara/nestjs@0.13.0 --services orders     # a version and a scope
+genara install genara/prisma --databases shop --config '{"provider":"postgresql"}'
+genara uninstall genara/swagger
+genara ls                                                 # what the project has installed
 ```
+
+`install` on an installed plugin changes it: the version and the options named now, the rest stays. Further options:
+`--cron-jobs`, `--tools`, `--service-config`, `--project`. `genara plugin list` shows the catalog.
 
 ### render
 
@@ -510,7 +518,7 @@ genara model schema tables       # one table: columns (id, name, type, primaryKe
 | `local` | `genara init` | the local database, through `genara studio api`, a hidden command of local-workspace that answers one JSON request per line |
 | `cloud` | `genara link` in a folder without a project | the project service of the platform, with the login of `genara login` |
 
-A project lives in one of the two: `genara link` refuses the folder of a local project, and `genara run` renders only a
+A project lives in one of the two: `genara link` refuses the folder of a local project, and `genara pull` renders only a
 platform project's folder. `--backend local|cloud` with `--project` sends one command to another project; outside a
 project folder a command needs both. A project.json without `backend` predates it and is read as `cloud`.
 

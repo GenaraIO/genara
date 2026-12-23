@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import type { Command } from 'commander';
 import { buildProgram, run } from '../src/program.js';
 
-const COMMANDS: string[][] = [["link"],["login"],["run"],["watch"]];
+const COMMANDS: string[][] = [["link"],["login"],["pull"],["watch"]];
 
 const find = (program: Command, words: string[]): Command | undefined => words.reduce<Command | undefined>((parent, word) => parent?.commands.find((command) => command.name() === word), program);
 

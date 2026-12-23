@@ -1,11 +1,14 @@
 {
   "name": "model-editor",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Genara extension to edit the model of a project folder from the command line, local or on the platform.",
   "private": true,
   "type": "module",
   "bin": {
-    "genara-model": "dist/bin/model.js"
+    "genara-model": "dist/bin/model.js",
+    "genara-install": "dist/bin/install.js",
+    "genara-uninstall": "dist/bin/uninstall.js",
+    "genara-ls": "dist/bin/ls.js"
   },
   "scripts": {
     "build": "bun build src/main.ts src/bin/*.ts --target node --root src --outdir dist",
@@ -23,9 +26,12 @@
   },
   "genara": {
     "package": "@genara-io/model-editor",
-    "summary": "edit the model of this project folder: genara model <noun> <verb> (local or on the platform)",
+    "summary": "edit the model of this project folder: genara model <noun> <verb>, and its plugins: genara install|uninstall|ls (local or on the platform)",
     "commands": [
-      "model"
+      "model",
+      "install",
+      "uninstall",
+      "ls"
     ],
     "source": "src/main.ts"
   }

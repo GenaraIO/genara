@@ -141,8 +141,8 @@ The five packages:
 | --- | --- |
 | `extension-manager` | `genara` itself: help, version, status, doctor, completion, `extension`, and the dispatch to the others |
 | `local-workspace` | `studio`, `init`: the web app and the local database |
-| `model-editor` | `model services list`, `model endpoints create`, …: edit the model of the project folder, local or on the platform |
-| `render-sync` | `login`, `logout`, `link`, `pull` (`run`), `watch`: the renders of a project on the Genara platform |
+| `model-editor` | `model services list`, `model endpoints create`, …, `install`, `uninstall`, `ls`: edit the model of the project folder and its plugins, local or on the platform |
+| `render-sync` | `login`, `logout`, `link`, `pull`, `watch`: the renders of a project on the Genara platform |
 | `plugin-authoring` | `render`, `publish`, `plugin dev`, `plugin list`: plugin authoring |
 
 Once the packages are on npm, `npm install -g @genara-io/cli` installs the core, and
@@ -190,8 +190,8 @@ Steps 2 and 3 fit in one file too: `genara model apply -f shop.yaml` creates or 
 **4. Pick a plugin.** Plugins decide what code comes out. This one renders each service as a NestJS app:
 
 ```sh
-genara plugin enable genara/nestjs
-genara model plugins overview            # the plugins of the project
+genara install genara/nestjs
+genara ls                                # the plugins of the project
 ```
 
 genara loads the plugin from the public registry at `registry.genara.io`; that needs no account. The plugin store in
@@ -270,7 +270,7 @@ ask a question when there is no terminal. See [docs/CLI.md](docs/CLI.md) for the
 | History and restore | Working |
 | Render from the database, plugins from disk and registry | Working; reading the registry needs no login |
 | CLI: `genara model <noun> <verb>` with list, get, create, update, delete for projects, services, endpoints and twelve more resources | Working, against the local database |
-| CLI: `login`, `link`, `run`, `watch` against the Genara platform | Working, tested against a fake server only |
+| CLI: `login`, `link`, `pull`, `watch` against the Genara platform | Working, tested against a fake server only |
 | Registry plugins ask for trust before they run | Planned |
 | Public SDK for plugin authors | `@genara-io/plugin-sdk` on npm; the newest version is in `packages/` |
 | Plugins: 36 under `plugins/`, each with its tests | Working; `cd plugins && bun test` |

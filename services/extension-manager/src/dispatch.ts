@@ -96,7 +96,7 @@ export function formatOverview(extensions: Map<string, FoundExtension>): string 
     for (const extension of found) rows.push([extension.word, extension.help || (found.length === 1 ? (summary ?? '') : '')]);
   }
   // An alias is shown where the command it stands for is installed.
-  for (const alias of ALIASES) if (resolveExtension(alias.to, extensions)) rows.push([alias.from.join(' '), alias.help]);
+  for (const alias of ALIASES) if (!alias.hidden && resolveExtension(alias.to, extensions)) rows.push([alias.from.join(' '), alias.help]);
   rows.push(...BUILT_IN);
   const width = Math.min(WORD_COLUMN, Math.max(...rows.map(([word]) => word.length)));
   const missing = CATALOG.filter((entry) => !byPackage.has(entry.package));
@@ -193,7 +193,7 @@ export async function main(given: string[], extensions: Map<string, FoundExtensi
       const split = given.indexOf('--');
       const before = expandAlias(given.slice(1, split === -1 ? undefined : split).filter((word) => word !== ''));
       const current = split === -1 ? '' : (given[split + 1] ?? '');
-      const top = [...new Set([...[...extensions.values()].map((extension) => extension.word.split('-')[0]!), ...ALIASES.map((alias) => alias.from[0]!), ...BUILT_IN.map(([word]) => word), 'whoami', 'version'])];
+      const top = [...new Set([...[...extensions.values()].map((extension) => extension.word.split('-')[0]!), ...ALIASES.filter((alias) => !alias.hidden).map((alias) => alias.from[0]!), ...BUILT_IN.map(([word]) => word), 'whoami', 'version'])];
       for (const word of completeWords(before, current, extensions, top)) console.log(word);
       return 0;
     }
