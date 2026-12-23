@@ -20,7 +20,8 @@ genara extension uninstall model
 ```
 
 `extension install` runs npm, or bun when genara itself was installed with bun (`GENARA_PACKAGE_MANAGER=npm|bun`
-decides instead). It also takes any npm package that brings `genara-<word>` executables. A command whose extension is
+decides instead). With npm it installs into the prefix genara itself lives in, so a second genara under another
+`--prefix` keeps its own extensions. It also takes any npm package that brings `genara-<word>` executables. A command whose extension is
 missing names the install command; in a terminal it offers to install it right away. `genara <a> <b> ...` runs `genara-<a>-<b>`
 when there is one, else `genara-<a>` with `<b> ...`, so anyone can add a command by putting an executable
 `genara-<word>` on the PATH. From a checkout, `bun run genara <command>` runs the extensions from source.
