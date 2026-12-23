@@ -1,8 +1,9 @@
 # Connections and flows: one graph, workflows as views
 
 Status: **agreed in its core, not implemented** (Raphael, 2026-12-23). The names are `connections` and `flows`. Access
-lives only in the graph of connections; flows only reference connections. One element may stand twice on a flow. The short forms `databases link` and `tools link` go away. How a flow gets created is still
-open (see [Open questions](#open-questions)). `@genara-io/model` lives in this repository and is the contract: the
+lives only in the graph of connections; flows only reference connections. A connection starts at an identity, a workload
+or an actor (roles included). A flow is a set of connections whose ends can be merged. The short forms `databases link`
+and `tools link` go away. How a flow gets created is still open (see [Open questions](#open-questions)). `@genara-io/model` lives in this repository and is the contract: the
 platform (project-service, history-service, mcp-server, web-frontend, plugin-runner) follows this document.
 
 ## Why
@@ -29,10 +30,10 @@ Raphael's request (2026-12-23):
 | Today | Here | What it is |
 |---|---|---|
 | connector (per workflow) | **connection** | One directed edge between two model elements, once per project. |
-| workflow | **flow** | A named, described view: which elements and which connections it shows, where they sit. |
-| workflow element | **node** (of a flow) | One element placed on one flow. One element may have several nodes on one flow. |
-| connector | **edge** (of a flow) | One connection drawn on one flow, between two of its nodes. |
-| actor element (per workflow) | **actor** | A named outside caller ("World", "Admin"), once per project. |
+| workflow | **flow** | A named, described set of connections, and where their ends sit. |
+| workflow element | **node** (of a flow) | One placed end, or several merged ends of the same element. One element may have several nodes on one flow. |
+| connector | **edge** (of a flow) | One connection of the flow, between two of its nodes. |
+| actor element (per workflow), allowed role, "any signed-in caller" | **actor** | An identity that is no workload: anyone (`World`), any signed-in caller, a role of the token, or a named caller. Once per project. |
 | `accessControlAllowList`, the "Accesses of …" list | (removed) | Derived from the connections; nothing stores access beside them. |
 
 ## Schema (spec 13.0.0)
@@ -48,7 +49,15 @@ type ElementRef =
   | { type: 'externalTool'; id: string; endpointKey?: string } // spec.externalTools, optionally one manifest endpoint
   | { type: 'actor'; id: string };         // spec.actors
 
-spec.actors: Record<ActorId, { name: string; description?: string }>;
+spec.actors: Record<ActorId, {
+  name: string;
+  description?: string;
+  identity:
+    | { kind: 'public' }                 // World: no token needed
+    | { kind: 'authenticated' }          // any valid token
+    | { kind: 'role'; role: string }     // a token whose role claim holds this value
+    | { kind: 'named' };                 // a caller the model names but does not check (today's named actors)
+}>;
 
 spec.connections: Record<ConnectionId, {
   from: ElementRef;
@@ -68,9 +77,11 @@ spec.flows: Record<FlowId, {
 // removed: spec.workflows, spec.accessControlAllowList
 ```
 
-Roles and "any signed-in caller" are no element today: the allow list carries them as `actorType` `ROLE` and
-`AUTHENTICATED`, and the local database keeps them on the endpoint (`allowedRoles`, `authenticatedAccess`). Where they
-go once the allow list is gone is [open](#open-questions).
+A caller proves who it is with a claim in its token either way: a workload with its SPIFFE identity, a person with a role.
+So roles are actors like `World`, and a connection says which identity may call, workload or actor alike (Raphael,
+2026-12-23). The access tab and the endpoint fields `allowedRoles` and `authenticatedAccess` go away. Network plugins
+draw network rules from workload → workload connections only; an actor connection is a token rule at the callee and,
+for `public`, an exposure at the edge of the cluster. The deny-all marker stays on the endpoint.
 
 ### Stable ids
 
@@ -85,9 +96,18 @@ A **connection id is derived from its two ends**, not from a counter:
   everywhere (cascade).
 
 A **flow id** stays the workflow id it was migrated from; new flows get an id as workflows do today. **Node and edge keys**
-are keys within their flow, as element and connector keys are today, and they keep those keys in the migration. One
-element may have several nodes on one flow, for readability. That is why an edge names its two nodes and not only its
-connection: with two boxes of the same element, the edge must say which box it leaves or reaches.
+are keys within their flow, as element and connector keys are today, and they keep those keys in the migration.
+
+### A flow is a set of connections
+
+A flow holds connections. Each connection has two ends, and each end sits somewhere on the canvas. Ends of the **same
+element** can be merged into one node: A→B and B→C merged at B read as A→B→C. Merging works for any two ends of one
+element, so A→B and A→C merged at A fan out, and A→C and B→C merged at C fan in. Ends left apart show one element several
+times, which keeps a crowded flow readable. That is why an edge names its two nodes and not only its connection.
+
+- Adding a connection to a flow merges each end into the node of its element when the flow has exactly one; otherwise it
+  places a new node. Splitting a node and merging two nodes are canvas actions.
+- A flow stores no order. The reading order is the direction of the connections.
 
 ### Positions
 
@@ -98,7 +118,8 @@ command line never sends coordinates.
 ### Actors
 
 Actors are **per project**, not shared across projects. Within a project the migration deduplicates them by name, trimmed
-and case-insensitive. `World` stays the reserved actor that makes an endpoint public (the rule in mcp-server and
+and case-insensitive. Every project has `World` (`public`) and `Signed in` (`authenticated`); a role actor is created on
+first use. `World` stays the reserved actor that makes an endpoint public (the rule in mcp-server and
 `query_access`/`set_access`). Duplicating a project copies its actors with new ids, as every other element (decision of
 2026-12-22).
 
@@ -109,8 +130,13 @@ and case-insensitive. `World` stays the reserved actor that makes an endpoint pu
 3. `access` only on a connection into a database.
 4. Every edge names an existing connection and two nodes of its flow. The refs of those nodes are the connection's `from`
    and `to`, in that order.
-5. Deleting an element deletes its connections, and its nodes and edges in every flow. Deleting a connection removes its
-   edges from every flow. Removing an edge from one flow only hides the connection there.
+5. Deleting an element deletes its connections, and its nodes and edges in every flow. Removing an edge from one flow only
+   hides the connection there; it takes no access away. Deleting a flow takes no access away either.
+6. A connection that flows still draw is not deleted silently: `canDelete` names those flows, and the delete removes the
+   connection from them only when the caller confirms (`--yes` on the command line; without a terminal and without
+   `--yes` it is a conflict that lists the flows).
+7. A connection that no flow draws is valid, and it is a **warning**: nothing explains why the access exists, so it may be
+   one to delete. The connection register, the canvas and `genara pull` show it.
 
 ## Allowed pairs and direction
 
@@ -126,6 +152,9 @@ arrows:
 | service, endpoint, process | event | the service sends the event | plugin-sdk graph `senders`, kafka, nats |
 | event | service, endpoint, process | the service receives the event | `receivers` |
 | cronJob | process | the cron job starts the process | `cronJobLayout` |
+
+An actor is any of `World`, `Signed in`, a role or a named caller. An actor connection says that callers with that identity
+may call; for a role it replaces `allowedRoles`, for `Signed in` `authenticatedAccess`.
 
 **One direction only:** database, cron job and actor pairs, because nothing flows out of a database, into a cron job or
 into an actor. For these the command line flips the arguments.
@@ -150,7 +179,9 @@ For each project, deterministic and idempotent:
    dropped and reported in the migration log, the way `workflowIssues` reports it today.
 3. **Stored access without an arrow:** every allowed entry of a stored allow list (the platform's "Accesses of …") whose
    pair no arrow draws becomes a connection as well (service, endpoint or named actor → endpoint), so no access is lost.
-   It lands in no flow. On the Digital Twin 21 of 78 service connections exist only there.
+   It lands in no flow, so it shows as a warning. On the Digital Twin 21 of 78 service connections exist only there.
+   Entries of `actorType` `ROLE` become role actors and their connections; `AUTHENTICATED` becomes a connection from
+   `Signed in`.
 4. **Flows:** every workflow becomes a flow with the same id, name and description. Each element becomes a node with
    the same key and position, so two boxes of one element stay two nodes. Each connector becomes an edge with the same
    key, naming the connection it became and its two nodes.
@@ -204,7 +235,9 @@ easy way Raphael wants. A flow collected automatically from one entry point (`--
 | project-service prisma `model Workflow` (`workflow`, schema.prisma:410) | Tables for connections (id derived as above), actors and flows (nodes and connection ids). A data migration applies the algorithm above to every project. |
 | history-service | Stores spec 13 versions. Versions with `workflows` stay as stored and are read through the migration `12 → 13`, so `restore_version` and diffs keep working on them. A restore writes the migrated spec 13. Diffs use the stable connection ids, so an old and a new version compare connection by connection. |
 | mcp-server (8 workflow tools) | `connect` and `disconnect` replace `add_workflow_steps` and `remove_workflow_elements` for agents, with the recognition rules above and conflicts that list the ids. `create/get/list/update/delete_flow`, `layout_flow`. The `World` rule reads `spec.actors`. |
-| web-frontend canvas | A canvas edits one flow. Drawing an edge creates the connection (or finds it) and adds the edge to the flow. Saving a flow that adds connections says how many before it does. Deleting a flow or an edge takes no access away. A connection register lists the whole graph and marks connections that no flow draws. The access tab and "Accesses of …" go away. |
+| web-frontend canvas | A canvas edits one flow. Drawing an edge creates the connection (or finds it) and adds the edge to the flow. Saving a flow that adds connections says how many before it does. Deleting a flow or an edge takes no access away. |
+| web-frontend connections tab | The whole graph as one flowchart, from the same data as the flows: creating an access is drawing one edge, no workflow needed. Connections that no flow draws are marked as warnings. |
+| web-frontend access tab of an element | Becomes a view on its connections, of every kind: services, endpoints, roles and other actors, events, external tools, databases. "Accesses of …" goes away. |
 | allow list / `query_access` | Derived from connections through `effectiveAccess`, as today from arrows. |
 | plugin-runner | Ships model 13 before any plugin pin moves to a version that reads `spec.connections`. |
 
@@ -227,18 +260,18 @@ easy way Raphael wants. A flow collected automatically from one entry point (`--
 - A flow is not collected automatically from an entry point (`--from`).
 - Access is the normalized graph of connections; flows reference connections and grant nothing. The stored allow list
   goes away, its entries without an arrow become connections in the migration.
+- Roles and any signed-in caller are actors, the `from` of a connection like a workload: a connection says which
+  identity may call. The access tab becomes a view on connections.
+- Deleting a connection that flows draw needs a confirmation that names them (`canDelete`).
+- A flow is a set of connections; ends of the same element can be merged. No stored order.
+- A connection that no flow draws is a warning.
 
 ## Open questions
 
 1. **Creating a flow.** How does someone get from a set of connections to a readable flow with little effort, on the
    command line and in the studio?
-2. **Roles and "any signed-in caller".** Either as the `from` of a connection (a ref type `role` and one for any signed-in
-   caller; the access tab goes away, and network plugins must skip them, as `edgesOf` skips `ROLE` and `AUTHENTICATED`
-   today), or as fields of the endpoint (`allowedRoles`, `authenticatedAccess`, as the local database stores them; no
-   network plugin sees them). The deny-all marker stays on the endpoint either way.
-3. **Deleting a connection that flows draw.** This document removes its edges from every flow (invariant 5). The
-   alternative proposed on 2026-12-23: refuse while any flow still draws it.
-4. **Order within a flow.** A flow here is nodes and edges with positions; the proposal of 2026-12-23 has ordered steps
-   (`steps: { edgeId }[]`) and one position per element. Ordered steps alone cannot place one element twice, which is
-   decided. If a reading order is wanted, an optional `order` on the edge adds it; the migration derives it from the arrow
-   direction, and branches need someone to sort them.
+2. **Connections from the command line and the warning.** A connection made on the command line lands in no flow, so it is
+   a warning until someone draws it on one. Proposal: `genara model connections <a> <b> --flow <flow>` adds it to a flow
+   in the same call, and the skill tells agents to name one.
+3. **Named actors.** Today's named actors ("Admin") check nothing. The migration keeps them as `named`; whether each
+   becomes a role is for the project owner to decide.
