@@ -6,16 +6,14 @@
 # Two jobs, so the catalog token never meets code of this repository or of its dependencies:
 # - build has no secret and no id-token. It installs, tests and builds every plugin into the body /publish takes
 #   (scripts/build-catalog.ts), and uploads those files as an artifact.
-# - publish runs in the environment "catalog" and only posts those files with curl. It checks nothing out and
-#   installs nothing. Only this job may ask GitHub for an OIDC token (id-token: write).
+# - publish only posts those files with curl. It checks nothing out and installs nothing. Only this job may ask
+#   GitHub for an OIDC token (id-token: write), and it runs only on main (the mode of build).
 #
-# Setup, once (Settings > Environments > New environment "catalog"):
-# - Deployment branches and tags: Selected branches, main only. GitHub enforces this, not the workflow.
-# - Required reviewers: whoever approves a catalog release.
-# - Trusted publisher on registry.genara.io for this repository and this workflow file, ref refs/heads/main.
-#   The job trades GitHub's OIDC token (audience registry.genara.io) at /oidc/token for a 15-minute publish token
-#   and ends it at /oidc/token/revoke when the step exits.
-#   There is no fallback: when the trade fails, the publish job fails.
+# Setup, once: a trusted publisher on registry.genara.io for this repository and this workflow file, ref refs/heads/main,
+# no environment, protected ref required; main is protected by branch protection.
+# The job trades GitHub's OIDC token (audience registry.genara.io) at /oidc/token for a 15-minute publish token
+# and ends it at /oidc/token/revoke when the step exits.
+# There is no fallback: when the trade fails, the publish job fails.
 name: Publish plugins to the catalog
 
 on:
@@ -114,7 +112,6 @@ jobs:
     needs: build
     if: needs.build.outputs.mode == 'publish'
     runs-on: ubuntu-latest
-    environment: catalog
     permissions:
       contents: read
       id-token: write
