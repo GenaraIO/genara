@@ -110,6 +110,7 @@ exec bun run start:prod
 # test.sh
 set -e
 cd "$(dirname "$0")/services/<service>"
+export DATABASE_URL="${DATABASE_URL:-file:$(mktemp -d)/test.db}"
 bun install
 bun run test
 ```
@@ -123,6 +124,9 @@ sleep 20
 curl -s -w ' %{http_code}\n' localhost:3999/<path>
 kill $!
 ```
+
+Stop it with `kill`, not with `pkill -f`: that pattern also matches the shell which runs the command, and ends it. Run the
+tests with `./test.sh`: it takes a new database file each time, so a second run does not meet the rows of the first.
 
 ## Change a project
 
