@@ -1,0 +1,77 @@
+# Runner: widely used harnesses under Harbor
+
+This runner runs real coding agents (Pi, Claude Code) through
+[Harbor](https://github.com/laude-institute/harbor) 0.28.0 against a local Ollama model. Every model call passes through
+`../agent-token-proxy`, which counts tokens the same way for every harness.
+
+## What one trial is
+
+A trial is one Harbor task from `../tasks/<task>/` with four steps: `build`, `fix`, `change`, `change-fix`.
+
+- Every step gets the same one-sentence prompt: ``Your task is in the folder `task/`.`` (run contract v3, 2026-12-15).
+- `build` puts `TASK.md` and `FIX.md` into `task/`, and in the Genara arm the one sentence `USE-GENARA.md`. Harbor uploads them from
+  `../tasks/<task>/steps/<step>/workdir/` and keeps the agent's session from step to step.
+- After each step a hidden check runs `tests/test.sh`. It runs the agent's `start.sh`, then the pytest suite of the
+  step over HTTP, then the agent's `test.sh`. Then it deletes `/tests`, so the next step cannot read the checks.
+- `test.sh`, `report.py` and the HTTP helpers `checks.py` exist once in `../tasks/shared/tests/`. `bench.py` copies them
+  into each task copy; a task's own `tests/` holds only its pytest files. Run a task only through `bench.py`.
+- Run contract v2 (2026-12-13): the agent writes `start.sh` (install, build, migrate, start) and `test.sh` (its own tests)
+  in the project root. Trials before v2 count as pilot runs.
+- `fix` gets only the failed checks in `task/FEEDBACK.md`. This is the one feedback round.
+- `change` adds `task/CHANGE.md` and removes the old `task/FEEDBACK.md`.
+- `change` runs only if `fix` passed every check (`min_reward = 1.0`).
+- The token cap counts all tokens including cache hits: library 30M, clinic 60M, festival 120M.
+
+## Files
+
+| File | Role |
+| --- | --- |
+| `bench.py` | Runs one trial on Harbor's Python API and writes `jobs/<trial>/meta.json`. |
+| `bench_agents.py` | Pi with a wrapper that an agent's `pkill -f node` cannot kill. |
+| `desktop.sh` | Sets up a project folder with `task/` for a manual run, for example in Claude Code Desktop. |
+| `digest.py` | Prints the tool calls of a trial, step by step. |
+| `images/base`, `images/bench` | `genara-bench:15`: both harnesses in one image, plus a bun copy that only the check uses. |
+| `images/genara-cli` | `genara-bench:16`: `genara-bench:15` plus the Genara CLI and its plugins under `/opt/genara`. The tasks run on it. |
+
+## Run
+
+Build the images first: `images/base` as `genara-bench-base:2`, then `images/bench` as `genara-bench:15`.
+Then fill `images/genara-cli/ctx/` with `GENARA_OSS=<OSS checkout> ./pack.sh` and build it as `genara-bench:16`; the head of `pack.sh` has the line.
+Create the model alias from `models/`: `ollama create qwen3.6:35b-a3b-coding-ctx65536-t1.0-pp1.5 -f models/qwen3.6-35b-a3b-coding-ctx65536-t1.0-pp1.5.Modelfile`.
+It sets temperature 1.0 and presence_penalty 1.5, Qwen's thinking default. At 0.2 the model looped while thinking (2026-12-15).
+Hermes left the benchmark on 2026-12-22; its trials stay in `jobs/`.
+Run `bench.py` with the Python that has Harbor 0.28.0 installed.
+
+```sh
+python bench.py library claude-code 1
+python bench.py library pi 1 --short
+python bench.py library pi 1 --arm genara
+python bench.py library oracle --short   # reference solution, checks the task
+```
+
+- Ollama listens on `127.0.0.1:11434`. `bench.py` starts the proxy on port 11435 when it is not running. It replaces an old token proxy there; any other process on the port stops the trial.
+- Each trial gets its own random proxy key. The proxy refuses a model call with an unknown or closed key.
+- `--short` runs only `build` and `fix`. Short trials count in no result.
+- Claude Code and Pi get `num_ctx` from Ollama's `/api/show`.
+- Ollama sometimes ends a turn with thinking only, and Pi then stops (ollama/ollama#18916). Since 0.40.25, Ollama reports a broken tool call as a stream error instead (`expected element type <function> but have <parameter>`), and Pi stops as well. The Pi extension `images/bench/continue-empty-turn.ts` sends `Continue.` after either turn, at most 3 times per step. `meta.json` records it as `piNudge`.
+- The Genara arm mounts `../sandbox/genara` as `/usr/local/bin/genara`. The plain arm runs the same image without it.
+- Harness versions live only in `images/bench/Dockerfile`. `bench.py` reads them and the OSS commit (`genaraCommit`) from the image labels; `meta.json` takes image and bun from the image too.
+- `meta.json` records the sampling values of the model alias (`sampling`) from Ollama's `/api/show` at the start.
+- Run trials one after another. The model is the bottleneck, not the ports.
+- `BENCH_DIR` sets the work folder for `jobs/`, `trials/` and `proxy.jsonl`. The default is this folder.
+
+## Where results land
+
+| File | Content |
+| --- | --- |
+| `jobs/<trial>/meta.json` | Task, harness, arm, seed, model, image, tokens, cap, `numCtx`, `short`, `error`. |
+| `jobs/<trial>/<task>__<id>/steps/<step>/verifier/reward.json` | `reward`, `passRate`, `pass`, `fail`, `total`, `serverUp`, `unitExit`. |
+| `jobs/<trial>/<task>__<id>/steps/<step>/verifier/detail.json` | The same plus the names of the failed checks. |
+| `proxy.jsonl` | One row per model call, with the trial name. |
+
+## Genara arm: tool surface
+
+The agent reaches Genara only through the shell command `genara`. No harness gets an MCP server, so all three see the
+same surface. The how-to is the OSS Agent Skill `skills/genara` of the image: the Genara arm sets `skills_dir` in
+`task.toml`, and Harbor copies the skill into the agent's skills. `genara guide` prints the same text. `USE-GENARA.md`
+only says to use Genara. Task-specific GENARA.md files are gone since 2026-12-23.

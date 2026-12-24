@@ -1,0 +1,6 @@
+jobs/
+logs/
+trials/
+*.jsonl
+*.out
+__pycache__/

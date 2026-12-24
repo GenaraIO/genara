@@ -1,0 +1,4 @@
+#!/bin/sh
+# The `genara` command of the Genara arm: the CLI of the image (/opt/genara), on node 24, plugins on disk, no registry.
+export PATH="/opt/genara/node/bin:/opt/genara/bin:$PATH" GENARA_REGISTRY_URL=
+exec /opt/genara/bin/genara "$@"

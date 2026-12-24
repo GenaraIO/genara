@@ -1,0 +1,14 @@
+.venv/
+.ipynb_checkpoints/
+__pycache__/
+.pytest_cache/
+out/
+# paper, drafts and figures live outside the repo (2026-12-09)
+paper/
+drafts/
+*.ipynb
+*.typ
+*.pdf
+*.svg
+*.png
+*.html

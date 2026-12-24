@@ -1,0 +1,10 @@
+# Qwen's thinking-mode default (huggingface.co/Qwen/Qwen3.6-35B-A3B, read 2026-12-15); temperature 0.2 looped while thinking.
+# Create with: ollama create qwen3.6:35b-a3b-coding-ctx65536-t1.0-pp1.5 -f models/qwen3.6-35b-a3b-coding-ctx65536-t1.0-pp1.5.Modelfile
+FROM qwen3.6:35b-a3b-coding
+PARAMETER num_ctx 65536
+PARAMETER temperature 1.0
+PARAMETER top_k 20
+PARAMETER top_p 0.95
+PARAMETER min_p 0
+PARAMETER presence_penalty 1.5
+PARAMETER repeat_penalty 1

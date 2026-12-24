@@ -1,0 +1,10 @@
+{
+  "name": "agent-token-proxy",
+  "version": "0.1.0",
+  "description": "Pass-through logging proxy for LLM servers: logs every request and raw response, counts tokens incl. cache hits across OpenAI, Anthropic and Ollama APIs, and caps tokens per benchmark trial.",
+  "type": "module",
+  "scripts": {
+    "start": "bun src/proxy.ts",
+    "test": "bun test"
+  }
+}
