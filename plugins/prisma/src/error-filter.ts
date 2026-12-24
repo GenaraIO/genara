@@ -2,7 +2,7 @@ import { applyModuleRegistration, type PluginContext } from '@genara-io/plugin-s
 import { inUnit, type Unit } from './units';
 
 // The runtime class is one for every client of the app, so one filter serves several databases.
-const ERROR_FILTER = `import { type ArgumentsHost, Catch, ConflictException, type HttpException, Module, NotFoundException } from '@nestjs/common';
+const ERROR_FILTER = `import { type ArgumentsHost, Catch, ConflictException, type HttpException, Logger, Module, NotFoundException } from '@nestjs/common';
 import { APP_FILTER, BaseExceptionFilter } from '@nestjs/core';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
 
@@ -15,8 +15,17 @@ const ANSWERS: Record<string, () => HttpException> = {
 
 @Catch(PrismaClientKnownRequestError)
 export class PrismaErrorFilter extends BaseExceptionFilter {
+  private readonly log = new Logger(PrismaErrorFilter.name);
+
   catch(error: PrismaClientKnownRequestError, host: ArgumentsHost) {
-    super.catch(ANSWERS[error.code]?.() ?? error, host);
+    const answer = ANSWERS[error.code]?.();
+    if (answer) {
+      const request = host.switchToHttp().getRequest<{ method?: string; route?: { path?: string } }>();
+      const hint = error.code === 'P2003' ? '. To delete the rows that refer to a deleted one with it, give their column on-delete=cascade in the model' : '';
+      // The last line of the message is the reason, the lines before it the call.
+      this.log.warn(\`\${request?.method} \${request?.route?.path} answers \${answer.getStatus()}: the database refused the query, \${error.code} \${error.message.trim().split('\\n').at(-1)}\${hint}\`);
+    }
+    super.catch(answer ?? error, host);
   }
 }
 

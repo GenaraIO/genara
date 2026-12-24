@@ -61,6 +61,8 @@ describe('genara/prisma with genara/sqlite', () => {
     // A unique column of the model that is broken was a 500 (benchmark).
     expect(store.read('services/billing-api/src/app.module.ts')).toContain('PrismaErrorModule');
     expect(store.read('services/billing-api/src/prisma-error.filter.ts')).toContain("P2002: () => new ConflictException(");
+    // Without a line in the log an agent looked for the 409 of a refused delete in its own code (benchmark).
+    expect(store.read('services/billing-api/src/prisma-error.filter.ts')).toContain('this.log.warn(`${request?.method} ${request?.route?.path} answers ${answer.getStatus()}');
   });
 
   it('takes an arrow from the whole service into the database like one from its endpoint', async () => {
