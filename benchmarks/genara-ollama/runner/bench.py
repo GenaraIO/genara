@@ -191,7 +191,7 @@ def build_agent(harness, key, num_ctx, versions):
 def build_cloud_agent(harness, budget, versions):
     # Pi has no web tools, so Claude Code gets none either.
     return AgentConfig(import_path='bench_agents:ClaudeCodeBudget', model_name=f'anthropic/{MODEL}', resume_trajectory=True, env=dict(NO_MEMORY),
-                       kwargs={'version': versions[harness], 'budget_usd': budget, 'disable_web_search': True, 'disallowed_tools': ACCOUNT_TOOLS})
+                       kwargs={'version': versions[harness], 'max_budget_usd': str(budget), 'disable_web_search': True, 'disallowed_tools': ACCOUNT_TOOLS})
 
 
 def read_claude_token(path):

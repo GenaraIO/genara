@@ -25,9 +25,10 @@ class PiPkillSafe(Pi):
 class ClaudeCodeBudget(ClaudeCode):
     """Claude Code with one budget for the whole trial: every step gets what the steps before it left."""
 
-    def __init__(self, *args: Any, budget_usd: float, **kwargs: Any):
+    def __init__(self, *args: Any, **kwargs: Any):
         super().__init__(*args, **kwargs)
-        self._budget_usd = float(budget_usd)
+        # Harbor's own option holds the budget of the trial; run() lowers it to what is left.
+        self._budget_usd = float(self.options.max_budget_usd)
         self._steps_run = 0
 
     def read_remaining_budget(self) -> float:

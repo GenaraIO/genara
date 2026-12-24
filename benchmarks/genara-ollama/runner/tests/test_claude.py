@@ -14,7 +14,7 @@ from harbor.models.agent.context import AgentContext
 
 class Budget(unittest.TestCase):
     def setUp(self):
-        self.agent = ClaudeCodeBudget(logs_dir=Path(tempfile.mkdtemp()), model_name='anthropic/claude-opus-5-6', budget_usd=20.0, version='2.1.345', disable_web_search=True)
+        self.agent = ClaudeCodeBudget(logs_dir=Path(tempfile.mkdtemp()), model_name='anthropic/claude-opus-5-6', max_budget_usd='20.0', version='2.1.345', disable_web_search=True)
 
     def run_step(self, cost_after):
         # The parent reads the flags when it runs, and Harbor stores the session's running cost afterwards.
@@ -80,6 +80,8 @@ class Token(unittest.TestCase):
             self.assertNotIn('secret-1', config.model_dump_json())
             self.assertTrue(config.resume_trajectory)
             self.assertEqual(config.env, {'CLAUDE_CODE_DISABLE_AUTO_MEMORY': '1'})
+            # Harbor refuses an option it does not know before the trial starts.
+            ClaudeCodeBudget.preflight(kwargs=config.kwargs, env=config.env)
             agent = ClaudeCodeBudget(logs_dir=self.dir, model_name=config.model_name, **config.kwargs)
             self.assertIn('--disallowedTools RemoteTrigger,SendMessage,ListAgents,WebSearch,WebFetch', agent.build_cli_flags())
             env = agent._resolve_auth_env()
