@@ -20,5 +20,5 @@ RUN export PATH=/opt/genara/node/bin:/opt/genara/bin:$PATH GENARA_REGISTRY_URL= 
     echo "$register" | genara studio api | grep -q '"status":201' && genara init probe --json > /dev/null && \
     genara install genara/nestjs --yes --json > /dev/null && \
     genara model services create --name books --base-url /books --json > /dev/null && \
-    genara pull --json > /dev/null && test -f services/books/src/books.controller.ts && cd / && rm -rf /tmp/probe
+    genara pull --json > /dev/null && test -f services/books/src/books/books.service.ts && cd / && rm -rf /tmp/probe
 LABEL genara.bench.genara-oss=$GENARA_OSS_COMMIT
