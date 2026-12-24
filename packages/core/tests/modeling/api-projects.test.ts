@@ -37,6 +37,19 @@ describe('project routes', () => {
     expect((renamed.body as { slug: string }).slug).toBe('shop');
   });
 
+  it('says in the list how many services and endpoints each project has', async () => {
+    const { id } = (await call('POST', 'project', { name: 'Counted' })).body as { id: string };
+    const service = (await call('POST', `project/${id}/services`, { name: 'api' })).body as { id: string };
+    await call('POST', `project/${id}/services`, { name: 'web' });
+    await call('POST', `project/${id}/services/${service.id}/endpoints`, { name: 'getOrders', method: 'GET', path: '/orders' });
+    await call('POST', 'project', { name: 'Bare' });
+
+    const { data } = (await call('GET', 'project')).body as { data: { slug: string; serviceCount: number; endpointCount: number }[] };
+    const counts = (slug: string) => data.filter((project) => project.slug === slug).map((project) => [project.serviceCount, project.endpointCount]);
+    expect(counts('counted')).toEqual([[2, 1]]);
+    expect(counts('bare')).toEqual([[0, 0]]);
+  });
+
   it('finds a project by a name only it has, case ignored, never by a name two share', async () => {
     const own = (await call('POST', 'project', { name: 'Name Lookup', slug: 'name-lookup' })).body as { id: string };
     expect(((await call('GET', 'project/name lookup')).body as { id: string }).id).toBe(own.id);
