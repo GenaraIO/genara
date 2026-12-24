@@ -127,7 +127,10 @@ The service holds a Prisma client per database file, one model per table. Fields
 ${lines.join('\n')}
 
 \`bun run start:prod\` and \`bun run test\` migrate the file first; \`bun run db:migrate\` does it alone. Change tables in the
-Genara model and pull: that writes the next migration.
+Genara model and pull: that writes the next migration. Leave \`databases/\` as it is. A relative path in the address counts
+from this folder.
+
+A test needs no server: create the service with its client, \`new <Service>(${files.map((file) => `new ${className(file.name)}()`).join(', ')})\`, and call its methods.
 `;
   const at = readme.indexOf('## Endpoints');
   return at === -1 ? `${readme.trimEnd()}\n\n${section}` : `${readme.slice(0, at)}${section}\n${readme.slice(at)}`;

@@ -72,8 +72,9 @@ Run every `genara` command in the project folder.
 
 ## Write the logic
 
-The pull generates routes, status codes, request validation (400, also for unknown fields), tables, migrations and the
-database client. Do not write or change these by hand.
+The pull generates routes, status codes, request validation (400, also for unknown fields), tables, migrations, the
+database client and `main.ts`, which listens on `PORT` on every address. All of it works as it is. Do not write or change
+it by hand, least of all in `databases/`.
 
 - `services/<service>/README.md` lists the database client and the commands. Read it first.
 - `services/<service>/src/<service>.service.ts`: write one method per endpoint here.
@@ -82,16 +83,45 @@ database client. Do not write or change these by hand.
 - Throw `NotFoundException` for 404 and `ConflictException` for 409, both from `@nestjs/common`.
 - The database client returns columns (`created_at`); build the answer with the field names of the task (`createdAt`).
 
-## Run it
+## Run and test it
 
-In `services/<service>/`:
+In `services/<service>/`: `bun install`, `bun run build`, then `bun run start:prod`. The start migrates the database
+first. The port comes from `PORT`, the database file from `DATABASE_URL`; a relative path counts from this folder.
 
-- `bun install`, then `bun run build`, then `bun run start:prod`. The start migrates the database first. The port comes
-  from `PORT`, the database file from `DATABASE_URL`.
-- `bun run test` runs `src/**/*.test.ts`. Tests import `describe`, `it` and `expect` from `bun:test`.
+`bun run test` runs `src/**/*.test.ts` and migrates the database first. A test needs no server: it calls the methods of
+the service class, `new <Service>Service(new <Database>PrismaService())`. It imports `describe`, `it` and `expect` from
+`bun:test`.
 
-A script in the project root, such as `start.sh`, first changes into the folder of the service:
-`cd "$(dirname "$0")/services/<service>"`.
+When the task asks for scripts in the project root, these are enough. `exec` lets `kill` stop the server.
+
+```sh
+#!/bin/sh
+# start.sh
+set -e
+cd "$(dirname "$0")/services/<service>"
+bun install
+bun run build
+exec bun run start:prod
+```
+
+```sh
+#!/bin/sh
+# test.sh
+set -e
+cd "$(dirname "$0")/services/<service>"
+bun install
+bun run test
+```
+
+Try the server once, with a new database file, and stop it:
+
+```sh
+rm -f /tmp/try.db
+PORT=3999 DATABASE_URL=file:/tmp/try.db ./start.sh > /tmp/try.log 2>&1 &
+sleep 20
+curl -s -w ' %{http_code}\n' localhost:3999/<path>
+kill $!
+```
 
 ## Change a project
 
