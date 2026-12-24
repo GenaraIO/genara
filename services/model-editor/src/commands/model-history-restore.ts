@@ -8,7 +8,7 @@ export function register(program: Command): void {
   commandFor(program, ["model","history","restore"])
     .description("bring an element back to an earlier version; the restore is itself a new version")
     .requiredOption("--project <project>", "the project: its id, slug or name")
-    .requiredOption("--entity-type <entity-type>", "kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, PROCESS, CRON_JOB, WORKFLOW or PLUGIN")
+    .requiredOption("--entity-type <entity-type>", "kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, FUNCTION, CRON_JOB, FLOW, CONNECTION, ACTOR, WORKLOAD or PLUGIN")
     .requiredOption("--entity <entity>", "id of the element")
     .requiredOption("--version <number>", "number of the version to restore; to redo, restore the version before the revert", parseNumber)
     .action(async (...values: unknown[]) => {

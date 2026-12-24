@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsArray } from 'class-validator';
+import { IsString, IsOptional, IsBoolean, IsArray } from 'class-validator';
 import { UpdateEndpointResponseBody } from './update-endpoint-response-body.dto';
 import { UpdateEndpointResponseDataTypes } from './update-endpoint-response-data-types.dto';
 
@@ -28,6 +28,9 @@ export class UpdateEndpoint {
   @IsString()
   @IsOptional()
   headerDatatypeId?: string;
+  @IsBoolean()
+  @IsOptional()
+  denyAll?: boolean;
   @IsString()
   @IsOptional()
   formDatatypeId?: string;

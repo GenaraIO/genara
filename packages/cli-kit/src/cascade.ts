@@ -24,7 +24,7 @@ export function describeCascade(check: Check): string[] {
     });
 }
 
-const isInUse = (error: unknown): boolean => error instanceof CliError && error.code === 'conflict' && /_IN_USE|_REFERENCED|_HAS_DEPENDENTS/.test(error.message);
+const isInUse = (error: unknown): boolean => error instanceof CliError && error.code === 'conflict' && /_IN_USE|_IN_FLOWS|_REFERENCED|_HAS_DEPENDENTS/.test(error.message);
 
 /** A delete that asks before it takes what uses the entry along; every other request goes out as it is. */
 export async function deleteAskingFirst(request: Request, send: Send, deps: CascadeDeps): Promise<unknown> {
@@ -44,6 +44,27 @@ export async function deleteAskingFirst(request: Request, send: Send, deps: Casc
     if (!deps.yes && !(await deps.ask('Delete them together? [y/N] '))) throw new CliError('usage', 'nothing deleted');
     const answer = await send({ ...request, query: { ...request.query, cascade: true, plan: check.planHash } });
     deps.say(`Deleted the ${noun} and what used it.`);
+    return answer;
+  }
+}
+
+/**
+ * A write the API refuses with what goes with it and a plan in the answer (revoke-all, while flows draw the
+ * connections): asks as a delete does, then sends it again with cascade and that plan.
+ */
+export async function sendAskingFirst(request: Request, send: Send, deps: CascadeDeps, what: { doing: string; done: string }): Promise<unknown> {
+  try {
+    return await send(request);
+  } catch (error) {
+    // The plan comes in the refusal: under params locally, at the top on the platform.
+    const body = error instanceof CliError ? (error.body as (Check & { params?: Check }) | undefined) : undefined;
+    const check = body?.params ?? body;
+    if (!isInUse(error) || !check?.planHash || (!deps.yes && !deps.interactive)) throw error;
+    deps.say(`${what.doing}:`);
+    for (const line of describeCascade(check)) deps.say(line);
+    if (!deps.yes && !(await deps.ask('Go on? [y/N] '))) throw new CliError('usage', 'nothing changed');
+    const answer = await send({ ...request, query: { ...request.query, cascade: true, plan: check.planHash } });
+    deps.say(what.done);
     return answer;
   }
 }

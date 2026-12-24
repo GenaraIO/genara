@@ -7,7 +7,7 @@ import { call, print } from '../transport.js';
 export function register(program: Command): void {
   commandFor(program, ["model","cron-jobs","can-delete"])
     .description("check whether a cron job can be deleted")
-    .addHelpText('after', "\nLists the workflow steps and plugins that still use it.")
+    .addHelpText('after', "\nLists the connections, flows and plugins that still use it.")
     .argument("<id>", "id of the cron job")
     .requiredOption("--project <project>", "id of the project")
     .action(async (...values: unknown[]) => {

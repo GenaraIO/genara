@@ -18,18 +18,21 @@ export class CliError extends Error {
   readonly status?: number;
   /** How long the server asked to wait before trying again (its Retry-After header), when it said. */
   readonly retryAfterMs?: number;
+  /** The answer of a refused request, for a caller that acts on its details (the plan of a refused delete). */
+  readonly body?: unknown;
 
   constructor(
     readonly code: string,
     message: string,
     readonly hint?: string,
-    details: { status?: number; retryAfterMs?: number } = {},
+    details: { status?: number; retryAfterMs?: number; body?: unknown } = {},
   ) {
     super(message);
     this.name = 'CliError';
     this.exit = getExitCode(code);
     if (details.status !== undefined) this.status = details.status;
     if (details.retryAfterMs !== undefined) this.retryAfterMs = details.retryAfterMs;
+    if (details.body !== undefined) this.body = details.body;
   }
 }
 

@@ -1,9 +1,12 @@
-import { IsString, IsOptional, IsArray } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, IsArray } from 'class-validator';
 import { CreateEndpointResponseBody } from './create-endpoint-response-body.dto';
 import { CreateEndpointResponseDataTypes } from './create-endpoint-response-data-types.dto';
 
 
 export class CreateEndpoint {
+  @IsBoolean()
+  @IsOptional()
+  denyAll?: boolean;
   @IsString()
   name: string;
   @IsString()

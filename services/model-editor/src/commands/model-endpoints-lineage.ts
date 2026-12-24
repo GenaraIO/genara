@@ -6,7 +6,7 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["model","endpoints","lineage"])
-    .description("show what calls an endpoint in the workflows and what it calls")
+    .description("list the flows that show an endpoint")
     .argument("<id>", "id of the endpoint")
     .requiredOption("--project <project>", "id of the project")
     .requiredOption("--service <service>", "id of the service")

@@ -8,7 +8,7 @@ describe('explainRefusal', () => {
     expect(resourceOf(path)).toEqual({ resource: 'services', id: 's-1' });
     expect(resourceOf('/project-service/p-1/data-types')).toEqual({ resource: 'data-types', id: undefined });
     expect(resourceOf('/project-service/p-1/services/s-1/endpoints/e-1/can-delete')).toEqual({ resource: 'endpoints', id: 'e-1' });
-    expect(resourceOf('/project-service/p-1/services/s-1/processes')).toEqual({ resource: 'processes', id: undefined });
+    expect(resourceOf('/project-service/p-1/services/s-1/endpoints')).toEqual({ resource: 'endpoints', id: undefined });
     expect(resourceOf('/project-service/p-1/services/s-1/duplicate')).toEqual({ resource: 'services', id: 's-1' });
   });
 

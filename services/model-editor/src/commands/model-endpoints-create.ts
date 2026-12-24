@@ -21,6 +21,7 @@ export function register(program: Command): void {
     .option("--form-datatype-id <form-datatype-id>", "id of the data type of the form fields")
     .option("--response-body <json>", "the answer for status 200, as JSON: {\"dataTypeId\": \"<id>\"}", parseJson)
     .option("--response-data-types <json...>", "the answers per status code, as JSON: {\"httpStatusCode\": 201, \"dataTypeId\": \"<id>\", \"isArray\": false}", collect(parseJson))
+    .option("--deny-all", "refuse every caller, whatever its connections say")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {
@@ -37,12 +38,13 @@ export function register(program: Command): void {
       "formDatatypeId": options["formDatatypeId"],
       "responseBody": options["responseBody"],
       "responseDataTypes": options["responseDataTypes"],
+      "denyAll": options["denyAll"],
       } as ModelEndpointsCreateArgs;
       print(
         await call({
         method: "POST",
         path: `/project-service/${encodeURIComponent(String(args["project"]))}/services/${encodeURIComponent(String(args["service"]))}/endpoints`,
-        body: { "name": args["name"], "method": args["method"], "path": args["path"], "description": args["description"], "queryParamDatatypeId": args["queryParamDatatypeId"], "pathParamDatatypeId": args["pathParamDatatypeId"], "bodyDatatypeId": args["bodyDatatypeId"], "headerDatatypeId": args["headerDatatypeId"], "formDatatypeId": args["formDatatypeId"], "responseBody": args["responseBody"], "responseDataTypes": args["responseDataTypes"] },
+        body: { "name": args["name"], "method": args["method"], "path": args["path"], "description": args["description"], "queryParamDatatypeId": args["queryParamDatatypeId"], "pathParamDatatypeId": args["pathParamDatatypeId"], "bodyDatatypeId": args["bodyDatatypeId"], "headerDatatypeId": args["headerDatatypeId"], "formDatatypeId": args["formDatatypeId"], "responseBody": args["responseBody"], "responseDataTypes": args["responseDataTypes"], "denyAll": args["denyAll"] },
       }),
       );
     });

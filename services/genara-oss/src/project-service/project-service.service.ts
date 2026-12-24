@@ -1,7 +1,9 @@
 import { Inject, Injectable, NotImplementedException, forwardRef } from '@nestjs/common';
-import { AccessControlFilter } from '../dto/access-control-filter.dto';
 import { AttachRuleSetFields } from '../dto/attach-rule-set-fields.dto';
+import { ConnectionQuery } from '../dto/connection-query.dto';
+import { CreateActor } from '../dto/create-actor.dto';
 import { CreateCollection } from '../dto/create-collection.dto';
+import { CreateConnection } from '../dto/create-connection.dto';
 import { CreateCronJob } from '../dto/create-cron-job.dto';
 import { CreateDataType } from '../dto/create-data-type.dto';
 import { CreateDatabase } from '../dto/create-database.dto';
@@ -9,35 +11,38 @@ import { CreateEndpoint } from '../dto/create-endpoint.dto';
 import { CreateEnum } from '../dto/create-enum.dto';
 import { CreateEvent } from '../dto/create-event.dto';
 import { CreateExternalTool } from '../dto/create-external-tool.dto';
-import { CreateProcess } from '../dto/create-process.dto';
+import { CreateFlow } from '../dto/create-flow.dto';
+import { CreateFunction } from '../dto/create-function.dto';
 import { CreateProjectRequest } from '../dto/create-project-request.dto';
 import { CreateProjectResponse } from '../dto/create-project-response.dto';
 import { CreateRuleSet } from '../dto/create-rule-set.dto';
 import { CreateService } from '../dto/create-service.dto';
 import { CreateTable } from '../dto/create-table.dto';
 import { CreateVariable } from '../dto/create-variable.dto';
-import { CreateWorkflow } from '../dto/create-workflow.dto';
+import { CreateWorkload } from '../dto/create-workload.dto';
 import { DeleteProjectResponse } from '../dto/delete-project-response.dto';
 import { DeleteQuery } from '../dto/delete-query.dto';
 import { DesignHintDraft } from '../dto/design-hint-draft.dto';
 import { DuplicateProject } from '../dto/duplicate-project.dto';
 import { FindProjectResponse } from '../dto/find-project-response.dto';
 import { FindProject } from '../dto/find-project.dto';
+import { FlowCanvas } from '../dto/flow-canvas.dto';
+import { FlowConnection } from '../dto/flow-connection.dto';
+import { FunctionQuery } from '../dto/function-query.dto';
 import { GetProjectResponse } from '../dto/get-project-response.dto';
+import { GrantAllConnections } from '../dto/grant-all-connections.dto';
 import { ImportProject } from '../dto/import-project.dto';
 import { ImportVariables } from '../dto/import-variables.dto';
-import { LinkDatabase } from '../dto/link-database.dto';
-import { LinkExternalTool } from '../dto/link-external-tool.dto';
 import { PluginInstallationsQuery } from '../dto/plugin-installations-query.dto';
 import { PluginParams } from '../dto/plugin-params.dto';
 import { ProjectGraphResponse } from '../dto/project-graph-response.dto';
 import { ReplaceCollection } from '../dto/replace-collection.dto';
 import { ReplaceTable } from '../dto/replace-table.dto';
+import { RevokeAllConnections } from '../dto/revoke-all-connections.dto';
 import { ScanRepository } from '../dto/scan-repository.dto';
 import { SearchQuery } from '../dto/search-query.dto';
-import { SetManyAccessControl } from '../dto/set-many-access-control.dto';
 import { SlugAvailabilityQuery } from '../dto/slug-availability-query.dto';
-import { UnlinkExternalToolQuery } from '../dto/unlink-external-tool-query.dto';
+import { UpdateActor } from '../dto/update-actor.dto';
 import { UpdateCronJob } from '../dto/update-cron-job.dto';
 import { UpdateDataType } from '../dto/update-data-type.dto';
 import { UpdateDatabase } from '../dto/update-database.dto';
@@ -45,17 +50,16 @@ import { UpdateEndpoint } from '../dto/update-endpoint.dto';
 import { UpdateEnum } from '../dto/update-enum.dto';
 import { UpdateEvent } from '../dto/update-event.dto';
 import { UpdateExternalTool } from '../dto/update-external-tool.dto';
+import { UpdateFlow } from '../dto/update-flow.dto';
+import { UpdateFunction } from '../dto/update-function.dto';
 import { UpdateImportLeftover } from '../dto/update-import-leftover.dto';
 import { UpdatePlugin } from '../dto/update-plugin.dto';
-import { UpdateProcess } from '../dto/update-process.dto';
 import { UpdateProjectRequest } from '../dto/update-project-request.dto';
 import { UpdateProjectResponse } from '../dto/update-project-response.dto';
 import { UpdateRuleSet } from '../dto/update-rule-set.dto';
 import { UpdateService } from '../dto/update-service.dto';
 import { UpdateVariable } from '../dto/update-variable.dto';
-import { UpdateWorkflow } from '../dto/update-workflow.dto';
-import { UpsertAccessEntry } from '../dto/upsert-access-entry.dto';
-import { WorkflowCanvas } from '../dto/workflow-canvas.dto';
+import { UpdateWorkload } from '../dto/update-workload.dto';
 import { GenaraDbPrismaService } from '../genara-db.prisma.service';
 import { HistoryServiceService } from '../history-service/history-service.service';
 import { PluginServiceService } from '../plugin-service/plugin-service.service';
@@ -70,8 +74,8 @@ export class ProjectServiceService {
     private readonly genaraDbPrisma: GenaraDbPrismaService,
   ) {}
 
-  async accessControlMatrix(): Promise<void> {
-    throw new NotImplementedException('GET /:projectId/access-control/matrix');
+  async addFlowConnection(body: FlowConnection): Promise<void> {
+    throw new NotImplementedException('POST /:projectId/flows/:id/connections');
   }
 
   async addStar(): Promise<void> {
@@ -86,8 +90,16 @@ export class ProjectServiceService {
     throw new NotImplementedException('POST /:projectId/rule-sets/:id/fields');
   }
 
+  async canDeleteActor(): Promise<void> {
+    throw new NotImplementedException('GET /:projectId/actors/:id/can-delete');
+  }
+
   async canDeleteCollection(): Promise<void> {
     throw new NotImplementedException('GET /:projectId/collections/:id/can-delete');
+  }
+
+  async canDeleteConnection(): Promise<void> {
+    throw new NotImplementedException('GET /:projectId/connections/:id/can-delete');
   }
 
   async canDeleteCronJob(): Promise<void> {
@@ -114,8 +126,8 @@ export class ProjectServiceService {
     throw new NotImplementedException('GET /:projectId/events/:id/can-delete');
   }
 
-  async canDeleteProcess(): Promise<void> {
-    throw new NotImplementedException('GET /:projectId/services/:serviceId/processes/:id/can-delete');
+  async canDeleteFunction(): Promise<void> {
+    throw new NotImplementedException('GET /:projectId/functions/:id/can-delete');
   }
 
   async canDeleteRuleSet(): Promise<void> {
@@ -138,8 +150,16 @@ export class ProjectServiceService {
     throw new NotImplementedException('POST /:projectId/tables/design-hints');
   }
 
+  async createActor(body: CreateActor): Promise<void> {
+    throw new NotImplementedException('POST /:projectId/actors');
+  }
+
   async createCollection(body: CreateCollection): Promise<void> {
     throw new NotImplementedException('POST /:projectId/collections');
+  }
+
+  async createConnection(body: CreateConnection): Promise<void> {
+    throw new NotImplementedException('POST /:projectId/connections');
   }
 
   async createCronJob(body: CreateCronJob): Promise<void> {
@@ -170,8 +190,12 @@ export class ProjectServiceService {
     throw new NotImplementedException('POST /:projectId/external-tools');
   }
 
-  async createProcess(body: CreateProcess): Promise<void> {
-    throw new NotImplementedException('POST /:projectId/services/:serviceId/processes');
+  async createFlow(body: CreateFlow): Promise<void> {
+    throw new NotImplementedException('POST /:projectId/flows');
+  }
+
+  async createFunction(body: CreateFunction): Promise<void> {
+    throw new NotImplementedException('POST /:projectId/functions');
   }
 
   async createProject(body: CreateProjectRequest): Promise<CreateProjectResponse> {
@@ -194,16 +218,24 @@ export class ProjectServiceService {
     throw new NotImplementedException('POST /:projectId/variables');
   }
 
-  async createWorkflow(body: CreateWorkflow): Promise<void> {
-    throw new NotImplementedException('POST /:projectId/workflows');
+  async createWorkload(body: CreateWorkload): Promise<void> {
+    throw new NotImplementedException('POST /:projectId/workloads');
   }
 
   async dataTypeReferences(): Promise<void> {
     throw new NotImplementedException('GET /:projectId/data-types/references');
   }
 
+  async deleteActor(query: DeleteQuery): Promise<void> {
+    throw new NotImplementedException('DELETE /:projectId/actors/:id');
+  }
+
   async deleteCollection(query: DeleteQuery): Promise<void> {
     throw new NotImplementedException('DELETE /:projectId/collections/:id');
+  }
+
+  async deleteConnection(query: DeleteQuery): Promise<void> {
+    throw new NotImplementedException('DELETE /:projectId/connections/:id');
   }
 
   async deleteCronJob(query: DeleteQuery): Promise<void> {
@@ -234,8 +266,12 @@ export class ProjectServiceService {
     throw new NotImplementedException('DELETE /:projectId/external-tools/:id');
   }
 
-  async deleteProcess(query: DeleteQuery): Promise<void> {
-    throw new NotImplementedException('DELETE /:projectId/services/:serviceId/processes/:id');
+  async deleteFlow(): Promise<void> {
+    throw new NotImplementedException('DELETE /:projectId/flows/:id');
+  }
+
+  async deleteFunction(query: DeleteQuery): Promise<void> {
+    throw new NotImplementedException('DELETE /:projectId/functions/:id');
   }
 
   async deleteProject(): Promise<DeleteProjectResponse> {
@@ -258,8 +294,8 @@ export class ProjectServiceService {
     throw new NotImplementedException('DELETE /:projectId/variables/:id');
   }
 
-  async deleteWorkflow(): Promise<void> {
-    throw new NotImplementedException('DELETE /:projectId/workflows/:id');
+  async deleteWorkload(): Promise<void> {
+    throw new NotImplementedException('DELETE /:projectId/workloads/:id');
   }
 
   async detachRuleSetField(): Promise<void> {
@@ -294,10 +330,6 @@ export class ProjectServiceService {
     throw new NotImplementedException('DELETE /:projectId/external-tools/:id/draft');
   }
 
-  async discardProcessDraft(): Promise<void> {
-    throw new NotImplementedException('DELETE /:projectId/services/:serviceId/processes/:id/draft');
-  }
-
   async discardServiceDraft(): Promise<void> {
     throw new NotImplementedException('DELETE /:projectId/services/:id/draft');
   }
@@ -308,14 +340,6 @@ export class ProjectServiceService {
 
   async discardVariableDraft(): Promise<void> {
     throw new NotImplementedException('DELETE /:projectId/variables/:id/draft');
-  }
-
-  async discardWorkflowDraft(): Promise<void> {
-    throw new NotImplementedException('DELETE /:projectId/workflows/:id/draft');
-  }
-
-  async discardWorkflowMetaDraft(): Promise<void> {
-    throw new NotImplementedException('DELETE /:projectId/workflows/:id/meta-draft');
   }
 
   async duplicateProject(body: DuplicateProject): Promise<void> {
@@ -342,8 +366,20 @@ export class ProjectServiceService {
     throw new NotImplementedException('GET /trash');
   }
 
+  async flowPalette(): Promise<void> {
+    throw new NotImplementedException('GET /:projectId/flows/palette');
+  }
+
+  async getActor(): Promise<void> {
+    throw new NotImplementedException('GET /:projectId/actors/:id');
+  }
+
   async getCollection(): Promise<void> {
     throw new NotImplementedException('GET /:projectId/collections/:id');
+  }
+
+  async getConnection(): Promise<void> {
+    throw new NotImplementedException('GET /:projectId/connections/:id');
   }
 
   async getCronJob(): Promise<void> {
@@ -374,8 +410,16 @@ export class ProjectServiceService {
     throw new NotImplementedException('GET /:projectId/external-tools/:id');
   }
 
-  async getProcess(): Promise<void> {
-    throw new NotImplementedException('GET /:projectId/services/:serviceId/processes/:id');
+  async getFlow(): Promise<void> {
+    throw new NotImplementedException('GET /:projectId/flows/:id');
+  }
+
+  async getFlowCanvas(): Promise<void> {
+    throw new NotImplementedException('GET /:projectId/flows/:id/canvas');
+  }
+
+  async getFunction(): Promise<void> {
+    throw new NotImplementedException('GET /:projectId/functions/:id');
   }
 
   async getProject(): Promise<GetProjectResponse> {
@@ -398,36 +442,32 @@ export class ProjectServiceService {
     throw new NotImplementedException('GET /:projectId/variables/:id');
   }
 
-  async getWorkflow(): Promise<void> {
-    throw new NotImplementedException('GET /:projectId/workflows/:id');
+  async getWorkload(): Promise<void> {
+    throw new NotImplementedException('GET /:projectId/workloads/:id');
   }
 
-  async getWorkflowCanvas(): Promise<void> {
-    throw new NotImplementedException('GET /:projectId/workflows/:id/canvas');
+  async grantAllConnections(body: GrantAllConnections): Promise<void> {
+    throw new NotImplementedException('POST /:projectId/connections/grant-all');
   }
 
   async importVariables(body: ImportVariables): Promise<void> {
     throw new NotImplementedException('POST /:projectId/variables/import');
   }
 
-  async linkDatabase(body: LinkDatabase): Promise<void> {
-    throw new NotImplementedException('POST /:projectId/databases/:id/links');
+  async layoutFlow(): Promise<void> {
+    throw new NotImplementedException('POST /:projectId/flows/:id/layout');
   }
 
-  async linkExternalTool(body: LinkExternalTool): Promise<void> {
-    throw new NotImplementedException('POST /:projectId/external-tools/:id/links');
-  }
-
-  async listAccessControl(query: AccessControlFilter): Promise<void> {
-    throw new NotImplementedException('GET /:projectId/access-control/entries');
-  }
-
-  async listAllProcesses(): Promise<void> {
-    throw new NotImplementedException('GET /:projectId/processes');
+  async listActors(): Promise<void> {
+    throw new NotImplementedException('GET /:projectId/actors');
   }
 
   async listCollections(): Promise<void> {
     throw new NotImplementedException('GET /:projectId/collections');
+  }
+
+  async listConnections(query: ConnectionQuery): Promise<void> {
+    throw new NotImplementedException('GET /:projectId/connections');
   }
 
   async listCronJobs(): Promise<void> {
@@ -458,16 +498,20 @@ export class ProjectServiceService {
     throw new NotImplementedException('GET /:projectId/external-tools');
   }
 
+  async listFlows(): Promise<void> {
+    throw new NotImplementedException('GET /:projectId/flows');
+  }
+
+  async listFunctions(query: FunctionQuery): Promise<void> {
+    throw new NotImplementedException('GET /:projectId/functions');
+  }
+
   async listImportLeftovers(): Promise<void> {
     throw new NotImplementedException('GET /:projectId/import-leftovers');
   }
 
   async listPluginInstallations(query: PluginInstallationsQuery): Promise<void> {
     throw new NotImplementedException('GET /plugins/installations');
-  }
-
-  async listProcesses(): Promise<void> {
-    throw new NotImplementedException('GET /:projectId/services/:serviceId/processes');
   }
 
   async listRuleSets(): Promise<void> {
@@ -490,8 +534,8 @@ export class ProjectServiceService {
     throw new NotImplementedException('GET /:projectId/variables');
   }
 
-  async listWorkflows(): Promise<void> {
-    throw new NotImplementedException('GET /:projectId/workflows');
+  async listWorkloads(): Promise<void> {
+    throw new NotImplementedException('GET /:projectId/workloads');
   }
 
   async pluginsOverview(): Promise<void> {
@@ -514,8 +558,8 @@ export class ProjectServiceService {
     throw new NotImplementedException('POST /:projectId/import-leftovers/recheck');
   }
 
-  async removeAccessControl(): Promise<void> {
-    throw new NotImplementedException('DELETE /:projectId/access-control/entries/:id');
+  async removeFlowConnection(): Promise<void> {
+    throw new NotImplementedException('DELETE /:projectId/flows/:id/connections/:connectionId');
   }
 
   async removePlugin(params: PluginParams): Promise<void> {
@@ -542,8 +586,12 @@ export class ProjectServiceService {
     throw new NotImplementedException('POST /:projectId/restore');
   }
 
-  async saveWorkflowCanvas(body: WorkflowCanvas): Promise<void> {
-    throw new NotImplementedException('PUT /:projectId/workflows/:id/canvas');
+  async revokeAllConnections(query: DeleteQuery, body: RevokeAllConnections): Promise<void> {
+    throw new NotImplementedException('POST /:projectId/connections/revoke-all');
+  }
+
+  async saveFlowCanvas(body: FlowCanvas): Promise<void> {
+    throw new NotImplementedException('PUT /:projectId/flows/:id/canvas');
   }
 
   async scanImport(body: ScanRepository): Promise<void> {
@@ -555,23 +603,11 @@ export class ProjectServiceService {
   }
 
   async serviceDependencies(): Promise<void> {
-    throw new NotImplementedException('GET /:projectId/workflows/service-dependencies');
+    throw new NotImplementedException('GET /:projectId/connections/service-dependencies');
   }
 
-  async setAccessControl(body: UpsertAccessEntry): Promise<void> {
-    throw new NotImplementedException('PUT /:projectId/access-control/entries');
-  }
-
-  async setManyAccessControl(body: SetManyAccessControl): Promise<void> {
-    throw new NotImplementedException('PUT /:projectId/access-control/entries/bulk');
-  }
-
-  async unlinkDatabase(): Promise<void> {
-    throw new NotImplementedException('DELETE /:projectId/databases/:id/links/:serviceId');
-  }
-
-  async unlinkExternalTool(query: UnlinkExternalToolQuery): Promise<void> {
-    throw new NotImplementedException('DELETE /:projectId/external-tools/:id/links/:serviceId');
+  async updateActor(body: UpdateActor): Promise<void> {
+    throw new NotImplementedException('PATCH /:projectId/actors/:id');
   }
 
   async updateCronJob(body: UpdateCronJob): Promise<void> {
@@ -602,16 +638,20 @@ export class ProjectServiceService {
     throw new NotImplementedException('PATCH /:projectId/external-tools/:id');
   }
 
+  async updateFlow(body: UpdateFlow): Promise<void> {
+    throw new NotImplementedException('PATCH /:projectId/flows/:id');
+  }
+
+  async updateFunction(body: UpdateFunction): Promise<void> {
+    throw new NotImplementedException('PATCH /:projectId/functions/:id');
+  }
+
   async updateImportLeftover(body: UpdateImportLeftover): Promise<void> {
     throw new NotImplementedException('PATCH /:projectId/import-leftovers/:id');
   }
 
   async updatePlugin(params: PluginParams, body: UpdatePlugin): Promise<void> {
     throw new NotImplementedException('PATCH /:projectId/plugins/:namespace/:name');
-  }
-
-  async updateProcess(body: UpdateProcess): Promise<void> {
-    throw new NotImplementedException('PATCH /:projectId/services/:serviceId/processes/:id');
   }
 
   async updateProject(body: UpdateProjectRequest): Promise<UpdateProjectResponse> {
@@ -630,11 +670,7 @@ export class ProjectServiceService {
     throw new NotImplementedException('PATCH /:projectId/variables/:id');
   }
 
-  async updateWorkflow(body: UpdateWorkflow): Promise<void> {
-    throw new NotImplementedException('PATCH /:projectId/workflows/:id');
-  }
-
-  async workflowPalette(): Promise<void> {
-    throw new NotImplementedException('GET /:projectId/workflows/palette');
+  async updateWorkload(body: UpdateWorkload): Promise<void> {
+    throw new NotImplementedException('PATCH /:projectId/workloads/:id');
   }
 }

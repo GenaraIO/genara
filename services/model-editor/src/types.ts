@@ -62,72 +62,62 @@ export interface ModelProjectsUpdateArgs {
   tags?: string[];
 }
 
-/** The input of `model access-control list`. */
-export interface ModelAccessControlListArgs {
+/** The input of `model actors list`. */
+export interface ModelActorsListArgs {
   /** id of the project */
   project: string;
-  /** who the rule is for: SERVICE, NAMED_ACTOR, ROLE or AUTHENTICATED */
-  actorType?: string;
-  /** the service id, actor name or role; AUTHENTICATED for anyone */
-  actorRef?: string;
-  /** id of the endpoint the rule is for */
-  endpointId?: string;
-  /** id of the service */
-  serviceId?: string;
-  /** HTTP method: GET, POST, PUT, PATCH, DELETE, HEAD or OPTIONS */
-  method?: string;
-  /** path of the endpoint, such as /orders/:id */
-  path?: string;
-  /** true to allow, false to deny */
-  allowed?: boolean;
-  /** how many to answer at most */
-  limit?: number;
-  /** how many to skip */
-  offset?: number;
-  /** leave the descriptions out of the answer */
-  excludeDescription?: boolean;
 }
 
-/** The input of `model access-control set`. */
-export interface ModelAccessControlSetArgs {
+/** The input of `model actors create`. */
+export interface ModelActorsCreateArgs {
   /** id of the project */
   project: string;
-  /** id of the endpoint the rule is for */
-  endpointId: string;
-  /** who the rule is for: SERVICE, NAMED_ACTOR, ROLE or AUTHENTICATED */
-  actorType: string;
-  /** the service id, actor name or role; AUTHENTICATED for anyone signed in */
-  actorRef: string;
-  /** true to allow, false to deny */
-  allowed: boolean;
-  /** why the rule exists (only for SERVICE and NAMED_ACTOR) */
+  /** name of the actor, such as admin */
+  name: string;
+  /** who the actor is, in a sentence or two */
   description?: string;
+  /** the role a caller must hold; the name when left out */
+  role?: string;
 }
 
-/** The input of `model access-control remove`. */
-export interface ModelAccessControlRemoveArgs {
-  /** id of the access control */
+/** The input of `model actors delete`. */
+export interface ModelActorsDeleteArgs {
+  /** id of the actor */
+  id: string;
+  /** id of the project */
+  project: string;
+  /** also delete what uses it, as the can-delete check listed */
+  cascade?: boolean;
+  /** the planHash of that check */
+  plan?: string;
+}
+
+/** The input of `model actors get`. */
+export interface ModelActorsGetArgs {
+  /** id of the actor */
   id: string;
   /** id of the project */
   project: string;
 }
 
-/** The input of `model access-control set-many`. */
-export interface ModelAccessControlSetManyArgs {
+/** The input of `model actors update`. */
+export interface ModelActorsUpdateArgs {
+  /** id of the actor */
+  id: string;
   /** id of the project */
   project: string;
-  /** ids of the endpoints the rule is for */
-  endpointIds: string[];
-  /** who the rule is for: SERVICE, NAMED_ACTOR, ROLE or AUTHENTICATED */
-  actorType: string;
-  /** the service id, actor name or role; AUTHENTICATED for anyone */
-  actorRef: string;
-  /** true to allow, false to deny */
-  allowed: boolean;
+  /** name of the actor */
+  name?: string;
+  /** who the actor is, in a sentence or two */
+  description?: string;
+  /** the role a caller must hold */
+  role?: string;
 }
 
-/** The input of `model access-control matrix`. */
-export interface ModelAccessControlMatrixArgs {
+/** The input of `model actors can-delete`. */
+export interface ModelActorsCanDeleteArgs {
+  /** id of the actor */
+  id: string;
   /** id of the project */
   project: string;
 }
@@ -202,6 +192,40 @@ export interface ModelCollectionsReplaceArgs {
 export interface ModelCollectionsCanDeleteArgs {
   /** id of the collection */
   id: string;
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `model connections list`. */
+export interface ModelConnectionsListArgs {
+  /** id of the project */
+  project: string;
+  /** id of an element: only the connections from or to it */
+  of?: string;
+  /** id of a flow: only the connections it draws */
+  flow?: string;
+  /** only the connections no flow draws */
+  unflowed?: boolean;
+}
+
+/** The input of `model connections get`. */
+export interface ModelConnectionsGetArgs {
+  /** id of the connection */
+  id: string;
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `model connections can-delete`. */
+export interface ModelConnectionsCanDeleteArgs {
+  /** id of the connection */
+  id: string;
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `model services dependencies`. */
+export interface ModelServicesDependenciesArgs {
   /** id of the project */
   project: string;
 }
@@ -412,28 +436,6 @@ export interface ModelDatabasesCanDeleteArgs {
   project: string;
 }
 
-/** The input of `model databases link`. */
-export interface ModelDatabasesLinkArgs {
-  /** id of the database */
-  id: string;
-  /** id of the project */
-  project: string;
-  /** id of the service */
-  serviceId: string;
-  /** what the service may do with the database: read or readwrite */
-  access?: string;
-}
-
-/** The input of `model databases unlink`. */
-export interface ModelDatabasesUnlinkArgs {
-  /** id of the database */
-  id: string;
-  /** id of the service */
-  service: string;
-  /** id of the project */
-  project: string;
-}
-
 /** The input of `model projects duplicate`. */
 export interface ModelProjectsDuplicateArgs {
   /** id of the project */
@@ -444,14 +446,14 @@ export interface ModelProjectsDuplicateArgs {
   slug?: string;
   /** description of the copy */
   description?: string;
-  /** copy the workflows too */
-  workflows?: boolean;
   /** which variables to copy: none, keys or values */
   variables?: string;
   /** copy the repository settings too */
   repository?: boolean;
   /** copy the members of the project too */
   members?: boolean;
+  /** copy the flows too */
+  flows?: boolean;
 }
 
 /** The input of `model enums list`. */
@@ -618,38 +620,160 @@ export interface ModelExternalToolsUpdateArgs {
   description?: string;
 }
 
-/** The input of `model external-tools link`. */
-export interface ModelExternalToolsLinkArgs {
-  /** id of the external tool */
-  id: string;
+/** The input of `model flows list`. */
+export interface ModelFlowsListArgs {
   /** id of the project */
   project: string;
-  /** id of the service */
-  serviceId: string;
-  /** the endpoint of the tool the service calls, as the tool's plugin names it */
-  endpointKey?: string;
 }
 
-/** The input of `model external-tools unlink`. */
-export interface ModelExternalToolsUnlinkArgs {
-  /** id of the external tool */
-  id: string;
-  /** id of the service */
-  service: string;
+/** The input of `model flows create`. */
+export interface ModelFlowsCreateArgs {
   /** id of the project */
   project: string;
-  /** the endpoint of the tool the service calls, as the tool's plugin names it */
-  endpointKey?: string;
+  /** name of the flow, such as checkout */
+  name: string;
+  /** what the flow shows, in a sentence or two */
+  description?: string;
+}
+
+/** The input of `model flows delete`. */
+export interface ModelFlowsDeleteArgs {
+  /** id of the flow */
+  id: string;
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `model flows get`. */
+export interface ModelFlowsGetArgs {
+  /** id of the flow */
+  id: string;
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `model flows update`. */
+export interface ModelFlowsUpdateArgs {
+  /** id of the flow */
+  id: string;
+  /** id of the project */
+  project: string;
+  /** name of the flow */
+  name?: string;
+  /** what the flow shows, in a sentence or two */
+  description?: string;
+}
+
+/** The input of `model flows get-canvas`. */
+export interface ModelFlowsGetCanvasArgs {
+  /** id of the flow */
+  id: string;
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `model flows save-canvas`. */
+export interface ModelFlowsSaveCanvasArgs {
+  /** id of the flow */
+  id: string;
+  /** id of the project */
+  project: string;
+  /** the version of the flow you edited; a newer one on the server refuses the save */
+  version?: number;
+  /** the nodes by key, as JSON: {"<key>": {"ref": {"type": "endpoint", "id": "<id>"}, "position": {"x": 0, "y": 0}}}; a node without a position is placed */
+  nodes: unknown;
+  /** the edges by key, as JSON: {"<key>": {"fromNode": "<key>", "toNode": "<key>"}}; a pair without a connection gets one */
+  edges: unknown;
+}
+
+/** The input of `model flows layout`. */
+export interface ModelFlowsLayoutArgs {
+  /** id of the flow */
+  id: string;
+  /** id of the project */
+  project: string;
+  /** The request body as JSON, or @file with it. */
+  data?: unknown;
+}
+
+/** The input of `model flows palette`. */
+export interface ModelFlowsPaletteArgs {
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `model functions list`. */
+export interface ModelFunctionsListArgs {
+  /** id of the project */
+  project: string;
+  /** id of a service: only its functions */
+  serviceId?: string;
+}
+
+/** The input of `model functions create`. */
+export interface ModelFunctionsCreateArgs {
+  /** id of the project */
+  project: string;
+  /** name of the function */
+  name: string;
+  /** what the function does, in a sentence or two */
+  description?: string;
+  /** id of the service the function runs on */
+  serviceId: string;
+  /** id of the data type the function takes */
+  inputDataTypeId?: string;
+  /** id of the data type the function returns */
+  outputDataTypeId?: string;
+}
+
+/** The input of `model functions delete`. */
+export interface ModelFunctionsDeleteArgs {
+  /** id of the function */
+  id: string;
+  /** id of the project */
+  project: string;
+  /** also delete what uses it, as the can-delete check listed */
+  cascade?: boolean;
+  /** the planHash of that check */
+  plan?: string;
+}
+
+/** The input of `model functions get`. */
+export interface ModelFunctionsGetArgs {
+  /** id of the function */
+  id: string;
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `model functions update`. */
+export interface ModelFunctionsUpdateArgs {
+  /** id of the function */
+  id: string;
+  /** id of the project */
+  project: string;
+  /** name of the function */
+  name?: string;
+  /** what the function does, in a sentence or two */
+  description?: string;
+  /** id of the service the function runs on */
+  serviceId?: string;
+  /** id of the data type the function takes */
+  inputDataTypeId?: string;
+  /** id of the data type the function returns */
+  outputDataTypeId?: string;
+}
+
+/** The input of `model functions can-delete`. */
+export interface ModelFunctionsCanDeleteArgs {
+  /** id of the function */
+  id: string;
+  /** id of the project */
+  project: string;
 }
 
 /** The input of `model projects graph`. */
 export interface ModelProjectsGraphArgs {
-  /** id of the project */
-  project: string;
-}
-
-/** The input of `model processes list-all`. */
-export interface ModelProcessesListAllArgs {
   /** id of the project */
   project: string;
 }
@@ -750,7 +874,7 @@ export interface ModelSearchArgs {
   project: string;
   /** text to look for in the names */
   q?: string;
-  /** where to search: all, service, endpoint, data-type, variable, workflow, event or process */
+  /** where to search: all, service, endpoint, data-type, variable, flow, event, function, actor or workload */
   scope?: string;
   /** leave the descriptions out of the answer */
   excludeDescription?: boolean;
@@ -862,6 +986,8 @@ export interface ModelEndpointsCreateArgs {
   responseBody?: unknown;
   /** the answers per status code, as JSON: {"httpStatusCode": 201, "dataTypeId": "<id>", "isArray": false} */
   responseDataTypes?: unknown[];
+  /** refuse every caller, whatever its connections say */
+  denyAll?: boolean;
 }
 
 /** The input of `model endpoints delete`. */
@@ -918,6 +1044,8 @@ export interface ModelEndpointsUpdateArgs {
   responseBody?: unknown;
   /** the answers per status code, as JSON: {"httpStatusCode": 201, "dataTypeId": "<id>", "isArray": false} */
   responseDataTypes?: unknown[];
+  /** refuse every caller, whatever its connections say */
+  denyAll?: boolean;
 }
 
 /** The input of `model endpoints can-delete`. */
@@ -933,74 +1061,6 @@ export interface ModelEndpointsCanDeleteArgs {
 /** The input of `model endpoints lineage`. */
 export interface ModelEndpointsLineageArgs {
   /** id of the endpoint */
-  id: string;
-  /** id of the project */
-  project: string;
-  /** id of the service */
-  service: string;
-}
-
-/** The input of `model processes list`. */
-export interface ModelProcessesListArgs {
-  /** id of the project */
-  project: string;
-  /** id of the service */
-  service: string;
-}
-
-/** The input of `model processes create`. */
-export interface ModelProcessesCreateArgs {
-  /** id of the project */
-  project: string;
-  /** id of the service */
-  service: string;
-  /** name of the process */
-  name: string;
-  /** what the process is for, in a sentence or two */
-  description: string;
-}
-
-/** The input of `model processes delete`. */
-export interface ModelProcessesDeleteArgs {
-  /** id of the process */
-  id: string;
-  /** id of the project */
-  project: string;
-  /** id of the service */
-  service: string;
-  /** also delete what uses it, as the can-delete check listed */
-  cascade?: boolean;
-  /** the planHash of that check */
-  plan?: string;
-}
-
-/** The input of `model processes get`. */
-export interface ModelProcessesGetArgs {
-  /** id of the process */
-  id: string;
-  /** id of the project */
-  project: string;
-  /** id of the service */
-  service: string;
-}
-
-/** The input of `model processes update`. */
-export interface ModelProcessesUpdateArgs {
-  /** id of the process */
-  id: string;
-  /** id of the project */
-  project: string;
-  /** id of the service */
-  service: string;
-  /** name of the process */
-  name?: string;
-  /** what the process is for, in a sentence or two */
-  description?: string;
-}
-
-/** The input of `model processes can-delete`. */
-export interface ModelProcessesCanDeleteArgs {
-  /** id of the process */
   id: string;
   /** id of the project */
   project: string;
@@ -1160,76 +1220,52 @@ export interface ModelVariablesImportArgs {
   variables: unknown[];
 }
 
-/** The input of `model workflows list`. */
-export interface ModelWorkflowsListArgs {
+/** The input of `model workloads list`. */
+export interface ModelWorkloadsListArgs {
   /** id of the project */
   project: string;
 }
 
-/** The input of `model workflows create`. */
-export interface ModelWorkflowsCreateArgs {
+/** The input of `model workloads create`. */
+export interface ModelWorkloadsCreateArgs {
   /** id of the project */
   project: string;
-  /** name of the workflow */
+  /** name of the workload: lowercase letters, digits and dashes, at most 40; the app that runs it is called so */
   name: string;
-  /** what the workflow is for, in a sentence or two */
+  /** what the workload runs, in a sentence or two */
   description?: string;
+  /** ids of the services that run in it, each in one workload only */
+  serviceIds: string[];
 }
 
-/** The input of `model workflows delete`. */
-export interface ModelWorkflowsDeleteArgs {
-  /** id of the workflow */
+/** The input of `model workloads delete`. */
+export interface ModelWorkloadsDeleteArgs {
+  /** id of the workload */
   id: string;
   /** id of the project */
   project: string;
 }
 
-/** The input of `model workflows get`. */
-export interface ModelWorkflowsGetArgs {
-  /** id of the workflow */
+/** The input of `model workloads get`. */
+export interface ModelWorkloadsGetArgs {
+  /** id of the workload */
   id: string;
   /** id of the project */
   project: string;
 }
 
-/** The input of `model workflows update`. */
-export interface ModelWorkflowsUpdateArgs {
-  /** id of the workflow */
+/** The input of `model workloads update`. */
+export interface ModelWorkloadsUpdateArgs {
+  /** id of the workload */
   id: string;
   /** id of the project */
   project: string;
-  /** name of the workflow */
+  /** name of the workload */
   name?: string;
-  /** what the workflow is for, in a sentence or two */
+  /** what the workload runs, in a sentence or two */
   description?: string;
-}
-
-/** The input of `model workflows get-canvas`. */
-export interface ModelWorkflowsGetCanvasArgs {
-  /** id of the workflow */
-  id: string;
-  /** id of the project */
-  project: string;
-}
-
-/** The input of `model workflows save-canvas`. */
-export interface ModelWorkflowsSaveCanvasArgs {
-  /** id of the workflow */
-  id: string;
-  /** id of the project */
-  project: string;
-  /** the boxes of the canvas, as JSON */
-  elements: unknown;
-  /** the arrows of the canvas, as JSON */
-  connectors: unknown;
-  /** the version of the canvas you edited; a newer one on the server refuses the save */
-  version?: number;
-}
-
-/** The input of `model services dependencies`. */
-export interface ModelServicesDependenciesArgs {
-  /** id of the project */
-  project: string;
+  /** ids of the services that run in it; replaces the list */
+  serviceIds?: string[];
 }
 
 /** The input of `model projects resolve`. */
@@ -1252,7 +1288,7 @@ export interface ModelProjectsTrashArgs {
 export interface ModelHistoryRestoreArgs {
   /** the project: its id, slug or name */
   project: string;
-  /** kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, PROCESS, CRON_JOB, WORKFLOW or PLUGIN */
+  /** kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, FUNCTION, CRON_JOB, FLOW, CONNECTION, ACTOR, WORKLOAD or PLUGIN */
   entityType: string;
   /** id of the element */
   entity: string;
@@ -1264,7 +1300,7 @@ export interface ModelHistoryRestoreArgs {
 export interface ModelHistoryListArgs {
   /** the project: its id, slug or name */
   projectId?: string;
-  /** kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, PROCESS, CRON_JOB, WORKFLOW or PLUGIN */
+  /** kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, FUNCTION, CRON_JOB, FLOW, CONNECTION, ACTOR, WORKLOAD or PLUGIN */
   entityType?: string;
   /** id of the element */
   entityId?: string;
@@ -1278,7 +1314,7 @@ export interface ModelHistoryListArgs {
 export interface ModelHistoryVersionArgs {
   /** the project: its id, slug or name */
   projectId?: string;
-  /** kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, PROCESS, CRON_JOB, WORKFLOW or PLUGIN */
+  /** kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, FUNCTION, CRON_JOB, FLOW, CONNECTION, ACTOR, WORKLOAD or PLUGIN */
   entityType?: string;
   /** id of the element */
   entityId?: string;
@@ -1290,7 +1326,7 @@ export interface ModelHistoryVersionArgs {
 export interface ModelHistoryVersionsArgs {
   /** the project: its id, slug or name */
   projectId?: string;
-  /** kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, PROCESS, CRON_JOB, WORKFLOW or PLUGIN */
+  /** kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, FUNCTION, CRON_JOB, FLOW, CONNECTION, ACTOR, WORKLOAD or PLUGIN */
   entityType?: string;
   /** id of the element */
   entityId?: string;

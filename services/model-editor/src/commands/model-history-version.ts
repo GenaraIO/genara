@@ -8,7 +8,7 @@ export function register(program: Command): void {
   commandFor(program, ["model","history","version"])
     .description("show one saved version of an element, with its state then")
     .option("--project <project>", "the project: its id, slug or name")
-    .option("--entity-type <entity-type>", "kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, PROCESS, CRON_JOB, WORKFLOW or PLUGIN")
+    .option("--entity-type <entity-type>", "kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, FUNCTION, CRON_JOB, FLOW, CONNECTION, ACTOR, WORKLOAD or PLUGIN")
     .option("--entity <entity>", "id of the element")
     .option("--version <number>", "number of the version, from 1", parseNumber)
     .action(async (...values: unknown[]) => {

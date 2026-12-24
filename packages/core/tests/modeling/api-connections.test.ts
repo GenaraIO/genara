@@ -68,8 +68,8 @@ describe('connections', () => {
     const read = bodyOf<{ connection: Connection }>(await connect(fn(sync), { type: 'database', id: databaseId }, { access: 'read' })).connection;
     expect(read.access).toBe('read');
     // The higher level wins, a lower one changes nothing.
-    expect(bodyOf<{ connection: Connection }>(await connect(fn(sync), { type: 'database', id: databaseId }, { access: 'readwrite' })).connection.access).toBeUndefined();
-    expect(bodyOf<{ connection: Connection }>(await connect(fn(sync), { type: 'database', id: databaseId }, { access: 'read' })).connection.access).toBeUndefined();
+    expect(bodyOf<{ connection: Connection }>(await connect(fn(sync), { type: 'database', id: databaseId }, { access: 'readwrite' })).connection.access).toBe('readwrite');
+    expect(bodyOf<{ connection: Connection }>(await connect(fn(sync), { type: 'database', id: databaseId }, { access: 'read' })).connection.access).toBe('readwrite');
     const database = bodyOf<{ access: { serviceId: string; level: string; flows: unknown[] }[] }>(await call('GET', `project/${slug}/databases/${databaseId}`));
     expect(database.access).toEqual([{ serviceId: api, level: 'readwrite', flows: [] }]);
   });

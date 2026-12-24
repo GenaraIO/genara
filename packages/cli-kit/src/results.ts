@@ -99,10 +99,13 @@ export function formatAge(iso: string, now = Date.now()): string {
   return `${amount}y`;
 }
 
+// A nested entry that says what it is, by its label or name (the ends of a connection): that, not a count of its fields.
+const named = (value: Row): string | undefined => (typeof value.label === 'string' ? value.label : typeof value.name === 'string' ? value.name : undefined);
+
 const cell = (value: unknown): string => {
   if (value === null || value === undefined) return '';
   if (Array.isArray(value)) return value.every(isScalar) && value.join(',').length <= MAX_CELL ? value.join(',') : String(value.length);
-  if (isRecord(value)) return `${Object.keys(value).length} fields`;
+  if (isRecord(value)) return named(value) ?? `${Object.keys(value).length} fields`;
   return String(value).replace(/\s+/g, ' ');
 };
 
@@ -169,7 +172,7 @@ function formatSummary(value: Row, width?: number, now?: number): string {
     const list = listOf(item);
     if (list) tables.push(`${yamlKey(key)}:`, ...formatTable(list.rows, width === undefined ? undefined : width - 2, now).split('\n').map((line) => `  ${line}`));
     else if (isScalar(item) || (Array.isArray(item) && item.every(isScalar))) plain[key] = item;
-    else plain[key] = `${Object.keys(item as Row).length} fields`;
+    else plain[key] = named(item as Row) ?? `${Object.keys(item as Row).length} fields`;
   }
   return [toYaml(plain), ...tables].join('\n');
 }

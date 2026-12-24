@@ -8,7 +8,7 @@ export function register(program: Command): void {
   commandFor(program, ["model","history","list"])
     .description("list the changes made to a project, newest first")
     .option("--project <project>", "the project: its id, slug or name")
-    .option("--entity-type <entity-type>", "kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, PROCESS, CRON_JOB, WORKFLOW or PLUGIN")
+    .option("--entity-type <entity-type>", "kind of the element: SERVICE, ENDPOINT, DATA_TYPE, PROJECT, ENVIRONMENT_VARIABLE, RELATION, TABLE, COLLECTION, DATABASE, EXTERNAL_TOOL, ENUM, EVENT, FUNCTION, CRON_JOB, FLOW, CONNECTION, ACTOR, WORKLOAD or PLUGIN")
     .option("--entity <entity>", "id of the element")
     .option("--actor <actor>", "only the changes of this user")
     .option("--limit <number>", "at most this many changes, 1 to 500", parseNumber)

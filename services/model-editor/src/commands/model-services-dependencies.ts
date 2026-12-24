@@ -7,7 +7,7 @@ import { call, print } from '../transport.js';
 export function register(program: Command): void {
   commandFor(program, ["model","services","dependencies"])
     .description("show which services depend on which")
-    .addHelpText('after', "\nDerived from the arrows of all workflows.")
+    .addHelpText('after', "\nDerived from the connections between their endpoints and functions.")
     .requiredOption("--project <project>", "id of the project")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
@@ -17,7 +17,7 @@ export function register(program: Command): void {
       print(
         await call({
         method: "GET",
-        path: `/project-service/${encodeURIComponent(String(args["project"]))}/workflows/service-dependencies`,
+        path: `/project-service/${encodeURIComponent(String(args["project"]))}/connections/service-dependencies`,
       }),
       );
     });

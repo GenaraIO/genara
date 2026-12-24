@@ -83,17 +83,26 @@ The specification of a project and its meta information: name, address, folder i
 | DELETE | `/:projectId` | — | 200 DeleteProjectResponse |
 | GET | `/:projectId` | — | 200 GetProjectResponse |
 | PATCH | `/:projectId` | UpdateProjectRequest | 200 UpdateProjectResponse |
-| GET | `/:projectId/access-control/entries` | — | — |
-| PUT | `/:projectId/access-control/entries` | UpsertAccessEntry | — |
-| DELETE | `/:projectId/access-control/entries/:id` | — | — |
-| PUT | `/:projectId/access-control/entries/bulk` | SetManyAccessControl | — |
-| GET | `/:projectId/access-control/matrix` | — | — |
+| GET | `/:projectId/actors` | — | — |
+| POST | `/:projectId/actors` | CreateActor | — |
+| DELETE | `/:projectId/actors/:id` | — | — |
+| GET | `/:projectId/actors/:id` | — | — |
+| PATCH | `/:projectId/actors/:id` | UpdateActor | — |
+| GET | `/:projectId/actors/:id/can-delete` | — | — |
 | GET | `/:projectId/collections` | — | — |
 | POST | `/:projectId/collections` | CreateCollection | — |
 | DELETE | `/:projectId/collections/:id` | — | — |
 | GET | `/:projectId/collections/:id` | — | — |
 | PUT | `/:projectId/collections/:id` | ReplaceCollection | — |
 | GET | `/:projectId/collections/:id/can-delete` | — | — |
+| GET | `/:projectId/connections` | — | — |
+| POST | `/:projectId/connections` | CreateConnection | — |
+| DELETE | `/:projectId/connections/:id` | — | — |
+| GET | `/:projectId/connections/:id` | — | — |
+| GET | `/:projectId/connections/:id/can-delete` | — | — |
+| POST | `/:projectId/connections/grant-all` | GrantAllConnections | — |
+| POST | `/:projectId/connections/revoke-all` | RevokeAllConnections | — |
+| GET | `/:projectId/connections/service-dependencies` | — | — |
 | GET | `/:projectId/cron-jobs` | — | — |
 | POST | `/:projectId/cron-jobs` | CreateCronJob | — |
 | DELETE | `/:projectId/cron-jobs/:id` | — | — |
@@ -116,8 +125,6 @@ The specification of a project and its meta information: name, address, folder i
 | PATCH | `/:projectId/databases/:id` | UpdateDatabase | — |
 | GET | `/:projectId/databases/:id/can-delete` | — | — |
 | DELETE | `/:projectId/databases/:id/draft` | — | — |
-| POST | `/:projectId/databases/:id/links` | LinkDatabase | — |
-| DELETE | `/:projectId/databases/:id/links/:serviceId` | — | — |
 | POST | `/:projectId/duplicate` | DuplicateProject | — |
 | GET | `/:projectId/enums` | — | — |
 | POST | `/:projectId/enums` | CreateEnum | — |
@@ -139,8 +146,23 @@ The specification of a project and its meta information: name, address, folder i
 | GET | `/:projectId/external-tools/:id` | — | — |
 | PATCH | `/:projectId/external-tools/:id` | UpdateExternalTool | — |
 | DELETE | `/:projectId/external-tools/:id/draft` | — | — |
-| POST | `/:projectId/external-tools/:id/links` | LinkExternalTool | — |
-| DELETE | `/:projectId/external-tools/:id/links/:serviceId` | — | — |
+| GET | `/:projectId/flows` | — | — |
+| POST | `/:projectId/flows` | CreateFlow | — |
+| DELETE | `/:projectId/flows/:id` | — | — |
+| GET | `/:projectId/flows/:id` | — | — |
+| PATCH | `/:projectId/flows/:id` | UpdateFlow | — |
+| GET | `/:projectId/flows/:id/canvas` | — | — |
+| PUT | `/:projectId/flows/:id/canvas` | FlowCanvas | — |
+| POST | `/:projectId/flows/:id/connections` | FlowConnection | — |
+| DELETE | `/:projectId/flows/:id/connections/:connectionId` | — | — |
+| POST | `/:projectId/flows/:id/layout` | — | — |
+| GET | `/:projectId/flows/palette` | — | — |
+| GET | `/:projectId/functions` | — | — |
+| POST | `/:projectId/functions` | CreateFunction | — |
+| DELETE | `/:projectId/functions/:id` | — | — |
+| GET | `/:projectId/functions/:id` | — | — |
+| PATCH | `/:projectId/functions/:id` | UpdateFunction | — |
+| GET | `/:projectId/functions/:id/can-delete` | — | — |
 | GET | `/:projectId/graph` | — | 200 ProjectGraphResponse |
 | GET | `/:projectId/import-leftovers` | — | — |
 | PATCH | `/:projectId/import-leftovers/:id` | UpdateImportLeftover | — |
@@ -148,7 +170,6 @@ The specification of a project and its meta information: name, address, folder i
 | GET | `/:projectId/plugins` | — | — |
 | DELETE | `/:projectId/plugins/:namespace/:name` | — | — |
 | PATCH | `/:projectId/plugins/:namespace/:name` | UpdatePlugin | — |
-| GET | `/:projectId/processes` | — | — |
 | DELETE | `/:projectId/purge` | — | — |
 | POST | `/:projectId/restore` | — | — |
 | GET | `/:projectId/rule-sets` | — | — |
@@ -175,13 +196,6 @@ The specification of a project and its meta information: name, address, folder i
 | GET | `/:projectId/services/:serviceId/endpoints/:id/can-delete` | — | — |
 | DELETE | `/:projectId/services/:serviceId/endpoints/:id/draft` | — | — |
 | GET | `/:projectId/services/:serviceId/endpoints/:id/lineage` | — | — |
-| GET | `/:projectId/services/:serviceId/processes` | — | — |
-| POST | `/:projectId/services/:serviceId/processes` | CreateProcess | — |
-| DELETE | `/:projectId/services/:serviceId/processes/:id` | — | — |
-| GET | `/:projectId/services/:serviceId/processes/:id` | — | — |
-| PATCH | `/:projectId/services/:serviceId/processes/:id` | UpdateProcess | — |
-| GET | `/:projectId/services/:serviceId/processes/:id/can-delete` | — | — |
-| DELETE | `/:projectId/services/:serviceId/processes/:id/draft` | — | — |
 | GET | `/:projectId/slug-availability` | — | — |
 | DELETE | `/:projectId/star` | — | — |
 | PUT | `/:projectId/star` | — | — |
@@ -201,17 +215,11 @@ The specification of a project and its meta information: name, address, folder i
 | PATCH | `/:projectId/variables/:id` | UpdateVariable | — |
 | DELETE | `/:projectId/variables/:id/draft` | — | — |
 | POST | `/:projectId/variables/import` | ImportVariables | — |
-| GET | `/:projectId/workflows` | — | — |
-| POST | `/:projectId/workflows` | CreateWorkflow | — |
-| DELETE | `/:projectId/workflows/:id` | — | — |
-| GET | `/:projectId/workflows/:id` | — | — |
-| PATCH | `/:projectId/workflows/:id` | UpdateWorkflow | — |
-| GET | `/:projectId/workflows/:id/canvas` | — | — |
-| PUT | `/:projectId/workflows/:id/canvas` | WorkflowCanvas | — |
-| DELETE | `/:projectId/workflows/:id/draft` | — | — |
-| DELETE | `/:projectId/workflows/:id/meta-draft` | — | — |
-| GET | `/:projectId/workflows/palette` | — | — |
-| GET | `/:projectId/workflows/service-dependencies` | — | — |
+| GET | `/:projectId/workloads` | — | — |
+| POST | `/:projectId/workloads` | CreateWorkload | — |
+| DELETE | `/:projectId/workloads/:id` | — | — |
+| GET | `/:projectId/workloads/:id` | — | — |
+| PATCH | `/:projectId/workloads/:id` | UpdateWorkload | — |
 | GET | `/by-address/:handle/:slug` | — | — |
 | POST | `/import` | ImportProject | — |
 | POST | `/import/probe` | ScanRepository | — |
@@ -272,68 +280,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 
 ## Data types
 
-### AccessControlFilter
-
-what AccessControlFilter takes as its query
-
-| Field | Type | Required |
-| --- | --- | --- |
-| actorRef | STRING | no |
-| actorType | STRING | no |
-| allowed | BOOLEAN | no |
-| endpointId | STRING | no |
-| excludeDescription | BOOLEAN | no |
-| limit | INTEGER | no |
-| method | STRING | no |
-| offset | INTEGER | no |
-| path | STRING | no |
-| serviceId | STRING | no |
-
-### AccessMatrix
-
-Return type, derived by the TypeScript compiler from services/project-service — access matrix of the generated app
-
-| Field | Type | Required |
-| --- | --- | --- |
-| actors | AccessMatrixActor[] | yes |
-| endpoints | AccessMatrixEndpoints[] | yes |
-| entries | AccessMatrixEntries[] | yes |
-
-### AccessMatrixActor
-
-Return type, derived by the TypeScript compiler from services/project-service
-
-| Field | Type | Required |
-| --- | --- | --- |
-| label | STRING | yes |
-| ref | STRING | yes |
-| type | STRING | yes |
-
-### AccessMatrixEndpoints
-
-Return type, derived by the TypeScript compiler from services/project-service
-
-| Field | Type | Required |
-| --- | --- | --- |
-| id | STRING | yes |
-| method | STRING | yes |
-| name | STRING | yes |
-| path | STRING | yes |
-| serviceId | STRING | yes |
-
-### AccessMatrixEntries
-
-Return type, derived by the TypeScript compiler from services/project-service
-
-| Field | Type | Required |
-| --- | --- | --- |
-| actorRef | STRING | yes |
-| actorType | STRING | yes |
-| allowed | BOOLEAN | yes |
-| description | STRING | yes |
-| endpointId | STRING | yes |
-| id | STRING | yes |
-
 ### AnyBundle
 
 Return type, derived by the TypeScript compiler from services/plugin-service — files differ by bundle format
@@ -392,6 +338,16 @@ what AttachRuleSetFields takes as its request body
 | --- | --- | --- |
 | fieldIds | STRING[] | yes |
 
+### ConnectionQuery
+
+the filters of listConnections
+
+| Field | Type | Required |
+| --- | --- | --- |
+| flow | STRING | no |
+| of | STRING | no |
+| unflowed | BOOLEAN | no |
+
 ### ContributedFile
 
 Return type, derived by the TypeScript compiler from services/plugin-service
@@ -448,6 +404,16 @@ Return type, derived by the TypeScript compiler from services/plugin-service
 | serviceIds | STRING[] | yes |
 | strategy | STRING | yes |
 
+### CreateActor
+
+what createActor takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| description | STRING | no |
+| name | STRING | yes |
+| role | STRING | no |
+
 ### CreateCollection
 
 what CreateCollection takes as its request body
@@ -461,6 +427,17 @@ what CreateCollection takes as its request body
 | indexes | UNKNOWN[] | yes |
 | name | STRING | yes |
 | timestamps | BOOLEAN | yes |
+
+### CreateConnection
+
+what createConnection takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| access | STRING | no |
+| flowId | STRING | no |
+| from | UNKNOWN | yes |
+| to | UNKNOWN | yes |
 
 ### CreateCronJob
 
@@ -529,6 +506,7 @@ Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
 | Field | Type | Required |
 | --- | --- | --- |
 | bodyDatatypeId | STRING | no |
+| denyAll | BOOLEAN | no |
 | description | STRING | no |
 | formDatatypeId | STRING | no |
 | headerDatatypeId | STRING | no |
@@ -588,14 +566,26 @@ what CreateExternalTool takes as its request body
 | description | STRING | no |
 | name | STRING | yes |
 
-### CreateProcess
+### CreateFlow
 
-Source: services/project-service/src/processes/dto/create-process.dto.ts
+what createFlow takes as its request body
 
 | Field | Type | Required |
 | --- | --- | --- |
-| description | STRING | yes |
+| description | STRING | no |
 | name | STRING | yes |
+
+### CreateFunction
+
+what createFunction takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| description | STRING | no |
+| inputDataTypeId | STRING | no |
+| name | STRING | yes |
+| outputDataTypeId | STRING | no |
+| serviceId | STRING | yes |
 
 ### CreateProjectRequest
 
@@ -674,14 +664,15 @@ Source: services/project-service/src/variables/dto/create-variable.dto.ts
 | serviceIds | STRING[] | no |
 | value | STRING | no |
 
-### CreateWorkflow
+### CreateWorkload
 
-Source: services/project-service/src/workflows/dto/create-workflow.dto.ts
+what createWorkload takes as its request body
 
 | Field | Type | Required |
 | --- | --- | --- |
 | description | STRING | no |
 | name | STRING | yes |
+| serviceIds | STRING[] | yes |
 
 ### DataTypeContribution
 
@@ -815,12 +806,12 @@ what DuplicateProject takes as its request body
 | Field | Type | Required |
 | --- | --- | --- |
 | description | STRING | no |
+| flows | BOOLEAN | no |
 | members | BOOLEAN | no |
 | name | STRING | no |
 | repository | BOOLEAN | no |
 | slug | STRING | no |
 | variables | STRING | no |
-| workflows | BOOLEAN | no |
 
 ### EndpointBodyRef
 
@@ -996,6 +987,34 @@ Source: services/project-service/src/dto/find-project.dto.ts
 | slug | STRING | yes |
 | updatedAt | STRING | yes |
 
+### FlowCanvas
+
+what saveFlowCanvas takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| edges | UNKNOWN | yes |
+| nodes | UNKNOWN | yes |
+| version | INTEGER | no |
+
+### FlowConnection
+
+what addFlowConnection takes as its request body: a connection by id, or its two ends
+
+| Field | Type | Required |
+| --- | --- | --- |
+| connectionId | STRING | no |
+| from | UNKNOWN | no |
+| to | UNKNOWN | no |
+
+### FunctionQuery
+
+the filters of listFunctions
+
+| Field | Type | Required |
+| --- | --- | --- |
+| serviceId | STRING | no |
+
 ### GetProjectResponse
 
 Source: services/project-service/src/dto/get-project.dto.ts
@@ -1009,6 +1028,16 @@ Source: services/project-service/src/dto/get-project.dto.ts
 | name | STRING | yes |
 | slug | STRING | yes |
 | updatedAt | STRING | yes |
+
+### GrantAllConnections
+
+what grantAllConnections takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| flowId | STRING | no |
+| from | UNKNOWN | yes |
+| serviceId | STRING | yes |
 
 ### HelpArgs
 
@@ -1166,24 +1195,6 @@ The arguments of `genara link`.
 | list | BOOLEAN | no |
 | project | STRING | no |
 | service | STRING | no |
-
-### LinkDatabase
-
-what LinkDatabase takes as its request body
-
-| Field | Type | Required |
-| --- | --- | --- |
-| access | STRING | no |
-| serviceId | STRING | yes |
-
-### LinkExternalTool
-
-what LinkExternalTool takes as its request body
-
-| Field | Type | Required |
-| --- | --- | --- |
-| endpointKey | STRING | no |
-| serviceId | STRING | yes |
 
 ### LoginArgs
 
@@ -1576,6 +1587,15 @@ Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
 | httpStatusCode | DOUBLE | yes |
 | isArray | BOOLEAN | no |
 
+### RevokeAllConnections
+
+what revokeAllConnections takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| from | UNKNOWN | yes |
+| serviceId | STRING | yes |
+
 ### ScanRepository
 
 what ScanRepository takes as its request body
@@ -1597,25 +1617,6 @@ Source: services/project-service/src/search/dto/search-query.dto.ts
 | q | STRING | no |
 | scope | STRING | no |
 
-### ServiceDependency
-
-Return type, derived by the TypeScript compiler from services/project-service — derived from workflow arrows
-
-| Field | Type | Required |
-| --- | --- | --- |
-| fromServiceId | STRING | yes |
-| toServiceId | STRING | yes |
-| workflows | ServiceDependencyWorkflows[] | yes |
-
-### ServiceDependencyWorkflows
-
-Return type, derived by the TypeScript compiler from services/project-service
-
-| Field | Type | Required |
-| --- | --- | --- |
-| id | STRING | yes |
-| name | STRING | yes |
-
 ### ServiceRecord
 
 Return type, derived by the TypeScript compiler from services/project-service — one service of the model
@@ -1629,17 +1630,6 @@ Return type, derived by the TypeScript compiler from services/project-service �
 | name | STRING | yes |
 | projectId | STRING | yes |
 | updatedAt | STRING | yes |
-
-### SetManyAccessControl
-
-what SetManyAccessControl takes as its request body
-
-| Field | Type | Required |
-| --- | --- | --- |
-| actorRef | STRING | yes |
-| actorType | STRING | yes |
-| allowed | BOOLEAN | yes |
-| endpointIds | STRING[] | yes |
 
 ### SlugAvailabilityQuery
 
@@ -1691,13 +1681,15 @@ The arguments of `genara studio render-project`.
 | project | STRING | no |
 | services | STRING[] | no |
 
-### UnlinkExternalToolQuery
+### UpdateActor
 
-what UnlinkExternalToolQuery takes as its query
+what updateActor takes as its request body
 
 | Field | Type | Required |
 | --- | --- | --- |
-| endpointKey | STRING | no |
+| description | STRING | no |
+| name | STRING | no |
+| role | STRING | no |
 
 ### UpdateCronJob
 
@@ -1764,6 +1756,7 @@ Source: services/project-service/src/endpoints/dto/update-endpoint.dto.ts
 | Field | Type | Required |
 | --- | --- | --- |
 | bodyDatatypeId | STRING | no |
+| denyAll | BOOLEAN | no |
 | description | STRING | no |
 | formDatatypeId | STRING | no |
 | headerDatatypeId | STRING | no |
@@ -1823,6 +1816,27 @@ what UpdateExternalTool takes as its request body
 | description | STRING | no |
 | name | STRING | no |
 
+### UpdateFlow
+
+what updateFlow takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| description | STRING | no |
+| name | STRING | no |
+
+### UpdateFunction
+
+what updateFunction takes as its request body
+
+| Field | Type | Required |
+| --- | --- | --- |
+| description | STRING | no |
+| inputDataTypeId | STRING | no |
+| name | STRING | no |
+| outputDataTypeId | STRING | no |
+| serviceId | STRING | no |
+
 ### UpdateImportLeftover
 
 what UpdateImportLeftover takes as its request body
@@ -1856,15 +1870,6 @@ Source: services/project-service/src/plugins/dto/update-plugin.dto.ts
 | --- | --- | --- |
 | options | UNKNOWN | no |
 | rules | UNKNOWN | no |
-
-### UpdateProcess
-
-Source: services/project-service/src/processes/dto/update-process.dto.ts
-
-| Field | Type | Required |
-| --- | --- | --- |
-| description | STRING | no |
-| name | STRING | no |
 
 ### UpdateProjectRequest
 
@@ -1926,26 +1931,15 @@ Source: services/project-service/src/variables/dto/update-variable.dto.ts
 | serviceIds | STRING[] | no |
 | value | STRING | no |
 
-### UpdateWorkflow
+### UpdateWorkload
 
-Source: services/project-service/src/workflows/dto/update-workflow.dto.ts
+what updateWorkload takes as its request body
 
 | Field | Type | Required |
 | --- | --- | --- |
 | description | STRING | no |
 | name | STRING | no |
-
-### UpsertAccessEntry
-
-Source: services/project-service/src/access-control/dto/upsert-access-entry.dto.ts
-
-| Field | Type | Required |
-| --- | --- | --- |
-| actorRef | STRING | yes |
-| actorType | STRING | yes |
-| allowed | BOOLEAN | yes |
-| description | STRING | no |
-| endpointId | STRING | yes |
+| serviceIds | STRING[] | no |
 
 ### VariableRecord
 
@@ -1977,61 +1971,6 @@ Prisma row VariableServiceAssociation; overrideValue null inherits the project d
 | updatedAt | STRING | yes |
 | variableId | STRING | yes |
 
-### WorkflowCanvas
-
-what WorkflowCanvas takes as its request body
-
-| Field | Type | Required |
-| --- | --- | --- |
-| connectors | UNKNOWN | yes |
-| elements | UNKNOWN | yes |
-| version | INTEGER | no |
-
-### WorkflowElementView
-
-Return type, derived by the TypeScript compiler from services/project-service
-
-| Field | Type | Required |
-| --- | --- | --- |
-| detail | STRING | no |
-| eventType | STRING | no |
-| id | STRING | yes |
-| label | STRING | yes |
-| missing | BOOLEAN | no |
-| position | WorkflowElementViewPosition | yes |
-| refId | STRING | no |
-| type | STRING | yes |
-
-### WorkflowElementViewPosition
-
-Return type, derived by the TypeScript compiler from services/project-service
-
-| Field | Type | Required |
-| --- | --- | --- |
-| x | DOUBLE | yes |
-| y | DOUBLE | yes |
-
-### WorkflowPalette
-
-Return type, derived by the TypeScript compiler from services/project-service
-
-| Field | Type | Required |
-| --- | --- | --- |
-| endpoints | WorkflowPaletteEntry[] | yes |
-| events | WorkflowPaletteEntry[] | yes |
-| processes | WorkflowPaletteEntry[] | yes |
-
-### WorkflowPaletteEntry
-
-Return type, derived by the TypeScript compiler from services/project-service (PaletteEntry)
-
-| Field | Type | Required |
-| --- | --- | --- |
-| detail | STRING | no |
-| id | STRING | yes |
-| label | STRING | yes |
-| serviceId | STRING | no |
-
 ### WorkflowRow
 
 Prisma row Workflow without crdtState (left out via omit); elements and connectors are Json columns
@@ -2046,24 +1985,6 @@ Prisma row Workflow without crdtState (left out via omit); elements and connecto
 | name | STRING | yes |
 | projectId | STRING | yes |
 | updatedAt | STRING | yes |
-
-### WorkflowState
-
-Source: services/project-service/src/workflows/dto/workflow-state.dto.ts — Yjs update, base64
-
-| Field | Type | Required |
-| --- | --- | --- |
-| state | STRING | yes |
-
-### WorkflowViewConnectors
-
-Return type, derived by the TypeScript compiler from services/project-service
-
-| Field | Type | Required |
-| --- | --- | --- |
-| destinationId | STRING | yes |
-| id | STRING | yes |
-| originId | STRING | yes |
 
 ## Who calls whom
 

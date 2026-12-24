@@ -7,15 +7,15 @@ import { call, print } from '../transport.js';
 export function register(program: Command): void {
   commandFor(program, ["model","projects","duplicate"])
     .description("copy a project; the copy belongs to you")
-    .addHelpText('after', "\nOwners and admins may copy a project. Choose whether workflows, variables, the repository and the members come along.")
+    .addHelpText('after', "\nOwners and admins may copy a project. Choose whether flows, variables, the repository and the members come along.")
     .requiredOption("--project <project>", "id of the project")
     .option("--name <name>", "name of the copy")
     .option("--slug <slug>", "slug of the copy; made from its name when left out")
     .option("--description <description>", "description of the copy")
-    .option("--workflows", "copy the workflows too")
     .option("--variables <variables>", "which variables to copy: none, keys or values")
     .option("--repository", "copy the repository settings too")
     .option("--members", "copy the members of the project too")
+    .option("--flows", "copy the flows too")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {
@@ -23,16 +23,16 @@ export function register(program: Command): void {
       "name": options["name"],
       "slug": options["slug"],
       "description": options["description"],
-      "workflows": options["workflows"],
       "variables": options["variables"],
       "repository": options["repository"],
       "members": options["members"],
+      "flows": options["flows"],
       } as ModelProjectsDuplicateArgs;
       print(
         await call({
         method: "POST",
         path: `/project-service/${encodeURIComponent(String(args["project"]))}/duplicate`,
-        body: { "name": args["name"], "slug": args["slug"], "description": args["description"], "workflows": args["workflows"], "variables": args["variables"], "repository": args["repository"], "members": args["members"] },
+        body: { "name": args["name"], "slug": args["slug"], "description": args["description"], "variables": args["variables"], "repository": args["repository"], "members": args["members"], "flows": args["flows"] },
       }),
       );
     });

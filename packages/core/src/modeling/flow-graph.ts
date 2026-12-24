@@ -90,8 +90,11 @@ export function flowsByConnection(flows: { id: string; name: string; graph: Flow
 
 export const readAccess = (value: string | null | undefined): AccessLevel | undefined => (value === 'read' || value === 'readwrite' ? value : undefined);
 
+/** The level of a connection into a database, readwrite when none is stored; other connections have none. */
+export const accessOf = (row: ConnectionRow): AccessLevel | undefined => (toRef(row).type === 'database' ? (readAccess(row.access) ?? 'readwrite') : undefined);
+
 export function buildConnectionView(row: ConnectionRow, labels: RefLabels, drawn: Map<string, { id: string; name: string }[]>): ConnectionView {
-  const access = readAccess(row.access);
+  const access = accessOf(row);
   return {
     id: row.id,
     from: viewRef(fromRef(row), labels),
@@ -109,7 +112,7 @@ export function buildFlowContent(graph: FlowGraph, labels: RefLabels, connection
   const edges = Object.entries(graph.edges).flatMap(([key, edge]) => {
     const connection = connections.get(edge.connectionId);
     if (!connection) return [];
-    const access = readAccess(connection.access);
+    const access = accessOf(connection);
     return [{ key, ...edge, ...(access ? { access } : {}) }];
   });
   return { nodes, edges };
