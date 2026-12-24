@@ -145,14 +145,15 @@ describe("migrateSpec12To13", () => {
       spec12({
         plugins: [
           {
-            id: "genara/nestjs",
+            // As stored: the options inside the configuration, the plugin pinned under a namespace.
+            id: "027bd348-7ed2-4d31-8ab2-e85d5cf965a9/nestjs",
             version: "0.13.0",
             enabled: true,
             serviceIds: [],
-            configuration: { port: 3000, groups: [{ name: "core", serviceIds: ["s-user", "s-project"] }, { name: "edge", serviceIds: ["s-user", "s-web", "s-gone"] }] },
+            configuration: { rules: {}, options: { port: 3000, groups: [{ name: "core", serviceIds: ["s-user", "s-project"] }, { name: "edge", serviceIds: ["s-user", "s-web", "s-gone"] }] } },
           },
           { id: "genara/commander", version: "0.4.0", enabled: true, serviceIds: [], configuration: { groups: [{ name: "core", serviceIds: ["s-web"] }], clients: [] } },
-          { id: "genara/sqlite", version: "0.6.0", enabled: true, serviceIds: [], configuration: { groups: [{ name: "db", databaseIds: ["db-user"] }] } },
+          { id: "genara/sqlite", version: "0.6.0", enabled: true, serviceIds: [], configuration: { options: { groups: [{ name: "db", databaseIds: ["db-user"] }] } } },
         ],
       }),
     );
@@ -162,7 +163,11 @@ describe("migrateSpec12To13", () => {
     ]);
     expect(log).toContain("Service user is in the groups core and edge: it stays in core");
     expect(log).toContain("Service web is in the groups edge and core: it stays in edge");
-    expect(spec.plugins!.map((entry) => entry.configuration)).toEqual([{ port: 3000 }, { clients: [] }, { groups: [{ name: "db", databaseIds: ["db-user"] }] }]);
+    expect(spec.plugins!.map((entry) => entry.configuration)).toEqual([
+      { rules: {}, options: { port: 3000 } },
+      { clients: [] },
+      { options: { groups: [{ name: "db", databaseIds: ["db-user"] }] } },
+    ]);
     expect(ProjectSpecificationSchema.safeParse(spec).success).toBe(true);
   });
 
@@ -186,6 +191,15 @@ describe("migrateSpec12To13", () => {
     ]);
     expect(Object.keys(spec.connections)).toHaveLength(2);
     expect(log).toContain("Actor Admin User became a role actor: callers need the role Admin-User in their token");
+  });
+
+  it("derives actor and workload ids from the project, so two migrated projects do not share one", () => {
+    const groups = { plugins: [{ id: "genara/nestjs", version: "0.13.0", enabled: true, serviceIds: [], configuration: { options: { groups: [{ name: "core", serviceIds: ["s-user"] }] } } }] };
+    const one = migrate(spec12({ id: "p-one", ...groups })).spec;
+    const two = migrate(spec12({ id: "p-two", ...groups })).spec;
+    expect(Object.keys(one.actors!)).not.toEqual(Object.keys(two.actors!));
+    expect(Object.keys(one.workloads!)).not.toEqual(Object.keys(two.workloads!));
+    expect(migrate(spec12({ id: "p-one", ...groups })).spec.actors).toEqual(one.actors);
   });
 
   it("keeps stored access no arrow draws, and moves the deny-all marker to its endpoint", () => {

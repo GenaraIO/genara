@@ -67,13 +67,28 @@ type Workload = { id: string; name: string; serviceIds: string[] };
 type FlowNode = { ref: Ref; position: Position };
 type FlowEdge = { connectionId: string; fromNode: string; toNode: string };
 
-/** The plugins whose `groups` option named the services of one app before workloads were part of the model. */
-const GROUP_PLUGINS = new Set([
-  "genara/nestjs",
-  "genara/commander",
-  "io.genara.nestjs",
-  "io.genara.commander",
-]);
+/**
+ * The plugins whose `groups` option named the services of one app before workloads were part of the model, by the last
+ * part of their id: genara/nestjs, a platform pin <namespace>/nestjs and the old io.genara.nestjs alike.
+ */
+const GROUP_PLUGINS = new Set(["nestjs", "commander"]);
+const isGroupPlugin = (id: string): boolean => GROUP_PLUGINS.has(id.split("/").pop()!.replace(/^io\.genara\./, ""));
+
+type Configuration = Record<string, unknown> & { options?: Record<string, unknown> };
+
+/** The groups of a configuration, `{ options: { groups } }` as stored or `{ groups }` flat, and the configuration without them. */
+function takeGroups(configuration: Configuration): { groups: unknown; rest: Configuration } | undefined {
+  const { options } = configuration;
+  if (options && typeof options === "object" && "groups" in options) {
+    const { groups, ...kept } = options;
+    return { groups, rest: { ...configuration, options: kept } };
+  }
+  if ("groups" in configuration) {
+    const { groups, ...rest } = configuration;
+    return { groups, rest };
+  }
+  return undefined;
+}
 
 /** A spec 12 holds workflows, processes or an allow list, and no connections yet. */
 export function isSpec12(input: unknown): input is Spec12 {
@@ -84,8 +99,9 @@ export function isSpec12(input: unknown): input is Spec12 {
 
 export type MigrationResult = { spec: Record<string, unknown>; log: string[] };
 
-const actorIdOf = (name: string): string => `ac_${hashId(`actor:${name.trim().toLowerCase()}`)}`;
-const workloadIdOf = (name: string): string => `wl_${hashId(`workload:${name}`)}`;
+// Ids derived from the project and the name: the same in every run, apart in two projects.
+const actorIdOf = (scope: string, name: string): string => `ac_${hashId(`${scope}:actor:${name.trim().toLowerCase()}`)}`;
+const workloadIdOf = (scope: string, name: string): string => `wl_${hashId(`${scope}:workload:${name}`)}`;
 
 // A role claim: letter or digit first, then letters, digits, "_", "." and "-" (rolePattern).
 const roleOf = (name: string): string => {
@@ -122,12 +138,14 @@ export function migrateSpec12To13(input: unknown): MigrationResult {
   // 2. Workloads from the groups option; the option leaves the plugin's configuration.
   const workloads: Record<string, Workload> = {};
   const workloadOfService = new Map<string, string>();
+  const scope = typeof rest.id === "string" ? rest.id : "";
   const plugins = rest.plugins?.map((entry) => {
-    if (!GROUP_PLUGINS.has(entry.id) || !entry.configuration || !("groups" in entry.configuration)) return entry;
-    const { groups, ...configuration } = entry.configuration;
+    const taken = isGroupPlugin(entry.id) && entry.configuration ? takeGroups(entry.configuration as Configuration) : undefined;
+    if (!taken) return entry;
+    const { groups, rest: configuration } = taken;
     for (const group of Array.isArray(groups) ? (groups as { name?: unknown; serviceIds?: unknown }[]) : []) {
       if (typeof group?.name !== "string" || !Array.isArray(group.serviceIds)) continue;
-      const id = workloadIdOf(group.name);
+      const id = workloadIdOf(scope, group.name);
       const workload = workloads[id] ?? { id, name: group.name, serviceIds: [] };
       for (const serviceId of group.serviceIds as string[]) {
         if (!(serviceId in services)) continue;
@@ -141,14 +159,14 @@ export function migrateSpec12To13(input: unknown): MigrationResult {
       }
       if (workload.serviceIds.length > 0) workloads[id] = workload;
     }
-    log.push(`The groups of ${entry.id} became workloads`);
+    if (Array.isArray(groups) && groups.length > 0) log.push(`The groups of ${entry.id} became workloads`);
     return { ...entry, configuration };
   });
 
   // 3. Actors, once per name (trimmed, case-insensitive): World is public, every other named actor a role.
   const actors: Record<string, Actor> = {};
   const actorFor = (name: string, identity?: ActorIdentity): string => {
-    const id = actorIdOf(name);
+    const id = actorIdOf(scope, name);
     if (actors[id]) return id;
     const trimmed = name.trim();
     const lower = trimmed.toLowerCase();
