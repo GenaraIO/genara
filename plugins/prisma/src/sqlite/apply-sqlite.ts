@@ -217,7 +217,8 @@ export async function applySqlite(ctx: PluginContext, unit: Unit, files: Databas
       prebuild: 'bun run prisma:generate',
       pretest: viaPrisma ? 'bun run prisma:generate && bun run db:migrate' : 'bun run prisma:generate',
       // The file lives next to its one app, so the start brings it up to date; the container starts dist/ without this script.
-      ...(viaPrisma ? { 'prestart:prod': 'bun run db:migrate' } : {}),
+      // One script, no prestart:prod: an agent took that one for the start (benchmark). exec hands a kill on to the server.
+      ...(viaPrisma && nest ? { 'start:prod': 'bun run db:migrate && exec node dist/src/main' } : {}),
       // With the option migrations Prisma replaces the sqlite3 script with prisma migrate deploy over the SQL in databases/<file>/prisma.
       // The address is read as the client reads it: the plain DATABASE_URL counts when the project has one file.
       'db:migrate': names

@@ -119,7 +119,8 @@ describe('genara/prisma with genara/sqlite', () => {
     const pkg = JSON.parse(store.read('services/billing-api/package.json')!);
     expect(pkg.scripts['db:migrate']).toBe('mkdir -p data && BILLING_API_DATABASE_URL="${BILLING_API_DATABASE_URL:-${DATABASE_URL:-file:./data/billing-api.db}}" prisma migrate deploy --config prisma.billing-api.migrate.config.ts');
     // The start and the tests find a migrated file (benchmark).
-    expect(pkg.scripts['prestart:prod']).toBe('bun run db:migrate');
+    expect(pkg.scripts['start:prod']).toBe('bun run db:migrate && exec node dist/src/main');
+    expect(pkg.scripts['prestart:prod']).toBeUndefined();
     expect(pkg.scripts.pretest).toBe('bun run prisma:generate && bun run db:migrate');
     const readme = store.read('services/billing-api/README.md')!;
     expect(readme).toContain('- billing-api: the class `BillingApiPrismaService` in `src/billing-api.prisma.service.ts`, address in `BILLING_API_DATABASE_URL` or `DATABASE_URL`: `this.billingApiPrisma.');
