@@ -88,7 +88,7 @@ In `services/<service>/`:
 
 - `bun install`, then `bun run build`, then `bun run start:prod`. The start migrates the database first. The port comes
   from `PORT`, the database file from `DATABASE_URL`.
-- `bun run test` runs `src/**/*.test.ts`.
+- `bun run test` runs `src/**/*.test.ts`. Tests import `describe`, `it` and `expect` from `bun:test`.
 
 A script in the project root, such as `start.sh`, first changes into the folder of the service:
 `cd "$(dirname "$0")/services/<service>"`.

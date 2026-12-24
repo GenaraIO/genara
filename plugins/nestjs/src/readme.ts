@@ -55,7 +55,7 @@ In this folder:
 bun install
 bun run build
 bun run start:prod   # the port comes from PORT
-bun run test         # src/**/*.test.ts
+bun run test         # src/**/*.test.ts, written with: import { expect, it } from 'bun:test'
 \`\`\`
 
 \`bun run start:dev\` runs with watch.
