@@ -54,7 +54,8 @@ import type { ${pascalCase(dt.name)} } from './dto/${kebabCase(dt.name)}.dto';`;
   }
 
   const [prefix, suffix] = schemaAffixes(dt, plugins);
-  return genara`import { ${pascalCase(dt.name)}, ${prefix}${camelCase(dt.name)}${suffix} } from './dto/${kebabCase(dt.name)}.dto';`;
+  // The type is inferred from the schema and has no runtime value: a plain import of it fails TS1272.
+  return genara`import { type ${pascalCase(dt.name)}, ${prefix}${camelCase(dt.name)}${suffix} } from './dto/${kebabCase(dt.name)}.dto';`;
 };
 
 const methodMap: Record<Method, string> = {

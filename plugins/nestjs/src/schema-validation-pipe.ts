@@ -1,22 +1,6 @@
 /**
- * Die Schema-Validierungs-Pipe, aus dem eingefrorenen nestjs-prisma-Template uebernommen.
- *
- * Der Inhalt haengt an NICHTS aus dem Spec -- es ist ein statischer String, gemessene 780 Bytes,
- * sha1 3f0e0142ec9feec6bf492b5c0900d1e604c2868d. Bedingt ist nur, OB die Datei entsteht: das
- * Template rendert sie genau dann, wenn irgendein Datentyp des Service auf eine Deklaration mit
- * `validation: "schema"` aufloest (genaraentrypoint.ts). Diese Bedingung berechnet apply.ts
- * jetzt selbst aus den Manifesten -- ein styleloser Datentyp faellt auf den Default
- * `class-validator` zurueck, und der ist nie `schema`, deshalb muss die Bedingung den Default
- * nicht kennen.
- *
- * `ParsableSchema` ist strukturell und importiert bewusst kein zod: die Schema-Bibliothek kommt
- * ueber ein Plugin, und dieses Plugin darf nicht davon abhaengen.
- *
- * Die Einrueckung ist FLACH, so wie genarajs' dedent sie rendert. Kein Versehen, und hier nicht
- * repariert: der Paritaetsbeweis vergleicht TS-Dateien durch
- * tidy(withImports(mergeImports(readImports(...)))) -- das normalisiert Importe und Leerzeilen,
- * aber NICHT die Einrueckung (gemessen beim Guard). Einrueckung ist eine eigene Frage fuer alle
- * portierten Dateien zusammen, nicht eine pro Datei.
+ * The pipe for data types whose style is a schema, such as zod or valibot. It reads them through Standard Schema
+ * (`~standard`), which both implement, so this plugin depends on no schema library.
  */
 export const SCHEMA_VALIDATION_PIPE = `import {
 BadRequestException,
@@ -24,26 +8,24 @@ Injectable,
 PipeTransform,
 } from '@nestjs/common';
 
-type SchemaIssue = { path: (string | number)[]; message: string };
+type SchemaIssue = { message: string; path?: readonly (PropertyKey | { key: PropertyKey })[] };
 
-type ParsableSchema = {
-safeParse: (value: unknown) => {
-  success: boolean;
-  data?: unknown;
-  error?: { issues: SchemaIssue[] };
-};
+type SchemaResult = { value: unknown; issues?: undefined } | { issues: readonly SchemaIssue[] };
+
+type StandardSchema = {
+'~standard': { validate: (value: unknown) => SchemaResult | Promise<SchemaResult> };
 };
 
 @Injectable()
 export class SchemaValidationPipe implements PipeTransform {
-constructor(private readonly schema: ParsableSchema) {}
+constructor(private readonly schema: StandardSchema) {}
 
-transform(value: unknown): unknown {
-  const result = this.schema.safeParse(value);
-  if (result.success) return result.data;
+async transform(value: unknown): Promise<unknown> {
+  const result = await this.schema['~standard'].validate(value);
+  if (!result.issues) return result.value;
 
-  const details = (result.error?.issues ?? []).map((issue) => ({
-    field: issue.path.join('.'),
+  const details = result.issues.map((issue) => ({
+    field: (issue.path ?? []).map((part) => String(typeof part === 'object' ? part.key : part)).join('.'),
     message: issue.message,
   }));
 
