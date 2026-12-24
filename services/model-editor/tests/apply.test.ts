@@ -130,6 +130,15 @@ describe('genara model apply', () => {
     await expect(refused).rejects.toThrow('1 entry was refused, 0 applied:\n  - data-types Book: bad field\n  waiting for what was refused above: endpoints List');
   });
 
+  it('reads a list type without quotes, and says which line needs quotes otherwise (benchmark)', () => {
+    const file = 'data-types:\n  - {name: A, fields: [tags:STRING[]?, id:STRING, all:B[]]}\nendpoints:\n  - {name: list, method: GET, path: /a, response: 200 A[]}\n  - {name: more, path: /b, responses: [200 A[], 404]}\n';
+    const model = readModelFile('x.yaml', file);
+    expect((model['data-types']![0]!.fields as { name: string; isArray: boolean; isRequired: boolean }[]).map((field) => [field.name, field.isArray, field.isRequired])).toEqual([['tags', true, false], ['id', false, true], ['all', true, true]]);
+    expect(model.endpoints!.map((endpoint) => endpoint.response ?? endpoint.responses)).toEqual(['200 A[]', ['200 A[]', 404]]);
+    const broken = 'data-types:\n  - {name: A, fields: [code:STRING pattern=^[A-Z]{2}$]}\n';
+    expect(() => readModelFile('x.yaml', broken)).toThrow('- {name: A, fields: [code:STRING pattern=^[A-Z]{2}$]}');
+  });
+
   it('applies the model file the skill shows', async () => {
     const skill = readFileSync(new URL('../../../skills/genara/SKILL.md', import.meta.url), 'utf8');
     // The first fenced yaml block, indented by the list it stands in.

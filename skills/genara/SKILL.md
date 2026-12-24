@@ -94,11 +94,12 @@ first. The port comes from `PORT`, the database file from `DATABASE_URL`; a rela
 the service class. The README of the service has an example to copy. `describe`, `it`, `expect` and `beforeAll` all come
 from an import of `bun:test`; none is global.
 
-When the task asks for scripts in the project root, these are enough. `exec` lets `kill` stop the server.
+When the task asks for `start.sh` and `test.sh` in the project root, write them next to `model.yaml`, not into
+`services/<service>/`. These are enough; `exec` lets `kill` stop the server.
 
 ```sh
 #!/bin/sh
-# start.sh
+# <project root>/start.sh
 set -e
 cd "$(dirname "$0")/services/<service>"
 bun install
@@ -108,7 +109,7 @@ exec bun run start:prod
 
 ```sh
 #!/bin/sh
-# test.sh
+# <project root>/test.sh
 set -e
 cd "$(dirname "$0")/services/<service>"
 export DATABASE_URL="${DATABASE_URL:-file:$(mktemp -d)/test.db}"

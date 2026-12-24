@@ -25,14 +25,28 @@ export type Send = (request: ApiRequest) => Promise<unknown>;
 
 const kebab = (key: string): string => key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/_/g, '-').toLowerCase();
 
+// A list type without quotes after `: `, `, `, `[` or `{` and before the end of the value: 200 Book[], tags:STRING[]?. Quoted text and [a, b] do not match.
+const BARE_LIST_TYPE = /([:,[{]\s+|[[{])((?:\d{3}\s+)?[A-Za-z_][\w$?-]*(?::[A-Za-z_][\w$-]*)?\[\]\??)(?=\s*(?:[,}\]]|$))/gm;
+
+/** YAML as people write it: inside {…} and […] the brackets of a list type need quotes, which are added when the file does not read without. */
+function parseModelText(file: string, text: string): unknown {
+  try {
+    return parseYaml(text);
+  } catch (error) {
+    try {
+      return parseYaml(text.replace(BARE_LIST_TYPE, "$1'$2'"));
+    } catch {
+      const at = (error as { linePos?: { line: number }[] }).linePos?.[0]?.line;
+      const line = at === undefined ? undefined : text.split('\n')[at - 1]?.trim();
+      const reason = error instanceof Error ? error.message.split('\n')[0]!.replace(/:$/, '') : String(error);
+      throw new CliError('usage', `${file} is no readable YAML or JSON: ${reason}${line ? `\n  ${line}` : ''}`, "Put a value that holds [ ] { } : # or , in quotes: response: '200 Book[]', 'code:STRING pattern=^\\d{4}$'.");
+    }
+  }
+}
+
 /** The model of a YAML or JSON file (YAML reads JSON too), its keys in the spelling of the commands: data-types, dataTypes. */
 export function readModelFile(file: string, text = readFileSync(file, 'utf8')): ModelFile {
-  let value: unknown;
-  try {
-    value = parseYaml(text);
-  } catch (error) {
-    throw new CliError('usage', `${file} is no readable YAML or JSON: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`);
-  }
+  const value = parseModelText(file, text);
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new CliError('usage', `${file} holds no model`, 'Write the resources as keys, each with a list of entries: services:, data-types:, endpoints: …');
   const model: ModelFile = {};
   for (const [key, entries] of Object.entries(value)) {
