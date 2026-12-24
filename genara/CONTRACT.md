@@ -389,8 +389,8 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - `GET /ui-service/` (serveWebsite) — Public on localhost. Serves the start page of the frontend; started by the genara studio command.
 - `GET /ui-service/assets/:file` (serveAsset) — Public on localhost. Scripts, styles and images of the frontend. The frontend then calls the specification services directly.
 - `GET /ui-service/project/:projectSlug` (showProject) — Public on localhost. Page: overview of one project.
-- `GET /ui-service/project/:projectSlug/connections` (showConnections) — Public on localhost. Page: the workloads of a project as a graph, one line per pair that talks, with the calls and events behind it.
-- `GET /ui-service/project/:projectSlug/connections/:workloadId` (showWorkloadConnections) — Public on localhost. Page: one workload from the inside, its endpoints and functions with what calls them and what they use.
+- `GET /ui-service/project/:projectSlug/connections` (showConnections) — Public on localhost. Page: the workloads and external tools of a project as a graph, one line per pair that talks, with the calls and events behind it.
+- `GET /ui-service/project/:projectSlug/connections/:workloadId` (showWorkloadConnections) — Public on localhost. Page: one workload from the inside, its endpoints and functions with what calls them and what they use; an external tool opens here too, with its operations.
 - `GET /ui-service/project/:projectSlug/connections/access` (showConnectionsAccess) — Public on localhost. Page: who may call, read or start what, by caller, by receiver or as a matrix, for every kind of element. Changes are collected and saved together.
 - `GET /ui-service/project/:projectSlug/connections/actors` (showConnectionsActors) — Public on localhost. Page: the actors of a project, who calls from outside: anyone, any signed-in caller or a role.
 - `GET /ui-service/project/:projectSlug/data-type/:dataTypeId` (showDataType) — Public on localhost. Page: one data type with its fields.
