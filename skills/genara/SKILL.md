@@ -120,12 +120,14 @@ bun run test
 Try the server once, with a new database file, and stop it:
 
 ```sh
-rm -f /tmp/try.db
-PORT=3999 DATABASE_URL=file:/tmp/try.db ./start.sh > /tmp/try.log 2>&1 &
+PORT=3999 DATABASE_URL="file:$(mktemp -d)/try.db" ./start.sh > /tmp/try.log 2>&1 &
 sleep 20
 curl -s -w ' %{http_code}\n' localhost:3999/<path>
 kill $!
 ```
+
+When every answer is a 500, or the log says `EADDRINUSE`, the server of an earlier try still runs on that port: take
+another port. Do not delete the database file of a running server.
 
 Stop it with `kill`, not with `pkill -f`: that pattern also matches the shell which runs the command, and ends it. Run the
 tests with `./test.sh`: it takes a new database file each time, so a second run does not meet the rows of the first.
