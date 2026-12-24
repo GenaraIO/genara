@@ -1,4 +1,4 @@
-import type { PluginContext } from '@genara-io/plugin-sdk';
+import { HELPERS, type PluginContext } from '@genara-io/plugin-sdk';
 
 /**
  * `README.md`, portiert aus dem eingefrorenen Template (2026-08-26) -- und dabei ABSICHTLICH
@@ -36,13 +36,29 @@ export const readmeMd = (ctx: PluginContext, serviceId: string): string => {
       return endpoint.description ? `${head}\n\n${endpoint.description}` : head;
     });
 
+  const file = HELPERS.kebab(service.name);
   return `# ${service.name}
 ${service.description ?? ''}
 
-## Scripts
+## What is there
 
-- start:dev — run with watch
-- build — compile TypeScript to dist
+Routes, status codes and the checks of path, query and body are generated: an invalid or unknown field answers 400.
+Write the logic in \`src/${file}.service.ts\` and call it from the handlers in \`src/${file}.controller.ts\`:
+\`return this.${HELPERS.camel(service.name)}.<method>(body)\`. For other answers throw NestJS exceptions, such as
+\`NotFoundException\` (404) or \`ConflictException\` (409).
+
+## Run
+
+In this folder:
+
+\`\`\`sh
+bun install
+bun run build
+bun run start:prod   # the port comes from PORT
+bun run test         # src/**/*.test.ts
+\`\`\`
+
+\`bun run start:dev\` runs with watch.
 
 ## Endpoints
 

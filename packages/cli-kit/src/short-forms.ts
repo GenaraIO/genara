@@ -1,0 +1,247 @@
+import { COLUMN_TYPES, FieldConstraintsSchema, FIELD_CONSTRAINT_FORMATS } from '@genara-io/model';
+import { CliError } from '../../core/src/errors';
+
+// A column, a field and an answer of an endpoint in one line each, as `genara model … create` and `model apply` take
+// them. They become the bodies the API knows before the call; what is an object already only gets its defaults.
+
+type Entry = Record<string, unknown>;
+
+const isEntry = (value: unknown): value is Entry => typeof value === 'object' && value !== null && !Array.isArray(value);
+const refuse = (message: string, hint: string): CliError => new CliError('usage', message, hint);
+
+export const FIELD_HINT = "Write name:TYPE, [] for a list, ? for optional, then the rules: 'title:STRING min=1 max=100', 'email:STRING format=email', 'tags:STRING[]?', 'isbn:STRING pattern=^\\d{10}$' (pattern last).";
+export const COLUMN_HINT = `Write name:type, ? for nullable, then pk, unique, ref=<table> or default=<value>: 'id:uuid pk', 'email:text unique', 'note:text?', 'book_id:uuid ref=books'. Types: ${COLUMN_TYPES.join(', ')}.`;
+export const RESPONSE_HINT = "Write the status and the data type: '201 Book', '200 Book[]' for a list, 204 for no body.";
+
+// name:TYPE with ? after the name or the end and [] after the type, then the words after a space.
+const SHORT = /^([A-Za-z_$][\w$-]*)(\?)?:\s*([A-Za-z_][\w.-]*)(\[\])?(\?)?(?:\s+(.+))?$/;
+
+type Parsed = { name: string; type: string; optional: boolean; list: boolean; rules: string };
+
+function parseLine(text: string): Parsed | null {
+  const match = SHORT.exec(text.trim());
+  if (!match) return null;
+  return { name: match[1]!, type: match[3]!, optional: Boolean(match[2] || match[5]), list: Boolean(match[4]), rules: match[6] ?? '' };
+}
+
+/** The words of a rule list as key and value: `min=1 unique pattern=a b` is min=1, unique and pattern=`a b`, which takes the rest. */
+function splitRules(rules: string): [string, string | undefined][] {
+  const found: [string, string | undefined][] = [];
+  let rest = rules.trim();
+  while (rest !== '') {
+    if (rest.startsWith('pattern=')) return [...found, ['pattern', rest.slice('pattern='.length)]];
+    const [word] = rest.split(/\s+/, 1) as [string];
+    const at = word.indexOf('=');
+    found.push(at === -1 ? [word, undefined] : [word.slice(0, at), word.slice(at + 1)]);
+    rest = rest.slice(word.length).trim();
+  }
+  return found;
+}
+
+// What a person or a model calls a built-in type of the fields, all lower or all upper case: `Text` may be a data type.
+const FIELD_TYPE_WORDS: Record<string, string> = {
+  string: 'STRING', text: 'STRING', uuid: 'STRING', int: 'INTEGER', integer: 'INTEGER', int32: 'INTEGER', int64: 'INTEGER', long: 'INTEGER',
+  number: 'DOUBLE', float: 'DOUBLE', double: 'DOUBLE', decimal: 'DOUBLE', bool: 'BOOLEAN', boolean: 'BOOLEAN', date: 'DATE', datetime: 'DATE', timestamp: 'DATE',
+};
+const readFieldType = (type: string): string => (type === type.toLowerCase() || type === type.toUpperCase() ? (FIELD_TYPE_WORDS[type.toLowerCase()] ?? type) : type);
+const COLUMN_TYPE_WORDS: Record<string, string> = { string: 'text', varchar: 'text', int: 'integer', bool: 'boolean', float: 'float8', double: 'float8', datetime: 'timestamptz', timestamp: 'timestamptz', json: 'jsonb' };
+
+const CONSTRAINTS = ['minLength', 'maxLength', 'pattern', 'startsWith', 'endsWith', 'includes', 'format', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'minItems', 'maxItems', 'uniqueItems'];
+
+/** min and max mean the length of a text, the number of items of a list, the value of a number. */
+function constraintKey(key: string, type: string, list: boolean): string {
+  if (key !== 'min' && key !== 'max') return key;
+  if (list) return `${key}Items`;
+  return type === 'STRING' ? `${key}Length` : key === 'min' ? 'minimum' : 'maximum';
+}
+
+function readConstraints(given: [string, unknown][], field: { name: string; type: string; list: boolean }): Entry {
+  const constraints: Entry = {};
+  for (const [word, raw] of given) {
+    const format = raw === undefined && (FIELD_CONSTRAINT_FORMATS as readonly string[]).includes(word);
+    const key = format ? 'format' : constraintKey(word, field.type, field.list);
+    if (!CONSTRAINTS.includes(key)) throw refuse(`field ${field.name}: "${word}" is no rule`, `The rules: min, max, ${CONSTRAINTS.join(', ')}. ${FIELD_HINT}`);
+    const value = format ? word : raw === undefined ? true : raw;
+    constraints[key] = typeof value === 'string' && value !== '' && !['pattern', 'startsWith', 'endsWith', 'includes', 'format'].includes(key) ? (value === 'true' ? true : Number(value)) : value;
+  }
+  const checked = FieldConstraintsSchema.safeParse(constraints);
+  if (!checked.success) throw refuse(`field ${field.name}: ${checked.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`, FIELD_HINT);
+  return constraints;
+}
+
+/** One field of a data type for the API: a line, or an object that gets isRequired and isArray when it leaves them out. */
+export function expandField(value: unknown): unknown {
+  if (isEntry(value)) {
+    const type = typeof value.type === 'string' ? readFieldType(value.type) : value.type;
+    const field = { isRequired: true, isArray: false, ...value, ...(type === undefined ? {} : { type }) } as Entry;
+    if (isEntry(value.constraints)) field.constraints = readConstraints(Object.entries(value.constraints), { name: String(value.name), type: String(type), list: field.isArray === true });
+    return field;
+  }
+  if (typeof value !== 'string') return value;
+  const line = parseLine(value);
+  if (!line) throw refuse(`the field "${value}" is neither name:TYPE nor an object`, FIELD_HINT);
+  const type = readFieldType(line.type);
+  const rules = splitRules(line.rules);
+  const given = rules.filter(([word]) => word !== 'nullable');
+  return {
+    name: line.name,
+    type,
+    isRequired: !line.optional,
+    isArray: line.list,
+    ...(given.length < rules.length ? { isNullable: true } : {}),
+    ...(given.length > 0 ? { constraints: readConstraints(given, { name: line.name, type, list: line.list }) } : {}),
+  };
+}
+
+export type TableRow = { id: string; name?: string; columns?: { id: string; name: string; primaryKey?: boolean }[] };
+
+/** bookId as the column name book_id: an underscore before each capital inside, lower case. */
+const snake = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/-/g, '_').toLowerCase();
+
+const COLUMN_KEYS = ['id', 'name', 'type', 'nullable', 'listType', 'primaryKey', 'default', 'description', 'enumId', 'enumValues'];
+
+type ReadColumn = { column: Entry; unique: boolean; ref?: string };
+
+function readColumn(value: unknown): ReadColumn {
+  if (isEntry(value)) {
+    const { unique, ref, references, pk, ...column } = value;
+    const target = ref ?? references;
+    const unknown = Object.keys(column).filter((key) => !COLUMN_KEYS.includes(key));
+    if (unknown.length > 0) throw refuse(`column ${String(value.name)}: ${unknown.join(', ')} is no field of a column`, `The fields: ${COLUMN_KEYS.join(', ')}, unique, ref. ${COLUMN_HINT}`);
+    if (typeof column.type === 'string') column.type = COLUMN_TYPE_WORDS[column.type] ?? column.type;
+    return { column: pk === true ? { ...column, primaryKey: true } : column, unique: unique === true, ...(typeof target === 'string' ? { ref: target } : {}) };
+  }
+  const line = typeof value === 'string' ? parseLine(value) : null;
+  if (!line || line.list) throw refuse(`the column "${typeof value === 'string' ? value : JSON.stringify(value)}" is neither name:type nor an object`, COLUMN_HINT);
+  const read: ReadColumn = { column: { name: line.name, type: COLUMN_TYPE_WORDS[line.type.toLowerCase()] ?? line.type.toLowerCase(), ...(line.optional ? { nullable: true } : {}) }, unique: false };
+  for (const [word, given] of splitRules(line.rules)) {
+    if (word === 'pk' && given === undefined) read.column.primaryKey = true;
+    else if (word === 'nullable' && given === undefined) read.column.nullable = true;
+    else if (word === 'unique' && given === undefined) read.unique = true;
+    else if (word === 'ref' && given) read.ref = given;
+    else if (word === 'default' && given) read.column.default = given;
+    else throw refuse(`column ${line.name}: "${given === undefined ? word : `${word}=${given}`}" is no rule of a column`, COLUMN_HINT);
+  }
+  return read;
+}
+
+/** The table a name or an id means, with its columns. */
+function findTable(tables: TableRow[], key: string): TableRow {
+  const table = tables.find((row) => row.id === key) ?? tables.find((row) => row.name === key);
+  if (table) return table;
+  const names = tables.map((row) => row.name).filter(Boolean);
+  throw refuse(`no table ${key} to refer to`, names.length > 0 ? `The tables: ${names.join(', ')}. Create ${key} first.` : `Create the table ${key} first, then the one that refers to it.`);
+}
+
+const idIn = (columns: { id?: unknown; name?: unknown }[], key: unknown): unknown => (columns.some((column) => column.id === key) ? key : (columns.find((column) => column.name === key)?.id ?? key));
+
+/** The tables a table refers to, by name or id: its refs and the targets of its foreign keys. */
+export function namedTables(body: unknown): string[] {
+  if (!isEntry(body)) return [];
+  const refs = (Array.isArray(body.columns) ? body.columns : []).map((column) => (typeof column === 'string' ? /\sref=(\S+)/.exec(column)?.[1] : isEntry(column) ? (column.ref ?? column.references) : undefined));
+  const keys = (Array.isArray(body.foreignKeys) ? body.foreignKeys : []).map((key) => (isEntry(key) ? key.targetTableId : undefined));
+  return [...refs.map((ref) => (typeof ref === 'string' ? ref.split('.')[0] : undefined)), ...keys].filter((name): name is string => typeof name === 'string');
+}
+
+/** The table without its references to others, for two tables that refer to each other. */
+export function withoutRefs(body: Entry): Entry {
+  const { foreignKeys: _keys, ...rest } = body;
+  if (!Array.isArray(rest.columns)) return rest;
+  return {
+    ...rest,
+    columns: rest.columns.map((column) => {
+      if (typeof column === 'string') return column.replace(/\sref=\S+/, '');
+      if (!isEntry(column)) return column;
+      const { ref: _ref, references: _references, ...own } = column;
+      return own;
+    }),
+  };
+}
+
+/**
+ * A table for the API. A column without an id keeps the id of the stored column of its name, else its name is its id.
+ * `ref` becomes a foreign key, `unique` an index; foreignKeys and indexes may name tables and columns instead of ids.
+ */
+export function expandTable(body: Entry, tables: TableRow[], stored?: TableRow): Entry {
+  const next = { ...body };
+  let columns: Entry[] = (stored?.columns ?? []) as Entry[];
+  if (Array.isArray(body.columns)) {
+    const read = body.columns.map(readColumn);
+    const renamed = read.map(({ column }) => String(column.name)).filter((name) => name !== snake(name));
+    if (renamed.length > 0) throw refuse(`column names are lower case with underscores: ${renamed.map((name) => `${snake(name)} instead of ${name}`).join(', ')}`, 'Only columns are written this way; fields of data types and paths keep their camelCase names.');
+    const invalid = read.find(({ column }) => typeof column.type === 'string' && !(COLUMN_TYPES as readonly string[]).includes(column.type));
+    if (invalid) throw refuse(`column ${String(invalid.column.name)}: unknown type "${String(invalid.column.type)}"`, COLUMN_HINT);
+    columns = read.map(({ column }) => ({ id: stored?.columns?.find((own) => own.name === column.name)?.id ?? column.name, ...column }));
+    next.columns = columns;
+    const refs = read.flatMap(({ column, ref }) => {
+      if (!ref) return [];
+      const [name, targetColumn] = ref.split('.') as [string, string | undefined];
+      const target = findTable(tables, name);
+      const key = targetColumn ? idIn(target.columns ?? [], targetColumn) : target.columns?.find((own) => own.primaryKey)?.id;
+      if (!key) throw refuse(`table ${name} has no primary key to refer to`, `Name the column: ref=${name}.<column>.`);
+      return [{ columnIds: [idIn(columns, column.name)], targetTableId: target.id, targetColumnIds: [key] }];
+    });
+    const unique = read.filter((each) => each.unique).map(({ column }) => ({ unique: true, columns: [{ columnId: idIn(columns, column.name) }] }));
+    if (refs.length > 0) next.foreignKeys = [...((body.foreignKeys as unknown[] | undefined) ?? []), ...refs];
+    if (unique.length > 0) next.indexes = [...((body.indexes as unknown[] | undefined) ?? []), ...unique];
+  }
+  if (Array.isArray(next.foreignKeys)) {
+    next.foreignKeys = next.foreignKeys.map((key) => {
+      if (!isEntry(key) || typeof key.targetTableId !== 'string') return key;
+      const target = findTable(tables, key.targetTableId);
+      const own = Array.isArray(key.columnIds) ? key.columnIds.map((id) => idIn(columns, id)) : key.columnIds;
+      const there = Array.isArray(key.targetColumnIds) ? key.targetColumnIds.map((id) => idIn(target.columns ?? [], id)) : key.targetColumnIds;
+      return { ...key, columnIds: own, targetTableId: target.id, targetColumnIds: there };
+    });
+  }
+  if (Array.isArray(next.indexes)) {
+    next.indexes = next.indexes.map((index) => {
+      if (!isEntry(index) || !Array.isArray(index.columns)) return index;
+      return { unique: false, ...index, columns: index.columns.map((column) => (typeof column === 'string' ? { columnId: idIn(columns, column) } : isEntry(column) ? { ...column, columnId: idIn(columns, column.columnId) } : column)) };
+    });
+  }
+  return next;
+}
+
+// A status, then the data type with [] for a list; either may stand alone: `201 Book`, `200 Book[]`, `204`, `Book`.
+const RESPONSE = /^(?:([1-5]\d\d)\b\s*:?\s*)?([A-Za-z_$][\w$-]*)?(\[\])?$/;
+
+/** One answer of an endpoint for the API: `201 Book`, `200 Book[]`, `204` or `Book`, whose status is 200. */
+export function expandResponse(value: unknown): unknown {
+  if (typeof value === 'number') return { httpStatusCode: value };
+  if (typeof value !== 'string') return value;
+  const match = RESPONSE.exec(value.trim());
+  if (!match || (!match[1] && !match[2]) || (match[3] && !match[2])) throw refuse(`the answer "${value}" is no status with a data type`, RESPONSE_HINT);
+  return { httpStatusCode: match[1] ? Number(match[1]) : 200, ...(match[2] ? { dataTypeId: match[2], isArray: Boolean(match[3]) } : {}) };
+}
+
+// The short keys of an endpoint in a model file, and the API's.
+const ENDPOINT_KEYS: Record<string, string> = { body: 'bodyDatatypeId', params: 'pathParamDatatypeId', query: 'queryParamDatatypeId', headers: 'headerDatatypeId', form: 'formDatatypeId' };
+
+/** An endpoint for the API: body, params, query, headers and form name data types, response or responses the answers. */
+export function expandEndpoint(body: Entry): Entry {
+  const { response, responses, ...rest } = body;
+  const next: Entry = Object.fromEntries(Object.entries(rest).map(([key, value]) => [ENDPOINT_KEYS[key] ?? key, value]));
+  const given = responses ?? response ?? next.responseDataTypes;
+  if (given === undefined || given === null) return next;
+  // Also as a map of statuses: { 201: Book }.
+  const list = Array.isArray(given) ? given : isEntry(given) && !('httpStatusCode' in given) ? Object.entries(given).map(([status, type]) => `${status} ${type ?? ''}`) : [given];
+  return { ...next, responseDataTypes: list.map(expandResponse) };
+}
+
+const WRITES = new Set(['POST', 'PUT', 'PATCH']);
+// /project-service/<project>/<resource>[/<id>], and the endpoints of a service.
+const WRITTEN = /^(\/project-service\/[^/]+)\/(?:services\/[^/]+\/(endpoints)|(data-types|tables))(?:\/([^/]+))?$/;
+
+/** The request with the short forms of its body written out; `list` answers the tables a table refers to. */
+export async function expandShortForms<T extends { method: string; path: string; body?: unknown }>(request: T, list: (path: string) => Promise<unknown>): Promise<T> {
+  const match = WRITES.has(request.method) ? WRITTEN.exec(request.path) : null;
+  if (!match || !isEntry(request.body)) return request;
+  const [, base, endpoints, resource, id] = match;
+  if (endpoints) return { ...request, body: expandEndpoint(request.body) };
+  if (resource === 'data-types') return Array.isArray(request.body.fields) ? { ...request, body: { ...request.body, fields: request.body.fields.map(expandField) } } : request;
+  const answer = id !== undefined || namedTables(request.body).length > 0 ? await list(`${base}/tables`) : [];
+  const tables = (Array.isArray(answer) ? answer : ((answer as { data?: unknown } | null)?.data ?? [])) as TableRow[];
+  const key = id === undefined ? undefined : decodeURIComponent(id);
+  return { ...request, body: expandTable(request.body, tables, tables.find((row) => row.id === key || row.name === key)) };
+}

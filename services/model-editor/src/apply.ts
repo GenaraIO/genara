@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parse as parseYaml } from 'yaml';
 import { CliError } from '../../../packages/core/src/errors';
-import { parseShortField } from '../../../packages/cli-kit/src/commander';
+import { expandField, namedTables, withoutRefs } from '../../../packages/cli-kit/src/short-forms';
 import type { ApiRequest } from './transport.js';
 
 // `genara model apply -f shop.yaml`: the model of a file, entry by entry. An entry is found by its name: there it is
@@ -14,9 +14,12 @@ export const APPLY_ORDER = ['services', 'enums', 'rule-sets', 'variables', 'data
 /** Resources that belong to a service: their entries name it under `service`. */
 const OF_A_SERVICE = new Set(['endpoints', 'processes']);
 
+/** Resources that belong to a database: their entries name it under `database`. */
+const OF_A_DATABASE = new Set(['tables', 'collections']);
+
 export type ModelFile = Record<string, Record<string, unknown>[]>;
 
-export type ApplyChange = { action: 'create' | 'update'; resource: string; name: string };
+export type ApplyChange = { action: 'create' | 'update' | 'link'; resource: string; name: string };
 
 export type Send = (request: ApiRequest) => Promise<unknown>;
 
@@ -35,77 +38,126 @@ export function readModelFile(file: string, text = readFileSync(file, 'utf8')): 
   for (const [key, entries] of Object.entries(value)) {
     const resource = kebab(key);
     if (!(APPLY_ORDER as readonly string[]).includes(resource)) throw new CliError('usage', `${file}: ${key} is no resource of the model`, `The resources: ${APPLY_ORDER.join(', ')}.`);
-    if (!Array.isArray(entries)) throw new CliError('usage', `${file}: ${key} must be a list of entries`);
+    if (!Array.isArray(entries)) throw new CliError('usage', `${file}: ${key} must be a list of entries`, `Write each as a list item: ${key}:\n  - name: …`);
+    const names = entries.map((entry) => `${String((entry as { service?: unknown } | null)?.service ?? '')} ${String((entry as { name?: unknown } | null)?.name)}`);
+    const twice = entries.find((_entry, index) => names.indexOf(names[index]!) !== index) as { name?: unknown } | undefined;
+    if (twice?.name !== undefined) throw new CliError('usage', `${file}: two entries of ${key} are named ${String(twice.name)}`, 'An entry is found by its name, so the second would overwrite the first: give each its own.');
     model[resource] = entries.map((entry, index) => {
       if (entry === null || typeof entry !== 'object' || typeof (entry as { name?: unknown }).name !== 'string') throw new CliError('usage', `${file}: entry ${index + 1} of ${key} has no name`, 'Every entry is found by its name: give it one.');
-      if (OF_A_SERVICE.has(resource) && typeof (entry as { service?: unknown }).service !== 'string') throw new CliError('usage', `${file}: ${key} ${(entry as { name: string }).name} names no service`, 'Give the service it belongs to: service: orders.');
-      return expandFields(entry as Record<string, unknown>);
+      return expandFields(readOwners(resource, entry as Record<string, unknown>));
     });
   }
   return model;
 }
 
-// A field in short becomes the field; isRequired and isArray default to what the short form says.
-function expandFields(entry: Record<string, unknown>): Record<string, unknown> {
-  if (!Array.isArray(entry.fields)) return entry;
-  const fields = entry.fields.map((field) => {
-    if (typeof field !== 'string') return { isRequired: true, isArray: false, ...(field as object) };
-    const short = parseShortField(field);
-    if (!short) throw new CliError('usage', `the field "${field}" of ${String(entry.name)} is neither name:TYPE nor an object`, "Write it as item:STRING, 'tags:STRING[]?' or {name: total, type: DOUBLE}.");
-    return short;
-  });
-  return { ...entry, fields };
+// `service: orders` and `database: shop` as people write them; the API's names stay valid.
+function readOwners(resource: string, entry: Record<string, unknown>): Record<string, unknown> {
+  if (OF_A_SERVICE.has(resource) && entry.service === undefined && entry.serviceId !== undefined) {
+    const { serviceId, ...rest } = entry;
+    return { ...rest, service: serviceId };
+  }
+  if (OF_A_DATABASE.has(resource) && entry.database !== undefined) {
+    const { database, ...rest } = entry;
+    return { ...rest, databaseId: database };
+  }
+  return entry;
 }
 
-type Row = { id: string; name?: string };
+function expandFields(entry: Record<string, unknown>): Record<string, unknown> {
+  if (!Array.isArray(entry.fields)) return entry;
+  try {
+    return { ...entry, fields: entry.fields.map(expandField) };
+  } catch (error) {
+    throw prefixed(error, String(entry.name));
+  }
+}
+
+/** The error with what it is about in front, before the API's path and fields. */
+function prefixed(error: unknown, about: string): unknown {
+  return error instanceof CliError ? new CliError(error.code, `${about}: ${error.message}`, error.hint, { status: error.status, retryAfterMs: error.retryAfterMs }) : error;
+}
+
+type Row = { id: string; name?: string; method?: string; path?: string };
 
 const rowsOf = (answer: unknown): Row[] => {
   const rows = Array.isArray(answer) ? answer : ((answer as { data?: unknown } | null)?.data ?? []);
   return (Array.isArray(rows) ? rows : []).filter((row): row is Row => typeof (row as Row)?.id === 'string');
 };
 
+/** What the entries of a file are applied with: the lists of what is there, and the write of one entry. */
+type Applying = { existing: (path: string) => Promise<Row[]>; write: (resource: string, base: string, entry: Record<string, unknown>) => Promise<void> };
+
 /**
  * Applies the model to the project: what exists by name is changed (PATCH), the rest created (POST). With plan nothing
- * is written: the changes come back as they would be made. A data type whose fields name another new one of the file
- * waits for it; types that name each other are created without fields first and get them right after.
+ * is written: the changes come back as they would be made. A data type or table that names another new one of the file
+ * waits for it; those that name each other are created without the reference first and get it right after. A refused
+ * entry does not stop the others: the error at the end names every one.
  */
 export async function applyModel(model: ModelFile, project: string, send: Send, options: { plan?: boolean } = {}): Promise<ApplyChange[]> {
   const projectPath = `/project-service/${encodeURIComponent(project)}`;
   const changes: ApplyChange[] = [];
+  const refusals: CliError[] = [];
   const lists = new Map<string, Promise<Row[]>>();
   const existing = (path: string): Promise<Row[]> => {
     let rows = lists.get(path);
     if (!rows) lists.set(path, (rows = send({ method: 'GET', path }).then(rowsOf)));
     return rows;
   };
-  const write = async (resource: string, base: string, entry: Record<string, unknown>): Promise<void> => {
-    const name = String(entry.name);
-    const found = (await existing(base)).find((row) => row.name === name);
-    changes.push({ action: found ? 'update' : 'create', resource, name });
-    const { service: _service, ...body } = entry;
-    // A refused write names the entry of the file it came from, before the API's path and fields.
-    const sendNamed = (request: ApiRequest): Promise<unknown> =>
-      send(request).catch((error: unknown) => {
-        if (!(error instanceof CliError)) throw error;
-        throw new CliError(error.code, `${resource} ${name}: ${error.message}`, error.hint, { status: error.status, retryAfterMs: error.retryAfterMs });
-      });
-    if (found) {
-      if (!options.plan) await sendNamed({ method: 'PATCH', path: `${base}/${encodeURIComponent(found.id)}`, body });
-      return;
+  // An answer the command line cannot explain (no login, no network) ends the run; a refusal waits for the end.
+  const attempt = async (about: string, run: () => Promise<void>): Promise<void> => {
+    try {
+      await run();
+    } catch (error) {
+      const named = prefixed(error, about);
+      if (!(named instanceof CliError) || !REFUSED.has(named.code)) throw named;
+      refusals.push(named);
     }
-    const made = options.plan ? null : ((await sendNamed({ method: 'POST', path: base, body })) as { id?: unknown } | null);
-    // What was created is found by the next entry of that name: a data type that gets its fields in a second step.
-    (await existing(base)).push({ id: typeof made?.id === 'string' ? made.id : name, name });
+  };
+  const write = (resource: string, base: string, entry: Record<string, unknown>): Promise<void> =>
+    attempt(`${resource} ${String(entry.name)}`, async () => {
+      const name = String(entry.name);
+      const { service: _service, services: _services, ...body } = entry;
+      const rows = await existing(base);
+      const found = rows.find((row) => row.name === name) ?? (resource === 'endpoints' ? rows.find((row) => row.path !== undefined && row.path === entry.path && row.method === (entry.method ?? 'GET')) : undefined);
+      if (found) {
+        if (!options.plan) await send({ method: 'PATCH', path: `${base}/${encodeURIComponent(found.id)}`, body });
+      } else {
+        const made = options.plan ? null : ((await send({ method: 'POST', path: base, body })) as { id?: unknown } | null);
+        // What was created is found by the next entry of that name: a data type that gets its fields in a second step.
+        rows.push({ id: typeof made?.id === 'string' ? made.id : name, name });
+      }
+      changes.push({ action: found ? 'update' : 'create', resource, name });
+    });
+  // The one entry of a resource, for what may leave out whom it belongs to; undefined when there is none or a choice.
+  const only = async (resource: 'services' | 'databases'): Promise<string | undefined> => {
+    const names = new Set([...(model[resource] ?? []).map((entry) => String(entry.name)), ...(await existing(`${projectPath}/${resource}`)).map((row) => row.name ?? row.id)]);
+    return names.size === 1 ? [...names][0] : undefined;
   };
 
   for (const resource of APPLY_ORDER) {
     const entries = model[resource];
     if (!entries?.length) continue;
     if (resource === 'data-types') {
-      await applyDataTypes(entries, `${projectPath}/data-types`, existing, write);
+      await applyInOrder(entries, resource, `${projectPath}/data-types`, { existing, write }, DATA_TYPES);
       continue;
     }
+    const owned: Record<string, unknown>[] = [];
     for (const entry of entries) {
+      const owner = OF_A_SERVICE.has(resource) ? 'service' : OF_A_DATABASE.has(resource) ? 'databaseId' : undefined;
+      if (!owner || entry[owner] !== undefined) {
+        owned.push(entry);
+        continue;
+      }
+      const name = await only(owner === 'service' ? 'services' : 'databases');
+      const word = owner === 'service' ? 'service' : 'database';
+      if (name === undefined) refusals.push(new CliError('usage', `${resource} ${String(entry.name)} names no ${word}`, `Give the ${word} it belongs to: \`${word}: <name>\`. It may be left out when there is exactly one.`));
+      else owned.push({ ...entry, [owner]: name });
+    }
+    if (resource === 'tables') {
+      await applyInOrder(owned, resource, `${projectPath}/tables`, { existing, write }, TABLES);
+      continue;
+    }
+    for (const entry of owned) {
       const base = OF_A_SERVICE.has(resource) ? `${projectPath}/services/${encodeURIComponent(String(entry.service))}/${resource}` : `${projectPath}/${resource}`;
       // A plan does not create the services of the file: theirs is an empty list, not a refusal.
       const planned = options.plan && OF_A_SERVICE.has(resource) && changes.some((change) => change.resource === 'services' && change.action === 'create' && change.name === entry.service);
@@ -113,30 +165,64 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
       await write(resource, base, entry);
     }
   }
+  // Last: a service is linked through its endpoints. A link that exists stays as it is.
+  for (const { database, service } of listLinks(model)) {
+    await attempt(`databases ${database}`, async () => {
+      if (!options.plan) await send({ method: 'POST', path: `${projectPath}/databases/${encodeURIComponent(database)}/links`, body: { serviceId: service, access: 'readwrite' } });
+      changes.push({ action: 'link', resource: 'databases', name: `${database} to ${service}` });
+    });
+  }
+  if (refusals.length === 1) throw refusals[0];
+  if (refusals.length > 1) throw buildRefusals(refusals, changes.length);
   return changes;
 }
 
-async function applyDataTypes(entries: Record<string, unknown>[], base: string, existing: (path: string) => Promise<Row[]>, write: (resource: string, base: string, entry: Record<string, unknown>) => Promise<void>): Promise<void> {
+// The refusals a change of the file resolves; the others (no login, no network) concern every entry.
+const REFUSED = new Set(['usage', 'not_found', 'conflict']);
+
+const MAX_REFUSALS = 12;
+
+function buildRefusals(refusals: CliError[], applied: number): CliError {
+  const lines = refusals.slice(0, MAX_REFUSALS).map((refusal) => `  - ${refusal.message}`);
+  const more = refusals.length > MAX_REFUSALS ? [`  - and ${refusals.length - MAX_REFUSALS} more`] : [];
+  const hints = [...new Set(refusals.map((refusal) => refusal.hint).filter((hint): hint is string => !!hint))].slice(0, 3);
+  return new CliError('usage', [`${refusals.length} entries were refused, ${applied} applied:`, ...lines, ...more].join('\n'), [...hints, 'Correct the file and apply it again: what is there already is only updated.'].join('\n'));
+}
+
+/** The services each database of the file names under `services`. */
+function listLinks(model: ModelFile): { database: string; service: string }[] {
+  return (model.databases ?? []).flatMap((entry) => {
+    const services = entry.services === undefined ? [] : Array.isArray(entry.services) ? entry.services : [entry.services];
+    return services.map((service) => ({ database: String(entry.name), service: String(service) }));
+  });
+}
+
+/** How the entries of a resource name each other, and an entry without what it names. */
+type References = { of: (entry: Record<string, unknown>) => unknown[]; without: (entry: Record<string, unknown>) => Record<string, unknown> };
+
+const DATA_TYPES: References = {
+  of: (entry) => [...((entry.fields as { type?: unknown }[] | undefined) ?? []).map((field) => field.type), ...((entry.baseTypeIds as unknown[] | undefined) ?? [])].filter((type) => type !== entry.name),
+  without: ({ baseTypeIds: _bases, ...bare }) => ({ ...bare, fields: [] }),
+};
+
+// A table that refers to itself needs the second step too: it has no id before it exists.
+const TABLES: References = { of: namedTables, without: (entry) => withoutRefs(entry) };
+
+async function applyInOrder(entries: Record<string, unknown>[], resource: string, base: string, { existing, write }: Applying, references: References): Promise<void> {
   const known = new Set((await existing(base)).map((row) => row.name));
   const pending = entries.filter((entry) => !known.has(String(entry.name)));
-  const waitsFor = (entry: Record<string, unknown>): string[] => {
-    const named = [...((entry.fields as { type?: unknown }[] | undefined) ?? []).map((field) => field.type), ...((entry.baseTypeIds as unknown[] | undefined) ?? [])];
-    return named.filter((type): type is string => typeof type === 'string' && type !== entry.name && pending.some((other) => other.name === type));
-  };
+  const waits = (entry: Record<string, unknown>): boolean => references.of(entry).some((name) => pending.some((other) => other.name === name));
   const later: Record<string, unknown>[] = [];
-  // The existing ones first: they wait for nothing of the file that a new one could give them.
-  for (const entry of entries.filter((each) => known.has(String(each.name)))) await write('data-types', base, entry);
+  // What exists may name what is new, so it is changed once that is there.
   while (pending.length > 0) {
-    const index = pending.findIndex((entry) => waitsFor(entry).length === 0);
+    const index = pending.findIndex((entry) => !waits(entry));
     const entry = pending.splice(index === -1 ? 0 : index, 1)[0]!;
     if (index !== -1) {
-      await write('data-types', base, entry);
+      await write(resource, base, entry);
       continue;
     }
-    // A cycle: the type without fields now, with them once the others exist.
-    const { baseTypeIds: _bases, ...bare } = entry;
-    await write('data-types', base, { ...bare, fields: [] });
+    await write(resource, base, references.without(entry));
     later.push(entry);
   }
-  for (const entry of later) await write('data-types', base, entry);
+  for (const entry of [...entries.filter((each) => known.has(String(each.name))), ...later]) await write(resource, base, entry);
 }

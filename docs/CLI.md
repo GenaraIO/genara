@@ -444,31 +444,46 @@ genara model services delete orders --project shop --yes    # the same without t
 #### model apply
 
 `genara model apply -f shop.yaml` creates or changes a whole model in one call. The file is YAML or JSON: each
-resource a key (`services`, `data-types` or `dataTypes`, `endpoints` …) with a list of entries. An entry that exists by
-its name is changed, the others are created; services and data types come before what refers to them, and data types
-that name each other are created first and get their fields right after. Names work where ids are asked for, fields may
-be short, and an endpoint names its service under `service`. `--plan` shows what would happen and writes nothing.
+resource a key (`services`, `data-types` or `dataTypes`, `tables`, `endpoints` …) with a list of entries. An entry that
+exists by its name is changed, the others are created; what is referred to comes before what refers to it, whatever the
+order in the file. Names work where ids are asked for. A refused entry does not stop the others: the error at the end
+names every one. `--plan` shows what would happen and writes nothing.
 
 ```yaml
 services:
   - name: orders
     baseUrl: /orders
+databases:
+  - name: shop
+    kind: relational
+    services: [orders]
+tables:
+  - name: customers
+    columns: [id:uuid pk, email:text unique]
+  - name: orders
+    columns: [id:uuid pk, customer_id:uuid ref=customers, 'note:text?']
 data-types:
   - name: Order
-    fields: [id:STRING, total:DOUBLE, 'items:Item[]']
+    fields: [id:STRING, total:DOUBLE min=0, 'items:Item[]']
   - name: Item
-    fields: [sku:STRING, 'note:STRING?']
+    fields: [sku:STRING pattern=^[A-Z]+$, 'note:STRING?']
 endpoints:
-  - service: orders
-    name: List orders
-    method: GET
-    path: /orders
-  - service: orders
-    name: Place order
-    method: POST
-    path: /orders
-    bodyDatatypeId: Order
+  - {name: List orders, method: GET, path: /orders, response: '200 Order[]'}
+  - {name: Place order, method: POST, path: /orders, body: Order, response: 201 Order}
 ```
+
+- `databases`: `services` names the services that read and write it, as `genara model databases link` does.
+- `tables`: a column is `name:type`, `?` for nullable, then `pk`, `unique`, `ref=<table>` (a foreign key to its primary
+  key, or `ref=<table>.<column>`) or `default=<value>`. A column as an object takes the same words as keys.
+- `data-types`: a field is `name:TYPE`, `[]` for a list, `?` for optional, then rules: `min` and `max` (the length of a
+  text, the value of a number, the items of a list), `format=email`, `nullable`, `pattern=…` as the last one, and the
+  constraints of `genara model schema fields`. An unknown rule is refused.
+- `endpoints`: `body`, `params`, `query`, `headers` and `form` name data types; `response` is a status with a data type
+  (`201 Order`, `200 Order[]`, `204`), `responses` a list of them. A `:name` in the path needs no data type.
+- `service` and `database` name what an entry belongs to; they may be left out when there is exactly one.
+
+The commands take the same lines: `--columns 'id:uuid pk'`, `--fields 'title:STRING min=1'`,
+`--response-data-types '201 Order'`.
 
 A change replaces what the entry gives: the fields of a data type are its whole list.
 

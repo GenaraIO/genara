@@ -288,7 +288,7 @@ export const TSCONFIG_JSON = `{
 
 export const TSCONFIG_BUILD_JSON = `{
   "extends": "./tsconfig.json",
-  "exclude": ["node_modules", "dist", "**/*spec.ts"]
+  "exclude": ["node_modules", "dist", "**/*spec.ts", "**/*.test.ts"]
 }
 `;
 

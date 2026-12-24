@@ -67,6 +67,12 @@ describe('declaration styles', () => {
     }
   });
 
+  it('renders class-validator, its default, without the plugin of that name (benchmark)', async () => {
+    const { errors, dto } = await run({ declarationStyle: 'class-validator' });
+    expect(errors).toEqual([]);
+    expect(dto).toBe((await run({})).dto);
+  });
+
   it('renders a plugin style the data type names', async () => {
     const { errors, dto } = await run(
       { declarationStyle: 'zod', declarationStylePlugin: 'genara/zod' },

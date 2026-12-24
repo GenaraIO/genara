@@ -178,14 +178,15 @@ genara model data-types create --name Order --field item:STRING --field quantity
 ```
 
 `genara model predefined-data-types list` shows the types a field can have. A field can also have one of your data
-types. `'tags:STRING[]?'` is an optional list; JSON works as well (`--fields '{"name":"item","type":"STRING",…}'`).
+types. `'tags:STRING[]?'` is an optional list, `'title:STRING min=1 max=100'` has rules; JSON works as well
+(`--fields '{"name":"item","type":"STRING",…}'`).
 
 **3. Add endpoints.** An endpoint names its service and its data types, by name or by id:
 
 ```sh
 genara model endpoints create --service orders --name create-order --method POST --path /orders --body-datatype-id Order
 genara model endpoints create --service orders --name list-orders --method GET --path /orders \
-  --response-data-types '{"httpStatusCode":200,"dataTypeId":"Order","isArray":true}'
+  --response-data-types '200 Order[]'
 ```
 
 Steps 2 and 3 fit in one file too: `genara model apply -f shop.yaml` creates or changes every entry it names

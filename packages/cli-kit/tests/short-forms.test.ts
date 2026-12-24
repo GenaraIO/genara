@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'bun:test';
+import { expandEndpoint, expandField, expandResponse, expandShortForms, expandTable } from '../src/short-forms';
+
+const field = { isRequired: true, isArray: false };
+
+describe('a field in short', () => {
+  it('reads name:TYPE, [] for a list and ? for an optional field', () => {
+    expect(expandField('item:STRING')).toEqual({ name: 'item', type: 'STRING', ...field });
+    expect(expandField('tags:STRING[]?')).toEqual({ name: 'tags', type: 'STRING', isRequired: false, isArray: true });
+    expect(expandField('pet?:Pet')).toEqual({ name: 'pet', type: 'Pet', isRequired: false, isArray: false });
+  });
+
+  it('reads rules, min and max by the type, and a pattern to the end of the line', () => {
+    expect(expandField('title:STRING min=1 max=100')).toMatchObject({ constraints: { minLength: 1, maxLength: 100 } });
+    expect(expandField('copies:INTEGER min=1')).toMatchObject({ constraints: { minimum: 1 } });
+    expect(expandField('tags:STRING[] max=3')).toMatchObject({ constraints: { maxItems: 3 } });
+    expect(expandField('email:STRING email')).toMatchObject({ constraints: { format: 'email' } });
+    expect(expandField('code:STRING? nullable pattern=^a b$')).toEqual({ name: 'code', type: 'STRING', isRequired: false, isArray: false, isNullable: true, constraints: { pattern: '^a b$' } });
+  });
+
+  it('gives an object its defaults and reads its constraints alike (benchmark: isArray was asked for)', () => {
+    expect(expandField({ name: 'title', type: 'STRING' })).toEqual({ name: 'title', type: 'STRING', ...field });
+    expect(expandField({ name: 'n', type: 'INTEGER', constraints: { min: 1 } })).toMatchObject({ constraints: { minimum: 1 } });
+  });
+
+  it('knows other words for the built-in types, but not a data type called Text (benchmark: INT32)', () => {
+    expect(expandField('a:INT32')).toMatchObject({ type: 'INTEGER' });
+    expect(expandField('a:number')).toMatchObject({ type: 'DOUBLE' });
+    expect(expandField('a:Text')).toMatchObject({ type: 'Text' });
+  });
+
+  it('refuses an unknown rule instead of dropping it, and a rule with a wrong value', () => {
+    expect(() => expandField('a:STRING foo=1')).toThrow('"foo" is no rule');
+    expect(() => expandField({ name: 'a', type: 'STRING', constraints: { length: 3 } })).toThrow('"length" is no rule');
+    expect(() => expandField('a:STRING min=x')).toThrow('field a: minLength');
+    expect(() => expandField('just words')).toThrow('neither name:TYPE nor an object');
+  });
+});
+
+describe('a table in short', () => {
+  const books = { id: 't-books', name: 'books', columns: [{ id: 'c1', name: 'id', primaryKey: true }, { id: 'c2', name: 'isbn' }] };
+
+  it('takes the name of a column as its id, ref as a foreign key and unique as an index', () => {
+    expect(expandTable({ name: 'loans', columns: ['id:uuid pk', 'book_id:uuid ref=books', 'code:text? unique'] }, [books])).toEqual({
+      name: 'loans',
+      columns: [{ id: 'id', name: 'id', type: 'uuid', primaryKey: true }, { id: 'book_id', name: 'book_id', type: 'uuid' }, { id: 'code', name: 'code', type: 'text', nullable: true }],
+      foreignKeys: [{ columnIds: ['book_id'], targetTableId: 't-books', targetColumnIds: ['c1'] }],
+      indexes: [{ unique: true, columns: [{ columnId: 'code' }] }],
+    });
+  });
+
+  it('keeps the ids of the stored columns, so a change is no new column', () => {
+    expect(expandTable({ columns: ['id:uuid pk', 'isbn:text', 'title:text'] }, [books], books).columns).toEqual([
+      { id: 'c1', name: 'id', type: 'uuid', primaryKey: true },
+      { id: 'c2', name: 'isbn', type: 'text' },
+      { id: 'title', name: 'title', type: 'text' },
+    ]);
+  });
+
+  it('takes names in foreign keys and indexes written as JSON', () => {
+    const body = { columns: [{ id: 'a', name: 'book', type: 'text' }], foreignKeys: [{ columnIds: ['book'], targetTableId: 'books', targetColumnIds: ['isbn'] }], indexes: [{ columns: ['book'] }] };
+    expect(expandTable(body, [books])).toMatchObject({ foreignKeys: [{ columnIds: ['a'], targetTableId: 't-books', targetColumnIds: ['c2'] }], indexes: [{ unique: false, columns: [{ columnId: 'a' }] }] });
+  });
+
+  it('names the spelling a camelCase column needs, every one at once (benchmark)', () => {
+    expect(() => expandTable({ columns: ['bookId:uuid', 'loanedAt:text'] }, [])).toThrow('book_id instead of bookId, loaned_at instead of loanedAt');
+  });
+
+  it('refuses an unknown type, an unknown rule, an unknown key and a missing table', () => {
+    expect(() => expandTable({ columns: ['a:blob'] }, [])).toThrow('column a: unknown type "blob"');
+    expect(() => expandTable({ columns: ['a:text index'] }, [])).toThrow('"index" is no rule of a column');
+    expect(() => expandTable({ columns: [{ name: 'a', type: 'text', notNull: true }] }, [])).toThrow('notNull is no field of a column');
+    expect(() => expandTable({ columns: ['a:uuid ref=nope'] }, [books])).toThrow('no table nope to refer to');
+  });
+});
+
+describe('an endpoint in short', () => {
+  it('reads an answer as status and data type', () => {
+    expect(expandResponse('201 Book')).toEqual({ httpStatusCode: 201, dataTypeId: 'Book', isArray: false });
+    expect(expandResponse('200 Book[]')).toEqual({ httpStatusCode: 200, dataTypeId: 'Book', isArray: true });
+    expect(expandResponse('Book')).toEqual({ httpStatusCode: 200, dataTypeId: 'Book', isArray: false });
+    expect(expandResponse(204)).toEqual({ httpStatusCode: 204 });
+    expect(() => expandResponse('ok then')).toThrow('is no status with a data type');
+  });
+
+  it('reads body, params, query and the answers, also as a map of statuses', () => {
+    expect(expandEndpoint({ name: 'a', body: 'In', params: 'Id', responses: { 201: 'Book', 404: null } })).toEqual({
+      name: 'a', bodyDatatypeId: 'In', pathParamDatatypeId: 'Id', responseDataTypes: [{ httpStatusCode: 201, dataTypeId: 'Book', isArray: false }, { httpStatusCode: 404 }],
+    });
+  });
+});
+
+describe('the request of a write', () => {
+  it('lists the tables only when the table refers to one', async () => {
+    const asked: string[] = [];
+    const list = async (path: string) => (asked.push(path), [{ id: 't1', name: 'books', columns: [{ id: 'id', name: 'id', primaryKey: true }] }]);
+    await expandShortForms({ method: 'POST', path: '/project-service/p/tables', body: { columns: ['id:uuid pk'] } }, list);
+    expect(asked).toEqual([]);
+    await expandShortForms({ method: 'POST', path: '/project-service/p/tables', body: { columns: ['id:uuid pk ref=books'] } }, list);
+    expect(asked).toEqual(['/project-service/p/tables']);
+  });
+
+  it('leaves every other request as it is', async () => {
+    const request = { method: 'POST', path: '/project-service/p/services', body: { name: 'a', response: 'x' } };
+    expect(await expandShortForms(request, async () => [])).toBe(request);
+  });
+});

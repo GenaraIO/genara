@@ -6,6 +6,8 @@ Genara OSS and renders the code. The benchmark compares tokens and acceptance re
 
 | Task | Resources | Endpoints | Checks | Change request | Change checks |
 | --- | --- | --- | --- | --- | --- |
+| [hello](tasks/hello/steps/build/workdir/task/TASK.md) | 0 | 2 | 10 | none | |
+| [notes](tasks/notes/steps/build/workdir/task/TASK.md) | 1 | 5 | 15 | none | |
 | [library](tasks/library/steps/build/workdir/task/TASK.md) | 3 | 9 | 30 | [branches](tasks/library/steps/change/workdir/task/CHANGE.md) | 67 |
 | [clinic](tasks/clinic/steps/build/workdir/task/TASK.md) | 6 | 18 | 60 | [sites and shifts](tasks/clinic/steps/change/workdir/task/CHANGE.md) | 85 |
 | [festival](tasks/festival/steps/build/workdir/task/TASK.md) | 12 | 36 | 111 | [festival days](tasks/festival/steps/change/workdir/task/CHANGE.md) | 80 |
@@ -15,7 +17,7 @@ Genara OSS and renders the code. The benchmark compares tokens and acceptance re
 | Folder | Content |
 | --- | --- |
 | [runner/](runner/README.md) | Runs one trial on Harbor's Python API. Start here. |
-| `tasks/` | Harbor tasks: step texts, hidden pytest checks, reference servers for the oracle. The agent reads them from `task/` in its project (run contract v3). The Genara arm adds `USE-GENARA.md` and the OSS skill `genara`. `tasks/shared/tests/` holds the check script, its report and the HTTP helpers of all three tasks. |
+| `tasks/` | Harbor tasks: step texts, hidden pytest checks, reference servers for the oracle. The agent reads them from `task/` in its project (run contract v3). The Genara arm adds `USE-GENARA.md` and the OSS skill `genara`. `tasks/shared/tests/` holds the check script, its report and the HTTP helpers of all tasks. |
 | `sandbox/` | `genara`: the command of the Genara arm. It starts the Genara CLI of the image. |
 | `analysis/` | Evaluation code. |
 | `results/` | Results of the first harness. They are kept as they are. |

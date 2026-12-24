@@ -7,6 +7,7 @@ import { acceptPluginRefs, acceptShortFields, acceptWordAs, addGlobalOptions, ap
 import { nameOwners, unnamedOwners } from './owners.js';
 import { setDefaultTransport, setPrinter, type ApiRequest } from './transport.js';
 import { sendWithNames } from '../../../packages/cli-kit/src/names';
+import { expandShortForms } from '../../../packages/cli-kit/src/short-forms';
 import { deleteAskingFirst } from '../../../packages/cli-kit/src/cascade';
 import { applyModel, readModelFile } from './apply.js';
 import { commandFor } from './program.js';
@@ -85,8 +86,11 @@ export function setup(program: Command): void {
       ask: (question) => askYesNo(question),
       say: (line) => process.stderr.write(`${line}\n`),
     });
-  setDefaultTransport((request) => sendWithNames(request, (path) => send({ method: 'GET', path }), cascade));
+  const list = (path: string): Promise<unknown> => send({ method: 'GET', path });
+  setDefaultTransport(async (request) => sendWithNames(await expandShortForms(request, list), list, cascade));
 }
+
+const DONE = { create: 'created', update: 'updated', link: 'linked' } as const;
 
 /** `genara model apply -f shop.yaml`: the model of a file, created or changed entry by entry (apply.ts). */
 function registerApply(program: Command): void {
@@ -96,22 +100,48 @@ function registerApply(program: Command): void {
       'after',
       `
 Each resource is a key with a list of entries, in the spelling of the commands (data-types or dataTypes). An entry that
-exists by its name is changed, the others are created; names work where ids are asked for, and a field may be short.
+exists by its name is changed, the others are created. Names work where ids are asked for. Run it again after a change.
 
 Example shop.yaml:
   services:
     - name: orders
-      baseUrl: /orders
+      baseUrl: /
+  databases:
+    - name: shop
+      kind: relational
+      services: [orders]
+  tables:
+    - name: customers
+      columns:
+        - id:uuid pk
+        - email:text unique
+    - name: orders
+      columns:
+        - id:uuid pk
+        - customer_id:uuid ref=customers
+        - note:text?
   data-types:
+    - name: OrderInput
+      fields:
+        - customerId:STRING
+        - note:STRING? max=200
     - name: Order
-      fields: [id:STRING, total:DOUBLE, 'items:Item[]']
-    - name: Item
-      fields: [sku:STRING, 'note:STRING?']
+      fields:
+        - id:STRING
+        - customerId:STRING
+        - note:STRING?
   endpoints:
-    - service: orders
-      name: List orders
-      method: GET
-      path: /orders
+    - {name: create order, method: POST, path: /orders, body: OrderInput, response: 201 Order}
+    - {name: list orders, method: GET, path: /orders, response: '200 Order[]'}
+    - {name: delete order, method: DELETE, path: '/orders/:id', response: 204}
+
+  databases  services: the services that read and write it
+  tables     a column is name:type, ? for nullable, then pk, unique, ref=<table> or default=<value>
+             types: text, uuid, integer, bigint, boolean, decimal, float8, timestamptz, date, jsonb, bytea
+  data-types a field is name:TYPE, [] for a list, ? for optional, then rules: min=1 max=100 format=email pattern=^\\d+$
+             types: STRING, INTEGER, DOUBLE, BOOLEAN, DATE or the name of a data type
+  endpoints  body, query, params and headers name a data type; response is a status and a data type
+             service is needed only when there is more than one; so is the database of a table
 
 Examples:
   genara model apply -f shop.yaml
@@ -123,8 +153,9 @@ Examples:
     .action(async (options: { project: string; file: string; plan?: boolean }) => {
       const changes = await applyModel(readModelFile(options.file), options.project, call, { plan: options.plan === true });
       if (currentFlags().json) return print({ plan: options.plan === true, changes });
-      for (const change of changes) process.stdout.write(`  ${(options.plan ? `would ${change.action}` : change.action === 'create' ? 'created' : 'updated').padEnd(14)} ${change.resource} ${change.name}\n`);
+      for (const change of changes) process.stdout.write(`  ${(options.plan ? `would ${change.action}` : DONE[change.action]).padEnd(14)} ${change.resource} ${change.name}\n`);
       process.stdout.write(`${changes.length || 'nothing'} ${options.plan ? 'would change; nothing written (--plan)' : 'applied'}\n`);
+      if (!options.plan && changes.length > 0) process.stdout.write('next: genara pull writes the code\n');
     });
 }
 

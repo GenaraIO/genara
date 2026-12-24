@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'bun:test';
 import { CliError } from '../../../packages/core/src/errors';
+import { expandShortForms } from '../../../packages/cli-kit/src/short-forms';
 import { applyModel, readModelFile } from '../src/apply';
 import type { ApiRequest } from '../src/transport';
 
@@ -32,10 +34,10 @@ describe('genara model apply', () => {
     ]);
   });
 
-  it('refuses an unknown resource, an entry without a name and an endpoint without its service', () => {
+  it('refuses an unknown resource, an entry without a name and two entries of one name', () => {
     expect(() => readModelFile('x.yaml', 'widgets:\n  - name: a\n')).toThrow('widgets is no resource of the model');
     expect(() => readModelFile('x.yaml', 'services:\n  - baseUrl: /a\n')).toThrow('has no name');
-    expect(() => readModelFile('x.yaml', 'endpoints:\n  - name: List\n')).toThrow('names no service');
+    expect(() => readModelFile('x.yaml', 'enums:\n  - name: Color\n  - name: Color\n')).toThrow('two entries of enums are named Color');
   });
 
   it('changes what exists by name, creates the rest, services before what belongs to them', async () => {
@@ -80,5 +82,52 @@ describe('genara model apply', () => {
     const refused = applyModel(model, 'shop', send);
     await expect(refused).rejects.toThrow('data-types Order: the input was refused: fields.0.isArray (400 ERR_VALIDATION: fields.0.isArray: Invalid input: expected boolean, received undefined)');
     await expect(refused).rejects.toMatchObject({ code: 'usage', hint: 'See --help.' });
+  });
+
+  it('gives an endpoint the one service there is, and refuses one that has a choice', async () => {
+    const one = fakeApi({});
+    await applyModel(readModelFile('x.yaml', 'services:\n  - {name: shop}\nendpoints:\n  - {name: List, path: /a}\n'), 'shop', one.send);
+    expect(one.writes[1]!.path).toBe(`${P}/services/shop/endpoints`);
+    const two = fakeApi({ [`${P}/services`]: [{ id: 's1', name: 'a' }, { id: 's2', name: 'b' }] });
+    await expect(applyModel(readModelFile('x.yaml', 'endpoints:\n  - {name: List, path: /a}\n'), 'shop', two.send)).rejects.toThrow('endpoints List names no service');
+  });
+
+  it('changes the endpoint of the same method and path when its name changed', async () => {
+    const api = fakeApi({ [`${P}/services`]: [{ id: 's1', name: 'shop' }] });
+    const path = `${P}/services/shop/endpoints`;
+    const send = async (request: ApiRequest): Promise<unknown> => (request.method === 'GET' && request.path === path ? [{ id: 'e1', name: 'Old', method: 'GET', path: '/a' }] : api.send(request));
+    await applyModel(readModelFile('x.yaml', 'endpoints:\n  - {name: New, path: /a}\n'), 'shop', send);
+    expect(api.writes.map((write) => `${write.method} ${write.path}`)).toEqual([`PATCH ${path}/e1`]);
+  });
+
+  it('creates a table after those it refers to, tables that refer to each other in two steps, and links the database last', async () => {
+    const api = fakeApi({});
+    const file = 'tables:\n  - {name: loans, columns: [id:uuid pk, book_id:uuid ref=books]}\n  - {name: books, columns: [id:uuid pk]}\n  - {name: people, columns: [id:uuid pk, boss_id:uuid? ref=people]}\ndatabases:\n  - {name: library, services: [api]}\nservices:\n  - {name: api}\nendpoints:\n  - {name: List, path: /a}\n';
+    const changes = await applyModel(readModelFile('x.yaml', file), 'shop', api.send);
+    expect(changes.map((change) => `${change.action} ${change.name}`)).toEqual(['create api', 'create library', 'create books', 'create loans', 'create people', 'update people', 'create List', 'link library to api']);
+    expect(api.writes.find((write) => (write.body as { name?: string }).name === 'people')!.body).toEqual({ name: 'people', databaseId: 'library', columns: ['id:uuid pk', 'boss_id:uuid?'] });
+    expect(api.writes.at(-1)).toEqual({ method: 'POST', path: `${P}/databases/library/links`, body: { serviceId: 'api', access: 'readwrite' } });
+  });
+
+  it('applies what it can and names every refused entry at the end', async () => {
+    const api = fakeApi({});
+    const send = async (request: ApiRequest): Promise<unknown> => {
+      if (request.method === 'POST' && (request.body as { name: string }).name !== 'good') throw new CliError('usage', 'refused', 'See --help.');
+      return api.send(request);
+    };
+    const refused = applyModel(readModelFile('x.yaml', 'services:\n  - {name: bad}\n  - {name: good}\n  - {name: worse}\n'), 'shop', send);
+    await expect(refused).rejects.toThrow('2 entries were refused, 1 applied:\n  - services bad: refused\n  - services worse: refused');
+    expect(api.writes.map((write) => (write.body as { name: string }).name)).toEqual(['good']);
+  });
+
+  it('applies the model file the skill shows', async () => {
+    const skill = readFileSync(new URL('../../../skills/genara/SKILL.md', import.meta.url), 'utf8');
+    // The first fenced yaml block, indented by the list it stands in.
+    const yaml = /```yaml\n([\s\S]*?)```/.exec(skill)![1]!.replace(/<(\w+)>/g, 'my-$1');
+    const tables = [{ id: 't1', name: 'authors', columns: [{ id: 'id', name: 'id', primaryKey: true }] }];
+    const api = fakeApi({});
+    const changes = await applyModel(readModelFile('model.yaml', yaml), 'shop', async (request) => api.send(await expandShortForms(request, async () => tables)));
+    expect(changes).toHaveLength(11);
+    expect(api.writes.find((write) => (write.body as { name?: string }).name === 'articles')!.body).toMatchObject({ foreignKeys: [{ columnIds: ['author_id'], targetTableId: 't1', targetColumnIds: ['id'] }] });
   });
 });

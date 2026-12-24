@@ -13,6 +13,16 @@ export type RunOutcome = { changed: number; written: string[]; deleted: string[]
 /** What one pull changed, from either backend: the lines below and the JSON of --json are the same for both. */
 type Applied = { written: string[]; deleted: string[]; merged: string[]; conflicts: string[] };
 
+// The service class of an app: services/<app>/src/<name>.service.ts, not one in a folder below and not a client such as shop.prisma.service.ts.
+const SERVICE_FILE = /^(services\/[^/]+)\/src\/[^/.]+\.service\.ts$/;
+
+/** Where the work goes on after a pull that wrote the class of a service for the logic. */
+export const listNextSteps = (written: string[]): string[] =>
+  written.flatMap((path) => {
+    const app = SERVICE_FILE.exec(path)?.[1];
+    return app ? [`next: write the logic in ${path}${written.includes(`${app}/README.md`) ? `; ${app}/README.md says what is generated and how to build, run and test` : ''}`] : [];
+  });
+
 /** The lines of a pull: each file once (a merged file is written too, and listed as merged), then the count. */
 export function printOutcome(result: Applied, hints: string[] = []): RunOutcome {
   for (const path of result.written.filter((written) => !result.merged.includes(written))) console.log(`  written   ${path}`);
@@ -23,7 +33,7 @@ export function printOutcome(result: Applied, hints: string[] = []): RunOutcome 
   const changed = result.written.length + result.deleted.length;
   console.log(`${changed || 'nothing'} changed${result.conflicts.length ? `, ${result.conflicts.length} conflict(s)` : ''}`);
   if (result.conflicts.length > 0) console.log(CONFLICT_HINT);
-  for (const line of hints) console.log(line);
+  for (const line of [...hints, ...listNextSteps(result.written)]) console.log(line);
   return { changed, written: result.written, deleted: result.deleted, merged: result.merged, conflicts: result.conflicts };
 }
 

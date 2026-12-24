@@ -81,6 +81,9 @@ function pluginInputOf(ctx: PluginContext): PluginInput {
     const ref = declarationStyleRef(dataType.declarationStyle, dataType.declarationStylePlugin);
     if (!ref) continue;
 
+    // The style this plugin renders by default: it needs no plugin to provide it, unless the data type names one.
+    if (ref.kind !== 'plugin' && ref.style === templateDeclarations().defaultId && !manifests.some((manifest) => (manifest.contributes.declarationStyles ?? []).some((entry) => entry.id === ref.style))) continue;
+
     let owner: ReturnType<typeof resolveDeclarationStyle>;
     try {
       owner = resolveDeclarationStyle(ref, manifests);

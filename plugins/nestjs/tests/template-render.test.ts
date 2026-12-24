@@ -71,9 +71,30 @@ describe('the template parts inside genara/nestjs', () => {
     expect(read('src/dto/order-line.dto.ts')).toBe("import { IsString } from 'class-validator';\n\n\nexport class OrderLine {\n  @IsString()\n  sku: string;\n}");
   });
 
-  it('renders the controller exactly as the shared template did', async () => {
+  it('renders the controller as recorded', async () => {
     const read = await render();
-    expect(createHash('sha256').update(read('src/billing-api.controller.ts')!).digest('hex')).toBe('0696ea19e785ce7b4b4c22a6eb361a6630953fe24be25a443169efee2bdfdcb4');
+    expect(createHash('sha256').update(read('src/billing-api.controller.ts')!).digest('hex')).toBe('858b95c928f535ac01aab12a6756ce164a2e44fffefb59e574f2f02b7b28e95a');
+  });
+
+  it('gives a handler each :name of its path when no data type describes them (benchmark)', async () => {
+    const controller = (await render())('src/billing-api.controller.ts')!;
+    expect(controller).toContain('@Delete("/invoices/:id")\ndeleteInvoice(@Param("id") id: string){');
+    expect(controller).toContain('updateInvoice(@Param() params: OrderLine,@Body() body: Invoice){');
+  });
+
+  it('writes the first success status when Nest would answer with another one, also without a body (benchmark)', async () => {
+    const spec = richSpec() as { endpointResponseDataTypeAssociations: Record<string, unknown>; endpoints: Record<string, { method: string }> };
+    const store = new MemoryStore();
+    spec.endpointResponseDataTypeAssociations = {
+      ...spec.endpointResponseDataTypeAssociations,
+      'r-gone': { ...stamps, id: 'r-gone', endpointId: 'e-6', httpStatusCode: 204 },
+      'r-post': { ...stamps, id: 'r-post', endpointId: 'e-4', dataTypeId: 'dt-invoice', httpStatusCode: 201 },
+    };
+    spec.endpoints['e-4'] = { ...spec.endpoints['e-4']!, method: 'POST' };
+    await runStack(store, { plugins: [{ manifest: load(manifestJson), module }], services: [{ id: 'svc-api' }], spec: stubSpec(), specData: spec as never });
+    const controller = store.read('services/billing-api/src/billing-api.controller.ts')!;
+    expect(controller).toContain('@Delete("/invoices/:id")\n@HttpCode(204)');
+    expect(controller).toContain('@Post("/invoices/search")\nsearchInvoices(');
   });
 
   it('renders a plugin declaration style exactly as the shared template did', async () => {

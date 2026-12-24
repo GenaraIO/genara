@@ -1,19 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import { Command } from 'commander';
-import { acceptShortFields, parseShortField } from '../src/commander';
+import { acceptShortFields } from '../src/commander';
 import { resolveNames } from '../src/names';
 
 const parseJson = (value: string): unknown => JSON.parse(value);
 const collect = (value: string, previous: unknown[] | undefined): unknown[] => [...(previous ?? []), parseJson(value)];
 
 describe('fields in short', () => {
-  it('read name:TYPE, [] for a list and ? for an optional field', () => {
-    expect(parseShortField('item:STRING')).toEqual({ name: 'item', type: 'STRING', isRequired: true, isArray: false });
-    expect(parseShortField('tags:STRING[]?')).toEqual({ name: 'tags', type: 'STRING', isRequired: false, isArray: true });
-    expect(parseShortField('pet?:Pet')).toEqual({ name: 'pet', type: 'Pet', isRequired: false, isArray: false });
-    expect(parseShortField('{"name":"x","type":"STRING"}')).toBeNull();
-  });
-
   it('go into --fields next to JSON, and --field is the same option', async () => {
     const program = new Command('genara').exitOverride();
     let fields: unknown;

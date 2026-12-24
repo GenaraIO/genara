@@ -17,6 +17,7 @@ function resourceOfKey(key: string): string | undefined {
   if (/^enumIds?$/.test(key)) return 'enums';
   if (/^ruleSetIds?$/.test(key)) return 'rule-sets';
   if (/^eventIds?$/.test(key)) return 'events';
+  if (/^targetTableId$/.test(key)) return 'tables';
   return undefined;
 }
 

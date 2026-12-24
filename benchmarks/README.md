@@ -23,8 +23,9 @@ Fix that in the CLI or the skill, rebuild the image, run again. Repeat until age
 2. Commit your CLI change. `bench.py` tests the CLI of this repo's `HEAD`, never uncommitted files.
    On the first trial of a commit it builds `genara-bench:oss-<commit>` from a clean worktree. That takes a few minutes.
    No npm release is needed.
-3. Run the oracle for all three tasks: `python bench.py <task> oracle`. Every step must give `reward` 1.
-4. Run one short trial: `python bench.py library pi 1 --short --arm genara`. It takes about one hour.
+3. Run the oracle for all tasks: `python bench.py <task> oracle`. Every step must give `reward` 1.
+4. Run one short trial: `python bench.py library pi 1 --short --arm genara`. It takes about one hour. `hello` and `notes`
+   are smaller tasks without a change request: use them to try a change of the CLI first.
 5. Read the result (see below). Start a series only after a clean test trial.
 
 ## Reading a trial

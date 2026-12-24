@@ -1,6 +1,7 @@
 import { HELPERS, applyModuleRegistration, mergeImports, readImports, withImports, type DatabaseFile, type PluginContext } from '@genara-io/plugin-sdk';
 import { inUnit, type Unit } from '../units';
 import type { Enums } from './enums';
+import { buildModelName } from './plan';
 import { renderSchema } from './schema';
 
 const pascal = (name: string): string =>
@@ -102,6 +103,36 @@ ${files.map((file) => `import { ${className(file)} } from './${file}.prisma.serv
 export class PersistenceModule {}
 `;
 
+// The property of the client for a table: Prisma lowers the first letter of the model's name.
+const clientModel = (table: string): string => {
+  const model = buildModelName(table);
+  return `${model[0]!.toLowerCase()}${model.slice(1)}`;
+};
+
+const README_TITLE = '## Database';
+
+/** The README with a section on the clients of the app, before its list of endpoints. */
+function addDatabaseNote(readme: string, files: DatabaseFile[], tables: NonNullable<PluginContext['specData']['tables']>, single: boolean): string {
+  const lines = files.map((file) => {
+    const models = Object.values(tables)
+      .filter((table) => file.databaseIds.includes(table.databaseId))
+      .map((table) => `\`this.${fieldName(file.name)}.${clientModel(table.name)}\``)
+      .sort();
+    return `- ${file.name}, address in \`${envKey(file.name)}\`${single ? ' or `DATABASE_URL`' : ''}: ${models.join(', ')}`;
+  });
+  const section = `${README_TITLE}
+
+The service holds a Prisma client per database file, one model per table. Fields are named like the columns.
+
+${lines.join('\n')}
+
+\`bun run start:prod\` and \`bun run test\` migrate the file first; \`bun run db:migrate\` does it alone. Change tables in the
+Genara model and pull: that writes the next migration.
+`;
+  const at = readme.indexOf('## Endpoints');
+  return at === -1 ? `${readme.trimEnd()}\n\n${section}` : `${readme.slice(0, at)}${section}\n${readme.slice(at)}`;
+}
+
 /** The constructor of a service class takes the clients as parameters, after the ones it has; a class without a constructor gets one. */
 export function injectClients(source: string, clients: { field: string; type: string; from: string }[]): string {
   const fresh = clients.filter((client) => !source.includes(`${client.field}: ${client.type}`));
@@ -176,17 +207,25 @@ export async function applySqlite(ctx: PluginContext, unit: Unit, files: Databas
       'prisma:generate': names.map((name) => `prisma generate --schema prisma/${name}/schema.prisma`).join(' && '),
       // A fresh checkout has no generated client, and the build and the tests import it.
       prebuild: 'bun run prisma:generate',
-      pretest: 'bun run prisma:generate',
+      pretest: viaPrisma ? 'bun run prisma:generate && bun run db:migrate' : 'bun run prisma:generate',
+      // The file lives next to its one app, so the start brings it up to date; the container starts dist/ without this script.
+      ...(viaPrisma ? { 'prestart:prod': 'bun run db:migrate' } : {}),
       // With the option migrations Prisma replaces the sqlite3 script with prisma migrate deploy over the SQL in databases/<file>/prisma.
+      // The address is read as the client reads it: the plain DATABASE_URL counts when the project has one file.
       'db:migrate': names
         .map((name) =>
           viaPrisma
-            ? `mkdir -p data && ${envKey(name)}="\${${envKey(name)}:-${defaultUrl(name)}}" prisma migrate deploy --config ${migrateConfigPath(name)}`
+            ? `mkdir -p data && ${envKey(name)}="\${${envKey(name)}:-${total === 1 ? `\${DATABASE_URL:-${defaultUrl(name)}}` : defaultUrl(name)}}" prisma migrate deploy --config ${migrateConfigPath(name)}`
             : `sh ${up}databases/${name}/migrate.sh`,
         )
         .join(' && '),
     },
   });
+
+  // The part of the README that genara/nestjs writes for the logic: how the service reaches its tables.
+  const readmePath = at('README.md');
+  const readme = nest && viaPrisma ? await ctx.workspace.read(readmePath) : null;
+  if (readme !== null && !readme.includes(README_TITLE)) await ctx.workspace.write(readmePath, addDatabaseNote(readme, files, ctx.specData.tables ?? {}, total === 1));
 
   const envPath = at('.env-example');
   const env = await ctx.workspace.read(envPath);

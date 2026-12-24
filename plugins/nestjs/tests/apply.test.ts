@@ -57,6 +57,10 @@ describe('genara/nestjs', () => {
   it('builds to dist/src/main and starts from there, with or without prisma next to src', async () => {
     const store = new MemoryStore();
     await runStack(store, stack());
+    expect(JSON.parse(store.read('services/billing-api/tsconfig.build.json')!).exclude).toContain('**/*.test.ts');
+    const run = store.read('services/billing-api/README.md')!;
+    expect(run).toContain('Write the logic in `src/billing-api.service.ts`');
+    expect(run).toContain('bun run start:prod');
     const tsconfig = JSON.parse(store.read('services/billing-api/tsconfig.json')!);
     expect(tsconfig.compilerOptions.rootDir).toBe('./');
     expect(tsconfig.compilerOptions.outDir).toBe('./dist');
