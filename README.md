@@ -27,7 +27,7 @@
 ## What is it?
 
 Genara OSS is the local version of [genara.io](https://genara.io). You describe a system:
-services, endpoints, data types, tables, workflows. Plugins turn that description into code for
+services, endpoints, functions, data types, tables, and the connections between them. Plugins turn that description into code for
 the stack you pick.
 
 You change the model and render again. Only the difference reaches your project, and your hand
@@ -83,7 +83,7 @@ a generated file by hand and pull again: your lines stay, and a clash lands in a
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/workflow.png" alt="Workflow canvas"><br><sub><b>Workflows.</b> Draw who calls what.</sub></td>
+    <td width="50%"><img src="docs/images/workflow.png" alt="Flow canvas"><br><sub><b>Flows.</b> Draw who calls what.</sub></td>
     <td width="50%"><img src="docs/images/data-types.png" alt="Data types"><br><sub><b>Data types.</b> Fields, enums and rule sets.</sub></td>
   </tr>
   <tr>
@@ -267,9 +267,9 @@ ask a question when there is no terminal. See [docs/CLI.md](docs/CLI.md) for the
 
 | Part | State |
 | --- | --- |
-| Projects, services, endpoints, data types, enums, events, processes, cron jobs | Working |
+| Projects, services, endpoints, functions, data types, enums, events, cron jobs | Working |
 | Databases, tables, collections | Working |
-| Workflows and access rules | Working |
+| Connections (all access), flows, actors, workloads | Working |
 | Environment variables, rule sets, external tools, search | Working |
 | History and restore | Working |
 | Render from the database, plugins from disk and registry | Working; reading the registry needs no login |

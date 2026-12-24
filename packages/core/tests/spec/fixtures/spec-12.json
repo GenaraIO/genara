@@ -1,0 +1,2034 @@
+{
+ "id": "09f09525-b286-4c27-b77e-d348898aa86f",
+ "name": "Genara OSS",
+ "slug": "genara-oss",
+ "description": "Genara OSS: the local Genara. ui-service is the web app, Genara Studio (genara studio). The command line is the core genara with extensions, one service each: extension-manager, render-sync, local-workspace, plugin-authoring, and the REST clients model-editor-local and model-editor-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry. Everything lives in one SQLite file (genara-db).",
+ "createdAt": "2026-11-25T01:22:43.535Z",
+ "updatedAt": "2026-12-23T22:00:26.779Z",
+ "variables": {},
+ "variableServiceAssociations": {},
+ "dataTypes": {},
+ "derivations": {},
+ "fields": {},
+ "services": {
+  "a653e10f-9c1e-444c-9d14-fb9980034691": {
+   "id": "a653e10f-9c1e-444c-9d14-fb9980034691",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T03:48:21.375Z",
+   "updatedAt": "2026-12-20T22:43:40.677Z",
+   "name": "ui-service",
+   "description": "Starts the website on localhost with genara studio and serves the frontend. The frontend calls the specification services directly, without an intermediate layer.",
+   "baseUrl": "/ui-service"
+  },
+  "b085e872-8e50-4ea4-8f73-11a337c2aa44": {
+   "id": "b085e872-8e50-4ea4-8f73-11a337c2aa44",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T03:49:29.738Z",
+   "updatedAt": "2026-12-21T03:49:24.804Z",
+   "name": "project-service",
+   "description": "The specification of a project and its meta information: name, address, folder in the file system, search, plugin installations, import, and every element (services, endpoints, data types, enums, events, processes, tables, collections, variables, workflows, external tools, databases, cron jobs, access rules); writes to genara-db.",
+   "baseUrl": "/project-service"
+  },
+  "705ee17e-4a71-440b-a504-799f424cea04": {
+   "id": "705ee17e-4a71-440b-a504-799f424cea04",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-09-28T16:03:41.781Z",
+   "updatedAt": "2026-12-23T06:47:43.756Z",
+   "name": "plugin-authoring",
+   "description": "The extension @genara-io/plugin-authoring: building and shipping plugins. genara plugin dev renders a specification with the plugins in development, again on every change, and previews a declarative one; genara plugin list shows the catalog; genara plugin publish uploads a plugin, or every plugin of a folder, to the registry.",
+   "baseUrl": "/plugin-authoring"
+  },
+  "bfadf86e-8f7e-4188-a73b-9d5eb40c363f": {
+   "id": "bfadf86e-8f7e-4188-a73b-9d5eb40c363f",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-09-28T16:03:44.341Z",
+   "updatedAt": "2026-11-27T12:46:54.129Z",
+   "name": "history-service",
+   "description": "Change history/versions (:3004, historydb). Public under /api/history-service. Called by project-service (record), auth-service (pseudonymize). Calls: project-service (apply-restore), permission-service (audience, may), notification-service.",
+   "baseUrl": "/history-service"
+  },
+  "9d48d1b2-9ab9-468e-b94d-21d30a2e659e": {
+   "id": "9d48d1b2-9ab9-468e-b94d-21d30a2e659e",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-09-28T16:03:46.799Z",
+   "updatedAt": "2026-11-27T12:46:54.302Z",
+   "name": "plugin-service",
+   "description": "Proxy in front of the public plugin registry that genara.io operates. The genara-cli and the UI query catalog, artifacts and versions here and publish here. The service forwards to the registry.",
+   "baseUrl": "/plugin-service"
+  },
+  "a3c4f28f-817f-4a09-a904-9ffa240a2e90": {
+   "id": "a3c4f28f-817f-4a09-a904-9ffa240a2e90",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-12-19T19:18:09.901Z",
+   "updatedAt": "2026-12-20T12:04:27.914Z",
+   "name": "extension-manager",
+   "description": "The core program genara (@genara-io/cli) and the extensions installed with it: help, and genara extension list|install|uninstall|upgrade. Every other word runs the extension that answers it, an executable genara-<word> on the PATH, the way kubectl runs its plugins.",
+   "baseUrl": "/extension-manager"
+  },
+  "4a61c3cb-78bd-4403-becd-d9f5e7e55064": {
+   "id": "4a61c3cb-78bd-4403-becd-d9f5e7e55064",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-12-19T19:18:10.443Z",
+   "updatedAt": "2026-12-23T06:47:44.573Z",
+   "name": "render-sync",
+   "description": "The extension @genara-io/render-sync: the renders of a project in its folder. Sign in and link the folder to a platform project; genara pull renders the linked project once and genara watch on every change, for a cloud project on the platform, for a local one in the local database through local-workspace.",
+   "baseUrl": "/render-sync"
+  },
+  "2927af65-c258-49a8-b53e-6b21b8ee8fca": {
+   "id": "2927af65-c258-49a8-b53e-6b21b8ee8fca",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-12-19T19:18:11.050Z",
+   "updatedAt": "2026-12-23T06:47:45.288Z",
+   "name": "local-workspace",
+   "description": "The extension @genara-io/local-workspace: projects on this computer, in the local database, and the web app on localhost. genara studio opens the web app, genara init creates a project; the hidden studio api, studio render-project and studio changes let the other extensions use the database.",
+   "baseUrl": "/local-workspace"
+  }
+ },
+ "endpoints": {
+  "a1204caa-5d8b-43a0-a548-0040a98cca36": {
+   "id": "a1204caa-5d8b-43a0-a548-0040a98cca36",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T03:52:36.017Z",
+   "updatedAt": "2026-12-21T04:28:53.340Z",
+   "name": "changesStream",
+   "description": "stream every saved change of a project as server-sent events",
+   "method": "GET",
+   "path": "/:projectId/changes/stream",
+   "serviceId": "bfadf86e-8f7e-4188-a73b-9d5eb40c363f"
+  },
+  "4d0a32c0-9d11-4a79-9e0d-45380592e727": {
+   "id": "4d0a32c0-9d11-4a79-9e0d-45380592e727",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T04:06:35.893Z",
+   "updatedAt": "2026-12-21T00:22:25.980Z",
+   "name": "getProjectGraph",
+   "description": "show the whole project as one graph\n\nEverything a render reads, in one answer.",
+   "method": "GET",
+   "path": "/:projectId/graph",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "d6b706d2-f3cc-40ae-85d4-911478936762": {
+   "id": "d6b706d2-f3cc-40ae-85d4-911478936762",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T03:51:48.909Z",
+   "updatedAt": "2026-12-21T00:22:28.619Z",
+   "name": "createProject",
+   "description": "create a project\n\nStarts an empty project. The change goes into the project history, so you can restore it.",
+   "method": "POST",
+   "path": "/",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "b328c34b-4161-43e8-a613-8ff7401009d9": {
+   "id": "b328c34b-4161-43e8-a613-8ff7401009d9",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-12-20T12:04:37.662Z",
+   "updatedAt": "2026-12-23T06:28:57.734Z",
+   "name": "genara plugin publish",
+   "description": "publish a plugin to the Genara catalog\n\nBuilds the plugin of the folder, the one its plugin.json names, and uploads its version unless the catalog has it already. --scan publishes every plugin below the folder instead. Without a login it signs in with the browser first; --pat or GENARA_REGISTRY_TOKEN upload with a token instead.\n\nExamples:\n  genara plugin publish\n  genara plugin publish ./zod\n  genara plugin publish --scan ./plugins\n  genara plugin publish --pat <token>",
+   "method": "POST",
+   "path": "/plugin/publish",
+   "serviceId": "705ee17e-4a71-440b-a504-799f424cea04"
+  },
+  "03a29d14-66d7-47c6-b42b-18b4913f46e1": {
+   "id": "03a29d14-66d7-47c6-b42b-18b4913f46e1",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-28T05:42:02.227Z",
+   "updatedAt": "2026-12-21T00:22:37.460Z",
+   "name": "createEvent",
+   "description": "create an event\n\nThe change goes into the project history, so you can restore it.",
+   "method": "POST",
+   "path": "/:projectId/events",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "a915c68e-b9bd-40f9-8856-dc238a47f84d": {
+   "id": "a915c68e-b9bd-40f9-8856-dc238a47f84d",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-28T05:41:58.233Z",
+   "updatedAt": "2026-12-21T00:22:39.997Z",
+   "name": "createEndpoint",
+   "description": "create an endpoint\n\nThe change goes into the project history, so you can restore it.",
+   "method": "POST",
+   "path": "/:projectId/services/:serviceId/endpoints",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "c5176974-4648-4504-8720-fd22d2669ec7": {
+   "id": "c5176974-4648-4504-8720-fd22d2669ec7",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-28T05:41:56.936Z",
+   "updatedAt": "2026-12-21T03:46:43.154Z",
+   "name": "createDatabase",
+   "description": "create a database\n\nKind relational, collection, keyvalue or vector. The change goes into the project history, so you can restore it.",
+   "method": "POST",
+   "path": "/:projectId/databases",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "61df2615-8720-4cb0-b2bc-9a8ba6ce270d": {
+   "id": "61df2615-8720-4cb0-b2bc-9a8ba6ce270d",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-28T05:42:06.708Z",
+   "updatedAt": "2026-12-21T00:22:44.498Z",
+   "name": "createService",
+   "description": "create a service\n\nThe change goes into the project history, so you can restore it.",
+   "method": "POST",
+   "path": "/:projectId/services",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "5e65406e-0f20-4654-8bdf-b133c30cd899": {
+   "id": "5e65406e-0f20-4654-8bdf-b133c30cd899",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T03:52:36.911Z",
+   "updatedAt": "2026-12-21T15:38:38.595Z",
+   "name": "registerLocalPlugin",
+   "description": "Internal. Remembers the location of a local plugin directory in genara-db.",
+   "method": "POST",
+   "path": "/local",
+   "serviceId": "9d48d1b2-9ab9-468e-b94d-21d30a2e659e"
+  },
+  "f6314da1-4777-4248-9a59-471aad187142": {
+   "id": "f6314da1-4777-4248-9a59-471aad187142",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T03:53:20.220Z",
+   "updatedAt": "2026-12-20T22:43:41.736Z",
+   "name": "serveWebsite",
+   "description": "Public on localhost. Serves the start page of the frontend; started by the genara studio command.",
+   "method": "GET",
+   "path": "/",
+   "serviceId": "a653e10f-9c1e-444c-9d14-fb9980034691"
+  },
+  "5fdd1605-69d1-4929-8494-a528f0572d63": {
+   "id": "5fdd1605-69d1-4929-8494-a528f0572d63",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-28T05:42:04.010Z",
+   "updatedAt": "2026-12-21T00:22:51.487Z",
+   "name": "createDataType",
+   "description": "create a data type\n\nThe change goes into the project history, so you can restore it.",
+   "method": "POST",
+   "path": "/:projectId/data-types",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "3bdd0af8-1385-40d6-85d5-7d959b11a74d": {
+   "id": "3bdd0af8-1385-40d6-85d5-7d959b11a74d",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-28T05:42:04.988Z",
+   "updatedAt": "2026-12-21T03:47:11.612Z",
+   "name": "createTable",
+   "description": "create a table\n\nThe change goes into the project history, so you can restore it.",
+   "method": "POST",
+   "path": "/:projectId/tables",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "b2be4ea7-2746-4765-87b9-e7e7d466b803": {
+   "id": "b2be4ea7-2746-4765-87b9-e7e7d466b803",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-28T05:41:59.483Z",
+   "updatedAt": "2026-12-21T03:45:45.245Z",
+   "name": "createEnum",
+   "description": "create an enum\n\nThe change goes into the project history, so you can restore it.",
+   "method": "POST",
+   "path": "/:projectId/enums",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "2ddbca73-ae27-42a8-967b-80623f5f078b": {
+   "id": "2ddbca73-ae27-42a8-967b-80623f5f078b",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-28T05:42:03.629Z",
+   "updatedAt": "2026-12-21T00:22:56.968Z",
+   "name": "updateDataType",
+   "description": "change a data type\n\nThe fields you pass replace its field list. The change goes into the project history, so you can restore it.",
+   "method": "PATCH",
+   "path": "/:projectId/data-types/:id",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "c601ecab-16c2-48a0-b4fa-9e0b2406ff19": {
+   "id": "c601ecab-16c2-48a0-b4fa-9e0b2406ff19",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-28T05:42:03.891Z",
+   "updatedAt": "2026-12-21T03:46:17.065Z",
+   "name": "createCronJob",
+   "description": "create a cron job\n\nThe change goes into the project history, so you can restore it.",
+   "method": "POST",
+   "path": "/:projectId/cron-jobs",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "320fc492-f648-4279-8c7b-7d40a30b4aec": {
+   "id": "320fc492-f648-4279-8c7b-7d40a30b4aec",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-28T05:42:05.874Z",
+   "updatedAt": "2026-12-21T03:45:27.309Z",
+   "name": "setAccessControl",
+   "description": "allow or deny one actor access to one endpoint",
+   "method": "PUT",
+   "path": "/:projectId/access-control/entries",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "921f2d3d-69ae-4492-b85f-ea3a1328612e": {
+   "id": "921f2d3d-69ae-4492-b85f-ea3a1328612e",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-28T05:42:07.678Z",
+   "updatedAt": "2026-12-21T00:23:03.646Z",
+   "name": "createVariable",
+   "description": "create an environment variable",
+   "method": "POST",
+   "path": "/:projectId/variables",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "76f1f731-7ba0-4f04-a1f2-26e476b6db06": {
+   "id": "76f1f731-7ba0-4f04-a1f2-26e476b6db06",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-28T05:42:08.079Z",
+   "updatedAt": "2026-12-21T00:23:04.626Z",
+   "name": "createProcess",
+   "description": "create a process\n\nThe change goes into the project history, so you can restore it.",
+   "method": "POST",
+   "path": "/:projectId/services/:serviceId/processes",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "b2d0357e-372b-43e7-b5f8-0d14130f71be": {
+   "id": "b2d0357e-372b-43e7-b5f8-0d14130f71be",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-28T05:42:07.923Z",
+   "updatedAt": "2026-12-21T03:45:36.712Z",
+   "name": "createCollection",
+   "description": "create a document collection\n\nThe change goes into the project history, so you can restore it.",
+   "method": "POST",
+   "path": "/:projectId/collections",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "dd1219a9-12e4-4e02-851c-7c26913b240c": {
+   "id": "dd1219a9-12e4-4e02-851c-7c26913b240c",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-09-28T16:10:54.106Z",
+   "updatedAt": "2026-12-16T14:06:10.383Z",
+   "name": "artifact",
+   "description": "One artifact of a version, found by its pin (namespaceId/name). Auth: ext_authz (session or PAT). Proxy: fetches the bundle from the public registry (genara-registry).",
+   "method": "GET",
+   "path": "/artifacts/:namespaceId/:name/:version",
+   "serviceId": "9d48d1b2-9ab9-468e-b94d-21d30a2e659e"
+  },
+  "f4288021-e2dd-4d92-a0be-f545e6de5c61": {
+   "id": "f4288021-e2dd-4d92-a0be-f545e6de5c61",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-09-28T16:10:31.720Z",
+   "updatedAt": "2026-12-21T04:30:40.081Z",
+   "name": "listFeed",
+   "description": "list the changes made to a project, newest first",
+   "method": "GET",
+   "path": "/feed",
+   "serviceId": "bfadf86e-8f7e-4188-a73b-9d5eb40c363f"
+  },
+  "500eb5ac-6de1-46bd-8c0f-00f849874ad6": {
+   "id": "500eb5ac-6de1-46bd-8c0f-00f849874ad6",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-09-28T16:10:46.397Z",
+   "updatedAt": "2026-12-16T14:06:09.272Z",
+   "name": "catalog",
+   "description": "Auth: ext_authz (session or PAT). Proxy: forwards to the public registry (genara-registry).",
+   "method": "GET",
+   "path": "/catalog",
+   "serviceId": "9d48d1b2-9ab9-468e-b94d-21d30a2e659e"
+  },
+  "3d80bd31-3fcf-4660-9c7c-d065dbb62275": {
+   "id": "3d80bd31-3fcf-4660-9c7c-d065dbb62275",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-09-28T16:10:51.685Z",
+   "updatedAt": "2026-12-16T14:06:09.996Z",
+   "name": "publish",
+   "description": "Auth: ext_authz (session or PAT). Proxy: publishes to the public registry (genara-registry), which checks the right on the namespace.",
+   "method": "POST",
+   "path": "/publish",
+   "serviceId": "9d48d1b2-9ab9-468e-b94d-21d30a2e659e"
+  },
+  "58a216c1-834b-46bf-88e2-61b618860258": {
+   "id": "58a216c1-834b-46bf-88e2-61b618860258",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-28T05:42:10.882Z",
+   "updatedAt": "2026-12-21T03:47:24.929Z",
+   "name": "saveWorkflowCanvas",
+   "description": "save the canvas of a workflow\n\nName the canvasVersion you read; if someone saved in between, it is refused (up to 2 MB). The change goes into the project history, so you can restore it.",
+   "method": "PUT",
+   "path": "/:projectId/workflows/:id/canvas",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "061fd476-f5b6-42e3-a212-911a6f50b884": {
+   "id": "061fd476-f5b6-42e3-a212-911a6f50b884",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-28T05:42:10.835Z",
+   "updatedAt": "2026-12-21T03:45:51.678Z",
+   "name": "createExternalTool",
+   "description": "create an external tool\n\nThe change goes into the project history, so you can restore it.",
+   "method": "POST",
+   "path": "/:projectId/external-tools",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "b704895e-3a15-4bf2-8bf6-139839a7deed": {
+   "id": "b704895e-3a15-4bf2-8bf6-139839a7deed",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-12-19T19:18:16.699Z",
+   "updatedAt": "2026-12-19T19:18:16.699Z",
+   "name": "genara login",
+   "description": "sign in to the Genara platform\n\nOpens the browser to sign in, or takes a personal access token with --pat. --logout forgets the stored login.\n\nExamples:\n  genara login\n  genara login --pat genara_pat_abc...\n  GENARA_PAT=genara_pat_abc... genara link --list --json\n  genara login --logout",
+   "method": "POST",
+   "path": "/login",
+   "serviceId": "4a61c3cb-78bd-4403-becd-d9f5e7e55064"
+  },
+  "38f718a4-5362-43b7-a52c-dcde5eb87f4e": {
+   "id": "38f718a4-5362-43b7-a52c-dcde5eb87f4e",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-12-19T19:18:20.579Z",
+   "updatedAt": "2026-12-22T03:47:28.789Z",
+   "name": "genara init",
+   "description": "create a local project for a folder\n\nCreates a project in the local database and writes .genara/project.json into the folder. With --from-spec the project is a copy of the specification with ids of its own: a project lives local or on the platform, never in both, so the copy is not linked to where the specification came from.\n\nExamples:\n  genara init shop\n  genara init shop --folder ~/work/shop --json\n  genara init shop-copy --folder ../shop-copy --from-spec .genara/spec.json",
+   "method": "POST",
+   "path": "/init",
+   "serviceId": "2927af65-c258-49a8-b53e-6b21b8ee8fca"
+  },
+  "44099d04-91ab-4be4-b0ab-a29c9c03b8de": {
+   "id": "44099d04-91ab-4be4-b0ab-a29c9c03b8de",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-12-19T19:18:17.277Z",
+   "updatedAt": "2026-12-22T03:47:40.214Z",
+   "name": "genara link",
+   "description": "choose the platform project this folder renders\n\nWrites .genara/project.json with the project and the services this folder renders, if named. genara run and genara watch then pull its renders, genara model edits it. Once per folder; the folder of a local project is refused, since a project lives local or on the platform. --list shows the projects.\n\nExamples:\n  genara link\n  genara link --list --json\n  genara link shop\n  genara link shop svc-1 svc-2",
+   "method": "POST",
+   "path": "/link",
+   "serviceId": "4a61c3cb-78bd-4403-becd-d9f5e7e55064"
+  },
+  "8393df10-b7a0-4dfa-99ba-9325b8684271": {
+   "id": "8393df10-b7a0-4dfa-99ba-9325b8684271",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-12-19T19:18:18.471Z",
+   "updatedAt": "2026-12-23T06:33:28.870Z",
+   "name": "genara watch",
+   "description": "pull again on every change of the linked project\n\nFollows the change stream of the project, of the platform for a cloud one, of the local database for a local one, and pulls after each change. Runs until ctrl-c; retries with backoff when the backend cannot be reached.\n\nExamples:\n  genara watch\n  genara watch --json",
+   "method": "POST",
+   "path": "/watch",
+   "serviceId": "4a61c3cb-78bd-4403-becd-d9f5e7e55064"
+  },
+  "63f66c9e-a7fc-4f62-938a-d91323299e06": {
+   "id": "63f66c9e-a7fc-4f62-938a-d91323299e06",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-12-19T19:18:17.796Z",
+   "updatedAt": "2026-12-23T06:33:27.662Z",
+   "name": "genara pull",
+   "description": "render the linked project into this folder once, keeping your edits\n\nA cloud project renders on the platform, a local one in the local database (with the extension local-workspace); either way the changes land here the same way: edits kept, clashes as .rej files.\n\nExamples:\n  genara pull\n  genara pull --json\n  genara pull --yes",
+   "method": "POST",
+   "path": "/pull",
+   "serviceId": "4a61c3cb-78bd-4403-becd-d9f5e7e55064"
+  },
+  "4c85c554-5f45-446c-8570-3e6da700a9fb": {
+   "id": "4c85c554-5f45-446c-8570-3e6da700a9fb",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-12-19T19:18:19.980Z",
+   "updatedAt": "2026-12-22T03:47:28.234Z",
+   "name": "genara studio",
+   "description": "open Genara Studio, the web app, in the browser\n\nStarts the web app on localhost and opens it once it answers (BROWSER=none keeps the browser closed). In a folder of a local project it opens that project. In a folder of a platform project it opens the project on the platform instead, and the local web app starts all the same.\n\nExamples:\n  genara studio\n  genara studio --port 4000\n  BROWSER=none genara studio",
+   "method": "POST",
+   "path": "/studio",
+   "serviceId": "2927af65-c258-49a8-b53e-6b21b8ee8fca"
+  },
+  "392be3a9-44b5-459c-923b-bee77d953933": {
+   "id": "392be3a9-44b5-459c-923b-bee77d953933",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-12-23T02:32:57.523Z",
+   "updatedAt": "2026-12-23T02:32:57.523Z",
+   "name": "genara guide",
+   "description": "print how a coding agent builds with Genara (skills/genara/SKILL.md)\n\nPrints the Agent Skill of the project: the commands that model, render and change a project, in the order they are needed. Give it to a coding agent before it starts.\n\nExamples:\n  genara guide\n  genara guide > GENARA.md",
+   "method": "POST",
+   "path": "/guide",
+   "serviceId": "2927af65-c258-49a8-b53e-6b21b8ee8fca"
+  },
+  "ea1a6e58-4057-4407-9d67-35599a73721b": {
+   "id": "ea1a6e58-4057-4407-9d67-35599a73721b",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-09-28T16:10:49.039Z",
+   "updatedAt": "2026-12-16T14:06:09.632Z",
+   "name": "contributions",
+   "description": "Auth: ext_authz (session or PAT). Proxy: the contributions of the plugins of a project (types a plugin supplies to others) from the public registry.",
+   "method": "GET",
+   "path": "/contributions",
+   "serviceId": "9d48d1b2-9ab9-468e-b94d-21d30a2e659e"
+  },
+  "67d08a19-a4f0-4bb7-841b-3b8a7f769049": {
+   "id": "67d08a19-a4f0-4bb7-841b-3b8a7f769049",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-09-28T16:10:29.160Z",
+   "updatedAt": "2026-12-21T04:28:47.387Z",
+   "name": "record",
+   "description": "record a change of the model; the project-service calls this on every save",
+   "method": "POST",
+   "path": "/record",
+   "serviceId": "bfadf86e-8f7e-4188-a73b-9d5eb40c363f"
+  },
+  "8749bb9a-355d-4bb8-a26e-9fa0f36fb8ca": {
+   "id": "8749bb9a-355d-4bb8-a26e-9fa0f36fb8ca",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-09-28T16:10:39.064Z",
+   "updatedAt": "2026-12-21T04:30:41.136Z",
+   "name": "restore",
+   "description": "bring an element back to an earlier version; the restore is itself a new version",
+   "method": "POST",
+   "path": "/:projectId/history/:entityType/:entityId/restore",
+   "serviceId": "bfadf86e-8f7e-4188-a73b-9d5eb40c363f"
+  },
+  "03bcbf41-9779-46ef-a674-ae4a3901ebab": {
+   "id": "03bcbf41-9779-46ef-a674-ae4a3901ebab",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-28T04:06:44.446Z",
+   "updatedAt": "2026-12-21T05:07:00.956Z",
+   "name": "pluginsOverview",
+   "description": "list the plugins installed in the project\n\nWith version, whether each is on, its options and the services it renders. The plugins there are to install: `genara plugin list`.",
+   "method": "GET",
+   "path": "/:projectId/plugins",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "d38c062e-4172-4528-9401-c590b1991f51": {
+   "id": "d38c062e-4172-4528-9401-c590b1991f51",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-28T04:06:44.652Z",
+   "updatedAt": "2026-12-21T03:45:29.253Z",
+   "name": "updatePlugin",
+   "description": "install, switch on or off, or configure a plugin in the project\n\nVersion, options and on/off.",
+   "method": "PATCH",
+   "path": "/:projectId/plugins/:namespace/:name",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44"
+  },
+  "9f6deb06-61f7-4d90-ae08-82df4af93ef4": {
+   "id": "9f6deb06-61f7-4d90-ae08-82df4af93ef4",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T03:21:37.979Z",
+   "updatedAt": "2026-12-23T06:29:18.316Z",
+   "name": "genara plugin dev",
+   "description": "render a specification with the plugins in development, again on every change\n\nRenders the spec (.genara/spec.json unless --spec) with the plugins of the folders given (default .) into --out, written fresh each run. Each change renders again and prints new, changed and removed files, errors and plugin logs. Declarative plugins get a preview page. --once renders once, for CI.\n\nExamples:\n  genara plugin dev\n  genara plugin dev ./my-plugin ../base --out ./out\n  genara plugin dev --once --json",
+   "method": "POST",
+   "path": "/plugin/dev",
+   "serviceId": "705ee17e-4a71-440b-a504-799f424cea04"
+  }
+ },
+ "events": {},
+ "tables": {},
+ "enums": {},
+ "databases": {
+  "5dd3ee79-b058-4647-82a5-5c6093aabda3": {
+   "id": "5dd3ee79-b058-4647-82a5-5c6093aabda3",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T03:48:25.209Z",
+   "updatedAt": "2026-11-26T03:48:25.209Z",
+   "name": "genara-db",
+   "description": "Die zentrale SQLite-Datei im AppData-Pfad der Installation. H\u00e4lt das Modell aller Projekte (Wahrheit), Entw\u00fcrfe, Verlauf und die Orte der lokalen Plugins. Es gibt keine andere Datenbank."
+  }
+ },
+ "externalTools": {
+  "7d02ea35-bbe0-44fa-82ff-c5ca39fbc5c3": {
+   "id": "7d02ea35-bbe0-44fa-82ff-c5ca39fbc5c3",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T03:05:18.815Z",
+   "updatedAt": "2026-11-27T12:47:38.034Z",
+   "name": "genara-registry",
+   "description": "The public plugin registry, operated by genara.io (our SaaS plugin-service). Holds catalog, versions and bundles. The plugin-service of this installation forwards to it; the CLI publishes through it."
+  },
+  "7b3738bf-2e94-461b-8f28-ba4bffa2a042": {
+   "id": "7b3738bf-2e94-461b-8f28-ba4bffa2a042",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-19T15:43:14.663Z",
+   "updatedAt": "2026-11-27T12:46:03.502Z",
+   "name": "gitlab",
+   "description": "Git hosts (for example GitLab): source for the import of a repository by project-service. Also the destination of the git target of a project. We do not operate it ourselves."
+  },
+  "e0515d10-0698-4fb8-b915-5dc39135be54": {
+   "id": "e0515d10-0698-4fb8-b915-5dc39135be54",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T03:59:11.781Z",
+   "updatedAt": "2026-11-27T12:47:37.797Z",
+   "name": "host-dateisystem",
+   "description": "The file system of the machine as a bucket. Projects live in it as folders (repository architecture). Each project folder holds .genara/project.json and the rendered code. Reading and writing go through workspace calls of the services that have an arrow to it."
+  }
+ },
+ "ruleSets": {},
+ "processes": {
+  "6a2e1af3-32ce-4ea7-a14d-434aa8eec5e6": {
+   "id": "6a2e1af3-32ce-4ea7-a14d-434aa8eec5e6",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T03:05:21.938Z",
+   "updatedAt": "2026-12-19T19:19:55.468Z",
+   "name": "Plugins lokal ausfuehren",
+   "description": "The plugin kernel in the CLI. It loads the bundles, resolves the order and renders the specification and plugins into a file tree. Replaces the request to plugin-runner.",
+   "serviceId": "705ee17e-4a71-440b-a504-799f424cea04"
+  },
+  "a6b1ccfb-2fc0-4bf2-ae7e-9336dacc506a": {
+   "id": "a6b1ccfb-2fc0-4bf2-ae7e-9336dacc506a",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-14T00:21:26.416Z",
+   "updatedAt": "2026-12-19T19:19:54.083Z",
+   "name": "NATS Projektaenderung aufzeichnen",
+   "description": "Fetches project.change from its own durable on PROJECT, writes the entry to historydb and triggers the notification of the collaborators. The old stream HISTORY (history.record) still runs empty.",
+   "serviceId": "bfadf86e-8f7e-4188-a73b-9d5eb40c363f"
+  },
+  "b10da5c8-ca23-4fa4-a46b-ddc98358adb8": {
+   "id": "b10da5c8-ca23-4fa4-a46b-ddc98358adb8",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-10-02T21:34:18.102Z",
+   "updatedAt": "2026-11-27T12:46:03.141Z",
+   "name": "historydb Feed lesen",
+   "description": "Reads the change entries of the project from historydb.",
+   "serviceId": "bfadf86e-8f7e-4188-a73b-9d5eb40c363f"
+  },
+  "02cab3ac-6b9d-47be-bd52-eca2cb465b37": {
+   "id": "02cab3ac-6b9d-47be-bd52-eca2cb465b37",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-14T00:21:42.597Z",
+   "updatedAt": "2026-12-19T19:19:54.757Z",
+   "name": "NATS Kontoloeschung history-service",
+   "description": "Fetches user.deleted from its own durable on USER and pseudonymizes the entries of the account in historydb.",
+   "serviceId": "bfadf86e-8f7e-4188-a73b-9d5eb40c363f"
+  },
+  "36c240b2-d820-4692-aebb-e82d542a58bf": {
+   "id": "36c240b2-d820-4692-aebb-e82d542a58bf",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-14T23:47:34.532Z",
+   "updatedAt": "2026-11-27T12:47:35.805Z",
+   "name": "historydb Zielversion lesen",
+   "description": "Reads the target version of the entity from historydb (entityVersion) before project-service restores it through apply-restore.",
+   "serviceId": "bfadf86e-8f7e-4188-a73b-9d5eb40c363f"
+  }
+ },
+ "cronJobs": {
+  "3729211f-2beb-4bfd-aede-fc53d8b4668f": {
+   "id": "3729211f-2beb-4bfd-aede-fc53d8b4668f",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-23T16:57:55.229Z",
+   "updatedAt": "2026-11-23T16:57:55.229Z",
+   "name": "collaboration-service-cleanup",
+   "description": "",
+   "schedule": "15 5 * * *",
+   "timezone": "UTC"
+  },
+  "7bf54ba8-44eb-4137-a1b1-f1e9c3d7ca55": {
+   "id": "7bf54ba8-44eb-4137-a1b1-f1e9c3d7ca55",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-23T16:57:55.229Z",
+   "updatedAt": "2026-11-23T16:57:55.229Z",
+   "name": "session-service-cleanup",
+   "description": "",
+   "schedule": "15 3 * * *",
+   "timezone": "UTC"
+  },
+  "e9e55be1-ec77-4243-945a-9620faa41b9a": {
+   "id": "e9e55be1-ec77-4243-945a-9620faa41b9a",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-23T16:57:55.229Z",
+   "updatedAt": "2026-11-23T16:57:55.229Z",
+   "name": "pat-service-cleanup",
+   "description": "",
+   "schedule": "45 3 * * *",
+   "timezone": "UTC"
+  },
+  "8614e4ab-8477-4d58-a1e3-c36ea2cd3312": {
+   "id": "8614e4ab-8477-4d58-a1e3-c36ea2cd3312",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-23T16:57:55.229Z",
+   "updatedAt": "2026-11-23T16:57:55.229Z",
+   "name": "permission-service-cleanup",
+   "description": "",
+   "schedule": "0 4 * * *",
+   "timezone": "UTC"
+  },
+  "c9a89d68-4cf1-4c32-82ef-dd582898ebca": {
+   "id": "c9a89d68-4cf1-4c32-82ef-dd582898ebca",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-23T16:57:55.229Z",
+   "updatedAt": "2026-11-23T16:57:55.229Z",
+   "name": "project-service-cleanup",
+   "description": "",
+   "schedule": "30 4 * * *",
+   "timezone": "UTC"
+  },
+  "f304c20f-f9b0-4737-94e7-79e08bb8277c": {
+   "id": "f304c20f-f9b0-4737-94e7-79e08bb8277c",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-23T16:57:55.229Z",
+   "updatedAt": "2026-11-23T16:57:55.229Z",
+   "name": "inbox-service-cleanup",
+   "description": "",
+   "schedule": "15 4 * * *",
+   "timezone": "UTC"
+  }
+ },
+ "workflows": {
+  "70f606f4-d2e7-44a6-a29e-eeaffa97c4fe": {
+   "id": "70f606f4-d2e7-44a6-a29e-eeaffa97c4fe",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T04:01:39.042Z",
+   "updatedAt": "2026-11-28T04:07:15.511Z",
+   "name": "Plugins im Projekt verwalten",
+   "description": "As a developer, I see the catalog of the public registry. I install a plugin in the project and remember local plugins. project-service keeps the installations of a project in genara-db and reads the catalog through plugin-service; plugin-service also remembers the locations of local plugins.",
+   "elements": {
+    "1c83cdd4-9e42-4961-b22d-1d557eda40f4": {
+     "name": "Entwickler",
+     "type": "actor",
+     "position": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    "30c03d72-b17e-4c57-b29d-ad5b40cc4f65": {
+     "type": "externalTool",
+     "toolId": "7d02ea35-bbe0-44fa-82ff-c5ca39fbc5c3",
+     "position": {
+      "x": 840,
+      "y": 160
+     }
+    },
+    "493639b2-e8f9-4497-b218-f7dd7976d06a": {
+     "type": "endpoint",
+     "position": {
+      "x": 560,
+      "y": 160
+     },
+     "endpointId": "500eb5ac-6de1-46bd-8c0f-00f849874ad6"
+    },
+    "6a36010d-59f4-4ba5-acb1-af1664c896e3": {
+     "type": "database",
+     "position": {
+      "x": 0,
+      "y": 160
+     },
+     "databaseId": "5dd3ee79-b058-4647-82a5-5c6093aabda3"
+    },
+    "b4838ae4-32c9-41b9-9c4f-4289d6c33e70": {
+     "type": "endpoint",
+     "position": {
+      "x": 280,
+      "y": 0
+     },
+     "endpointId": "d38c062e-4172-4528-9401-c590b1991f51"
+    },
+    "c560f6e8-5048-4373-aaf5-d23ef99ca0ee": {
+     "type": "endpoint",
+     "position": {
+      "x": 280,
+      "y": 160
+     },
+     "endpointId": "03bcbf41-9779-46ef-a674-ae4a3901ebab"
+    },
+    "ed474c53-d1f9-47c3-a3e6-557ddcd60368": {
+     "type": "endpoint",
+     "position": {
+      "x": 280,
+      "y": 320
+     },
+     "endpointId": "5e65406e-0f20-4654-8bdf-b133c30cd899"
+    }
+   },
+   "connectors": {
+    "57f8fbdc-f7ab-4b87-9a8d-a0d309108b46": {
+     "originId": "1c83cdd4-9e42-4961-b22d-1d557eda40f4",
+     "destinationId": "b4838ae4-32c9-41b9-9c4f-4289d6c33e70"
+    },
+    "7dfb6f23-f06d-45c2-abf7-e6816d60f3d8": {
+     "originId": "c560f6e8-5048-4373-aaf5-d23ef99ca0ee",
+     "destinationId": "493639b2-e8f9-4497-b218-f7dd7976d06a"
+    },
+    "924f449e-f8be-4d21-bde8-0917288f1160": {
+     "originId": "1c83cdd4-9e42-4961-b22d-1d557eda40f4",
+     "destinationId": "c560f6e8-5048-4373-aaf5-d23ef99ca0ee"
+    },
+    "9b4ce5df-fe97-432b-b655-20dc29c88a80": {
+     "originId": "b4838ae4-32c9-41b9-9c4f-4289d6c33e70",
+     "destinationId": "30c03d72-b17e-4c57-b29d-ad5b40cc4f65"
+    },
+    "bfa89637-07b7-4bc3-bfeb-07a0c8e1d87e": {
+     "originId": "1c83cdd4-9e42-4961-b22d-1d557eda40f4",
+     "destinationId": "ed474c53-d1f9-47c3-a3e6-557ddcd60368"
+    },
+    "cd925e09-82d2-4444-9b6d-b0cea8f30ff3": {
+     "originId": "493639b2-e8f9-4497-b218-f7dd7976d06a",
+     "destinationId": "30c03d72-b17e-4c57-b29d-ad5b40cc4f65"
+    },
+    "d976abe4-a1d7-4182-955a-1a7c499feb7a": {
+     "originId": "ed474c53-d1f9-47c3-a3e6-557ddcd60368",
+     "destinationId": "30c03d72-b17e-4c57-b29d-ad5b40cc4f65"
+    },
+    "fbbb3ae5-61ea-4fcb-8192-c3f94d9a63e3": {
+     "originId": "c560f6e8-5048-4373-aaf5-d23ef99ca0ee",
+     "destinationId": "30c03d72-b17e-4c57-b29d-ad5b40cc4f65"
+    }
+   }
+  },
+  "9747029a-4c79-42a2-9698-7182886c670e": {
+   "id": "9747029a-4c79-42a2-9698-7182886c670e",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T04:01:38.394Z",
+   "updatedAt": "2026-12-19T19:19:57.471Z",
+   "name": "Per MCP das Modell aendern",
+   "description": "As a developer, I let an AI client change the model through MCP. mcp-service (public, local only) calls the specification services. They write to genara-db and report to history-service. A canvas is written with its version; a mismatch returns 409.",
+   "elements": {
+    "192bb237-ed5f-45e7-a248-6ce1ba6c6143": {
+     "type": "endpoint",
+     "position": {
+      "x": 560,
+      "y": 0
+     },
+     "endpointId": "a915c68e-b9bd-40f9-8856-dc238a47f84d"
+    },
+    "19f86c1c-5cec-498d-95a8-6bf177043b1a": {
+     "type": "database",
+     "position": {
+      "x": 1120,
+      "y": 160
+     },
+     "databaseId": "5dd3ee79-b058-4647-82a5-5c6093aabda3"
+    },
+    "3eb3dc28-69fe-45ae-819a-34247462bfe2": {
+     "name": "KI-Client",
+     "type": "actor",
+     "position": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    "5ce3aa59-9e02-45d6-b2f9-40955e2df3b5": {
+     "type": "endpoint",
+     "position": {
+      "x": 840,
+      "y": 160
+     },
+     "endpointId": "67d08a19-a4f0-4bb7-841b-3b8a7f769049"
+    },
+    "a62483ac-8674-46b5-b090-41ea388cb3a6": {
+     "type": "endpoint",
+     "position": {
+      "x": 560,
+      "y": 160
+     },
+     "endpointId": "61df2615-8720-4cb0-b2bc-9a8ba6ce270d"
+    },
+    "a94b92dc-42e0-403c-adf0-2a98bbec2a61": {
+     "type": "endpoint",
+     "position": {
+      "x": 560,
+      "y": 320
+     },
+     "endpointId": "58a216c1-834b-46bf-88e2-61b618860258"
+    }
+   },
+   "connectors": {
+    "214d98ca-3add-4612-bac0-9aed361fd676": {
+     "originId": "a94b92dc-42e0-403c-adf0-2a98bbec2a61",
+     "destinationId": "5ce3aa59-9e02-45d6-b2f9-40955e2df3b5"
+    },
+    "4fe569ca-c511-47ab-96d2-1569537dcaf7": {
+     "access": "readwrite",
+     "originId": "5ce3aa59-9e02-45d6-b2f9-40955e2df3b5",
+     "destinationId": "19f86c1c-5cec-498d-95a8-6bf177043b1a"
+    },
+    "736f645a-0c4b-4fa6-a52c-ee0f0d94ca9b": {
+     "originId": "192bb237-ed5f-45e7-a248-6ce1ba6c6143",
+     "destinationId": "5ce3aa59-9e02-45d6-b2f9-40955e2df3b5"
+    },
+    "87cb393b-e271-4471-b99f-9a6a22ba4eac": {
+     "originId": "a62483ac-8674-46b5-b090-41ea388cb3a6",
+     "destinationId": "5ce3aa59-9e02-45d6-b2f9-40955e2df3b5"
+    }
+   }
+  },
+  "18b479d4-fc0d-460c-9cd4-d5d2d751ddd3": {
+   "id": "18b479d4-fc0d-460c-9cd4-d5d2d751ddd3",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T04:01:38.013Z",
+   "updatedAt": "2026-12-20T22:43:42.293Z",
+   "name": "Modell im Browser aendern",
+   "description": "As a developer, I start the interface on localhost with genara studio and change a data type. The frontend calls project-service directly. It writes to genara-db and reports the change to history-service. The change stream keeps open pages up to date.",
+   "elements": {
+    "1b1e0172-6cd5-4233-9f97-09021156e43e": {
+     "type": "endpoint",
+     "position": {
+      "x": 280,
+      "y": 0
+     },
+     "endpointId": "4c85c554-5f45-446c-8570-3e6da700a9fb"
+    },
+    "32c8f6b9-86fe-4a87-bbfe-92618619284a": {
+     "type": "endpoint",
+     "position": {
+      "x": 840,
+      "y": 0
+     },
+     "endpointId": "2ddbca73-ae27-42a8-967b-80623f5f078b"
+    },
+    "4a4acdc6-0a66-4ae2-a1bd-7b1158be1dc5": {
+     "type": "database",
+     "position": {
+      "x": 1400,
+      "y": 0
+     },
+     "databaseId": "5dd3ee79-b058-4647-82a5-5c6093aabda3"
+    },
+    "4ff35cd4-e9f8-418f-8c18-9e64541c4964": {
+     "name": "Entwickler",
+     "type": "actor",
+     "position": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    "607c5507-a9eb-4476-bf22-96585a9e85d3": {
+     "type": "endpoint",
+     "position": {
+      "x": 1120,
+      "y": 0
+     },
+     "endpointId": "67d08a19-a4f0-4bb7-841b-3b8a7f769049"
+    },
+    "a44880fa-d388-4584-9f68-24fc4293077b": {
+     "type": "endpoint",
+     "position": {
+      "x": 840,
+      "y": 160
+     },
+     "endpointId": "a1204caa-5d8b-43a0-a548-0040a98cca36"
+    },
+    "bfaaaa23-ae1a-4919-a364-a09b8709917d": {
+     "type": "endpoint",
+     "position": {
+      "x": 560,
+      "y": 0
+     },
+     "endpointId": "f6314da1-4777-4248-9a59-471aad187142"
+    }
+   },
+   "connectors": {
+    "0de7ee95-3e25-46c7-8280-c82c96fd337f": {
+     "originId": "4ff35cd4-e9f8-418f-8c18-9e64541c4964",
+     "destinationId": "1b1e0172-6cd5-4233-9f97-09021156e43e"
+    },
+    "2b23ee89-3b0a-45b4-8575-d14404d5c9d1": {
+     "originId": "bfaaaa23-ae1a-4919-a364-a09b8709917d",
+     "destinationId": "32c8f6b9-86fe-4a87-bbfe-92618619284a"
+    },
+    "797bc6e3-30f6-4bec-9a09-52bbefd40772": {
+     "originId": "bfaaaa23-ae1a-4919-a364-a09b8709917d",
+     "destinationId": "a44880fa-d388-4584-9f68-24fc4293077b"
+    },
+    "8392afad-d6a3-45c8-abc0-753bc7bfb461": {
+     "originId": "32c8f6b9-86fe-4a87-bbfe-92618619284a",
+     "destinationId": "607c5507-a9eb-4476-bf22-96585a9e85d3"
+    },
+    "b355b0b5-09c5-47dd-8f90-fcd25cf4b469": {
+     "access": "readwrite",
+     "originId": "607c5507-a9eb-4476-bf22-96585a9e85d3",
+     "destinationId": "4a4acdc6-0a66-4ae2-a1bd-7b1158be1dc5"
+    },
+    "bbade696-d24a-4594-bf49-09bd794d9e17": {
+     "originId": "1b1e0172-6cd5-4233-9f97-09021156e43e",
+     "destinationId": "bfaaaa23-ae1a-4919-a364-a09b8709917d"
+    },
+    "d6e2dfbe-5445-4db1-b8e4-4af13033480f": {
+     "access": "readwrite",
+     "originId": "32c8f6b9-86fe-4a87-bbfe-92618619284a",
+     "destinationId": "4a4acdc6-0a66-4ae2-a1bd-7b1158be1dc5"
+    }
+   }
+  },
+  "469051d4-fee2-4ae2-b795-e9b1215ab5a1": {
+   "id": "469051d4-fee2-4ae2-b795-e9b1215ab5a1",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T04:01:39.390Z",
+   "updatedAt": "2026-12-21T03:45:20.731Z",
+   "name": "Spec in genara-db halten",
+   "description": "project-service writes every element of the specification to the central SQLite file genara-db. Elements: services, endpoints, data types, enums, events, processes, tables, collections, variables, workflows, tools, databases, buckets, jobs, access rules. history-service writes the history alongside.",
+   "elements": {
+    "05e8ae08-2fe2-4496-bc32-2fdee9cbe0cd": {
+     "type": "endpoint",
+     "position": {
+      "x": 0,
+      "y": 0
+     },
+     "endpointId": "a915c68e-b9bd-40f9-8856-dc238a47f84d"
+    },
+    "0eace718-d14b-41e7-9a19-c6d5e53b917c": {
+     "type": "database",
+     "position": {
+      "x": 280,
+      "y": 1280
+     },
+     "databaseId": "5dd3ee79-b058-4647-82a5-5c6093aabda3"
+    },
+    "219d42ca-2979-463a-8053-57debdb70990": {
+     "type": "endpoint",
+     "position": {
+      "x": 0,
+      "y": 160
+     },
+     "endpointId": "58a216c1-834b-46bf-88e2-61b618860258"
+    },
+    "2583ccba-e9d1-4a0d-93cf-171763cd661a": {
+     "type": "endpoint",
+     "position": {
+      "x": 0,
+      "y": 320
+     },
+     "endpointId": "921f2d3d-69ae-4492-b85f-ea3a1328612e"
+    },
+    "3cc6e956-7435-41c8-9833-1eef105407a2": {
+     "type": "endpoint",
+     "position": {
+      "x": 0,
+      "y": 480
+     },
+     "endpointId": "b2be4ea7-2746-4765-87b9-e7e7d466b803"
+    },
+    "44f0364f-aeb9-4b62-a617-943ce2f54513": {
+     "type": "endpoint",
+     "position": {
+      "x": 0,
+      "y": 640
+     },
+     "endpointId": "c5176974-4648-4504-8720-fd22d2669ec7"
+    },
+    "4e1281b1-f920-4493-aff3-eddb49d9bde2": {
+     "type": "endpoint",
+     "position": {
+      "x": 0,
+      "y": 800
+     },
+     "endpointId": "c601ecab-16c2-48a0-b4fa-9e0b2406ff19"
+    },
+    "6cb07373-257b-4105-94cc-63fb4b3bcee6": {
+     "type": "endpoint",
+     "position": {
+      "x": 0,
+      "y": 960
+     },
+     "endpointId": "b2d0357e-372b-43e7-b5f8-0d14130f71be"
+    },
+    "6d8fd6de-167e-43ea-b6b3-dadf6a2ca859": {
+     "type": "endpoint",
+     "position": {
+      "x": 0,
+      "y": 1120
+     },
+     "endpointId": "5fdd1605-69d1-4929-8494-a528f0572d63"
+    },
+    "96cd1ee6-a192-4a8c-8105-85aac6b7b972": {
+     "type": "endpoint",
+     "position": {
+      "x": 0,
+      "y": 1280
+     },
+     "endpointId": "67d08a19-a4f0-4bb7-841b-3b8a7f769049"
+    },
+    "b6e2523f-3c2b-42b2-9977-2555fa1f62be": {
+     "type": "endpoint",
+     "position": {
+      "x": 0,
+      "y": 1440
+     },
+     "endpointId": "3bdd0af8-1385-40d6-85d5-7d959b11a74d"
+    },
+    "b6e4609c-e84e-4523-814e-8210ea9d9597": {
+     "type": "endpoint",
+     "position": {
+      "x": 0,
+      "y": 1600
+     },
+     "endpointId": "76f1f731-7ba0-4f04-a1f2-26e476b6db06"
+    },
+    "bcfc4c53-778a-465c-b588-fd2227416816": {
+     "type": "endpoint",
+     "position": {
+      "x": 0,
+      "y": 1760
+     },
+     "endpointId": "320fc492-f648-4279-8c7b-7d40a30b4aec"
+    },
+    "ce1c336f-2d41-4e0d-af02-ea86da9d7b23": {
+     "type": "endpoint",
+     "position": {
+      "x": 0,
+      "y": 1920
+     },
+     "endpointId": "03a29d14-66d7-47c6-b42b-18b4913f46e1"
+    },
+    "da31a723-8780-4efc-9396-4052b000d6ca": {
+     "type": "endpoint",
+     "position": {
+      "x": 0,
+      "y": 2240
+     },
+     "endpointId": "61df2615-8720-4cb0-b2bc-9a8ba6ce270d"
+    },
+    "f077cc52-6c36-4861-bebb-2f786eba5107": {
+     "type": "endpoint",
+     "position": {
+      "x": 0,
+      "y": 2400
+     },
+     "endpointId": "061fd476-f5b6-42e3-a212-911a6f50b884"
+    }
+   },
+   "connectors": {
+    "12515ef9-1c3a-483d-bafc-4706e2d29974": {
+     "access": "readwrite",
+     "originId": "3cc6e956-7435-41c8-9833-1eef105407a2",
+     "destinationId": "0eace718-d14b-41e7-9a19-c6d5e53b917c"
+    },
+    "12976e12-f1cc-42ad-ae90-d9731fe19ace": {
+     "access": "readwrite",
+     "originId": "6cb07373-257b-4105-94cc-63fb4b3bcee6",
+     "destinationId": "0eace718-d14b-41e7-9a19-c6d5e53b917c"
+    },
+    "1d2ae238-cc24-4aed-bb8a-81b9359cd7fb": {
+     "access": "readwrite",
+     "originId": "2583ccba-e9d1-4a0d-93cf-171763cd661a",
+     "destinationId": "0eace718-d14b-41e7-9a19-c6d5e53b917c"
+    },
+    "2cc0f7fb-9d83-4577-b613-145b5478d5fb": {
+     "access": "readwrite",
+     "originId": "b6e2523f-3c2b-42b2-9977-2555fa1f62be",
+     "destinationId": "0eace718-d14b-41e7-9a19-c6d5e53b917c"
+    },
+    "9dd93873-7f3b-4059-92b8-993e4807e66f": {
+     "access": "readwrite",
+     "originId": "bcfc4c53-778a-465c-b588-fd2227416816",
+     "destinationId": "0eace718-d14b-41e7-9a19-c6d5e53b917c"
+    },
+    "b54e8aca-1676-43af-b099-1bdfaa36d327": {
+     "access": "readwrite",
+     "originId": "b6e4609c-e84e-4523-814e-8210ea9d9597",
+     "destinationId": "0eace718-d14b-41e7-9a19-c6d5e53b917c"
+    },
+    "c0a353b7-78f3-43a4-a265-e869ab1e24d9": {
+     "access": "readwrite",
+     "originId": "96cd1ee6-a192-4a8c-8105-85aac6b7b972",
+     "destinationId": "0eace718-d14b-41e7-9a19-c6d5e53b917c"
+    },
+    "c8cd70ed-dbfe-435e-b6cc-434132ebf3f3": {
+     "access": "readwrite",
+     "originId": "4e1281b1-f920-4493-aff3-eddb49d9bde2",
+     "destinationId": "0eace718-d14b-41e7-9a19-c6d5e53b917c"
+    },
+    "d840f91b-62f5-45e6-8d8a-ce3a0ad7abde": {
+     "access": "readwrite",
+     "originId": "44f0364f-aeb9-4b62-a617-943ce2f54513",
+     "destinationId": "0eace718-d14b-41e7-9a19-c6d5e53b917c"
+    },
+    "da9dcfe7-b2fc-4395-8aa1-9adcf44df398": {
+     "access": "readwrite",
+     "originId": "ce1c336f-2d41-4e0d-af02-ea86da9d7b23",
+     "destinationId": "0eace718-d14b-41e7-9a19-c6d5e53b917c"
+    },
+    "db9b0dba-f93f-4b45-8051-f5344893088c": {
+     "access": "readwrite",
+     "originId": "219d42ca-2979-463a-8053-57debdb70990",
+     "destinationId": "0eace718-d14b-41e7-9a19-c6d5e53b917c"
+    },
+    "deadc13a-56dc-40fb-893e-1bc751da2814": {
+     "access": "readwrite",
+     "originId": "05e8ae08-2fe2-4496-bc32-2fdee9cbe0cd",
+     "destinationId": "0eace718-d14b-41e7-9a19-c6d5e53b917c"
+    },
+    "e065f44d-997c-4c9c-8f87-11e659abc4dc": {
+     "access": "readwrite",
+     "originId": "da31a723-8780-4efc-9396-4052b000d6ca",
+     "destinationId": "0eace718-d14b-41e7-9a19-c6d5e53b917c"
+    },
+    "ecd36bb3-1151-4b53-9e23-4b56af0956ea": {
+     "access": "readwrite",
+     "originId": "6d8fd6de-167e-43ea-b6b3-dadf6a2ca859",
+     "destinationId": "0eace718-d14b-41e7-9a19-c6d5e53b917c"
+    },
+    "ee2999f6-3699-4cd0-9395-b751b2ac0dff": {
+     "access": "readwrite",
+     "originId": "f077cc52-6c36-4861-bebb-2f786eba5107",
+     "destinationId": "0eace718-d14b-41e7-9a19-c6d5e53b917c"
+    }
+   }
+  },
+  "d45dbebf-91f8-4b2b-b0d2-07b3328a3e03": {
+   "id": "d45dbebf-91f8-4b2b-b0d2-07b3328a3e03",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T04:01:37.228Z",
+   "updatedAt": "2026-12-19T19:19:36.946Z",
+   "name": "Projekt mit der CLI abgleichen",
+   "description": "As a developer, I keep my code in line with the specification. link binds the folder. run fetches the project graph from project-service and plugins through plugin-service. It renders locally and writes only the changes to the folder. watch calls run on every specification change.",
+   "elements": {
+    "0dfb714c-7fe8-41ba-b00c-7b8a93ca3231": {
+     "type": "endpoint",
+     "position": {
+      "x": 280,
+      "y": 0
+     },
+     "endpointId": "8393df10-b7a0-4dfa-99ba-9325b8684271"
+    },
+    "1c7e863f-97a4-421a-b83a-e01e63d5be83": {
+     "name": "Entwickler",
+     "type": "actor",
+     "position": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    "7e151d7d-be46-41b1-b65c-08188e2fef3f": {
+     "type": "endpoint",
+     "position": {
+      "x": 840,
+      "y": 160
+     },
+     "endpointId": "dd1219a9-12e4-4e02-851c-7c26913b240c"
+    },
+    "81714667-be92-4ddc-97f1-8d7b784b45f8": {
+     "type": "endpoint",
+     "position": {
+      "x": 840,
+      "y": 2400
+     },
+     "endpointId": "4d0a32c0-9d11-4a79-9e0d-45380592e727"
+    },
+    "8db07747-89a5-4903-80bb-20b00d6098f3": {
+     "type": "externalTool",
+     "toolId": "e0515d10-0698-4fb8-b915-5dc39135be54",
+     "position": {
+      "x": 840,
+      "y": 800
+     }
+    },
+    "9bfab16d-bc56-412d-8cd8-03fa1c262f3c": {
+     "type": "endpoint",
+     "position": {
+      "x": 280,
+      "y": 160
+     },
+     "endpointId": "44099d04-91ab-4be4-b0ab-a29c9c03b8de"
+    },
+    "a7dc89b6-99b0-46a5-b370-3a8821430abb": {
+     "type": "endpoint",
+     "position": {
+      "x": 840,
+      "y": 320
+     },
+     "endpointId": "ea1a6e58-4057-4407-9d67-35599a73721b"
+    },
+    "aa87748e-64b7-428a-933e-3b20a0605d44": {
+     "type": "endpoint",
+     "position": {
+      "x": 560,
+      "y": 0
+     },
+     "endpointId": "63f66c9e-a7fc-4f62-938a-d91323299e06"
+    },
+    "c25d4f17-716a-46f0-bdcb-b67a218396a8": {
+     "type": "endpoint",
+     "position": {
+      "x": 840,
+      "y": 480
+     },
+     "endpointId": "500eb5ac-6de1-46bd-8c0f-00f849874ad6"
+    },
+    "ccd484ee-6839-4c32-98fb-493b6e6b500b": {
+     "type": "endpoint",
+     "position": {
+      "x": 560,
+      "y": 160
+     },
+     "endpointId": "a1204caa-5d8b-43a0-a548-0040a98cca36"
+    },
+    "f5306d14-b2b8-43e2-9da0-3f2341468760": {
+     "type": "process",
+     "position": {
+      "x": 840,
+      "y": 640
+     },
+     "processId": "6a2e1af3-32ce-4ea7-a14d-434aa8eec5e6"
+    }
+   },
+   "connectors": {
+    "170ac5d8-b65f-4d4b-9f69-0716601017ee": {
+     "originId": "aa87748e-64b7-428a-933e-3b20a0605d44",
+     "destinationId": "a7dc89b6-99b0-46a5-b370-3a8821430abb"
+    },
+    "2c8bfba9-e29c-4e61-83e2-f4919f015cf0": {
+     "originId": "1c7e863f-97a4-421a-b83a-e01e63d5be83",
+     "destinationId": "0dfb714c-7fe8-41ba-b00c-7b8a93ca3231"
+    },
+    "4a94bd00-803b-4d90-8c4d-7969fbbf5f8f": {
+     "originId": "aa87748e-64b7-428a-933e-3b20a0605d44",
+     "destinationId": "8db07747-89a5-4903-80bb-20b00d6098f3"
+    },
+    "5d853fcc-a844-4fe7-9885-b66b8bef9a54": {
+     "originId": "9bfab16d-bc56-412d-8cd8-03fa1c262f3c",
+     "destinationId": "8db07747-89a5-4903-80bb-20b00d6098f3"
+    },
+    "5ecbe3f1-77d9-4ed4-b588-3948a8bfdeca": {
+     "originId": "0dfb714c-7fe8-41ba-b00c-7b8a93ca3231",
+     "destinationId": "ccd484ee-6839-4c32-98fb-493b6e6b500b"
+    },
+    "6891f906-7e6c-480d-b1bf-321b693c917b": {
+     "originId": "aa87748e-64b7-428a-933e-3b20a0605d44",
+     "destinationId": "c25d4f17-716a-46f0-bdcb-b67a218396a8"
+    },
+    "7d150522-dcba-42e9-bc26-c5074157360b": {
+     "originId": "0dfb714c-7fe8-41ba-b00c-7b8a93ca3231",
+     "destinationId": "aa87748e-64b7-428a-933e-3b20a0605d44"
+    },
+    "9c73b150-5fad-4275-9422-24fd6fed6293": {
+     "originId": "aa87748e-64b7-428a-933e-3b20a0605d44",
+     "destinationId": "7e151d7d-be46-41b1-b65c-08188e2fef3f"
+    },
+    "a88226b2-7e78-4d8e-a061-f11b5801080a": {
+     "originId": "1c7e863f-97a4-421a-b83a-e01e63d5be83",
+     "destinationId": "9bfab16d-bc56-412d-8cd8-03fa1c262f3c"
+    },
+    "cbf4c557-f7e5-4e2e-9cae-b809d846100b": {
+     "originId": "aa87748e-64b7-428a-933e-3b20a0605d44",
+     "destinationId": "81714667-be92-4ddc-97f1-8d7b784b45f8"
+    },
+    "f552b9ed-32a2-4a49-ba6d-a05c145f88fe": {
+     "originId": "1c7e863f-97a4-421a-b83a-e01e63d5be83",
+     "destinationId": "aa87748e-64b7-428a-933e-3b20a0605d44"
+    }
+   }
+  },
+  "d80f86c3-efeb-4639-a738-682e8c0240c6": {
+   "id": "d80f86c3-efeb-4639-a738-682e8c0240c6",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T04:01:37.596Z",
+   "updatedAt": "2026-12-23T02:33:10.039Z",
+   "name": "Projekt anlegen",
+   "description": "As a developer, I create a project by calling genara init in a folder. project-service creates .genara/project.json in the folder, registers the project in genara-db and reports the change to history-service.",
+   "elements": {
+    "0c4fa1a0-9b8a-4255-ab62-271adc5d8b54": {
+     "type": "externalTool",
+     "toolId": "e0515d10-0698-4fb8-b915-5dc39135be54",
+     "position": {
+      "x": 840,
+      "y": 0
+     }
+    },
+    "337efed9-5731-4c12-b376-9d36e6fe7c82": {
+     "type": "endpoint",
+     "position": {
+      "x": 280,
+      "y": 320
+     },
+     "endpointId": "392be3a9-44b5-459c-923b-bee77d953933"
+    },
+    "48893f98-df03-4871-b83d-baf850e619d1": {
+     "type": "endpoint",
+     "position": {
+      "x": 840,
+      "y": 160
+     },
+     "endpointId": "67d08a19-a4f0-4bb7-841b-3b8a7f769049"
+    },
+    "9c01d237-3760-4e7b-8206-d8e5625a470d": {
+     "type": "endpoint",
+     "position": {
+      "x": 560,
+      "y": 0
+     },
+     "endpointId": "d6b706d2-f3cc-40ae-85d4-911478936762"
+    },
+    "b9a5ed11-f676-4763-bce4-8cd764421e3b": {
+     "type": "database",
+     "position": {
+      "x": 1120,
+      "y": 160
+     },
+     "databaseId": "5dd3ee79-b058-4647-82a5-5c6093aabda3"
+    },
+    "eb248ba1-aed0-4303-ac84-bfdd2a841d22": {
+     "name": "Entwickler",
+     "type": "actor",
+     "position": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    "fcdc4034-6e79-4af8-89d8-b216a74b9c32": {
+     "type": "endpoint",
+     "position": {
+      "x": 280,
+      "y": 0
+     },
+     "endpointId": "38f718a4-5362-43b7-a52c-dcde5eb87f4e"
+    }
+   },
+   "connectors": {
+    "2d0e78a0-8cf8-4c9b-a458-390ac90d33b8": {
+     "access": "readwrite",
+     "originId": "9c01d237-3760-4e7b-8206-d8e5625a470d",
+     "destinationId": "b9a5ed11-f676-4763-bce4-8cd764421e3b"
+    },
+    "3e95674c-9c76-4c0b-b022-f82b84752a8d": {
+     "originId": "eb248ba1-aed0-4303-ac84-bfdd2a841d22",
+     "destinationId": "337efed9-5731-4c12-b376-9d36e6fe7c82"
+    },
+    "a23ea542-3f26-40ae-8721-d37c09211d0e": {
+     "access": "readwrite",
+     "originId": "48893f98-df03-4871-b83d-baf850e619d1",
+     "destinationId": "b9a5ed11-f676-4763-bce4-8cd764421e3b"
+    },
+    "abd45f0a-f340-4645-8631-70d142909a01": {
+     "originId": "9c01d237-3760-4e7b-8206-d8e5625a470d",
+     "destinationId": "48893f98-df03-4871-b83d-baf850e619d1"
+    },
+    "bcd50091-d1e8-460b-bec6-c5927ccc80d4": {
+     "originId": "eb248ba1-aed0-4303-ac84-bfdd2a841d22",
+     "destinationId": "fcdc4034-6e79-4af8-89d8-b216a74b9c32"
+    },
+    "f23df5a3-b53c-4406-99c6-bc1182bf6a67": {
+     "originId": "9c01d237-3760-4e7b-8206-d8e5625a470d",
+     "destinationId": "0c4fa1a0-9b8a-4255-ab62-271adc5d8b54"
+    },
+    "f7c3736d-9ce4-4813-b989-cee4a09e6ccc": {
+     "originId": "fcdc4034-6e79-4af8-89d8-b216a74b9c32",
+     "destinationId": "9c01d237-3760-4e7b-8206-d8e5625a470d"
+    }
+   }
+  },
+  "b524d0b8-3008-42a9-9660-70d09b2632d6": {
+   "id": "b524d0b8-3008-42a9-9660-70d09b2632d6",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T04:01:38.718Z",
+   "updatedAt": "2026-12-19T19:19:58.082Z",
+   "name": "Aenderungsverlauf ansehen und wiederherstellen",
+   "description": "As a developer, I see what changed in the project and restore an earlier version. history-service reads the feed from genara-db and plays the old version back through the update endpoint of the specification service.",
+   "elements": {
+    "0368ea5c-498d-4a99-b3bd-9f9d3c4fe55f": {
+     "type": "endpoint",
+     "position": {
+      "x": 280,
+      "y": 0
+     },
+     "endpointId": "8749bb9a-355d-4bb8-a26e-9fa0f36fb8ca"
+    },
+    "08518978-72ab-431e-9be1-bf4205686c86": {
+     "type": "database",
+     "position": {
+      "x": 840,
+      "y": 160
+     },
+     "databaseId": "5dd3ee79-b058-4647-82a5-5c6093aabda3"
+    },
+    "4ab06cec-824d-4a55-aae6-a6882b9bc3a1": {
+     "name": "Entwickler",
+     "type": "actor",
+     "position": {
+      "x": 0,
+      "y": 0
+     }
+    },
+    "53dfc3ec-52fb-4ed7-98b8-698cb9a6ea37": {
+     "type": "endpoint",
+     "position": {
+      "x": 560,
+      "y": 0
+     },
+     "endpointId": "2ddbca73-ae27-42a8-967b-80623f5f078b"
+    },
+    "e5d84758-a186-4ccf-bbbc-d0138aad03f1": {
+     "type": "endpoint",
+     "position": {
+      "x": 280,
+      "y": 160
+     },
+     "endpointId": "f4288021-e2dd-4d92-a0be-f545e6de5c61"
+    }
+   },
+   "connectors": {
+    "4db218d9-f570-4a83-8b8e-de32dd1a4deb": {
+     "originId": "4ab06cec-824d-4a55-aae6-a6882b9bc3a1",
+     "destinationId": "e5d84758-a186-4ccf-bbbc-d0138aad03f1"
+    },
+    "6b0bd3ad-eeb1-4360-8c60-513349656fe0": {
+     "access": "readwrite",
+     "originId": "e5d84758-a186-4ccf-bbbc-d0138aad03f1",
+     "destinationId": "08518978-72ab-431e-9be1-bf4205686c86"
+    },
+    "7d9ec0eb-001a-45ce-aa90-f92cdfb94699": {
+     "access": "readwrite",
+     "originId": "53dfc3ec-52fb-4ed7-98b8-698cb9a6ea37",
+     "destinationId": "08518978-72ab-431e-9be1-bf4205686c86"
+    },
+    "9dd499f4-810e-4381-b529-58c6e4c20912": {
+     "originId": "0368ea5c-498d-4a99-b3bd-9f9d3c4fe55f",
+     "destinationId": "53dfc3ec-52fb-4ed7-98b8-698cb9a6ea37"
+    },
+    "cc91912a-c7dc-4612-8eb5-988a4d460a6c": {
+     "originId": "4ab06cec-824d-4a55-aae6-a6882b9bc3a1",
+     "destinationId": "0368ea5c-498d-4a99-b3bd-9f9d3c4fe55f"
+    }
+   }
+  },
+  "931f9eb6-ceda-411c-a536-73dd41d67644": {
+   "id": "931f9eb6-ceda-411c-a536-73dd41d67644",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T03:22:13.426Z",
+   "updatedAt": "2026-12-23T06:29:26.007Z",
+   "name": "Plugin lokal entwickeln",
+   "description": "As a plugin author, I develop offline. plugin dev renders a specification with my plugin folders into ./out, again on every change, and shows a preview of declarative plugins; --once renders once for CI. Nothing leaves the machine.",
+   "elements": {
+    "028db73c-8db7-4818-9871-43c6ab1f36e0": {
+     "type": "process",
+     "position": {
+      "x": 560,
+      "y": 80
+     },
+     "processId": "6a2e1af3-32ce-4ea7-a14d-434aa8eec5e6"
+    },
+    "667ed0c6-3a41-4309-b899-bda6f70a2739": {
+     "type": "endpoint",
+     "position": {
+      "x": 280,
+      "y": 0
+     },
+     "endpointId": "9f6deb06-61f7-4d90-ae08-82df4af93ef4"
+    },
+    "fecaa975-3d08-4e30-a43f-4f93ee603e15": {
+     "name": "Plugin-Autor",
+     "type": "actor",
+     "position": {
+      "x": 0,
+      "y": 0
+     }
+    }
+   },
+   "connectors": {
+    "2b248323-92e9-4a4c-9bc5-d7ec24b17ec8": {
+     "originId": "667ed0c6-3a41-4309-b899-bda6f70a2739",
+     "destinationId": "028db73c-8db7-4818-9871-43c6ab1f36e0"
+    },
+    "9861c236-ed4d-43f1-af7d-b488dab56d30": {
+     "originId": "fecaa975-3d08-4e30-a43f-4f93ee603e15",
+     "destinationId": "667ed0c6-3a41-4309-b899-bda6f70a2739"
+    }
+   }
+  },
+  "6ab1aeb0-b94f-47d4-8d68-a844c972c728": {
+   "id": "6ab1aeb0-b94f-47d4-8d68-a844c972c728",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T03:22:12.712Z",
+   "updatedAt": "2026-12-19T19:18:35.140Z",
+   "name": "Mit der CLI anmelden",
+   "description": "As a developer, I log in the genara-cli. It uses browser login with loopback redirect and PKCE, or PAT or password for headless use. The session then lives in ~/.genara/credentials.json.",
+   "elements": {
+    "560be597-801b-4871-a5b0-1097bb892d1b": {
+     "type": "endpoint",
+     "position": {
+      "x": 280,
+      "y": 0
+     },
+     "endpointId": "b704895e-3a15-4bf2-8bf6-139839a7deed"
+    },
+    "7eaa6f61-e9c3-4bd6-af49-177e046c2b15": {
+     "name": "Entwickler",
+     "type": "actor",
+     "position": {
+      "x": 0,
+      "y": 0
+     }
+    }
+   },
+   "connectors": {
+    "ef8a1892-af17-4dad-804a-77ef428fa75b": {
+     "originId": "7eaa6f61-e9c3-4bd6-af49-177e046c2b15",
+     "destinationId": "560be597-801b-4871-a5b0-1097bb892d1b"
+    }
+   }
+  },
+  "1c633af5-0ed2-4ee2-827c-5772f3953ae3": {
+   "id": "1c633af5-0ed2-4ee2-827c-5772f3953ae3",
+   "projectId": "09f09525-b286-4c27-b77e-d348898aa86f",
+   "createdAt": "2026-11-26T03:22:13.762Z",
+   "updatedAt": "2026-12-23T06:47:46.014Z",
+   "name": "Plugin-Katalog ueber die oeffentliche Registry",
+   "description": "plugin-service is a proxy: catalog, artifacts and publishing go to the public registry that genara.io operates. genara plugin publish publishes through it.",
+   "elements": {
+    "02adc3dc-cab1-45d0-9a23-21bce65c9bc2": {
+     "type": "endpoint",
+     "position": {
+      "x": 0,
+      "y": 0
+     },
+     "endpointId": "dd1219a9-12e4-4e02-851c-7c26913b240c"
+    },
+    "35a040e0-587a-4966-b3da-6590260a9a47": {
+     "type": "endpoint",
+     "position": {
+      "x": 280,
+      "y": 320
+     },
+     "endpointId": "b328c34b-4161-43e8-a613-8ff7401009d9"
+    },
+    "9518aabc-11e0-4be9-8130-08c661650ffb": {
+     "type": "externalTool",
+     "toolId": "7d02ea35-bbe0-44fa-82ff-c5ca39fbc5c3",
+     "position": {
+      "x": 840,
+      "y": 160
+     }
+    },
+    "a77c13ae-379d-428b-a9ba-cf484757219c": {
+     "type": "endpoint",
+     "position": {
+      "x": 0,
+      "y": 160
+     },
+     "endpointId": "500eb5ac-6de1-46bd-8c0f-00f849874ad6"
+    },
+    "be263cd9-d62b-4eba-b492-c40282816fe8": {
+     "name": "Plugin-Autor",
+     "type": "actor",
+     "position": {
+      "x": 0,
+      "y": 320
+     }
+    },
+    "c0f801ab-83b5-47d0-a9e7-557829f12156": {
+     "type": "endpoint",
+     "position": {
+      "x": 560,
+      "y": 320
+     },
+     "endpointId": "3d80bd31-3fcf-4660-9c7c-d065dbb62275"
+    }
+   },
+   "connectors": {
+    "08acb434-9828-4b37-b66d-6d454e11ba1b": {
+     "originId": "02adc3dc-cab1-45d0-9a23-21bce65c9bc2",
+     "destinationId": "9518aabc-11e0-4be9-8130-08c661650ffb"
+    },
+    "408f734c-040b-4ae7-86e1-443d65be3a42": {
+     "originId": "be263cd9-d62b-4eba-b492-c40282816fe8",
+     "destinationId": "35a040e0-587a-4966-b3da-6590260a9a47"
+    },
+    "58833d56-b245-477c-998e-bc03f4d40667": {
+     "originId": "c0f801ab-83b5-47d0-a9e7-557829f12156",
+     "destinationId": "9518aabc-11e0-4be9-8130-08c661650ffb"
+    },
+    "ea25eb85-c103-442c-9731-fe86a2380926": {
+     "originId": "35a040e0-587a-4966-b3da-6590260a9a47",
+     "destinationId": "c0f801ab-83b5-47d0-a9e7-557829f12156"
+    },
+    "f77f206b-95a2-49d2-a2ce-1a7ffa107022": {
+     "originId": "a77c13ae-379d-428b-a9ba-cf484757219c",
+     "destinationId": "9518aabc-11e0-4be9-8130-08c661650ffb"
+    }
+   }
+  }
+ },
+ "accessControlAllowList": {
+  "03bcbf41-9779-46ef-a674-ae4a3901ebab~NAMED_ACTOR~Entwickler": {
+   "id": "03bcbf41-9779-46ef-a674-ae4a3901ebab~NAMED_ACTOR~Entwickler",
+   "endpointId": "03bcbf41-9779-46ef-a674-ae4a3901ebab",
+   "actorType": "NAMED_ACTOR",
+   "actorRef": "Entwickler",
+   "description": "",
+   "allowed": true
+  },
+  "2ddbca73-ae27-42a8-967b-80623f5f078b~SERVICE~a653e10f-9c1e-444c-9d14-fb9980034691": {
+   "id": "2ddbca73-ae27-42a8-967b-80623f5f078b~SERVICE~a653e10f-9c1e-444c-9d14-fb9980034691",
+   "endpointId": "2ddbca73-ae27-42a8-967b-80623f5f078b",
+   "actorType": "SERVICE",
+   "actorRef": "a653e10f-9c1e-444c-9d14-fb9980034691",
+   "serviceId": "a653e10f-9c1e-444c-9d14-fb9980034691",
+   "description": "",
+   "allowed": true
+  },
+  "2ddbca73-ae27-42a8-967b-80623f5f078b~SERVICE~bfadf86e-8f7e-4188-a73b-9d5eb40c363f": {
+   "id": "2ddbca73-ae27-42a8-967b-80623f5f078b~SERVICE~bfadf86e-8f7e-4188-a73b-9d5eb40c363f",
+   "endpointId": "2ddbca73-ae27-42a8-967b-80623f5f078b",
+   "actorType": "SERVICE",
+   "actorRef": "bfadf86e-8f7e-4188-a73b-9d5eb40c363f",
+   "serviceId": "bfadf86e-8f7e-4188-a73b-9d5eb40c363f",
+   "description": "",
+   "allowed": true
+  },
+  "38f718a4-5362-43b7-a52c-dcde5eb87f4e~NAMED_ACTOR~Entwickler": {
+   "id": "38f718a4-5362-43b7-a52c-dcde5eb87f4e~NAMED_ACTOR~Entwickler",
+   "endpointId": "38f718a4-5362-43b7-a52c-dcde5eb87f4e",
+   "actorType": "NAMED_ACTOR",
+   "actorRef": "Entwickler",
+   "description": "",
+   "allowed": true
+  },
+  "392be3a9-44b5-459c-923b-bee77d953933~NAMED_ACTOR~Entwickler": {
+   "id": "392be3a9-44b5-459c-923b-bee77d953933~NAMED_ACTOR~Entwickler",
+   "endpointId": "392be3a9-44b5-459c-923b-bee77d953933",
+   "actorType": "NAMED_ACTOR",
+   "actorRef": "Entwickler",
+   "description": "",
+   "allowed": true
+  },
+  "3d80bd31-3fcf-4660-9c7c-d065dbb62275~SERVICE~705ee17e-4a71-440b-a504-799f424cea04": {
+   "id": "3d80bd31-3fcf-4660-9c7c-d065dbb62275~SERVICE~705ee17e-4a71-440b-a504-799f424cea04",
+   "endpointId": "3d80bd31-3fcf-4660-9c7c-d065dbb62275",
+   "actorType": "SERVICE",
+   "actorRef": "705ee17e-4a71-440b-a504-799f424cea04",
+   "serviceId": "705ee17e-4a71-440b-a504-799f424cea04",
+   "description": "",
+   "allowed": true
+  },
+  "44099d04-91ab-4be4-b0ab-a29c9c03b8de~NAMED_ACTOR~Entwickler": {
+   "id": "44099d04-91ab-4be4-b0ab-a29c9c03b8de~NAMED_ACTOR~Entwickler",
+   "endpointId": "44099d04-91ab-4be4-b0ab-a29c9c03b8de",
+   "actorType": "NAMED_ACTOR",
+   "actorRef": "Entwickler",
+   "description": "",
+   "allowed": true
+  },
+  "4c85c554-5f45-446c-8570-3e6da700a9fb~NAMED_ACTOR~Entwickler": {
+   "id": "4c85c554-5f45-446c-8570-3e6da700a9fb~NAMED_ACTOR~Entwickler",
+   "endpointId": "4c85c554-5f45-446c-8570-3e6da700a9fb",
+   "actorType": "NAMED_ACTOR",
+   "actorRef": "Entwickler",
+   "description": "",
+   "allowed": true
+  },
+  "4d0a32c0-9d11-4a79-9e0d-45380592e727~SERVICE~4a61c3cb-78bd-4403-becd-d9f5e7e55064": {
+   "id": "4d0a32c0-9d11-4a79-9e0d-45380592e727~SERVICE~4a61c3cb-78bd-4403-becd-d9f5e7e55064",
+   "endpointId": "4d0a32c0-9d11-4a79-9e0d-45380592e727",
+   "actorType": "SERVICE",
+   "actorRef": "4a61c3cb-78bd-4403-becd-d9f5e7e55064",
+   "serviceId": "4a61c3cb-78bd-4403-becd-d9f5e7e55064",
+   "description": "",
+   "allowed": true
+  },
+  "500eb5ac-6de1-46bd-8c0f-00f849874ad6~SERVICE~4a61c3cb-78bd-4403-becd-d9f5e7e55064": {
+   "id": "500eb5ac-6de1-46bd-8c0f-00f849874ad6~SERVICE~4a61c3cb-78bd-4403-becd-d9f5e7e55064",
+   "endpointId": "500eb5ac-6de1-46bd-8c0f-00f849874ad6",
+   "actorType": "SERVICE",
+   "actorRef": "4a61c3cb-78bd-4403-becd-d9f5e7e55064",
+   "serviceId": "4a61c3cb-78bd-4403-becd-d9f5e7e55064",
+   "description": "",
+   "allowed": true
+  },
+  "500eb5ac-6de1-46bd-8c0f-00f849874ad6~SERVICE~b085e872-8e50-4ea4-8f73-11a337c2aa44": {
+   "id": "500eb5ac-6de1-46bd-8c0f-00f849874ad6~SERVICE~b085e872-8e50-4ea4-8f73-11a337c2aa44",
+   "endpointId": "500eb5ac-6de1-46bd-8c0f-00f849874ad6",
+   "actorType": "SERVICE",
+   "actorRef": "b085e872-8e50-4ea4-8f73-11a337c2aa44",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44",
+   "description": "",
+   "allowed": true
+  },
+  "5e65406e-0f20-4654-8bdf-b133c30cd899~NAMED_ACTOR~Entwickler": {
+   "id": "5e65406e-0f20-4654-8bdf-b133c30cd899~NAMED_ACTOR~Entwickler",
+   "endpointId": "5e65406e-0f20-4654-8bdf-b133c30cd899",
+   "actorType": "NAMED_ACTOR",
+   "actorRef": "Entwickler",
+   "description": "",
+   "allowed": true
+  },
+  "63f66c9e-a7fc-4f62-938a-d91323299e06~NAMED_ACTOR~Entwickler": {
+   "id": "63f66c9e-a7fc-4f62-938a-d91323299e06~NAMED_ACTOR~Entwickler",
+   "endpointId": "63f66c9e-a7fc-4f62-938a-d91323299e06",
+   "actorType": "NAMED_ACTOR",
+   "actorRef": "Entwickler",
+   "description": "",
+   "allowed": true
+  },
+  "67d08a19-a4f0-4bb7-841b-3b8a7f769049~SERVICE~b085e872-8e50-4ea4-8f73-11a337c2aa44": {
+   "id": "67d08a19-a4f0-4bb7-841b-3b8a7f769049~SERVICE~b085e872-8e50-4ea4-8f73-11a337c2aa44",
+   "endpointId": "67d08a19-a4f0-4bb7-841b-3b8a7f769049",
+   "actorType": "SERVICE",
+   "actorRef": "b085e872-8e50-4ea4-8f73-11a337c2aa44",
+   "serviceId": "b085e872-8e50-4ea4-8f73-11a337c2aa44",
+   "description": "",
+   "allowed": true
+  },
+  "8393df10-b7a0-4dfa-99ba-9325b8684271~NAMED_ACTOR~Entwickler": {
+   "id": "8393df10-b7a0-4dfa-99ba-9325b8684271~NAMED_ACTOR~Entwickler",
+   "endpointId": "8393df10-b7a0-4dfa-99ba-9325b8684271",
+   "actorType": "NAMED_ACTOR",
+   "actorRef": "Entwickler",
+   "description": "",
+   "allowed": true
+  },
+  "8749bb9a-355d-4bb8-a26e-9fa0f36fb8ca~NAMED_ACTOR~Entwickler": {
+   "id": "8749bb9a-355d-4bb8-a26e-9fa0f36fb8ca~NAMED_ACTOR~Entwickler",
+   "endpointId": "8749bb9a-355d-4bb8-a26e-9fa0f36fb8ca",
+   "actorType": "NAMED_ACTOR",
+   "actorRef": "Entwickler",
+   "description": "",
+   "allowed": true
+  },
+  "9f6deb06-61f7-4d90-ae08-82df4af93ef4~NAMED_ACTOR~Plugin-Autor": {
+   "id": "9f6deb06-61f7-4d90-ae08-82df4af93ef4~NAMED_ACTOR~Plugin-Autor",
+   "endpointId": "9f6deb06-61f7-4d90-ae08-82df4af93ef4",
+   "actorType": "NAMED_ACTOR",
+   "actorRef": "Plugin-Autor",
+   "description": "",
+   "allowed": true
+  },
+  "a1204caa-5d8b-43a0-a548-0040a98cca36~SERVICE~4a61c3cb-78bd-4403-becd-d9f5e7e55064": {
+   "id": "a1204caa-5d8b-43a0-a548-0040a98cca36~SERVICE~4a61c3cb-78bd-4403-becd-d9f5e7e55064",
+   "endpointId": "a1204caa-5d8b-43a0-a548-0040a98cca36",
+   "actorType": "SERVICE",
+   "actorRef": "4a61c3cb-78bd-4403-becd-d9f5e7e55064",
+   "serviceId": "4a61c3cb-78bd-4403-becd-d9f5e7e55064",
+   "description": "",
+   "allowed": true
+  },
+  "a1204caa-5d8b-43a0-a548-0040a98cca36~SERVICE~a653e10f-9c1e-444c-9d14-fb9980034691": {
+   "id": "a1204caa-5d8b-43a0-a548-0040a98cca36~SERVICE~a653e10f-9c1e-444c-9d14-fb9980034691",
+   "endpointId": "a1204caa-5d8b-43a0-a548-0040a98cca36",
+   "actorType": "SERVICE",
+   "actorRef": "a653e10f-9c1e-444c-9d14-fb9980034691",
+   "serviceId": "a653e10f-9c1e-444c-9d14-fb9980034691",
+   "description": "",
+   "allowed": true
+  },
+  "b328c34b-4161-43e8-a613-8ff7401009d9~NAMED_ACTOR~Plugin-Autor": {
+   "id": "b328c34b-4161-43e8-a613-8ff7401009d9~NAMED_ACTOR~Plugin-Autor",
+   "endpointId": "b328c34b-4161-43e8-a613-8ff7401009d9",
+   "actorType": "NAMED_ACTOR",
+   "actorRef": "Plugin-Autor",
+   "description": "",
+   "allowed": true
+  },
+  "b704895e-3a15-4bf2-8bf6-139839a7deed~NAMED_ACTOR~Entwickler": {
+   "id": "b704895e-3a15-4bf2-8bf6-139839a7deed~NAMED_ACTOR~Entwickler",
+   "endpointId": "b704895e-3a15-4bf2-8bf6-139839a7deed",
+   "actorType": "NAMED_ACTOR",
+   "actorRef": "Entwickler",
+   "description": "",
+   "allowed": true
+  },
+  "d38c062e-4172-4528-9401-c590b1991f51~NAMED_ACTOR~Entwickler": {
+   "id": "d38c062e-4172-4528-9401-c590b1991f51~NAMED_ACTOR~Entwickler",
+   "endpointId": "d38c062e-4172-4528-9401-c590b1991f51",
+   "actorType": "NAMED_ACTOR",
+   "actorRef": "Entwickler",
+   "description": "",
+   "allowed": true
+  },
+  "d6b706d2-f3cc-40ae-85d4-911478936762~SERVICE~2927af65-c258-49a8-b53e-6b21b8ee8fca": {
+   "id": "d6b706d2-f3cc-40ae-85d4-911478936762~SERVICE~2927af65-c258-49a8-b53e-6b21b8ee8fca",
+   "endpointId": "d6b706d2-f3cc-40ae-85d4-911478936762",
+   "actorType": "SERVICE",
+   "actorRef": "2927af65-c258-49a8-b53e-6b21b8ee8fca",
+   "serviceId": "2927af65-c258-49a8-b53e-6b21b8ee8fca",
+   "description": "",
+   "allowed": true
+  },
+  "dd1219a9-12e4-4e02-851c-7c26913b240c~SERVICE~4a61c3cb-78bd-4403-becd-d9f5e7e55064": {
+   "id": "dd1219a9-12e4-4e02-851c-7c26913b240c~SERVICE~4a61c3cb-78bd-4403-becd-d9f5e7e55064",
+   "endpointId": "dd1219a9-12e4-4e02-851c-7c26913b240c",
+   "actorType": "SERVICE",
+   "actorRef": "4a61c3cb-78bd-4403-becd-d9f5e7e55064",
+   "serviceId": "4a61c3cb-78bd-4403-becd-d9f5e7e55064",
+   "description": "",
+   "allowed": true
+  },
+  "ea1a6e58-4057-4407-9d67-35599a73721b~SERVICE~4a61c3cb-78bd-4403-becd-d9f5e7e55064": {
+   "id": "ea1a6e58-4057-4407-9d67-35599a73721b~SERVICE~4a61c3cb-78bd-4403-becd-d9f5e7e55064",
+   "endpointId": "ea1a6e58-4057-4407-9d67-35599a73721b",
+   "actorType": "SERVICE",
+   "actorRef": "4a61c3cb-78bd-4403-becd-d9f5e7e55064",
+   "serviceId": "4a61c3cb-78bd-4403-becd-d9f5e7e55064",
+   "description": "",
+   "allowed": true
+  },
+  "f4288021-e2dd-4d92-a0be-f545e6de5c61~NAMED_ACTOR~Entwickler": {
+   "id": "f4288021-e2dd-4d92-a0be-f545e6de5c61~NAMED_ACTOR~Entwickler",
+   "endpointId": "f4288021-e2dd-4d92-a0be-f545e6de5c61",
+   "actorType": "NAMED_ACTOR",
+   "actorRef": "Entwickler",
+   "description": "",
+   "allowed": true
+  },
+  "f6314da1-4777-4248-9a59-471aad187142~SERVICE~2927af65-c258-49a8-b53e-6b21b8ee8fca": {
+   "id": "f6314da1-4777-4248-9a59-471aad187142~SERVICE~2927af65-c258-49a8-b53e-6b21b8ee8fca",
+   "endpointId": "f6314da1-4777-4248-9a59-471aad187142",
+   "actorType": "SERVICE",
+   "actorRef": "2927af65-c258-49a8-b53e-6b21b8ee8fca",
+   "serviceId": "2927af65-c258-49a8-b53e-6b21b8ee8fca",
+   "description": "",
+   "allowed": true
+  }
+ },
+ "endpointResponseDataTypeAssociations": {},
+ "plugins": [
+  {
+   "id": "027bd348-7ed2-4d31-8ab2-e85d5cf965a9/spec-docs",
+   "version": "0.15.0",
+   "enabled": true,
+   "configuration": {
+    "rules": {},
+    "options": {}
+   },
+   "serviceIds": []
+  },
+  {
+   "id": "027bd348-7ed2-4d31-8ab2-e85d5cf965a9/agent-tasks",
+   "version": "0.12.0",
+   "enabled": true,
+   "configuration": {
+    "rules": {},
+    "options": {}
+   },
+   "serviceIds": []
+  },
+  {
+   "id": "027bd348-7ed2-4d31-8ab2-e85d5cf965a9/nestjs",
+   "version": "0.13.0",
+   "enabled": true,
+   "configuration": {
+    "rules": {},
+    "options": {
+     "groups": [
+      {
+       "name": "genara-oss",
+       "serviceIds": [
+        "9d48d1b2-9ab9-468e-b94d-21d30a2e659e",
+        "a653e10f-9c1e-444c-9d14-fb9980034691",
+        "b085e872-8e50-4ea4-8f73-11a337c2aa44",
+        "bfadf86e-8f7e-4188-a73b-9d5eb40c363f"
+       ]
+      }
+     ],
+     "health": true,
+     "readiness": true
+    }
+   },
+   "serviceIds": [
+    "9d48d1b2-9ab9-468e-b94d-21d30a2e659e",
+    "a653e10f-9c1e-444c-9d14-fb9980034691",
+    "b085e872-8e50-4ea4-8f73-11a337c2aa44",
+    "bfadf86e-8f7e-4188-a73b-9d5eb40c363f"
+   ]
+  },
+  {
+   "id": "027bd348-7ed2-4d31-8ab2-e85d5cf965a9/sqlite",
+   "version": "0.6.0",
+   "enabled": true,
+   "configuration": {
+    "rules": {},
+    "options": {
+     "groups": [
+      {
+       "name": "genara-db",
+       "databaseIds": [
+        "5dd3ee79-b058-4647-82a5-5c6093aabda3"
+       ]
+      }
+     ]
+    }
+   },
+   "serviceIds": []
+  },
+  {
+   "id": "027bd348-7ed2-4d31-8ab2-e85d5cf965a9/prisma",
+   "version": "4.25.0",
+   "enabled": true,
+   "configuration": {
+    "rules": {},
+    "options": {
+     "migrations": true,
+     "postgresMajor": "16",
+     "deriveMigrations": false
+    }
+   },
+   "serviceIds": []
+  },
+  {
+   "id": "027bd348-7ed2-4d31-8ab2-e85d5cf965a9/commander",
+   "version": "0.16.0",
+   "enabled": true,
+   "configuration": {
+    "rules": {},
+    "options": {
+     "groups": [],
+     "clients": [
+      {
+       "name": "model-editor",
+       "serviceIds": [
+        "b085e872-8e50-4ea4-8f73-11a337c2aa44",
+        "bfadf86e-8f7e-4188-a73b-9d5eb40c363f"
+       ]
+      }
+     ],
+     "exclude": [
+      "discardCronJobDraft",
+      "discardDataTypeDraft",
+      "discardDatabaseDraft",
+      "discardEndpointDraft",
+      "discardEnumDraft",
+      "discardEventDraft",
+      "discardExternalToolDraft",
+      "discardProcessDraft",
+      "discardServiceDraft",
+      "discardTableDraft",
+      "discardVariableDraft",
+      "discardWorkflowDraft",
+      "discardWorkflowMetaDraft",
+      "checkSlugAvailability",
+      "workflowPalette",
+      "checkTableDesignHints",
+      "listPluginInstallations",
+      "addStar",
+      "removeStar",
+      "findStarred",
+      "history-service:record",
+      "history-service:purgeProject",
+      "history-service:changesStream",
+      "probeImport",
+      "scanImport",
+      "applyImport",
+      "listImportLeftovers",
+      "updateImportLeftover",
+      "recheckImportLeftovers",
+      "pluginsOverview",
+      "updatePlugin",
+      "removePlugin"
+     ],
+     "commands": [
+      "project-service:duplicateProject=projects duplicate",
+      "restoreProject=projects restore",
+      "project-service:purgeProject=projects purge",
+      "resolveAddress=projects resolve",
+      "findTrash=projects trash",
+      "getProjectGraph=projects graph",
+      "serviceDependencies=services dependencies",
+      "listFeed=history list",
+      "listVersions=history versions",
+      "getVersion=history version",
+      "history-service:restore=history restore"
+     ],
+     "variants": [
+      "model-editor=model-editor:model"
+     ],
+     "binPrefix": "genara",
+     "dispatcher": "extension-manager"
+    }
+   },
+   "serviceIds": [
+    "a3c4f28f-817f-4a09-a904-9ffa240a2e90",
+    "4a61c3cb-78bd-4403-becd-d9f5e7e55064",
+    "2927af65-c258-49a8-b53e-6b21b8ee8fca",
+    "705ee17e-4a71-440b-a504-799f424cea04"
+   ]
+  },
+  {
+   "id": "027bd348-7ed2-4d31-8ab2-e85d5cf965a9/contract-md",
+   "version": "0.7.0",
+   "enabled": true,
+   "configuration": {
+    "rules": {},
+    "options": {}
+   },
+   "serviceIds": []
+  },
+  {
+   "id": "027bd348-7ed2-4d31-8ab2-e85d5cf965a9/constitution-md",
+   "version": "0.11.0",
+   "enabled": true,
+   "configuration": {
+    "rules": {},
+    "options": {}
+   },
+   "serviceIds": []
+  }
+ ]
+}
