@@ -123,17 +123,18 @@ function addDatabaseNote(readme: string, files: DatabaseFile[], tables: NonNulla
       .filter((table) => file.databaseIds.includes(table.databaseId))
       .map((table) => `\`this.${fieldName(file.name)}.${clientModel(table.name)}\``)
       .sort();
-    return `- ${file.name}, address in \`${envKey(file.name)}\`${single ? ' or `DATABASE_URL`' : ''}: ${models.join(', ')}`;
+    return `- ${file.name}: the class \`${className(file.name)}\` in \`src/${file.name}.prisma.service.ts\`, address in \`${envKey(file.name)}\`${single ? ' or `DATABASE_URL`' : ''}: ${models.join(', ')}`;
   });
   const section = `${README_TITLE}
 
-The service holds a Prisma client per database file, one model per table. Fields are named like the columns.
+The service holds a Prisma client per database file, one model per table. Fields are named like the columns. Each client is
+a class of this project that reads its address when it is created; the package \`@prisma/client\` holds no client here.
 A query that breaks a \`unique\` column or a reference answers 409, an update or delete of a missing row 404.
 
 ${lines.join('\n')}
 
-\`bun run start:prod\` and \`bun run test\` migrate the file first; \`bun run db:migrate\` does it alone. Change tables in the
-Genara model and pull: that writes the next migration. Leave \`databases/\` as it is. A relative path in the address counts
+\`bun run start:prod\` and \`bun run test\` migrate the file first, \`node dist/src/main\` and \`bun test\` do not;
+\`bun run db:migrate\` does it alone. Change tables in the Genara model and pull: that writes the next migration. Leave \`databases/\` as it is. A relative path in the address counts
 from this folder.
 `;
   const at = readme.indexOf('## Endpoints');

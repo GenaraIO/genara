@@ -122,7 +122,7 @@ describe('genara/prisma with genara/sqlite', () => {
     expect(pkg.scripts['prestart:prod']).toBe('bun run db:migrate');
     expect(pkg.scripts.pretest).toBe('bun run prisma:generate && bun run db:migrate');
     const readme = store.read('services/billing-api/README.md')!;
-    expect(readme).toContain('- billing-api, address in `BILLING_API_DATABASE_URL` or `DATABASE_URL`: `this.billingApiPrisma.');
+    expect(readme).toContain('- billing-api: the class `BillingApiPrismaService` in `src/billing-api.prisma.service.ts`, address in `BILLING_API_DATABASE_URL` or `DATABASE_URL`: `this.billingApiPrisma.');
     // It holds no models on purpose; an agent filled it in and broke the migration (benchmark).
     expect(store.read('databases/billing-api/prisma/schema.prisma')).toContain('// Complete as it is');
     expect(readme.indexOf('## Database')).toBeLessThan(readme.indexOf('## Endpoints'));
