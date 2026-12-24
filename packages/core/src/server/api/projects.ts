@@ -38,10 +38,10 @@ async function listProjects(request: ApiRequest): Promise<ApiResponse> {
   const limit = Math.min(200, Math.max(1, Number(request.query.get('limit') ?? 20)));
   const where = { deleted_at: null };
   const [rows, total] = await Promise.all([
-    getDb().project.findMany({ where, orderBy: { created_at: 'desc' }, skip: (page - 1) * limit, take: limit }),
+    getDb().project.findMany({ where, orderBy: { created_at: 'desc' }, skip: (page - 1) * limit, take: limit, include: { _count: { select: { service: true, endpoint: true } } } }),
     getDb().project.count({ where }),
   ]);
-  return ok({ data: rows.map(buildProjectResponse), total, page, limit });
+  return ok({ data: rows.map((row) => ({ ...buildProjectResponse(row), serviceCount: row._count.service, endpointCount: row._count.endpoint })), total, page, limit });
 }
 
 async function createProjectFromRequest(request: ApiRequest): Promise<ApiResponse> {
