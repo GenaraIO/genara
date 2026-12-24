@@ -58,6 +58,13 @@ describe('genara/prisma', () => {
     expect(store.read('services/billing-api/src/prisma.service.ts')).not.toBeNull();
   });
 
+  it('answers a query that breaks a rule of the model with 409 or 404, on PostgreSQL too', async () => {
+    const store = new MemoryStore();
+    await runStack(store, stack());
+    expect(store.read('services/billing-api/src/app.module.ts')).toContain("import { PrismaErrorModule } from './prisma-error.filter';");
+    expect(store.read('services/billing-api/src/prisma-error.filter.ts')).toContain('@Catch(PrismaClientKnownRequestError)');
+  });
+
   // Recorded from the shared template's render before the file moved into this plugin: it must not change.
   it('writes prisma.service.ts byte for byte as the shared template did', async () => {
     const store = new MemoryStore();

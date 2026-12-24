@@ -58,6 +58,9 @@ describe('genara/prisma with genara/sqlite', () => {
     expect(persistence).toContain('@Global()');
     expect(persistence).toContain('exports: [BillingApiPrismaService]');
     expect(store.read('services/billing-api/src/app.module.ts')).toContain('PersistenceModule');
+    // A unique column of the model that is broken was a 500 (benchmark).
+    expect(store.read('services/billing-api/src/app.module.ts')).toContain('PrismaErrorModule');
+    expect(store.read('services/billing-api/src/prisma-error.filter.ts')).toContain("P2002: () => new ConflictException(");
   });
 
   it('takes an arrow from the whole service into the database like one from its endpoint', async () => {

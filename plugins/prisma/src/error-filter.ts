@@ -1,0 +1,35 @@
+import { applyModuleRegistration, type PluginContext } from '@genara-io/plugin-sdk';
+import { inUnit, type Unit } from './units';
+
+// The runtime class is one for every client of the app, so one filter serves several databases.
+const ERROR_FILTER = `import { type ArgumentsHost, Catch, ConflictException, type HttpException, Module, NotFoundException } from '@nestjs/common';
+import { APP_FILTER, BaseExceptionFilter } from '@nestjs/core';
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
+
+// What a refused query means to the caller. An exception the service throws itself comes first; any other error stays a 500.
+const ANSWERS: Record<string, () => HttpException> = {
+  P2002: () => new ConflictException('A value that must be unique is already taken'),
+  P2003: () => new ConflictException('A row refers to another one that is missing or still in use'),
+  P2025: () => new NotFoundException(),
+};
+
+@Catch(PrismaClientKnownRequestError)
+export class PrismaErrorFilter extends BaseExceptionFilter {
+  catch(error: PrismaClientKnownRequestError, host: ArgumentsHost) {
+    super.catch(ANSWERS[error.code]?.() ?? error, host);
+  }
+}
+
+@Module({ providers: [{ provide: APP_FILTER, useClass: PrismaErrorFilter }] })
+export class PrismaErrorModule {}
+`;
+
+/** A NestJS app answers a query that breaks a rule of the model, such as a unique column, with 409 or 404 instead of 500. */
+export async function applyErrorFilter(ctx: PluginContext, unit: Unit): Promise<void> {
+  await ctx.workspace.write(inUnit(unit, 'src/prisma-error.filter.ts'), ERROR_FILTER);
+  const path = inUnit(unit, 'src/app.module.ts');
+  const source = await ctx.workspace.read(path);
+  if (source === null) return;
+  const result = applyModuleRegistration({ path, source }, 'imports', [{ symbol: 'PrismaErrorModule', from: './prisma-error.filter' }]);
+  if (result.source !== source) await ctx.workspace.write(path, result.source);
+}

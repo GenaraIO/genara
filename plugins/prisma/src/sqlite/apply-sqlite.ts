@@ -128,6 +128,7 @@ function addDatabaseNote(readme: string, files: DatabaseFile[], tables: NonNulla
   const section = `${README_TITLE}
 
 The service holds a Prisma client per database file, one model per table. Fields are named like the columns.
+A query that breaks a \`unique\` column or a reference answers 409, an update or delete of a missing row 404.
 
 ${lines.join('\n')}
 

@@ -18,6 +18,7 @@
     "services/*/prisma/schema.prisma",
     "services/*/prisma.config.ts",
     "services/*/src/prisma.service.ts",
+    "services/*/src/prisma-error.filter.ts",
     "services/*/package.json",
     "services/*/src/app.module.ts",
     "services/*/src/*.service.ts",

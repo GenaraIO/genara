@@ -1,6 +1,7 @@
 import { applyModuleRegistration, buildDatabaseFiles, definePlugin, HELPERS, type DatabaseFile, type PluginContext, mergeImports, readImports, withImports } from '@genara-io/plugin-sdk';
 import { inScope, inUnit, referenceOf, unitsOf, type Unit } from './units';
 import { applySqlite } from './sqlite/apply-sqlite';
+import { applyErrorFilter } from './error-filter';
 import { applyMigrations } from './migrations/apply-migrations';
 import type { Enums } from './postgres/enums';
 import { renderSchema } from './postgres/schema';
@@ -226,17 +227,22 @@ export default definePlugin({
       if (!inScope(unit, own?.serviceIds)) continue;
       if (ctx.plugins.has(SQLITE)) {
         const reached = files.filter((file) => file.services.some((member) => unit.serviceIds.includes(member.serviceId)));
-        if (reached.length > 0) await applySqlite(ctx, unit, reached, files.length, nest, readMigrationsEnabled(ctx));
+        if (reached.length === 0) continue;
+        await applySqlite(ctx, unit, reached, files.length, nest, readMigrationsEnabled(ctx));
+        if (nest) await applyErrorFilter(ctx, unit);
         continue;
       }
       // The whole project as one app holds every database, reached by an arrow or not.
       const whole = unit.grouped && units.length === 1;
       const reached = whole ? groups : groups.filter((group) => group.services.some((member) => unit.serviceIds.includes(member.serviceId)));
       if (unit.grouped) {
-        if (reached.length > 0) await applySeveral(ctx, unit, reached, nest);
+        if (reached.length === 0) continue;
+        await applySeveral(ctx, unit, reached, nest);
+        if (nest) await applyErrorFilter(ctx, unit);
         continue;
       }
       await applyService(ctx, unit, reached, nest);
+      if (nest) await applyErrorFilter(ctx, unit);
     }
     if (readMigrationsEnabled(ctx)) await applyMigrations(ctx, groups, files);
   },
