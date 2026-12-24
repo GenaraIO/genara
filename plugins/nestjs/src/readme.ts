@@ -51,13 +51,14 @@ Write the logic in \`src/${file}.service.ts\` and call it from the handlers in \
 This folder is one service of the project. From the project root, the folder that holds \`services/\`:
 
 \`\`\`sh
-bun install --cwd ${dir}
-bun run --cwd ${dir} build
-bun run --cwd ${dir} start:prod   # the port comes from PORT
-bun run --cwd ${dir} test         # src/**/*.test.ts, with bun:test
+cd ${dir}
+bun install
+bun run build
+bun run start:prod   # the port comes from PORT
+bun run test         # src/**/*.test.ts, with bun:test
 \`\`\`
 
-In this folder the same without \`--cwd ${dir}\`. \`start:dev\` runs with watch.
+\`bun run start:dev\` runs with watch.
 
 ## Endpoints
 

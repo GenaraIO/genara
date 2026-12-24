@@ -61,9 +61,8 @@ describe('genara/nestjs', () => {
     const run = store.read('services/billing-api/README.md')!;
     expect(run).toContain('Write the logic in `src/billing-api.service.ts`');
     // From the project root, so that work on the whole project does not end up in the folder of one service.
-    expect(run).toContain('bun install --cwd services/billing-api\n');
-    expect(run).toContain('bun run --cwd services/billing-api start:prod');
-    expect(run).toContain('bun run --cwd services/billing-api test');
+    expect(run).toContain('cd services/billing-api\nbun install\nbun run build\nbun run start:prod');
+    expect(run).toContain('bun run test');
     const tsconfig = JSON.parse(store.read('services/billing-api/tsconfig.json')!);
     expect(tsconfig.compilerOptions.rootDir).toBe('./');
     expect(tsconfig.compilerOptions.outDir).toBe('./dist');
