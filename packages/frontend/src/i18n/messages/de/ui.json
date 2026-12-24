@@ -22,7 +22,6 @@
   "references.checking": "Prüfe, was noch darauf verweist …",
   "references.kept": "Bleibt bestehen",
   "references.kept.endpoint-response": "Response-Datentypen",
-  "references.kept.access-entry": "Endpoints, die er aufruft, seine Pfeile werden entfernt",
   "references.kept.database": "Datenbank",
   "references.kept.enum": "Enums, die seine Spalten nutzen",
   "references.kept.data-type": "Datentyp",
@@ -49,7 +48,8 @@
   "wip": "In Arbeit",
   "references.access-entry": "Zugriffsregeln",
   "references.endpoint-response": "Endpoint-Antworten",
-  "references.workflow": "Workflows",
+  "references.flow": "Flows",
+  "references.connection": "Verbindungen",
   "references.field": "Felder",
   "references.endpoint": "Endpoints",
   "references.event": "Events",
@@ -60,7 +60,7 @@
   "references.collection": "Collections",
   "references.foreign-key": "Tabellen mit einem Fremdschlüssel darauf",
   "references.collection-reference": "Collections mit einem Verweis darauf",
-  "references.process": "Prozesse",
+  "references.function": "Funktionen",
   "references.variable-association": "Variablen-Zuordnungen",
   "boundary.Account settings": "Kontoeinstellungen",
   "select.navigate": "navigieren",
@@ -71,5 +71,6 @@
   "boundary.Recent activity": "Letzte Aktivität",
   "boundary.Get started": "Erste Schritte",
   "boundary.Needs attention": "Braucht Aufmerksamkeit",
-  "boundary.Last export": "Letzter Export"
+  "boundary.Last export": "Letzter Export",
+  "references.kept.connection": "Seine Connections werden entfernt"
 }

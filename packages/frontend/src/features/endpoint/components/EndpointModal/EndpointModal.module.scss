@@ -893,3 +893,14 @@
     white-space: normal;
   }
 }
+
+.denyAll {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.denyAllHint {
+  font-size: 12px;
+  color: var(--text-secondary);
+}

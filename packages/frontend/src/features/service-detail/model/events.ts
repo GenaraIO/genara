@@ -1,5 +1,5 @@
+import type { ConnectionResponse } from "@core/schemas/connection";
 import type { EventResponse } from "@/features/event";
-import type { WorkflowPalette, WorkflowResponse } from "@/features/workflow";
 import { translate } from "@/i18n";
 
 export type EventRow = {
@@ -9,21 +9,14 @@ export type EventRow = {
   subscribers: number;
 };
 
-type WorkflowElement = WorkflowResponse["elements"][number];
-type Connection = [origin: WorkflowElement, destination: WorkflowElement];
-
-type EventLinks = {
-  emitters: Map<string, Set<string>>;
-  subscribers: Map<string, Set<string>>;
-};
-
 type ServiceEventsInput = {
   serviceId: string;
   events: EventResponse[];
-  workflows: WorkflowResponse[];
-  palette: WorkflowPalette | undefined;
+  connections: ConnectionResponse[];
   typeNames: Map<string, string>;
 };
+
+const CALLERS = new Set(["endpoint", "function"]);
 
 function addTo(map: Map<string, Set<string>>, key: string, value: string) {
   const values = map.get(key) ?? new Set<string>();
@@ -31,51 +24,15 @@ function addTo(map: Map<string, Set<string>>, key: string, value: string) {
   map.set(key, values);
 }
 
-function ownerServiceById(palette: WorkflowPalette | undefined): Map<string, string> {
-  const owners = new Map<string, string>();
-  for (const entry of [...(palette?.endpoints ?? []), ...(palette?.processes ?? [])]) {
-    if (entry.serviceId) owners.set(entry.id, entry.serviceId);
-  }
-  return owners;
-}
-
-function connectionsOf(workflow: WorkflowResponse): Connection[] {
-  const elements = new Map(workflow.elements.map((element) => [element.id, element]));
-  return workflow.connectors.flatMap((connector): Connection[] => {
-    const origin = elements.get(connector.originId);
-    const destination = elements.get(connector.destinationId);
-    return origin && destination ? [[origin, destination]] : [];
-  });
-}
-
-function recordEmitter(links: EventLinks, [origin, destination]: Connection, owners: Map<string, string>, serviceId: string) {
-  if (destination.type !== "event" || !destination.refId) return;
-  if (origin.type === "event" || !origin.refId) return;
-  if (owners.get(origin.refId) !== serviceId) return;
-  addTo(links.emitters, destination.refId, origin.label);
-}
-
-function recordSubscriber(links: EventLinks, [origin, destination]: Connection, owners: Map<string, string>) {
-  if (origin.type !== "event" || !origin.refId || !destination.refId) return;
-  const subscriber = owners.get(destination.refId);
-  if (subscriber) addTo(links.subscribers, origin.refId, subscriber);
-}
-
-function collectEventLinks(workflows: WorkflowResponse[], owners: Map<string, string>, serviceId: string): EventLinks {
-  const links: EventLinks = { emitters: new Map(), subscribers: new Map() };
-  for (const workflow of workflows) {
-    for (const connection of connectionsOf(workflow)) {
-      recordEmitter(links, connection, owners, serviceId);
-      recordSubscriber(links, connection, owners);
-    }
-  }
-  return links;
-}
-
-// Events have no owner of their own: a service emits one when a workflow connects its endpoint or process to it.
+// Events have no owner of their own: a service emits one when a connection goes from its endpoint or function to it.
+// A subscriber is a service whose endpoint or function the event triggers.
 export function serviceEvents(input: ServiceEventsInput): EventRow[] {
-  const owners = ownerServiceById(input.palette);
-  const { emitters, subscribers } = collectEventLinks(input.workflows, owners, input.serviceId);
+  const emitters = new Map<string, Set<string>>();
+  const subscribers = new Map<string, Set<string>>();
+  for (const { from, to } of input.connections) {
+    if (to.type === "event" && CALLERS.has(from.type) && from.serviceId === input.serviceId) addTo(emitters, to.id, from.label);
+    if (from.type === "event" && CALLERS.has(to.type) && to.serviceId) addTo(subscribers, from.id, to.serviceId);
+  }
 
   return input.events
     .filter((event) => emitters.has(event.id))

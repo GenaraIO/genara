@@ -35,9 +35,9 @@ describe('explainRefusal', () => {
     expect(explained?.hint).toContain('`genara model schema endpoints` shows its fields and allowed values.');
   });
 
-  it('says to create an endpoint before a service is linked (benchmark)', () => {
-    const explained = explainRefusal({ method: 'POST', path: '/project-service/p-1/databases/d-1/links', status: 422, body: { code: 'ERR_SERVICE_HAS_NO_ENDPOINT' }, sent: { serviceId: 'clinic', access: 'readwrite' } });
-    expect(explained?.message).toBe('service clinic has no endpoint yet, and a service is linked through its endpoints');
+  it('says to create an endpoint before everything of a service is connected (benchmark)', () => {
+    const explained = explainRefusal({ method: 'POST', path: '/project-service/p-1/connections/grant-all', status: 422, body: { code: 'ERR_SERVICE_HAS_NO_RECEIVER' }, sent: { from: { type: 'actor', id: 'a-1' }, serviceId: 'clinic' } });
+    expect(explained?.message).toBe('service clinic has no endpoint or function yet, and --all connects to those');
     expect(explained?.hint).toContain('genara model endpoints create --service clinic');
   });
 

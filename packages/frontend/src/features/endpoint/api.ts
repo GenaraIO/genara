@@ -6,7 +6,7 @@ import {
   endpointResponseSchema,
   updateEndpointSchema,
 } from "@core/schemas/endpoint";
-import { workflowsResponseSchema, type WorkflowResponse } from "@core/schemas/workflow";
+import { flowsResponseSchema, type FlowResponse } from "@core/schemas/flow";
 import { assertSaveApplied } from "@/api/checkSaved";
 import { parseResponse } from "@/api/parseResponse";
 import { restoreVersionSchema } from "@core/schemas/common";
@@ -83,11 +83,11 @@ export const getEndpointLineage = async (
   projectId: string,
   serviceId: string,
   id: string,
-): Promise<WorkflowResponse[]> => {
+): Promise<FlowResponse[]> => {
   const { data } = await projectAxios.get(
     API_ENDPOINTS.ENDPOINTS.LINEAGE(projectId, serviceId, id),
   );
-  return parseResponse(workflowsResponseSchema, data, "GET /endpoints/:id/lineage");
+  return parseResponse(flowsResponseSchema, data, "GET /endpoints/:id/lineage");
 };
 
 // History is keyed by the endpoint id alone, so no serviceId is needed here.

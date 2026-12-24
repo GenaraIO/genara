@@ -86,11 +86,11 @@ export function explainRefusal(input: { method: string; path: string; status: nu
       hint: `\`${commands} can-delete ${id ?? '<id>'}\` shows by what; \`${commands} delete ${id ?? '<id>'} --yes\` deletes it with them.`,
     };
   }
-  if (code === 'ERR_SERVICE_HAS_NO_ENDPOINT') {
+  if (code === 'ERR_SERVICE_HAS_NO_RECEIVER') {
     const sent = input.sent as { serviceId?: unknown } | undefined;
     const service = typeof sent?.serviceId === 'string' && sent.serviceId !== '' ? sent.serviceId : '<service>';
     return {
-      message: `service ${service} has no endpoint yet, and a service is linked through its endpoints`,
+      message: `service ${service} has no endpoint or function yet, and --all connects to those`,
       hint:
         `Create an endpoint first, then run this command again: ` +
         `\`genara model endpoints create --service ${service} --name <name> --method GET --path /<path>\`.`,

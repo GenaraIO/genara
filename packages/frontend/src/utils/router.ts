@@ -18,9 +18,8 @@ export function useAppRouter() {
     toProjectDataTypeDetail: (ref: ProjectRef, dataTypeId: string) =>
       router.push(ROUTES.projectDataTypeDetail(ref, dataTypeId)),
     toProjectEndpoints: (ref: ProjectRef) => router.push(ROUTES.projectEndpoints(ref)),
-    toProjectWorkflows: (ref: ProjectRef) => router.push(ROUTES.projectWorkflows(ref)),
-    toProjectWorkflow: (ref: ProjectRef, workflowId: string) =>
-      router.push(ROUTES.projectWorkflow(ref, workflowId)),
+    toProjectFlows: (ref: ProjectRef) => router.push(ROUTES.projectFlows(ref)),
+    toProjectFlow: (ref: ProjectRef, flowId: string) => router.push(ROUTES.projectFlow(ref, flowId)),
     toProjectEnvironmentVariables: (ref: ProjectRef) =>
       router.push(ROUTES.projectEnvironmentVariables(ref)),
     toProjectEnvironmentVariablesImport: (ref: ProjectRef) =>

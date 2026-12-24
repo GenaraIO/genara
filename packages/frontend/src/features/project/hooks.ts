@@ -132,7 +132,7 @@ export function useVersionRestore(projectId: string) {
   const restoreDatabase = useMutation(restoreResource("databases"));
 
   const restoreFromHistory = (
-    entityType: "EVENT" | "PROCESS" | "CRON_JOB" | "WORKFLOW" | "COLLECTION" | "EXTERNAL_TOOL" | "ENUM",
+    entityType: "EVENT" | "FUNCTION" | "CRON_JOB" | "FLOW" | "CONNECTION" | "ACTOR" | "WORKLOAD" | "COLLECTION" | "EXTERNAL_TOOL" | "ENUM",
     listKey: readonly unknown[],
     exact = false,
   ) => ({
@@ -147,12 +147,13 @@ export function useVersionRestore(projectId: string) {
   const restoreCollection = useMutation(restoreFromHistory("COLLECTION", qk.collections(projectId)));
   const restoreExternalTool = useMutation(restoreFromHistory("EXTERNAL_TOOL", qk.externalTools(projectId)));
   const restoreEnum = useMutation(restoreFromHistory("ENUM", qk.enums(projectId)));
-  const restoreProcess = useMutation(restoreFromHistory("PROCESS", qk.projectProcesses(projectId)));
+  const restoreFunction = useMutation(restoreFromHistory("FUNCTION", qk.functions(projectId)));
   const restoreCronJob = useMutation(restoreFromHistory("CRON_JOB", qk.cronJobs(projectId)));
   // exact: an open canvas state shares the list's prefix.
-  const restoreWorkflow = useMutation(
-    restoreFromHistory("WORKFLOW", qk.workflows(projectId), true),
-  );
+  const restoreFlow = useMutation(restoreFromHistory("FLOW", qk.flows(projectId), true));
+  const restoreConnection = useMutation(restoreFromHistory("CONNECTION", qk.connections(projectId)));
+  const restoreActor = useMutation(restoreFromHistory("ACTOR", qk.actors(projectId)));
+  const restoreWorkload = useMutation(restoreFromHistory("WORKLOAD", qk.workloads(projectId)));
 
   const byType = {
     SERVICE: restoreService,
@@ -166,9 +167,12 @@ export function useVersionRestore(projectId: string) {
     EXTERNAL_TOOL: restoreExternalTool,
     ENUM: restoreEnum,
     EVENT: restoreEvent,
-    PROCESS: restoreProcess,
+    FUNCTION: restoreFunction,
     CRON_JOB: restoreCronJob,
-    WORKFLOW: restoreWorkflow,
+    FLOW: restoreFlow,
+    CONNECTION: restoreConnection,
+    ACTOR: restoreActor,
+    WORKLOAD: restoreWorkload,
   } as const;
 
   type RestoreVars = { entityType: ActivityEntityType; entityId: string; version: number };
@@ -196,8 +200,11 @@ export function useVersionRestore(projectId: string) {
       restoreProject.isPending ||
       restoreVariable.isPending ||
       restoreEvent.isPending ||
-      restoreProcess.isPending ||
-      restoreWorkflow.isPending,
+      restoreFunction.isPending ||
+      restoreFlow.isPending ||
+      restoreConnection.isPending ||
+      restoreActor.isPending ||
+      restoreWorkload.isPending,
     isError:
       restoreService.isError ||
       restoreDataType.isError ||
@@ -205,8 +212,11 @@ export function useVersionRestore(projectId: string) {
       restoreProject.isError ||
       restoreVariable.isError ||
       restoreEvent.isError ||
-      restoreProcess.isError ||
-      restoreWorkflow.isError,
+      restoreFunction.isError ||
+      restoreFlow.isError ||
+      restoreConnection.isError ||
+      restoreActor.isError ||
+      restoreWorkload.isError,
     // Exactly one of them ever runs per mutate() call, so at most one carries an error.
     error:
       restoreService.error ??
@@ -215,8 +225,11 @@ export function useVersionRestore(projectId: string) {
       restoreProject.error ??
       restoreVariable.error ??
       restoreEvent.error ??
-      restoreProcess.error ??
-      restoreWorkflow.error,
+      restoreFunction.error ??
+      restoreFlow.error ??
+      restoreConnection.error ??
+      restoreActor.error ??
+      restoreWorkload.error,
   };
 }
 

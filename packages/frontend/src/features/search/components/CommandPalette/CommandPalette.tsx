@@ -10,7 +10,9 @@ import {
   SlidersHorizontal,
   GitBranch,
   Zap,
-  Workflow,
+  Cog,
+  User,
+  Boxes,
   FolderOpen,
 } from "lucide-react";
 import styles from "./CommandPalette.module.scss";
@@ -37,9 +39,11 @@ const GROUP_ICONS: Record<SearchResultType, typeof Search> = {
   endpoint: Code,
   "data-type": Database,
   variable: SlidersHorizontal,
-  workflow: GitBranch,
+  flow: GitBranch,
   event: Zap,
-  process: Workflow,
+  function: Cog,
+  actor: User,
+  workload: Boxes,
 };
 
 const PROJECT_HITS = 5;
@@ -58,14 +62,16 @@ function resultHref(ref: ProjectRef, result: SearchResult): string {
       return ROUTES.projectEnvironmentVariable(ref, result.title);
     case "endpoint":
       return ROUTES.projectEndpoints(ref);
-    case "workflow":
-      return ROUTES.projectWorkflow(ref, result.id);
+    case "flow":
+      return ROUTES.projectFlow(ref, result.id);
     case "event":
       return ROUTES.projectEvents(ref);
-    case "process":
-      return result.serviceId
-        ? ROUTES.projectService(ref, result.serviceId)
-        : ROUTES.projectServices(ref);
+    case "function":
+      return result.serviceId ? ROUTES.projectService(ref, result.serviceId) : ROUTES.projectFunctions(ref);
+    case "actor":
+      return ROUTES.projectActors(ref);
+    case "workload":
+      return ROUTES.projectWorkloads(ref);
   }
 }
 

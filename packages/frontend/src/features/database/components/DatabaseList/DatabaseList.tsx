@@ -199,7 +199,7 @@ function EngineChip({ id, kind, plugins }: { id: string; kind: DatabaseKind; plu
   );
 }
 
-// Grouped by access, write first: the arrows a workflow draws decide which line a service lands on.
+// Grouped by access, write first: the connections to the database decide which line a service lands on.
 function UsedBy({ row }: { row: DatabaseRow }) {
   const t = useT("database");
   if (row.usedBy.length === 0) return <span className={styles.none}>{t("list.unused")}</span>;

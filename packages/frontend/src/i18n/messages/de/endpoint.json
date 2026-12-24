@@ -30,8 +30,8 @@
   "deleteTitle": "{name} löschen?",
   "thisEndpoint": "diesen Endpoint",
   "deleteMessage": "Der Endpoint wird aus dem Service entfernt. Solange er verwendet wird, wird das Löschen abgelehnt.",
-  "cascade": "Löschen und Workflows kappen",
-  "cascadeMessage": "{name} wird entfernt. Die Elemente und Pfeile, die ihn zeichnen, werden aus den unten genannten Workflows genommen. Die Workflows bleiben. Das lässt sich nicht rückgängig machen.",
+  "cascade": "Mit Connections löschen",
+  "cascadeMessage": "{name} wird entfernt. Seine Connections gehen mit, und die unten genannten Flows verlieren die Boxen, die ihn zeigen. Die Flows bleiben. Das lässt sich nicht rückgängig machen.",
   "deleting": "Wird gelöscht …",
   "delete": "Löschen",
   "eyebrow.edit": "ENDPOINT BEARBEITEN",
@@ -87,7 +87,7 @@
   "httpMethod": "HTTP-Methode",
   "path": "Pfad",
   "glued": "<code>:{param}</code> hängt direkt an <code>{prefix}</code> – das passt auf <code>/{prefix}WERT</code>, nicht auf <code>/{prefix}/WERT</code>. Fehlt ein Schrägstrich?",
-  "lineage": "Verwendet in Workflows",
+  "lineage": "Verwendet in Flows",
   "popover.fields_one": "{count} Feld",
   "popover.fields_other": "{count} Felder",
   "select.start": "Auswählen",
@@ -114,5 +114,7 @@
   "bulk.deletedRow": "Gelöscht",
   "bulk.deleted_one": "Endpunkt gelöscht",
   "bulk.deleted_other": "{count} Endpunkte gelöscht",
-  "bulk.listLabel": "Zu löschende Endpunkte"
+  "bulk.listLabel": "Zu löschende Endpunkte",
+  "denyAll.label": "Alle sperren",
+  "denyAll.hint": "Niemand darf diesen Endpoint aufrufen, egal was seine Connections sagen."
 }

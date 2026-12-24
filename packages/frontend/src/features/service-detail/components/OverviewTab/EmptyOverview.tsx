@@ -44,9 +44,9 @@ function StartCard({ projectRef, actions }: Pick<Props, "projectRef" | "actions"
           <span className={styles.startOptionTitle}>{t("empty.defineType")}</span>
           <span className={styles.startOptionText}>{t("empty.defineTypeText")}</span>
         </button>
-        <Link href={ROUTES.projectWorkflows(projectRef)} className={styles.startOption}>
-          <span className={styles.startOptionTitle}>{t("empty.drawWorkflow")}</span>
-          <span className={styles.startOptionText}>{t("empty.drawWorkflowText")}</span>
+        <Link href={ROUTES.projectFlows(projectRef)} className={styles.startOption}>
+          <span className={styles.startOptionTitle}>{t("empty.drawFlow")}</span>
+          <span className={styles.startOptionText}>{t("empty.drawFlowText")}</span>
         </Link>
       </div>
     </div>

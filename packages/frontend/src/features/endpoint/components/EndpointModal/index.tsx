@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
-import { Modal, Textbox } from "@/components/ui";
+import { Modal, Switch, Textbox } from "@/components/ui";
 import { useT } from "@/i18n";
 import { ParameterLocation } from "@genara-io/model";
 import styles from "./EndpointModal.module.scss";
@@ -100,6 +100,14 @@ export default function EndpointModal({ projectId, endpoint, initialServiceId = 
                     onServiceChange={form.setServiceId}
                     onCreateService={form.openCreateService}
                   />
+                  <div className={styles.denyAll}>
+                    <Switch
+                      label={t("denyAll.label")}
+                      checked={form.denyAll}
+                      onChange={(event) => form.setDenyAll(event.target.checked)}
+                    />
+                    <span className={styles.denyAllHint}>{t("denyAll.hint")}</span>
+                  </div>
                   {endpoint && (
                     <EndpointLineagePanel
                       projectId={projectId}

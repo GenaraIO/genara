@@ -2,6 +2,7 @@
 
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { qk } from "@/api/queryKeys";
+import { invalidateGraph } from "@/features/connection";
 import {
   createService,
   deleteService,
@@ -80,28 +81,28 @@ export function useServiceMutations(projectId: string) {
     onSuccess: invalidate,
   });
 
-  // The service goes with its endpoints and processes and leaves the workflows, so those lists refresh too.
+  // The service goes with its endpoints, functions and connections and leaves the flows, so those lists refresh too.
   const removeWithContents = useMutation({
     mutationFn: (vars: { id: string; plan: string }) => deleteService(projectId, vars.id, vars.plan),
     onError: () => queryClient.invalidateQueries({ queryKey: qk.serviceCanDeletePrefix(projectId) }),
     onSuccess: () => {
       invalidate();
-      queryClient.invalidateQueries({ queryKey: qk.workflows(projectId) });
+      invalidateGraph(queryClient, projectId);
       queryClient.invalidateQueries({ queryKey: qk.endpointsPrefix(projectId) });
-      queryClient.invalidateQueries({ queryKey: qk.projectProcesses(projectId) });
-      queryClient.invalidateQueries({ queryKey: qk.accessMatrix(projectId) });
+      queryClient.invalidateQueries({ queryKey: qk.functions(projectId) });
+      queryClient.invalidateQueries({ queryKey: qk.workloads(projectId) });
     },
   });
 
-  // A copy brings endpoints, processes and variable links along, so those lists refresh too.
+  // A copy brings endpoints, functions and variable links along, so those lists refresh too.
   const duplicate = useMutation({
     mutationFn: (id: string) => duplicateService(projectId, id),
     onSuccess: () => {
       invalidate();
       queryClient.invalidateQueries({ queryKey: qk.endpointsPrefix(projectId) });
-      queryClient.invalidateQueries({ queryKey: qk.projectProcesses(projectId) });
+      queryClient.invalidateQueries({ queryKey: qk.functions(projectId) });
       queryClient.invalidateQueries({ queryKey: qk.environmentVariables(projectId) });
-      queryClient.invalidateQueries({ queryKey: qk.accessMatrix(projectId) });
+      invalidateGraph(queryClient, projectId);
     },
   });
 

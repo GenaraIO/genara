@@ -24,6 +24,7 @@ export type EndpointResponse = {
   bodyDatatypeId?: string | null;
   headerDatatypeId?: string | null;
   formDatatypeId?: string | null;
+  denyAll?: boolean;
   createdAt: string;
   updatedAt: string;
 };

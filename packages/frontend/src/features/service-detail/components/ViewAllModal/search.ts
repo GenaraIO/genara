@@ -8,13 +8,13 @@ export const matchesType = (row: TypeRow, query: string) => contains(`${row.data
 
 export const matchesEvent = (row: EventRow, query: string) => contains(`${row.event.name} ${row.payload}`, query);
 
-const workflowNames = (workflows: { name: string }[]) => workflows.map((workflow) => workflow.name).join(" ");
+const flowNames = (flows: { name: string }[]) => flows.map((flow) => flow.name).join(" ");
 
 export const matchesConnection = (entry: Connection, query: string) =>
-  contains(`${entry.service.name} ${workflowNames(entry.workflows)}`, query);
+  contains(`${entry.service.name} ${flowNames(entry.flows)}`, query);
 
 export const matchesDatabase = (entry: DatabaseLink, query: string) =>
-  contains(`${entry.name} ${workflowNames(entry.workflows)}`, query);
+  contains(`${entry.name} ${flowNames(entry.flows)}`, query);
 
 export function countMatches(kind: ViewAllKind, view: ServiceView, query: string): { shown: number; total: number } {
   switch (kind) {

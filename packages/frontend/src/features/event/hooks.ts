@@ -48,7 +48,7 @@ export function useEventMutations(projectId: string) {
     mutationFn: (id: string) => deleteEvent(projectId, id),
     onSuccess: invalidate,
   });
-  // Takes the workflow elements and arrows that draw the event out of all workflows first.
+  // Takes the event's connections and its boxes out of every flow first.
   const removeWithContents = useMutation({
     mutationFn: (vars: { id: string; plan: string }) => deleteEvent(projectId, vars.id, vars.plan),
     onSuccess: invalidate,

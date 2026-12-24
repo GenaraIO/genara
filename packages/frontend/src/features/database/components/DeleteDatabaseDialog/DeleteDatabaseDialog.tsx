@@ -23,7 +23,7 @@ export default function DeleteDatabaseDialog({ projectId, kind, resource, messag
   const { remove, removeWithContents } = useResourceMutations(projectId, kind);
   const { data: canDelete, isLoading } = useResourceCanDelete(projectId, kind, resource.id, true);
   const [typedName, setTypedName] = useState("");
-  // Tables, collections or workflow arrows still use it: a plain delete is refused, so the dialog offers to take them along.
+  // Tables, collections or connections still use it: a plain delete is refused, so the dialog offers to take them along.
   const cascade = canDelete?.canDelete === false;
   const mutation = cascade ? removeWithContents : remove;
 

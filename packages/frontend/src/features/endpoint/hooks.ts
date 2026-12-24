@@ -61,7 +61,7 @@ export function useEndpointCanDelete(
   });
 }
 
-// Only meaningful once the endpoint exists — new, unsaved endpoints can't be on a workflow yet.
+// Only meaningful once the endpoint exists — new, unsaved endpoints can't be in a flow yet.
 export function useEndpointLineage(
   projectId: string | undefined,
   serviceId: string | undefined,
@@ -112,7 +112,7 @@ export function useEndpointMutations(projectId: string) {
       deleteEndpoint(projectId, vars.serviceId, vars.id),
     onSuccess: invalidate,
   });
-  // Takes the workflow elements and arrows that draw the endpoint out of all workflows first.
+  // Takes the boxes and connections of the endpoint out of every flow first.
   const removeWithContents = useMutation({
     mutationFn: (vars: { serviceId: string; id: string; plan: string }) =>
       deleteEndpoint(projectId, vars.serviceId, vars.id, vars.plan),

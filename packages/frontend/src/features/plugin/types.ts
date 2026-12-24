@@ -122,7 +122,7 @@ export type JobRuntimeContribution = {
   default?: boolean;
 };
 
-// What a plugin for an external tool says about the tool; the endpoints are the keys a workflow arrow may name.
+// What a plugin for an external tool says about the tool; the endpoints are the keys a connection to the tool may name.
 export type ExternalToolContribution = {
   name: string;
   description: string;

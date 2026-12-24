@@ -33,24 +33,42 @@ export const API_ENDPOINTS = {
     UPDATE: (id: string) => `/${id}`,
     SLUG_AVAILABILITY: (id: string) => `/${id}/slug-availability`,
   },
-  WORKFLOWS: {
-    LIST: (projectId: string) => `/${projectId}/workflows`,
-    GET: (projectId: string, id: string) => `/${projectId}/workflows/${id}`,
-    CREATE: (projectId: string) => `/${projectId}/workflows`,
-    UPDATE: (projectId: string, id: string) => `/${projectId}/workflows/${id}`,
-    DELETE: (projectId: string, id: string) => `/${projectId}/workflows/${id}`,
-    PALETTE: (projectId: string) => `/${projectId}/workflows/palette`,
-    SERVICE_DEPENDENCIES: (projectId: string) => `/${projectId}/workflows/service-dependencies`,
+  // Readable views of the one connection graph: deleting a flow or an edge takes no access away.
+  FLOWS: {
+    LIST: (projectId: string) => `/${projectId}/flows`,
+    ITEM: (projectId: string, id: string) => `/${projectId}/flows/${id}`,
+    PALETTE: (projectId: string) => `/${projectId}/flows/palette`,
     // The saved canvas as a Yjs state, base64 in json.
-    STATE: (projectId: string, id: string) => `/${projectId}/workflows/${id}/state`,
-    // Saving writes the canvas into the spec.
-    CANVAS: (projectId: string, id: string) => `/${projectId}/workflows/${id}/canvas`,
+    STATE: (projectId: string, id: string) => `/${projectId}/flows/${id}/state`,
+    // Saving creates the connections its new edges stand for.
+    CANVAS: (projectId: string, id: string) => `/${projectId}/flows/${id}/canvas`,
+    LAYOUT: (projectId: string, id: string) => `/${projectId}/flows/${id}/layout`,
+    CONNECTIONS: (projectId: string, id: string) => `/${projectId}/flows/${id}/connections`,
+    CONNECTION: (projectId: string, id: string, connectionId: string) => `/${projectId}/flows/${id}/connections/${connectionId}`,
+  },
+  // The one graph that holds all access.
+  CONNECTIONS: {
+    LIST: (projectId: string) => `/${projectId}/connections`,
+    ITEM: (projectId: string, id: string) => `/${projectId}/connections/${id}`,
+    CAN_DELETE: (projectId: string, id: string) => `/${projectId}/connections/${id}/can-delete`,
+    GRANT_ALL: (projectId: string) => `/${projectId}/connections/grant-all`,
+    REVOKE_ALL: (projectId: string) => `/${projectId}/connections/revoke-all`,
+    SERVICE_DEPENDENCIES: (projectId: string) => `/${projectId}/connections/service-dependencies`,
+  },
+  ACTORS: {
+    LIST: (projectId: string) => `/${projectId}/actors`,
+    ITEM: (projectId: string, id: string) => `/${projectId}/actors/${id}`,
+    CAN_DELETE: (projectId: string, id: string) => `/${projectId}/actors/${id}/can-delete`,
+  },
+  WORKLOADS: {
+    LIST: (projectId: string) => `/${projectId}/workloads`,
+    ITEM: (projectId: string, id: string) => `/${projectId}/workloads/${id}`,
   },
   // history-service's own base URL; projectId/entityType/entityId travel as query params.
   HISTORY: {
     FEED: "/feed",
     VERSIONS: "/versions",
-    RESTORE: (projectId: string, entityType: "EVENT" | "PROCESS" | "CRON_JOB" | "WORKFLOW" | "COLLECTION" | "EXTERNAL_TOOL" | "ENUM", id: string) =>
+    RESTORE: (projectId: string, entityType: "EVENT" | "FUNCTION" | "CRON_JOB" | "FLOW" | "CONNECTION" | "ACTOR" | "WORKLOAD" | "COLLECTION" | "EXTERNAL_TOOL" | "ENUM", id: string) =>
       `/${projectId}/history/${entityType}/${id}/restore`,
   },
   SERVICES: {
@@ -65,7 +83,7 @@ export const API_ENDPOINTS = {
       `/${projectId}/history/SERVICE/${id}/restore`,
   },
   // Database model (spec 9.4.0): a table belongs to one service, its logical database.
-  // Who uses a database comes from workflow arrows.
+  // Who uses a database comes from its connections.
   RESOURCES: {
     LIST: (projectId: string, kind: "databases") => `/${projectId}/${kind}`,
     ITEM: (projectId: string, kind: "databases", id: string) => `/${projectId}/${kind}/${id}`,
@@ -88,8 +106,7 @@ export const API_ENDPOINTS = {
   EXTERNAL_TOOLS: {
     LIST: (projectId: string) => `/${projectId}/external-tools`,
     ITEM: (projectId: string, id: string) => `/${projectId}/external-tools/${id}`,
-    LINKS: (projectId: string, id: string) => `/${projectId}/external-tools/${id}/links`,
-    LINK: (projectId: string, id: string, serviceId: string) => `/${projectId}/external-tools/${id}/links/${serviceId}`,
+    CAN_DELETE: (projectId: string, id: string) => `/${projectId}/external-tools/${id}/can-delete`,
   },
   ENUMS: {
     LIST: (projectId: string) => `/${projectId}/enums`,
@@ -127,9 +144,11 @@ export const API_ENDPOINTS = {
     ONE: (projectId: string, id: string) => `/${projectId}/cron-jobs/${id}`,
     CAN_DELETE: (projectId: string, id: string) => `/${projectId}/cron-jobs/${id}/can-delete`,
   },
-  PROCESSES: {
-    OWNED: (projectId: string, owner: { serviceId: string }) => `/${projectId}/services/${owner.serviceId}/processes`,
-    PROJECT_LIST: (projectId: string) => `/${projectId}/processes`,
+  // Flat: a function names its service in the body, the list filters by ?serviceId=.
+  FUNCTIONS: {
+    LIST: (projectId: string) => `/${projectId}/functions`,
+    ITEM: (projectId: string, id: string) => `/${projectId}/functions/${id}`,
+    CAN_DELETE: (projectId: string, id: string) => `/${projectId}/functions/${id}/can-delete`,
   },
   PREDEFINED_DATA_TYPES: {
     LIST: "/predefined-data-types",
@@ -181,13 +200,6 @@ export const API_ENDPOINTS = {
   },
   SEARCH: {
     QUERY: (projectId: string) => `/${projectId}/search`,
-  },
-  ACCESS_CONTROL: {
-    MATRIX: (projectId: string) => `/${projectId}/access-control/matrix`,
-    UPSERT_ENTRY: (projectId: string) => `/${projectId}/access-control/entries`,
-    BULK_ENTRIES: (projectId: string) => `/${projectId}/access-control/entries/bulk`,
-    DELETE_ENTRY: (projectId: string, id: string) =>
-      `/${projectId}/access-control/entries/${id}`,
   },
 };
 

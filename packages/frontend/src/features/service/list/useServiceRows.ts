@@ -1,13 +1,13 @@
 "use client";
 
 import { useMemo } from "react";
-import { useAccessMatrix } from "@/features/access-control";
+import { useActors } from "@/features/actor";
+import { useConnections, useServiceDependencies } from "@/features/connection";
 import { useDataTypes } from "@/features/data-type";
 import { useResources } from "@/features/database";
 import { useProjectEndpoints, type EndpointResponse } from "@/features/endpoint";
 import { findServiceFramework, listFrameworks, usePlugins } from "@/features/plugin";
 import { useProjectActivity } from "@/features/project";
-import { useServiceDependencies } from "@/features/workflow";
 import type { ServiceResponse } from "../types";
 import { buildServiceRows } from "./rows";
 
@@ -30,7 +30,8 @@ export function useServiceRows(projectId: string, services: ServiceResponse[]) {
   const { endpointsByService } = useProjectEndpoints(projectId, serviceIds);
   const { data: dataTypes = [] } = useDataTypes(projectId);
   const { data: plugins = [] } = usePlugins(projectId);
-  const { data: accessMatrix } = useAccessMatrix(projectId);
+  const { data: connections = [] } = useConnections(projectId);
+  const { data: actors = [] } = useActors(projectId);
   const { data: databases = [] } = useResources(projectId, "databases");
   const { data: dependencies = [] } = useServiceDependencies(projectId);
   const { data: feed = [] } = useProjectActivity(projectId, { limit: ACTIVITY_FETCH_LIMIT });
@@ -51,12 +52,13 @@ export function useServiceRows(projectId: string, services: ServiceResponse[]) {
       endpointIdsByService,
       typeCountByService,
       frameworkByService: new Map(services.map((service) => [service.id, findServiceFramework(plugins, service.id)])),
-      accessMatrix,
+      connections,
+      actors,
       databases,
       dependencies,
       feed,
     });
-  }, [services, endpointsByService, dataTypes, plugins, accessMatrix, databases, dependencies, feed]);
+  }, [services, endpointsByService, dataTypes, plugins, connections, actors, databases, dependencies, feed]);
 
   return { rows, frameworks, databases };
 }

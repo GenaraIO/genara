@@ -22,7 +22,6 @@
   "references.checking": "Checking what still references this…",
   "references.kept": "Stays in place",
   "references.kept.endpoint-response": "Response data types",
-  "references.kept.access-entry": "Endpoints it calls, its arrows are removed",
   "references.kept.database": "Database",
   "references.kept.enum": "Enums its columns use",
   "references.kept.data-type": "Data type",
@@ -49,7 +48,8 @@
   "wip": "In progress",
   "references.access-entry": "Access entries",
   "references.endpoint-response": "Endpoint responses",
-  "references.workflow": "Workflows",
+  "references.flow": "Flows",
+  "references.connection": "Connections",
   "references.field": "Fields",
   "references.endpoint": "Endpoints",
   "references.event": "Events",
@@ -60,7 +60,7 @@
   "references.collection": "Collections",
   "references.foreign-key": "Tables with a foreign key to it",
   "references.collection-reference": "Collections with a reference to it",
-  "references.process": "Processes",
+  "references.function": "Functions",
   "references.variable-association": "Variable associations",
   "boundary.Account settings": "Account settings",
   "select.navigate": "navigate",
@@ -71,5 +71,6 @@
   "boundary.Recent activity": "Recent activity",
   "boundary.Get started": "Get started",
   "boundary.Needs attention": "Needs attention",
-  "boundary.Last export": "Last export"
+  "boundary.Last export": "Last export",
+  "references.kept.connection": "Connections it has are removed"
 }

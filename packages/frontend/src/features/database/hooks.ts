@@ -18,12 +18,12 @@ export function useResourceCanDelete(projectId: string | undefined, kind: Resour
   });
 }
 
-// Workflow elements show resource names, so a rename or delete makes them stale too.
+// Flow boxes show resource names, so a rename or delete makes them stale too.
 export function useResourceMutations(projectId: string, kind: ResourceKind) {
   const queryClient = useQueryClient();
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: qk.resources(projectId, kind) });
-    void queryClient.invalidateQueries({ queryKey: qk.workflows(projectId) });
+    void queryClient.invalidateQueries({ queryKey: qk.flows(projectId) });
     void queryClient.invalidateQueries({ queryKey: qk.databaseCanDeletePrefix(projectId) });
   };
   const create = useMutation({ mutationFn: (data: ResourceBody) => createResource(projectId, kind, data), onSuccess: invalidate });
@@ -32,7 +32,7 @@ export function useResourceMutations(projectId: string, kind: ResourceKind) {
     onSuccess: invalidate,
   });
   const remove = useMutation({ mutationFn: (id: string) => deleteResource(projectId, kind, id), onSuccess: invalidate });
-  // Takes the database's tables, collections and workflow arrows with it.
+  // Takes the database's tables, collections and connections with it.
   const removeWithContents = useMutation({ mutationFn: (vars: { id: string; plan: string }) => deleteResource(projectId, kind, vars.id, vars.plan), onSuccess: invalidate, onError: invalidate });
   return { create, update, remove, removeWithContents };
 }
