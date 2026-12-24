@@ -10,7 +10,7 @@ const isEntry = (value: unknown): value is Entry => typeof value === 'object' &&
 const refuse = (message: string, hint: string): CliError => new CliError('usage', message, hint);
 
 export const FIELD_HINT = "Write name:TYPE, [] for a list, ? for optional, then the rules: 'title:STRING min=1 max=100', 'email:STRING format=email', 'tags:STRING[]?', 'isbn:STRING pattern=^\\d{10}$' (pattern last).";
-export const COLUMN_HINT = `Write name:type, ? for nullable, then pk, unique, ref=<table> or default=<value>: 'id:uuid pk', 'email:text unique', 'note:text?', 'book_id:uuid ref=books'. Types: ${COLUMN_TYPES.join(', ')}.`;
+export const COLUMN_HINT = `Write name:type, ? for nullable, then pk, unique, ref=<table>, on-delete=cascade or default=<value>: 'id:uuid pk', 'email:text unique', 'note:text?', 'book_id:uuid ref=books'. Types: ${COLUMN_TYPES.join(', ')}.`;
 export const RESPONSE_HINT = "Write the status and the data type: '201 Book', '200 Book[]' for a list, 204 for no body.";
 
 // name:TYPE with ? after the name or the end and [] after the type, then the words after a space.
@@ -100,16 +100,26 @@ const snake = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, '$1_$
 
 const COLUMN_KEYS = ['id', 'name', 'type', 'nullable', 'listType', 'primaryKey', 'default', 'description', 'enumId', 'enumValues'];
 
-type ReadColumn = { column: Entry; unique: boolean; ref?: string };
+type ReadColumn = { column: Entry; unique: boolean; ref?: string; onDelete?: string };
+
+const ON_DELETE: Record<string, string> = { cascade: 'Cascade', restrict: 'Restrict', noaction: 'NoAction', setnull: 'SetNull' };
+
+/** What happens to the row when the one it refers to is deleted, in the API's spelling: set-null, "SET NULL" and SetNull are one. */
+function readOnDelete(column: string, value: unknown): string {
+  // Drops dashes, underscores and spaces.
+  const action = ON_DELETE[String(value).replace(/[-_\s]/g, '').toLowerCase()];
+  if (!action) throw refuse(`column ${column}: on-delete=${String(value)} is unknown`, 'It takes cascade, set-null, restrict or no-action.');
+  return action;
+}
 
 function readColumn(value: unknown): ReadColumn {
   if (isEntry(value)) {
-    const { unique, ref, references, pk, ...column } = value;
+    const { unique, ref, references, pk, onDelete, ...column } = value;
     const target = ref ?? references;
     const unknown = Object.keys(column).filter((key) => !COLUMN_KEYS.includes(key));
     if (unknown.length > 0) throw refuse(`column ${String(value.name)}: ${unknown.join(', ')} is no field of a column`, `The fields: ${COLUMN_KEYS.join(', ')}, unique, ref. ${COLUMN_HINT}`);
     if (typeof column.type === 'string') column.type = COLUMN_TYPE_WORDS[column.type] ?? column.type;
-    return { column: pk === true ? { ...column, primaryKey: true } : column, unique: unique === true, ...(typeof target === 'string' ? { ref: target } : {}) };
+    return { column: pk === true ? { ...column, primaryKey: true } : column, unique: unique === true, ...(typeof target === 'string' ? { ref: target } : {}), ...(onDelete === undefined ? {} : { onDelete: readOnDelete(String(value.name), onDelete) }) };
   }
   const line = typeof value === 'string' ? parseLine(value) : null;
   if (!line || line.list) throw refuse(`the column "${typeof value === 'string' ? value : JSON.stringify(value)}" is neither name:type nor an object`, COLUMN_HINT);
@@ -119,6 +129,8 @@ function readColumn(value: unknown): ReadColumn {
     else if (word === 'nullable' && given === undefined) read.column.nullable = true;
     else if (word === 'unique' && given === undefined) read.unique = true;
     else if (word === 'ref' && given) read.ref = given;
+    // on-delete and onDelete, nothing else.
+    else if (/^on-?delete$/i.test(word) && given) read.onDelete = readOnDelete(line.name, given);
     else if (word === 'default' && given) read.column.default = given;
     else throw refuse(`column ${line.name}: "${given === undefined ? word : `${word}=${given}`}" is no rule of a column`, COLUMN_HINT);
   }
@@ -162,9 +174,9 @@ export function withoutRefs(body: Entry): Entry {
   return {
     ...rest,
     columns: rest.columns.map((column) => {
-      if (typeof column === 'string') return column.replace(/\sref=\S+/, '');
+      if (typeof column === 'string') return column.replace(/\sref=\S+/, '').replace(/\son-?delete=\S+/i, '');
       if (!isEntry(column)) return column;
-      const { ref: _ref, references: _references, ...own } = column;
+      const { ref: _ref, references: _references, onDelete: _onDelete, ...own } = column;
       return own;
     }),
   };
@@ -185,13 +197,14 @@ export function expandTable(body: Entry, tables: TableRow[], stored?: TableRow):
     if (invalid) throw refuse(`column ${String(invalid.column.name)}: unknown type "${String(invalid.column.type)}"`, COLUMN_HINT);
     columns = read.map(({ column }) => ({ id: stored?.columns?.find((own) => own.name === column.name)?.id ?? column.name, ...writeDefault(column) }));
     next.columns = columns;
-    const refs = read.flatMap(({ column, ref }) => {
+    const refs = read.flatMap(({ column, ref, onDelete }) => {
+      if (!ref && onDelete) throw refuse(`column ${String(column.name)}: on-delete needs ref=<table>`, COLUMN_HINT);
       if (!ref) return [];
       const [name, targetColumn] = ref.split('.') as [string, string | undefined];
       const target = findTable(tables, name);
       const key = targetColumn ? idIn(target.columns ?? [], targetColumn) : target.columns?.find((own) => own.primaryKey)?.id;
       if (!key) throw refuse(`table ${name} has no primary key to refer to`, `Name the column: ref=${name}.<column>.`);
-      return [{ columnIds: [idIn(columns, column.name)], targetTableId: target.id, targetColumnIds: [key] }];
+      return [{ columnIds: [idIn(columns, column.name)], targetTableId: target.id, targetColumnIds: [key], ...(onDelete ? { onDelete } : {}) }];
     });
     const unique = read.filter((each) => each.unique).map(({ column }) => ({ unique: true, columns: [{ columnId: idIn(columns, column.name) }] }));
     if (refs.length > 0) next.foreignKeys = [...((body.foreignKeys as unknown[] | undefined) ?? []), ...refs];

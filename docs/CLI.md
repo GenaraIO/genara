@@ -474,7 +474,7 @@ endpoints:
 
 - `databases`: `services` names the services that read and write it, as `genara model databases link` does.
 - `tables`: a column is `name:type`, `?` for nullable, then `pk`, `unique`, `ref=<table>` (a foreign key to its primary
-  key, or `ref=<table>.<column>`) or `default=<value>` (SQL; a bare word on a `text` column is quoted). A column as an object takes the same words as keys.
+  key, or `ref=<table>.<column>`), `on-delete=cascade` (or `set-null`, `restrict`, `no-action`) or `default=<value>` (SQL; a bare word on a `text` column is quoted). A column as an object takes the same words as keys.
 - `data-types`: a field is `name:TYPE`, `[]` for a list, `?` for optional, then rules: `min` and `max` (the length of a
   text, the value of a number, the items of a list), `format=email`, `nullable`, `pattern=…` as the last one, and the
   constraints of `genara model schema fields`. An unknown rule is refused.

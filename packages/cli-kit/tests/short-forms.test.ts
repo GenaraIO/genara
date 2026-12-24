@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { expandEndpoint, expandEnum, expandField, expandResponse, expandShortForms, expandTable } from '../src/short-forms';
+import { expandEndpoint, expandEnum, expandField, expandResponse, expandShortForms, expandTable, withoutRefs } from '../src/short-forms';
 
 const field = { isRequired: true, isArray: false };
 
@@ -47,6 +47,14 @@ describe('a table in short', () => {
       foreignKeys: [{ columnIds: ['book_id'], targetTableId: 't-books', targetColumnIds: ['c1'] }],
       indexes: [{ unique: true, columns: [{ columnId: 'code' }] }],
     });
+  });
+
+  it('takes what happens on delete with the reference, and refuses it alone or unknown (benchmark)', () => {
+    const keys = (columns: unknown[]) => (expandTable({ columns }, [books]).foreignKeys as { onDelete?: string }[]).map((key) => key.onDelete);
+    expect(keys(['a:uuid ref=books on-delete=cascade', 'b:uuid? on-delete=set-null ref=books', 'c:uuid ref=books', { name: 'd', type: 'uuid', ref: 'books', onDelete: 'NO ACTION' }])).toEqual(['Cascade', 'SetNull', undefined, 'NoAction']);
+    expect(() => keys(['a:uuid ref=books on-delete=drop'])).toThrow('on-delete=drop is unknown');
+    expect(() => keys(['a:uuid on-delete=cascade'])).toThrow('on-delete needs ref=<table>');
+    expect(withoutRefs({ columns: ['a:uuid? ref=books on-delete=cascade', { name: 'b', ref: 'books', onDelete: 'cascade' }] })).toEqual({ columns: ['a:uuid?', { name: 'b' }] });
   });
 
   it('keeps the ids of the stored columns, so a change is no new column', () => {

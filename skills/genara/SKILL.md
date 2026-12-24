@@ -27,7 +27,8 @@ Run every `genara` command in the project folder.
      - name: <database>
        kind: relational
        services: [<service>]       # gives the service its database client
-   tables:                         # column: name:type, ? = nullable, then pk, unique, ref=<table>, default=<value>
+   tables:                         # column: name:type, ? = nullable, then pk, unique, ref=<table>, default=<value>;
+                                   # on-delete=cascade deletes the row with the one it refers to, else that delete fails
      - name: authors
        columns:
          - id:uuid pk
@@ -35,7 +36,7 @@ Run every `genara` command in the project folder.
      - name: articles
        columns:
          - id:uuid pk
-         - author_id:uuid ref=authors
+         - author_id:uuid ref=authors on-delete=cascade
          - word_count:integer
          - created_at:timestamptz
          - state:text default=draft
