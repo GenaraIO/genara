@@ -28,6 +28,13 @@ export function resourceOf(path: string): { resource?: string; id?: string } {
 
 const singular = (resource: string): string => resource.replace(/-/g, ' ').replace(/ies$/, 'y').replace(/s$/, '');
 
+/** The command-line resource a noun names, when it is a part of the specification: data type → data-types, process → processes. */
+const resourceNamed = (noun: string): string | undefined => {
+  const kebab = noun.replace(/ /g, '-');
+  const plural = /y$/.test(kebab) ? kebab.replace(/y$/, 'ies') : /s$/.test(kebab) ? `${kebab}es` : `${kebab}s`;
+  return isSpecPart(plural) ? plural : undefined;
+};
+
 const BUILT_IN = ['STRING', 'INTEGER', 'DOUBLE', 'BOOLEAN', 'DATE'] as const;
 
 /** One letter added, dropped, swapped or changed: STRNG for STRING, BOOLAEN for BOOLEAN. */
@@ -61,7 +68,10 @@ export function explainRefusal(input: { method: string; path: string; status: nu
   }
   if (/_NOT_FOUND$/.test(code) || (input.status === 404 && !code)) {
     const what = code.replace(/^ERR_/, '').replace(/_NOT_FOUND$/, '').toLowerCase().replace(/_/g, ' ') || noun;
-    return { message: `no ${what}${id && what === noun ? ` ${id}` : ''} in this project`, hint: `\`${commands} list\` shows what there is.` };
+    // The code names what is missing, which need not be what the path is about: an endpoint naming an unknown data type.
+    const missing = what === noun ? resource : (resourceNamed(what) ?? resource);
+    const listed = missing ? `genara model ${missing}` : 'genara model';
+    return { message: `no ${what}${id && what === noun ? ` ${id}` : ''} in this project`, hint: `\`${listed} list\` shows what there is.` };
   }
   if (/_IN_USE$|_REFERENCED$|_HAS_DEPENDENTS$/.test(code)) {
     return {

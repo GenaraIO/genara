@@ -41,6 +41,17 @@ describe('explainRefusal', () => {
     expect(explained?.hint).toContain('genara model endpoints create --service clinic');
   });
 
+  it('lists what is missing, not what the path is about (benchmark)', () => {
+    const endpoint = '/project-service/p-1/services/s-1/endpoints';
+    expect(explainRefusal({ method: 'POST', path: endpoint, status: 404, body: { code: 'ERR_DATA_TYPE_NOT_FOUND' } })).toEqual({
+      message: 'no data type in this project',
+      hint: '`genara model data-types list` shows what there is.',
+    });
+    expect(explainRefusal({ method: 'GET', path: `${endpoint}/e-9`, status: 404, body: { code: 'ERR_ENDPOINT_NOT_FOUND' } })?.hint).toBe('`genara model endpoints list` shows what there is.');
+    // A code that names no part of the model keeps the path's resource.
+    expect(explainRefusal({ method: 'POST', path: endpoint, status: 404, body: { code: 'ERR_WIDGET_NOT_FOUND' } })?.hint).toBe('`genara model endpoints list` shows what there is.');
+  });
+
   it('leaves an unknown refusal to the raw answer', () => {
     expect(explainRefusal({ method: 'GET', path, status: 500, body: { code: 'ERR_BOOM' } })).toBeNull();
   });
