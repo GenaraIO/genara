@@ -56,7 +56,7 @@ export async function syncFolder(options: SyncFolderOptions): Promise<SyncFolder
   const previous = new Map(Object.entries(result.previous ?? {}));
   const ops = result.changeSet.ops.filter((op) => !touchesSnapshot(op));
   const formatted = await formatChangeSet(root, store, { ops }, options.format === false ? noFormatter : undefined, options.format || undefined, previous);
-  const applied = applyDiff(store, formatted.changeSet);
+  const applied = applyDiff(store, formatted.changeSet, formatted.renders);
   writeRenderCopies(store, formatted.copies);
   for (const [path, text] of rejects(formatted.changeSet, applied.conflicts)) store.write(`${path}.rej`, text);
   // Written from the response, not the op: a server-normalized spec would make that edit conflict and pin the base.

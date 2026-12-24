@@ -67,6 +67,7 @@ export * from './render/directives.js';
 export * from './render/placeholders.js';
 export * from './render/renderer.js';
 export * from './render/vocabulary.js';
+export { addToEdited } from './ast/additions.js';
 export * from './ast/elements.js';
 export * from './ast/imports.js';
 export * from './ast/seams.js';

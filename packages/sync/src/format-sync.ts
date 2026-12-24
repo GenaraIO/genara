@@ -15,11 +15,16 @@ export type PreviousRender = ReadonlyMap<string, string>;
 
 const copyPath = (file: string): string => `${RENDER_COPY_DIR}${file}`;
 
+/** One file before and after a change, both as the formatter leaves them. */
+export type RenderPair = { before: string; after: string };
+
 export type FormattedChangeSet = {
   /** The edits as they apply to the formatted files on disk. */
   changeSet: ChangeSet;
   /** The new unformatted render per touched path; null removes the copy. */
   copies: Map<string, string | null>;
+  /** The old and new render of every edited file whose old one is known. */
+  renders: Map<string, RenderPair>;
   /** Formatters a package.json declares that are not installed: those files stay unformatted. */
   missing: MissingFormatter[];
   /** True when .genara/project.json names format commands this computer has not allowed. */
@@ -56,6 +61,7 @@ export async function formatChangeSet(root: string, store: FileStore, changeSet:
   const failures = new Set<string>();
   const commands = setup.allowed ? buildCommandFormatters(root, setup.declared, failures) : [];
   const copies = new Map<string, string | null>();
+  const renders = new Map<string, RenderPair>();
   const missing = new Map<string, MissingFormatter>();
   const ops: ChangeOp[] = [];
 
@@ -91,6 +97,9 @@ export async function formatChangeSet(root: string, store: FileStore, changeSet:
     }
 
     const formattedNew = formatter && rawNew !== undefined ? await formatter.format(rawNew, absolute(op.path)) : null;
+    if (op.op === 'edit' && rawOld !== undefined && rawNew !== undefined) {
+      renders.set(op.path, formattedOld !== null && formattedNew !== null ? { before: formattedOld, after: formattedNew } : { before: rawOld, after: rawNew });
+    }
     if (formattedNew === null) {
       ops.push(op);
     } else if (op.op === 'create') {
@@ -101,7 +110,7 @@ export async function formatChangeSet(root: string, store: FileStore, changeSet:
       ops.push(op);
     }
   }
-  return { changeSet: { ops }, copies, missing: [...missing.values()], blocked: !setup.allowed, failures: [...failures] };
+  return { changeSet: { ops }, copies, renders, missing: [...missing.values()], blocked: !setup.allowed, failures: [...failures] };
 }
 
 /** Keeps the unformatted render next to the project, whatever happened to the files on disk. */

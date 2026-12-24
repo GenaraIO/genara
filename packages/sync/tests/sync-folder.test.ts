@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { sha256 } from '@genara-io/plugin-sdk';
-import { MemoryStore } from '@genara-io/engine';
+import { diffRenders, MemoryStore } from '@genara-io/engine';
 import { SPEC_SNAPSHOT_PATH } from '@genara-io/engine';
 import { platformSync, syncFolder, type SyncResponse } from '../src/sync-folder';
 
@@ -36,6 +36,31 @@ describe('syncFolder', () => {
     expect(store.read('genara/tasks/t.md')).toBe('task\n');
     expect(JSON.parse(store.read(SPEC_SNAPSHOT_PATH)!)).toEqual({ v: 2 });
     expect(result).toMatchObject({ written: ['a.ts'], deleted: [], conflicts: ['b.ts'], blocked: false });
+  });
+});
+
+describe('syncFolder with a class edited by hand', () => {
+  const klass = (...methods: string[]) => `export class A {\n${methods.map((name) => `  ${name}() {\n    throw new Error('${name}');\n  }\n`).join('\n')}}\n`;
+  const edited = `${klass('one').replace("throw new Error('one');", 'return 1;')}\nfunction help() {\n  if (true) {\n    return;\n  }\n}\n`;
+  const sync = (store: MemoryStore, before: string, after: string, previous?: Record<string, string>) =>
+    syncFolder({ root: '/p', store, requestSync: async () => ({ spec: {}, changeSet: diffRenders(new Map([['a.ts', before]]), new Map([['a.ts', after]])), ...(previous ? { previous } : {}) }) });
+
+  it('adds a method where the text around it is there twice, and reports the file as merged', async () => {
+    const store = new MemoryStore();
+    store.write('a.ts', edited);
+    const result = await sync(store, klass('one'), klass('one', 'two'), { 'a.ts': klass('one') });
+    expect(result).toMatchObject({ written: ['a.ts'], merged: ['a.ts'], conflicts: [] });
+    expect(store.read('a.ts.rej')).toBeNull();
+    expect(store.read('a.ts')).toContain("    return 1;\n  }\n\n  two() {\n    throw new Error('two');\n  }\n}\n\nfunction help() {");
+  });
+
+  it('still writes a .rej when the render changed more than that, or its old state is unknown', async () => {
+    for (const [after, previous] of [[klass('two'), { 'a.ts': klass('one') }], [klass('one', 'two'), undefined]] as const) {
+      const store = new MemoryStore();
+      store.write('a.ts', edited);
+      expect((await sync(store, klass('one'), after, previous)).conflicts).toEqual(['a.ts']);
+      expect(store.read('a.ts')).toBe(edited);
+    }
   });
 });
 

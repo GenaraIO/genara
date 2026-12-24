@@ -1,4 +1,6 @@
+import { addToEdited } from '@genara-io/plugin-sdk';
 import { applyChangeSet, unifiedDiff, type ChangeOp, type ChangeSet, type Conflict, type FileStore } from '@genara-io/engine';
+import type { RenderPair } from './format-sync';
 
 /** Delivered agent tasks belong to the user once written: never removed. */
 export const KEPT_PREFIX = 'genara/tasks/';
@@ -6,13 +8,17 @@ export const KEPT_PREFIX = 'genara/tasks/';
 /** `created` are the changed files that were not on disk before. */
 export type ApplyDiffResult = { changed: string[]; created: string[]; deleted: string[]; conflicts: Conflict[]; drifted: string[] };
 
+// A TypeScript source file, with or without JSX.
+const TYPESCRIPT = /\.tsx?$/;
+
 const pathsOf = (op: ChangeOp): string[] => (op.op === 'rename' ? [op.from, op.to] : [op.path]);
 
 /**
  * Applies the server's edits to the files on disk. A conflicting file stays as it
- * is; a file whose hand edits lie outside the edited blocks keeps them and is reported as drifted.
+ * is; a file whose hand edits lie outside the edited blocks keeps them and is reported as drifted. So does a TypeScript file
+ * whose lines around an edit changed, as long as the edit only adds members to its classes (`renders` holds both renders).
  */
-export function applyDiff(store: FileStore, changeSet: ChangeSet): ApplyDiffResult {
+export function applyDiff(store: FileStore, changeSet: ChangeSet, renders: ReadonlyMap<string, RenderPair> = new Map()): ApplyDiffResult {
   const ops = changeSet.ops.filter((op) => !(op.op === 'delete' && op.path.startsWith(KEPT_PREFIX)));
   const paths = new Set(ops.flatMap(pathsOf));
   const before = new Map<string, string>();
@@ -21,7 +27,17 @@ export function applyDiff(store: FileStore, changeSet: ChangeSet): ApplyDiffResu
     if (content !== null) before.set(path, content);
   }
 
-  const { files, conflicts, drifted } = applyChangeSet(before, { ops });
+  const applied = applyChangeSet(before, { ops });
+  const files = new Map(applied.files);
+  const drifted = [...applied.drifted];
+  const conflicts = applied.conflicts.filter(({ path }) => {
+    const render = TYPESCRIPT.test(path) && ops.some((op) => op.op === 'edit' && op.path === path) ? renders.get(path) : undefined;
+    const merged = render && before.has(path) ? addToEdited(before.get(path)!, render.before, render.after) : null;
+    if (merged === null) return true;
+    files.set(path, merged);
+    drifted.push(path);
+    return false;
+  });
   const changed: string[] = [];
   const created: string[] = [];
   const deleted: string[] = [];
