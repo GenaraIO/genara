@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { assertDeterministic, runStack, stubSpec, type StackInput } from '@genara-io/plugin-testing';
+import { actor, assertDeterministic, connectionsOf, ep, fn, runStack, stubSpec, type StackInput } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
@@ -21,15 +21,13 @@ const rich = {
   endpointResponseDataTypeAssociations: {
     'r-1': { id: 'r-1', createdAt: at, updatedAt: at, httpStatusCode: 200, endpointId: 'e-1', dataTypeId: 'dt-invoice', isArray: true },
   },
-  accessControlAllowList: {
-    'acl-1': { id: 'acl-1', createdAt: at, updatedAt: at, endpointId: 'e-1', actorType: 'SERVICE', actorRef: 'svc-web', allowed: true },
-    'acl-2': { id: 'acl-2', createdAt: at, updatedAt: at, endpointId: 'e-2', actorType: 'SERVICE', actorRef: 'svc-web', allowed: false },
-    'acl-3': { id: 'acl-3', createdAt: at, updatedAt: at, endpointId: 'e-2', actorType: 'ROLE', actorRef: 'order-manager', allowed: true },
-    'acl-4': { id: 'acl-4', createdAt: at, updatedAt: at, endpointId: 'e-2', actorType: 'ROLE', actorRef: 'admin', allowed: true },
-    'acl-5': { id: 'acl-5', createdAt: at, updatedAt: at, endpointId: 'e-1', actorType: 'ROLE', actorRef: 'viewer', allowed: false },
-    'acl-6': { id: 'acl-6', createdAt: at, updatedAt: at, endpointId: 'e-1', actorType: 'AUTHENTICATED', actorRef: '*', allowed: true },
-    'acl-7': { id: 'acl-7', createdAt: at, updatedAt: at, endpointId: 'e-3', actorType: 'AUTHENTICATED', actorRef: '*', allowed: false },
+  endpoints: { ...MINI_SPEC.endpoints, 'e-3': { ...MINI_SPEC.endpoints['e-3']!, denyAll: true } },
+  functions: { 'f-web': { id: 'f-web', createdAt: at, updatedAt: at, name: 'checkout', description: '', serviceId: 'svc-web' } },
+  actors: {
+    ...MINI_SPEC.actors,
+    manager: { name: 'Order manager', identity: { kind: 'role', role: 'order-manager' } },
   },
+  connections: connectionsOf([fn('f-web'), ep('e-1')], [actor('manager'), ep('e-2')], [actor('admin'), ep('e-2')], [actor('signed'), ep('e-1')]),
 } as never;
 
 const stack = (specData: unknown = rich): StackInput => ({

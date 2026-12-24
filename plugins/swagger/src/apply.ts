@@ -1,7 +1,6 @@
-import { applyBootstrap, definePlugin, type PluginContext } from '@genara-io/plugin-sdk';
+import { applyBootstrap, type AppUnit, buildAppUnits, definePlugin, inScope, inUnit, optionsFor, type PluginContext, referenceOf } from '@genara-io/plugin-sdk';
 import { addImport } from './add-import.js';
 import { decorateControllers } from './decorate.js';
-import { inScope, inUnit, optionsFor, referenceOf, unitsOf, type Unit } from './units.js';
 
 /**
  * Tier 4: this plugin writes one file of its own and CHANGES a shared one (`src/main.ts`, owned
@@ -18,7 +17,7 @@ import { inScope, inUnit, optionsFor, referenceOf, unitsOf, type Unit } from './
 const SWAGGER_VERSION = '^12.1.1';
 
 /** Tag per top-level route group, so the document is navigable without hand-written tags. */
-const tagsOf = (ctx: PluginContext, unit: Unit): string[] => {
+const tagsOf = (ctx: PluginContext, unit: AppUnit): string[] => {
   const endpoints = Object.values(ctx.specData.endpoints ?? {}).filter((endpoint) => unit.serviceIds.includes(endpoint.serviceId));
   const tags = endpoints.map((endpoint) => endpoint.path.split('/').filter(Boolean)[0]).filter(
     (segment): segment is string => Boolean(segment) && !segment!.startsWith(':'),
@@ -28,7 +27,7 @@ const tagsOf = (ctx: PluginContext, unit: Unit): string[] => {
 
 const quote = (value: string): string => JSON.stringify(value);
 
-function renderSetup(ctx: PluginContext, unit: Unit, name: string, description: string, exposeUi: unknown): string {
+function renderSetup(ctx: PluginContext, unit: AppUnit, name: string, description: string, exposeUi: unknown): string {
   const ui = exposeUi !== false;
   const tags = tagsOf(ctx, unit);
 
@@ -61,7 +60,7 @@ ${tags.map((tag) => `    .addTag(${quote(tag)})\n`).join('')}    .build();
 export default definePlugin({
   async apply(ctx) {
     const own = referenceOf(ctx, 'genara/swagger');
-    for (const unit of unitsOf(ctx)) {
+    for (const unit of buildAppUnits(ctx)) {
       if (!inScope(unit, own?.serviceIds)) continue;
       // One document per app: a service on its own keeps its description, a group is named after itself.
       const service = ctx.specData.services?.[unit.serviceIds[0]!];

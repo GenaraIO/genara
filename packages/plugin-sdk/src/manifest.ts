@@ -1,4 +1,4 @@
-import { AccessActorTypeSchema, COLUMN_TYPES } from "@genara-io/model";
+import { COLUMN_TYPES } from "@genara-io/model";
 import { z } from "zod";
 import { isValidRange, parseVersion } from "./semver.js";
 import { CONSTRAINT_FORMATS, findPatternIssue, SCOPE_KINDS, type ConstraintFormat } from "@genara-io/declaration";
@@ -832,7 +832,8 @@ const externalToolSchema: z.ZodObject<
   })
   .strict();
 
-const accessActorTypeSchema: typeof AccessActorTypeSchema = AccessActorTypeSchema;
+// The callers a runtime check can enforce (spec 13.0.0): a service by its identity, a role, any valid token. PUBLIC needs no check.
+const accessActorTypeSchema: z.ZodEnum<{ SERVICE: "SERVICE"; ROLE: "ROLE"; AUTHENTICATED: "AUTHENTICATED" }> = z.enum(["SERVICE", "ROLE", "AUTHENTICATED"]);
 
 // Turns on the graph's database layout for the databases of these kinds the installation reaches (all, or its `databaseIds`).
 const databaseLayoutSchema: z.ZodObject<
@@ -883,7 +884,7 @@ const contributesSchema: z.ZodObject<
     languageRuntime: languageRuntimeSchema,
     detect: detectSchema,
     // The access actor types whose entries the plugin turns into a runtime check; export refuses ROLE/AUTHENTICATED entries no installed plugin enforces.
-    enforcesAccess: z.array(accessActorTypeSchema).min(1).max(4),
+    enforcesAccess: z.array(accessActorTypeSchema).min(1).max(3),
     databaseLayout: databaseLayoutSchema,
   })
   .partial()

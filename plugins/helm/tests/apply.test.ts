@@ -5,13 +5,7 @@ import { dirname, join } from 'node:path';
 import type { ProjectSpecification } from '@genara-io/model';
 import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import {
-  assertDeterministic,
-  runStack,
-  stubSpec,
-  withDatabase,
-  type StackInput,
-} from '@genara-io/plugin-testing';
+import { actor, assertDeterministic, connect, connectionsOf, cron, ep, fn, runStack, type StackInput, stubSpec, withDatabase, workloadsOf } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module, { CHART_ROOT } from '../src/apply';
@@ -58,17 +52,7 @@ function twoServiceSpec(): ProjectSpecification {
 
   // web-frontend may call billing-api's POST /invoices. billing-api is therefore NOT a graph
   // root; web-frontend is (nothing may call it).
-  specData.accessControlAllowList = {
-    'acl-1': {
-      createdAt: now,
-      updatedAt: now,
-      endpointId: 'e-2',
-      actorType: 'SERVICE',
-      actorRef: 'svc-web',
-      serviceId: 'svc-web',
-      allowed: true,
-    },
-  } as unknown as ProjectSpecification['accessControlAllowList'];
+  specData.connections = connectionsOf([ep('e-web'), ep('e-2')]);
 
   specData.endpoints['e-web'] = {
     createdAt: now,
@@ -198,23 +182,15 @@ describe('genara/helm', () => {
     expect(values).toContain('calls: [billing-api]');
   });
 
-  it('renders only identity for a service whose processes only a cron job starts', async () => {
+  it('renders only identity for a service whose functions only a cron job starts', async () => {
     if (!helmAvailable()) throw new Error('helm is not on PATH');
     const base = twoServiceSpec();
-    const at = { x: 0, y: 0 };
     const specData = {
       ...base,
       services: { ...base.services, 'svc-job': { id: 'svc-job', name: 'purger', createdAt: now, updatedAt: now } },
-      processes: { ...base.processes, 'p-purge': { id: 'p-purge', name: 'Purge', description: '', serviceId: 'svc-job', createdAt: now, updatedAt: now } },
+      functions: { ...base.functions, 'p-purge': { id: 'p-purge', name: 'Purge', description: '', serviceId: 'svc-job', createdAt: now, updatedAt: now } },
       cronJobs: { 'c-1': { id: 'c-1', name: 'nightly', schedule: '0 3 * * *', timezone: 'UTC', createdAt: now, updatedAt: now } },
-      workflows: {
-        ...base.workflows,
-        'wf-night': {
-          id: 'wf-night', name: 'Nightly', description: '', createdAt: now, updatedAt: now,
-          elements: { cron: { type: 'cronJob', cronJobId: 'c-1', position: at }, run: { type: 'process', processId: 'p-purge', position: at } },
-          connectors: { k1: { originId: 'cron', destinationId: 'run' } },
-        },
-      },
+      connections: { ...base.connections, ...connectionsOf([cron('c-1'), fn('p-purge')]) },
     } as unknown as ProjectSpecification;
     const input = stack({ specData });
     input.services = [{ id: 'svc-api' }, { id: 'svc-web' }, { id: 'svc-job' }];
@@ -474,17 +450,8 @@ describe('genara/helm', () => {
 
   it('refuses an edge whose target is not a service', async () => {
     const specData = twoServiceSpec();
-    specData.accessControlAllowList = {
-      'acl-x': {
-        createdAt: now,
-        updatedAt: now,
-        endpointId: 'e-missing',
-        actorType: 'SERVICE',
-        actorRef: 'svc-web',
-        serviceId: 'svc-web',
-        allowed: true,
-      },
-    } as unknown as ProjectSpecification['accessControlAllowList'];
+    specData.endpoints['e-orphan'] = { ...specData.endpoints['e-2']!, id: 'e-orphan', serviceId: 'svc-missing' };
+    specData.connections = connectionsOf([ep('e-web'), ep('e-orphan')]);
 
     const store = new MemoryStore();
     const result = await runStack(store, stack({ specData }));
@@ -492,21 +459,12 @@ describe('genara/helm', () => {
   });
 
   /**
-   * A NAMED_ACTOR caller (e.g. "World") is not a workload and never will be — previously this
-   * produced an edge with an undefined/unresolved `from`, which validate() flagged as
-   * ERR_EDGE_ACTOR_UNKNOWN, which this plugin treats as fatal (see the throw in apply()). A
-   * project with a public-access rule could not export at all.
+   * World is not a workload and never will be. Before, such a caller produced an edge with an
+   * unresolved `from`, which validate() flagged as ERR_EDGE_ACTOR_UNKNOWN, fatal in this plugin:
+   * a project with a public endpoint could not export at all.
    */
-  it('accepts a NAMED_ACTOR entry without raising ERR_EDGE_ACTOR_UNKNOWN', async () => {
-    const specData = twoServiceSpec();
-    specData.accessControlAllowList['acl-world'] = {
-      createdAt: now,
-      updatedAt: now,
-      endpointId: 'e-2',
-      actorType: 'NAMED_ACTOR',
-      actorRef: 'World',
-      allowed: true,
-    } as unknown as ProjectSpecification['accessControlAllowList'][string];
+  it('accepts World as a caller without raising ERR_EDGE_ACTOR_UNKNOWN', async () => {
+    const specData = connect(twoServiceSpec(), [actor('world'), ep('e-2')]);
 
     const store = new MemoryStore();
     const result = await runStack(store, stack({ specData }));
@@ -514,16 +472,8 @@ describe('genara/helm', () => {
     expect(store.read(`${CHART_ROOT}/GUARANTEES.md`)).toContain('Default deny');
   });
 
-  it('turns a ROLE entry into no caller and no network edge', async () => {
-    const specData = twoServiceSpec();
-    specData.accessControlAllowList['acl-role'] = {
-      createdAt: now,
-      updatedAt: now,
-      endpointId: 'e-2',
-      actorType: 'ROLE',
-      actorRef: 'admin',
-      allowed: true,
-    } as unknown as ProjectSpecification['accessControlAllowList'][string];
+  it('turns a role caller into no caller and no network edge', async () => {
+    const specData = connect(twoServiceSpec(), [actor('admin'), ep('e-2')]);
 
     const store = new MemoryStore();
     const result = await runStack(store, stack({ specData }));
@@ -619,8 +569,9 @@ describe('genara/helm', () => {
     const base = withDatabase(withTable(twoServiceSpec()), 'svc-web', 'billing-api', 'read');
     // An app has one environment: web-frontend's own LOG_LEVEL would stop the group.
     delete (base.variableServiceAssociations as Record<string, unknown>)['vsa-3'];
-    const nest = { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: { groups: [{ name: 'core', serviceIds: ['svc-api', 'svc-web'] }] }, rules: {} }, serviceIds: [] };
-    const specData = { ...base, plugins: [...(base.plugins ?? []), nest] } as ProjectSpecification;
+    const nest = { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] };
+    const workloads = workloadsOf([{ name: 'core', serviceIds: ['svc-api', 'svc-web'] }]);
+    const specData = { ...base, workloads, plugins: [...(base.plugins ?? []), nest] } as ProjectSpecification;
     const store = new MemoryStore();
     expect((await runStack(store, stack({ databases: true, specData }))).errors).toEqual([]);
     expect(store.read(`${CHART_ROOT}/values.yaml`)).toContain('  - name: billing-api\n    migrate: true\n    runner: psql\n    services:\n      - { name: core, access: readwrite }\n');
@@ -655,9 +606,10 @@ describe('genara/helm', () => {
   it('gives a group of genara/nestjs the named URL even for one database, as genara/prisma reads it', async () => {
     if (!helmAvailable()) throw new Error('helm is not on PATH');
     const base = withTable(twoServiceSpec());
-    const nest = { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: { groups: [{ name: 'core', serviceIds: ['svc-api'] }] }, rules: {} }, serviceIds: [] };
+    const nest = { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] };
+    const workloads = workloadsOf([{ name: 'core', serviceIds: ['svc-api'] }]);
     const store = new MemoryStore();
-    expect((await runStack(store, stack({ databases: true, specData: { ...base, plugins: [...(base.plugins ?? []), nest] } as ProjectSpecification }))).errors).toEqual([]);
+    expect((await runStack(store, stack({ databases: true, specData: { ...base, workloads, plugins: [...(base.plugins ?? []), nest] } as ProjectSpecification }))).errors).toEqual([]);
     const values = store.read(`${CHART_ROOT}/values.yaml`)!;
     expect(values).toContain('  - name: core\n');
     expect(values).toContain('    databases: [billing-api]\n    # A group of genara/nestjs: genara/prisma reads <DATABASE>_DATABASE_URL even for one database.\n    grouped: true\n');

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { assertDeterministic, runStack, stubSpec, type StackInput } from '@genara-io/plugin-testing';
+import { assertDeterministic, runStack, type StackInput, stubSpec, workloadsOf } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
@@ -72,8 +72,9 @@ describe('genara/nestjs health routes', () => {
     delete (spec.endpointResponseDataTypeAssociations as Record<string, unknown>)['era-4'];
     return {
       ...spec,
+      workloads: workloadsOf(groups),
       plugins: [
-        { id: 'genara/nestjs', version: '0.1.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] },
+        { id: 'genara/nestjs', version: '0.1.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
       ],
     } as never;
   };

@@ -13,7 +13,7 @@ const q = (value: string) => JSON.stringify(value);
 const spiffe = (id: Identity, namespace: string, serviceAccount: string) =>
   `spiffe://${id.trustDomain}/ns/${namespace}/sa/${serviceAccount}`;
 
-/** What one service may reach in STREAMS, as its workflow arrows draw it. */
+/** What one service may reach in STREAMS, as its connections draw it. */
 function grantsOf(flows: EventFlow[]): Map<string, Grant[]> {
   const grants = new Map<string, Grant[]>();
   const add = (service: string, kind: Kind, subject: string) => {

@@ -88,7 +88,7 @@ const DESCRIPTIONS: Record<string, string> = {
   'contributes.modelDeclaration.validation': 'How the generated shape is validated at runtime; `none` means it is not.',
   'contributes.modelDeclaration.schemaExpression': 'For `validation: schema`: the exported symbol the validation pipe receives, may use `{typeName}`/`{TypeName}`.',
   'contributes.detect': 'How an imported repo shows this plugin: one of `dependencies` named in one of the manifest `files` (`package.json`, `requirements.txt`, `pyproject.toml`). The importer then proposes it. A framework plugin says this in `runtime.detect` instead.',
-  'contributes.enforcesAccess': 'Access actor types (SERVICE, NAMED_ACTOR, ROLE, AUTHENTICATED) whose accessControlAllowList entries this plugin enforces at runtime. An export refuses a service with ROLE or AUTHENTICATED entries unless an installed plugin on it lists them here.',
+  'contributes.enforcesAccess': 'Caller types (SERVICE, ROLE, AUTHENTICATED) whose connections this plugin enforces at runtime. An export refuses a service with a role or signed-in caller unless an installed plugin on it lists them here.',
   'contributes.databaseLayout': 'Turns on the deployment graph\'s database layout (workloads[].databases, graph.databases) for the databases of these kinds that the installation reaches: all of them, or its databaseIds.',
   'contributes.runtime': 'Framework plugins only: how the framework is detected and started, plus any default of its language it overrides. `findServiceRuntime` merges it with the language plugin\u2019s `languageRuntime`; infra plugins render from the result.',
   'contributes.runtime.language': 'Language of the generated code (`typescript`, `python`); picks the language plugin whose defaults apply.',

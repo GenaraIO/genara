@@ -3,16 +3,16 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/valkey',
-  version: '0.12.0',
+  version: '0.13.0',
   displayName: 'Valkey',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
   description:
-    'Runs Valkey, the BSD-licensed Redis fork, as an external tool: a StatefulSet with the upstream image and a volume, every capability dropped, a Service for the Redis protocol port and the network rules its workflow arrows draw. Install it on a tool of the project. With genara/nestjs, every NestJS app with an arrow to the tool gets an ioredis client in its app module, reading <TOOL>_URL.',
+    'Runs Valkey, the BSD-licensed Redis fork, as an external tool: a StatefulSet with the upstream image and a volume, every capability dropped, a Service for the Redis protocol port and the network rules its connections draw. Install it on a tool of the project. With genara/nestjs, every NestJS app with an arrow to the tool gets an ioredis client in its app module, reading <TOOL>_URL.',
   vendor: 'Genara',
   category: 'infrastructure',
   docsUrl: 'https://valkey.io/docs/',
-  engines: { genara: '^2.6.0', spec: '^12.0.0' },
+  engines: { genara: '^2.7.0', spec: '^13.0.0' },
   main: 'src/apply.ts',
   ownedPaths: [
     'deployment-config/app/templates/tools-valkey.yaml',
@@ -27,7 +27,7 @@ export const manifestSource = defineManifest({
     'genara/helm': '^1.30.0',
   },
   // Soft: the clients go into the NestJS apps; a project without NestJS still gets the tool.
-  extends: { 'genara/nestjs': '>=0.7.0 <0.14.0' },
+  extends: { 'genara/nestjs': '>=0.7.0 <0.15.0' },
   compatibleWith: {},
   conflictsWith: ['genara/valkey-nestjs', 'genara/redis'],
   target: 'project',

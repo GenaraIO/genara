@@ -73,12 +73,12 @@ describe('assertDeterministic', () => {
 });
 
 describe('withDatabase', () => {
-  it('adds a database, a table and an arrow from the first endpoint', () => {
+  it('adds a database, a table and a connection from the first endpoint, drawn on a flow', () => {
     const spec = withDatabase(MINI_SPEC, 'svc-api', 'orders', 'read');
     expect(spec.databases?.['db-orders']).toEqual({ name: 'orders' });
     expect(Object.keys(spec.tables ?? {})).toContain('t-orders');
-    const workflow = spec.workflows?.['w-orders-svc-api'];
-    expect(workflow?.connectors.arrow).toMatchObject({ access: 'read' });
+    const flow = spec.flows['f-orders-svc-api'];
+    expect(spec.connections[flow!.edges.arrow!.connectionId]).toMatchObject({ from: { type: 'endpoint', id: 'e-1' }, to: { type: 'database', id: 'db-orders' }, access: 'read' });
   });
 
   it('seeds a MongoDB database with a collection', () => {
@@ -93,11 +93,11 @@ describe('withDatabase', () => {
 });
 
 describe('withBucket', () => {
-  it('adds an external tool, installs the buckets plugin and draws the arrow', () => {
+  it('adds an external tool, installs the buckets plugin and connects the service to it', () => {
     const spec = withBucket(MINI_SPEC, 'svc-api', 'uploads');
     expect(spec.externalTools?.['t-uploads']).toEqual({ name: 'uploads' });
     expect(spec.plugins?.find((entry) => entry.toolIds?.includes('t-uploads'))).toBeDefined();
-    expect(spec.workflows?.['w-uploads-svc-api']).toBeDefined();
+    expect(Object.values(spec.connections).map((connection) => connection.to)).toContainEqual({ type: 'externalTool', id: 't-uploads' });
   });
 
   it('extends an existing buckets installation and refuses a service without an endpoint', () => {

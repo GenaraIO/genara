@@ -1,4 +1,4 @@
-import { definePlugin, HELPERS, type PluginContext } from '@genara-io/plugin-sdk';
+import { definePlugin, effectiveAccess, HELPERS, type PluginContext } from '@genara-io/plugin-sdk';
 
 const byName = <T extends { name: string }>(entries: Record<string, T> | undefined): T[] =>
   Object.values(entries ?? {}).sort((a, b) => a.name.localeCompare(b.name));
@@ -71,38 +71,47 @@ function renderEvents(ctx: PluginContext): string[] {
   ];
 }
 
-// Who may call whom, from the access-control list: one edge per allowed service→endpoint grant.
+// Who may call whom, from the connections: one edge per service that may call an endpoint of another.
 function renderAccess(ctx: PluginContext): string[] {
   const services = ctx.specData.services ?? {};
   const endpoints = ctx.specData.endpoints ?? {};
   const edges = new Set<string>();
-  for (const entry of Object.values(ctx.specData.accessControlAllowList ?? {})) {
-    if (!entry.allowed || entry.actorType !== 'SERVICE') continue;
-    const caller = services[entry.actorRef]?.name;
-    const callee = services[endpoints[entry.endpointId]?.serviceId ?? '']?.name;
+  for (const call of effectiveAccess(ctx.specData).calls) {
+    if (call.actorType !== 'SERVICE') continue;
+    const caller = services[call.actorRef]?.name;
+    const callee = services[endpoints[call.endpointId]?.serviceId ?? '']?.name;
     if (caller && callee) edges.add(`  ${HELPERS.camel(caller)}[${caller}] --> ${HELPERS.camel(callee)}[${callee}]`);
   }
   if (edges.size === 0) return [];
   return ['## Who calls whom', '', '```mermaid', 'flowchart LR', ...[...edges].sort(), '```', ''];
 }
 
-// Which token roles may call an endpoint, from the ROLE and AUTHENTICATED entries of the access-control list.
-// AUTHENTICATED with allowed false is the deny-all marker: alone it closes the endpoint for everyone.
+// Which token roles may call an endpoint, from the connections of role actors and of the signed-in actor.
+// The deny-all marker on an endpoint closes it for everyone its connections do not name.
 function renderRoles(ctx: PluginContext): string[] {
   const services = ctx.specData.services ?? {};
   const endpoints = ctx.specData.endpoints ?? {};
   const rows = new Map<string, { roles: Set<string>; anyToken: boolean; closed: boolean }>();
-  for (const entry of Object.values(ctx.specData.accessControlAllowList ?? {})) {
-    const endpoint = endpoints[entry.endpointId];
-    const counts = entry.actorType === 'AUTHENTICATED' || (entry.actorType === 'ROLE' && entry.allowed);
-    if (!counts || !endpoint) continue;
+  const rowOf = (endpointId: string) => {
+    const endpoint = endpoints[endpointId];
+    if (!endpoint) return undefined;
     const service = services[endpoint.serviceId]?.name ?? endpoint.serviceId;
     const key = `| ${cell(service)} | ${endpoint.method} | \`${endpoint.path}\``;
     const row = rows.get(key) ?? { roles: new Set<string>(), anyToken: false, closed: false };
-    if (entry.actorType === 'ROLE') row.roles.add(entry.actorRef);
-    else if (entry.allowed) row.anyToken = true;
-    else row.closed = true;
     rows.set(key, row);
+    return row;
+  };
+  for (const call of effectiveAccess(ctx.specData).calls) {
+    if (call.actorType === 'ROLE') rowOf(call.endpointId)?.roles.add(call.actorRef);
+    else if (call.actorType === 'AUTHENTICATED') {
+      const row = rowOf(call.endpointId);
+      if (row) row.anyToken = true;
+    }
+  }
+  for (const [endpointId, endpoint] of Object.entries(endpoints)) {
+    if (!endpoint.denyAll) continue;
+    const row = rowOf(endpointId);
+    if (row) row.closed = true;
   }
   if (rows.size === 0) return [];
   const describe = (row: { roles: Set<string>; anyToken: boolean; closed: boolean }): string => {

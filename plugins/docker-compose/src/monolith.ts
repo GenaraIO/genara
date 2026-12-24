@@ -93,7 +93,7 @@ const OVERRIDDEN_NOTES: Record<string, (unenforced: boolean, serverless: boolean
   'Service-to-service call': () => 'Calls between services are direct calls inside the one app process, so there is no network hop to restrict.',
   'Relational database': (unenforced, serverless) =>
     `${serverless ? 'SQLite files in a named volume, no database server.' : 'One server container per engine with a named volume, one database per spec database or group.'} ${
-      unenforced ? 'The one app logs in as a single user, so a read-only arrow is not enforced here.' : 'Every arrow is read-write.'
+      unenforced ? 'The one app logs in as a single user, so a read-only connection is not enforced here.' : 'Every connection is read-write.'
     }`,
 };
 

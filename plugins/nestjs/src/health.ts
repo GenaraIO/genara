@@ -1,5 +1,4 @@
-import { applyModuleRegistration, type PluginContext } from '@genara-io/plugin-sdk';
-import { inUnit, optionsFor, referenceOf, unitsOf } from './units.js';
+import { applyModuleRegistration, buildAppUnits, inUnit, optionsFor, type PluginContext, referenceOf } from '@genara-io/plugin-sdk';
 
 const controller = (service: string, readiness: boolean): string => `import { Controller, Get } from '@nestjs/common';
 
@@ -33,7 +32,7 @@ export class HealthModule {}
 /** Liveness and readiness routes in every app, registered in its app module; the option health off writes none. */
 export async function writeHealth(ctx: PluginContext): Promise<void> {
   const own = referenceOf(ctx, 'genara/nestjs');
-  for (const unit of unitsOf(ctx)) {
+  for (const unit of buildAppUnits(ctx)) {
     const options = optionsFor(ctx, own, unit);
     if (options.health === false) continue;
     await ctx.workspace.write(inUnit(unit, 'src/health/health.controller.ts'), controller(unit.name, options.readiness !== false));

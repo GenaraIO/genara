@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { parseManifestV2, type PluginContext, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { assertDeterministic, runStack, stubSpec, type StackInput } from '@genara-io/plugin-testing';
+import { assertDeterministic, connectionsOf, ep, type Pair, runStack, type StackInput, stubSpec, tool } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
@@ -18,7 +18,6 @@ const load = (raw: unknown): PluginManifestV2 => {
 };
 
 type ProjectSpecification = PluginContext['specData'];
-const at = { x: 0, y: 0 };
 const stamps = { createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
 
 const stack = (specData: ProjectSpecification): StackInput => ({
@@ -45,22 +44,7 @@ const withTool = ({ endpointKey = 'resp', valkeyInstalled = true, otherTool = fa
     { id: 'genara/valkey', version: '0.1.0', enabled: true, configuration: { options: {} }, serviceIds: [], toolIds: valkeyInstalled ? ['t-cache', ...(otherTool ? ['t-other'] : [])] : [] },
   ];
   if (arrow) {
-    specData.workflows = {
-      'wf-kv': {
-        ...stamps,
-        id: 'wf-kv',
-        name: 'Cache',
-        elements: {
-          caller: { type: 'endpoint', endpointId: 'e-1', position: at },
-          cache: { type: 'externalTool', toolId: 't-cache', ...(endpointKey === null ? {} : { endpointKey }), position: at },
-          ...(otherTool ? { other: { type: 'externalTool', toolId: 't-other', endpointKey: 'resp', position: at } } : {}),
-        },
-        connectors: {
-          c1: { originId: 'caller', destinationId: 'cache' },
-          ...(otherTool ? { c2: { originId: 'caller', destinationId: 'other' } } : {}),
-        },
-      },
-    };
+    specData.connections = connectionsOf([ep('e-1'), tool('t-cache', endpointKey ?? undefined)], ...(otherTool ? [[ep('e-1'), tool('t-other', 'resp')] as Pair] : []));
   }
   return specData as unknown as ProjectSpecification;
 };

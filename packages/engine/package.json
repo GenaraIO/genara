@@ -1,6 +1,6 @@
 {
   "name": "@genara-io/engine",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": "Generation kernel for Genara plugins: apply a plugin stack, change sets, transitions, bundle loading and the runner protocol.",
   "homepage": "https://github.com/GenaraIO/genara/tree/main/packages/engine#readme",
   "repository": {

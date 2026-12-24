@@ -1,4 +1,4 @@
-import { buildAppUnits, definePlugin, HELPERS, type PluginContext } from '@genara-io/plugin-sdk';
+import { buildAppUnits, definePlugin, effectiveAccess, HELPERS, type PluginContext } from '@genara-io/plugin-sdk';
 import {
   buildAppTs,
   DATA_TS,
@@ -17,18 +17,9 @@ import {
 
 type Spec = PluginContext['specData'];
 
-// Endpoints an actor calls in a workflow: the same rule nestjs-monolith uses for its controllers.
+// Endpoints an actor calls: the same rule genara/nestjs uses for the controllers of a workload.
 function collectActorEndpoints(spec: Spec): Set<string> {
-  const reached = new Set<string>();
-  for (const workflow of Object.values(spec.workflows ?? {})) {
-    const elements = workflow.elements ?? {};
-    for (const connector of Object.values(workflow.connectors ?? {})) {
-      const origin = elements[connector.originId];
-      const target = elements[connector.destinationId];
-      if (origin?.type === 'actor' && target?.type === 'endpoint') reached.add(target.endpointId);
-    }
-  }
-  return reached;
+  return new Set(effectiveAccess(spec).calls.filter((call) => call.actorType !== 'SERVICE').map((call) => call.endpointId));
 }
 
 // Static assets of a UI are files, not pages: the route handler of the service serves them.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { parseManifestV2, type PluginContext, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { assertDeterministic, runStack, stubSpec, type StackInput } from '@genara-io/plugin-testing';
+import { assertDeterministic, runStack, type StackInput, stubSpec, workloadsOf } from '@genara-io/plugin-testing';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
 import { buildCommandName, buildRoutePath } from '../src/render';
@@ -15,9 +15,10 @@ type ProjectSpecification = PluginContext['specData'];
 const rootApp = (specData: ProjectSpecification): ProjectSpecification =>
   ({
     ...specData,
+    workloads: workloadsOf([{ name: 'app', serviceIds: Object.keys(specData.services ?? {}) }]),
     plugins: [
       ...((specData as { plugins?: unknown[] }).plugins ?? []),
-      { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: { groups: [{ name: 'app', serviceIds: Object.keys(specData.services ?? {}) }] }, rules: {} }, serviceIds: [] },
+      { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
     ],
   }) as ProjectSpecification;
 
@@ -129,7 +130,7 @@ describe('genara/nextjs', () => {
   });
 
   it('writes nothing without an app of genara/nestjs to join', async () => {
-    const input = stack({ ...spec(), services: {}, endpoints: {}, processes: {}, workflows: {} } as ProjectSpecification);
+    const input = stack({ ...spec(), services: {}, endpoints: {}, functions: {}, connections: {} } as ProjectSpecification);
     const store = new MemoryStore();
     const result = await runStack(store, input);
     expect(result.errors).toEqual([]);

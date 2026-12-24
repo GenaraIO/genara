@@ -7,7 +7,7 @@ const job = (name: string) => ({ name, schedule: '0 3 * * *', timezone: 'UTC', c
 const install = (id: string, cronJobIds?: string[], enabled = true) => ({ id, version: '1.0.0', enabled, configuration: {}, serviceIds: [], ...(cronJobIds ? { cronJobIds } : {}) });
 
 const spec = (plugins: ReturnType<typeof install>[]) =>
-  ({ name: 'p', slug: 'p', services: {}, endpoints: {}, processes: {}, workflows: {}, cronJobs: { j1: job('cleanup-a'), j2: job('cleanup-b'), j3: job('cleanup-c') }, plugins }) as unknown as ProjectSpecification;
+  ({ name: 'p', slug: 'p', services: {}, endpoints: {}, functions: {}, connections: {}, flows: {}, cronJobs: { j1: job('cleanup-a'), j2: job('cleanup-b'), j3: job('cleanup-c') }, plugins }) as unknown as ProjectSpecification;
 
 const names = (layout: { name: string }[]) => layout.map((entry) => entry.name);
 

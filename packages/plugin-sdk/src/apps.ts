@@ -1,18 +1,17 @@
 import type { AccessLevel, DatabaseKind } from '@genara-io/model';
-import type { DatabaseGroup, PluginContext, ServiceGroup } from './context.js';
+import type { DatabaseGroup, PluginConfig, PluginContext, ServiceGroup } from './context.js';
 import { mergeConfig } from './manifest-config.js';
-import { satisfies } from './semver.js';
 import { HELPERS } from './render/placeholders.js';
 import { databaseLayout, type PhysicalResource, type ResourceUse } from './databases.js';
 import {
   buildGraph,
   cronStartedServices,
   dedupe,
+  enterableServices,
   eventLinksOf,
   secretFilesDir,
   unreachableFrom,
   validate,
-  wholeCallsOf,
   type Edge,
   type Finding,
   type Graph,
@@ -20,45 +19,50 @@ import {
   type Workload,
 } from './graph.js';
 
-/** One app of the deployment: a service on its own, or a group of services that run as one process. `dir` is '' for the project root (genara/nestjs below 0.7.0 only). */
+/** One app of the deployment: a workload of the spec, or a service in none on its own. Every app lives in services/<name>. */
 export type AppUnit = { name: string; dir: string; serviceIds: string[]; grouped: boolean };
 
 const byName = (left: { name: string }, right: { name: string }): number => left.name.localeCompare(right.name);
 const byText = (left: string, right: string): number => left.localeCompare(right);
 
-type SpecReference = { id: string; configuration?: unknown; serviceIds?: string[] };
+type SpecReference = { id: string; configuration?: unknown; serviceIds?: string[]; serviceConfiguration?: Record<string, { options?: Record<string, unknown> }> };
 
-const referenceOf = (ctx: PluginContext, pluginId: string): SpecReference | undefined => {
+/** The entry of a plugin in the spec, found by its path or by its registry pin. */
+export function referenceOf(ctx: Pick<PluginContext, 'specData' | 'plugins'>, pluginId: string): SpecReference | undefined {
   const artifactId = ctx.plugins.get(pluginId)?.artifactId;
   return ((ctx.specData.plugins ?? []) as SpecReference[]).find((entry) => entry.id === pluginId || entry.id === artifactId);
-};
+}
 
-/** From this genara/nestjs version on, every group lives in services/<group>; older pins keep a whole-scope group at the root. */
-export const SERVICES_LAYOUT_FROM = '0.7.0';
+/** An app is in the scope of a plugin when the scope is empty or holds one of its services. */
+export const inScope = (unit: AppUnit, scope: string[] | undefined): boolean => !scope?.length || unit.serviceIds.some((id) => scope.includes(id));
+
+/** The path inside an app. */
+export const inUnit = (unit: Pick<AppUnit, 'dir'>, path: string): string => `${unit.dir}/${path}`;
+
+/** The options of a plugin for one app: the project's, with the override of its service for an app on its own. A workload of several takes the project's. */
+export function optionsFor(ctx: Pick<PluginContext, 'config'>, own: SpecReference | undefined, unit: AppUnit): PluginConfig['options'] {
+  const override = !unit.grouped ? own?.serviceConfiguration?.[unit.serviceIds[0]!]?.options : undefined;
+  return { ...ctx.config.options, ...override } as PluginConfig['options'];
+}
 
 /**
- * The apps of a project: the groups of genara/nestjs, every other service on its own. Below genara/nestjs 0.7.0 a group with
- * every service of the framework's scope lives at the root. Services of another framework plugin stay apps of their own.
+ * The apps of a project: the workloads of the spec, every other service on its own. With genara/nestjs scoped to some
+ * services, a workload holds only those; services of another framework stay apps of their own.
  */
 export function buildAppUnits(ctx: PluginContext): AppUnit[] {
   // A service is keyed by its id in the spec; a hand-built spec may leave the field out.
   const services: { id: string; name: string }[] = [];
   for (const [key, service] of Object.entries(ctx.specData.services ?? {})) services.push({ id: service.id ?? key, name: service.name });
   services.sort(byName);
-  const nestjs = referenceOf(ctx, 'genara/nestjs');
-  const info = ctx.plugins.get('genara/nestjs');
-  const served = new Map<string, { id: string; name: string }>();
-  for (const service of services) if (!nestjs?.serviceIds?.length || nestjs.serviceIds.includes(service.id)) served.set(service.id, service);
-  const groups = (info ? (mergeConfig(info.manifest, nestjs?.configuration as never).options.groups ?? []) : []) as ServiceGroup[];
-  const alwaysServices = satisfies(info?.version ?? '', `>=${SERVICES_LAYOUT_FROM}`);
+  const scope = referenceOf(ctx, 'genara/nestjs')?.serviceIds;
+  const served = new Set(services.filter((service) => !scope?.length || scope.includes(service.id)).map((service) => service.id));
   const grouped = new Set<string>();
   const units: AppUnit[] = [];
-  for (const group of groups) {
-    const members: string[] = [];
-    for (const id of group.serviceIds) if (served.has(id)) members.push(id);
+  for (const workload of Object.values(ctx.specData.workloads ?? {})) {
+    const members = workload.serviceIds.filter((id) => served.has(id) && !grouped.has(id));
     if (members.length === 0) continue;
     for (const id of members) grouped.add(id);
-    units.push({ name: group.name, dir: members.length === served.size && !alwaysServices ? '' : `services/${group.name}`, serviceIds: members, grouped: true });
+    units.push({ name: workload.name, dir: `services/${workload.name}`, serviceIds: members, grouped: true });
   }
   for (const service of services) if (!grouped.has(service.id)) units.push({ name: service.name, dir: `services/${service.name}`, serviceIds: [service.id], grouped: false });
   return units.sort(byName);
@@ -70,7 +74,7 @@ export type DatabaseFile = { name: string; databaseIds: string[]; members: strin
 /**
  * The files a plugin with a `groups` option over databases (genara/sqlite, genara/postgresql, genara/mongodb) puts the databases of
  * one kind in, relational unless named: each group over the databases that exist, then every other database alone under its own name.
- * An id the spec no longer has leaves its group, a group left empty is dropped. `services` are the services whose workflows reach any
+ * An id the spec no longer has leaves its group, a group left empty is dropped. `services` are the services whose connections reach any
  * database of the file, at the highest level.
  */
 export function buildDatabaseFiles(ctx: Pick<PluginContext, 'specData' | 'plugins'>, pluginId: string, kind: DatabaseKind = 'relational'): DatabaseFile[] {
@@ -133,7 +137,7 @@ function mergeMembersByApp(members: PhysicalResource['services'], apps: Map<stri
 /**
  * The graph with each file of a database plugin as one database named after the file: a group of spec databases is one database
  * of the deployment. A workload's uses of the members become one use of the file at the highest level. Other databases stay.
- * Each raise this brings (a higher level, or the tables of a member its workflows do not reach) is named in `warnings`, if the graph has them.
+ * Each raise this brings (a higher level, or the tables of a member its connections do not reach) is named in `warnings`, if the graph has them.
  */
 export function mergeDatabaseFiles<G extends GroupedGraph>(graph: G, files: DatabaseFile[]): G {
   const fileById = new Map<string, DatabaseFile>();
@@ -166,7 +170,7 @@ export function mergeDatabaseFiles<G extends GroupedGraph>(graph: G, files: Data
       const own = new Map(workload.databases.filter((use) => renamed.get(use.name) === name).map((use) => [use.name, use.level]));
       for (const member of file.members) {
         const level = own.get(member);
-        if (level === undefined) warnings.push(`${workload.name}: database group ${name} gives it ${merged.level} on ${member} too, which its workflows do not reach`);
+        if (level === undefined) warnings.push(`${workload.name}: database group ${name} gives it ${merged.level} on ${member} too, which its connections do not reach`);
         else if (rank(level) < rank(merged.level)) warnings.push(`${workload.name}: database ${member} is ${merged.level} through the group ${name}, ${level} alone`);
       }
     }
@@ -176,7 +180,7 @@ export function mergeDatabaseFiles<G extends GroupedGraph>(graph: G, files: Data
 }
 
 /** The pipeline file of an app: next to the app, or for the root app (whose folder holds the project pipeline itself) under ci/. */
-export const ciFileOf = (unit: Pick<AppUnit, 'name' | 'dir'>): string => (unit.dir === '' ? `ci/${unit.name}.gitlab-ci.yml` : `${unit.dir}/.gitlab-ci.yml`);
+export const ciFileOf = (unit: Pick<AppUnit, 'dir'>): string => `${unit.dir}/.gitlab-ci.yml`;
 
 /** A workload of the app graph: the merge of the workloads of its services. `serviceId` is the first member. */
 export type AppWorkload = Workload & { serviceIds: string[]; grouped: boolean; dir: string };
@@ -211,7 +215,7 @@ export function mergeUses(app: string, members: { name: string; uses: ResourceUs
   return [...merged.values()].sort(byName);
 }
 
-/** The arrows into and out of tools, with the services named by their app; two arrows that become one are listed once. */
+/** The connections into and out of tools, with the services named by their app; two that become one are listed once. */
 export function mapToolEdges(edges: ToolEdge[], appNames: Map<string, string>): ToolEdge[] {
   const mapped: ToolEdge[] = [];
   const seen = new Set<string>();
@@ -272,8 +276,8 @@ function mergeApp(unit: AppUnit, index: number, basePort: number, members: Workl
 }
 
 /**
- * What reachability walks over: the edges between apps, the arrows of tools (a tool an actor reaches is a root) and the
- * events between services, named by their app. An event inside one app is one process and links nothing.
+ * What reachability walks over: the edges between apps, the tool connections (a tool an actor reaches is a root) and the
+ * events between services, named by their app. An event inside one app is one workload and links nothing.
  */
 export function collectLinks(edges: Edge[], toolEdges: ToolEdge[], eventLinks: { from: string; to: string }[], appNames: Map<string, string>, roots: Set<string>): { from: string; to: string }[] {
   const links: { from: string; to: string }[] = [...edges];
@@ -292,7 +296,7 @@ export function collectLinks(edges: Edge[], toolEdges: ToolEdge[], eventLinks: {
 /**
  * The deployment graph with apps as workloads. A group is one workload: one identity, one port, the union of what its
  * services need (the highest database and bucket level, all secrets and variables). Calls between members vanish
- * (it is one process), calls over the border stay. Without groups it holds the same workloads as buildGraph.
+ * (it is one process), calls over the border stay. Without workloads it holds the same workloads as buildGraph.
  */
 export function buildAppGraph(ctx: PluginContext): AppGraph {
   const graph = buildGraph(ctx);
@@ -309,7 +313,7 @@ export function buildAppGraph(ctx: PluginContext): AppGraph {
   const warnings: string[] = [];
   const conflicts: Finding[] = [];
 
-  // The edges between apps: a call inside a group is one process, a route of a grouped callee sits under the folder of its service.
+  // The edges between apps: a call inside a workload stays in its process, a route of a grouped callee sits under the folder of its service.
   const mapped: Edge[] = [];
   const called = new Set<string>();
   for (const edge of graph.edges) {
@@ -323,9 +327,7 @@ export function buildAppGraph(ctx: PluginContext): AppGraph {
   }
   const edges = dedupe(mapped);
 
-  const canBeEntered = new Set<string>();
-  for (const endpoint of Object.values(ctx.specData.endpoints ?? {})) canBeEntered.add(endpoint.serviceId);
-  for (const whole of wholeCallsOf(ctx.specData)) if (whole.actorType === 'NAMED_ACTOR') canBeEntered.add(whole.serviceId);
+  const canBeEntered = enterableServices(ctx.specData);
 
   const workloads: AppWorkload[] = [];
   for (const [index, unit] of units.entries()) {

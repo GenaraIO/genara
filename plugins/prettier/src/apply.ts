@@ -1,5 +1,4 @@
-import { definePlugin } from '@genara-io/plugin-sdk';
-import { inScope, inUnit, optionsFor, referenceOf, unitsOf } from './units';
+import { buildAppUnits, definePlugin, inScope, inUnit, optionsFor, referenceOf } from '@genara-io/plugin-sdk';
 
 const IGNORE = `dist/
 coverage/
@@ -9,7 +8,7 @@ node_modules/
 export default definePlugin({
   async apply(ctx) {
     const own = referenceOf(ctx, 'genara/prettier');
-    for (const unit of unitsOf(ctx)) {
+    for (const unit of buildAppUnits(ctx)) {
       if (!inScope(unit, own?.serviceIds)) continue;
       const { semi, singleQuote, tabWidth, trailingComma } = optionsFor(ctx, own, unit);
       const config = { semi, singleQuote, tabWidth, trailingComma };

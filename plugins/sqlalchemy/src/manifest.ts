@@ -4,16 +4,16 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/sqlalchemy',
-  version: '0.12.0',
+  version: '0.13.0',
   displayName: 'SQLAlchemy',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
   description:
-    'SQLAlchemy 2.0 for a FastAPI service: the tables of every PostgreSQL database its workflows connect it to as declarative classes, an async engine per database and a session dependency. Migrations belong to the database, not the service.',
+    'SQLAlchemy 2.0 for a FastAPI service: the tables of every PostgreSQL database its connections reach as declarative classes, an async engine per database and a session dependency. Migrations belong to the database, not the service.',
   vendor: 'Genara',
   category: 'persistence',
   docsUrl: 'https://docs.sqlalchemy.org/en/20/orm/declarative_tables.html',
-  engines: { genara: '^2.6.0', spec: '^12.0.0' },
+  engines: { genara: '^2.7.0', spec: '^13.0.0' },
   main: 'src/apply.ts',
   ownedPaths: ['services/*/app/db/*.py', 'services/*/requirements.txt', 'services/*/.env-example'],
   dependencies: {

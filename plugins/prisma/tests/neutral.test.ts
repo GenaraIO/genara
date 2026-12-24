@@ -50,13 +50,6 @@ const sqliteRef = (groups: unknown[] = []) => ({
   configuration: { options: { groups }, rules: {} },
   serviceIds: [],
 });
-const nestRef = (groups: unknown[]) => ({
-  id: "genara/nestjs",
-  version: "0.3.0",
-  enabled: true,
-  configuration: { options: { groups }, rules: {} },
-  serviceIds: [],
-});
 
 const withTable = withDatabase(MINI_SPEC, "svc-api", "billing-api");
 

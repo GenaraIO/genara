@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import type { ProjectSpecification } from '@genara-io/model';
 import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { assertDeterministic, runStack, stubSpec, type StackInput } from '@genara-io/plugin-testing';
+import { assertDeterministic, connectionsOf, ep, ev, runStack, type StackInput, stubSpec } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module, { ACCOUNTS_TEMPLATE, STREAMS_TEMPLATE } from '../src/apply';
@@ -22,26 +22,13 @@ const load = (raw: unknown): PluginManifestV2 => {
 
 const CHART = 'deployment-config/app';
 
-const at = { x: 0, y: 0 };
 const stamps = { createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
 
 // MINI_SPEC's billing-api emits invoice.created from createInvoice and reads it back from listInvoices.
 function cleanEvents(): ProjectSpecification {
   const spec = structuredClone(MINI_SPEC) as ProjectSpecification;
   spec.events = { 'ev-inv': { ...stamps, id: 'ev-inv', name: 'invoice.created', payloadDataTypeId: 'dt-invoice' } } as unknown as ProjectSpecification['events'];
-  spec.workflows = {
-    ...spec.workflows,
-    'w-ev': {
-      ...stamps,
-      name: 'Rechnung anlegen',
-      elements: {
-        e: { type: 'endpoint', endpointId: 'e-2', position: at },
-        v: { type: 'event', eventId: 'ev-inv', eventType: 'intermediate', position: at },
-        r: { type: 'endpoint', endpointId: 'e-1', position: at },
-      },
-      connectors: { c1: { originId: 'e', destinationId: 'v' }, c2: { originId: 'v', destinationId: 'r' } },
-    },
-  } as unknown as ProjectSpecification['workflows'];
+  spec.connections = { ...spec.connections, ...connectionsOf([ep('e-2'), ev('ev-inv')], [ev('ev-inv'), ep('e-1')]) };
   return spec;
 }
 

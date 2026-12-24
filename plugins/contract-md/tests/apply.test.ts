@@ -73,20 +73,25 @@ describe('genara/contract-md', () => {
     expect(text).toContain('## Services\n\n—');
   });
 
-  it('lists enums, databases with tables, processes, workflows, jobs and tools', async () => {
+  it('lists enums, databases with tables, functions with their types, flows, jobs and tools', async () => {
     const next = structuredClone(MINI_SPEC) as unknown as Record<string, Record<string, unknown>>;
     next.enums = { e1: { id: 'e1', name: 'Status', members: [{ name: 'Open', value: 'OPEN' }] } };
     next.databases = { d1: { id: 'd1', name: 'main-db', description: 'The   store' } };
     next.tables = { t1: { id: 't1', databaseId: 'd1', name: 'invoice', columns: [{ name: 'id' }, { name: 'total' }] } };
-    next.processes = { p1: { id: 'p1', serviceId: Object.keys(MINI_SPEC.services)[0], name: 'Close month', description: 'Sums up' } };
-    next.workflows = { w1: { id: 'w1', name: 'Billing run', description: 'Runs monthly' } };
+    next.functions = {
+      p1: { id: 'p1', serviceId: Object.keys(MINI_SPEC.services)[0], name: 'Close month', description: 'Sums up' },
+      p2: { id: 'p2', serviceId: Object.keys(MINI_SPEC.services)[0], name: 'Price', description: '', inputDataTypeId: 'dt-invoice' },
+    };
+    next.flows = { w1: { id: 'w1', name: 'Billing run', description: 'Runs monthly', nodes: {}, edges: {} } };
     next.cronJobs = { c1: { id: 'c1', name: 'nightly', schedule: '0 3 * * *', timezone: 'UTC' } };
     next.externalTools = { x1: { id: 'x1', name: 'mailer', description: 'Sends mail' } };
     const text = (await render(next as unknown as Spec)).read(CONTRACT_PATH)!;
     expect(text).toContain('- **Status**: Open=OPEN');
     expect(text).toContain('- **main-db** — The store');
     expect(text).toContain('  - table `invoice`: id, total');
+    expect(text).toContain('**Functions**');
     expect(text).toContain('- Close month: Sums up');
+    expect(text).toContain('- Price (Invoice) → nothing');
     expect(text).toContain('- Billing run: Runs monthly');
     expect(text).toContain('- nightly (0 3 * * * UTC)');
     expect(text).toContain('- mailer: Sends mail');
