@@ -68,7 +68,7 @@
   "authenticated": "Any signed-in caller",
   "list.token": "valid token",
   "panel.authenticatedNote": "Anyone with a valid token may call the endpoints allowed here, whatever their roles. A closed endpoint (locked by the import) is shown as not allowed; allowing it here opens it to every valid token.",
-  "hint.unenforced": "No installed plugin enforces the role or sign-in rules of {services}, so the export refuses them. Install a plugin on these services that enforces access rules, such as Auth Guard for NestJS or FastAPI Auth Guard.",
+  "hint.unenforced": "No installed plugin enforces the role or sign-in rules of {services}, so the export refuses them. Install a plugin on these services that enforces access rules, or remove these rules.",
   "hint.closed_one": "{count} endpoint is closed for everyone: the import saw a sign-in check but could not read its rule. Allow the right callers here.",
   "hint.closed_other": "{count} endpoints are closed for everyone: the import saw a sign-in check but could not read their rule. Allow the right callers here.",
   "hint.worldShadows_one": "{count} public endpoint also allows other callers: {endpoints}. World lets everyone in, so the other entries have no effect.",

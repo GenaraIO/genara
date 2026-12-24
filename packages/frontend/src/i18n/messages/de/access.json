@@ -68,7 +68,7 @@
   "authenticated": "Jeder angemeldete Aufrufer",
   "list.token": "gültiges Token",
   "panel.authenticatedNote": "Wer ein gültiges Token hat, darf die hier erlaubten Endpunkte aufrufen, unabhängig von seinen Rollen. Ein gesperrter Endpunkt (vom Import geschlossen) erscheint als nicht erlaubt; hier erlaubt, ist er für jedes gültige Token offen.",
-  "hint.unenforced": "Kein installiertes Plugin setzt die Rollen- oder Anmelderegeln von {services} durch, darum lehnt der Export sie ab. Installiere auf diesen Services ein Plugin, das Zugriffsregeln durchsetzt, etwa Auth Guard für NestJS oder FastAPI Auth Guard.",
+  "hint.unenforced": "Kein installiertes Plugin setzt die Rollen- oder Anmelderegeln von {services} durch, darum lehnt der Export sie ab. Installiere auf diesen Services ein Plugin, das Zugriffsregeln durchsetzt, oder entferne diese Regeln.",
   "hint.closed_one": "{count} Endpunkt ist für alle gesperrt: Der Import sah eine Anmeldeprüfung, konnte ihre Regel aber nicht lesen. Erlaube hier die richtigen Aufrufer.",
   "hint.closed_other": "{count} Endpunkte sind für alle gesperrt: Der Import sah eine Anmeldeprüfung, konnte ihre Regel aber nicht lesen. Erlaube hier die richtigen Aufrufer.",
   "hint.worldShadows_one": "{count} öffentlicher Endpunkt erlaubt zusätzlich andere Aufrufer: {endpoints}. World lässt alle herein, die anderen Einträge wirken also nicht.",

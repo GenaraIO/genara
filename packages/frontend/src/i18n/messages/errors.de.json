@@ -704,7 +704,7 @@
     "ERR_ACCESS_AUTHENTICATED_REF_INVALID": "„Jeder angemeldete Aufrufer“ nennt niemanden bestimmten; sein Bezug ist immer „*“.",
     "ERR_ACCESS_DESCRIPTION_UNSUPPORTED": "Rollen und „jeder angemeldete Aufrufer“ liegen am Endpunkt und haben keine Beschreibung.",
     "ERR_PROJECT_IMPORT_ACCESS_CONFLICT": "Ein importierter Endpunkt hat zugleich Rollen und eine Anmelde-Ersatzregel; er kann nur eins davon haben.",
-    "ERR_EXPORT_ACCESS_UNENFORCED": "Ein Service hat Rollen- oder Anmelderegeln, die kein installiertes Plugin durchsetzt. Der Export ließe diese Endpunkte offen. Installiere ein Plugin, das den Zugriff durchsetzt: Auth Guard ab 1.10 für NestJS, FastAPI Auth Guard für FastAPI.",
+    "ERR_EXPORT_ACCESS_UNENFORCED": "Ein Service hat Rollen- oder Anmelderegeln, die kein installiertes Plugin durchsetzt. Der Export ließe diese Endpunkte offen. Installiere ein Plugin, das Zugriffsregeln durchsetzt, oder entferne diese Regeln.",
     "ERR_EXPORT_NAME_COLLISION": "Zwei Felder oder Datentypen bekämen im erzeugten Code denselben Namen, zum Beispiel „class“ und „class_“ in Python. Benenne eines davon um. Der Datentyp-Editor markiert das Feld.",
     "ERR_CLIENT_LEFTOVERS_RECHECK_FAILED": "Die aufgehobenen Regeln ließen sich nicht erneut prüfen. Versuch es gleich noch einmal.",
     "ERR_ORG_PROFILE_FORBIDDEN": "Nur Owner und Admins können das Profil der Organisation ändern.",

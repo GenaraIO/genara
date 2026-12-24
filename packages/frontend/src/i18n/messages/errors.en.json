@@ -693,7 +693,7 @@
     "ERR_ACCESS_AUTHENTICATED_REF_INVALID": "“Any signed-in caller” names nobody in particular; its reference is always “*”.",
     "ERR_ACCESS_DESCRIPTION_UNSUPPORTED": "Roles and “any signed-in caller” are stored on the endpoint and take no description.",
     "ERR_PROJECT_IMPORT_ACCESS_CONFLICT": "An imported endpoint has roles and a sign-in fallback at once; it can only have one.",
-    "ERR_EXPORT_ACCESS_UNENFORCED": "A service has role or sign-in rules that no installed plugin enforces, so the export would leave those endpoints open. Install a plugin that enforces access: Auth Guard 1.10 or newer for NestJS, FastAPI Auth Guard for FastAPI.",
+    "ERR_EXPORT_ACCESS_UNENFORCED": "A service has role or sign-in rules that no installed plugin enforces, so the export would leave those endpoints open. Install a plugin that enforces access rules, or remove these rules.",
     "ERR_EXPORT_NAME_COLLISION": "Two fields or data types would get the same name in the generated code, for example \"class\" and \"class_\" in Python. Rename one of them. The data type editor marks the field.",
     "ERR_CLIENT_LEFTOVERS_RECHECK_FAILED": "The kept rules could not be checked again. Try once more in a moment.",
     "ERR_ORG_PROFILE_FORBIDDEN": "Only owners and admins can change the organization's profile.",
