@@ -38,7 +38,10 @@ Run every `genara` command in the project folder.
          - author_id:uuid ref=authors
          - word_count:integer
          - created_at:timestamptz
+         - state:text default=draft
          - deleted_at:timestamptz?
+   enums:                          # fixed values; the name is a field type, the column stays text
+     - {name: ArticleState, values: [draft, published]}
    data-types:                     # field: name:TYPE, [] = list, ? = optional, then rules
      - name: ArticleInput          # the request body, with every rule of the task
        fields:
@@ -51,16 +54,19 @@ Run every `genara` command in the project folder.
        fields:
          - id:STRING
          - title:STRING
+         - state:ArticleState
          - deletedAt:STRING nullable
    endpoints:                      # every endpoint of the task; response: status and data type
      - {name: create article, method: POST, path: /articles, body: ArticleInput, response: 201 Article}
      - {name: list articles, method: GET, path: /articles, response: '200 Article[]'}
      - {name: get article, method: GET, path: '/articles/:id', response: 200 Article}
+     - {name: publish article, method: POST, path: '/articles/:id/publish', response: 200 Article}
      - {name: delete article, method: DELETE, path: '/articles/:id', response: 204}
    ```
 
    Column types: text, uuid, integer, bigint, boolean, decimal, float8, timestamptz, date, jsonb. Column names are
-   snake_case. Field types: STRING, INTEGER, DOUBLE, BOOLEAN, DATE or the name of a data type.
+   snake_case. Field types: STRING, INTEGER, DOUBLE, BOOLEAN, DATE or the name of a data type
+   or an enum.
 4. `genara model apply -f model.yaml`. It names every entry it refuses; correct the file and apply it again.
 5. `genara pull`. When it prints a `warning:`, correct `model.yaml`, apply and pull again before you write code.
 

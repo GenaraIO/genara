@@ -97,6 +97,9 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
   const projectPath = `/project-service/${encodeURIComponent(project)}`;
   const changes: ApplyChange[] = [];
   const refusals: CliError[] = [];
+  // The names of what was refused, and the entries that could not go in because they name one of those.
+  const refused = new Set<string>();
+  const waiting: string[] = [];
   const lists = new Map<string, Promise<Row[]>>();
   const existing = (path: string): Promise<Row[]> => {
     let rows = lists.get(path);
@@ -104,13 +107,15 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
     return rows;
   };
   // An answer the command line cannot explain (no login, no network) ends the run; a refusal waits for the end.
-  const attempt = async (about: string, run: () => Promise<void>): Promise<void> => {
+  const attempt = async (about: string, run: () => Promise<void>, entry?: Record<string, unknown>): Promise<void> => {
     try {
       await run();
     } catch (error) {
       const named = prefixed(error, about);
       if (!(named instanceof CliError) || !REFUSED.has(named.code)) throw named;
-      refusals.push(named);
+      if (entry && listWords(entry).some((word) => refused.has(word))) waiting.push(about);
+      else refusals.push(named);
+      if (entry) refused.add(String(entry.name));
     }
   };
   const write = (resource: string, base: string, entry: Record<string, unknown>): Promise<void> =>
@@ -127,7 +132,7 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
         rows.push({ id: typeof made?.id === 'string' ? made.id : name, name });
       }
       changes.push({ action: found ? 'update' : 'create', resource, name });
-    });
+    }, entry);
   // The one entry of a resource, for what may leave out whom it belongs to; undefined when there is none or a choice.
   const only = async (resource: 'services' | 'databases'): Promise<string | undefined> => {
     const names = new Set([...(model[resource] ?? []).map((entry) => String(entry.name)), ...(await existing(`${projectPath}/${resource}`)).map((row) => row.name ?? row.id)]);
@@ -172,8 +177,8 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
       changes.push({ action: 'link', resource: 'databases', name: `${database} to ${service}` });
     });
   }
-  if (refusals.length === 1) throw refusals[0];
-  if (refusals.length > 1) throw buildRefusals(refusals, changes.length);
+  if (refusals.length === 1 && waiting.length === 0) throw refusals[0];
+  if (refusals.length > 0) throw buildRefusals(refusals, waiting, changes.length);
   return changes;
 }
 
@@ -182,11 +187,18 @@ const REFUSED = new Set(['usage', 'not_found', 'conflict']);
 
 const MAX_REFUSALS = 12;
 
-function buildRefusals(refusals: CliError[], applied: number): CliError {
+/** Every word of an entry but its own name, for the names it refers to: `200 Book[]` holds Book. */
+function listWords({ name: _name, ...entry }: Record<string, unknown>): string[] {
+  // Names of the model: letters, digits, _, $ and -.
+  return JSON.stringify(entry).match(/[\w$-]+/g) ?? [];
+}
+
+function buildRefusals(refusals: CliError[], waiting: string[], applied: number): CliError {
   const lines = refusals.slice(0, MAX_REFUSALS).map((refusal) => `  - ${refusal.message}`);
   const more = refusals.length > MAX_REFUSALS ? [`  - and ${refusals.length - MAX_REFUSALS} more`] : [];
+  if (waiting.length > 0) more.push(`  waiting for what was refused above: ${waiting.join(', ')}`);
   const hints = [...new Set(refusals.map((refusal) => refusal.hint).filter((hint): hint is string => !!hint))].slice(0, 3);
-  return new CliError('usage', [`${refusals.length} entries were refused, ${applied} applied:`, ...lines, ...more].join('\n'), [...hints, 'Correct the file and apply it again: what is there already is only updated.'].join('\n'));
+  return new CliError('usage', [`${refusals.length === 1 ? '1 entry was' : `${refusals.length} entries were`} refused, ${applied} applied:`, ...lines, ...more].join('\n'), [...hints, 'Correct the file and apply it again: what is there already is only updated.'].join('\n'));
 }
 
 /** The services each database of the file names under `services`. */

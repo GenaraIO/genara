@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { expandEndpoint, expandField, expandResponse, expandShortForms, expandTable } from '../src/short-forms';
+import { expandEndpoint, expandEnum, expandField, expandResponse, expandShortForms, expandTable } from '../src/short-forms';
 
 const field = { isRequired: true, isArray: false };
 
@@ -62,6 +62,12 @@ describe('a table in short', () => {
     expect(expandTable(body, [books])).toMatchObject({ foreignKeys: [{ columnIds: ['a'], targetTableId: 't-books', targetColumnIds: ['c2'] }], indexes: [{ unique: false, columns: [{ columnId: 'a' }] }] });
   });
 
+  it('quotes a bare word as the default of a text column, and leaves SQL alone', () => {
+    const defaults = (columns: unknown[]) => (expandTable({ columns }, []).columns as { default?: string }[]).map((column) => column.default);
+    expect(defaults(['a:text default=open', "b:text default='x'", 'c:timestamptz default=now()', 'd:integer default=0', 'e:boolean default=false', 'f:text? default=NULL'])).toEqual(["'open'", "'x'", 'now()', '0', 'false', 'NULL']);
+    expect(defaults([{ name: 'a', type: 'integer', default: 3 }])).toEqual(['3']);
+  });
+
   it('names the spelling a camelCase column needs, every one at once (benchmark)', () => {
     expect(() => expandTable({ columns: ['bookId:uuid', 'loanedAt:text'] }, [])).toThrow('book_id instead of bookId, loaned_at instead of loanedAt');
   });
@@ -71,6 +77,15 @@ describe('a table in short', () => {
     expect(() => expandTable({ columns: ['a:text index'] }, [])).toThrow('"index" is no rule of a column');
     expect(() => expandTable({ columns: [{ name: 'a', type: 'text', notNull: true }] }, [])).toThrow('notNull is no field of a column');
     expect(() => expandTable({ columns: ['a:uuid ref=nope'] }, [books])).toThrow('no table nope to refer to');
+  });
+});
+
+describe('an enum in short', () => {
+  it('takes its values, whose names they are, and tells numbers from texts', () => {
+    expect(expandEnum({ name: 'Color', values: ['red', 'green'] })).toEqual({ name: 'Color', kind: 'string', members: [{ name: 'red', value: 'red' }, { name: 'green', value: 'green' }] });
+    expect(expandEnum({ name: 'Size', members: [1, 2] })).toMatchObject({ kind: 'number', members: [{ name: '1', value: 1 }, { name: '2', value: 2 }] });
+    const stored = { name: 'Color', kind: 'string', members: [{ name: 'Red', value: 'r' }] };
+    expect(expandEnum(stored)).toEqual(stored);
   });
 });
 

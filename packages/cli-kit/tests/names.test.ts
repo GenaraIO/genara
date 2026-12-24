@@ -35,6 +35,13 @@ describe('names where ids are asked for', () => {
     expect([refused.message, refused.hint, refused.status]).toEqual(['service orders has no endpoint yet', 'genara model endpoints create --service orders', 422]);
   });
 
+  it('writes a field whose type names an enum as the type of its values with the enum', async () => {
+    const enums = { '/project-service/p/enums': [{ id: 'e1', name: 'State', kind: 'string' }, { id: 'e2', name: 'Size', kind: 'number' }] } as Record<string, unknown>;
+    const fields = [{ name: 'a', type: 'State' }, { name: 'b', type: 'Size' }, { name: 'c', type: 'Order' }, { name: 'd', type: 'STRING' }, { name: 'e', type: 'Nope' }];
+    const request = await resolveNames({ method: 'POST', path: '/project-service/p/data-types', body: { fields } }, async (path) => enums[path] ?? lists[path]);
+    expect(request.body as unknown).toEqual({ fields: [{ name: 'a', type: 'STRING', enumId: 'e1' }, { name: 'b', type: 'INTEGER', enumId: 'e2' }, { name: 'c', type: D1 }, { name: 'd', type: 'STRING' }, { name: 'e', type: 'Nope' }] });
+  });
+
   it('leaves ids, unknown names and other paths alone', async () => {
     calls.length = 0;
     expect((await resolveNames({ method: 'GET', path: `/project-service/p/services/${S1}` }, list)).path).toBe(`/project-service/p/services/${S1}`);

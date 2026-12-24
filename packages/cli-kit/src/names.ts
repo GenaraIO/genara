@@ -21,9 +21,11 @@ function resourceOfKey(key: string): string | undefined {
   return undefined;
 }
 
+const BUILT_IN = new Set(['STRING', 'INTEGER', 'DOUBLE', 'BOOLEAN', 'DATE']);
+
 export type ListCall = (path: string) => Promise<unknown>;
 
-type Entry = { id: string; name?: string };
+type Entry = { id: string; name?: string; kind?: string };
 
 const rowsOf = (answer: unknown): Entry[] => {
   const rows = Array.isArray(answer) ? answer : ((answer as { data?: unknown } | null)?.data ?? []);
@@ -42,14 +44,25 @@ export class NameResolver {
     private readonly list: ListCall,
   ) {}
 
-  async idOf(resource: string, value: string): Promise<string> {
-    if (ID.test(value) || !NAMED.has(resource)) return value;
+  private rows(resource: string): Promise<Entry[]> {
     let rows = this.lists.get(resource);
     if (!rows) {
       rows = this.list(`${this.base}/${resource}`).then(rowsOf, () => []);
       this.lists.set(resource, rows);
     }
-    const matches = (await rows).filter((row) => row.name === value);
+    return rows;
+  }
+
+  /** What a field has for the name of an enum as its type: the built-in type of the values and the enum's id. */
+  async enumTypeOf(name: string): Promise<{ type: string; enumId: string } | undefined> {
+    if (ID.test(name) || BUILT_IN.has(name)) return undefined;
+    const row = (await this.rows('enums')).find((each) => each.name === name);
+    return row && { type: row.kind === 'number' ? 'INTEGER' : 'STRING', enumId: row.id };
+  }
+
+  async idOf(resource: string, value: string): Promise<string> {
+    if (ID.test(value) || !NAMED.has(resource)) return value;
+    const matches = (await this.rows(resource)).filter((row) => row.name === value);
     if (matches.length > 1) {
       throw new CliError('usage', `${matches.length} ${resource} are called "${value}"`, `Name one by its id: ${matches.map((row) => row.id).join(', ')}.`);
     }
@@ -72,6 +85,8 @@ async function resolveBody(body: unknown, resolver: NameResolver, depth = 0, par
     else if (resource && Array.isArray(value)) out[key] = await Promise.all(value.map((item) => (typeof item === 'string' ? resolver.idOf(resource, item) : item)));
     else out[key] = await resolveBody(value, resolver, depth + 1, key);
   }
+  // No data type of that name: `status:OrderStatus` may name an enum.
+  if (parent === 'fields' && out.enumId === undefined && typeof out.type === 'string') Object.assign(out, await resolver.enumTypeOf(out.type));
   return out;
 }
 

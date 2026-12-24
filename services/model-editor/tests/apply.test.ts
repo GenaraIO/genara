@@ -120,6 +120,16 @@ describe('genara model apply', () => {
     expect(api.writes.map((write) => (write.body as { name: string }).name)).toEqual(['good']);
   });
 
+  it('lists what only waits for a refused entry apart from the refusals', async () => {
+    const send = async (request: ApiRequest): Promise<unknown> => {
+      if (request.method === 'GET') return [];
+      throw new CliError('usage', request.path.endsWith('data-types') ? 'bad field' : 'no data type in this project');
+    };
+    const file = 'data-types:\n  - {name: Book, fields: [id:STRING]}\nendpoints:\n  - {name: List, service: shop, path: /a, response: "200 Book[]"}\n';
+    const refused = applyModel(readModelFile('x.yaml', file), 'shop', send);
+    await expect(refused).rejects.toThrow('1 entry was refused, 0 applied:\n  - data-types Book: bad field\n  waiting for what was refused above: endpoints List');
+  });
+
   it('applies the model file the skill shows', async () => {
     const skill = readFileSync(new URL('../../../skills/genara/SKILL.md', import.meta.url), 'utf8');
     // The first fenced yaml block, indented by the list it stands in.
@@ -127,7 +137,7 @@ describe('genara model apply', () => {
     const tables = [{ id: 't1', name: 'authors', columns: [{ id: 'id', name: 'id', primaryKey: true }] }];
     const api = fakeApi({});
     const changes = await applyModel(readModelFile('model.yaml', yaml), 'shop', async (request) => api.send(await expandShortForms(request, async () => tables)));
-    expect(changes).toHaveLength(11);
+    expect(changes).toHaveLength(13);
     expect(api.writes.find((write) => (write.body as { name?: string }).name === 'articles')!.body).toMatchObject({ foreignKeys: [{ columnIds: ['author_id'], targetTableId: 't1', targetColumnIds: ['id'] }] });
   });
 });

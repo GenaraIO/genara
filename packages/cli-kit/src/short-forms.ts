@@ -125,6 +125,18 @@ function readColumn(value: unknown): ReadColumn {
   return read;
 }
 
+// One bare word, not a call such as now(), a quoted text or a number: on a text column it can only mean the text.
+const BARE_WORD = /^[A-Za-z][\w-]*$/;
+const SQL_WORDS = new Set(['null', 'current_timestamp', 'current_date', 'current_time']);
+
+/** The default as SQL, as the API stores it: a bare word on a text column gets its quotes. */
+function writeDefault(column: Entry): Entry {
+  if (column.default === undefined || column.default === null) return column;
+  const value = String(column.default);
+  const text = column.type === 'text' && BARE_WORD.test(value) && !SQL_WORDS.has(value.toLowerCase());
+  return { ...column, default: text ? `'${value}'` : value };
+}
+
 /** The table a name or an id means, with its columns. */
 function findTable(tables: TableRow[], key: string): TableRow {
   const table = tables.find((row) => row.id === key) ?? tables.find((row) => row.name === key);
@@ -171,7 +183,7 @@ export function expandTable(body: Entry, tables: TableRow[], stored?: TableRow):
     if (renamed.length > 0) throw refuse(`column names are lower case with underscores: ${renamed.map((name) => `${snake(name)} instead of ${name}`).join(', ')}`, 'Only columns are written this way; fields of data types and paths keep their camelCase names.');
     const invalid = read.find(({ column }) => typeof column.type === 'string' && !(COLUMN_TYPES as readonly string[]).includes(column.type));
     if (invalid) throw refuse(`column ${String(invalid.column.name)}: unknown type "${String(invalid.column.type)}"`, COLUMN_HINT);
-    columns = read.map(({ column }) => ({ id: stored?.columns?.find((own) => own.name === column.name)?.id ?? column.name, ...column }));
+    columns = read.map(({ column }) => ({ id: stored?.columns?.find((own) => own.name === column.name)?.id ?? column.name, ...writeDefault(column) }));
     next.columns = columns;
     const refs = read.flatMap(({ column, ref }) => {
       if (!ref) return [];
@@ -203,6 +215,15 @@ export function expandTable(body: Entry, tables: TableRow[], stored?: TableRow):
   return next;
 }
 
+/** An enum for the API: `values: [red, green]` lists the members, whose names are their values. */
+export function expandEnum(body: Entry): Entry {
+  const { values, ...rest } = body;
+  const given = values ?? rest.members;
+  if (!Array.isArray(given)) return body;
+  const members = given.map((member) => (isEntry(member) ? member : { name: String(member), value: member }));
+  return { kind: members.every((member) => typeof member.value === 'number') ? 'number' : 'string', ...rest, members };
+}
+
 // A status, then the data type with [] for a list; either may stand alone: `201 Book`, `200 Book[]`, `204`, `Book`.
 const RESPONSE = /^(?:([1-5]\d\d)\b\s*:?\s*)?([A-Za-z_$][\w$-]*)?(\[\])?$/;
 
@@ -231,7 +252,7 @@ export function expandEndpoint(body: Entry): Entry {
 
 const WRITES = new Set(['POST', 'PUT', 'PATCH']);
 // /project-service/<project>/<resource>[/<id>], and the endpoints of a service.
-const WRITTEN = /^(\/project-service\/[^/]+)\/(?:services\/[^/]+\/(endpoints)|(data-types|tables))(?:\/([^/]+))?$/;
+const WRITTEN = /^(\/project-service\/[^/]+)\/(?:services\/[^/]+\/(endpoints)|(data-types|tables|enums))(?:\/([^/]+))?$/;
 
 /** The request with the short forms of its body written out; `list` answers the tables a table refers to. */
 export async function expandShortForms<T extends { method: string; path: string; body?: unknown }>(request: T, list: (path: string) => Promise<unknown>): Promise<T> {
@@ -239,6 +260,7 @@ export async function expandShortForms<T extends { method: string; path: string;
   if (!match || !isEntry(request.body)) return request;
   const [, base, endpoints, resource, id] = match;
   if (endpoints) return { ...request, body: expandEndpoint(request.body) };
+  if (resource === 'enums') return { ...request, body: expandEnum(request.body) };
   if (resource === 'data-types') return Array.isArray(request.body.fields) ? { ...request, body: { ...request.body, fields: request.body.fields.map(expandField) } } : request;
   const answer = id !== undefined || namedTables(request.body).length > 0 ? await list(`${base}/tables`) : [];
   const tables = (Array.isArray(answer) ? answer : ((answer as { data?: unknown } | null)?.data ?? [])) as TableRow[];
