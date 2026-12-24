@@ -71,8 +71,11 @@ describe('project routes', () => {
     expect((await list('search=list&limit=2')).total).toBe(3);
     // A plugin that is switched off counts for nothing.
     expect(await names('plugins=genara/nestjs,genara/fastapi')).toEqual(['LIST Apple']);
+    // A pin of the platform names the namespace by its id.
+    await install('p3', zebra, '027bd348-7ed2-4d31-8ab2-e85d5cf965a9/nestjs', true);
+    expect(await names('plugins=genara/nestjs&sort=name')).toEqual(['LIST Apple', 'List zebra']);
     expect((await list('search=apple')).data[0]!.pluginIds).toEqual(['genara/nestjs']);
-    expect((await list('search=zebra')).facets.pluginIds).toEqual(['genara/nestjs']);
+    expect((await list('search=zebra')).facets.pluginIds).toEqual(['027bd348-7ed2-4d31-8ab2-e85d5cf965a9/nestjs', 'genara/nestjs']);
   });
 
   it('finds a project by a name only it has, case ignored, never by a name two share', async () => {
