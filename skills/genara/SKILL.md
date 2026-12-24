@@ -77,7 +77,8 @@ The pull generates routes, status codes, request validation (400, also for unkno
 database client and `main.ts`, which listens on `PORT` on every address. All of it works as it is. Do not write or change
 it by hand, least of all in `databases/`.
 
-- `services/<service>/README.md` lists the database client and the commands. Read it first.
+- `services/<service>/README.md` shows the calls of the database client, a test and the commands. Read it first; there is
+  no need to read the generated client.
 - `services/<service>/src/<service>.service.ts`: write one method per endpoint here.
 - `services/<service>/src/<service>.controller.ts`: replace each `//Your code comes here` with a call of that method,
   such as `return this.<service>.createArticle(body);`.
@@ -90,8 +91,8 @@ In `services/<service>/`: `bun install`, `bun run build`, then `bun run start:pr
 first. The port comes from `PORT`, the database file from `DATABASE_URL`; a relative path counts from this folder.
 
 `bun run test` runs `src/**/*.test.ts` and migrates the database first. A test needs no server: it calls the methods of
-the service class, `new <Service>Service(new <Database>PrismaService())`. It imports `describe`, `it` and `expect` from
-`bun:test`.
+the service class. The README of the service has an example to copy. `describe`, `it`, `expect` and `beforeAll` all come
+from an import of `bun:test`; none is global.
 
 When the task asks for scripts in the project root, these are enough. `exec` lets `kill` stop the server.
 
