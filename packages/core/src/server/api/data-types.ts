@@ -7,8 +7,8 @@ import { buildDataTypeView, buildEndpointView } from '../../modeling/views';
 import { Prisma } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
 import { createDataTypeRequestSchema, updateDataTypeSchema, type DataTypeField } from '../../schemas/data-type';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
-import { cutDrawnElements } from './workflow-support';
-import { buildBlocked, buildCanDelete, checkDeletePlan, failure, findDrawingWorkflows, isCascade, validateBody, type CanDelete, type ProjectRow } from './support';
+import { cutElements } from './graph-support';
+import { buildBlocked, buildCanDelete, checkDeletePlan, failure, findConnectionGroups, isCascade, validateBody, type CanDelete, type ProjectRow } from './support';
 
 const NOT_FOUND = 'ERR_DATA_TYPE_NOT_FOUND';
 const ENDPOINT_COLUMNS = ['query_param_datatype_id', 'path_param_datatype_id', 'body_datatype_id', 'header_datatype_id', 'form_datatype_id'] as const;
@@ -236,7 +236,7 @@ async function readCanDelete(project: ProjectRow, id: string): Promise<CanDelete
     db.endpointResponseAssociation.findMany({ where: { project_id: project.id, data_type_id: id }, select: { endpoint: { select: { id: true, name: true, method: true, path: true } } } }),
     db.derivation.findMany({ where: { project_id: project.id, base_data_type_id: id }, select: { data_type: { select: { id: true, name: true } } } }),
   ]);
-  const drawing = await findDrawingWorkflows(project.id, events.map((event) => event.id));
+  const connected = await findConnectionGroups(project.id, events.map((event) => event.id));
   const describeEndpoint = (row: { name: string; method: string; path: string }) => `${row.method} ${row.path} (${row.name})`;
   return buildCanDelete([
     { type: 'field', label: 'Fields', items: fields.map((row) => ({ id: row.id, label: `${row.data_type.name}.${row.name}` })) },
@@ -244,7 +244,7 @@ async function readCanDelete(project: ProjectRow, id: string): Promise<CanDelete
     { type: 'event', label: 'Events', items: events.map((row) => ({ id: row.id, label: row.name })) },
     { type: 'endpoint-response', label: 'Endpoint responses', items: responses.map((row) => ({ id: row.endpoint.id, label: describeEndpoint(row.endpoint) })) },
     { type: 'derived-data-type', label: 'Data types derived from this one', items: derived.map((row) => ({ id: row.data_type.id, label: row.data_type.name })) },
-    { type: 'workflow', label: 'Workflows', items: drawing.map((row) => ({ id: row.id, label: row.name })) },
+    ...connected,
   ]);
 }
 
@@ -252,7 +252,7 @@ async function readCanDelete(project: ProjectRow, id: string): Promise<CanDelete
 async function deleteCuttingReferences(projectId: string, id: string, name: string): Promise<void> {
   await getDb().$transaction(async (tx) => {
     const events = await tx.event.findMany({ where: { project_id: projectId, payload_data_type_id: id }, select: { id: true, name: true } });
-    await cutDrawnElements(tx, projectId, events.map((event) => event.id));
+    await cutElements(tx, projectId, events.map((event) => event.id));
     for (const event of events) await recordVersion(tx, { projectId, entityType: 'EVENT', entityId: event.id, entityName: event.name, action: 'DELETED', state: null });
     await tx.event.deleteMany({ where: { project_id: projectId, payload_data_type_id: id } });
 

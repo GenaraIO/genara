@@ -1,4 +1,33 @@
 -- CreateTable
+CREATE TABLE "actor" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "project_id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "description" TEXT,
+    "identity_kind" TEXT NOT NULL,
+    "role" TEXT,
+    "created_at" DATETIME NOT NULL,
+    "updated_at" DATETIME NOT NULL,
+    CONSTRAINT "actor_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "project" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "connection" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "project_id" TEXT NOT NULL,
+    "from_type" TEXT NOT NULL,
+    "from_id" TEXT NOT NULL,
+    "from_endpoint_key" TEXT,
+    "to_type" TEXT NOT NULL,
+    "to_id" TEXT NOT NULL,
+    "to_endpoint_key" TEXT,
+    "access" TEXT,
+    "created_at" DATETIME NOT NULL,
+    "updated_at" DATETIME NOT NULL,
+    CONSTRAINT "connection_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "project" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- CreateTable
 CREATE TABLE "cron_job" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "project_id" TEXT NOT NULL,
@@ -99,8 +128,7 @@ CREATE TABLE "endpoint" (
     "body_datatype_id" TEXT,
     "header_datatype_id" TEXT,
     "form_datatype_id" TEXT,
-    "allowed_roles" JSONB NOT NULL,
-    "authenticated_access" BOOLEAN,
+    "deny_all" BOOLEAN NOT NULL DEFAULT false,
     "created_at" DATETIME NOT NULL,
     "updated_at" DATETIME NOT NULL,
     CONSTRAINT "endpoint_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "project" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
@@ -220,6 +248,20 @@ CREATE TABLE "field" (
 );
 
 -- CreateTable
+CREATE TABLE "flow" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "project_id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "description" TEXT NOT NULL,
+    "nodes" JSONB NOT NULL DEFAULT '{}',
+    "edges" JSONB NOT NULL DEFAULT '{}',
+    "canvas_version" INTEGER NOT NULL DEFAULT 0,
+    "created_at" DATETIME NOT NULL,
+    "updated_at" DATETIME NOT NULL,
+    CONSTRAINT "flow_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "project" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- CreateTable
 CREATE TABLE "local_plugin" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "path" TEXT NOT NULL,
@@ -256,19 +298,6 @@ CREATE TABLE "predefined_data_type" (
     "sort_order" INTEGER NOT NULL DEFAULT 0,
     "created_at" DATETIME NOT NULL,
     "updated_at" DATETIME NOT NULL
-);
-
--- CreateTable
-CREATE TABLE "process" (
-    "id" TEXT NOT NULL PRIMARY KEY,
-    "project_id" TEXT NOT NULL,
-    "service_id" TEXT NOT NULL,
-    "name" TEXT NOT NULL,
-    "description" TEXT NOT NULL,
-    "created_at" DATETIME NOT NULL,
-    "updated_at" DATETIME NOT NULL,
-    CONSTRAINT "process_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "project" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "process_service_id_fkey" FOREIGN KEY ("service_id") REFERENCES "service" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
@@ -322,6 +351,23 @@ CREATE TABLE "service" (
 );
 
 -- CreateTable
+CREATE TABLE "service_function" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "project_id" TEXT NOT NULL,
+    "service_id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "description" TEXT NOT NULL,
+    "input_data_type_id" TEXT,
+    "output_data_type_id" TEXT,
+    "created_at" DATETIME NOT NULL,
+    "updated_at" DATETIME NOT NULL,
+    CONSTRAINT "service_function_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "project" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "service_function_service_id_fkey" FOREIGN KEY ("service_id") REFERENCES "service" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "service_function_input_data_type_id_fkey" FOREIGN KEY ("input_data_type_id") REFERENCES "data_type" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "service_function_output_data_type_id_fkey" FOREIGN KEY ("output_data_type_id") REFERENCES "data_type" ("id") ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+-- CreateTable
 CREATE TABLE "variable_service_association" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "project_id" TEXT NOT NULL,
@@ -336,18 +382,22 @@ CREATE TABLE "variable_service_association" (
 );
 
 -- CreateTable
-CREATE TABLE "workflow" (
+CREATE TABLE "workload" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "project_id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
-    "description" TEXT NOT NULL,
-    "elements" JSONB NOT NULL DEFAULT '{}',
-    "connectors" JSONB NOT NULL DEFAULT '{}',
-    "canvas_version" INTEGER NOT NULL DEFAULT 0,
+    "description" TEXT,
+    "service_ids" JSONB NOT NULL DEFAULT '[]',
     "created_at" DATETIME NOT NULL,
     "updated_at" DATETIME NOT NULL,
-    CONSTRAINT "workflow_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "project" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+    CONSTRAINT "workload_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "project" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
+
+-- CreateIndex
+CREATE UNIQUE INDEX "actor_project_id_name_key" ON "actor"("project_id", "name");
+
+-- CreateIndex
+CREATE INDEX "connection_project_id_idx" ON "connection"("project_id");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "cron_job_project_id_name_key" ON "cron_job"("project_id", "name");
@@ -425,13 +475,10 @@ CREATE INDEX "field_project_id_idx" ON "field"("project_id");
 CREATE UNIQUE INDEX "field_parent_data_type_id_name_key" ON "field"("parent_data_type_id", "name");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "flow_project_id_name_key" ON "flow"("project_id", "name");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "plugin_installation_project_id_plugin_id_key" ON "plugin_installation"("project_id", "plugin_id");
-
--- CreateIndex
-CREATE INDEX "process_service_id_idx" ON "process"("service_id");
-
--- CreateIndex
-CREATE UNIQUE INDEX "process_project_id_name_key" ON "process"("project_id", "name");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "project_slug_key" ON "project"("slug");
@@ -443,6 +490,18 @@ CREATE INDEX "rule_set_project_id_idx" ON "rule_set"("project_id");
 CREATE UNIQUE INDEX "service_project_id_name_key" ON "service"("project_id", "name");
 
 -- CreateIndex
+CREATE INDEX "service_function_service_id_idx" ON "service_function"("service_id");
+
+-- CreateIndex
+CREATE INDEX "service_function_input_data_type_id_idx" ON "service_function"("input_data_type_id");
+
+-- CreateIndex
+CREATE INDEX "service_function_output_data_type_id_idx" ON "service_function"("output_data_type_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "service_function_project_id_name_key" ON "service_function"("project_id", "name");
+
+-- CreateIndex
 CREATE INDEX "variable_service_association_project_id_idx" ON "variable_service_association"("project_id");
 
 -- CreateIndex
@@ -452,5 +511,5 @@ CREATE INDEX "variable_service_association_variable_id_idx" ON "variable_service
 CREATE UNIQUE INDEX "variable_service_association_service_id_variable_id_key" ON "variable_service_association"("service_id", "variable_id");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "workflow_project_id_name_key" ON "workflow"("project_id", "name");
+CREATE UNIQUE INDEX "workload_project_id_name_key" ON "workload"("project_id", "name");
 

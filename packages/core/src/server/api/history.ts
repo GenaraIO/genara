@@ -18,7 +18,8 @@ const FEED_MAX = 500;
 const ENTITY_LABELS: Record<string, string> = {
   SERVICE: 'service', ENDPOINT: 'endpoint', DATA_TYPE: 'data type', PROJECT: 'project', ENVIRONMENT_VARIABLE: 'environment variable',
   RELATION: 'relation', TABLE: 'table', COLLECTION: 'collection', DATABASE: 'database', EXTERNAL_TOOL: 'external tool', ENUM: 'enum',
-  EVENT: 'event', PROCESS: 'process', CRON_JOB: 'cron job', WORKFLOW: 'workflow', PLUGIN: 'plugin',
+  EVENT: 'event', PROCESS: 'process', FUNCTION: 'function', CRON_JOB: 'cron job', WORKFLOW: 'workflow', FLOW: 'flow',
+  CONNECTION: 'connection', ACTOR: 'actor', WORKLOAD: 'workload', PLUGIN: 'plugin',
 };
 
 const readText = (value: unknown): string | null => (typeof value === 'string' ? value : null);
@@ -150,11 +151,10 @@ async function restoreEndpoint(tx: Tx, project: ProjectRow, id: string, state: S
     service_id: serviceId, name: readText(state.name) ?? 'endpoint', method, path, description: readText(state.description),
     query_param_datatype_id: link('queryParamDatatypeId'), path_param_datatype_id: link('pathParamDatatypeId'), body_datatype_id: link('bodyDatatypeId'),
     header_datatype_id: link('headerDatatypeId'), form_datatype_id: link('formDatatypeId'),
-    ...(Array.isArray(state.allowedRoles) ? { allowed_roles: state.allowedRoles as Prisma.InputJsonValue } : {}),
-    ...(typeof state.authenticatedAccess === 'boolean' ? { authenticated_access: state.authenticatedAccess } : {}),
+    ...(typeof state.denyAll === 'boolean' ? { deny_all: state.denyAll } : {}),
     updated_at: now,
   };
-  await tx.endpoint.upsert({ where: { id }, update: data, create: { id, project_id: project.id, allowed_roles: [], ...data, created_at: now } });
+  await tx.endpoint.upsert({ where: { id }, update: data, create: { id, project_id: project.id, ...data, created_at: now } });
   await tx.endpointResponseAssociation.deleteMany({ where: { project_id: project.id, endpoint_id: id } });
   // A response without a data type answers without a body and has nothing to lose.
   const kept = responses.filter((row) => !readText(row.dataTypeId) || alive.has(readText(row.dataTypeId)!));

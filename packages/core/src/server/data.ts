@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@libsql/client';
+import { readLegacyProjects, writeSpec13 } from './spec-13';
 
 // Database env key of the SQLite plugin: the name in capitals, dashes as underscores, then _DATABASE_URL.
 const buildEnvKey = (name: string): string => `${name.toUpperCase().replace(/-/g, '_')}_DATABASE_URL`;
@@ -42,9 +43,14 @@ export async function prepareData(databases: string[]): Promise<void> {
         .filter((entry) => entry.isDirectory() && !done.has(entry.name))
         .map((entry) => entry.name)
         .sort();
+      // A database still on spec 12 is read before the migration that drops its workflows and converted after it.
+      const legacy = pending.length > 0 ? await readLegacyProjects(client) : undefined;
       for (const migration of pending) {
         await client.executeMultiple(readFileSync(join(folder, migration, 'migration.sql'), 'utf8'));
         await client.execute({ sql: 'INSERT INTO _genara_migrations (name, applied_at) VALUES (?, ?)', args: [migration, new Date().toISOString()] });
+      }
+      if (legacy && (await readLegacyProjects(client)) === undefined) {
+        for (const line of await writeSpec13(client, legacy)) console.log(`spec 13: ${line}`);
       }
     } finally {
       client.close();

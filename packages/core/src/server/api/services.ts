@@ -4,25 +4,25 @@ import { recordVersion } from '../../history';
 import { buildEndpointView, buildServiceView } from '../../modeling/views';
 import { createServiceSchema, updateServiceSchema } from '../../schemas/service';
 import { handleEndpoints } from './endpoints';
-import { handleProcesses } from './processes';
 import { conflict, created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import {
   buildBlocked,
   buildCanDelete,
   checkDeletePlan,
-  findDrawingWorkflows,
+  findConnectionGroups,
   isCascade,
   pickCopyName,
   validateBody,
   type CanDelete,
   type ProjectRow,
 } from './support';
-import { cutDrawnElements } from './workflow-support';
+import { cutElements } from './graph-support';
+import { dropServiceFromWorkloads } from './workloads';
 
 const NOT_FOUND = 'ERR_SERVICE_NOT_FOUND';
 const NAME_MAX = 100;
 const BASE_URL_MAX = 200;
-const PROCESS_NAME_MAX = 100;
+const FUNCTION_NAME_MAX = 100;
 
 const findService = (projectId: string, id: string) => getDb().service.findFirst({ where: { id, project_id: projectId } });
 
@@ -90,17 +90,17 @@ async function updateService(project: ProjectRow, id: string, request: ApiReques
 // What goes with a service; the calls it makes are no reference to it, so they never block.
 async function readCanDelete(project: ProjectRow, id: string): Promise<CanDelete> {
   const db = getDb();
-  const [endpoints, processes, links] = await Promise.all([
+  const [endpoints, functions, links] = await Promise.all([
     db.endpoint.findMany({ where: { service_id: id }, select: { id: true, name: true, method: true, path: true } }),
-    db.process.findMany({ where: { service_id: id }, select: { id: true, name: true } }),
+    db.serviceFunction.findMany({ where: { service_id: id }, select: { id: true, name: true } }),
     db.variableServiceAssociation.findMany({ where: { service_id: id }, select: { id: true, environment_variables: { select: { key: true } } } }),
   ]);
-  const drawing = await findDrawingWorkflows(project.id, [id, ...endpoints.map((endpoint) => endpoint.id), ...processes.map((process) => process.id)]);
+  const connected = await findConnectionGroups(project.id, [...endpoints.map((endpoint) => endpoint.id), ...functions.map((fn) => fn.id)]);
   return buildCanDelete([
     { type: 'endpoint', label: 'Endpoints', items: endpoints.map((row) => ({ id: row.id, label: `${row.method} ${row.path} (${row.name})` })) },
-    { type: 'process', label: 'Processes', items: processes.map((row) => ({ id: row.id, label: row.name })) },
+    { type: 'function', label: 'Functions', items: functions.map((row) => ({ id: row.id, label: row.name })) },
     { type: 'variable-association', label: 'Variable associations', items: links.map((row) => ({ id: row.id, label: row.environment_variables.key })) },
-    { type: 'workflow', label: 'Workflows', items: drawing.map((row) => ({ id: row.id, label: row.name })) },
+    ...connected,
   ]);
 }
 
@@ -116,13 +116,14 @@ async function deleteService(project: ProjectRow, id: string, request: ApiReques
   }
   await db.$transaction(async (tx) => {
     const endpoints = await tx.endpoint.findMany({ where: { service_id: id }, select: { id: true, name: true } });
-    const processes = await tx.process.findMany({ where: { service_id: id }, select: { id: true, name: true } });
-    await cutDrawnElements(tx, project.id, [id, ...endpoints.map((endpoint) => endpoint.id), ...processes.map((process) => process.id)]);
+    const functions = await tx.serviceFunction.findMany({ where: { service_id: id }, select: { id: true, name: true } });
+    await cutElements(tx, project.id, [...endpoints.map((endpoint) => endpoint.id), ...functions.map((fn) => fn.id)]);
+    await dropServiceFromWorkloads(tx, project.id, id);
     for (const endpoint of endpoints) {
       await recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: endpoint.id, entityName: endpoint.name, action: 'DELETED', state: null });
     }
-    for (const process of processes) {
-      await recordVersion(tx, { projectId: project.id, entityType: 'PROCESS', entityId: process.id, entityName: process.name, action: 'DELETED', state: null });
+    for (const fn of functions) {
+      await recordVersion(tx, { projectId: project.id, entityType: 'FUNCTION', entityId: fn.id, entityName: fn.name, action: 'DELETED', state: null });
     }
     await recordVersion(tx, { projectId: project.id, entityType: 'SERVICE', entityId: id, entityName: service.name, action: 'DELETED', state: null });
     await tx.service.delete({ where: { id } });
@@ -130,23 +131,23 @@ async function deleteService(project: ProjectRow, id: string, request: ApiReques
   return ok({ success: true });
 }
 
-// A copy with endpoints, processes and variable links; workflows draw the original by id and stay with it.
+// A copy with endpoints, functions and variable links; connections and flows name the original by id and stay with it.
 async function duplicateService(project: ProjectRow, id: string): Promise<ApiResponse> {
   const db = getDb();
   const source = await db.service.findFirst({
     where: { id, project_id: project.id },
-    include: { endpoint: { include: { endpoint_response_association: true } }, process: true, variable_service_association: true },
+    include: { endpoint: { include: { endpoint_response_association: true } }, service_function: true, variable_service_association: true },
   });
   if (!source) return notFound(NOT_FOUND);
-  const [services, tools, processes] = await Promise.all([
+  const [services, tools, functions] = await Promise.all([
     db.service.findMany({ where: { project_id: project.id }, select: { name: true, base_url: true } }),
     db.externalTool.findMany({ where: { project_id: project.id }, select: { name: true } }),
-    db.process.findMany({ where: { project_id: project.id }, select: { name: true } }),
+    db.serviceFunction.findMany({ where: { project_id: project.id }, select: { name: true } }),
   ]);
   const name = pickCopyName(source.name, new Set([...services, ...tools].map((row) => row.name)), NAME_MAX);
   const takenUrls = new Set(services.flatMap((row) => (row.base_url ? [row.base_url] : [])));
   const baseUrl = source.base_url ? pickCopyName(source.base_url, takenUrls, BASE_URL_MAX) : null;
-  const processNames = new Set(processes.map((row) => row.name));
+  const functionNames = new Set(functions.map((row) => row.name));
   const now = new Date();
   const copy = await db.$transaction(async (tx) => {
     const made = await tx.service.create({
@@ -160,7 +161,7 @@ async function duplicateService(project: ProjectRow, id: string): Promise<ApiRes
           id: endpointId, project_id: project.id, service_id: made.id, name: endpoint.name, method: endpoint.method, path: endpoint.path,
           description: endpoint.description, query_param_datatype_id: endpoint.query_param_datatype_id, path_param_datatype_id: endpoint.path_param_datatype_id,
           body_datatype_id: endpoint.body_datatype_id, header_datatype_id: endpoint.header_datatype_id, form_datatype_id: endpoint.form_datatype_id,
-          allowed_roles: endpoint.allowed_roles ?? [], authenticated_access: endpoint.authenticated_access, created_at: now, updated_at: now,
+          deny_all: endpoint.deny_all, created_at: now, updated_at: now,
         },
       });
       if (endpoint.endpoint_response_association.length > 0) {
@@ -174,10 +175,15 @@ async function duplicateService(project: ProjectRow, id: string): Promise<ApiRes
       const saved = await tx.endpoint.findUniqueOrThrow({ where: { id: endpointId }, include: { endpoint_response_association: true } });
       await recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: endpointId, entityName: endpoint.name, action: 'CREATED', state: buildEndpointView(saved) });
     }
-    for (const process of source.process) {
-      const processName = pickCopyName(process.name, processNames, PROCESS_NAME_MAX);
-      processNames.add(processName);
-      await tx.process.create({ data: { id: randomUUID(), project_id: project.id, service_id: made.id, name: processName, description: process.description, created_at: now, updated_at: now } });
+    for (const fn of source.service_function) {
+      const functionName = pickCopyName(fn.name, functionNames, FUNCTION_NAME_MAX);
+      functionNames.add(functionName);
+      await tx.serviceFunction.create({
+        data: {
+          id: randomUUID(), project_id: project.id, service_id: made.id, name: functionName, description: fn.description,
+          input_data_type_id: fn.input_data_type_id, output_data_type_id: fn.output_data_type_id, created_at: now, updated_at: now,
+        },
+      });
     }
     if (source.variable_service_association.length > 0) {
       await tx.variableServiceAssociation.createMany({
@@ -201,7 +207,6 @@ export async function handleServices(request: ApiRequest, project: ProjectRow): 
     return null;
   }
   if (nested === 'endpoints') return handleEndpoints({ ...request, segments: rest }, project, id);
-  if (nested === 'processes') return handleProcesses({ ...request, segments: rest }, project, id);
   if (!nested) {
     if (method === 'GET') {
       const row = await findService(project.id, id);

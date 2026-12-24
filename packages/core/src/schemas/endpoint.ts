@@ -49,6 +49,8 @@ export const createEndpointSchema = endpointParameterDataTypeIdsSchema
     description: descriptionSchema(),
     responseBody: endpointBodyRefSchema.optional(),
     responseDataTypes: z.array(responseDataTypeSchema).optional(),
+    // Closed to every caller, a connection or not: the deny-all marker (spec 13.0.0).
+    denyAll: z.boolean().optional(),
   })
   .strict();
 
@@ -88,6 +90,7 @@ export const endpointResponseSchema = z.looseObject({
   bodyDatatypeId: z.string().nullish(),
   headerDatatypeId: z.string().nullish(),
   formDatatypeId: z.string().nullish(),
+  denyAll: z.boolean().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

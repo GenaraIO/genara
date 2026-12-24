@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { getDb } from '../../db';
 import { recordVersion } from '../../history';
 import { buildCronJobView } from '../../modeling/views';
-import { createCronJobSchema, updateCronJobSchema } from '../../schemas/process';
+import { createCronJobSchema, updateCronJobSchema } from '../../schemas/cron-job';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
-import { cutDrawnElements } from './workflow-support';
-import { failure, readDrawnCanDelete, refuseDrawnDelete, validateBody, type ProjectRow } from './support';
+import { cutElements } from './graph-support';
+import { failure, readConnectedCanDelete, refuseConnectedDelete, validateBody, type ProjectRow } from './support';
 
 const NOT_FOUND = 'ERR_CRON_JOB_NOT_FOUND';
 const NAME_EXISTS = 'ERR_CRON_JOB_NAME_EXISTS';
@@ -55,10 +55,10 @@ async function updateCronJob(project: ProjectRow, id: string, request: ApiReques
 async function deleteCronJob(project: ProjectRow, id: string, request: ApiRequest): Promise<ApiResponse> {
   const cronJob = await findCronJob(project.id, id);
   if (!cronJob) return notFound(NOT_FOUND);
-  const refused = refuseDrawnDelete(request, await readDrawnCanDelete(project.id, id), 'ERR_CRON_JOB_IN_USE');
+  const refused = refuseConnectedDelete(request, await readConnectedCanDelete(project.id, id), 'ERR_CRON_JOB_IN_USE');
   if (refused) return refused;
   await getDb().$transaction(async (tx) => {
-    await cutDrawnElements(tx, project.id, [id]);
+    await cutElements(tx, project.id, [id]);
     await recordVersion(tx, { projectId: project.id, entityType: 'CRON_JOB', entityId: id, entityName: cronJob.name, action: 'DELETED', state: null });
     await tx.cronJob.delete({ where: { id } });
   });
@@ -84,6 +84,6 @@ export async function handleCronJobs(request: ApiRequest, project: ProjectRow): 
     if (method === 'PATCH' || method === 'PUT') return updateCronJob(project, id, request);
     return method === 'DELETE' ? deleteCronJob(project, id, request) : null;
   }
-  if (nested === 'can-delete' && method === 'GET') return (await findCronJob(project.id, id)) ? ok(await readDrawnCanDelete(project.id, id)) : notFound(NOT_FOUND);
+  if (nested === 'can-delete' && method === 'GET') return (await findCronJob(project.id, id)) ? ok(await readConnectedCanDelete(project.id, id)) : notFound(NOT_FOUND);
   return null;
 }

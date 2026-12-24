@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../../db';
 import { recordVersion } from '../../history';
-import { buildEndpointView, buildWorkflowView } from '../../modeling/views';
+import { buildEndpointView } from '../../modeling/views';
 import { createEndpointSchema, updateEndpointSchema, type ResponseDataType } from '../../schemas/endpoint';
 import { conflict, created, notFound, ok, refused, type ApiRequest, type ApiResponse } from './respond';
-import { cutDrawnElements, readWorkflowLabels } from './workflow-support';
-import { buildBlocked, buildCanDelete, checkDeletePlan, failure, findDrawingWorkflows, isCascade, validateBody, type CanDelete, type ProjectRow } from './support';
+import { readFlowViews } from './flows';
+import { cutElements } from './graph-support';
+import { buildBlocked, buildCanDelete, checkDeletePlan, failure, findConnectionGroups, isCascade, validateBody, type CanDelete, type ProjectRow } from './support';
 
 const NOT_FOUND = 'ERR_ENDPOINT_NOT_FOUND';
 const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH']);
@@ -18,6 +19,7 @@ type Payload = {
   description?: string;
   responseBody?: { dataTypeId?: string };
   responseDataTypes?: ResponseDataType[];
+  denyAll?: boolean;
 } & Partial<Record<(typeof PARAMETER_FIELDS)[number], string | null>>;
 
 const includeResponses = { endpoint_response_association: true } as const;
@@ -89,7 +91,7 @@ async function createEndpoint(project: ProjectRow, serviceId: string, request: A
         id, project_id: project.id, service_id: serviceId, name: payload.name!, method, path: payload.path!, description: payload.description || null,
         query_param_datatype_id: payload.queryParamDatatypeId || null, path_param_datatype_id: payload.pathParamDatatypeId || null,
         body_datatype_id: payload.bodyDatatypeId || null, header_datatype_id: payload.headerDatatypeId || null, form_datatype_id: payload.formDatatypeId || null,
-        allowed_roles: [], created_at: now, updated_at: now,
+        deny_all: payload.denyAll ?? false, created_at: now, updated_at: now,
       },
     });
     const responses = pickResponses(payload) ?? [];
@@ -135,6 +137,7 @@ async function updateEndpoint(project: ProjectRow, serviceId: string, id: string
         ...(payload.method !== undefined ? { method } : {}),
         ...(payload.path !== undefined ? { path } : {}),
         ...(payload.description !== undefined ? { description: payload.description || null } : {}),
+        ...(payload.denyAll !== undefined ? { deny_all: payload.denyAll } : {}),
         ...Object.fromEntries(Object.entries(columns).filter(([, value]) => value !== undefined).map(([key, value]) => [key, value || null])),
         updated_at: now,
       },
@@ -148,11 +151,11 @@ async function updateEndpoint(project: ProjectRow, serviceId: string, id: string
 
 // Only what draws the endpoint blocks it; the data types it answers with stay and lose just the link.
 async function readCanDelete(project: ProjectRow, endpoint: NonNullable<Awaited<ReturnType<typeof findEndpoint>>>): Promise<CanDelete> {
-  const workflows = await findDrawingWorkflows(project.id, [endpoint.id]);
+  const connected = await findConnectionGroups(project.id, [endpoint.id]);
   const types = await getDb().dataType.findMany({ where: { project_id: project.id, id: { in: endpoint.endpoint_response_association.flatMap((row) => row.data_type_id ?? []) } }, select: { id: true, name: true } });
   const names = new Map(types.map((type) => [type.id, type.name]));
   return buildCanDelete(
-    [{ type: 'workflow', label: 'Workflows', items: workflows.map((row) => ({ id: row.id, label: row.name })) }],
+    connected,
     [{ type: 'endpoint-response', label: 'Response data types', items: endpoint.endpoint_response_association.map((row) => ({ id: row.id, label: row.data_type_id ? `${row.http_status_code} ${names.get(row.data_type_id) ?? row.data_type_id}` : `${row.http_status_code} no body` })) }],
   );
 }
@@ -167,19 +170,16 @@ async function deleteEndpoint(project: ProjectRow, serviceId: string, id: string
     if (planError) return planError;
   }
   await getDb().$transaction(async (tx) => {
-    await cutDrawnElements(tx, project.id, [id]);
+    await cutElements(tx, project.id, [id]);
     await recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: id, entityName: endpoint.name, action: 'DELETED', state: null });
     await tx.endpoint.delete({ where: { id } });
   });
   return ok({ success: true });
 }
 
-// The workflows that draw the endpoint, as the canvas list reads them.
+// The flows that show the endpoint, as the flow list reads them.
 async function readLineage(project: ProjectRow, id: string): Promise<ApiResponse> {
-  const drawing = new Set((await findDrawingWorkflows(project.id, [id])).map((row) => row.id));
-  if (drawing.size === 0) return ok([]);
-  const [rows, labels] = await Promise.all([getDb().workflow.findMany({ where: { id: { in: [...drawing] } }, orderBy: { created_at: 'asc' } }), readWorkflowLabels(getDb(), project.id)]);
-  return ok(rows.map((row) => buildWorkflowView(row, labels)));
+  return ok(await readFlowViews(project.id, (graph) => Object.values(graph.nodes).some((node) => node.ref.id === id)));
 }
 
 /** Answers `services/:serviceId/endpoints/...`; null when the path is one no module answers yet. */

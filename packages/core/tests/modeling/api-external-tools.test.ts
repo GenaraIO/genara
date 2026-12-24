@@ -60,7 +60,7 @@ describe('external tool routes', () => {
     expect((await call('DELETE', `${base()}/missing`)).status).toBe(404);
   });
 
-  it('blocks a delete while a plugin is installed on the tool or a workflow draws it', async () => {
+  it('blocks a delete while a plugin is installed on the tool, and while connections hold it unless a cascade carries the plan', async () => {
     const tool = bodyOf<Tool>(await call('POST', base(), { name: 'runner' }));
     const now = new Date();
     const install = await getDb().pluginInstallation.create({
@@ -74,14 +74,14 @@ describe('external tool routes', () => {
     expect(blocked.body).toMatchObject({ code: 'ERR_EXTERNAL_TOOL_IN_USE' });
 
     await getDb().pluginInstallation.delete({ where: { id: install.id } });
-    await getDb().workflow.create({
-      data: { id: crypto.randomUUID(), project_id: projectId, name: 'flow', description: '', elements: { e1: { type: 'externalTool', toolId: tool.id } }, connectors: {}, created_at: now, updated_at: now },
-    });
+    const world = bodyOf<{ id: string; name: string }[]>(await call('GET', `project/${slug}/actors`)).find((actor) => actor.name === 'World')!;
+    const flow = bodyOf<{ id: string }>(await call('POST', `project/${slug}/flows`, { name: 'flow' }));
+    await call('POST', `project/${slug}/connections`, { from: { type: 'actor', id: world.id }, to: { type: 'externalTool', id: tool.id }, flowId: flow.id });
     const drawn = await call('DELETE', `${base()}/${tool.id}`);
     expect(drawn.status).toBe(409);
-    expect((drawn.body as { params: { workflows: string } }).params.workflows).toBe('flow');
-    await getDb().workflow.deleteMany({ where: { project_id: projectId } });
-    expect((await call('DELETE', `${base()}/${tool.id}`)).status).toBe(200);
+    const params = (drawn.body as { params: { flows: string; planHash: string } }).params;
+    expect(params.flows).toBe('flow');
+    expect((await call('DELETE', `${base()}/${tool.id}`, {}, `cascade=true&plan=${params.planHash}`)).status).toBe(200);
   });
 
   it('writes history for each change and restores a tool, also one that was deleted', async () => {
@@ -101,55 +101,19 @@ describe('external tool routes', () => {
     expect((await restore(1)).body).toMatchObject({ code: 'ERR_EXTERNAL_TOOL_NAME_TAKEN' });
   });
 
-  it('links a service to a tool as a workflow arrow, lists it as access, and takes it away again', async () => {
+  it('lists as access what the connections into a tool grant, per caller and endpoint key, with the flows that draw them', async () => {
     const service = bodyOf<{ id: string }>(await call('POST', `project/${slug}/services`, { name: 'caller' }));
-    await call('POST', `project/${slug}/services/${service.id}/endpoints`, { name: 'Ping', method: 'GET', path: '/ping' });
+    const ping = bodyOf<{ id: string }>(await call('POST', `project/${slug}/services/${service.id}/endpoints`, { name: 'Ping', method: 'GET', path: '/ping' }));
     const tool = bodyOf<Tool>(await call('POST', base(), { name: 'registry' }));
-
-    const linked = await call('POST', `${base()}/${tool.id}/links`, { serviceId: service.id });
-    expect(linked.status).toBe(201);
-    const { workflowId } = bodyOf<{ workflowId: string }>(linked);
-    expect((await call('POST', `${base()}/${tool.id}/links`, { serviceId: service.id, endpointKey: 'push' })).status).toBe(201);
-    const access = bodyOf<Tool>(await call('GET', `${base()}/${tool.id}`)).access;
-    expect(access).toEqual([
-      { actorType: 'SERVICE', actorRef: service.id, endpointKey: null, workflows: [{ id: workflowId, name: 'Accesses of caller' }] },
-      { actorType: 'SERVICE', actorRef: service.id, endpointKey: 'push', workflows: [{ id: workflowId, name: 'Accesses of caller' }] },
+    const flow = bodyOf<{ id: string }>(await call('POST', `project/${slug}/flows`, { name: 'Push' }));
+    const to = (endpointKey?: string) => ({ type: 'externalTool', id: tool.id, ...(endpointKey ? { endpointKey } : {}) });
+    expect((await call('POST', `project/${slug}/connections`, { from: { type: 'endpoint', id: ping.id }, to: to() })).status).toBe(201);
+    expect((await call('POST', `project/${slug}/connections`, { from: { type: 'endpoint', id: ping.id }, to: to('push'), flowId: flow.id })).status).toBe(201);
+    expect((await call('POST', `project/${slug}/connections`, { from: { type: 'endpoint', id: ping.id }, to: to('../x') })).status).toBe(400);
+    expect(bodyOf<Tool>(await call('GET', `${base()}/${tool.id}`)).access).toEqual([
+      { actorType: 'SERVICE', actorRef: service.id, endpointKey: null, flows: [] },
+      { actorType: 'SERVICE', actorRef: service.id, endpointKey: 'push', flows: [{ id: flow.id, name: 'Push' }] },
     ]);
     expect(bodyOf<Tool[]>(await call('GET', base())).find((row) => row.id === tool.id)?.access).toHaveLength(2);
-
-    expect((await call('DELETE', `${base()}/${tool.id}`)).status).toBe(409);
-    expect((await call('DELETE', `${base()}/${tool.id}/links/${service.id}`, {}, 'endpointKey=push')).status).toBe(204);
-    expect(bodyOf<Tool>(await call('GET', `${base()}/${tool.id}`)).access).toHaveLength(1);
-    expect((await call('DELETE', `${base()}/${tool.id}/links/${service.id}`)).status).toBe(204);
-    expect(bodyOf<Tool>(await call('GET', `${base()}/${tool.id}`)).access).toEqual([]);
-    expect((await call('DELETE', `${base()}/${tool.id}`)).status).toBe(200);
-  });
-
-  it('refuses a link to an unknown tool or service, a service without a way to call, and a bad key', async () => {
-    const tool = bodyOf<Tool>(await call('POST', base(), { name: 'strict-tool' }));
-    const bare = bodyOf<{ id: string }>(await call('POST', `project/${slug}/services`, { name: 'bare' }));
-    expect((await call('POST', `${base()}/missing/links`, { serviceId: bare.id })).status).toBe(404);
-    expect((await call('POST', `${base()}/${tool.id}/links`, { serviceId: 'missing' })).body).toEqual({ code: 'ERR_SERVICE_NOT_FOUND' });
-    expect((await call('POST', `${base()}/${tool.id}/links`, { serviceId: bare.id })).body).toMatchObject({ code: 'ERR_SERVICE_HAS_NO_ENDPOINT' });
-    expect((await call('POST', `${base()}/${tool.id}/links`, { serviceId: bare.id, endpointKey: '../x' })).status).toBe(400);
-    expect((await call('DELETE', `${base()}/${tool.id}/links/missing`)).status).toBe(404);
-  });
-
-  it('names the other workflows when an arrow is withdrawn but the access still stands', async () => {
-    const service = bodyOf<{ id: string }>(await call('POST', `project/${slug}/services`, { name: 'second-caller' }));
-    const endpoint = bodyOf<{ id: string }>(await call('POST', `project/${slug}/services/${service.id}/endpoints`, { name: 'Ping', method: 'GET', path: '/ping' }));
-    const tool = bodyOf<Tool>(await call('POST', base(), { name: 'shared-tool' }));
-    await call('POST', `${base()}/${tool.id}/links`, { serviceId: service.id });
-    const now = new Date();
-    await getDb().workflow.create({
-      data: {
-        id: crypto.randomUUID(), project_id: projectId, name: 'by hand', description: '', created_at: now, updated_at: now,
-        elements: { a: { type: 'endpoint', endpointId: endpoint.id }, b: { type: 'externalTool', toolId: tool.id } },
-        connectors: { c: { originId: 'a', destinationId: 'b' } },
-      },
-    });
-    const withdrawn = await call('DELETE', `${base()}/${tool.id}/links/${service.id}`);
-    expect(withdrawn.status).toBe(409);
-    expect(withdrawn.body).toMatchObject({ code: 'ERR_ACCESS_DRAWN_IN_WORKFLOWS', params: { workflows: 'by hand' } });
   });
 });

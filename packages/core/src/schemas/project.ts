@@ -108,11 +108,11 @@ export const projectBySlugSchema = z.looseObject({
 
 export const DUPLICATE_VARIABLE_MODES = ["none", "keys", "values"] as const;
 
-// The specification always comes along; these are the parts a copy may leave behind.
+// The specification always comes along, connections included; these are the parts a copy may leave behind.
 export const duplicateProjectSchema = projectSchema
   .pick({ name: true, slug: true, description: true })
   .extend({
-    workflows: z.boolean(),
+    flows: z.boolean(),
     variables: z.enum(DUPLICATE_VARIABLE_MODES),
     repository: z.boolean(),
   })

@@ -12,7 +12,7 @@ const { prepareData } = await import('../../src/server/data');
 const { call, createTestProject, bodyOf } = await import('./api-call');
 const { getDb } = await import('../../src/db');
 
-type Endpoint = { id: string; name: string; method: string; path: string; bodyDatatypeId: string | null; responseDataTypes: { httpStatusCode: number; dataTypeId: string; isArray: boolean }[] };
+type Endpoint = { id: string; name: string; method: string; path: string; bodyDatatypeId: string | null; denyAll?: boolean; responseDataTypes: { httpStatusCode: number; dataTypeId: string; isArray: boolean }[] };
 
 let projectId = '';
 let slug = '';
@@ -97,21 +97,22 @@ describe('endpoint routes', () => {
     expect(feed.map((entry) => entry.action).sort()).toEqual(['CREATED', 'DELETED']);
   });
 
-  it('blocks the delete of an endpoint a workflow draws, lists it in the lineage and cuts it out on a cascade', async () => {
-    const endpoint = bodyOf<Endpoint>(await call('POST', base(), { name: 'Drawn', method: 'GET', path: '/drawn' }));
-    const now = new Date();
-    await getDb().workflow.create({ data: { id: crypto.randomUUID(), project_id: projectId, name: 'Flow', description: '', elements: { box: { type: 'endpoint', endpointId: endpoint.id }, other: { type: 'actor', name: 'Ann' } }, connectors: { c1: { originId: 'other', destinationId: 'box' } }, created_at: now, updated_at: now } });
+  it('blocks the delete of an endpoint with connections, lists the flows that show it as its lineage and cuts it out on a cascade', async () => {
+    const endpoint = bodyOf<Endpoint>(await call('POST', base(), { name: 'Drawn', method: 'GET', path: '/drawn', denyAll: true }));
+    expect(endpoint).toMatchObject({ denyAll: true });
+    const admin = bodyOf<{ id: string }>(await call('POST', `project/${slug}/actors`, { name: 'Ann' }));
+    const flow = bodyOf<{ id: string }>(await call('POST', `project/${slug}/flows`, { name: 'Flow' }));
+    await call('POST', `project/${slug}/connections`, { from: { type: 'actor', id: admin.id }, to: { type: 'endpoint', id: endpoint.id }, flowId: flow.id });
     const blocked = await call('DELETE', `${base()}/${endpoint.id}`);
     expect(blocked.status).toBe(409);
-    expect((blocked.body as { code: string; params: { references: { type: string }[] } }).params.references[0]?.type).toBe('workflow');
-    const lineage = bodyOf<{ name: string; elements: { label: string }[] }[]>(await call('GET', `${base()}/${endpoint.id}/lineage`));
+    expect((blocked.body as { code: string; params: { references: { type: string }[] } }).params.references.map((group) => group.type)).toEqual(['connection', 'flow']);
+    const lineage = bodyOf<{ name: string; nodes: { ref: { label: string } }[] }[]>(await call('GET', `${base()}/${endpoint.id}/lineage`));
     expect(lineage.map((row) => row.name)).toEqual(['Flow']);
-    expect(lineage[0]?.elements.map((row) => row.label).sort()).toEqual(['Ann', 'GET /drawn']);
+    expect(lineage[0]?.nodes.map((row) => row.ref.label).sort()).toEqual(['Ann', 'GET /drawn']);
     const check = bodyOf<{ planHash: string }>(await call('GET', `${base()}/${endpoint.id}/can-delete`));
     expect((await call('DELETE', `${base()}/${endpoint.id}`, {}, `cascade=true&plan=${check.planHash}`)).status).toBe(200);
-    const row = await getDb().workflow.findFirstOrThrow({ where: { project_id: projectId, name: 'Flow' } });
-    expect(Object.keys(row.elements as object)).toEqual(['other']);
-    expect(row.connectors).toEqual({});
-    expect(row.canvas_version).toBe(1);
+    const row = await getDb().flow.findFirstOrThrow({ where: { project_id: projectId, name: 'Flow' } });
+    expect(row.nodes).toEqual({});
+    expect(row.edges).toEqual({});
   });
 });

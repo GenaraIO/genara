@@ -6,7 +6,7 @@
   "description": "The root of every stack: the ignore rules and editor settings of the product monorepo. Every other plugin builds on it.",
   "vendor": "Genara",
   "category": "foundation",
-  "engines": { "genara": "^2.0.0", "spec": "^12.0.0" },
+  "engines": { "genara": "^2.0.0", "spec": "^13.0.0" },
   "main": "src/apply.ts",
   "ownedPaths": [
     ".gitignore",

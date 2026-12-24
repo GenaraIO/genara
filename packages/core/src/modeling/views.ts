@@ -1,12 +1,12 @@
 import type {
-  CronJob, DataType, Database, DatabaseCollection, DatabaseTable, Derivation, Endpoint, EndpointResponseAssociation, EnumDefinition, Event, Field, Process, Service,
+  CronJob, DataType, Database, DatabaseCollection, DatabaseTable, Derivation, Endpoint, EndpointResponseAssociation, EnumDefinition, Event, Field, Service, ServiceFunction,
 } from '../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
 import type { EnvironmentVariables, ExternalTool, RuleSet, VariableServiceAssociation } from '../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
 import type { CollectionResponse } from '../schemas/collection';
 import type { EnumResponse } from '../schemas/enum';
 import type { TableResponse } from '../schemas/table';
-import type { Workflow } from '../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
-import { buildConnectorViews, buildElementViews, readGraph, type WorkflowLabels } from './workflow-graph';
+import type { Actor, Flow, Workload } from '../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+import { buildFlowContent, readFlowGraph, type ConnectionRow, type RefLabels } from './flow-graph';
 
 // The shapes the UI reads (camelCase, ISO dates); they are also the snapshots the history keeps.
 export const buildServiceView = (row: Service) => ({
@@ -44,8 +44,7 @@ export const buildEndpointView = (row: Endpoint & { endpoint_response_associatio
   bodyDatatypeId: row.body_datatype_id,
   headerDatatypeId: row.header_datatype_id,
   formDatatypeId: row.form_datatype_id,
-  allowedRoles: row.allowed_roles,
-  authenticatedAccess: row.authenticated_access,
+  denyAll: row.deny_all,
   responseDataTypes: [...row.endpoint_response_association].sort((a, b) => a.created_at.getTime() - b.created_at.getTime()).map(buildResponseView),
   createdAt: row.created_at.toISOString(),
   updatedAt: row.updated_at.toISOString(),
@@ -84,12 +83,14 @@ export const buildDataTypeView = (row: DataType & { field: Field[]; derivation: 
   updatedAt: row.updated_at.toISOString(),
 });
 
-export const buildProcessView = (row: Process) => ({
+export const buildFunctionView = (row: ServiceFunction) => ({
   id: row.id,
   projectId: row.project_id,
   serviceId: row.service_id,
   name: row.name,
   description: row.description,
+  inputDataTypeId: row.input_data_type_id,
+  outputDataTypeId: row.output_data_type_id,
   createdAt: row.created_at.toISOString(),
   updatedAt: row.updated_at.toISOString(),
 });
@@ -211,24 +212,46 @@ export const buildExternalToolSnapshot = (row: ExternalTool) => ({
   updatedAt: row.updated_at.toISOString(),
 });
 
-export type ToolAccessView = { actorType: string; actorRef: string; endpointKey: string | null; workflows: { id: string; name: string }[] };
+export type ToolAccessView = { actorType: string; actorRef: string; actorId?: string; endpointKey: string | null; flows: { id: string; name: string }[] };
 
-// Who may call a tool is a workflow arrow; the caller passes what the arrows grant.
+// Who may call a tool is a connection; the caller passes what the connections grant.
 export const buildExternalToolView = (row: ExternalTool, access: ToolAccessView[] = []) => ({ ...buildExternalToolSnapshot(row), access });
 
-export function buildWorkflowView(row: Workflow, labels: WorkflowLabels) {
-  const graph = readGraph(row);
-  const elements = buildElementViews(graph, labels);
+export function buildFlowView(row: Flow, labels: RefLabels, connections: Map<string, ConnectionRow>) {
   return {
     id: row.id,
     name: row.name,
     description: row.description,
-    elements,
-    connectors: buildConnectorViews(graph, new Set(elements.map((element) => element.id))),
+    ...buildFlowContent(readFlowGraph(row), labels, connections),
+    version: row.canvas_version,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   };
 }
 
-// Name, description and canvas as one history state; the canvas version is no part of it.
-export const buildWorkflowSnapshot = (row: Workflow) => ({ id: row.id, name: row.name, description: row.description, canvas: readGraph(row) });
+// Name, description and graph as one history state; the canvas version is no part of it.
+export const buildFlowSnapshot = (row: Flow) => {
+  const { nodes, edges } = readFlowGraph(row);
+  return { id: row.id, name: row.name, description: row.description, nodes, edges };
+};
+
+export const BUILT_IN_ACTOR_KINDS: readonly string[] = ['public', 'authenticated'];
+
+export const buildActorView = (row: Actor) => ({
+  id: row.id,
+  name: row.name,
+  description: row.description,
+  identity: row.identity_kind === 'role' ? { kind: 'role' as const, role: row.role ?? '' } : { kind: row.identity_kind as 'public' | 'authenticated' },
+  builtIn: BUILT_IN_ACTOR_KINDS.includes(row.identity_kind),
+  createdAt: row.created_at.toISOString(),
+  updatedAt: row.updated_at.toISOString(),
+});
+
+export const buildWorkloadView = (row: Workload) => ({
+  id: row.id,
+  name: row.name,
+  description: row.description,
+  serviceIds: Array.isArray(row.service_ids) ? row.service_ids.filter((id): id is string => typeof id === 'string') : [],
+  createdAt: row.created_at.toISOString(),
+  updatedAt: row.updated_at.toISOString(),
+});

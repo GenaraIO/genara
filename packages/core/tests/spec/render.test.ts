@@ -70,12 +70,12 @@ describe('render into the project folder', () => {
     expect(snapshot()).toContain('"loans"');
   });
 
-  it('warns about a database no service reaches with databases link, which works locally too', async () => {
+  it('warns about a database no connection reaches with the connections command, which works locally too', async () => {
     const database = bodyOf<{ id: string }>(await call('POST', `project/${projectId}/databases`, { name: 'sales', kind: 'relational' }));
     const result = await renderProjectToFolder(projectId, { pluginsDir: PLUGINS, dryRun: true });
     await call('DELETE', `project/${projectId}/databases/${database.id}`);
     const message = result.warnings?.find((warning) => warning.message.startsWith('database sales'))?.message ?? '';
-    expect(message).toContain('genara model databases link sales --service <service> --access readwrite');
+    expect(message).toContain('sales --access readwrite --flow <flow>');
     expect(message).not.toContain('save-canvas');
   });
 });

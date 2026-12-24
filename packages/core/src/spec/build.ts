@@ -1,5 +1,5 @@
 // Pure builder: the raw rows of one project in, the specification the render kernel reads out (same rules as code-generator-service).
-import { AUTHENTICATED_ACTOR_REF, effectiveAccess, resolveInheritedFields, type Collection, type FieldConstraints, type DatabaseEngine, type DatabaseKind, type DocumentValidation, type EnumDefinition, type ProjectSpecification, type Table } from '@genara-io/model';
+import { resolveInheritedFields, type Collection, type FieldConstraints, type DatabaseEngine, type DatabaseKind, type DocumentValidation, type EnumDefinition, type ProjectSpecification, type Table } from '@genara-io/model';
 
 export interface RawProjectGraph {
   id: string;
@@ -100,8 +100,7 @@ export interface RawProjectGraph {
     bodyDatatypeId: string | null;
     headerDatatypeId: string | null;
     formDatatypeId: string | null;
-    allowedRoles?: string[];
-    authenticatedAccess?: boolean | null;
+    denyAll?: boolean;
   }[];
   events: {
     id: string;
@@ -134,7 +133,7 @@ export interface RawProjectGraph {
     kind: string;
     members: unknown;
   }[];
-  processes: {
+  functions: {
     id: string;
     projectId: string;
     createdAt: Date;
@@ -142,6 +141,8 @@ export interface RawProjectGraph {
     name: string;
     description: string;
     serviceId: string;
+    inputDataTypeId: string | null;
+    outputDataTypeId: string | null;
   }[];
   cronJobs?: {
     id: string;
@@ -153,15 +154,43 @@ export interface RawProjectGraph {
     schedule: string;
     timezone: string;
   }[];
-  workflows: {
+  flows: {
     id: string;
     projectId: string;
     createdAt: Date;
     updatedAt: Date;
     name: string;
     description: string | null;
-    elements: unknown;
-    connectors: unknown;
+    nodes: unknown;
+    edges: unknown;
+  }[];
+  connections: {
+    id: string;
+    projectId: string;
+    createdAt: Date;
+    updatedAt: Date;
+    from: { type: string; id: string; endpointKey: string | null };
+    to: { type: string; id: string; endpointKey: string | null };
+    access: string | null;
+  }[];
+  actors: {
+    id: string;
+    projectId: string;
+    createdAt: Date;
+    updatedAt: Date;
+    name: string;
+    description: string | null;
+    identityKind: string;
+    role: string | null;
+  }[];
+  workloads: {
+    id: string;
+    projectId: string;
+    createdAt: Date;
+    updatedAt: Date;
+    name: string;
+    description: string | null;
+    serviceIds: string[];
   }[];
   collections?: {
     id: string;
@@ -515,6 +544,7 @@ export function buildProjectSpecification(
       for (const field of ENDPOINT_PARAMETER_FIELDS) {
         if (e[field]) endpoint[field] = e[field];
       }
+      if (e.denyAll) endpoint.denyAll = true;
       return endpoint;
     }),
 
@@ -535,14 +565,16 @@ export function buildProjectSpecification(
     ...(project.externalTools?.length ? { externalTools: toRecord(project.externalTools, toSpecResource) } : {}),
     ...(project.ruleSets?.length ? { ruleSets: toRecord(project.ruleSets, toSpecRuleSet) } : {}),
 
-    processes: toRecord(project.processes, (p) => ({
-      id: p.id,
-      projectId: p.projectId,
-      createdAt: p.createdAt,
-      updatedAt: p.updatedAt,
-      name: p.name,
-      description: p.description,
-      serviceId: p.serviceId,
+    functions: toRecord(project.functions, (f) => ({
+      id: f.id,
+      projectId: f.projectId,
+      createdAt: f.createdAt,
+      updatedAt: f.updatedAt,
+      name: f.name,
+      description: f.description,
+      serviceId: f.serviceId,
+      ...(f.inputDataTypeId ? { inputDataTypeId: f.inputDataTypeId } : {}),
+      ...(f.outputDataTypeId ? { outputDataTypeId: f.outputDataTypeId } : {}),
     })),
 
     ...(project.cronJobs?.length
@@ -560,20 +592,50 @@ export function buildProjectSpecification(
         }
       : {}),
 
-    workflows: toRecord(project.workflows, (w) => ({
-      id: w.id,
-      projectId: w.projectId,
-      createdAt: w.createdAt,
-      updatedAt: w.updatedAt,
-      name: w.name,
-      description: w.description ?? '',
-      elements: (w.elements ??
-        {}) as unknown as ProjectSpecification['workflows'][string]['elements'],
-      connectors: (w.connectors ??
-        {}) as unknown as ProjectSpecification['workflows'][string]['connectors'],
+    flows: toRecord(project.flows, (f) => ({
+      id: f.id,
+      projectId: f.projectId,
+      createdAt: f.createdAt,
+      updatedAt: f.updatedAt,
+      name: f.name,
+      description: f.description ?? '',
+      nodes: (f.nodes ?? {}) as ProjectSpecification['flows'][string]['nodes'],
+      edges: (f.edges ?? {}) as ProjectSpecification['flows'][string]['edges'],
     })),
 
-    accessControlAllowList: {},
+    connections: toRecord(project.connections, (c) => ({
+      id: c.id,
+      projectId: c.projectId,
+      createdAt: c.createdAt,
+      updatedAt: c.updatedAt,
+      from: toRef(c.from),
+      to: toRef(c.to),
+      ...(c.access === 'read' || c.access === 'readwrite' ? { access: c.access } : {}),
+    })),
+
+    actors: toRecord(project.actors, (a) => ({
+      id: a.id,
+      projectId: a.projectId,
+      createdAt: a.createdAt,
+      updatedAt: a.updatedAt,
+      name: a.name,
+      ...(a.description ? { description: a.description } : {}),
+      identity: a.identityKind === 'role' ? { kind: 'role' as const, role: a.role ?? a.name } : { kind: a.identityKind === 'public' ? ('public' as const) : ('authenticated' as const) },
+    })),
+
+    ...(project.workloads.length
+      ? {
+          workloads: toRecord(project.workloads, (w) => ({
+            id: w.id,
+            projectId: w.projectId,
+            createdAt: w.createdAt,
+            updatedAt: w.updatedAt,
+            name: w.name,
+            ...(w.description ? { description: w.description } : {}),
+            serviceIds: w.serviceIds,
+          })),
+        }
+      : {}),
 
     endpointResponseDataTypeAssociations: toRecord(
       project.endpointResponseAssociations,
@@ -602,42 +664,11 @@ export function buildProjectSpecification(
       ...pickToolIds(installation.toolIds),
     })),
   };
-  return { ...spec, accessControlAllowList: buildAllowList(spec, project.endpoints) };
+  return spec;
 }
 
-function buildAllowList(
-  spec: ProjectSpecification,
-  endpoints: RawProjectGraph['endpoints'],
-): ProjectSpecification['accessControlAllowList'] {
-  const roles = endpoints.flatMap((endpoint) =>
-    [...new Set(endpoint.allowedRoles ?? [])].sort().map((role) => {
-      const id = `${endpoint.id}~ROLE~${role}`;
-      return [id, { id, endpointId: endpoint.id, actorType: 'ROLE' as const, actorRef: role, description: '', allowed: true }] as const;
-    }),
-  );
-  const authenticated = endpoints
-    .filter((endpoint) => typeof endpoint.authenticatedAccess === 'boolean')
-    .map((endpoint) => {
-      const id = `${endpoint.id}~AUTHENTICATED~${AUTHENTICATED_ACTOR_REF}`;
-      const entry = { id, endpointId: endpoint.id, actorType: 'AUTHENTICATED' as const, actorRef: AUTHENTICATED_ACTOR_REF, description: '', allowed: endpoint.authenticatedAccess === true };
-      return [id, entry] as const;
-    });
-  const calls = Object.fromEntries(
-    effectiveAccess(spec).calls.map((call) => {
-      const id = `${call.endpointId}~${call.actorType}~${call.actorRef}`;
-      return [
-        id,
-        {
-          id,
-          endpointId: call.endpointId,
-          actorType: call.actorType,
-          actorRef: call.actorRef,
-          ...(call.actorType === 'SERVICE' ? { serviceId: call.actorRef } : {}),
-          description: '',
-          allowed: true,
-        },
-      ];
-    }),
-  );
-  return { ...calls, ...Object.fromEntries(roles), ...Object.fromEntries(authenticated) };
-}
+type Ref = ProjectSpecification['connections'][string]['from'];
+
+// The stored end as the spec takes it: an endpoint key only on a tool's end.
+const toRef = (end: { type: string; id: string; endpointKey: string | null }): Ref =>
+  ({ type: end.type, id: end.id, ...(end.endpointKey ? { endpointKey: end.endpointKey } : {}) }) as Ref;

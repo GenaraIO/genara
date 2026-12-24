@@ -103,7 +103,7 @@ describe('history routes', () => {
     expect((await restore('ENDPOINT', endpoint.id, 1)).status).toBe(200);
     expect(bodyOf<{ bodyDatatypeId: string | null }>(await call('GET', `${endpointPath}/${endpoint.id}`)).bodyDatatypeId).toBeNull();
     expect((await restore('PROJECT', projectId, 1)).body).toMatchObject({ code: 'ERR_PROJECT_RESTORE_UNSUPPORTED' });
-    expect((await restore('WORKFLOW', 'x', 1)).status).toBe(404);
+    expect((await restore('FLOW', 'x', 1)).status).toBe(404);
     expect((await call('POST', `history/nope/history/SERVICE/x/restore`, { version: 1 })).status).toBe(404);
   });
 });

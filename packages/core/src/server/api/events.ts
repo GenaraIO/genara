@@ -4,8 +4,8 @@ import { recordVersion } from '../../history';
 import { buildEventView } from '../../modeling/views';
 import { createEventSchema, updateEventSchema } from '../../schemas/event';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
-import { cutDrawnElements } from './workflow-support';
-import { failure, readDrawnCanDelete, refuseDrawnDelete, validateBody, type ProjectRow } from './support';
+import { cutElements } from './graph-support';
+import { failure, readConnectedCanDelete, refuseConnectedDelete, validateBody, type ProjectRow } from './support';
 
 const NOT_FOUND = 'ERR_EVENT_NOT_FOUND';
 const NAME_EXISTS = 'ERR_EVENT_NAME_EXISTS';
@@ -60,10 +60,10 @@ async function updateEvent(project: ProjectRow, id: string, request: ApiRequest)
 async function deleteEvent(project: ProjectRow, id: string, request: ApiRequest): Promise<ApiResponse> {
   const event = await findEvent(project.id, id);
   if (!event) return notFound(NOT_FOUND);
-  const refused = refuseDrawnDelete(request, await readDrawnCanDelete(project.id, id), 'ERR_EVENT_IN_USE');
+  const refused = refuseConnectedDelete(request, await readConnectedCanDelete(project.id, id), 'ERR_EVENT_IN_USE');
   if (refused) return refused;
   await getDb().$transaction(async (tx) => {
-    await cutDrawnElements(tx, project.id, [id]);
+    await cutElements(tx, project.id, [id]);
     await recordVersion(tx, { projectId: project.id, entityType: 'EVENT', entityId: id, entityName: event.name, action: 'DELETED', state: null });
     await tx.event.delete({ where: { id } });
   });
@@ -89,6 +89,6 @@ export async function handleEvents(request: ApiRequest, project: ProjectRow): Pr
     if (method === 'PATCH' || method === 'PUT') return updateEvent(project, id, request);
     return method === 'DELETE' ? deleteEvent(project, id, request) : null;
   }
-  if (nested === 'can-delete' && method === 'GET') return (await findEvent(project.id, id)) ? ok(await readDrawnCanDelete(project.id, id)) : notFound(NOT_FOUND);
+  if (nested === 'can-delete' && method === 'GET') return (await findEvent(project.id, id)) ? ok(await readConnectedCanDelete(project.id, id)) : notFound(NOT_FOUND);
   return null;
 }

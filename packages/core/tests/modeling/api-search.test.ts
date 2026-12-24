@@ -27,19 +27,20 @@ beforeAll(async () => {
   projectId = project.id;
   serviceId = bodyOf<{ id: string }>(await call('POST', `project/${slug}/services`, { name: 'payments' })).id;
   await call('POST', `project/${slug}/services/${serviceId}/endpoints`, { name: 'Charge', method: 'POST', path: '/charges' });
-  await call('POST', `project/${slug}/services/${serviceId}/processes`, { name: 'settle-payments', description: 'Settles open payments' });
+  await call('POST', `project/${slug}/functions`, { name: 'settle-payments', description: 'Settles open payments', serviceId });
   const type = bodyOf<{ id: string }>(await call('POST', `project/${slug}/data-types`, { name: 'PaymentRequest' }));
   await call('POST', `project/${slug}/events`, { name: 'PaymentSettled', payloadDataTypeId: type.id });
   await call('POST', `project/${slug}/variables`, { key: 'PAYMENT_TIMEOUT', value: 'secretish' });
-  const now = new Date();
-  await getDb().workflow.create({ data: { id: crypto.randomUUID(), project_id: projectId, name: 'payment flow', description: '', created_at: now, updated_at: now } });
+  await call('POST', `project/${slug}/flows`, { name: 'payment flow' });
+  await call('POST', `project/${slug}/actors`, { name: 'payment-admin' });
+  await call('POST', `project/${slug}/workloads`, { name: 'payments-app', serviceIds: [serviceId] });
 });
 
 describe('search route', () => {
   it('finds a name of every kind, without regard to case, and shapes each hit as the UI reads it', async () => {
     const hits = bodyOf<Hit[]>(await search('PAYMENT'));
-    expect(hits.map((hit) => hit.type).sort()).toEqual(['data-type', 'event', 'process', 'service', 'variable', 'workflow']);
-    expect(hits.find((hit) => hit.type === 'process')).toMatchObject({ title: 'settle-payments', subtitle: 'payments', serviceId });
+    expect(hits.map((hit) => hit.type).sort()).toEqual(['actor', 'data-type', 'event', 'flow', 'function', 'service', 'variable', 'workload']);
+    expect(hits.find((hit) => hit.type === 'function')).toMatchObject({ title: 'settle-payments', subtitle: 'payments', serviceId });
     expect(hits.find((hit) => hit.type === 'variable')).toEqual({ type: 'variable', id: expect.any(String), title: 'PAYMENT_TIMEOUT' });
     expect(JSON.stringify(hits)).not.toContain('secretish');
   });

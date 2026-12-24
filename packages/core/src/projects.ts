@@ -46,7 +46,7 @@ export async function listProjectRows() {
   const projects = await getDb().project.findMany({
     where: { deleted_at: null },
     orderBy: { created_at: 'desc' },
-    include: { _count: { select: { service: true, endpoint: true, data_type: true, database_table: true, workflow: true } } },
+    include: { _count: { select: { service: true, endpoint: true, data_type: true, database_table: true, flow: true } } },
   });
   return projects.map((project) => ({
     name: project.name,
@@ -56,14 +56,14 @@ export async function listProjectRows() {
     endpoints: project._count.endpoint,
     dataTypes: project._count.data_type,
     tables: project._count.database_table,
-    workflows: project._count.workflow,
+    flows: project._count.flow,
   }));
 }
 
 export async function readProjectSummary(projectId: string) {
   const project = await getDb().project.findFirst({
     where: { id: projectId, deleted_at: null },
-    include: { _count: { select: { service: true, endpoint: true, data_type: true, database_table: true, workflow: true } } },
+    include: { _count: { select: { service: true, endpoint: true, data_type: true, database_table: true, flow: true } } },
   });
   if (!project) return null;
   return {
@@ -74,8 +74,8 @@ export async function readProjectSummary(projectId: string) {
     endpoints: project._count.endpoint,
     dataTypes: project._count.data_type,
     tables: project._count.database_table,
-    workflows: project._count.workflow,
-    pages: [`/projects/${project.id}/services`, `/projects/${project.id}/endpoints`, `/projects/${project.id}/data-types`, `/projects/${project.id}/tables`, `/projects/${project.id}/workflows`, `/projects/${project.id}/history`],
+    flows: project._count.flow,
+    pages: [`/projects/${project.id}/services`, `/projects/${project.id}/endpoints`, `/projects/${project.id}/data-types`, `/projects/${project.id}/tables`, `/projects/${project.id}/flows`, `/projects/${project.id}/history`],
   };
 }
 
@@ -105,8 +105,8 @@ export async function listTableRows(projectId: string) {
   return rows.map((row) => ({ name: row.name, description: row.description }));
 }
 
-export async function listWorkflowRows(projectId: string) {
-  const rows = await getDb().workflow.findMany({ where: { project_id: projectId }, orderBy: { name: 'asc' } });
+export async function listFlowRows(projectId: string) {
+  const rows = await getDb().flow.findMany({ where: { project_id: projectId }, orderBy: { name: 'asc' } });
   return rows.map((row) => ({ name: row.name, description: row.description }));
 }
 

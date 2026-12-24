@@ -9,7 +9,8 @@ import {
 
 // The app's name is its folder services/<name>: lower-case letter first, then letters, digits and "-", 1-40 chars, as the
 // `groups` option of genara/nestjs took it, so every migrated group stays valid.
-const workloadNamePattern = /^[a-z][a-z0-9-]{0,39}$/;
+/** A workload name: what services/<name> and the app are called; lower-case letters, digits and "-", 1-40 characters, a letter first. */
+export const workloadNamePattern: RegExp = /^[a-z][a-z0-9-]{0,39}$/;
 
 /** Services that run as one process (13.0.0, was the `groups` option of genara/nestjs and genara/commander). */
 export const WorkloadSchema: z.ZodObject<

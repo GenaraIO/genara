@@ -8,6 +8,41 @@ generator client {
 datasource db {
   provider = "sqlite"
 }
+/// Actors of the specification: an identity that is no workload, World (public), any signed-in caller (authenticated) or a role of the token.
+model Actor {
+  id String @id
+  project_id String
+  name String
+  description String?
+  identity_kind String
+  role String?
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("actor_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@unique([project_id, name])
+  @@map("actor")
+}
+
+/// Connections of the specification: one directed edge between two elements, once per project, with the id derived from its ends. All access lives here.
+model Connection {
+  id String @id
+  project_id String
+  from_type String
+  from_id String
+  from_endpoint_key String?
+  to_type String
+  to_id String
+  to_endpoint_key String?
+  access String?
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("connection_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@index([project_id])
+  @@map("connection")
+}
+
 /// Cron jobs of the specification: the schedule. Workflows draw what they start.
 model CronJob {
   id String @id
@@ -41,6 +76,8 @@ model DataType {
   endpoint_response_association EndpointResponseAssociation[] @relation("endpoint_response_association_data_type_id_fkey")
   event Event[] @relation("event_payload_data_type_id_fkey")
   field Field[] @relation("field_parent_data_type_id_fkey")
+  service_function ServiceFunction[] @relation("service_function_input_data_type_id_fkey")
+  service_function_by_output_data_type_id ServiceFunction[] @relation("service_function_output_data_type_id_fkey")
 
   @@unique([project_id, name])
   @@map("data_type")
@@ -139,8 +176,7 @@ model Endpoint {
   body_datatype_id String?
   header_datatype_id String?
   form_datatype_id String?
-  allowed_roles Json
-  authenticated_access Boolean?
+  deny_all Boolean @default(false)
   created_at DateTime
   updated_at DateTime
   project Project @relation("endpoint_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
@@ -292,6 +328,23 @@ model Field {
   @@map("field")
 }
 
+/// Flows of the specification: the nodes and edges of one canvas as JSON, with the version lock canvas_version. An edge names a connection; a flow grants nothing itself.
+model Flow {
+  id String @id
+  project_id String
+  name String
+  description String
+  nodes Json @default(dbgenerated("'{}'"))
+  edges Json @default(dbgenerated("'{}'"))
+  canvas_version Int @default(0)
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("flow_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@unique([project_id, name])
+  @@map("flow")
+}
+
 /// Location of a local plugin on disk (directory or archive). plugin-service remembers here where they are.
 model LocalPlugin {
   id String @id
@@ -340,23 +393,6 @@ model PredefinedDataType {
   @@map("predefined_data_type")
 }
 
-/// Processes of a service or job: internal flows in text.
-model Process {
-  id String @id
-  project_id String
-  service_id String
-  name String
-  description String
-  created_at DateTime
-  updated_at DateTime
-  project Project @relation("process_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
-  service Service @relation("process_service_id_fkey", fields: [service_id], references: [id], onDelete: Cascade)
-
-  @@index([service_id])
-  @@unique([project_id, name])
-  @@map("process")
-}
-
 /// One project of this installation. folder_path is the folder in the file system with .genara/project.json. The specification lives in the tables below.
 model Project {
   id String @id
@@ -370,6 +406,8 @@ model Project {
   created_at DateTime
   updated_at DateTime
   deleted_at DateTime?
+  actor Actor[] @relation("actor_project_id_fkey")
+  connection Connection[] @relation("connection_project_id_fkey")
   cron_job CronJob[] @relation("cron_job_project_id_fkey")
   data_type DataType[] @relation("data_type_project_id_fkey")
   database Database[] @relation("database_project_id_fkey")
@@ -383,13 +421,14 @@ model Project {
   event Event[] @relation("event_project_id_fkey")
   external_tool ExternalTool[] @relation("external_tool_project_id_fkey")
   field Field[] @relation("field_project_id_fkey")
+  flow Flow[] @relation("flow_project_id_fkey")
   plugin_installation PluginInstallation[] @relation("plugin_installation_project_id_fkey")
-  process Process[] @relation("process_project_id_fkey")
   project_git_target ProjectGitTarget? @relation("project_git_target_project_id_fkey")
   rule_set RuleSet[] @relation("rule_set_project_id_fkey")
   service Service[] @relation("service_project_id_fkey")
+  service_function ServiceFunction[] @relation("service_function_project_id_fkey")
   variable_service_association VariableServiceAssociation[] @relation("variable_service_association_project_id_fkey")
-  workflow Workflow[] @relation("workflow_project_id_fkey")
+  workload Workload[] @relation("workload_project_id_fkey")
 
   @@unique([slug])
   @@map("project")
@@ -436,11 +475,34 @@ model Service {
   updated_at DateTime
   project Project @relation("service_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
   endpoint Endpoint[] @relation("endpoint_service_id_fkey")
-  process Process[] @relation("process_service_id_fkey")
+  service_function ServiceFunction[] @relation("service_function_service_id_fkey")
   variable_service_association VariableServiceAssociation[] @relation("variable_service_association_service_id_fkey")
 
   @@unique([project_id, name])
   @@map("service")
+}
+
+/// Functions of a service: a unit of work with an optional input and output data type; called in process within a workload, over RPC across workloads.
+model ServiceFunction {
+  id String @id
+  project_id String
+  service_id String
+  name String
+  description String
+  input_data_type_id String?
+  output_data_type_id String?
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("service_function_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+  service Service @relation("service_function_service_id_fkey", fields: [service_id], references: [id], onDelete: Cascade)
+  data_type DataType? @relation("service_function_input_data_type_id_fkey", fields: [input_data_type_id], references: [id], onDelete: SetNull)
+  data_type_by_output_data_type_id DataType? @relation("service_function_output_data_type_id_fkey", fields: [output_data_type_id], references: [id], onDelete: SetNull)
+
+  @@index([service_id])
+  @@index([input_data_type_id])
+  @@index([output_data_type_id])
+  @@unique([project_id, name])
+  @@map("service_function")
 }
 
 /// Which service gets which variable, optionally with its own value.
@@ -462,21 +524,19 @@ model VariableServiceAssociation {
   @@map("variable_service_association")
 }
 
-/// Workflows of the specification: canvas as JSON with the version lock canvas_version.
-model Workflow {
+/// Workloads of the specification: services that run as one process. A service is in at most one; one in none is a workload of its own.
+model Workload {
   id String @id
   project_id String
   name String
-  description String
-  elements Json @default(dbgenerated("'{}'"))
-  connectors Json @default(dbgenerated("'{}'"))
-  canvas_version Int @default(0)
+  description String?
+  service_ids Json @default(dbgenerated("'[]'"))
   created_at DateTime
   updated_at DateTime
-  project Project @relation("workflow_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+  project Project @relation("workload_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
 
   @@unique([project_id, name])
-  @@map("workflow")
+  @@map("workload")
 }
 
 //User Defined Code Section, You can edit this

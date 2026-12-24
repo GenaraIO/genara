@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { getDb } from '../db';
 import { recordVersion } from '../history';
 import { ModelingError } from './errors';
+import { cutElements } from '../server/api/graph-support';
+import { dropServiceFromWorkloads } from '../server/api/workloads';
 import { buildServiceView } from './views';
 
 export { ModelingError };
@@ -31,12 +33,15 @@ export async function createService(projectId: string, input: NewService) {
   });
 }
 
-// Endpoints and processes of the service go with it (cascade in the schema).
+// Endpoints and functions of the service go with it (cascade in the schema), and their connections and nodes with them.
 export async function deleteService(projectId: string, id: string) {
   const db = getDb();
   const service = await db.service.findFirst({ where: { id, project_id: projectId } });
   if (!service) throw new ModelingError('Service not found.');
   await db.$transaction(async (tx) => {
+    const [endpoints, functions] = await Promise.all([tx.endpoint.findMany({ where: { service_id: id }, select: { id: true } }), tx.serviceFunction.findMany({ where: { service_id: id }, select: { id: true } })]);
+    await cutElements(tx, projectId, [...endpoints, ...functions].map((row) => row.id));
+    await dropServiceFromWorkloads(tx, projectId, id);
     await recordVersion(tx, { projectId, entityType: 'SERVICE', entityId: id, entityName: service.name, action: 'DELETED', state: null });
     await tx.service.delete({ where: { id } });
   });
@@ -44,5 +49,5 @@ export async function deleteService(projectId: string, id: string) {
 }
 
 export async function readService(projectId: string, id: string) {
-  return getDb().service.findFirst({ where: { id, project_id: projectId }, include: { _count: { select: { endpoint: true, process: true } } } });
+  return getDb().service.findFirst({ where: { id, project_id: projectId }, include: { _count: { select: { endpoint: true, service_function: true } } } });
 }
