@@ -129,35 +129,41 @@ export function nodeLookup(graph: Graph, inside?: string): (end: End) => string 
   };
 }
 
-/** The service or tool whose page shows the element; an actor, job, event or database has none. */
-export const homeOf = (end: End): string | undefined => (end.type === "externalTool" ? end.ref.id : end.serviceId);
+/** The name of an element where its tool stands beside it: the operation alone. */
+export const ownName = (end: End): string => (end.ref.type === "externalTool" && end.ref.endpointKey) || end.label;
 
-/** What one page of the graph has open. A workload of one service opens as that service. */
+/** What one page of the graph has open. A workload of one service opens as that service; the id of an element is its key. */
 export type Scope = {
   id: string;
   name: string;
-  kind: "workload" | "service" | "tool";
   services: ServiceNode[];
   /** The workload whose services stand as nodes of their own. */
   inside?: string;
-  /** The workload one step up, when it has more than this service. */
-  parent?: { id: string; name: string };
-};
+  /** The steps between the whole graph and here. */
+  above: { id: string; name: string }[];
+} & ({ kind: "workload" | "service" | "tool" } | { kind: "element"; element: End });
 
 export function findScope(graph: Graph, id: string): Scope | undefined {
   const tool = graph.tools.find((entry) => entry.id === id);
-  if (tool) return { id, name: tool.name, kind: "tool", services: tool.services };
+  if (tool) return { id, name: tool.name, kind: "tool", services: tool.services, above: [] };
   const workload = graph.workloads.find((entry) => entry.id === id);
-  if (workload && workload.services.length !== 1) return { id, name: workload.name, kind: "workload", services: workload.services, inside: id };
+  if (workload && workload.services.length !== 1) return { id, name: workload.name, kind: "workload", services: workload.services, inside: id, above: [] };
   const service = workload?.services[0] ?? graph.services.find((entry) => entry.id === id);
   const home = graph.workloads.find((entry) => entry.id === service?.workloadId);
-  if (!service || !home) return undefined;
-  const shared = home.services.length > 1;
-  return { id: service.id, name: shared ? service.name : home.name, kind: "service", services: [service], inside: home.id, ...(shared ? { parent: { id: home.id, name: home.name } } : {}) };
+  if (service && home) {
+    const shared = home.services.length > 1;
+    return { id: service.id, name: shared ? service.name : home.name, kind: "service", services: [service], inside: home.id, above: shared ? [{ id: home.id, name: home.name }] : [] };
+  }
+  const element = graph.ends.get(id);
+  if (!element) return undefined;
+  const homeId = element.type === "externalTool" ? element.ref.id : element.serviceId;
+  const parent = homeId === undefined ? undefined : findScope(graph, homeId);
+  return { id, name: ownName(element), kind: "element", element, services: [], above: parent ? [...parent.above, { id: parent.id, name: parent.name }] : [] };
 }
 
-/** The links with an end in what is open. */
+/** The links with an end in what is open; those of an event are the ones that travel as it. */
 export function linksOf(graph: Graph, links: Link[], scope: Scope): Link[] {
+  if (scope.kind === "element") return links.filter((link) => [link.from, link.to, link.via].some((end) => end?.key === scope.id));
   const nodeOf = nodeLookup(graph, scope.kind === "workload" ? undefined : scope.inside);
   return links.filter((link) => nodeOf(link.from) === scope.id || nodeOf(link.to) === scope.id);
 }
@@ -187,6 +193,20 @@ export function buildLinks(graph: Graph, edges: Edge[]): Link[] {
   }
   for (const [event, heard] of receivers) if (!sent.has(event)) for (const edge of heard) links.push({ from: edge.from, to: edge.to, kind: "event", edges: [edge] });
   return links;
+}
+
+/** The links with every event as a stop of its own: from who sends it to the event, and on to who receives it. */
+export function splitEvents(links: Link[]): Link[] {
+  const halves = new Set<string>();
+  return links.flatMap((link) => {
+    const [sent, received] = link.edges;
+    if (!link.via || !sent || !received) return [link];
+    return [sent, received].flatMap((edge) => {
+      if (halves.has(edge.id)) return [];
+      halves.add(edge.id);
+      return [{ from: edge.from, to: edge.to, kind: "event" as const, edges: [edge] }];
+    });
+  });
 }
 
 export const isUnflowed = (edges: Pick<Edge, "flows">[]): boolean => edges.some((edge) => edge.flows.length === 0);

@@ -3,7 +3,7 @@
 import { Box } from "lucide-react";
 import type { ElementTypeName } from "@core/schemas/flow";
 import { useT } from "@/i18n";
-import { splitEndpoint, type End, type LinkKind } from "../graph/model";
+import { LINK_KINDS, ownName, splitEndpoint, type End, type LinkKind } from "../graph/model";
 import { KIND_ICON } from "./RefChip";
 import styles from "./kinds.module.scss";
 
@@ -25,6 +25,8 @@ const METHOD: Record<string, string | undefined> = {
   PATCH: styles.methodPatch,
   DELETE: styles.methodDelete,
 };
+
+export const LINK_COLORS = Object.fromEntries(LINK_KINDS.map((kind) => [kind, `var(--link-${kind})`])) as Record<LinkKind, string>;
 
 /** The class that puts the colour of a way to call into `--kind`. */
 export const kindClass = (kind: LinkKind): string => styles[kind] ?? "";
@@ -49,11 +51,11 @@ export function EndMark({ end, size }: { end: End; size?: number }) {
 
 const MONO = new Set<ElementTypeName>(["endpoint", "event"]);
 
-/** The name of an element; an endpoint beside its method shows the path alone. */
-export function EndName({ end, whole = false }: { end: End; whole?: boolean }) {
+/** The name of an element; an endpoint beside its method shows the path alone, an operation beside its tool (`own`) the name it has there. */
+export function EndName({ end, whole = false, own = false }: { end: End; whole?: boolean; own?: boolean }) {
   return (
     <span className={`${styles.name} ${MONO.has(end.type) ? styles.mono : ""}`} title={end.label}>
-      {end.type === "endpoint" && !whole ? splitEndpoint(end.label).path : end.label}
+      {end.type === "endpoint" && !whole ? splitEndpoint(end.label).path : own ? ownName(end) : end.label}
     </span>
   );
 }

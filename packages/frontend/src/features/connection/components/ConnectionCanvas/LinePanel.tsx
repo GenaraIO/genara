@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useT } from "@/i18n";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
-import { collectFlows, flowsOf, homeOf, isInFlow, isUnflowed, type End, type Link as GraphLink } from "../../graph/model";
+import { collectFlows, flowsOf, isInFlow, isUnflowed, type Link as GraphLink } from "../../graph/model";
 import { EndName, kindClass, KindMark } from "../KindMark";
 import styles from "./ConnectionCanvas.module.scss";
 import Panel from "./Panel";
@@ -15,12 +15,11 @@ type Props = {
   directions: { label: string; links: GraphLink[] }[];
   flowId?: string;
   onFlow: (flowId?: string) => void;
-  onOpen: (element: End) => void;
   onClose: () => void;
 };
 
-/** What is behind one line: the flows that show why it is there, and which element calls which, and how. */
-export default function LinePanel({ projectRef, title, directions, flowId, onFlow, onOpen, onClose }: Props) {
+/** What is behind one line: the flows that show why it is there, and which element calls which, and how. Each leads to its own page. */
+export default function LinePanel({ projectRef, title, directions, flowId, onFlow, onClose }: Props) {
   const t = useT("connection");
   const flows = collectFlows(directions.flatMap((direction) => direction.links));
   const flow = flows.find((entry) => entry.id === flowId);
@@ -46,16 +45,12 @@ export default function LinePanel({ projectRef, title, directions, flowId, onFlo
             const unflowed = isUnflowed(link.edges);
             const levels = link.edges.flatMap((edge) => (edge.access ? [edge.access] : []));
             return (
-              <button
-                key={link.edges.map((edge) => edge.id).join(" ")}
-                type="button"
-                className={flow && !isInFlow(link, flow.id) ? styles.aside : undefined}
-                onClick={() => onOpen(homeOf(link.from) !== undefined ? link.from : link.to)}>
+              <div key={link.edges.map((edge) => edge.id).join(" ")} className={`${styles.call} ${flow && !isInFlow(link, flow.id) ? styles.aside : ""}`}>
                 {[link.from, ...(link.via ? [link.via] : []), link.to].map((end, i) => (
-                  <span key={i} className={styles.end}>
+                  <Link key={i} href={ROUTES.projectConnectionNode(projectRef, end.key, flow?.id)} className={styles.end}>
                     <KindMark type={end.type} size={13} />
                     <EndName end={end} whole />
-                  </span>
+                  </Link>
                 ))}
                 <span className={styles.facts}>
                   <span className={`${styles.kind} ${kindClass(link.kind)}`}>{levels.length > 0 ? t(levels.includes("readwrite") ? "level.readwrite" : "level.read") : t(`link.${link.kind}`)}</span>
@@ -63,7 +58,7 @@ export default function LinePanel({ projectRef, title, directions, flowId, onFlo
                     {unflowed ? t("list.unflowed") : names}
                   </span>
                 </span>
-              </button>
+              </div>
             );
           })}
         </section>

@@ -31,13 +31,8 @@ export const ROUTES = {
     `/project/${ref}/variables/${encodeURIComponent(key)}`,
   /** The graph; `flow` is the one it lights. */
   projectConnections: (ref: ProjectRef, flow?: string) => `/project/${ref}/connections${flow ? `?flow=${encodeURIComponent(flow)}` : ""}`,
-  /** One workload, service or external tool of the graph; `element` is the chosen one in it. */
-  projectConnectionNode: (ref: ProjectRef, nodeId: string, view: { element?: string; flow?: string } = {}) => {
-    const query = new URLSearchParams();
-    if (view.element) query.set("element", view.element);
-    if (view.flow) query.set("flow", view.flow);
-    return `/project/${ref}/connections/${encodeURIComponent(nodeId)}${query.size > 0 ? `?${query.toString()}` : ""}`;
-  },
+  /** One workload, service or external tool of the graph by its id, or an element by its key, `type:id`. */
+  projectConnectionNode: (ref: ProjectRef, nodeId: string, flow?: string) => `/project/${ref}/connections/${encodeURIComponent(nodeId)}${flow ? `?flow=${encodeURIComponent(flow)}` : ""}`,
   /** `of` is the chosen element or service, `type:id`; `unflowed` shows only connections no flow draws. */
   projectAccess: (ref: ProjectRef, view: { by?: "caller" | "receiver"; of?: string; unflowed?: boolean } = {}) => {
     const query = new URLSearchParams();

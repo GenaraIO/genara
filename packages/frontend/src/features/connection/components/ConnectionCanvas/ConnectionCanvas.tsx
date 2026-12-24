@@ -5,29 +5,45 @@ import Link from "next/link";
 import { getViewportForBounds, ReactFlow, useViewport, ViewportPortal, type Node, type NodeTypes, type ReactFlowInstance } from "@xyflow/react";
 import { ChevronRight, Route, X } from "lucide-react";
 import { useT } from "@/i18n";
+import { ROUTES, type ProjectRef } from "@/utils/routes";
+import type { LinkKind, Scope } from "../../graph/model";
+import { kindClass } from "../KindMark";
 import styles from "./ConnectionCanvas.module.scss";
+import type { Places } from "./usePlaces";
 
 const PADDING = { x: "32px", y: "60px" } as const;
 /** Free above a list for the tools. */
 const LIST_TOP = 60;
 const ZOOM = { min: 0.15, max: 1.6 };
+/** Smaller than this, nobody reads a card; a long column starts at up to the larger one. */
+const READABLE = { min: 0.6, max: 0.85 };
+/** What moves less was a click. */
+const CLICK_DISTANCE = 4;
 
 export type Bounds = { x: number; y: number; width: number; height: number };
-export type Crumb = { id: string; name: string; href: string };
 
 type Props<N extends Node> = {
   label: string;
-  /** The way from the whole graph to here; the last one is where you are. */
-  trail?: { above: Crumb[]; name: string };
+  projectRef: ProjectRef;
+  /** What is open, when that is not the whole graph: the way back up stands above the picture. */
+  open?: Scope;
+  /** The flow that stays lit on the way. */
+  flowId?: string;
+  /** What the picture takes by itself: the view follows when it changes. */
   size: { width: number; height: number };
-  /** What to show instead of everything. */
-  focus?: Bounds;
+  /** What it takes with the cards where they stand now. */
+  bounds: Bounds;
+  /** What to show instead of everything; the view follows when the key changes. */
+  focus?: Bounds & { key: string };
+  /** The height to start at when everything together would be too small to read. */
+  anchor?: number;
   /** The width a panel takes on the right. */
   aside?: number;
   /** A long list stands in a readable size from its top; `at` is the height of the row to bring into view. */
   list?: { at?: number };
-  nodes?: N[];
-  nodeTypes?: NodeTypes;
+  nodes: N[];
+  nodeTypes: NodeTypes;
+  places: Places;
   onPaneClick?: () => void;
   search: { value: string; onChange: (value: string) => void; placeholder: string };
   tools: ReactNode;
@@ -39,17 +55,20 @@ type Props<N extends Node> = {
 };
 
 /** The surface every step of the connections graph is drawn on: move, zoom, search, and the way back up. */
-export default function ConnectionCanvas<N extends Node>({ label, trail, size: { width, height }, focus, aside = 0, list, nodes, nodeTypes, onPaneClick, search, tools, legend, children, over }: Props<N>) {
+export default function ConnectionCanvas<N extends Node>({ label, projectRef, open, flowId, size: { width, height }, bounds, focus, anchor, aside = 0, list, nodes, nodeTypes, places, onPaneClick, search, tools, legend, children, over }: Props<N>) {
   const t = useT("connection");
   const canvas = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
   const [flow, setFlow] = useState<ReactFlowInstance<N> | null>(null);
 
   const show = useCallback(
-    (bounds: Bounds, animated: boolean) => {
+    (part: Bounds, animated: boolean, middle?: number) => {
       const box = canvas.current;
       if (!flow || !box) return;
-      const viewport = getViewportForBounds(bounds, Math.max(200, box.clientWidth - aside), box.clientHeight, ZOOM.min, 1, PADDING);
+      const free = Math.max(200, box.clientWidth - aside);
+      const fitting = getViewportForBounds(part, free, box.clientHeight, ZOOM.min, 1, PADDING);
+      const zoom = Math.min(READABLE.max, Math.max(READABLE.min, (free - 64) / part.width));
+      const viewport = middle !== undefined && fitting.zoom < READABLE.min ? { x: free / 2 - (part.x + part.width / 2) * zoom, y: box.clientHeight / 2 - middle * zoom, zoom } : fitting;
       void flow.setViewport(viewport, animated ? { duration: 220 } : undefined);
     },
     [flow, aside],
@@ -87,33 +106,45 @@ export default function ConnectionCanvas<N extends Node>({ label, trail, size: {
     listed.current = { at, by: showList };
   }, [flow, isList, at, showList, keepList]);
 
+  // A card on the move changes the bounds, and the view must not follow it.
+  const latest = useRef({ bounds, focus, anchor });
+  useEffect(() => {
+    latest.current = { bounds, focus, anchor };
+  });
+  const focusKey = focus?.key;
+  const { round } = places;
   useEffect(() => {
     if (!flow || isList) return;
-    show(focus ?? { x: 0, y: 0, width, height }, placed.current);
+    const now = latest.current;
+    show(now.focus ?? now.bounds, placed.current, now.focus ? undefined : now.anchor);
     placed.current = true;
-  }, [flow, isList, show, focus, width, height]);
+  }, [flow, isList, show, focusKey, width, height, round]);
 
   return (
     <div className={styles.frame}>
-      {trail && (
+      {open && (
         <nav className={styles.trail} aria-label={t("detail.trail")}>
-          {trail.above.map((crumb) => (
-            <Fragment key={crumb.id}>
-              <Link href={crumb.href}>{crumb.name}</Link>
+          <Link href={ROUTES.projectConnections(projectRef, flowId)}>{t("detail.back")}</Link>
+          <ChevronRight size={13} aria-hidden />
+          {open.above.map((step) => (
+            <Fragment key={step.id}>
+              <Link href={ROUTES.projectConnectionNode(projectRef, step.id, flowId)}>{step.name}</Link>
               <ChevronRight size={13} aria-hidden />
             </Fragment>
           ))}
-          <h2>{trail.name}</h2>
+          <h2>{open.name}</h2>
         </nav>
       )}
       <div className={styles.canvas} ref={canvas} role="region" aria-label={label}>
         <ReactFlow<N>
-          nodes={nodes ?? []}
+          nodes={nodes}
           edges={[]}
           nodeTypes={nodeTypes}
           onInit={setFlow}
           onPaneClick={onPaneClick}
-          nodesDraggable={false}
+          onNodesChange={places.onNodesChange}
+          nodeDragThreshold={CLICK_DISTANCE}
+          nodeClickDistance={CLICK_DISTANCE}
           nodesConnectable={false}
           nodesFocusable={false}
           elementsSelectable={false}
@@ -122,7 +153,7 @@ export default function ConnectionCanvas<N extends Node>({ label, trail, size: {
           minZoom={ZOOM.min}
           maxZoom={ZOOM.max}>
           <ViewportPortal>{children}</ViewportPortal>
-          <Zoom flow={flow} onFit={() => show({ x: 0, y: 0, width, height }, true)} />
+          <Zoom flow={flow} onFit={() => show(bounds, true)} onArrange={Object.keys(places.moved).length > 0 ? places.arrange : undefined} />
         </ReactFlow>
         <div className={styles.tools}>
           <input type="search" className={styles.search} value={search.value} onChange={(event) => search.onChange(event.target.value)} placeholder={search.placeholder} aria-label={search.placeholder} />
@@ -147,6 +178,12 @@ export function LitFlow({ name, onClear }: { name: string; onClear: () => void }
   );
 }
 
+/** A way to call, in the colour its lines have. */
+export function LegendKind({ kind }: { kind: LinkKind }) {
+  const t = useT("connection");
+  return <span className={`${kindClass(kind)} ${kind === "event" ? styles.legendDashed : ""}`}>{t(`link.${kind}`)}</span>;
+}
+
 /** A button of the tools that is on or off. */
 export function ToolButton({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
@@ -156,7 +193,7 @@ export function ToolButton({ on, onClick, children }: { on: boolean; onClick: ()
   );
 }
 
-function Zoom<N extends Node>({ flow, onFit }: { flow: ReactFlowInstance<N> | null; onFit: () => void }) {
+function Zoom<N extends Node>({ flow, onFit, onArrange }: { flow: ReactFlowInstance<N> | null; onFit: () => void; onArrange?: () => void }) {
   const t = useT("connection");
   const { zoom } = useViewport();
   return (
@@ -171,6 +208,11 @@ function Zoom<N extends Node>({ flow, onFit }: { flow: ReactFlowInstance<N> | nu
       <button type="button" onClick={onFit}>
         {t("map.fit")}
       </button>
+      {onArrange && (
+        <button type="button" title={t("map.arrangeHint")} onClick={onArrange}>
+          {t("map.arrange")}
+        </button>
+      )}
     </div>
   );
 }

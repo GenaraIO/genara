@@ -1,148 +1,211 @@
 import type { ElementTypeName } from "@core/schemas/flow";
-import { nodeLookup, type End, type Graph, type Link, type LinkKind, type Scope } from "./model";
+import { spread } from "./layout";
+import { linksOf, nodeLookup, type End, type Graph, type Link, type LinkKind, type Scope } from "./model";
+import { orderColumns } from "./order";
+import { bracketRoute, sideRoute, type Box } from "./route";
 
 /** One service or external tool from the inside: who calls in on the left, itself in the middle, what it uses on the right. */
 
 export type Side = "in" | "own" | "out";
+/** One line of a box; `y` counts from the top of the box. */
 export type DetailRow = {
   key: string;
   side: Side;
-  /** The element, or the event a call travels as. */
   end: End;
-  /** With an event: who sends it (left) or what it starts (right). */
+  /** Of an event: who sends it (left) or who receives it (right). */
   far: End[];
   links: Link[];
-  x: number;
   y: number;
-  w: number;
   h: number;
 };
-export type DetailBox = { key: string; side: Side; x: number; y: number; w: number; h: number } & (
-  // Carries its own name: what is open in the middle, the workload, service or tool it leads to on the sides.
-  | { type: "service" | "externalTool"; name: string; nodeId?: string }
-  | { type: Exclude<ElementTypeName, "externalTool"> }
-);
-type BoxKind = { type: "service" | "externalTool"; name: string; nodeId?: string } | { type: Exclude<ElementTypeName, "externalTool"> };
-export type DetailLine = { key: string; kind: LinkKind; path: string; links: Link[] };
+/** Carries its own name: what is open in the middle, the workload, service or tool it leads to on the sides. */
+type BoxHead = { type: "service" | "externalTool"; name: string; nodeId?: string } | { type: Exclude<ElementTypeName, "externalTool"> };
 /** The row that stands for the elements nothing calls and that use nothing. */
-export type DetailFold = { x: number; y: number; w: number; h: number; count: number; open: boolean };
-export type Detail = { boxes: DetailBox[]; rows: DetailRow[]; lines: DetailLine[]; fold?: DetailFold; columns: Record<Side, number>; width: number; height: number };
+export type DetailFold = { y: number; h: number; count: number; open: boolean };
+export type DetailBox = Box & { key: string; side: Side; head: BoxHead; rows: DetailRow[]; fold?: DetailFold; /** Free left of the rows, for the calls that stay inside. */ gutter: number };
+type LineEnd = { box: string; row: string; y: number };
+/** From row to row; `reach` is how far a call that stays inside goes out to the left. */
+export type DetailLine = { key: string; kind: LinkKind; links: Link[]; from: LineEnd; to: LineEnd; reach?: number };
+export type Detail = { boxes: DetailBox[]; lines: DetailLine[]; width: number; height: number };
 
-export const HEAD_HEIGHT = 34;
+const HEAD_HEIGHT = 34;
 const TOP = 46;
 const ROW = 30;
-const ROW_WITH_EVENT = 42;
+const ROW_WITH_FAR = 42;
 const PAD = 24;
 const SIDE_WIDTH = 256;
-const OWN_WIDTH = 330;
-/** Free on the left of the middle cards, for the calls that stay inside. */
-const GUTTER = 26;
-const WIDTH = 1060;
+const OWN_WIDTH = 304;
+const COLUMN_GAP = 140;
+const BOX_GAP = 14;
 /** Fewer unused elements than this just stand there. */
 const FOLD_FROM = 4;
-const GROUP_ORDER: DetailBox["type"][] = ["service", "externalTool", "actor", "cronJob", "database", "event", "endpoint", "function"];
+const EDGE = 6;
+/** How far the innermost call inside goes out, and how much further every next one. */
+const REACH = 19;
+const LANE = 9;
+const MAX_LANES = 8;
+/** Between the call that comes in and the one that goes out of the same row. */
+const SPLIT = 5;
 
-/** Every link with an end in what is open, by the side it is drawn on. */
-export function splitLinks(graph: Graph, links: Link[], scope: Scope): Record<Side, Link[]> {
+/** Every link with an end in what is open, by the side it is drawn on; an event it sends itself stands on both. */
+function splitLinks(graph: Graph, links: Link[], scope: Scope): Record<Side, Link[]> {
   const nodeOf = nodeLookup(graph, scope.inside);
   const sides: Record<Side, Link[]> = { in: [], own: [], out: [] };
-  for (const link of links) {
+  for (const link of linksOf(graph, links, scope)) {
     const from = nodeOf(link.from) === scope.id;
     const to = nodeOf(link.to) === scope.id;
-    if (from && to) sides.own.push(link);
-    else if (to) sides.in.push(link);
-    else if (from) sides.out.push(link);
+    if (from && to && !link.via) sides.own.push(link);
+    else {
+      if (to) sides.in.push(link);
+      if (from) sides.out.push(link);
+    }
   }
   return sides;
+}
+
+type Lane = { from: number; to: number; reach: number };
+
+/** A lane left of the rows for everyone who calls inside, the short ways nearest to the rows. */
+function assignLanes(calls: [number, number][]): { reachOf: (caller: number) => number; gutter: number } {
+  const spans = new Map<number, Lane>();
+  for (const [from, to] of calls) {
+    const span = spans.get(from) ?? { from, to: from, reach: 0 };
+    spans.set(from, { ...span, from: Math.min(span.from, to), to: Math.max(span.to, to) });
+  }
+  const lanes: Lane[][] = [];
+  for (const span of [...spans.values()].sort((a, b) => a.to - a.from - (b.to - b.from))) {
+    const free = lanes.findIndex((lane) => lane.every((other) => other.to < span.from || span.to < other.from));
+    const at = Math.min(free < 0 ? lanes.length : free, MAX_LANES - 1);
+    (lanes[at] ??= []).push(span);
+    span.reach = REACH + at * LANE;
+  }
+  return { reachOf: (caller) => spans.get(caller)!.reach, gutter: lanes.length > 0 ? REACH + lanes.length * LANE : EDGE };
 }
 
 export function buildDetail(graph: Graph, links: Link[], scope: Scope, showUnused = false): Detail {
   const nodeOf = nodeLookup(graph, scope.inside);
   const sides = splitLinks(graph, links, scope);
-  const columns: Record<Side, number> = { in: PAD, own: Math.round((WIDTH - OWN_WIDTH) / 2), out: WIDTH - PAD - SIDE_WIDTH };
   const names = new Map([...graph.workloads, ...graph.tools, ...graph.services].map((entry) => [entry.id, entry.name]));
-  const boxes: DetailBox[] = [];
-  const rows: DetailRow[] = [];
-  let fold: DetailFold | undefined;
 
-  const buildColumn = (side: "in" | "out"): number => {
-    const groups = new Map<string, { box: BoxKind; rows: Map<string, DetailRow> }>();
+  type Group = { head: BoxHead; rows: Map<string, DetailRow> };
+  const groups = { in: new Map<string, Group>(), out: new Map<string, Group>() };
+  const outer: { side: "in" | "out"; own: string; row: DetailRow; link: Link }[] = [];
+  for (const side of ["in", "out"] as const) {
     for (const link of sides[side]) {
-      const far = side === "in" ? link.from : link.to;
-      const nodeId = nodeOf(far);
-      const groupKey = nodeId ?? far.type;
-      const entry = groups.get(groupKey) ?? {
-        box: nodeId !== undefined ? { type: far.type === "externalTool" ? "externalTool" : "service", name: names.get(nodeId) ?? far.label, nodeId } : ({ type: far.type } as BoxKind),
-        rows: new Map<string, DetailRow>(),
-      };
-      groups.set(groupKey, entry);
-      // An event is one row on the way in; on the way out it is one per element it starts.
-      const rowKey = `${side} ${link.via ? (side === "in" ? link.via.key : `${link.via.key}>${far.key}`) : far.key}`;
-      const row = entry.rows.get(rowKey) ?? { key: rowKey, side, end: link.via ?? far, far: [], links: [], x: columns[side] + 6, y: 0, w: SIDE_WIDTH - 12, h: link.via ? ROW_WITH_EVENT : ROW };
-      if (link.via && !row.far.some((end) => end.key === far.key)) row.far.push(far);
+      const [far, own] = side === "in" ? [link.from, link.to] : [link.to, link.from];
+      const end = link.via ?? far;
+      const nodeId = nodeOf(end);
+      const groupKey = `${side} ${nodeId ?? end.type}`;
+      const head: BoxHead = nodeId !== undefined ? { type: end.type === "externalTool" ? "externalTool" : "service", name: names.get(nodeId) ?? end.label, nodeId } : { type: end.type as Exclude<ElementTypeName, "externalTool"> };
+      const entry = groups[side].get(groupKey) ?? { head, rows: new Map<string, DetailRow>() };
+      groups[side].set(groupKey, entry);
+      const row = entry.rows.get(end.key) ?? { key: `${side} ${end.key}`, side, end, far: [], links: [], y: 0, h: ROW };
+      if (link.via && !row.far.some((other) => other.key === far.key)) row.far.push(far);
+      if (link.via) row.h = ROW_WITH_FAR;
       row.links.push(link);
-      entry.rows.set(rowKey, row);
+      entry.rows.set(end.key, row);
+      outer.push({ side, own: own.key, row, link });
     }
-    let y = TOP;
-    // Other workloads first, then the tools and what else is outside.
-    for (const [key, entry] of [...groups].sort(([, a], [, b]) => GROUP_ORDER.indexOf(a.box.type) - GROUP_ORDER.indexOf(b.box.type))) {
-      const top = y;
-      y += HEAD_HEIGHT;
-      for (const row of entry.rows.values()) {
-        row.y = y;
-        rows.push(row);
-        y += row.h;
-      }
-      y += 7;
-      boxes.push({ key: `${side} ${key}`, side, x: columns[side], y: top, w: SIDE_WIDTH, h: y - top, ...entry.box });
-      y += 14;
-    }
-    return y;
-  };
-
-  const heights = [buildColumn("in"), buildColumn("out")];
-  let y = TOP;
-  for (const service of scope.services) {
-    const top = y;
-    y += HEAD_HEIGHT;
-    const place = (end: End) => {
-      rows.push({ key: end.key, side: "own", end, far: [], links: links.filter((link) => link.from.key === end.key || link.to.key === end.key), x: columns.own + GUTTER, y, w: OWN_WIDTH - GUTTER - 6, h: ROW });
-      y += ROW;
-    };
-    const inUse = new Set([...sides.in, ...sides.own, ...sides.out].flatMap((link) => [link.from.key, link.to.key]));
-    const unused = service.elements.filter((end) => !inUse.has(end.key));
-    const folds = unused.length >= FOLD_FROM;
-    service.elements.filter((end) => !folds || inUse.has(end.key)).forEach(place);
-    if (folds) {
-      fold = { x: columns.own + GUTTER, y, w: OWN_WIDTH - GUTTER - 6, h: ROW, count: unused.length, open: showUnused };
-      y += ROW;
-      if (showUnused) unused.forEach(place);
-    }
-    y += 9;
-    boxes.push({ key: `own ${service.id}`, side: "own", x: columns.own, y: top, w: OWN_WIDTH, h: y - top, type: scope.kind === "tool" ? "externalTool" : "service", name: service.name });
-    y += 12;
   }
 
+  const elements = scope.services.flatMap((service) => service.elements);
+  const inUse = new Set([...outer.map((entry) => entry.own), ...sides.own.flatMap((link) => [link.from.key, link.to.key])]);
+  const inner = sides.own.map((link) => [link.from.key, link.to.key] as const);
+  const rowsOf = (side: "in" | "out") => [...groups[side].values()].map((entry) => [...entry.rows.values()].map((row) => row.key));
+  const [inOrder, ownOrder, outOrder] = orderColumns(
+    [rowsOf("in"), [elements.filter((end) => inUse.has(end.key)).map((end) => end.key)], rowsOf("out")],
+    outer.map(({ side, own, row }): [string, string] => (side === "in" ? [row.key, own] : [own, row.key])),
+    inner,
+  );
+
+  // The middle: what is in use in the order found, what is not below it.
+  const byKey = new Map(elements.map((end) => [end.key, end]));
+  const unused = elements.filter((end) => !inUse.has(end.key));
+  const folds = unused.length >= FOLD_FROM;
+  let y = HEAD_HEIGHT;
+  const place = (end: End): DetailRow => {
+    const row: DetailRow = { key: end.key, side: "own", end, far: [], links: links.filter((link) => link.from.key === end.key || link.to.key === end.key), y, h: ROW };
+    y += ROW;
+    return row;
+  };
+  const used = ownOrder!.flat().map((key) => place(byKey.get(key)!));
+  const fold = folds ? { y, h: ROW, count: unused.length, open: showUnused } : undefined;
+  if (fold) y += ROW;
+  const ownRows = [...used, ...(!folds || showUnused ? unused.map(place) : [])];
   const middle = (row: DetailRow) => row.y + row.h / 2;
-  const own = new Map(rows.filter((row) => row.side === "own").map((row) => [row.end.key, row]));
-  const outer = new Map(rows.filter((row) => row.side !== "own").flatMap((row) => row.links.map((link) => [link, row] as const)));
-  const lines = new Map<string, DetailLine>();
-  const draw = (link: Link, path: string) => {
-    const line = lines.get(path) ?? { key: path, kind: link.kind, path, links: [] };
-    line.links.push(link);
-    lines.set(path, line);
+  const ownRow = new Map(ownRows.map((row) => [row.key, row]));
+  const index = new Map(used.map((row, at) => [row.key, at]));
+  const { reachOf, gutter } = assignLanes(inner.map(([from, to]) => [index.get(from)!, index.get(to)!]));
+  const x = { in: PAD, own: PAD + SIDE_WIDTH + COLUMN_GAP, out: PAD + SIDE_WIDTH + 2 * COLUMN_GAP + OWN_WIDTH + gutter };
+  const ownKey = `own ${scope.id}`;
+  const own: DetailBox = {
+    key: ownKey,
+    side: "own",
+    head: { type: scope.kind === "tool" ? "externalTool" : "service", name: scope.services[0]?.name ?? scope.name },
+    x: x.own,
+    y: 0,
+    w: OWN_WIDTH + gutter,
+    h: y + EDGE + 2,
+    gutter,
+    rows: ownRows,
+    ...(fold ? { fold } : {}),
   };
-  const curve = (ax: number, ay: number, bx: number, by: number) => `M${ax},${ay} C${(ax + bx) / 2},${ay} ${(ax + bx) / 2},${by} ${bx},${by}`;
-  for (const link of sides.in) draw(link, curve(columns.in + SIDE_WIDTH, middle(outer.get(link)!), columns.own, middle(own.get(link.to.key)!)));
-  for (const link of sides.out) draw(link, curve(columns.own + OWN_WIDTH, middle(own.get(link.from.key)!), columns.out, middle(outer.get(link)!)));
-  for (const link of sides.own) {
-    const from = middle(own.get(link.from.key)!);
-    const to = middle(own.get(link.to.key)!);
-    const x = columns.own + GUTTER;
-    const bend = Math.min(GUTTER, 11 + Math.abs(to - from) / 12);
-    draw(link, link.from.key === link.to.key ? `M${x},${from - 7} C${x - 18},${from - 7} ${x - 18},${from + 7} ${x},${from + 7}` : `M${x},${from} C${x - bend},${from} ${x - bend},${to} ${x},${to}`);
+
+  // The sides: every box as near as it gets to the rows it talks to.
+  const buildSide = (side: "in" | "out", order: string[][]): DetailBox[] => {
+    const rowByKey = new Map([...groups[side].values()].flatMap((entry) => [...entry.rows.values()]).map((row) => [row.key, row]));
+    const headOf = new Map([...groups[side]].flatMap(([key, entry]) => [...entry.rows.values()].map((row) => [row.key, { key, head: entry.head }] as const)));
+    const boxes = order.map((keys): DetailBox => {
+      let at = HEAD_HEIGHT;
+      const rows = keys.map((key) => {
+        const row = rowByKey.get(key)!;
+        row.y = at;
+        at += row.h;
+        return row;
+      });
+      return { ...headOf.get(keys[0]!)!, side, x: x[side], y: 0, w: SIDE_WIDTH, h: at + EDGE + 1, gutter: EDGE, rows };
+    });
+    const wanted = boxes.map((box) => {
+      const pulls = outer.filter((entry) => entry.side === side && box.rows.includes(entry.row)).map((entry) => middle(ownRow.get(entry.own)!) - middle(entry.row));
+      return pulls.reduce((sum, value) => sum + value, 0) / pulls.length;
+    });
+    const placed = spread(wanted, boxes.slice(0, -1).map((box) => box.h + BOX_GAP));
+    return boxes.map((box, at) => ({ ...box, y: placed[at]! }));
+  };
+  const boxes = [...buildSide("in", inOrder!), own, ...buildSide("out", outOrder!)];
+  const lift = TOP - Math.min(...boxes.map((box) => box.y));
+  for (const box of boxes) box.y += lift;
+
+  const boxOf = new Map(boxes.flatMap((box) => box.rows.map((row) => [row.key, box.key] as const)));
+  const lines = new Map<string, DetailLine>();
+  const draw = (link: Link, from: LineEnd, to: LineEnd, reach?: number) => {
+    const key = `${from.row}>${to.row}`;
+    const line = lines.get(key) ?? { key, kind: link.kind, links: [], from, to, ...(reach === undefined ? {} : { reach }) };
+    line.links.push(link);
+    lines.set(key, line);
+  };
+  const endAt = (row: DetailRow, shift = 0): LineEnd => ({ box: boxOf.get(row.key)!, row: row.key, y: middle(row) + shift });
+  for (const { side, own: key, row, link } of outer) {
+    const ownEnd = endAt(ownRow.get(key)!);
+    if (side === "in") draw(link, endAt(row), ownEnd);
+    else draw(link, ownEnd, endAt(row));
   }
-  return { boxes, rows, lines: [...lines.values()], ...(fold ? { fold } : {}), columns, width: WIDTH, height: Math.max(...heights, y) };
+  const callers = new Set(inner.map(([from]) => from));
+  const called = new Set(inner.map(([, to]) => to));
+  const both = (key: string) => (callers.has(key) && called.has(key) ? SPLIT : 0);
+  for (const link of sides.own) {
+    const [from, to] = [link.from.key, link.to.key];
+    draw(link, endAt(ownRow.get(from)!, both(from)), endAt(ownRow.get(to)!, -both(to)), reachOf(index.get(from)!));
+  }
+  return { boxes, lines: [...lines.values()], width: x.out + SIDE_WIDTH + PAD, height: Math.max(...boxes.map((box) => box.y + box.h)) + PAD };
+}
+
+/** The way of a line with its boxes where they stand now. */
+export function linePath(line: DetailLine, boxes: ReadonlyMap<string, DetailBox>): string {
+  const from = boxes.get(line.from.box)!;
+  const to = boxes.get(line.to.box)!;
+  if (line.reach !== undefined) return bracketRoute(from.x + from.gutter, from.y + line.from.y, from.y + line.to.y, line.reach);
+  return sideRoute(from, from.y + line.from.y, to, to.y + line.to.y);
 }
 
 /** What calls the element, and everything that follows from it inside what is open. */
