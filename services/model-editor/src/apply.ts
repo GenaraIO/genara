@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parse as parseYaml } from 'yaml';
 import { CliError } from '../../../packages/core/src/errors';
-import { expandField, namedTables, withoutRefs } from '../../../packages/cli-kit/src/short-forms';
+import { expandField, joinPair, namedTables, withoutRefs } from '../../../packages/cli-kit/src/short-forms';
 import { buildPartSchema } from './schema.js';
 import type { ApiRequest } from './transport.js';
 
@@ -117,7 +117,7 @@ export function readModelFile(file: string, text = readFileSync(file, 'utf8')): 
       if (entry === null || typeof entry !== 'object' || typeof (entry as { name?: unknown }).name !== 'string') throw new CliError('usage', `${file}: entry ${index + 1} of ${key} has no name`, 'Every entry is found by its name: give it one.');
       const owned = readOwners(resource, entry as Record<string, unknown>);
       checkKeys(file, resource, owned);
-      return expandFields(owned);
+      return expandFields(joinPairs(owned));
     });
   }
   return model;
@@ -134,6 +134,11 @@ function readOwners(resource: string, entry: Record<string, unknown>): Record<st
     return { ...rest, databaseId: database };
   }
   return entry;
+}
+
+function joinPairs(entry: Record<string, unknown>): Record<string, unknown> {
+  const lines = ['fields', 'columns'].filter((key) => Array.isArray(entry[key])).map((key) => [key, (entry[key] as unknown[]).map(joinPair)]);
+  return { ...entry, ...Object.fromEntries(lines) };
 }
 
 function expandFields(entry: Record<string, unknown>): Record<string, unknown> {

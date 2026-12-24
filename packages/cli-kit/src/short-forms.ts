@@ -74,6 +74,18 @@ function readConstraints(given: [string, unknown][], field: { name: string; type
   return constraints;
 }
 
+/** `- title: STRING` is a pair in YAML: back to the line title:STRING. A pair with a key of the long form (name, id) is one only when its value starts with a built-in type. */
+export function joinPair(value: unknown): unknown {
+  if (!isEntry(value) || Object.keys(value).length !== 1) return value;
+  const [key, text] = Object.entries(value)[0]!;
+  if (typeof text !== 'string') return value;
+  const line = parseLine(`${key}: ${text}`);
+  if (!line) return value;
+  const type = line.type.toLowerCase();
+  const builtIn = type in FIELD_TYPE_WORDS || type in COLUMN_TYPE_WORDS || (COLUMN_TYPES as readonly string[]).includes(type);
+  return !COLUMN_KEYS.includes(key) || builtIn ? `${key}:${text}` : value;
+}
+
 /** One field of a data type for the API: a line, or an object that gets isRequired and isArray when it leaves them out. */
 export function expandField(value: unknown): unknown {
   if (isEntry(value)) {

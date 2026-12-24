@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { expandEndpoint, expandEnum, expandField, expandResponse, expandShortForms, expandTable, withoutRefs } from '../src/short-forms';
+import { expandEndpoint, expandEnum, expandField, expandResponse, expandShortForms, expandTable, joinPair, withoutRefs } from '../src/short-forms';
 
 const field = { isRequired: true, isArray: false };
 
@@ -129,5 +129,18 @@ describe('the request of a write', () => {
   it('leaves every other request as it is', async () => {
     const request = { method: 'POST', path: '/project-service/p/services', body: { name: 'a', response: 'x' } };
     expect(await expandShortForms(request, async () => [])).toBe(request);
+  });
+});
+
+describe('joinPair', () => {
+  it('reads the pair YAML makes of a line with a space after the colon', () => {
+    expect(joinPair({ title: 'STRING min=1' })).toBe('title:STRING min=1');
+    expect(joinPair({ state: 'ArticleState' })).toBe('state:ArticleState');
+    expect(joinPair({ id: 'uuid pk' })).toBe('id:uuid pk');
+    expect(joinPair({ name: 'STRING' })).toBe('name:STRING');
+  });
+
+  it('leaves the long form and a name without a type to the check', () => {
+    for (const value of ['title:STRING', { name: 'title' }, { name: 'title', type: 'STRING' }, { tags: ['a'] }, null]) expect(joinPair(value)).toEqual(value);
   });
 });

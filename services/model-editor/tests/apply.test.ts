@@ -168,6 +168,12 @@ describe('genara model apply', () => {
     expect(readModelFile('x.yaml', 'enums:\nservices:\n  - name: shop\n')).toMatchObject({ enums: [], services: [{ name: 'shop' }] });
   });
 
+  it('reads fields and columns with a space after the colon, references too', async () => {
+    const model = readModelFile('model.yaml', 'tables:\n  - name: books\n    database: shop\n    columns:\n      - id: uuid pk\n      - author_id: uuid ref=authors\ndata-types:\n  - name: Sum\n    fields:\n      - sum: INTEGER\n      - tags: STRING[]?\n');
+    expect(model.tables![0]!.columns).toEqual(['id:uuid pk', 'author_id:uuid ref=authors']);
+    expect(model['data-types']![0]!.fields).toMatchObject([{ name: 'sum', type: 'INTEGER' }, { name: 'tags', type: 'STRING', isArray: true, isRequired: false }]);
+  });
+
   it('applies the model file the skill shows', async () => {
     const skill = readFileSync(new URL('../../../skills/genara/SKILL.md', import.meta.url), 'utf8');
     // The first fenced yaml block, indented by the list it stands in.
