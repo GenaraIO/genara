@@ -15,8 +15,9 @@ it and `genara pull` writes the code into the project folder. You write only the
 Run every `genara` command in the project folder.
 
 1. `genara init <project> --yes`, once.
-2. `genara install genara/nestjs genara/sqlite genara/prisma` for a NestJS service on SQLite. Without a database
-   `genara install genara/nestjs` is enough. `genara plugin list` shows the other plugins.
+2. `genara install genara/nestjs genara/sqlite genara/prisma` for a NestJS service on SQLite: it needs all three, sqlite
+   renders the tables and migrations, prisma the database client. Without a database `genara install genara/nestjs` is
+   enough. `genara plugin list` shows the other plugins.
 3. Write `model.yaml`. This example shows every form; the names in it are placeholders.
 
    ```yaml
@@ -67,7 +68,8 @@ Run every `genara` command in the project folder.
 
    Column types: text, uuid, integer, bigint, boolean, decimal, float8, timestamptz, date, jsonb. Column names are
    snake_case. Field types: STRING, INTEGER, DOUBLE, BOOLEAN, DATE or the name of a data type
-   or an enum.
+   or an enum. The example and these lists are the whole format of these parts. `genara model schema` describes how Genara
+   stores the model, in another spelling; this file does not need it.
 4. `genara model apply -f model.yaml`. It names every entry it refuses; correct the file and apply it again.
 5. `genara pull`. When it prints a `warning:`, correct `model.yaml`, apply and pull again before you write code.
 

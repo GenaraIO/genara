@@ -165,6 +165,7 @@ The format of the model as the specification holds it (.genara/spec.json, genara
 required fields, allowed values. A part kept by id (services, tables …) answers the schema of one entry.
 \`genara model <noun> create --help\` names the options of a command; the server sets ids, project and timestamps.
 Data types list their fields inline (--fields); one field is \`genara model schema fields\`.
+To write a file for \`genara model apply\` this is not needed: its shorter forms are in \`genara model apply --help\`.
 
 \`genara model schema spec\` is the whole file, as \`genara render --spec\` takes it.
 
