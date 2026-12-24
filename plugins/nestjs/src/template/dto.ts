@@ -10,6 +10,7 @@ import {
   targetFor,
   TYPESCRIPT,
   type DataTypeDefinition,
+  type ResolvedType,
   CLASS_VALIDATOR_CONSTRAINTS,
   mergeSelectorTables,
 } from "./vocabulary";
@@ -92,6 +93,45 @@ export function mergeEnumCheck(
   };
 }
 
+// A query, a path, headers and a form reach the server as text; a body has the types of JSON.
+const TEXT_INPUTS = ["queryParamDatatypeId", "pathParamDatatypeId", "headerDatatypeId", "formDatatypeId"] as const;
+
+type InputUse = { asText: boolean; asJson: boolean };
+
+/** How the endpoints of the project take a data type: as text, as JSON, or both. */
+function readInputUse(api: ProjectSpecificationAPI, dataTypeId: string): InputUse {
+  const endpoints = Object.values(api.project.endpoints ?? {});
+  return {
+    asText: endpoints.some((endpoint) => TEXT_INPUTS.some((key) => endpoint[key] === dataTypeId)),
+    asJson: endpoints.some((endpoint) => endpoint.bodyDatatypeId === dataTypeId),
+  };
+}
+
+const NUMBERS = new Set(["INTEGER", "NUMBER", "DOUBLE"]);
+
+/** `?limit=3` arrives as "3": a number or a boolean of a text input is read from it before the checks run. */
+function readFromText(resolved: ResolvedType, typeId: string, spec: ModelDeclarationSpec, use: InputUse): ResolvedType {
+  const isNumber = NUMBERS.has(typeId);
+  if (!use.asText || (!isNumber && typeId !== "BOOLEAN")) return resolved;
+  if (spec.annotationImport === "class-validator") {
+    const annotation = isNumber
+      ? { name: "Type", argument: "() => Number" }
+      : { name: "Transform", argument: "({ value }) => (value === 'true' ? true : value === 'false' ? false : value)" };
+    return {
+      ...resolved,
+      externalAnnotations: [...(resolved.externalAnnotations ?? []), annotation],
+      imports: [...resolved.imports, `import { ${annotation.name} } from 'class-transformer';`],
+    };
+  }
+  // A schema that reads text refuses a JSON boolean, so a type a body has as well keeps the one for JSON.
+  if (use.asJson) return resolved;
+  const replacements: Record<string, [string, string]> = isNumber
+    ? { zod: ["z.number()", "z.coerce.number()"], valibot: ["v.number()", "v.pipe(v.string(), v.transform(Number), v.number())"] }
+    : { zod: ["z.boolean()", "z.stringbool()"], valibot: ["v.boolean()", "v.pipe(v.picklist(['true', 'false']), v.transform((value) => value === 'true'))"] };
+  const replacement = replacements[spec.strategy ?? ""];
+  return replacement ? { ...resolved, type: resolved.type.replace(...replacement) } : resolved;
+}
+
 const buildTypeName = (name: string): string => TYPESCRIPT.typeName(pascalCase(name)().toString());
 
 function declarationFields(
@@ -107,6 +147,7 @@ function declarationFields(
     mergeSelectorTables(CLASS_VALIDATOR_CONSTRAINTS, plugins.constraintMappings ?? {}),
   ]);
 
+  const use = readInputUse(api, parentId);
   return fields.map((field) => {
     const dataType = api.dataTypeProvider.get(field.dataTypeId);
     const isArray = field.isArray ?? false;
@@ -140,7 +181,7 @@ function declarationFields(
       return { ...base, resolved: { type: typeName, imports, annotations: [], ...(isEnum ? { isEnum } : {}) } };
     }
 
-    return { ...base, resolved: resolveType(vocabulary, typeId, target) };
+    return { ...base, resolved: readFromText(resolveType(vocabulary, typeId, target), typeId, spec, use) };
   });
 }
 
