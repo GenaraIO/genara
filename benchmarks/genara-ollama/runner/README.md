@@ -1,7 +1,7 @@
 # Runner: widely used harnesses under Harbor
 
 This runner runs real coding agents (Pi, Claude Code) through
-[Harbor](https://github.com/laude-institute/harbor) 0.28.0 against a local Ollama model. Every model call passes through
+[Harbor](https://github.com/laude-institute/harbor) 0.28.0 against a local Ollama model or a Claude model. Every call of a local model passes through
 `../agent-token-proxy`, which counts tokens the same way for every harness.
 
 ## What one trial is
@@ -27,7 +27,8 @@ A trial is one Harbor task from `../tasks/<task>/` with four steps: `build`, `fi
 | File | Role |
 | --- | --- |
 | `bench.py` | Runs one trial on Harbor's Python API and writes `jobs/<trial>/meta.json`. |
-| `bench_agents.py` | Pi with a wrapper that an agent's `pkill -f node` cannot kill. |
+| `bench_agents.py` | Pi with a wrapper that an agent's `pkill -f node` cannot kill, and Claude Code with one budget per trial. |
+| `tests/` | Tests of the runner: `python -m unittest discover -s tests`. |
 | `desktop.sh` | Sets up a project folder with `task/` for a manual run, for example in Claude Code Desktop. |
 | `digest.py` | Prints the tool calls of a trial, step by step. |
 | `images/base`, `images/bench` | `genara-bench:15`: both harnesses in one image, plus a bun copy that only the check uses. |
@@ -61,6 +62,23 @@ python bench.py library oracle --short   # reference solution, checks the task
 - `meta.json` records the sampling values of the model alias (`sampling`) from Ollama's `/api/show` at the start.
 - Run trials one after another. The model is the bottleneck, not the ports.
 - `BENCH_DIR` sets the work folder for `jobs/`, `trials/` and `proxy.jsonl`. The default is this folder.
+
+## Run with a Claude model
+
+A `MODEL` that starts with `claude-` runs Claude Code against Anthropic's API, without Ollama and without the proxy:
+
+```sh
+claude setup-token                       # prints a token; put it into ~/.genara-bench-claude-token
+chmod 600 ~/.genara-bench-claude-token
+MODEL=claude-opus-5-6 python bench.py festival claude-code 1 --arm genara --budget 20
+```
+
+- The trial uses the subscription of that token. `CLAUDE_TOKEN_FILE` names another file.
+- `--budget` is the limit in USD at list price for the whole trial. `--max-budget-usd` of the CLI starts at zero in every step, so `ClaudeCodeBudget` in `bench_agents.py` passes on what is left.
+- Tokens and cost in `meta.json` (`tokensSpent`, `costUsd`) are Claude Code's own numbers, cache hits included. Compare them between the arms of one model, not between models: each model splits text differently.
+- The agent runs with the token in its environment. `bench.py` removes it from the files of the trial; revoke it when the series is done.
+- Web search and web fetch are off, because Pi has neither. Claude Code's memory is off too, so nothing but the project and the session goes from step to step. Every trial starts in a fresh container.
+- The tools that reach the account of the token (`RemoteTrigger`, `SendMessage`, `ListAgents`) are off.
 
 ## Where results land
 

@@ -2,6 +2,7 @@
 # One benchmark trial on Harbor's Python API: own proxy key, Harbor job, meta.json beside the job.
 # Usage: python bench.py <task> <harness> <seed> [--arm genara] [--short]
 #        python bench.py <task> oracle [--short]   reference solution through the same task copy; no model, no meta.json
+#        MODEL=claude-opus-5-6 python bench.py <task> claude-code <seed> [--budget 20]   Anthropic's API instead of Ollama
 # Genara arm: the image's Genara CLI as `genara` (sandbox/genara), no MCP server (2026-12-21).
 # Every trial tests the CLI of this repo's HEAD: bench.py builds genara-bench:oss-<commit> once per commit (2026-12-24).
 import argparse, asyncio, json, os, re, secrets, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.error, urllib.request
@@ -26,12 +27,22 @@ IN_CONTAINER = 'http://host.docker.internal'
 # Alias from models/*.Modelfile; temperature 1.0 + presence_penalty 1.5 since 2026-12-15 (0.2 looped while thinking).
 MODEL = os.environ.get('MODEL', 'qwen3.6:35b-a3b-coding-ctx65536-t1.0-pp1.5')
 HARNESSES = ('claude-code', 'pi')
+# A model of Anthropic's API: no Ollama, no proxy; Claude Code counts tokens and cost itself (2026-12-24).
+IS_CLOUD = MODEL.startswith('claude-')
+# Made with `claude setup-token`; the file keeps the token out of the shell history and of Git.
+CLAUDE_TOKEN_FILE = Path(os.environ.get('CLAUDE_TOKEN_FILE') or Path.home() / '.genara-bench-claude-token')
 # Total tokens incl. cache hits (2026-12-12): about 3x Claude Code's library use; only stops runaway loops.
 CAPS = {'hello': 10_000_000, 'notes': 15_000_000, 'library': 30_000_000, 'clinic': 60_000_000, 'festival': 120_000_000}
 SHORT_STEPS = ('build', 'fix')
 KEY_ENV = 'BENCH_TRIAL_KEY'
 GENARA_SKILLS = '/opt/genara/skills'
 GENARA_NOTE = 'Use Genara for this task. Run `genara guide`: it shows how to model, render and change the project.\n'
+
+
+# A memory would carry notes from step to step beside the project; every arm works from its files and its session only (2026-12-24).
+NO_MEMORY = {'CLAUDE_CODE_DISABLE_AUTO_MEMORY': '1'}
+# These reach the account of the token: cloud tasks and other sessions.
+ACCOUNT_TOOLS = 'RemoteTrigger,SendMessage,ListAgents'
 
 
 def call(url, body=None, method=None, timeout=10):
@@ -171,10 +182,48 @@ def build_agent(harness, key, num_ctx, versions):
     if harness == 'claude-code':
         # Claude Code assumes 1M for an unknown model id; num_ctx makes it compact in time (2026-12-13).
         return AgentConfig(name='claude-code', model_name=f'anthropic/{MODEL}', base_url=f'{IN_CONTAINER}:11435', model_api_format='anthropic_messages',
-                           kwargs={'version': versions[harness]}, **{**base, 'env': {**base['env'], 'CLAUDE_CODE_MAX_CONTEXT_TOKENS': str(num_ctx)}})
+                           kwargs={'version': versions[harness]}, **{**base, 'env': {**base['env'], **NO_MEMORY, 'CLAUDE_CODE_MAX_CONTEXT_TOKENS': str(num_ctx)}})
     # An agent's `pkill -f node` killed Harbor's wrapper around Pi in 4 of 6 steps (2026-12-21); PiPkillSafe keeps "node" out of it.
     return AgentConfig(import_path='bench_agents:PiPkillSafe', model_name=MODEL, skip_model_parsing=True, base_url=f'{IN_CONTAINER}:11435/v1',
                        kwargs={'model_api': 'openai-completions', 'context_window': num_ctx, 'version': versions[harness], 'skip_install': True}, **base)
+
+
+def build_cloud_agent(harness, budget, versions):
+    # Pi has no web tools, so Claude Code gets none either.
+    return AgentConfig(import_path='bench_agents:ClaudeCodeBudget', model_name=f'anthropic/{MODEL}', resume_trajectory=True, env=dict(NO_MEMORY),
+                       kwargs={'version': versions[harness], 'budget_usd': budget, 'disable_web_search': True, 'disallowed_tools': ACCOUNT_TOOLS})
+
+
+def read_claude_token(path):
+    if not path.is_file():
+        sys.exit(f'{path} is missing; run `claude setup-token` and put the token into that file')
+    if path.stat().st_mode & 0o077:
+        sys.exit(f'{path} is readable by others; run: chmod 600 {path}')
+    token = path.read_text().strip()
+    if not token or len(token.split()) != 1:
+        sys.exit(f'{path} must hold the token and nothing else')
+    return token
+
+
+def remove_secret(folder, secret):
+    # The agent can print its environment, so the token may stand in a log; returns the files it was in.
+    found = [path for path in folder.rglob('*') if path.is_file() and not path.is_symlink() and secret.encode() in path.read_bytes()]
+    for path in found:
+        path.write_bytes(path.read_bytes().replace(secret.encode(), b'<token removed>'))
+    return found
+
+
+def read_usage(job_dir):
+    # Harbor's totals per step: input includes cache hits, as the proxy counts it for the local models.
+    totals = {'prompt': 0, 'cacheRead': 0, 'completion': 0, 'costUsd': 0.0}
+    for path in job_dir.glob('*/result.json'):
+        for step in json.loads(path.read_text()).get('step_results') or []:
+            usage = step.get('agent_result') or {}
+            for key, name in (('prompt', 'n_input_tokens'), ('cacheRead', 'n_cache_tokens'), ('completion', 'n_output_tokens'), ('costUsd', 'cost_usd')):
+                # One step without a number makes the sum unknown, not smaller.
+                totals[key] = None if totals[key] is None or usage.get(name) is None else totals[key] + usage[name]
+    totals['spent'] = None if None in (totals['prompt'], totals['completion']) else totals['prompt'] + totals['completion']
+    return totals
 
 
 def build_genara_environment():
@@ -205,8 +254,13 @@ def main():
     parser.add_argument('--arm', choices=['plain', 'genara'], default='plain')
     parser.add_argument('--short', action='store_true', help='build and fix only; counts in no result')
     parser.add_argument('--cap', type=int)
+    parser.add_argument('--budget', type=float, default=20.0, help='USD at list price for a whole trial with a claude- model')
     parser.add_argument('--image', help='run on this image instead of building the CLI of HEAD, e.g. to repeat an old trial')
     args = parser.parse_args()
+    if IS_CLOUD and args.harness == 'pi':
+        parser.error('a claude- model runs with claude-code only')
+    # Before the image is built, so a missing token shows at once.
+    token = read_claude_token(CLAUDE_TOKEN_FILE) if IS_CLOUD and args.harness != 'oracle' else None
 
     work = Path(os.environ.get('BENCH_DIR') or RUNNER)
     (work / 'jobs').mkdir(parents=True, exist_ok=True)
@@ -217,20 +271,25 @@ def main():
     name = f'{args.task}-{args.harness}{suffix}-s{args.seed}-{datetime.now().strftime("%Y%m%d-%H%M")}'
     cap = args.cap or CAPS[args.task]
     key = secrets.token_hex(16)
-    parameters = read_parameters()
-    num_ctx = read_num_ctx(parameters)
+    parameters = '' if IS_CLOUD else read_parameters()
+    num_ctx = None if IS_CLOUD else read_num_ctx(parameters)
     labels = read_labels(image)
     versions = {harness: labels[f'genara.bench.{harness}'] for harness in HARNESSES}
     bun = subprocess.run(['docker', 'run', '--rm', '--entrypoint', '/opt/score/bin/bun', image, '--version'], capture_output=True, text=True).stdout.strip()
-    ensure_proxy(work)
-    # Keep the model loaded between requests of a trial (reload costs 6-11 s).
-    call(f'{OLLAMA}/api/generate', {'model': MODEL, 'keep_alive': '60m'}, timeout=300)
+    if IS_CLOUD:
+        # Through the environment of this process: Harbor writes an agent's own env into config.json.
+        os.environ.update(CLAUDE_CODE_OAUTH_TOKEN=token, CLAUDE_FORCE_OAUTH='1')
+    else:
+        ensure_proxy(work)
+        # Keep the model loaded between requests of a trial (reload costs 6-11 s).
+        call(f'{OLLAMA}/api/generate', {'model': MODEL, 'keep_alive': '60m'}, timeout=300)
     task_path = build_task_copy(args.task, args.short, args.arm, image)
     environment = build_genara_environment() if args.arm == 'genara' else {}
     sys.path.insert(0, str(RUNNER))
     config = JobConfig(job_name=name, jobs_dir=work / 'jobs', n_concurrent_trials=1, tasks=[TaskConfig(path=task_path)],
-                       agents=[build_agent(args.harness, key, num_ctx, versions)], environment=EnvironmentConfig(**environment))
-    call(f'{PROXY}/__trial', {'name': name, 'key': key, 'cap': cap})
+                       agents=[build_cloud_agent(args.harness, args.budget, versions) if IS_CLOUD else build_agent(args.harness, key, num_ctx, versions)], environment=EnvironmentConfig(**environment))
+    if not IS_CLOUD:
+        call(f'{PROXY}/__trial', {'name': name, 'key': key, 'cap': cap})
     started = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     error = None
     try:
@@ -240,18 +299,21 @@ def main():
     finally:
         # Read the totals only once no request of this trial streams any more (at most 30 min).
         end = time.time() + 1800
-        while time.time() < end and call(f'{PROXY}/__trial?key={key}').get('inflight'):
+        while not IS_CLOUD and time.time() < end and call(f'{PROXY}/__trial?key={key}').get('inflight'):
             time.sleep(5)
-        trial = call(f'{PROXY}/__trial?key={key}', method='DELETE')
+        trial = read_usage(work / 'jobs' / name) if IS_CLOUD else call(f'{PROXY}/__trial?key={key}', method='DELETE')
         remove_containers(work / 'jobs' / name)
+        if IS_CLOUD:
+            for path in remove_secret(work / 'jobs' / name, token):
+                print(f'warning: removed the token from {path}', file=sys.stderr)
         if args.short:
             shutil.rmtree(task_path.parent, ignore_errors=True)
-    ollama = call(f'{OLLAMA}/api/version').get('version')
+    ollama = None if IS_CLOUD else call(f'{OLLAMA}/api/version').get('version')
     meta = {'trial': name, 'task': args.task, 'harness': args.harness, 'harnessVersion': versions[args.harness], 'piNudge': labels.get('genara.bench.pi-nudge') if args.harness == 'pi' else None, 'arm': args.arm, 'genaraCommit': labels['genara.bench.genara-oss'], 'genaraSurface': 'cli' if args.arm == 'genara' else None,
             'seed': args.seed, 'host': socket.gethostname().split('.')[0], 'model': MODEL, 'ollama': ollama, 'image': image, 'bun': bun, 'contract': 3,
-            'cap': cap, 'capMode': trial.get('capMode'), 'capped': trial.get('capped'), 'tokensPrompt': trial.get('prompt'), 'tokensCacheRead': trial.get('cacheRead'),
+            'budgetUsd': args.budget if IS_CLOUD else None, 'costUsd': trial.get('costUsd'), 'cap': None if IS_CLOUD else cap, 'capMode': trial.get('capMode'), 'capped': trial.get('capped'), 'tokensPrompt': trial.get('prompt'), 'tokensCacheRead': trial.get('cacheRead'),
             'tokensCompletion': trial.get('completion'), 'tokensSpent': trial.get('spent'),
-            'short': args.short, 'thinking': 'on', 'sampling': read_sampling(parameters), 'samplingSource': 'ollama /api/show of the alias at start', 'numCtx': num_ctx, 'ctxPassed': True, 'startedAt': started, 'error': error}
+            'short': args.short, 'thinking': 'on', 'sampling': read_sampling(parameters), 'samplingSource': 'default of the API' if IS_CLOUD else 'ollama /api/show of the alias at start', 'numCtx': num_ctx, 'ctxPassed': not IS_CLOUD, 'startedAt': started, 'error': error}
     (work / 'jobs' / name).mkdir(parents=True, exist_ok=True)
     (work / 'jobs' / name / 'meta.json').write_text(json.dumps(meta, indent=1))
     print(json.dumps(meta))

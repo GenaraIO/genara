@@ -1,5 +1,6 @@
 import shlex
 from typing import Any
+from harbor.agents.installed.claude_code import ClaudeCode
 from harbor.agents.installed.pi import _PI_LOG_FILTER, Pi
 
 
@@ -19,3 +20,29 @@ class PiPkillSafe(Pi):
             # no""de keeps the word out of the shell line; the shell still finds the node binary.
             command = command.replace(self._HARBOR_FILTER, f'"$(command -v no""de)" {self._FILTER_PATH}')
         return await super().exec_as_agent(environment, command, *args, **kwargs)
+
+
+class ClaudeCodeBudget(ClaudeCode):
+    """Claude Code with one budget for the whole trial: every step gets what the steps before it left."""
+
+    def __init__(self, *args: Any, budget_usd: float, **kwargs: Any):
+        super().__init__(*args, **kwargs)
+        self._budget_usd = float(budget_usd)
+        self._steps_run = 0
+
+    def read_remaining_budget(self) -> float:
+        if self._steps_run == 0:
+            return self._budget_usd
+        # Without the cost of the steps before, the rest is unknown; stop instead of spending the budget again.
+        if self._session_usage is None or self._session_usage.cost_usd is None:
+            raise RuntimeError('the cost of the previous step is unknown: the trial stops at its budget')
+        return self._budget_usd - self._session_usage.cost_usd
+
+    async def run(self, *args: Any, **kwargs: Any) -> None:
+        remaining = self.read_remaining_budget()
+        if remaining < 0.01:
+            raise RuntimeError(f'the budget of {self._budget_usd} USD is spent')
+        # --max-budget-usd counts from zero in every call, also with --continue (measured 2026-12-24, 2.1.345).
+        self.options.max_budget_usd = f'{remaining:.2f}'
+        self._steps_run += 1
+        await super().run(*args, **kwargs)
