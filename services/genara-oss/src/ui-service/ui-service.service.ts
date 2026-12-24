@@ -87,6 +87,14 @@ export class UiServiceService {
     throw new NotImplementedException('GET /project/:projectSlug/connections');
   }
 
+  async showConnectionsAccess(): Promise<void> {
+    throw new NotImplementedException('GET /project/:projectSlug/connections/access');
+  }
+
+  async showConnectionsActors(): Promise<void> {
+    throw new NotImplementedException('GET /project/:projectSlug/connections/actors');
+  }
+
   async showDatabase(): Promise<void> {
     throw new NotImplementedException('GET /project/:projectSlug/databases/:databaseId');
   }
@@ -137,5 +145,9 @@ export class UiServiceService {
 
   async showVariable(): Promise<void> {
     throw new NotImplementedException('GET /project/:projectSlug/variables/:variableKey');
+  }
+
+  async showWorkloadConnections(): Promise<void> {
+    throw new NotImplementedException('GET /project/:projectSlug/connections/:workloadId');
   }
 }

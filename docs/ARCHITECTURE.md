@@ -103,6 +103,7 @@ The specification of a project and its meta information: name, address, folder i
 | POST | `/:projectId/connections/grant-all` | GrantAllConnections | — |
 | POST | `/:projectId/connections/revoke-all` | RevokeAllConnections | — |
 | GET | `/:projectId/connections/service-dependencies` | — | — |
+| POST | `/:projectId/connections/set-many` | SetManyConnections | — |
 | GET | `/:projectId/cron-jobs` | — | — |
 | POST | `/:projectId/cron-jobs` | CreateCronJob | — |
 | DELETE | `/:projectId/cron-jobs/:id` | — | — |
@@ -250,6 +251,9 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 | GET | `/assets/:file` | — | — |
 | GET | `/project/:projectSlug` | — | — |
 | GET | `/project/:projectSlug/connections` | — | — |
+| GET | `/project/:projectSlug/connections/:workloadId` | — | — |
+| GET | `/project/:projectSlug/connections/access` | — | — |
+| GET | `/project/:projectSlug/connections/actors` | — | — |
 | GET | `/project/:projectSlug/data-type/:dataTypeId` | — | — |
 | GET | `/project/:projectSlug/data-types` | — | — |
 | GET | `/project/:projectSlug/databases` | — | — |
@@ -1631,6 +1635,15 @@ Return type, derived by the TypeScript compiler from services/project-service �
 | name | STRING | yes |
 | projectId | STRING | yes |
 | updatedAt | STRING | yes |
+
+### SetManyConnections
+
+what setManyConnections takes as its request body: the changes of one save
+
+| Field | Type | Required |
+| --- | --- | --- |
+| remove | STRING[] | no |
+| set | UNKNOWN[] | no |
 
 ### SlugAvailabilityQuery
 

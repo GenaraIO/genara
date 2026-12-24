@@ -41,6 +41,7 @@ import { ReplaceTable } from '../dto/replace-table.dto';
 import { RevokeAllConnections } from '../dto/revoke-all-connections.dto';
 import { ScanRepository } from '../dto/scan-repository.dto';
 import { SearchQuery } from '../dto/search-query.dto';
+import { SetManyConnections } from '../dto/set-many-connections.dto';
 import { SlugAvailabilityQuery } from '../dto/slug-availability-query.dto';
 import { UpdateActor } from '../dto/update-actor.dto';
 import { UpdateCronJob } from '../dto/update-cron-job.dto';
@@ -604,6 +605,10 @@ export class ProjectServiceService {
 
   async serviceDependencies(): Promise<void> {
     throw new NotImplementedException('GET /:projectId/connections/service-dependencies');
+  }
+
+  async setManyConnections(query: DeleteQuery, body: SetManyConnections): Promise<void> {
+    throw new NotImplementedException('POST /:projectId/connections/set-many');
   }
 
   async updateActor(body: UpdateActor): Promise<void> {

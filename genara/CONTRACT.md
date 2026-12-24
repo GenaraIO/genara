@@ -178,6 +178,8 @@ The specification of a project and its meta information: name, address, folder i
 - `POST /project-service/:projectId/connections/revoke-all` (revokeAllConnections) — remove every connection from a caller to the endpoints and functions of a service Refused while flows draw them, unless cascade and the planHash of the refusal come along. The change goes into the project history, so you can restore it.
   - takes: body RevokeAllConnections; query DeleteQuery
 - `GET /project-service/:projectId/connections/service-dependencies` (serviceDependencies) — show which services depend on which Derived from the connections between their endpoints and functions.
+- `POST /project-service/:projectId/connections/set-many` (setManyConnections) — make, change and delete many connections in one save All of them or none. Refused while flows draw one that is deleted, unless cascade and the planHash of the refusal come along. A changed access keeps the connection in its flows. The change goes into the project history, so you can restore it.
+  - takes: body SetManyConnections; query DeleteQuery
 - `GET /project-service/:projectId/cron-jobs` (listCronJobs) — list the cron jobs
 - `POST /project-service/:projectId/cron-jobs` (createCronJob) — create a cron job The change goes into the project history, so you can restore it.
   - takes: body CreateCronJob
@@ -387,7 +389,10 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - `GET /ui-service/` (serveWebsite) — Public on localhost. Serves the start page of the frontend; started by the genara studio command.
 - `GET /ui-service/assets/:file` (serveAsset) — Public on localhost. Scripts, styles and images of the frontend. The frontend then calls the specification services directly.
 - `GET /ui-service/project/:projectSlug` (showProject) — Public on localhost. Page: overview of one project.
-- `GET /ui-service/project/:projectSlug/connections` (showConnections) — Public on localhost. Page: the connections of a project, who may call or access what, and its actors.
+- `GET /ui-service/project/:projectSlug/connections` (showConnections) — Public on localhost. Page: the workloads of a project as a graph, one line per pair that talks, with the calls and events behind it.
+- `GET /ui-service/project/:projectSlug/connections/:workloadId` (showWorkloadConnections) — Public on localhost. Page: one workload from the inside, its endpoints and functions with what calls them and what they use.
+- `GET /ui-service/project/:projectSlug/connections/access` (showConnectionsAccess) — Public on localhost. Page: who may call, read or start what, by caller, by receiver or as a matrix, for every kind of element. Changes are collected and saved together.
+- `GET /ui-service/project/:projectSlug/connections/actors` (showConnectionsActors) — Public on localhost. Page: the actors of a project, who calls from outside: anyone, any signed-in caller or a role.
 - `GET /ui-service/project/:projectSlug/data-type/:dataTypeId` (showDataType) — Public on localhost. Page: one data type with its fields.
 - `GET /ui-service/project/:projectSlug/data-types` (listDataTypes) — Public on localhost. Page: data types of a project.
 - `GET /ui-service/project/:projectSlug/databases` (listDatabases) — Public on localhost. Page: databases of a project.
@@ -1108,6 +1113,9 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `name`: STRING
   - `projectId`: STRING
   - `updatedAt`: STRING
+- **SetManyConnections** — what setManyConnections takes as its request body: the changes of one save
+  - `remove`: STRING[]? — ids of the connections to delete
+  - `set`: UNKNOWN[]? — the connections to make or to change, as JSON: {"from": {"type": "endpoint", "id": "<id>"}, "to": {"type": "database", "id": "<id>"}, "access": "read"}; access is read or readwrite, only toward a database, and is set as given, also from readwrite down to read
 - **SlugAvailabilityQuery** — what SlugAvailabilityQuery takes as its query
   - `excludeDescription`: BOOLEAN? — leave the descriptions out of the answer
   - `slug`: STRING — short name for addresses and commands, such as my-shop
@@ -1338,6 +1346,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - Projekt anlegen: As a developer, I create a project by calling genara init in a folder. project-service creates .genara/project.json in the folder, registers the project in genara-db and reports the change to history-service.
 - Projekt mit der CLI abgleichen: As a developer, I keep my code in line with the specification. link binds the folder. run fetches the project graph from project-service and plugins through plugin-service. It renders locally and writes only the changes to the folder. watch calls run on every specification change.
 - Spec in genara-db halten: project-service writes every element of the specification to the central SQLite file genara-db. Elements: services, endpoints, data types, enums, events, processes, tables, collections, variables, workflows, tools, databases, buckets, jobs, access rules. history-service writes the history alongside.
+- Zugriff im Browser vergeben: As a developer, I see on the connections page which workloads talk to which, open one, and tick on the access tab who may call, read or start what. The frontend reads the graph from project-service and saves all changes in one call, which writes them to genara-db and reports them to history-service.
 
 ## Scheduled jobs
 
