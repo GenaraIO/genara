@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import bench
 from bench_agents import ClaudeCodeBudget
 from harbor.agents.installed.claude_code import ClaudeCode
-from harbor.models.agent.context import AgentContext
+from harbor.models.agent.context import AgentContext, ModelUsage
 
 
 class Budget(unittest.TestCase):
@@ -28,13 +28,27 @@ class Budget(unittest.TestCase):
 
     def test_each_step_gets_what_is_left_of_one_budget(self):
         self.run_step(7.5)
-        self.assertIn('--max-budget-usd 20.00', self.flags)
+        self.assertIn('--max-budget-usd 10.000', self.flags)
         self.run_step(19.0)
-        self.assertIn('--max-budget-usd 12.50', self.flags)
+        self.assertIn('--max-budget-usd 6.250', self.flags)
         self.run_step(20.0)
-        self.assertIn('--max-budget-usd 1.00', self.flags)
+        self.assertIn('--max-budget-usd 0.500', self.flags)
         with self.assertRaisesRegex(RuntimeError, 'is spent'):
             self.run_step(20.0)
+
+    def test_reads_the_cost_per_model_when_the_cli_only_guessed(self):
+        self.run_step(None)
+        self.agent._session_usage = AgentContext(cost_usd=None, model_usage={'claude-opus-5-6': ModelUsage(cost_usd=2.0)})
+        self.run_step(None)
+        self.assertIn('--max-budget-usd 9.000', self.flags)
+
+    def test_a_refused_step_counts_as_a_part_of_the_session(self):
+        self.agent._resume = True
+        self.run_step(None)
+        self.agent._continues_session = False
+        with self.assertRaises(RuntimeError):
+            self.run_step(None)
+        self.assertTrue(self.agent._continues_session)
 
     def test_a_step_without_a_known_cost_stops_the_trial(self):
         self.run_step(None)
@@ -104,6 +118,10 @@ class Usage(unittest.TestCase):
         step = {'n_input_tokens': 100, 'n_cache_tokens': 90, 'n_output_tokens': 5, 'cost_usd': None}
         self.assertIsNone(self.write(step, {**step, 'cost_usd': 1.0})['costUsd'])
         self.assertIsNone(self.write(step, None)['spent'])
+
+    def test_takes_the_cost_per_model_when_the_cli_only_guessed(self):
+        step = {'n_input_tokens': 1, 'n_cache_tokens': 0, 'n_output_tokens': 1, 'cost_usd': None, 'model_usage': {'a': {'cost_usd': 1.0}, 'b': {'cost_usd': 0.5}}}
+        self.assertEqual(self.write(step)['costUsd'], 1.5)
 
 
 class TaskText(unittest.TestCase):

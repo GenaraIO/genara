@@ -75,7 +75,7 @@ MODEL=claude-opus-5-6 python bench.py festival claude-code 1 --arm genara --budg
 ```
 
 - The trial uses the subscription of that token. `CLAUDE_TOKEN_FILE` names another file.
-- `--budget` is the limit in USD at list price for the whole trial. `--max-budget-usd` of the CLI starts at zero in every step, so `ClaudeCodeBudget` in `bench_agents.py` passes on what is left.
+- `--budget` is the limit in USD at list price for the whole trial. `--max-budget-usd` of the CLI starts at zero in every step, so `ClaudeCodeBudget` in `bench_agents.py` passes on what is left, and only half of it: the CLI guessed Opus 5.6 at half the list price. `costUsd` is the list price.
 - Tokens and cost in `meta.json` (`tokensSpent`, `costUsd`) are Claude Code's own numbers, cache hits included. Compare them between the arms of one model, not between models: each model splits text differently.
 - The agent runs with the token in its environment. `bench.py` removes it from the files of the trial; revoke it when the series is done.
 - Web search and web fetch are off, because Pi has neither. Claude Code's memory is off too, so nothing but the project and the session goes from step to step. Every trial starts in a fresh container.

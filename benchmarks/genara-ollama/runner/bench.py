@@ -218,7 +218,11 @@ def read_usage(job_dir):
     totals = {'prompt': 0, 'cacheRead': 0, 'completion': 0, 'costUsd': 0.0}
     for path in job_dir.glob('*/result.json'):
         for step in json.loads(path.read_text()).get('step_results') or []:
-            usage = step.get('agent_result') or {}
+            usage = dict(step.get('agent_result') or {})
+            if usage.get('cost_usd') is None:
+                # The CLI guessed the price of a model it does not know; Harbor prices the tokens per model.
+                costs = [model.get('cost_usd') for model in (usage.get('model_usage') or {}).values()]
+                usage['cost_usd'] = None if not costs or None in costs else sum(costs)
             for key, name in (('prompt', 'n_input_tokens'), ('cacheRead', 'n_cache_tokens'), ('completion', 'n_output_tokens'), ('costUsd', 'cost_usd')):
                 # One step without a number makes the sum unknown, not smaller.
                 totals[key] = None if totals[key] is None or usage.get(name) is None else totals[key] + usage[name]
