@@ -68,6 +68,8 @@ A trial takes up to an hour. Do not wait for its end when it already went wrong.
 - **macOS has no `timeout`.** A command with it never runs.
 - **`npx genara` runs a stranger's program.** The npm name `genara` belongs to another package. The CLI is
   `@genara-io/cli`. The skill warns about this; keep the warning.
+- **The skill explains Genara, not the task.** No `start.sh`, no `test.sh`, no test to copy, no NestJS or shell advice:
+  the plain arm has to find those itself. The same holds for the generated README. What both arms need goes into the task text.
 - **Skill examples use placeholders, not names.** With `--name app` in the skill, agents named their service `app`.
   They took `services/app/` for the project root and put `start.sh` there. The task wants it in `./`, so the step got 0.
 - **`startScript: 0` usually means a wrong place.** Check where the agent wrote `start.sh` before you look further.

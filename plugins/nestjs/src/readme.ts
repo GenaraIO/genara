@@ -44,8 +44,7 @@ ${service.description ?? ''}
 
 Routes, status codes and the checks of path, query and body are generated: an invalid or unknown field answers 400.
 Write the logic in \`src/${file}.service.ts\` and call it from the handlers in \`src/${file}.controller.ts\`:
-\`return this.${HELPERS.camel(service.name)}.<method>(body)\`. For other answers throw NestJS exceptions, such as
-\`NotFoundException\` (404) or \`ConflictException\` (409).
+\`return this.${HELPERS.camel(service.name)}.<method>(body)\`.
 
 ## Run
 
@@ -55,7 +54,7 @@ In this folder:
 bun install
 bun run build
 bun run start:prod   # the port comes from PORT
-bun run test         # src/**/*.test.ts, written with: import { expect, it } from 'bun:test'
+bun run test         # src/**/*.test.ts, with bun:test
 \`\`\`
 
 \`bun run start:dev\` runs with watch.

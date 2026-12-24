@@ -111,38 +111,8 @@ const clientModel = (table: string): string => {
 
 const README_TITLE = '## Database';
 
-/** A service whose constructor takes nothing but clients: its class, its file under src/ and the clients. */
-type TestedService = { type: string; path: string; clients: string[] };
-
-// The name of the first exported class.
-const EXPORTED_CLASS = /export class (\w+)/;
-
-/** A test of one service as the project needs it: no server, no mock, the migrated file behind the clients. */
-function buildTestExample({ type, path, clients }: TestedService): string {
-  const file = path.slice(path.lastIndexOf('/') + 1);
-  const up = path.includes('/') ? '..' : '.';
-  return `A test needs no server. \`bun run test\` migrates the file before it, so leave the address alone in the test:
-
-\`\`\`ts
-// src/${path}.service.test.ts
-import { beforeAll, describe, expect, it } from 'bun:test';
-import { ConflictException } from '@nestjs/common';
-${clients.map((name) => `import { ${className(name)} } from '${up}/${name}.prisma.service';`).join('\n')}
-import { ${type} } from './${file}.service';
-
-const service = new ${type}(${clients.map((name) => `new ${className(name)}()`).join(', ')});
-
-it('refuses a second one', async () => {
-  await expect(service.<method>(<input>)).rejects.toThrow(ConflictException);
-});
-\`\`\`
-
-\`DATABASE_URL=file:$(mktemp -d)/test.db bun run test\` runs them on a new file, without the rows of the last run.
-`;
-}
-
 /** The README with a section on the clients of the app, before its list of endpoints. */
-function addDatabaseNote(readme: string, files: DatabaseFile[], tables: NonNullable<PluginContext['specData']['tables']>, single: boolean, tested: TestedService | undefined): string {
+function addDatabaseNote(readme: string, files: DatabaseFile[], tables: NonNullable<PluginContext['specData']['tables']>, single: boolean): string {
   const lines = files.map((file) => {
     const models = Object.values(tables)
       .filter((table) => file.databaseIds.includes(table.databaseId))
@@ -150,24 +120,16 @@ function addDatabaseNote(readme: string, files: DatabaseFile[], tables: NonNulla
       .sort();
     return `- ${file.name}, address in \`${envKey(file.name)}\`${single ? ' or `DATABASE_URL`' : ''}: ${models.join(', ')}`;
   });
-  const table = Object.values(tables).find((each) => files[0]!.databaseIds.includes(each.databaseId));
-  const client = table ? `this.${fieldName(files[0]!.name)}.${clientModel(table.name)}` : undefined;
-  const calls = client
-    ? `
-The calls are those of Prisma: \`await ${client}.findUnique({ where: { id } })\`, \`.findMany({ where })\`, \`.create({ data })\`,
-\`.update({ where: { id }, data })\`, \`.delete({ where: { id } })\`, \`.count({ where })\`. A time comes back as a \`Date\`.
-`
-    : '';
   const section = `${README_TITLE}
 
 The service holds a Prisma client per database file, one model per table. Fields are named like the columns.
 
 ${lines.join('\n')}
-${calls}
+
 \`bun run start:prod\` and \`bun run test\` migrate the file first; \`bun run db:migrate\` does it alone. Change tables in the
 Genara model and pull: that writes the next migration. Leave \`databases/\` as it is. A relative path in the address counts
 from this folder.
-${tested ? `\n${buildTestExample(tested)}` : ''}`;
+`;
   const at = readme.indexOf('## Endpoints');
   return at === -1 ? `${readme.trimEnd()}\n\n${section}` : `${readme.slice(0, at)}${section}\n${readme.slice(at)}`;
 }
@@ -223,7 +185,6 @@ export async function applySqlite(ctx: PluginContext, unit: Unit, files: Databas
   }
 
   // A service of a group has its own folder in the app; an app of one service keeps it in src.
-  let tested: TestedService | undefined;
   for (const serviceId of nest ? unit.serviceIds : []) {
     const service = ctx.specData.services[serviceId];
     if (!service) continue;
@@ -236,9 +197,6 @@ export async function applySqlite(ctx: PluginContext, unit: Unit, files: Databas
     const base = unit.grouped ? '..' : '.';
     const injected = injectClients(source, reached.map((file) => ({ field: fieldName(file.name), type: className(file.name), from: `${base}/${file.name}.prisma.service` })));
     if (injected !== source) await ctx.workspace.write(servicePath, injected);
-    const type = EXPORTED_CLASS.exec(source)?.[1];
-    // Other parameters of the constructor would need values of their own in the example.
-    if (type && !source.replace(/constructor\(\s*\)/, '').includes('constructor(')) tested ??= { type, path: unit.grouped ? `${folder}/${folder}` : folder, clients: reached.map((file) => file.name) };
   }
 
   // Up to the project root, where databases/<file>/ lives.
@@ -268,7 +226,7 @@ export async function applySqlite(ctx: PluginContext, unit: Unit, files: Databas
   // The part of the README that genara/nestjs writes for the logic: how the service reaches its tables.
   const readmePath = at('README.md');
   const readme = nest && viaPrisma ? await ctx.workspace.read(readmePath) : null;
-  if (readme !== null && !readme.includes(README_TITLE)) await ctx.workspace.write(readmePath, addDatabaseNote(readme, files, ctx.specData.tables ?? {}, total === 1, tested));
+  if (readme !== null && !readme.includes(README_TITLE)) await ctx.workspace.write(readmePath, addDatabaseNote(readme, files, ctx.specData.tables ?? {}, total === 1));
 
   const envPath = at('.env-example');
   const env = await ctx.workspace.read(envPath);

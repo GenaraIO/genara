@@ -73,6 +73,13 @@ describe('declaration styles', () => {
     expect(dto).toBe((await run({})).dto);
   });
 
+  it('renders class-validator without its plugin next to zod, and leaves zod as it is', async () => {
+    const { errors, dto } = await run({ declarationStyle: 'class-validator' }, true);
+    expect(errors).toEqual([]);
+    expect(dto).toBe((await run({})).dto);
+    expect((await run({ declarationStyle: 'zod' }, true)).dto).toContain('z.object(');
+  });
+
   it('renders a plugin style the data type names', async () => {
     const { errors, dto } = await run(
       { declarationStyle: 'zod', declarationStylePlugin: 'genara/zod' },

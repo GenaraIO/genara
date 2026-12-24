@@ -61,7 +61,7 @@ describe('genara/nestjs', () => {
     const run = store.read('services/billing-api/README.md')!;
     expect(run).toContain('Write the logic in `src/billing-api.service.ts`');
     expect(run).toContain('bun run start:prod');
-    expect(run).toContain("from 'bun:test'");
+    expect(run).toContain('bun run test');
     const tsconfig = JSON.parse(store.read('services/billing-api/tsconfig.json')!);
     expect(tsconfig.compilerOptions.rootDir).toBe('./');
     expect(tsconfig.compilerOptions.outDir).toBe('./dist');
