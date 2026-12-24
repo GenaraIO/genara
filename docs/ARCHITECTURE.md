@@ -249,7 +249,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 | GET | `/` | — | — |
 | GET | `/assets/:file` | — | — |
 | GET | `/project/:projectSlug` | — | — |
-| GET | `/project/:projectSlug/access` | — | — |
+| GET | `/project/:projectSlug/connections` | — | — |
 | GET | `/project/:projectSlug/data-type/:dataTypeId` | — | — |
 | GET | `/project/:projectSlug/data-types` | — | — |
 | GET | `/project/:projectSlug/databases` | — | — |
@@ -259,13 +259,15 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 | GET | `/project/:projectSlug/enums` | — | — |
 | GET | `/project/:projectSlug/events` | — | — |
 | GET | `/project/:projectSlug/export` | — | — |
+| GET | `/project/:projectSlug/flows` | — | — |
+| GET | `/project/:projectSlug/flows/:flowId` | — | — |
+| GET | `/project/:projectSlug/functions` | — | — |
 | GET | `/project/:projectSlug/history` | — | — |
 | GET | `/project/:projectSlug/history/:changeId` | — | — |
 | GET | `/project/:projectSlug/history/compare` | — | — |
 | GET | `/project/:projectSlug/infrastructure` | — | — |
 | GET | `/project/:projectSlug/plugins` | — | — |
 | GET | `/project/:projectSlug/plugins/:pluginId` | — | — |
-| GET | `/project/:projectSlug/processes` | — | — |
 | GET | `/project/:projectSlug/services` | — | — |
 | GET | `/project/:projectSlug/services/:serviceId` | — | — |
 | GET | `/project/:projectSlug/settings` | — | — |
@@ -274,8 +276,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 | GET | `/project/:projectSlug/variables` | — | — |
 | GET | `/project/:projectSlug/variables/:variableKey` | — | — |
 | GET | `/project/:projectSlug/variables/import` | — | — |
-| GET | `/project/:projectSlug/workflows` | — | — |
-| GET | `/project/:projectSlug/workflows/:workflowId` | — | — |
+| GET | `/project/:projectSlug/workloads` | — | — |
 | GET | `/projects` | — | — |
 
 ## Data types

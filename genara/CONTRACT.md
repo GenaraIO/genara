@@ -387,7 +387,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - `GET /ui-service/` (serveWebsite) — Public on localhost. Serves the start page of the frontend; started by the genara studio command.
 - `GET /ui-service/assets/:file` (serveAsset) — Public on localhost. Scripts, styles and images of the frontend. The frontend then calls the specification services directly.
 - `GET /ui-service/project/:projectSlug` (showProject) — Public on localhost. Page: overview of one project.
-- `GET /ui-service/project/:projectSlug/access` (showAccess) — Public on localhost. Page: access rules of a project.
+- `GET /ui-service/project/:projectSlug/connections` (showConnections) — Public on localhost. Page: the connections of a project, who may call or access what, and its actors.
 - `GET /ui-service/project/:projectSlug/data-type/:dataTypeId` (showDataType) — Public on localhost. Page: one data type with its fields.
 - `GET /ui-service/project/:projectSlug/data-types` (listDataTypes) — Public on localhost. Page: data types of a project.
 - `GET /ui-service/project/:projectSlug/databases` (listDatabases) — Public on localhost. Page: databases of a project.
@@ -397,13 +397,15 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - `GET /ui-service/project/:projectSlug/enums` (listEnums) — Public on localhost. Page: enums of a project.
 - `GET /ui-service/project/:projectSlug/events` (listEvents) — Public on localhost. Page: events of a project.
 - `GET /ui-service/project/:projectSlug/export` (showExport) — Public on localhost. Page: render and export of a project.
+- `GET /ui-service/project/:projectSlug/flows` (listFlows) — Public on localhost. Page: flows of a project.
+- `GET /ui-service/project/:projectSlug/flows/:flowId` (showFlow) — Public on localhost. Page: one flow canvas.
+- `GET /ui-service/project/:projectSlug/functions` (listFunctions) — Public on localhost. Page: functions of a project, with their input and output types.
 - `GET /ui-service/project/:projectSlug/history` (showHistory) — Public on localhost. Page: change history of a project.
 - `GET /ui-service/project/:projectSlug/history/:changeId` (showChange) — Public on localhost. Page: one change of the history.
 - `GET /ui-service/project/:projectSlug/history/compare` (compareHistory) — Public on localhost. Page: compare two states of the history.
 - `GET /ui-service/project/:projectSlug/infrastructure` (showInfrastructure) — Public on localhost. Page: infrastructure of a project.
 - `GET /ui-service/project/:projectSlug/plugins` (listPlugins) — Public on localhost. Page: plugins of a project.
 - `GET /ui-service/project/:projectSlug/plugins/:pluginId` (showPlugin) — Public on localhost. Page: one plugin of a project.
-- `GET /ui-service/project/:projectSlug/processes` (listProcesses) — Public on localhost. Page: processes of a project.
 - `GET /ui-service/project/:projectSlug/services` (listServices) — Public on localhost. Page: services of a project.
 - `GET /ui-service/project/:projectSlug/services/:serviceId` (showService) — Public on localhost. Page: one service with its endpoints.
 - `GET /ui-service/project/:projectSlug/settings` (showSettings) — Public on localhost. Page: settings of a project.
@@ -412,8 +414,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - `GET /ui-service/project/:projectSlug/variables` (listVariables) — Public on localhost. Page: environment variables of a project.
 - `GET /ui-service/project/:projectSlug/variables/:variableKey` (showVariable) — Public on localhost. Page: one environment variable.
 - `GET /ui-service/project/:projectSlug/variables/import` (importVariables) — Public on localhost. Page: import environment variables from a file.
-- `GET /ui-service/project/:projectSlug/workflows` (listWorkflows) — Public on localhost. Page: workflows of a project.
-- `GET /ui-service/project/:projectSlug/workflows/:workflowId` (showWorkflow) — Public on localhost. Page: one workflow canvas.
+- `GET /ui-service/project/:projectSlug/workloads` (listWorkloads) — Public on localhost. Page: workloads of a project, the services that run as one process.
 - `GET /ui-service/projects` (listProjects) — Public on localhost. Page: all projects of this installation.
 
 **Processes**

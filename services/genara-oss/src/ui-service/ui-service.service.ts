@@ -39,12 +39,16 @@ export class UiServiceService {
     throw new NotImplementedException('GET /project/:projectSlug/events');
   }
 
-  async listPlugins(): Promise<void> {
-    throw new NotImplementedException('GET /project/:projectSlug/plugins');
+  async listFlows(): Promise<void> {
+    throw new NotImplementedException('GET /project/:projectSlug/flows');
   }
 
-  async listProcesses(): Promise<void> {
-    throw new NotImplementedException('GET /project/:projectSlug/processes');
+  async listFunctions(): Promise<void> {
+    throw new NotImplementedException('GET /project/:projectSlug/functions');
+  }
+
+  async listPlugins(): Promise<void> {
+    throw new NotImplementedException('GET /project/:projectSlug/plugins');
   }
 
   async listProjects(): Promise<void> {
@@ -63,8 +67,8 @@ export class UiServiceService {
     throw new NotImplementedException('GET /project/:projectSlug/variables');
   }
 
-  async listWorkflows(): Promise<void> {
-    throw new NotImplementedException('GET /project/:projectSlug/workflows');
+  async listWorkloads(): Promise<void> {
+    throw new NotImplementedException('GET /project/:projectSlug/workloads');
   }
 
   async serveAsset(): Promise<void> {
@@ -75,12 +79,12 @@ export class UiServiceService {
     throw new NotImplementedException('GET /');
   }
 
-  async showAccess(): Promise<void> {
-    throw new NotImplementedException('GET /project/:projectSlug/access');
-  }
-
   async showChange(): Promise<void> {
     throw new NotImplementedException('GET /project/:projectSlug/history/:changeId');
+  }
+
+  async showConnections(): Promise<void> {
+    throw new NotImplementedException('GET /project/:projectSlug/connections');
   }
 
   async showDatabase(): Promise<void> {
@@ -97,6 +101,10 @@ export class UiServiceService {
 
   async showExport(): Promise<void> {
     throw new NotImplementedException('GET /project/:projectSlug/export');
+  }
+
+  async showFlow(): Promise<void> {
+    throw new NotImplementedException('GET /project/:projectSlug/flows/:flowId');
   }
 
   async showHistory(): Promise<void> {
@@ -129,9 +137,5 @@ export class UiServiceService {
 
   async showVariable(): Promise<void> {
     throw new NotImplementedException('GET /project/:projectSlug/variables/:variableKey');
-  }
-
-  async showWorkflow(): Promise<void> {
-    throw new NotImplementedException('GET /project/:projectSlug/workflows/:workflowId');
   }
 }
