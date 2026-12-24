@@ -87,10 +87,14 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  justify-content: space-between;
   font-size: 14px;
   font-weight: 600;
   letter-spacing: -0.01em;
+
+  // The warning stands at the right edge.
+  .name {
+    flex: 1;
+  }
 }
 
 .cardCounts {
@@ -221,7 +225,7 @@
 }
 
 .search {
-  width: 230px;
+  width: 260px;
   height: 32px;
   padding: 0 11px;
   border: 1px solid var(--border-default);

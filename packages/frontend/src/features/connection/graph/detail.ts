@@ -1,7 +1,7 @@
 import type { ElementTypeName } from "@core/schemas/flow";
-import { workloadLookup, type End, type Graph, type Link, type LinkKind } from "./model";
+import { nodeLookup, type End, type Graph, type Link, type LinkKind } from "./model";
 
-/** One workload from the inside: who calls in on the left, its services in the middle, what it uses on the right. */
+/** One workload or external tool from the inside: who calls in on the left, itself in the middle, what it uses on the right. */
 
 export type Side = "in" | "own" | "out";
 export type DetailRow = {
@@ -18,9 +18,11 @@ export type DetailRow = {
   h: number;
 };
 export type DetailBox = { key: string; side: Side; x: number; y: number; w: number; h: number } & (
-  | { type: "service"; name: string; workloadId?: string }
-  | { type: ElementTypeName }
+  // Carries its own name: a service or tool in the middle, the workload or tool it leads to on the sides.
+  | { type: "service" | "externalTool"; name: string; nodeId?: string }
+  | { type: Exclude<ElementTypeName, "externalTool"> }
 );
+type BoxKind = { type: "service" | "externalTool"; name: string; nodeId?: string } | { type: Exclude<ElementTypeName, "externalTool"> };
 export type DetailLine = { key: string; kind: LinkKind; path: string; links: Link[] };
 export type Detail = { boxes: DetailBox[]; rows: DetailRow[]; lines: DetailLine[]; columns: Record<Side, number>; width: number; height: number };
 
@@ -34,15 +36,15 @@ const OWN_WIDTH = 330;
 /** Free on the left of the middle cards, for the calls that stay inside. */
 const GUTTER = 26;
 export const MIN_DETAIL_WIDTH = 1060;
-const GROUP_ORDER: DetailBox["type"][] = ["service", "actor", "cronJob", "database", "externalTool", "event", "endpoint", "function"];
+const GROUP_ORDER: DetailBox["type"][] = ["service", "externalTool", "actor", "cronJob", "database", "event", "endpoint", "function"];
 
 /** Every link with an end in the workload, by the side it is drawn on. */
 export function splitLinks(graph: Graph, links: Link[], workloadId: string): Record<Side, Link[]> {
-  const workloadOf = workloadLookup(graph);
+  const nodeOf = nodeLookup(graph);
   const sides: Record<Side, Link[]> = { in: [], own: [], out: [] };
   for (const link of links) {
-    const from = workloadOf(link.from) === workloadId;
-    const to = workloadOf(link.to) === workloadId;
+    const from = nodeOf(link.from) === workloadId;
+    const to = nodeOf(link.to) === workloadId;
     if (from && to) sides.own.push(link);
     else if (to) sides.in.push(link);
     else if (from) sides.out.push(link);
@@ -51,23 +53,23 @@ export function splitLinks(graph: Graph, links: Link[], workloadId: string): Rec
 }
 
 export function buildDetail(graph: Graph, links: Link[], workloadId: string, available: number): Detail {
-  const workload = graph.workloads.find((entry) => entry.id === workloadId);
+  const middleNode = [...graph.workloads, ...graph.tools].find((entry) => entry.id === workloadId);
+  const nodeOf = nodeLookup(graph);
   const sides = splitLinks(graph, links, workloadId);
   const width = Math.max(MIN_DETAIL_WIDTH, available);
   const columns: Record<Side, number> = { in: PAD, own: Math.round((width - OWN_WIDTH) / 2), out: width - PAD - SIDE_WIDTH };
-  const services = new Map(graph.services.map((service) => [service.id, service]));
-  const names = new Map(graph.workloads.map((entry) => [entry.id, entry.name]));
+  const names = new Map([...graph.workloads, ...graph.tools].map((entry) => [entry.id, entry.name]));
   const boxes: DetailBox[] = [];
   const rows: DetailRow[] = [];
 
   const buildColumn = (side: "in" | "out"): number => {
-    const groups = new Map<string, { box: { type: "service"; name: string; workloadId: string } | { type: ElementTypeName }; rows: Map<string, DetailRow> }>();
+    const groups = new Map<string, { box: BoxKind; rows: Map<string, DetailRow> }>();
     for (const link of sides[side]) {
       const far = side === "in" ? link.from : link.to;
-      const service = far.serviceId ? services.get(far.serviceId) : undefined;
-      const groupKey = service ? service.workloadId : far.type;
+      const nodeId = nodeOf(far);
+      const groupKey = nodeId ?? far.type;
       const entry = groups.get(groupKey) ?? {
-        box: service ? { type: "service" as const, name: names.get(service.workloadId) ?? service.name, workloadId: service.workloadId } : { type: far.type },
+        box: nodeId !== undefined ? { type: far.type === "externalTool" ? "externalTool" : "service", name: names.get(nodeId) ?? far.label, nodeId } : ({ type: far.type } as BoxKind),
         rows: new Map<string, DetailRow>(),
       };
       groups.set(groupKey, entry);
@@ -79,7 +81,7 @@ export function buildDetail(graph: Graph, links: Link[], workloadId: string, ava
       entry.rows.set(rowKey, row);
     }
     let y = TOP;
-    // Other workloads first, then what is outside.
+    // Other workloads first, then the tools and what else is outside.
     for (const [key, entry] of [...groups].sort(([, a], [, b]) => GROUP_ORDER.indexOf(a.box.type) - GROUP_ORDER.indexOf(b.box.type))) {
       const top = y;
       y += HEAD_HEIGHT;
@@ -97,7 +99,7 @@ export function buildDetail(graph: Graph, links: Link[], workloadId: string, ava
 
   const heights = [buildColumn("in"), buildColumn("out")];
   let y = TOP;
-  for (const service of workload?.services ?? []) {
+  for (const service of middleNode?.services ?? []) {
     const top = y;
     y += HEAD_HEIGHT;
     for (const end of service.elements) {
@@ -105,7 +107,7 @@ export function buildDetail(graph: Graph, links: Link[], workloadId: string, ava
       y += ROW;
     }
     y += 9;
-    boxes.push({ key: `own ${service.id}`, side: "own", x: columns.own, y: top, w: OWN_WIDTH, h: y - top, type: "service", name: service.name });
+    boxes.push({ key: `own ${service.id}`, side: "own", x: columns.own, y: top, w: OWN_WIDTH, h: y - top, type: service.elements[0]?.type === "externalTool" ? "externalTool" : "service", name: service.name });
     y += 12;
   }
 
@@ -133,7 +135,7 @@ export function buildDetail(graph: Graph, links: Link[], workloadId: string, ava
 
 /** What calls the element, and everything that follows from it inside its workload. */
 export function traceLinks(graph: Graph, links: Link[], workloadId: string, key: string): Set<Link> {
-  const workloadOf = workloadLookup(graph);
+  const nodeOf = nodeLookup(graph);
   const byCaller = new Map<string, Link[]>();
   for (const link of links) byCaller.set(link.from.key, [...(byCaller.get(link.from.key) ?? []), link]);
   const lit = new Set(links.filter((link) => link.to.key === key));
@@ -142,7 +144,7 @@ export function traceLinks(graph: Graph, links: Link[], workloadId: string, key:
   while (queue.length > 0) {
     for (const link of byCaller.get(queue.shift()!) ?? []) {
       lit.add(link);
-      if (workloadOf(link.to) !== workloadId || seen.has(link.to.key)) continue;
+      if (nodeOf(link.to) !== workloadId || seen.has(link.to.key)) continue;
       seen.add(link.to.key);
       queue.push(link.to.key);
     }

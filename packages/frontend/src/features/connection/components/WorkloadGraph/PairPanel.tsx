@@ -3,7 +3,7 @@
 import { X } from "lucide-react";
 import { useT } from "@/i18n";
 import type { MapPair } from "../../graph/map";
-import { flowNames, isUnflowed, workloadLookup, type Graph } from "../../graph/model";
+import { flowNames, isUnflowed, nodeLookup, type Graph } from "../../graph/model";
 import { EndName, kindClass, KindMark } from "../KindMark";
 import styles from "./WorkloadGraph.module.scss";
 
@@ -13,18 +13,18 @@ type Props = {
   graph: Graph;
   pair: MapPair;
   names: [string, string];
-  onOpen: (workloadId: string, element: string) => void;
+  onOpen: (nodeId: string, element: string) => void;
   onClose: () => void;
 };
 
 /** What talks over one line, by direction: which element calls which, how, and the flow that shows why. */
 export default function PairPanel({ graph, pair, names, onOpen, onClose }: Props) {
   const t = useT("connection");
-  const workloadOf = workloadLookup(graph);
+  const nodeOf = nodeLookup(graph);
   const directions = [
     { from: pair.a, label: t("pair.calls", { a: names[0], b: names[1] }) },
     { from: pair.b, label: t("pair.calls", { a: names[1], b: names[0] }) },
-  ].map((direction) => ({ ...direction, links: pair.links.filter((link) => workloadOf(link.from) === direction.from) }));
+  ].map((direction) => ({ ...direction, links: pair.links.filter((link) => nodeOf(link.from) === direction.from) }));
 
   return (
     <aside className={styles.panel} aria-label={t("pair.label")} style={{ width: PANEL_WIDTH }}>

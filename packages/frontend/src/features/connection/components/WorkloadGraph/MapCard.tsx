@@ -9,12 +9,14 @@ import type { MapNode } from "../../graph/map";
 import { KindMark } from "../KindMark";
 import styles from "./WorkloadGraph.module.scss";
 
-export const CARD_WIDTH = 190;
-export const SATELLITE_SIZE = { w: 150, h: 34 };
+const CARD_WIDTH = 190;
+const SATELLITE_SIZE = { w: 150, h: 34 };
 const MAX_SERVICES = 6;
 
 /** A workload of one service carries its name; only several are listed. */
-export const cardHeight = (services: number): number => (services > 1 ? 74 + Math.min(services, MAX_SERVICES) * 20 : 62);
+const cardHeight = (services: number): number => (services > 1 ? 74 + Math.min(services, MAX_SERVICES) * 20 : 62);
+
+export const sizeOf = (node: MapNode): { w: number; h: number } => (node.kind === "satellite" ? SATELLITE_SIZE : { w: CARD_WIDTH, h: node.kind === "workload" ? cardHeight(node.services.length) : cardHeight(1) });
 
 export type MapCardNode = Node<{ node: MapNode; dimmed: boolean; active: boolean; href: string; onHover: (id: string | null) => void }, "card">;
 
@@ -31,16 +33,20 @@ function MapCard({ id, data: { node, dimmed, active, href, onHover } }: NodeProp
       </Link>
     );
   }
-  const counts =
-    [node.endpoints > 0 ? t("count.endpoints", { count: node.endpoints }) : "", node.functions > 0 ? t("count.functions", { count: node.functions }) : ""].filter(Boolean).join(" · ") || t("count.nothing");
-  const listed = node.services.length > MAX_SERVICES ? node.services.slice(0, MAX_SERVICES - 1) : node.services;
+  const workloadCounts = (endpoints: number, functions: number) =>
+    [endpoints > 0 ? t("count.endpoints", { count: endpoints }) : "", functions > 0 ? t("count.functions", { count: functions }) : ""].filter(Boolean).join(" · ") || t("count.nothing");
+  const toolCounts = (operations: number) => (operations > 0 ? t("count.operations", { count: operations }) : t("map.tool"));
+  const counts = node.kind === "tool" ? toolCounts(node.operations) : workloadCounts(node.endpoints, node.functions);
+  const services = node.kind === "tool" ? [] : node.services;
+  const listed = services.length > MAX_SERVICES ? services.slice(0, MAX_SERVICES - 1) : services;
   return (
-    <Link href={href} draggable={false} className={`${styles.card} ${state} ${node.alone ? styles.cardAlone : ""}`} aria-label={`${t("map.open", { name: node.name })}: ${counts}`} {...hover}>
+    <Link href={href} draggable={false} className={`${styles.card} ${state} ${node.alone ? styles.cardAlone : ""}`} aria-label={`${t(node.kind === "tool" ? "map.openTool" : "map.open", { name: node.name })}: ${counts}`} {...hover}>
       <span className={styles.cardName} title={node.name}>
+        {node.kind === "tool" && <KindMark type="externalTool" size={14} />}
         <span className={styles.name}>{node.name}</span>
         {node.alone && <TriangleAlert size={13} aria-hidden />}
       </span>
-      {node.services.length > 1 && (
+      {services.length > 1 && (
         <span className={styles.services}>
           {listed.map((service) => (
             <span key={service}>
@@ -48,7 +54,7 @@ function MapCard({ id, data: { node, dimmed, active, href, onHover } }: NodeProp
               <span className={styles.name}>{service}</span>
             </span>
           ))}
-          {listed.length < node.services.length && <span className={styles.more}>{t("map.more", { count: node.services.length - listed.length })}</span>}
+          {listed.length < services.length && <span className={styles.more}>{t("map.more", { count: services.length - listed.length })}</span>}
         </span>
       )}
       <span className={styles.cardCounts}>{node.alone ? t("map.alone") : counts}</span>

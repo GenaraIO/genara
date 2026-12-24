@@ -14,6 +14,8 @@ export type Graph = {
   ends: ReadonlyMap<string, End>;
   services: ServiceNode[];
   workloads: WorkloadNode[];
+  /** Each external tool as a node like a workload, under the id of the tool: its elements are its operations. */
+  tools: WorkloadNode[];
   /** The kinds outside a service, by name. */
   outside: Record<"actor" | "cronJob" | "externalTool" | "event" | "database", End[]>;
   /** One end per tool operation some connection names, beside the tool as a whole. */
@@ -87,7 +89,15 @@ export function buildGraph(palette: FlowPalette, workloads: Pick<WorkloadRespons
       toolOperations.push(end);
     }
   }
-  return { ends, services: nodes.flatMap((workload) => workload.services), workloads: nodes, outside, toolOperations: toolOperations.sort(byLabel) };
+  toolOperations.sort(byLabel);
+  const wholeUsed = new Set(connections.flatMap(({ from, to }) => [from, to]).flatMap((end) => (end.type === "externalTool" && !end.endpointKey ? [end.id] : [])));
+  const tools = outside.externalTool.map((tool): WorkloadNode => {
+    const id = tool.ref.id;
+    const operations = toolOperations.filter((end) => end.ref.id === id);
+    // The tool as a whole is an element of its own when a connection means it, or when no operation is known.
+    return { id, name: tool.label, services: [{ id, name: tool.label, workloadId: id, elements: [...(wholeUsed.has(id) || operations.length === 0 ? [tool] : []), ...operations] }] };
+  });
+  return { ends, services: nodes.flatMap((workload) => workload.services), workloads: nodes, tools, outside, toolOperations };
 }
 
 export const pairKey = (from: Pick<End, "key">, to: Pick<End, "key">): string => `${from.key}>${to.key}`;
@@ -107,6 +117,12 @@ export function buildEdges(graph: Graph, connections: ConnectionResponse[]): Edg
 export function workloadLookup(graph: Graph): (end: End) => string | undefined {
   const of = new Map(graph.services.map((service) => [service.id, service.workloadId]));
   return (end) => (end.serviceId ? of.get(end.serviceId) : undefined);
+}
+
+/** The node an end belongs to in the pictures: its workload, or the external tool itself. */
+export function nodeLookup(graph: Graph): (end: End) => string | undefined {
+  const workloadOf = workloadLookup(graph);
+  return (end) => (end.type === "externalTool" ? end.ref.id : workloadOf(end));
 }
 
 export function kindOf(from: End, to: End, workloadOf: (end: End) => string | undefined): LinkKind {

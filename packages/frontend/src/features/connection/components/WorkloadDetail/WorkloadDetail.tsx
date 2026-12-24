@@ -7,7 +7,7 @@ import { ArrowLeft } from "lucide-react";
 import { useT } from "@/i18n";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import { buildDetail, traceLinks, type DetailBox, type DetailRow } from "../../graph/detail";
-import { flowNames, isUnflowed, LINK_KINDS, workloadLookup, type End, type Graph, type Link as GraphLink } from "../../graph/model";
+import { flowNames, isUnflowed, LINK_KINDS, nodeLookup, type End, type Graph, type Link as GraphLink } from "../../graph/model";
 import { useConnectionGraph, type ConnectionGraph } from "../../useConnectionGraph";
 import GraphState from "../ConnectionsFrame/GraphState";
 import { ArrowHeads, EndMark, EndName, kindClass, KindMark } from "../KindMark";
@@ -17,12 +17,12 @@ const LINE_COLORS = Object.fromEntries(LINK_KINDS.map((kind) => [kind, `var(--li
 
 type Props = { projectId: string; projectRef: ProjectRef; workloadId: string };
 
-/** One workload from the inside: who calls which of its endpoints and functions, and what they use. */
+/** One workload or external tool from the inside: who calls which of its elements, and what they use. */
 export default function WorkloadDetail({ projectId, projectRef, workloadId }: Props) {
   const t = useT("connection");
   const { data, isError } = useConnectionGraph(projectId);
   if (!data) return <GraphState isError={isError} />;
-  const workload = data.graph.workloads.find((entry) => entry.id === workloadId);
+  const node = [...data.graph.workloads, ...data.graph.tools].find((entry) => entry.id === workloadId);
   return (
     <div className={styles.frame}>
       <header className={styles.head}>
@@ -30,9 +30,9 @@ export default function WorkloadDetail({ projectId, projectRef, workloadId }: Pr
           <ArrowLeft size={14} aria-hidden />
           {t("detail.back")}
         </Link>
-        {workload && <h2>{workload.name}</h2>}
+        {node && <h2>{node.name}</h2>}
       </header>
-      {workload ? <Inside data={data} projectRef={projectRef} workloadId={workloadId} /> : <p className={styles.gone}>{t("detail.gone")}</p>}
+      {node ? <Inside data={data} projectRef={projectRef} workloadId={workloadId} /> : <p className={styles.gone}>{t("detail.gone")}</p>}
     </div>
   );
 }
@@ -57,6 +57,7 @@ function Inside({ data, projectRef, workloadId }: { data: ConnectionGraph; proje
   const marker = useId();
   const { ref, width } = useWidth();
   const { graph, links } = data;
+  const isTool = graph.tools.some((tool) => tool.id === workloadId);
   const detail = useMemo(() => buildDetail(graph, links, workloadId, width), [graph, links, workloadId, width]);
   // The chosen element is in the address, so a line of the graph can lead straight to it.
   const chosenKey = searchParams.get("element");
@@ -65,12 +66,12 @@ function Inside({ data, projectRef, workloadId }: { data: ConnectionGraph; proje
   const choose = (key?: string) => window.history.replaceState(null, "", key ? `?element=${encodeURIComponent(key)}` : window.location.pathname);
 
   const kinds = LINK_KINDS.filter((kind) => detail.lines.some((line) => line.kind === kind));
-  const boxTitle = (box: DetailBox) => (box.type === "service" ? box.name : box.type === "endpoint" || box.type === "function" ? t(`kind.${box.type}`) : t(`detail.group.${box.type}`));
+  const boxTitle = (box: DetailBox) => ("name" in box ? box.name : box.type === "endpoint" || box.type === "function" ? t(`kind.${box.type}`) : t(`detail.group.${box.type}`));
 
   const open = (row: DetailRow) => {
     if (row.side === "own") return choose(row.key === chosen?.key ? undefined : row.key);
     const target = row.far[0] ?? row.end;
-    const other = workloadLookup(graph)(target);
+    const other = nodeLookup(graph)(target);
     if (other !== undefined) return router.push(ROUTES.projectWorkloadConnections(projectRef, other, target.key));
     router.push(ROUTES.projectAccess(projectRef, { by: row.side === "out" ? "receiver" : "caller", of: row.end.key }));
   };
@@ -88,15 +89,15 @@ function Inside({ data, projectRef, workloadId }: { data: ConnectionGraph; proje
         <div className={styles.plan} style={{ width: detail.width, height: Math.max(detail.height + (chosen ? 90 : 20), 200) }}>
           {(["in", "own", "out"] as const).map((side) => (
             <h3 key={side} style={{ left: detail.columns[side] }}>
-              {t(`detail.${side}`)}
+              {t(side === "own" && isTool ? "map.tool" : `detail.${side}`)}
             </h3>
           ))}
           {detail.boxes.map((box) => (
             <div key={box.key} className={`${styles.box} ${box.side === "own" ? styles.boxOwn : ""}`} style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
               <span className={styles.boxTitle}>
                 <KindMark type={box.type} size={13} />
-                {box.type === "service" && box.workloadId ? (
-                  <Link href={ROUTES.projectWorkloadConnections(projectRef, box.workloadId)} onClick={(event) => event.stopPropagation()}>
+                {"name" in box && box.nodeId ? (
+                  <Link href={ROUTES.projectWorkloadConnections(projectRef, box.nodeId)} onClick={(event) => event.stopPropagation()}>
                     {box.name}
                   </Link>
                 ) : (
@@ -153,7 +154,7 @@ function Row({ row, chosen, dimmed, lit, onOpen }: { row: DetailRow; chosen: boo
         <EndMark end={row.end} />
       </span>
       <span className={styles.rowNames}>
-        <EndName end={row.end} />
+        {row.end.ref.type === "externalTool" ? <span title={row.end.label}>{row.end.ref.endpointKey ?? t("detail.wholeTool")}</span> : <EndName end={row.end} />}
         {names && (
           <span className={styles.rowFar} title={names}>
             {t(row.side === "in" ? "detail.sentBy" : "detail.starts", { names })}
@@ -182,7 +183,7 @@ function Facts({ graph, links, end, editHref }: { graph: Graph; links: GraphLink
     <div className={styles.facts} role="status">
       <span>
         <strong>{end.label}</strong>
-        {t("detail.of", { kind: t(`kind.${end.type}`), service })}
+        {service ? t("detail.of", { kind: t(`kind.${end.type}`), service }) : t("map.tool")}
       </span>
       {facts.map((fact) => (
         <span key={fact.label} className={styles.fact}>

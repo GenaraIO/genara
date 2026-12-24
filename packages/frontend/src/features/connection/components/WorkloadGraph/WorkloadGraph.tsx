@@ -11,31 +11,30 @@ import { buildMap, type Layer, type MapNode, type MapPair } from "../../graph/ma
 import { useConnectionGraph, type ConnectionGraph } from "../../useConnectionGraph";
 import GraphState from "../ConnectionsFrame/GraphState";
 import { ArrowHeads, kindClass, KindMark } from "../KindMark";
-import MapCard, { CARD_WIDTH, cardHeight, SATELLITE_SIZE, type MapCardNode } from "./MapCard";
+import MapCard, { sizeOf, type MapCardNode } from "./MapCard";
 import PairPanel, { PANEL_WIDTH } from "./PairPanel";
 import styles from "./WorkloadGraph.module.scss";
 
 const nodeTypes: NodeTypes = { card: MapCard };
 const PADDING = 56;
 const ZOOM = { min: 0.15, max: 1.6 };
-const LAYERS: { id: Layer; mark: "actor" | "database" | "externalTool" }[] = [
+const LAYERS: { id: Layer; mark: "actor" | "database" }[] = [
   { id: "outside", mark: "actor" },
   { id: "databases", mark: "database" },
-  { id: "tools", mark: "externalTool" },
 ];
 const LINE_COLORS = { line: "var(--text-muted)", faint: "var(--border-hover)", lit: "var(--accent-primary)" };
 
-type Sign = { kind: "http" | "rpc" | "event"; text: string }[];
+type Sign = { kind: "http" | "rpc" | "tool" | "event"; text: string }[];
 
 const signOf = ({ counts }: MapPair, t: ReturnType<typeof useT<"connection">>): Sign =>
-  (["http", "rpc", "event"] as const).filter((kind) => counts[kind] > 0).map((kind) => ({ kind, text: t(`count.${kind}`, { count: counts[kind] }) }));
+  (["http", "rpc", "tool", "event"] as const).filter((kind) => counts[kind] > 0).map((kind) => ({ kind, text: t(`count.${kind}`, { count: counts[kind] }) }));
 
 /** About how wide a sign gets: its letters, a dot before each part and the space around them. */
 const signWidth = (sign: Sign): number => sign.reduce((sum, { text }) => sum + text.length * 6.6 + 20, 13);
 
 type Props = { projectId: string; projectRef: ProjectRef };
 
-/** Which workloads talk to which: one line per pair; a line opens what is behind it, a card the workload. */
+/** Which workloads and tools talk to which: one line per pair; a line opens what is behind it, a card the node. */
 export default function WorkloadGraph({ projectId, projectRef }: Props) {
   const { data, isError } = useConnectionGraph(projectId);
   return data ? <GraphCanvas data={data} projectRef={projectRef} /> : <GraphState isError={isError} />;
@@ -57,13 +56,13 @@ function GraphCanvas({ data, projectRef }: { data: ConnectionGraph; projectRef: 
   const layout = useMemo(
     () =>
       layoutGraph(
-        map.nodes.map((node) => ({ id: node.id, ...(node.kind === "workload" ? { w: CARD_WIDTH, h: cardHeight(node.services.length) } : SATELLITE_SIZE) })),
+        map.nodes.map((node) => ({ id: node.id, ...sizeOf(node) })),
         map.pairs.map(({ id, a, b }) => ({ id, a, b, label: signWidth(signs.get(id) ?? []) })),
       ),
     [map, signs],
   );
   const pair = map.pairs.find((entry) => entry.id === openPair && entry.main);
-  const nameOf = useMemo(() => new Map(data.graph.workloads.map((workload) => [workload.id, workload.name])), [data]);
+  const nameOf = useMemo(() => new Map([...data.graph.workloads, ...data.graph.tools].map((node) => [node.id, node.name])), [data]);
 
   const show = useCallback(
     (bounds: { x: number; y: number; width: number; height: number }, aside: number, animated: boolean) => {
@@ -82,16 +81,16 @@ function GraphCanvas({ data, projectRef }: { data: ConnectionGraph; projectRef: 
     setOpenPair(next?.id ?? null);
     setHot(null);
     if (!next) return fit();
-    const ends = [next.a, next.b].map((id) => ({ at: layout.positions.get(id)!, h: cardHeight(data.graph.workloads.find((workload) => workload.id === id)!.services.length) }));
+    const ends = map.nodes.filter((node) => node.id === next.a || node.id === next.b).map((node) => ({ at: layout.positions.get(node.id)!, ...sizeOf(node) }));
     const x = Math.min(...ends.map((end) => end.at.x));
     const y = Math.min(...ends.map((end) => end.at.y));
-    show({ x, y, width: Math.max(...ends.map((end) => end.at.x)) + CARD_WIDTH - x, height: Math.max(...ends.map((end) => end.at.y + end.h)) - y }, PANEL_WIDTH + 24, true);
+    show({ x, y, width: Math.max(...ends.map((end) => end.at.x + end.w)) - x, height: Math.max(...ends.map((end) => end.at.y + end.h)) - y }, PANEL_WIDTH + 24, true);
   };
 
   const needle = query.trim().toLowerCase();
   const { litNodes, litPairs } = useMemo(() => {
     const everything = { litNodes: undefined, litPairs: undefined };
-    const matches = (node: MapNode) => node.kind === "workload" && [node.name, ...node.services].some((name) => name.toLowerCase().includes(needle));
+    const matches = (node: MapNode) => node.kind !== "satellite" && [node.name, ...(node.kind === "workload" ? node.services : [])].some((name) => name.toLowerCase().includes(needle));
     const found = needle ? new Set(map.nodes.filter(matches).map((node) => node.id)) : undefined;
     const chosen = pair ? new Set([pair.id]) : found ? new Set(map.pairs.filter((entry) => found.has(entry.a) || found.has(entry.b)).map((entry) => entry.id)) : hot ? new Set(map.pairs.filter((entry) => entry.id === hot || entry.a === hot || entry.b === hot).map((entry) => entry.id)) : undefined;
     if (!chosen) return everything;
@@ -105,13 +104,13 @@ function GraphCanvas({ data, projectRef }: { data: ConnectionGraph; projectRef: 
         id: node.id,
         type: "card",
         position: layout.positions.get(node.id)!,
-        width: node.kind === "workload" ? CARD_WIDTH : SATELLITE_SIZE.w,
-        height: node.kind === "workload" ? cardHeight(node.services.length) : SATELLITE_SIZE.h,
+        width: sizeOf(node).w,
+        height: sizeOf(node).h,
         data: {
           node,
           dimmed: litNodes !== undefined && !litNodes.has(node.id),
           active: node.id === hot || (pair !== undefined && (node.id === pair.a || node.id === pair.b)),
-          href: node.kind === "workload" ? ROUTES.projectWorkloadConnections(projectRef, node.id) : ROUTES.projectAccess(projectRef, { by: node.end.type === "database" ? "receiver" : "caller", of: node.end.key }),
+          href: node.kind !== "satellite" ? ROUTES.projectWorkloadConnections(projectRef, node.id) : ROUTES.projectAccess(projectRef, { by: node.end.type === "database" ? "receiver" : "caller", of: node.end.key }),
           onHover: setHot,
         },
       })),
@@ -120,7 +119,7 @@ function GraphCanvas({ data, projectRef }: { data: ConnectionGraph; projectRef: 
 
   const isLit = (entry: MapPair) => !litPairs || litPairs.has(entry.id);
 
-  if (data.graph.workloads.length === 0) return <div className={`${styles.canvas} ${styles.nothing}`}>{t("map.noWorkloads")}</div>;
+  if (data.graph.workloads.length + data.graph.tools.length === 0) return <div className={`${styles.canvas} ${styles.nothing}`}>{t("map.noWorkloads")}</div>;
 
   return (
     <div className={styles.canvas} ref={canvas} role="region" aria-label={t("map.label")}>
@@ -240,7 +239,7 @@ function GraphCanvas({ data, projectRef }: { data: ConnectionGraph; projectRef: 
           graph={data.graph}
           pair={pair}
           names={[nameOf.get(pair.a)!, nameOf.get(pair.b)!]}
-          onOpen={(workloadId, element) => router.push(ROUTES.projectWorkloadConnections(projectRef, workloadId, element))}
+          onOpen={(nodeId, element) => router.push(ROUTES.projectWorkloadConnections(projectRef, nodeId, element))}
           onClose={() => togglePair(null)}
         />
       )}

@@ -63,16 +63,19 @@ describe("graph", () => {
     expect(kind("orders", "unheard")).toBe("event");
   });
 
-  it("draws one line per pair of workloads and counts an event once", () => {
+  it("draws one line per pair of workloads or tools and counts an event once", () => {
     const { nodes, pairs } = buildMap(graph, edges, links, new Set());
-    expect(pairs.map((pair) => [pair.id, pair.counts, pair.eventsOnly])).toEqual([
-      ["web~shop", { http: 2, rpc: 0, event: 0 }, false],
-      ["shop~billing", { http: 0, rpc: 0, event: 1 }, true],
-      ["shop~mailer", { http: 0, rpc: 0, event: 1 }, true],
+    const none = { http: 0, rpc: 0, tool: 0, event: 0 };
+    expect(pairs.map((pair) => [pair.id, pair.counts, pair.eventsOnly, pair.main])).toEqual([
+      ["web~shop", { ...none, http: 2 }, false, true],
+      ["shop~billing", { ...none, event: 1 }, true, true],
+      ["shop~mailer", { ...none, event: 1 }, true, true],
+      ["billing~stripe", { ...none, tool: 1 }, false, true],
     ]);
-    expect(nodes.flatMap((node) => (node.kind === "workload" && node.alone ? [node.name] : []))).toEqual(["old-import"]);
-    const full = buildMap(graph, edges, links, new Set(["outside", "databases", "tools"]));
-    expect(full.nodes.flatMap((node) => (node.kind === "satellite" ? [node.id] : [])).sort()).toEqual(["actor:world", "database:db", "externalTool:stripe"]);
+    expect(nodes.flatMap((node) => (node.kind !== "satellite" && node.alone ? [node.name] : []))).toEqual(["old-import"]);
+    expect(nodes.filter((node) => node.kind === "tool")).toEqual([{ id: "stripe", kind: "tool", name: "Stripe", operations: 1, alone: false }]);
+    const full = buildMap(graph, edges, links, new Set(["outside", "databases"]));
+    expect(full.nodes.flatMap((node) => (node.kind === "satellite" ? [node.id] : [])).sort()).toEqual(["actor:world", "database:db"]);
   });
 });
 
@@ -123,6 +126,15 @@ describe("one workload", () => {
     expect(rows("out")).toEqual([["order.placed", ["Charge"]], ["order.placed", ["Send mail"]], ["orders-db", []], ["order.lost", []]]);
     expect(rows("own")).toHaveLength(5);
     expect(detail.lines.every((line) => !line.path.includes("NaN"))).toBe(true);
+  });
+
+  it("opens an external tool like a workload: its operations in the middle, who calls them on the left", () => {
+    const { rows, boxes, lines } = buildDetail(graph, links, "stripe", 1200);
+    expect(rows.map((row) => [row.side, row.end.label])).toEqual([["in", "Charge"], ["own", "Stripe · refund"]]);
+    expect(boxes.map((box) => [box.side, box.type, "name" in box ? box.name : ""])).toEqual([["in", "service", "billing-api"], ["own", "externalTool", "Stripe"]]);
+    expect(lines).toHaveLength(1);
+    // From the other side the tool is a card of its own that leads to it.
+    expect(buildDetail(graph, links, "billing", 1200).boxes.find((box) => box.side === "out")).toMatchObject({ type: "externalTool", name: "Stripe", nodeId: "stripe" });
   });
 
   it("lights what calls an element and everything that follows from it", () => {
