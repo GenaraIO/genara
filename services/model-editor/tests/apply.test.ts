@@ -139,6 +139,10 @@ describe('genara model apply', () => {
     expect(() => readModelFile('x.yaml', broken)).toThrow('- {name: A, fields: [code:STRING pattern=^[A-Z]{2}$]}');
   });
 
+  it('takes a key with nothing below it as an empty list (benchmark)', () => {
+    expect(readModelFile('x.yaml', 'enums:\nservices:\n  - name: shop\n')).toMatchObject({ enums: [], services: [{ name: 'shop' }] });
+  });
+
   it('applies the model file the skill shows', async () => {
     const skill = readFileSync(new URL('../../../skills/genara/SKILL.md', import.meta.url), 'utf8');
     // The first fenced yaml block, indented by the list it stands in.

@@ -48,6 +48,9 @@ const COLUMN_TYPE_WORDS: Record<string, string> = { string: 'text', varchar: 'te
 
 const CONSTRAINTS = ['minLength', 'maxLength', 'pattern', 'startsWith', 'endsWith', 'includes', 'format', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'minItems', 'maxItems', 'uniqueItems'];
 
+// Other names of a format; the rest is spelled as the model spells it.
+const FORMAT_WORDS: Record<string, string> = { datetime: 'date-time', uri: 'url' };
+
 /** min and max mean the length of a text, the number of items of a list, the value of a number. */
 function constraintKey(key: string, type: string, list: boolean): string {
   if (key !== 'min' && key !== 'max') return key;
@@ -57,7 +60,9 @@ function constraintKey(key: string, type: string, list: boolean): string {
 
 function readConstraints(given: [string, unknown][], field: { name: string; type: string; list: boolean }): Entry {
   const constraints: Entry = {};
-  for (const [word, raw] of given) {
+  for (const [name, text] of given) {
+    const word = text === undefined ? (FORMAT_WORDS[name] ?? name) : name;
+    const raw = name === 'format' && typeof text === 'string' ? (FORMAT_WORDS[text] ?? text) : text;
     const format = raw === undefined && (FIELD_CONSTRAINT_FORMATS as readonly string[]).includes(word);
     const key = format ? 'format' : constraintKey(word, field.type, field.list);
     if (!CONSTRAINTS.includes(key)) throw refuse(`field ${field.name}: "${word}" is no rule`, `The rules: min, max, ${CONSTRAINTS.join(', ')}. ${FIELD_HINT}`);

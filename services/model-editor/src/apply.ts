@@ -49,7 +49,9 @@ export function readModelFile(file: string, text = readFileSync(file, 'utf8')): 
   const value = parseModelText(file, text);
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new CliError('usage', `${file} holds no model`, 'Write the resources as keys, each with a list of entries: services:, data-types:, endpoints: …');
   const model: ModelFile = {};
-  for (const [key, entries] of Object.entries(value)) {
+  for (const [key, given] of Object.entries(value)) {
+    // A key with nothing below it is an empty list.
+    const entries: unknown = given ?? [];
     const resource = kebab(key);
     if (!(APPLY_ORDER as readonly string[]).includes(resource)) throw new CliError('usage', `${file}: ${key} is no resource of the model`, `The resources: ${APPLY_ORDER.join(', ')}.`);
     if (!Array.isArray(entries)) throw new CliError('usage', `${file}: ${key} must be a list of entries`, `Write each as a list item: ${key}:\n  - name: …`);

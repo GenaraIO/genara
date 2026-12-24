@@ -15,6 +15,9 @@ describe('a field in short', () => {
     expect(expandField('copies:INTEGER min=1')).toMatchObject({ constraints: { minimum: 1 } });
     expect(expandField('tags:STRING[] max=3')).toMatchObject({ constraints: { maxItems: 3 } });
     expect(expandField('email:STRING email')).toMatchObject({ constraints: { format: 'email' } });
+    expect(expandField('at:STRING format=datetime')).toMatchObject({ constraints: { format: 'date-time' } });
+    expect(expandField('at:STRING datetime')).toMatchObject({ constraints: { format: 'date-time' } });
+    expect(expandField({ name: 'link', type: 'STRING', constraints: { format: 'uri' } })).toMatchObject({ constraints: { format: 'url' } });
     expect(expandField('code:STRING? nullable pattern=^a b$')).toEqual({ name: 'code', type: 'STRING', isRequired: false, isArray: false, isNullable: true, constraints: { pattern: '^a b$' } });
   });
 

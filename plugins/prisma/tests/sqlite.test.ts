@@ -52,6 +52,8 @@ describe('genara/prisma with genara/sqlite', () => {
     // No line starting with `const url = `: a url read at import would miss a variable set later.
     expect(client).not.toMatch(/^const url = /m);
     expect(client).toContain('    const url = readUrl();');
+    // The start names a file nobody migrated (benchmark).
+    expect(client).toContain('has no tables, so every query fails: run "bun run db:migrate" first');
     const persistence = store.read('services/billing-api/src/persistence.module.ts')!;
     expect(persistence).toContain('@Global()');
     expect(persistence).toContain('exports: [BillingApiPrismaService]');
