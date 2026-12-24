@@ -86,7 +86,7 @@ export function formatErrorBody(text: string): { code: string | null; text: stri
 export function pickErrorHint(what: string, status: number, code: string | null): string | null {
   if (status === 429) return 'The platform allows only a few syncs in a short time. Wait a few minutes, then run `genara run`.';
   if (code === 'ERR_PROJECT_NOT_FOUND') return 'Check the link with `genara link --list` and the platform address.';
-  if (code === 'ERR_EXPORT_ACCESS_UNENFORCED') return 'A service has access rules that no plugin enforces. Add an auth guard plugin for it on the platform.';
+  if (code === 'ERR_EXPORT_ACCESS_UNENFORCED') return 'A service has access rules that no plugin enforces. Install a plugin that enforces access rules, or remove these rules.';
   if (code === 'ERR_RENDER_FAILED') return 'A plugin failed on the current spec; the lines above name it. Fix the project on the platform, the next change syncs again.';
   if (code === 'ERR_VALIDATION' && what === 'sync') return 'The platform refused .genara/spec.json, the base of the last sync. Delete that file and run again; the next sync starts over.';
   return null;

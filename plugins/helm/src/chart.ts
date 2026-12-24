@@ -870,7 +870,7 @@ spec:
       {{- end }}
 ---
 # Without this the managed default-deny leaves the instance manager no route to the API server and the cluster never starts.
-# Ingress half of every database edge; the egress half sits on each caller (genara/zero-trust-netpol) and on the migrate jobs.
+# Ingress half of every database edge; the egress half sits on each caller, in the policy a network plugin draws, and on the migrate jobs.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
