@@ -1,42 +1,22 @@
 import type {
+  Connection,
   Endpoint,
   ParameterLocation,
   ProjectSpecification,
-  Workflow,
 } from "@/types/index.js";
-import { WorkflowProvider } from "./workflow-provider.js";
-import { AccessControlEntryProvider } from "./access-control-entry-provider.js";
+import { effectiveAccess, parameterLocationFields } from "@/types/index.js";
 import { DataTypeProvider } from "./datatype-provider.js";
-import {
-  isWorkflowEndpointElement,
-  parameterLocationFields,
-} from "@/types/index.js";
-import { WorkflowElementProvider } from "./workflow-element-provider.js";
-
-// 1. findByVariables no not needed
-// 2. findByDataTypes yes
-// 3. findByEndpoints not needed
-// 4. findByEvents yes
-// 4. findByProcesses yes
-// 5. findByServices yes
+import type { ConnectionProvider } from "./connection-provider.js";
 
 // Endpoint provider for managing API endpoints within projects
 export class EndpointProvider {
   project!: ProjectSpecification;
-  accessControlEntryProvider!: AccessControlEntryProvider;
+  connectionProvider!: ConnectionProvider;
   dataTypeProvider!: DataTypeProvider;
-  workflowProvider!: WorkflowProvider;
-  workflowElementProvider!: WorkflowElementProvider;
-  constructor(
-    project: ProjectSpecification,
-    accessControlEntryProvider: AccessControlEntryProvider,
-    workflowProvider: WorkflowProvider,
-  ) {
+  constructor(project: ProjectSpecification, connectionProvider: ConnectionProvider) {
     this.project = project;
-    this.accessControlEntryProvider = accessControlEntryProvider;
-    this.workflowProvider = workflowProvider;
+    this.connectionProvider = connectionProvider;
   }
-
   // List all endpoints for a project
   list(): Record<string, Endpoint> {
     return this.project.endpoints ?? {};
@@ -95,26 +75,18 @@ export class EndpointProvider {
           `Cannot delete endpoint ${endpointId} in project: it is referenced by other entities.`,
       );
     }
-    this.accessControlEntryProvider.deleteEndpointEntries(endpointId);
-
+    this.connectionProvider.deleteByElement({ type: "endpoint", id: endpointId });
     delete this.project.endpoints[endpointId];
   }
+  /** What deleting the endpoint takes with it: its connections. Deleting is allowed; the connections go too. */
   canDelete(endpointId: string): {
     canDelete: boolean;
-    workflowRefs: Record<string, Workflow>;
+    connectionRefs: Record<string, Connection>;
     message?: string;
   } {
-    const workflows = this.workflowProvider.findByEndpoint(endpointId);
-    if (Object.keys(workflows).length > 0) {
-      return {
-        canDelete: false,
-        workflowRefs: workflows,
-        message: `Endpoint is referenced by ${
-          Object.keys(workflows).length
-        } user stories.`,
-      };
-    }
-    return { canDelete: true, workflowRefs: {} };
+    const connections = this.connectionProvider.findByElement({ type: "endpoint", id: endpointId });
+    const count = Object.keys(connections).length;
+    return { canDelete: true, connectionRefs: connections, ...(count > 0 ? { message: `Deleting the endpoint deletes its ${count} connection(s).` } : {}) };
   }
 
   // Find endpoints by name (partial match)
@@ -184,81 +156,31 @@ export class EndpointProvider {
 
     return filtered;
   }
-  // Get endpoints that emit a specific event
+  // Get endpoints that send a specific event
   findByEvent(eventId: string): Record<string, Endpoint> {
     const filtered: Record<string, Endpoint> = {};
-    const events = this.workflowProvider.findByEvent(eventId);
-    for (const [workflowId, workflow] of Object.entries(events)) {
-      const eventElements = this.workflowElementProvider.findByEvent(
-        workflowId,
-        eventId,
-      );
-      for (const connector of Object.values(workflow.connectors)) {
-        if (connector.destinationId in eventElements) {
-          // endpoint -> event
-          const endpointElement = workflow.elements[connector.originId]!;
-          if (isWorkflowEndpointElement(endpointElement)) {
-            const endpoint = this.get(endpointElement.endpointId);
-            filtered[endpointElement.endpointId] = endpoint;
-          }
-        }
-      }
-    }
+    for (const connection of Object.values(this.connectionProvider.findByElement({ type: "event", id: eventId })))
+      if (connection.from.type === "endpoint" && connection.to.type === "event" && connection.from.id in this.list())
+        filtered[connection.from.id] = this.get(connection.from.id);
     return filtered;
   }
   deleteByService(serviceId: string): void {
-    const endpoints = this.findByService(serviceId);
-    for (const endpointId of Object.keys(endpoints)) {
-      this.delete(endpointId);
-    }
+    for (const endpointId of Object.keys(this.findByService(serviceId))) this.delete(endpointId);
   }
-  // Get all endpoints accessible by a service
-  findAccessibleEndpointsForService(
-    serviceId: string,
-  ): Record<string, Endpoint> {
-    const entries = this.accessControlEntryProvider.findByService(serviceId);
+  /** The endpoints of other services the service may call, as its connections allow. */
+  findAccessibleEndpointsForService(serviceId: string): Record<string, Endpoint> {
     const filtered: Record<string, Endpoint> = {};
-
-    for (const entry of Object.values(entries)) {
-      if (entry.allowed) {
-        const endpoint = this.get(entry.endpointId);
-        if (endpoint.serviceId !== serviceId)
-          throw new Error("Inconsistent data. This should never happen.");
-        filtered[entry.endpointId] = endpoint;
-      }
-    }
+    for (const call of effectiveAccess(this.project).calls)
+      if (call.actorType === "SERVICE" && call.actorRef === serviceId && call.endpointId in this.list())
+        filtered[call.endpointId] = this.get(call.endpointId);
     return filtered;
   }
-  // Get all endpoints accessible by a service
-  findByProcess(processId: string): Record<string, Endpoint> {
-    const workflows = this.workflowProvider.findByProcess(processId);
-
+  /** The endpoints connected to a function, in either direction. */
+  findByFunction(functionId: string): Record<string, Endpoint> {
     const filtered: Record<string, Endpoint> = {};
-
-    for (const [workflowId, workflow] of Object.entries(workflows)) {
-      const processElements = this.workflowElementProvider.findByProcess(
-        workflowId,
-        processId,
-      );
-
-      for (const connector of Object.values(workflow.connectors)) {
-        if (connector.originId in processElements) {
-          // process -> endpoint
-          const endpointElement = workflow.elements[connector.destinationId]!;
-          if (isWorkflowEndpointElement(endpointElement)) {
-            const endpoint = this.get(endpointElement.endpointId);
-            filtered[endpointElement.endpointId] = endpoint;
-          }
-        } else if (connector.destinationId in processElements) {
-          // endpoint -> process
-          const endpointElement = workflow.elements[connector.originId]!;
-          if (isWorkflowEndpointElement(endpointElement)) {
-            const endpoint = this.get(endpointElement.endpointId);
-            filtered[endpointElement.endpointId] = endpoint;
-          }
-        }
-      }
-    }
+    for (const connection of Object.values(this.connectionProvider.findByElement({ type: "function", id: functionId })))
+      for (const end of [connection.from, connection.to])
+        if (end.type === "endpoint" && end.id in this.list()) filtered[end.id] = this.get(end.id);
     return filtered;
   }
 

@@ -5,7 +5,7 @@ import {
   mkDataType,
   mkField,
   mkEndpoint,
-  mkProcess,
+  mkFunction,
 } from "./test-helpers.js";
 
 describe("DataTypeProvider", () => {
@@ -228,15 +228,14 @@ describe("DataTypeProvider", () => {
     expect(Object.keys(result)).toContain("dt-req");
   });
 
-  it("findByProcess returns data types for the service that owns the process", () => {
+  it("findByFunction returns the types a function takes and returns, and canDelete keeps them", () => {
     api.dataTypeProvider.add(mkDataType("RequestDTO"), "dt-req");
-    api.endpointProvider.add("ep-1", {
-      ...mkEndpoint("getUser", "svc-1"),
-      bodyDatatypeId: "dt-req",
-    });
-    api.processProvider.add("proc-1", mkProcess("handleUser", "svc-1"));
-    const result = api.dataTypeProvider.findByProcess("proc-1");
-    expect(Object.keys(result)).toContain("dt-req");
+    api.dataTypeProvider.add(mkDataType("ResultDTO"), "dt-out");
+    api.functionProvider.add("fn-1", { ...mkFunction("handleUser", "svc-1"), inputDataTypeId: "dt-req", outputDataTypeId: "dt-out" });
+    expect(Object.keys(api.dataTypeProvider.findByFunction("fn-1")).sort()).toEqual(["dt-out", "dt-req"]);
+    const check = api.dataTypeProvider.canDelete("dt-req");
+    expect(check.canDelete).toBe(false);
+    expect(Object.keys(check.functionRefs)).toEqual(["fn-1"]);
   });
 
   it("findParameterDataTypeByEndpoint resolves the datatype at a location", () => {

@@ -65,10 +65,10 @@ export function layeredLayout(
   return positions;
 }
 
-/** A canvas as stored: elements and connectors by id. */
+/** A flow as stored: nodes and edges by key. */
 export type LayoutCanvas = {
-  elements: Record<string, { position?: unknown }>;
-  connectors: Record<string, { originId?: unknown; destinationId?: unknown }>;
+  nodes: Record<string, { ref?: unknown; position?: unknown }>;
+  edges: Record<string, { fromNode?: unknown; toNode?: unknown }>;
 };
 
 const readPosition = (value: unknown): LayoutPosition | undefined => {
@@ -77,21 +77,22 @@ const readPosition = (value: unknown): LayoutPosition | undefined => {
 };
 
 /**
- * The canvas with a position for every element that has none: its column from the whole graph (caller left of callee),
- * its row below everything already drawn. An element that has a position keeps it.
+ * The flow with a position for every node that has none: its column from the whole graph (caller left of callee), its row
+ * below everything already drawn. A node that has a position keeps it. The command line never sends coordinates: a new
+ * node is placed here, on save.
  */
 export function placeMissingPositions<C extends LayoutCanvas>(canvas: C): C {
-  const ids = Object.keys(canvas.elements);
-  const missing = ids.filter((id) => !readPosition(canvas.elements[id]!.position));
+  const ids = Object.keys(canvas.nodes);
+  const missing = ids.filter((id) => !readPosition(canvas.nodes[id]!.position));
   if (missing.length === 0) return canvas;
-  const placed = ids.flatMap((id) => readPosition(canvas.elements[id]!.position) ?? []);
+  const placed = ids.flatMap((id) => readPosition(canvas.nodes[id]!.position) ?? []);
   const row = placed.length === 0 ? 0 : Math.max(...placed.map((position) => position.y)) + ROW_HEIGHT;
-  const edges = Object.values(canvas.connectors).map((connector) => [String(connector.originId), String(connector.destinationId)] as const);
+  const edges = Object.values(canvas.edges).map((edge) => [String(edge.fromNode), String(edge.toNode)] as const);
   const columns = layeredLayout(ids, edges);
-  // Rows from the new elements alone: drawn ones in the same column must not push them further down.
+  // Rows from the new nodes alone: drawn ones in the same column must not push them further down.
   const fresh = new Set(missing);
   const rows = layeredLayout(missing, edges.filter(([from, to]) => fresh.has(from) && fresh.has(to)));
-  const elements = { ...canvas.elements };
-  for (const id of missing) elements[id] = { ...elements[id]!, position: { x: columns.get(id)!.x, y: row + rows.get(id)!.y } };
-  return { ...canvas, elements };
+  const nodes = { ...canvas.nodes };
+  for (const id of missing) nodes[id] = { ...nodes[id]!, position: { x: columns.get(id)!.x, y: row + rows.get(id)!.y } };
+  return { ...canvas, nodes };
 }

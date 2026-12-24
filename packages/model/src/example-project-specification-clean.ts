@@ -1,4 +1,7 @@
-import { Method, type ProjectSpecification } from "@/types/index.js";
+import { Method, connectionIdOf, type ProjectSpecification } from "@/types/index.js";
+
+const SIGNUP = connectionIdOf({ type: "actor", id: "ac_world" }, { type: "endpoint", id: "ep_1" });
+const PROFILE = connectionIdOf({ type: "function", id: "fn_create_order" }, { type: "endpoint", id: "ep_2" });
 
 const example_spec: ProjectSpecification = {
   name: "E-Commerce Platform",
@@ -310,68 +313,51 @@ const example_spec: ProjectSpecification = {
     },
   ],
 
-  // Business Workflows
-  workflows: {
-    wf_1: {
-      createdAt: new Date("13.06.2026"),
-      updatedAt: new Date("13.06.2026"),
-      id: "wf_1",
-      projectId: "p1",
-      name: "Customer Registration Flow",
-      description:
-        "Complete user registration process from signup to email verification",
-      elements: {
-        elem_1: {
-          type: "actor",
-          name: "User Signup",
-          description: "User fills out registration form",
-          position: { x: 100, y: 100 },
-        },
-        elem_2: {
-          type: "actor",
-          name: "Validation Complete",
-          description: "User account validated",
-          position: { x: 300, y: 100 },
-        },
-      },
-      connectors: {
-        conn_1: {
-          originId: "elem_1",
-          destinationId: "elem_2",
-        },
-      },
-    },
-  },
-
-  // Business Processes
-  processes: {
-    proc_1: {
-      id: "proc_1",
+  // Functions: units of work of a service, with an optional input and output type
+  functions: {
+    fn_onboard: {
+      id: "fn_onboard",
       projectId: "p1",
       createdAt: new Date("13.06.2026"),
       updatedAt: new Date("13.06.2026"),
-
       name: "User Onboarding",
       description: "Complete process for new user registration and setup",
       serviceId: "svc_user",
+      inputDataTypeId: "dt_user",
+    },
+    fn_create_order: {
+      id: "fn_create_order",
+      projectId: "p1",
+      name: "Create Order",
+      description: "Creates an order for a user",
+      serviceId: "svc_order",
     },
   },
 
-  // Access Control Rules
-  accessControlAllowList: {
-    ac_1: {
-      id: "ac_1",
+  // Who calls without being a workload
+  actors: {
+    ac_world: { id: "ac_world", name: "World", identity: { kind: "public" } },
+  },
+
+  // The one graph of connections: all access lives here
+  connections: {
+    [SIGNUP]: { id: SIGNUP, from: { type: "actor", id: "ac_world" }, to: { type: "endpoint", id: "ep_1" } },
+    // The order service reads the user's profile when it creates an order.
+    [PROFILE]: { id: PROFILE, from: { type: "function", id: "fn_create_order" }, to: { type: "endpoint", id: "ep_2" } },
+  },
+
+  // Flows: readable views that draw connections
+  flows: {
+    wf_1: {
+      id: "wf_1",
       projectId: "p1",
-      createdAt: new Date("13.06.2026"),
-      updatedAt: new Date("13.06.2026"),
-      endpointId: "ep_2",
-      // Who may call, since the actor split: the description already said "Order service", the
-      // entry just never carried it as data.
-      actorType: "SERVICE",
-      actorRef: "svc_order",
-      serviceId: "svc_order",
-      description: "Order service can access user profile for order creation",
-      allowed: true,
+      name: "Order Creation Flow",
+      description: "Creating an order reads the user's profile",
+      nodes: {
+        n_order: { ref: { type: "function", id: "fn_create_order" }, position: { x: 100, y: 100 } },
+        n_profile: { ref: { type: "endpoint", id: "ep_2" }, position: { x: 380, y: 100 } },
+      },
+      edges: { e_1: { connectionId: PROFILE, fromNode: "n_order", toNode: "n_profile" } },
     },
   },
 

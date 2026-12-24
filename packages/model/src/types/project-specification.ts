@@ -18,12 +18,14 @@ import { PluginReferenceSchema } from "./plugin-reference";
 import { relationIssues, RelationSchema } from "./relation";
 import { tableIssues, TableSchema } from "./table";
 import { collectionIssues, CollectionSchema } from "./collection";
-import { WorkflowSchema } from "./workflow";
 import { DatabaseSchema, ExternalToolSchema } from "./resource";
-import { workflowIssues } from "./access";
-import { processIssues, ProcessSchema } from "./process";
+import { connectionIssues } from "./access";
+import { functionIssues, FunctionSchema } from "./function";
 import { CronJobSchema } from "./cron-job";
-import { AccessEntrySchema } from "./access-control";
+import { ActorSchema } from "./actor";
+import { ConnectionSchema } from "./connection";
+import { FlowSchema } from "./flow";
+import { WorkloadSchema, workloadIssues } from "./workload";
 import {
   idPattern,
   namePattern,
@@ -168,51 +170,20 @@ export const ProjectSpecificationSchema: z.ZodObject<{
         bodyDatatypeId: z.ZodOptional<z.ZodString>;
         headerDatatypeId: z.ZodOptional<z.ZodString>;
         formDatatypeId: z.ZodOptional<z.ZodString>;
+        denyAll: z.ZodOptional<z.ZodBoolean>;
       },
       z.core.$strip
     >
   >;
-  workflows: z.ZodRecord<z.ZodString, typeof WorkflowSchema>;
-  processes: z.ZodRecord<
-    z.ZodString,
-    z.ZodObject<
-      {
-        id: z.ZodOptional<z.ZodString>;
-        projectId: z.ZodOptional<z.ZodString>;
-        createdAt: TimestampType;
-        updatedAt: TimestampType;
-        name: z.ZodString;
-        description: z.ZodString;
-        serviceId: z.ZodString;
-      },
-      z.core.$strip
-    >
-  >;
-  // Optional like `tables`; the WHEN of a schedule. Workflows draw it and its arrows say which processes it starts (10.0.0).
+  // 13.0.0: functions (were processes), the graph of connections, flows (were workflows) as views on it, actors and workloads.
+  functions: z.ZodRecord<z.ZodString, typeof FunctionSchema>;
+  connections: z.ZodRecord<z.ZodString, typeof ConnectionSchema>;
+  flows: z.ZodRecord<z.ZodString, typeof FlowSchema>;
+  // Optional like `tables`; readers take `?? {}`.
+  actors: z.ZodOptional<z.ZodRecord<z.ZodString, typeof ActorSchema>>;
+  workloads: z.ZodOptional<z.ZodRecord<z.ZodString, typeof WorkloadSchema>>;
+  // Optional like `tables`; the WHEN of a schedule. Its connections say which functions it starts (10.0.0).
   cronJobs: z.ZodOptional<z.ZodRecord<z.ZodString, typeof CronJobSchema>>;
-  accessControlAllowList: z.ZodRecord<
-    z.ZodString,
-    z.ZodObject<
-      {
-        id: z.ZodOptional<z.ZodString>;
-        projectId: z.ZodOptional<z.ZodString>;
-        createdAt: TimestampType;
-        updatedAt: TimestampType;
-        endpointId: z.ZodString;
-        actorType: z.ZodEnum<{
-          SERVICE: "SERVICE";
-          NAMED_ACTOR: "NAMED_ACTOR";
-          ROLE: "ROLE";
-          AUTHENTICATED: "AUTHENTICATED";
-        }>;
-        actorRef: z.ZodString;
-        serviceId: z.ZodOptional<z.ZodString>;
-        description: z.ZodOptional<z.ZodString>;
-        allowed: z.ZodBoolean;
-      },
-      z.core.$strip
-    >
-  >;
   variableServiceAssociations: z.ZodRecord<
     z.ZodString,
     z.ZodObject<
@@ -319,11 +290,13 @@ export const ProjectSpecificationSchema: z.ZodObject<{
     services: z.record(idType, ServiceSchema),
     events: z.record(idType, EventSchema),
     endpoints: z.record(idType, EndpointSchema),
-    workflows: z.record(idType, WorkflowSchema),
-    processes: z.record(idType, ProcessSchema),
+    functions: z.record(idType, FunctionSchema),
+    // Keyed by the id connectionIdOf derives from the two ends; connectionIssues checks it.
+    connections: z.record(idType, ConnectionSchema),
+    flows: z.record(idType, FlowSchema),
+    actors: z.record(idType, ActorSchema).optional(),
+    workloads: z.record(idType, WorkloadSchema).optional(),
     cronJobs: z.record(idType, CronJobSchema).optional(),
-    // Since 9.5.0 derived from the workflow arrows (effectiveAccess), not edited on its own.
-    accessControlAllowList: z.record(idType, AccessEntrySchema),
     variableServiceAssociations: z.record(
       idType,
       VariableServiceAssociationValue,
@@ -383,11 +356,14 @@ export const ProjectSpecificationSchema: z.ZodObject<{
         });
       }
     }
-    for (const [path, message] of processIssues(spec)) {
-      ctx.addIssue({ code: "custom", path: ["processes", ...path], message });
+    for (const [path, message] of functionIssues(spec)) {
+      ctx.addIssue({ code: "custom", path: ["functions", ...path], message });
     }
-    for (const [path, message] of workflowIssues(spec)) {
-      ctx.addIssue({ code: "custom", path: ["workflows", ...path], message });
+    for (const [path, message] of workloadIssues(spec)) {
+      ctx.addIssue({ code: "custom", path: ["workloads", ...path], message });
+    }
+    for (const [path, message] of connectionIssues(spec)) {
+      ctx.addIssue({ code: "custom", path, message });
     }
     for (const [path, message] of variableIssues(spec)) {
       ctx.addIssue({ code: "custom", path, message });

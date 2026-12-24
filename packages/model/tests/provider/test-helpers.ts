@@ -1,4 +1,4 @@
-import { ProjectSpecificationAPI, type ProjectSpecification } from "@/index.js";
+import { ProjectSpecificationAPI, type ElementRef, type ProjectSpecification } from "@/index.js";
 
 export function freshAPI(): ProjectSpecificationAPI {
   const project: ProjectSpecification = {
@@ -14,9 +14,11 @@ export function freshAPI(): ProjectSpecificationAPI {
     services: {},
     events: {},
     endpoints: {},
-    workflows: {},
-    processes: {},
-    accessControlAllowList: {},
+    functions: {},
+    connections: {},
+    flows: {},
+    actors: {},
+    workloads: {},
     variableServiceAssociations: {},
     endpointResponseDataTypeAssociations: {},
     id: "p1",
@@ -35,7 +37,7 @@ export const mkEndpoint = (name: string, serviceId: string, method = "GET") =>
 export const mkEvent = (name: string, payloadDataTypeId: string) =>
   ({ name, payloadDataTypeId }) as any;
 
-export const mkProcess = (name: string, serviceId: string) =>
+export const mkFunction = (name: string, serviceId: string) =>
   ({ name, description: "desc", serviceId }) as any;
 
 export const mkDataType = (name: string, isPredefined = false) =>
@@ -50,53 +52,9 @@ export const mkField = (
 export const mkVariable = (name: string, value = "", kind = "plaintext") =>
   ({ name, value, kind }) as any;
 
-export const mkWorkflow = (name: string) => ({
-  name: name as string,
-  description: "",
-  elements: {} as any,
-  connectors: {} as any,
-});
+export const mkFlow = (name: string) => ({ name, nodes: {}, edges: {} }) as any;
 
-export const mkEpEl = (endpointId: string) =>
-  ({ type: "endpoint", endpointId }) as any;
-
-export const mkProcEl = (processId: string) =>
-  ({ type: "process", processId }) as any;
-
-export const mkEvtEl = (eventId: string) => ({ type: "event", eventId }) as any;
-
-export const mkConn = (originId: string, destinationId: string) =>
-  ({ originId, destinationId }) as any;
-
-export const mkAccess = (
-  endpointId: string,
-  serviceId: string,
-  allowed = true,
-) =>
-  ({
-    endpointId,
-    actorType: "SERVICE",
-    actorRef: serviceId,
-    serviceId,
-    allowed,
-    description: "test",
-  }) as any;
-
-export const mkNamedActorAccess = (
-  endpointId: string,
-  actorRef: string,
-  allowed = true,
-) =>
-  ({
-    endpointId,
-    actorType: "NAMED_ACTOR",
-    actorRef,
-    allowed,
-    description: "test",
-  }) as any;
-
-export const mkRoleAccess = (
-  endpointId: string,
-  role: string,
-  allowed = true,
-) => ({ endpointId, actorType: "ROLE", actorRef: role, allowed }) as any;
+export const ep = (id: string): ElementRef => ({ type: "endpoint", id: id });
+export const fn = (id: string): ElementRef => ({ type: "function", id: id });
+export const ev = (id: string): ElementRef => ({ type: "event", id: id });
+export const actorRef = (id: string): ElementRef => ({ type: "actor", id: id });

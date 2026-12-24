@@ -30,9 +30,9 @@ const spec: ProjectSpecification = {
   } as ProjectSpecification["services"],
   events: {},
   endpoints: {},
-  workflows: {},
-  processes: {},
-  accessControlAllowList: {},
+  functions: {},
+  connections: {},
+  flows: {},
   variableServiceAssociations: {},
   endpointResponseDataTypeAssociations: {},
 };

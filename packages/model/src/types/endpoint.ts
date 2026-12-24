@@ -36,6 +36,7 @@ export const EndpointSchema: z.ZodObject<{
   bodyDatatypeId: z.ZodOptional<z.ZodString>;
   headerDatatypeId: z.ZodOptional<z.ZodString>;
   formDatatypeId: z.ZodOptional<z.ZodString>;
+  denyAll: z.ZodOptional<z.ZodBoolean>;
 }> = z.object({
   id: z.string().regex(idPattern, "Invalid ID format").optional(),
   projectId: z.string().optional(),
@@ -66,6 +67,9 @@ export const EndpointSchema: z.ZodObject<{
   bodyDatatypeId: idType.optional(),
   headerDatatypeId: idType.optional(),
   formDatatypeId: idType.optional(),
+  // The deny-all marker (13.0.0, was an AUTHENTICATED entry with allowed false): the endpoint is protected and only its
+  // connections let a caller in. Without the marker and without a caller connection an endpoint is public.
+  denyAll: z.boolean().optional(),
 });
 
 export type Endpoint = z.infer<typeof EndpointSchema>;
