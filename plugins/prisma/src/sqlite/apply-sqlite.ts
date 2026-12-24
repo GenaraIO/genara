@@ -1,7 +1,7 @@
 import { HELPERS, applyModuleRegistration, mergeImports, readImports, withImports, type DatabaseFile, type PluginContext } from '@genara-io/plugin-sdk';
 import { inUnit, type Unit } from '../units';
 import type { Enums } from './enums';
-import { buildModelName } from './plan';
+import { buildModelName, planGroup, type Link } from './plan';
 import { renderSchema } from './schema';
 
 const pascal = (name: string): string =>
@@ -116,6 +116,32 @@ const clientModel = (table: string): string => {
 
 const README_TITLE = '## Database';
 
+const isOptional = (link: Link): boolean => link.columns.some((name) => link.ownerTable.columns.find((column) => column.name === name)?.nullable);
+
+/** What a delete does to the rows that refer to the deleted one, a line per table others refer to. */
+function describeDeletes(links: Link[]): string {
+  const targets = [...new Set(links.map((link) => link.target.name))].sort();
+  const lines = targets.map((target) => {
+    const list = (wanted: string[]): string =>
+      links
+        // Without an action a required reference refuses the delete and an optional one is cleared, as genara/sqlite writes it.
+        .filter((link) => link.target.name === target && wanted.includes(link.foreignKey.onDelete ?? (isOptional(link) ? 'SetNull' : 'Restrict')))
+        .map((link) => `\`${link.ownerTable.name}.${link.columns.join(', ')}\``)
+        .join(', ');
+    const [refused, deleted, cleared] = [list(['Restrict', 'NoAction']), list(['Cascade']), list(['SetNull'])];
+    const effects = [
+      ...(refused ? [`fails with 409 while any row refers to it by ${refused}`] : []),
+      ...(deleted ? [`deletes the rows that refer to it by ${deleted}`] : []),
+      ...(cleared ? [`empties ${cleared}`] : []),
+    ];
+    return `- \`${target}\`: ${effects.join('; ')}`;
+  });
+  return `What the database does when a row is deleted (\`on-delete=cascade\`, \`set-null\` or \`restrict\` at the column in the model changes it):
+
+${lines.join('\n')}
+`;
+}
+
 /** The README with a section on the clients of the app, before its list of endpoints. */
 function addDatabaseNote(readme: string, files: DatabaseFile[], tables: NonNullable<PluginContext['specData']['tables']>, single: boolean): string {
   const lines = files.map((file) => {
@@ -125,6 +151,7 @@ function addDatabaseNote(readme: string, files: DatabaseFile[], tables: NonNulla
       .sort();
     return `- ${file.name}: the class \`${className(file.name)}\` in \`src/${file.name}.prisma.service.ts\`, address in \`${envKey(file.name)}\`${single ? ' or `DATABASE_URL`' : ''}: ${models.join(', ')}`;
   });
+  const links = files.flatMap((file) => planGroup(file.databaseIds, tables).links);
   const section = `${README_TITLE}
 
 The service holds a Prisma client per database file, one model per table with the usual methods (\`findMany\`,
@@ -134,7 +161,7 @@ A query that breaks a \`unique\` column or a reference answers 409, an update or
 the log of the server then names the query and the reason.
 
 ${lines.join('\n')}
-
+${links.length === 0 ? '' : `\n${describeDeletes(links)}`}
 \`bun run start:prod\` and \`bun run test\` migrate the file first, \`node dist/src/main\` and \`bun test\` do not;
 \`bun run db:migrate\` does it alone. Change tables in the Genara model and pull: that writes the next migration. Leave \`databases/\` as it is. A relative path in the address counts
 from this folder.

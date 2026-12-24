@@ -141,6 +141,32 @@ describe('genara/prisma with genara/sqlite', () => {
     expect(store.read('databases/billing-api/migrate.sh')).toBeNull();
   });
 
+  it('says in the README what a delete does to the rows that refer to the deleted one', async () => {
+    const databaseId = Object.values(withTable.tables)[0]!.databaseId;
+    const column = (name: string, nullable = false) => ({ id: `c-${name}`, name, type: 'text', nullable });
+    const reference = (name: string, onDelete?: string) => ({ columnIds: [`c-${name}`], targetTableId: 't-room', targetColumnIds: ['c-id'], ...(onDelete ? { onDelete } : {}) });
+    const table = (name: string, columns: unknown[], foreignKeys: unknown[]) => ({ databaseId, name, columns: [{ ...column('id'), primaryKey: true }, ...columns], foreignKeys, indexes: [] });
+    const tables = {
+      ...withTable.tables,
+      't-room': table('rooms', [], []),
+      't-visit': table('visits', [column('room_id')], [reference('room_id')]),
+      't-key': table('door_keys', [column('room_id')], [reference('room_id', 'Cascade')]),
+      't-lamp': table('lamps', [column('room_id', true)], [reference('room_id')]),
+    };
+    const store = new MemoryStore();
+    expect((await runStack(store, stack(withPlugins({ ...withTable, tables } as unknown as Spec, [sqliteRef()])))).errors).toEqual([]);
+    // Two agents met the 409 of a refused delete only after the fact or in the hidden check (benchmark).
+    expect(store.read('services/billing-api/README.md')).toContain(
+      '- `rooms`: fails with 409 while any row refers to it by `visits.room_id`; deletes the rows that refer to it by `door_keys.room_id`; empties `lamps.room_id`\n',
+    );
+    let sql = '';
+    const plugins = new Map([['genara/sqlite', { manifest: load(sqliteManifestJson), artifactId: 'genara/sqlite' }]]);
+    const workspace = { write: async (path: string, content: string) => void (sql += path.endsWith('migration.sql') ? content : '') };
+    await (sqliteModule as unknown as { transition: (ctx: unknown) => Promise<void> }).transition({ specData: { ...withTable, tables }, before: null, plugins, workspace });
+    for (const [owner, action] of [['visits', 'RESTRICT'], ['door_keys', 'CASCADE'], ['lamps', 'SET NULL']])
+      expect(sql).toContain(`"${owner}_room_id_fkey" FOREIGN KEY ("room_id") REFERENCES "rooms" ("id") ON DELETE ${action}`);
+  });
+
   it('writes the same files twice', async () => {
     await assertDeterministic(stack(withPlugins(withTable, [sqliteRef()])));
   });
