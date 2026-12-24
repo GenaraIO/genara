@@ -142,6 +142,7 @@ Example shop.yaml:
              types: STRING, INTEGER, DOUBLE, BOOLEAN, DATE or the name of a data type
   endpoints  body, query, params and headers name a data type; response is a status and a data type
              service is needed only when there is more than one; so is the database of a table
+  Tables may also stand below their database and endpoints below their service. A key nothing reads is refused.
 
 Examples:
   genara model apply -f shop.yaml

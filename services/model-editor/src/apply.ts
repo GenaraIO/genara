@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { parse as parseYaml } from 'yaml';
 import { CliError } from '../../../packages/core/src/errors';
 import { expandField, namedTables, withoutRefs } from '../../../packages/cli-kit/src/short-forms';
+import { buildPartSchema } from './schema.js';
 import type { ApiRequest } from './transport.js';
 
 // `genara model apply -f shop.yaml`: the model of a file, entry by entry. An entry is found by its name: there it is
@@ -16,6 +17,25 @@ const OF_A_SERVICE = new Set(['endpoints', 'processes']);
 
 /** Resources that belong to a database: their entries name it under `database`. */
 const OF_A_DATABASE = new Set(['tables', 'collections']);
+
+/** What may be written below the entry it belongs to instead of at the top, and the key that names that entry. */
+const NESTED: Record<string, { owner: string; resources: string[] }> = {
+  services: { owner: 'service', resources: ['endpoints', 'processes'] },
+  databases: { owner: 'database', resources: ['tables', 'collections'] },
+};
+
+/** The keys an entry takes besides those of the specification: the short forms and what the create command adds. */
+const MORE_KEYS: Record<string, string[]> = {
+  enums: ['values'],
+  variables: ['key', 'services', 'overrides'],
+  'data-types': ['fields', 'baseTypeIds', 'declaration'],
+  databases: ['services'],
+  endpoints: ['service', 'body', 'params', 'query', 'headers', 'form', 'response', 'responses', 'responseBody', 'responseDataTypes'],
+  processes: ['service'],
+};
+
+// Set by the server, so no key to suggest.
+const SERVER_KEYS = new Set(['id', 'projectId', 'createdAt', 'updatedAt']);
 
 export type ModelFile = Record<string, Record<string, unknown>[]>;
 
@@ -44,12 +64,47 @@ function parseModelText(file: string, text: string): unknown {
   }
 }
 
+/** The file with the tables of a database and the endpoints of a service at the top, each naming whom it belongs to. */
+function liftNested(file: string, value: Record<string, unknown>): Record<string, unknown> {
+  const top = { ...value };
+  const lift = (resource: string, entries: unknown[]): void => {
+    const key = Object.keys(top).find((each) => kebab(each) === resource) ?? resource;
+    const own = top[key] ?? [];
+    if (Array.isArray(own)) top[key] = [...own, ...entries];
+  };
+  for (const [key, given] of Object.entries(value)) {
+    const nested = NESTED[kebab(key)];
+    if (!nested || !Array.isArray(given)) continue;
+    top[key] = given.map((entry: unknown) => {
+      if (entry === null || typeof entry !== 'object') return entry;
+      const rest = { ...entry } as Record<string, unknown>;
+      for (const [inner, children] of Object.entries(entry)) {
+        if (!nested.resources.includes(kebab(inner))) continue;
+        if (children !== null && !Array.isArray(children)) throw new CliError('usage', `${file}: ${inner} of ${String(rest.name)} must be a list of entries`, `Write each as a list item: ${inner}:\n  - name: …`);
+        delete rest[inner];
+        lift(kebab(inner), (children ?? []).map((child: unknown) => (child !== null && typeof child === 'object' ? { [nested.owner]: rest.name, ...child } : child)));
+      }
+      return rest;
+    });
+  }
+  return top;
+}
+
+/** A key nothing reads would be dropped without a word: the entry is refused with the keys it takes. */
+function checkKeys(file: string, resource: string, entry: Record<string, unknown>): void {
+  const known = [...Object.keys((buildPartSchema(resource).properties as object | undefined) ?? {}), ...(MORE_KEYS[resource] ?? [])];
+  const unknown = Object.keys(entry).filter((key) => !known.includes(key));
+  if (unknown.length === 0) return;
+  const keys = known.filter((key) => !SERVER_KEYS.has(key)).map((key) => (key === 'databaseId' ? 'database' : key));
+  throw new CliError('usage', `${file}: ${resource} ${String(entry.name)}: unknown key ${unknown.join(', ')}`, `The keys of ${resource}: ${[...new Set(keys)].join(', ')}.`);
+}
+
 /** The model of a YAML or JSON file (YAML reads JSON too), its keys in the spelling of the commands: data-types, dataTypes. */
 export function readModelFile(file: string, text = readFileSync(file, 'utf8')): ModelFile {
   const value = parseModelText(file, text);
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new CliError('usage', `${file} holds no model`, 'Write the resources as keys, each with a list of entries: services:, data-types:, endpoints: …');
   const model: ModelFile = {};
-  for (const [key, given] of Object.entries(value)) {
+  for (const [key, given] of Object.entries(liftNested(file, value as Record<string, unknown>))) {
     // A key with nothing below it is an empty list.
     const entries: unknown = given ?? [];
     const resource = kebab(key);
@@ -60,7 +115,9 @@ export function readModelFile(file: string, text = readFileSync(file, 'utf8')): 
     if (twice?.name !== undefined) throw new CliError('usage', `${file}: two entries of ${key} are named ${String(twice.name)}`, 'An entry is found by its name, so the second would overwrite the first: give each its own.');
     model[resource] = entries.map((entry, index) => {
       if (entry === null || typeof entry !== 'object' || typeof (entry as { name?: unknown }).name !== 'string') throw new CliError('usage', `${file}: entry ${index + 1} of ${key} has no name`, 'Every entry is found by its name: give it one.');
-      return expandFields(readOwners(resource, entry as Record<string, unknown>));
+      const owned = readOwners(resource, entry as Record<string, unknown>);
+      checkKeys(file, resource, owned);
+      return expandFields(owned);
     });
   }
   return model;

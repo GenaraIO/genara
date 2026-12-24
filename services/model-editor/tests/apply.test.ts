@@ -40,6 +40,20 @@ describe('genara model apply', () => {
     expect(() => readModelFile('x.yaml', 'enums:\n  - name: Color\n  - name: Color\n')).toThrow('two entries of enums are named Color');
   });
 
+  it('reads tables below their database and endpoints below their service like those at the top (benchmark)', () => {
+    const nested = readModelFile('x.yaml', 'services:\n  - name: shop\n    endpoints: [{name: list, path: /a}]\ndatabases:\n  - name: main\n    services: [shop]\n    tables:\n      - {name: items, columns: [id:uuid pk]}\n  - {name: other, tables: }\ntables:\n  - {name: logs, database: other, columns: [id:uuid pk]}\n');
+    expect(nested.services).toEqual([{ name: 'shop' }]);
+    expect(nested.databases).toEqual([{ name: 'main', services: ['shop'] }, { name: 'other' }]);
+    expect(nested.endpoints).toEqual([{ service: 'shop', name: 'list', path: '/a' }]);
+    expect(nested.tables).toEqual([{ name: 'logs', databaseId: 'other', columns: ['id:uuid pk'] }, { name: 'items', databaseId: 'main', columns: ['id:uuid pk'] }]);
+    expect(() => readModelFile('x.yaml', 'databases:\n  - {name: main, tables: {name: items}}\n')).toThrow('x.yaml: tables of main must be a list of entries');
+  });
+
+  it('refuses a key that nothing reads instead of dropping it', () => {
+    expect(() => readModelFile('x.yaml', 'services:\n  - {name: shop, databases: [main]}\n')).toThrow('x.yaml: services shop: unknown key databases');
+    expect(() => readModelFile('x.yaml', 'tables:\n  - {name: items, colums: []}\n')).toThrow('unknown key colums');
+  });
+
   it('changes what exists by name, creates the rest, services before what belongs to them', async () => {
     const api = fakeApi({ [`${P}/services`]: [{ id: 's1', name: 'orders' }] });
     const model = readModelFile('shop.yaml', 'endpoints:\n  - {service: billing, name: Pay, method: POST, path: /pay}\nservices:\n  - {name: orders, baseUrl: /orders}\n  - {name: billing}\n');
