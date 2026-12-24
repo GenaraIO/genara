@@ -96,9 +96,9 @@ describe("effectiveAccess", () => {
       ),
     });
     expect(calls).toEqual([
-      { endpointId: "e-me", actorType: "AUTHENTICATED", actorRef: "*", flowIds: [] },
-      { endpointId: "e-me", actorType: "ROLE", actorRef: "admin", flowIds: [] },
-      { endpointId: "e-signup", actorType: "PUBLIC", actorRef: "*", flowIds: [] },
+      { endpointId: "e-me", actorType: "AUTHENTICATED", actorRef: "*", actorId: "signed", flowIds: [] },
+      { endpointId: "e-me", actorType: "ROLE", actorRef: "admin", actorId: "admin", flowIds: [] },
+      { endpointId: "e-signup", actorType: "PUBLIC", actorRef: "*", actorId: "world", flowIds: [] },
       { endpointId: "e-signup", actorType: "SERVICE", actorRef: "s-project", flowIds: [] },
     ]);
   });
@@ -115,7 +115,7 @@ describe("effectiveAccess", () => {
       ),
     };
     expect(effectiveAccess(spec).functionCalls).toEqual([
-      { functionId: "f-mail", actorType: "ROLE", actorRef: "admin", kind: "rpc", flowIds: [] },
+      { functionId: "f-mail", actorType: "ROLE", actorRef: "admin", actorId: "admin", kind: "rpc", flowIds: [] },
       { functionId: "f-mail", actorType: "SERVICE", actorRef: "s-user", kind: "in-process", flowIds: [] },
       { functionId: "f-render", actorType: "SERVICE", actorRef: "s-project", kind: "rpc", flowIds: [] },
       { functionId: "f-sync", actorType: "SERVICE", actorRef: "s-user", kind: "in-process", flowIds: [] },
@@ -139,7 +139,7 @@ describe("effectiveAccess", () => {
     expect(access.toolTargets).toEqual([
       { toolId: "t-git", actorType: "SERVICE", actorRef: "s-project", flowIds: [] },
       { toolId: "t-git", actorType: "TOOL", actorRef: "t-ci", flowIds: [] },
-      { toolId: "t-git", endpointKey: "api", actorType: "PUBLIC", actorRef: "*", flowIds: [] },
+      { toolId: "t-git", endpointKey: "api", actorType: "PUBLIC", actorRef: "*", actorId: "world", flowIds: [] },
     ]);
   });
 

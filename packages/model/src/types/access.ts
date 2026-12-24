@@ -59,6 +59,8 @@ export type CallAccess = {
   endpointId: string;
   actorType: CallerType;
   actorRef: string;
+  /** The actor of the spec, when an actor calls. */
+  actorId?: string;
   flowIds: string[];
 };
 
@@ -70,6 +72,7 @@ export type FunctionCallAccess = {
   functionId: string;
   actorType: CallerType | "TOOL";
   actorRef: string;
+  actorId?: string;
   kind: CallKind;
   flowIds: string[];
 };
@@ -80,6 +83,7 @@ export type ToolTargetAccess = {
   endpointKey?: string;
   actorType: CallerType | "TOOL";
   actorRef: string;
+  actorId?: string;
   flowIds: string[];
 };
 
@@ -104,9 +108,10 @@ export function ownerServiceOf(
   ref: Ref,
   spec: Pick<SpecView, "endpoints" | "functions">,
 ): string | undefined {
-  if (ref.type === "endpoint") return spec.endpoints[ref.id]?.serviceId;
+  // Hand-built specs in tests may leave a part out; a stored one always has it.
+  if (ref.type === "endpoint") return spec.endpoints?.[ref.id]?.serviceId;
   if (ref.type === "function")
-    return spec.functions[ref.id]?.serviceId || undefined;
+    return spec.functions?.[ref.id]?.serviceId || undefined;
   return undefined;
 }
 
@@ -129,17 +134,17 @@ export function flowIdsByConnection(
 const stronger = (a: AccessLevel, b: AccessLevel): AccessLevel =>
   a === "readwrite" || b === "readwrite" ? "readwrite" : "read";
 
-type Caller = { actorType: CallerType | "TOOL"; actorRef: string };
+type Caller = { actorType: CallerType | "TOOL"; actorRef: string; actorId?: string };
 
 /** An actor as a caller, by its identity. */
 function actorCaller(spec: SpecView, actorId: string): Caller | undefined {
   const identity = spec.actors?.[actorId]?.identity;
   if (!identity) return undefined;
   if (identity.kind === "public")
-    return { actorType: "PUBLIC", actorRef: ANY_CALLER_REF };
+    return { actorType: "PUBLIC", actorRef: ANY_CALLER_REF, actorId };
   if (identity.kind === "authenticated")
-    return { actorType: "AUTHENTICATED", actorRef: ANY_CALLER_REF };
-  return { actorType: "ROLE", actorRef: identity.role };
+    return { actorType: "AUTHENTICATED", actorRef: ANY_CALLER_REF, actorId };
+  return { actorType: "ROLE", actorRef: identity.role, actorId };
 }
 
 function callerOf(spec: SpecView, from: Ref): Caller | undefined {
@@ -167,7 +172,7 @@ export function effectiveAccess(spec: SpecView): EffectiveAccess {
     into.flowIds.sort();
   };
 
-  for (const [connectionId, connection] of Object.entries(spec.connections)) {
+  for (const [connectionId, connection] of Object.entries(spec.connections ?? {})) {
     const { from, to } = connection;
     const flowIds = drawnBy.get(connectionId) ?? [];
 
@@ -260,6 +265,7 @@ export function effectiveAccess(spec: SpecView): EffectiveAccess {
         endpointId: to.id,
         actorType: caller.actorType,
         actorRef: caller.actorRef,
+        ...(caller.actorId ? { actorId: caller.actorId } : {}),
         flowIds: [...flowIds],
       });
   }
@@ -405,9 +411,10 @@ export function cronJobLayout(
   },
 ): CronJobLayout[] {
   const reached = new Map<string, Set<string>>();
-  for (const { from, to } of Object.values(spec.connections)) {
+  const functions = spec.functions ?? {};
+  for (const { from, to } of Object.values(spec.connections ?? {})) {
     if (from.type !== "cronJob" || to.type !== "function") continue;
-    if (!(from.id in (spec.cronJobs ?? {})) || !(to.id in spec.functions)) continue;
+    if (!(from.id in (spec.cronJobs ?? {})) || !(to.id in functions)) continue;
     reached.set(from.id, (reached.get(from.id) ?? new Set()).add(to.id));
   }
   return Object.entries(spec.cronJobs ?? {})
@@ -419,8 +426,8 @@ export function cronJobLayout(
       functions: [...(reached.get(id) ?? [])]
         .map((functionId) => ({
           id: functionId,
-          name: spec.functions[functionId]!.name ?? functionId,
-          serviceId: spec.functions[functionId]!.serviceId ?? "",
+          name: functions[functionId]!.name ?? functionId,
+          serviceId: functions[functionId]!.serviceId ?? "",
         }))
         .sort((a, b) => a.name.localeCompare(b.name)),
     }))

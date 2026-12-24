@@ -85,7 +85,7 @@ describe("migrateSpec12To13", () => {
     ]);
     // The named actor "Visitor" checked nothing before; now it is a role the callee checks.
     expect(access.calls).toEqual([
-      { endpointId: "e-signup", actorType: "ROLE", actorRef: "Visitor", flowIds: ["w1"] },
+      { endpointId: "e-signup", actorType: "ROLE", actorRef: "Visitor", actorId: expect.stringMatching(/^ac_/), flowIds: ["w1"] },
       { endpointId: "e-signup", actorType: "SERVICE", actorRef: "s-project", flowIds: ["w2"] },
     ]);
     expect(ProjectSpecificationSchema.safeParse(spec).success).toBe(true);
