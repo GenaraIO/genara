@@ -11,6 +11,11 @@
 # Approve in the order of PACKAGES, then CLI_PACKAGES below: a package after the ones it depends on.
 # Versions already on npm or already staged are skipped, which makes the workflow safe to run again.
 #
+# Started by hand on another branch than main (Run workflow, or gh workflow run npm-publish.yml --ref <branch>), it
+# stages the libraries alone and under the dist-tag "next": a new major that others need before the merge, while
+# `npm install @genara-io/<name>` keeps giving the version of main. The command line goes out from main only. When the
+# major becomes the current one: npm dist-tag add @genara-io/<name>@<version> latest, for each of them.
+#
 # Authentication is npm trusted publishing (OIDC): no token, no secret. For each package, on npmjs.com under
 # Settings > Trusted Publisher, register GitHub Actions with this repository, the workflow file name
 # npm-publish.yml and the permission "npm stage publish". A package has to exist on npm before it can be
@@ -94,6 +99,7 @@ jobs:
         continue-on-error: true
         env:
           DRY_RUN: ${{ inputs.dry-run == true }}
+          NPM_TAG: ${{ github.ref == 'refs/heads/main' && 'latest' || 'next' }}
         run: bash scripts/stage-npm.sh "Libraries" $PACKAGES
 
       # The command line packages (dist/npm/<service>) bundle the libraries of this repository, so they wait for no
@@ -102,6 +108,7 @@ jobs:
       # version they go out with, or says that nothing changed since the newest on npm.
       - name: Build the command line at its next version
         id: release
+        if: github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
           # The web app and the local database code import the generated Prisma client.
@@ -110,7 +117,7 @@ jobs:
           bun scripts/cli-release.ts
 
       - name: Stage the command line packages
-        if: steps.release.outputs.version != ''
+        if: github.ref == 'refs/heads/main' && steps.release.outputs.version != ''
         env:
           DRY_RUN: ${{ inputs.dry-run == true }}
         run: bash scripts/stage-npm.sh "Command line ${{ steps.release.outputs.version }}" $CLI_PACKAGES
