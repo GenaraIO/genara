@@ -23,7 +23,7 @@ import { HELPERS, type PluginContext } from '@genara-io/plugin-sdk';
  * jetzt die STRUKTUR (Titel, Beschreibung, ein Abschnitt pro Endpunkt) und ausdruecklich, dass
  * weder `undefined` noch das Komma-Artefakt wieder auftauchen.
  */
-export const readmeMd = (ctx: PluginContext, serviceId: string): string => {
+export const readmeMd = (ctx: PluginContext, serviceId: string, dir: string): string => {
   const spec = ctx.specData as unknown as {
     services: Record<string, { name: string; description?: string }>;
     endpoints: Record<string, { name: string; method: string; path: string; description?: string; serviceId: string }>;
@@ -48,16 +48,16 @@ Write the logic in \`src/${file}.service.ts\` and call it from the handlers in \
 
 ## Run
 
-In this folder:
+This folder is one service of the project. From the project root, the folder that holds \`services/\`:
 
 \`\`\`sh
-bun install
-bun run build
-bun run start:prod   # the port comes from PORT
-bun run test         # src/**/*.test.ts, with bun:test
+bun install --cwd ${dir}
+bun run --cwd ${dir} build
+bun run --cwd ${dir} start:prod   # the port comes from PORT
+bun run --cwd ${dir} test         # src/**/*.test.ts, with bun:test
 \`\`\`
 
-\`bun run start:dev\` runs with watch.
+In this folder the same without \`--cwd ${dir}\`. \`start:dev\` runs with watch.
 
 ## Endpoints
 

@@ -213,7 +213,7 @@ export async function applyStandalone(ctx: PluginContext, serviceId: string, dir
       }
 
       await ctx.workspace.write(`${dir}/src/${HELPERS.kebab(service.name)}.guard.ts`, guardTs(service.name));
-      await ctx.workspace.write(`${dir}/README.md`, readmeMd(ctx, serviceId));
+      await ctx.workspace.write(`${dir}/README.md`, readmeMd(ctx, serviceId, dir));
       await ctx.workspace.write(`${dir}/.env-example`, envExample(variablesOf(ctx, serviceId)));
       await ctx.workspace.write(`${dir}/src/app.module.ts`, appModuleTs(service.name));
       await ctx.workspace.write(
