@@ -1,4 +1,42 @@
-import { HELPERS, type PluginContext } from '@genara-io/plugin-sdk';
+import { HELPERS, resolveDataType, resolveServiceEndpoints, type PluginContext, type ResolvedDataType, type ResolvedEndpoint } from '@genara-io/plugin-sdk';
+import { buildHandlerNames } from './template/controller.js';
+
+type Spec = PluginContext['specData'];
+
+const TYPES: Record<string, string> = { STRING: 'string', NUMBER: 'number', DOUBLE: 'number', INTEGER: 'number', BOOLEAN: 'boolean', DATE: 'Date', UNKNOWN: 'unknown' };
+
+const typeName = (type: ResolvedDataType): string => (type.isPredefined ? (TYPES[type.name.toUpperCase()] ?? 'unknown') : HELPERS.pascal(type.name));
+
+/** The handler of an endpoint and what it answers: `createBook(body: BookInput)` answers 201 with `Book`. */
+function describeHandler(spec: Spec, endpoint: ResolvedEndpoint, handler: string): string {
+  const { inputs } = endpoint;
+  const named = inputs.path ? [`params: ${typeName(inputs.path)}`] : endpoint.path.flatMap((segment) => ('param' in segment ? [`${segment.param}: string`] : []));
+  const body = inputs.form ?? inputs.body;
+  const parameters = [...named, ...(body ? [`body: ${typeName(body)}`] : []), ...(inputs.query ? [`query: ${typeName(inputs.query)}`] : [])];
+  // An answer without a data type, such as 204, is in the spec only.
+  const statuses = Object.values(spec.endpointResponseDataTypeAssociations ?? {}).filter((answer) => answer.endpointId === endpoint.id && answer.httpStatusCode >= 200 && answer.httpStatusCode < 300).map((answer) => answer.httpStatusCode);
+  const status = statuses.length > 0 ? Math.min(...statuses) : endpoint.method === 'POST' ? 201 : 200;
+  const answer = endpoint.success?.status === status ? ` with \`${typeName(endpoint.success.dataType)}${endpoint.success.isArray ? '[]' : ''}\`` : '';
+  return `\`${handler}(${parameters.join(', ')})\` answers ${status}${answer}`;
+}
+
+/** The fields of every data type the endpoints name, and of those these name in turn, one line each. */
+function listDataTypes(spec: Spec, endpoints: ResolvedEndpoint[]): string[] {
+  const lines = new Map<string, string>();
+  const visit = (type: ResolvedDataType | undefined): void => {
+    if (!type || type.isPredefined || lines.has(type.id)) return;
+    lines.set(type.id, '');
+    const fields = type.fields.map((field) => {
+      const own = resolveDataType(spec, field.dataTypeId);
+      const nullable = (spec.fields?.[field.id] as { isNullable?: boolean } | undefined)?.isNullable ? ' | null' : '';
+      return `${field.name}${field.isRequired ? '' : '?'}: ${own ? typeName(own) : 'string'}${field.isArray ? '[]' : ''}${nullable}`;
+    });
+    lines.set(type.id, `- \`${typeName(type)}\`: ${fields.length > 0 ? `\`{ ${fields.join('; ')} }\`` : 'no fields'}`);
+    for (const field of type.fields) visit(resolveDataType(spec, field.dataTypeId));
+  };
+  for (const { inputs, success } of endpoints) for (const type of [...Object.values(inputs), success?.dataType]) visit(type);
+  return [...lines.values()].sort();
+}
 
 /**
  * `README.md`, portiert aus dem eingefrorenen Template (2026-08-26) -- und dabei ABSICHTLICH
@@ -29,12 +67,16 @@ export const readmeMd = (ctx: PluginContext, serviceId: string, dir: string): st
     endpoints: Record<string, { name: string; method: string; path: string; description?: string; serviceId: string }>;
   };
   const service = spec.services[serviceId]!;
-  const endpoints = Object.values(spec.endpoints ?? {})
-    .filter((endpoint) => endpoint.serviceId === serviceId)
-    .map((endpoint) => {
-      const head = `### ${endpoint.name}\n${endpoint.method} ${endpoint.path}`;
-      return endpoint.description ? `${head}\n\n${endpoint.description}` : head;
+  const resolved = resolveServiceEndpoints(ctx.specData, serviceId);
+  const handlers = buildHandlerNames(resolved, [HELPERS.camel(service.name)]);
+  const endpoints = Object.entries(spec.endpoints ?? {})
+    .filter(([, endpoint]) => endpoint.serviceId === serviceId)
+    .map(([id, endpoint]) => {
+      const own = resolved.find((each) => each.id === id);
+      const parts = [`### ${endpoint.name}\n${endpoint.method} ${endpoint.path}`, ...(own ? [describeHandler(ctx.specData, own, handlers.get(own)!)] : []), ...(endpoint.description ? [endpoint.description] : [])];
+      return parts.join('\n\n');
     });
+  const dataTypes = listDataTypes(ctx.specData, resolved);
 
   const file = HELPERS.kebab(service.name);
   return `# ${service.name}
@@ -44,7 +86,7 @@ ${service.description ?? ''}
 
 Routes, status codes and the checks of path, query and body are generated: an invalid or unknown field answers 400.
 Write the logic in \`src/${file}.service.ts\` and call it from the handlers in \`src/${file}.controller.ts\`:
-\`return this.${HELPERS.camel(service.name)}.<method>(body)\`.
+\`return this.${HELPERS.camel(service.name)}.<method>(body)\`. The other files in \`src/\` are complete: this file says what the logic needs of them.
 
 ## Run
 
@@ -63,5 +105,5 @@ bun run test         # src/**/*.test.ts, with bun:test
 ## Endpoints
 
 ${endpoints.join('\n\n')}
-`;
+${dataTypes.length > 0 ? `\n## Data types\n\nA class each in \`src/dto/<name>.dto.ts\`, with the checks of the model.\n\n${dataTypes.join('\n')}\n` : ''}`;
 };

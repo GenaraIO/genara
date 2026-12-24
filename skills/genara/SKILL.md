@@ -79,8 +79,9 @@ The pull generates routes, status codes, request validation (400, also for unkno
 database client, 409 for a query that breaks a `unique` column or a reference, and `main.ts`, which listens on `PORT` on
 every address. All of it works as it is. Do not write or change it by hand, least of all in `databases/`.
 
-- `services/<service>/README.md` names the database client and its models, the endpoints, and the commands to build, run
-  and test the service. Read it first; there is no need to read the generated client.
+- `services/<service>/README.md` names the database client and its models, each handler with its input and answer, the
+  fields of the data types, and the commands to build, run and test the service. Read it first: the logic needs no other
+  generated file but the service and the controller.
 - The logic goes into `services/<service>/src/<service>.service.ts`. In `services/<service>/src/<service>.controller.ts`
   replace each `//Your code comes here` with a call of it: `return this.<service>.<method>(body);`.
 - The database client returns the columns of the model (`created_at`), not the fields of a data type (`createdAt`).

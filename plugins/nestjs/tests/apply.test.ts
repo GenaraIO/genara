@@ -129,6 +129,19 @@ describe('genara/nestjs', () => {
     expect(store.read('services/billing-api/src/billing-api.guard.ts')).not.toBe('// hand-edited\n');
   });
 
+  it('names each handler, its answer and the fields of the data types in the README, as the controller and the dtos have them', async () => {
+    const store = new MemoryStore();
+    await runStack(store, stack());
+    const readme = store.read('services/billing-api/README.md')!;
+    const controller = store.read('services/billing-api/src/billing-api.controller.ts')!;
+    // A line of the README such as `listInvoices(id: string)` answers 200.
+    const handlers = [...readme.matchAll(/^`(\w+)\(.*\)` answers \d{3}/gm)].map((match) => match[1]!);
+    expect(handlers).toHaveLength(controller.split('Your code comes here').length - 1);
+    for (const handler of handlers) expect(controller).toContain(`${handler}(`);
+    expect(readme).toContain('- `Invoice`: `{ ');
+    expect(readme).not.toContain('undefined');
+  });
+
   it('rewrites the README when one of its endpoints changes', async () => {
     const store = new MemoryStore();
     await runStack(store, stack());
