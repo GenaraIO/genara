@@ -18,6 +18,7 @@ A trial is one Harbor task from `../tasks/<task>/` with four steps: `build`, `fi
 - Run contract v2 (2026-12-13): the agent writes `start.sh` (install, build, migrate, start) and `test.sh` (its own tests)
   in the project root. Trials before v2 count as pilot runs.
 - `fix` gets only the failed checks in `task/FEEDBACK.md`. This is the one feedback round.
+- `FIX.md` says since 2026-12-24 that the check starts only after the agent's turn. Before that, agents of both arms waited for `FEEDBACK.md`, one of them for more than 15 minutes; do not compare the times of older trials.
 - `change` adds `task/CHANGE.md` and removes the old `task/FEEDBACK.md`.
 - `change` runs only if `fix` passed every check (`min_reward = 1.0`).
 - The token cap counts all tokens including cache hits: library 30M, clinic 60M, festival 120M.

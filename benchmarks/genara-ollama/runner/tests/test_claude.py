@@ -104,5 +104,12 @@ class Usage(unittest.TestCase):
         self.assertIsNone(self.write(step, None)['spent'])
 
 
+class TaskText(unittest.TestCase):
+    def test_every_task_says_the_same_about_the_hidden_check(self):
+        texts = {path.read_text() for path in bench.TASKS.glob('*/steps/build/workdir/task/FIX.md')}
+        self.assertEqual(len(texts), 1)
+        self.assertIn('do not wait for it', texts.pop())
+
+
 if __name__ == '__main__':
     unittest.main()
