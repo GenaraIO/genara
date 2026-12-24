@@ -3,7 +3,6 @@
 import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import type { Node, NodeTypes } from "@xyflow/react";
-import { Route } from "lucide-react";
 import { useT } from "@/i18n";
 import { useAppRouter } from "@/utils/router";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
@@ -11,14 +10,13 @@ import { layoutGraph } from "../../graph/layout";
 import { buildMap, type Layer, type MapNode, type MapPair } from "../../graph/map";
 import { collectFlows, homeOf, isInFlow, linksOf, nodeLookup, type End, type Link as GraphLink, type Scope } from "../../graph/model";
 import type { ConnectionGraph } from "../../useConnectionGraph";
-import ConnectionCanvas, { ToolButton } from "../ConnectionCanvas/ConnectionCanvas";
+import ConnectionCanvas, { LitFlow, ToolButton } from "../ConnectionCanvas/ConnectionCanvas";
 import canvasStyles from "../ConnectionCanvas/ConnectionCanvas.module.scss";
-import FlowPanel from "../ConnectionCanvas/FlowPanel";
+import LinePanel from "../ConnectionCanvas/LinePanel";
 import { PANEL_ASIDE } from "../ConnectionCanvas/Panel";
 import { useGraphQuery } from "../ConnectionCanvas/useGraphQuery";
 import { ArrowHeads, kindClass, KindMark } from "../KindMark";
 import MapCard, { sizeOf, type MapCardNode } from "./MapCard";
-import PairPanel from "./PairPanel";
 import styles from "./WorkloadGraph.module.scss";
 
 const nodeTypes: NodeTypes = { card: MapCard };
@@ -46,10 +44,10 @@ export default function WorkloadGraph({ data, projectRef, open }: Props) {
   const t = useT("connection");
   const router = useAppRouter();
   const marker = useId();
-  const [layers, setLayers] = useState<ReadonlySet<Layer>>(new Set());
+  const [layers, setLayers] = useState<ReadonlySet<Layer>>(new Set(LAYERS.map((layer) => layer.id)));
   const [query, setQuery] = useState("");
   const [hot, setHot] = useState<string | null>(null);
-  const [panel, setPanel] = useState<{ pair: string } | "flows" | null>(null);
+  const [openPair, setOpenPair] = useState<string | null>(null);
   const [flowId, chooseFlow] = useGraphQuery("flow");
 
   const { graph, edges, links } = data;
@@ -65,9 +63,8 @@ export default function WorkloadGraph({ data, projectRef, open }: Props) {
       ),
     [map, signs],
   );
-  const openPair = panel !== null && panel !== "flows" ? panel.pair : null;
-  const pair = map.pairs.find((entry) => entry.id === openPair && entry.main);
-  const nameOf = useMemo(() => new Map(map.nodes.flatMap((node) => (node.kind === "satellite" ? [] : [[node.id, node.name] as const]))), [map]);
+  const pair = map.pairs.find((entry) => entry.id === openPair);
+  const nameOf = useMemo(() => new Map(map.nodes.map((node) => [node.id, node.kind === "satellite" ? node.end.label : node.name] as const)), [map]);
 
   // Also the node a call of the flow stays inside of.
   const flowNodes = useMemo(() => {
@@ -79,7 +76,8 @@ export default function WorkloadGraph({ data, projectRef, open }: Props) {
   }, [map, flow, graph, links, open]);
 
   // What was chosen moves out from under the panel: the two ends of a line, or the way of a flow.
-  const focused = useMemo(() => (pair ? new Set([pair.a, pair.b]) : panel === "flows" ? flowNodes : undefined), [pair, panel, flowNodes]);
+  const pairFlow = flow && pair?.links.some((link) => isInFlow(link, flow.id)) ? flow : undefined;
+  const focused = useMemo(() => (!pair ? undefined : pairFlow ? flowNodes : new Set([pair.a, pair.b])), [pair, pairFlow, flowNodes]);
   const focus = useMemo(() => {
     if (!focused) return undefined;
     const ends = map.nodes.filter((node) => focused.has(node.id)).map((node) => ({ at: layout.positions.get(node.id)!, ...sizeOf(node) }));
@@ -89,23 +87,23 @@ export default function WorkloadGraph({ data, projectRef, open }: Props) {
   }, [map, layout, focused]);
 
   const togglePair = (id: string | null) => {
-    setPanel(id === null || id === openPair ? null : { pair: id });
+    setOpenPair(id === openPair ? null : id);
     setHot(null);
   };
 
   const needle = query.trim().toLowerCase();
   const { litNodes, litPairs } = useMemo(() => {
     const light = (pairs: MapPair[], more: string[] = []) => ({ litPairs: new Set(pairs.map((entry) => entry.id)), litNodes: new Set([...pairs.flatMap((entry) => [entry.a, entry.b]), ...more]) });
-    if (pair) return light([pair]);
-    if (needle) {
+    if (pair && !pairFlow) return light([pair]);
+    if (needle && !pair) {
       const matches = (node: MapNode) => node.kind !== "satellite" && [node.name, ...(node.kind === "workload" ? node.services : [])].some((name) => name.toLowerCase().includes(needle));
       const found = new Set(map.nodes.filter(matches).map((node) => node.id));
       return { litPairs: new Set(map.pairs.filter((entry) => found.has(entry.a) || found.has(entry.b)).map((entry) => entry.id)), litNodes: found };
     }
-    if (hot) return light(map.pairs.filter((entry) => entry.id === hot || entry.a === hot || entry.b === hot), [hot]);
+    if (hot && !pair) return light(map.pairs.filter((entry) => entry.id === hot || entry.a === hot || entry.b === hot), [hot]);
     if (flow && flowNodes) return { litPairs: new Set(map.pairs.filter((entry) => entry.links.some((link) => isInFlow(link, flow.id))).map((entry) => entry.id)), litNodes: flowNodes };
     return { litNodes: undefined, litPairs: undefined };
-  }, [map, needle, hot, pair, flow, flowNodes]);
+  }, [map, needle, hot, pair, pairFlow, flow, flowNodes]);
 
   const nodes: MapCardNode[] = useMemo(
     () =>
@@ -126,6 +124,18 @@ export default function WorkloadGraph({ data, projectRef, open }: Props) {
     [map, layout, litNodes, hot, pair, projectRef, flow],
   );
 
+  const directionsOf = (entry: MapPair) => {
+    const nodeOf = nodeLookup(graph, open?.inside);
+    return [
+      [entry.a, entry.b],
+      [entry.b, entry.a],
+    ].flatMap(([from, to]) => {
+      const links = entry.links.filter((link) => (nodeOf(link.from) ?? link.from.key) === from);
+      const verb = links[0]?.kind === "database" ? "pair.uses" : links[0]?.from.type === "cronJob" ? "pair.starts" : "pair.calls";
+      return links.length > 0 ? [{ label: t(verb, { a: nameOf.get(from!)!, b: nameOf.get(to!)! }), links }] : [];
+    });
+  };
+
   const isLit = (entry: MapPair) => !litPairs || litPairs.has(entry.id);
   const openElement = (end: End) => {
     const home = homeOf(end);
@@ -143,12 +153,12 @@ export default function WorkloadGraph({ data, projectRef, open }: Props) {
       aside={focused ? PANEL_ASIDE : 0}
       nodes={nodes}
       nodeTypes={nodeTypes}
-      onPaneClick={() => setPanel(null)}
+      onPaneClick={() => togglePair(null)}
       search={{
         value: query,
         onChange: (value) => {
           setQuery(value);
-          setPanel(null);
+          setOpenPair(null);
         },
         placeholder: t("map.search"),
       }}
@@ -162,17 +172,14 @@ export default function WorkloadGraph({ data, projectRef, open }: Props) {
                 on={on}
                 onClick={() => {
                   setLayers(new Set(on ? [...layers].filter((layer) => layer !== id) : [...layers, id]));
-                  setPanel(null);
+                  setOpenPair(null);
                 }}>
                 <KindMark type={mark} size={13} />
                 {t(`map.layer.${id}`)}
               </ToolButton>
             );
           })}
-          <ToolButton on={flow !== undefined || panel === "flows"} onClick={() => setPanel(panel === "flows" ? null : "flows")}>
-            <Route size={13} aria-hidden />
-            {flow?.name ?? t("flows.button", { count: flows.length })}
-          </ToolButton>
+          {flow && <LitFlow name={flow.name} onClear={() => chooseFlow()} />}
         </>
       }
       legend={
@@ -195,8 +202,17 @@ export default function WorkloadGraph({ data, projectRef, open }: Props) {
               </Link>
             </div>
           )}
-          {pair && <PairPanel graph={graph} open={open} pair={pair} names={[nameOf.get(pair.a)!, nameOf.get(pair.b)!]} onOpen={openElement} onClose={() => togglePair(null)} />}
-          {panel === "flows" && <FlowPanel projectRef={projectRef} flows={flows} chosen={flow?.id} name={open?.name} onChoose={chooseFlow} onClose={() => setPanel(null)} />}
+          {pair && (
+            <LinePanel
+              projectRef={projectRef}
+              title={t("map.pair", { a: nameOf.get(pair.a)!, b: nameOf.get(pair.b)! })}
+              directions={directionsOf(pair)}
+              flowId={flow?.id}
+              onFlow={chooseFlow}
+              onOpen={openElement}
+              onClose={() => togglePair(null)}
+            />
+          )}
         </>
       }>
       <svg className={styles.lines} aria-hidden>
@@ -220,6 +236,9 @@ export default function WorkloadGraph({ data, projectRef, open }: Props) {
             />
           );
         })}
+        {map.pairs.map((entry) => (
+          <path key={entry.id} d={layout.routes.get(entry.id)!.path} className={styles.hit} data-line={entry.id} onClick={() => togglePair(entry.id)} onMouseEnter={() => setHot(entry.id)} onMouseLeave={() => setHot(null)} />
+        ))}
       </svg>
       {map.pairs
         .filter((entry) => entry.main)

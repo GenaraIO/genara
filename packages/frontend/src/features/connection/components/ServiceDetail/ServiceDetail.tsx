@@ -3,15 +3,15 @@
 import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Route } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useT } from "@/i18n";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import { buildDetail, traceLinks, type DetailBox, type DetailRow } from "../../graph/detail";
 import { collectFlows, flowNames, homeOf, isInFlow, isUnflowed, LINK_KINDS, linksOf, type End, type Graph, type Link as GraphLink, type Scope } from "../../graph/model";
 import type { ConnectionGraph } from "../../useConnectionGraph";
-import ConnectionCanvas, { ToolButton } from "../ConnectionCanvas/ConnectionCanvas";
+import ConnectionCanvas, { LitFlow } from "../ConnectionCanvas/ConnectionCanvas";
 import canvasStyles from "../ConnectionCanvas/ConnectionCanvas.module.scss";
-import FlowPanel from "../ConnectionCanvas/FlowPanel";
+import LinePanel from "../ConnectionCanvas/LinePanel";
 import { PANEL_ASIDE } from "../ConnectionCanvas/Panel";
 import { useGraphQuery } from "../ConnectionCanvas/useGraphQuery";
 import { ArrowHeads, EndMark, EndName, kindClass, KindMark } from "../KindMark";
@@ -30,7 +30,7 @@ export default function ServiceDetail({ data: { graph, links }, projectRef, open
   const [chosenKey, choose] = useGraphQuery("element");
   const [flowId, chooseFlow] = useGraphQuery("flow");
   const [query, setQuery] = useState("");
-  const [showFlows, setShowFlows] = useState(false);
+  const [lineKey, setLineKey] = useState<string | null>(null);
   const [unfolded, setUnfolded] = useState(false);
   const [arrival, setArrival] = useState(chosenKey);
 
@@ -44,12 +44,15 @@ export default function ServiceDetail({ data: { graph, links }, projectRef, open
   const showUnused = unfolded || isUnused || needle !== "";
   const detail = useMemo(() => buildDetail(graph, links, open, showUnused), [graph, links, open, showUnused]);
 
+  const line = detail.lines.find((entry) => entry.key === lineKey);
+  const lineFlow = flow && line?.links.some((link) => isInFlow(link, flow.id)) ? flow : undefined;
   const lit = useMemo(() => {
+    if (line && !lineFlow) return new Set(line.links);
     if (chosen) return traceLinks(graph, links, open, chosen.key);
-    if (needle) return new Set(detail.rows.filter((row) => matches(row, needle)).flatMap((row) => row.links));
+    if (needle && !line) return new Set(detail.rows.filter((row) => matches(row, needle)).flatMap((row) => row.links));
     return flow ? new Set(own.filter((link) => isInFlow(link, flow.id))) : undefined;
-  }, [graph, links, own, open, chosen, needle, detail, flow]);
-  const isDimmed = (row: DetailRow) => lit !== undefined && row.key !== chosen?.key && !(needle && !chosen && matches(row, needle)) && !row.links.some((link) => lit.has(link));
+  }, [graph, links, own, open, chosen, needle, detail, flow, line, lineFlow]);
+  const isDimmed = (row: DetailRow) => lit !== undefined && row.key !== chosen?.key && !(needle && !chosen && !line && matches(row, needle)) && !row.links.some((link) => lit.has(link));
 
   // The row to bring into view: the first one found, the one a link led to, or the first of the flow. A click moves nothing.
   const ownRows = detail.rows.filter((row) => row.side === "own");
@@ -60,10 +63,26 @@ export default function ServiceDetail({ data: { graph, links }, projectRef, open
   const step = (nodeId: string, element?: string) => ROUTES.projectConnectionNode(projectRef, nodeId, { element, flow: flow?.id });
 
   const follow = (row: DetailRow) => {
-    if (row.side === "own") return choose(row.key === chosen?.key ? undefined : row.key);
+    if (row.side === "own") {
+      setLineKey(null);
+      return choose(row.key === chosen?.key ? undefined : row.key);
+    }
     const target = row.far[0] ?? row.end;
     const home = homeOf(target);
     router.push(home !== undefined ? step(home, target.key) : ROUTES.projectAccess(projectRef, { by: row.side === "out" ? "receiver" : "caller", of: row.end.key }));
+  };
+
+  const nameOf = (end: End) => graph.services.find((service) => service.id === end.serviceId)?.name ?? end.label;
+  const openLine = (key: string | null) => {
+    choose();
+    setArrival(undefined);
+    setLineKey(key === lineKey ? null : key);
+  };
+  const openElement = (end: End) => {
+    const home = homeOf(end);
+    if (home !== undefined && home !== open.id) return router.push(step(home, end.key));
+    setLineKey(null);
+    choose(end.key);
   };
 
   return (
@@ -71,23 +90,18 @@ export default function ServiceDetail({ data: { graph, links }, projectRef, open
       label={t("detail.label", { name: open.name })}
       trail={{ above: [{ id: "whole", name: t("detail.back"), href: ROUTES.projectConnections(projectRef, flow?.id) }, ...(open.parent ? [{ ...open.parent, href: step(open.parent.id) }] : [])], name: open.name }}
       size={detail}
-      aside={showFlows ? PANEL_ASIDE : 0}
+      aside={line ? PANEL_ASIDE : 0}
       list={{ at: wanted?.y }}
-      onPaneClick={() => choose()}
+      onPaneClick={() => openLine(null)}
       search={{
         value: query,
         onChange: (value) => {
           setQuery(value);
-          choose();
+          openLine(null);
         },
         placeholder: t("detail.search"),
       }}
-      tools={
-        <ToolButton on={flow !== undefined || showFlows} onClick={() => setShowFlows(!showFlows)}>
-          <Route size={13} aria-hidden />
-          {flow?.name ?? t("flows.button", { count: flows.length })}
-        </ToolButton>
-      }
+      tools={flow && <LitFlow name={flow.name} onClear={() => chooseFlow()} />}
       legend={kinds.map((kind) => (
         <span key={kind} className={`${kindClass(kind)} ${kind === "event" ? canvasStyles.legendDashed : ""}`}>
           {t(`link.${kind}`)}
@@ -95,19 +109,16 @@ export default function ServiceDetail({ data: { graph, links }, projectRef, open
       ))}
       over={
         <>
-          {chosen && <Facts right={showFlows ? PANEL_ASIDE : undefined} graph={graph} links={links} end={chosen} editHref={ROUTES.projectAccess(projectRef, { of: chosen.key })} />}
-          {showFlows && (
-            <FlowPanel
+          {chosen && <Facts graph={graph} links={links} end={chosen} editHref={ROUTES.projectAccess(projectRef, { of: chosen.key })} />}
+          {line && (
+            <LinePanel
               projectRef={projectRef}
-              flows={flows}
-              chosen={flow?.id}
-              name={open.name}
-              onChoose={(id) => {
-                choose();
-                setArrival(undefined);
-                chooseFlow(id);
-              }}
-              onClose={() => setShowFlows(false)}
+              title={t("map.pair", { a: nameOf(line.links[0]!.from), b: nameOf(line.links[0]!.to) })}
+              directions={[{ label: t("pair.behind"), links: line.links }]}
+              flowId={flow?.id}
+              onFlow={chooseFlow}
+              onOpen={openElement}
+              onClose={() => openLine(null)}
             />
           )}
         </>
@@ -128,19 +139,22 @@ export default function ServiceDetail({ data: { graph, links }, projectRef, open
         ))}
         <svg className={styles.lines} aria-hidden>
           <ArrowHeads id={marker} colors={LINE_COLORS} />
-          {detail.lines.map((line) => {
-            const on = !lit || line.links.some((link) => lit.has(link));
+          {detail.lines.map((entry) => {
+            const on = !lit || entry.links.some((link) => lit.has(link));
             return (
               <path
-                key={line.key}
-                d={line.path}
+                key={entry.key}
+                d={entry.path}
                 className={on ? (lit ? styles.lineLit : undefined) : styles.lineDimmed}
-                stroke={LINE_COLORS[line.kind]}
-                strokeDasharray={line.kind === "event" ? "6 5" : undefined}
-                markerEnd={`url(#${marker}-${line.kind})`}
+                stroke={LINE_COLORS[entry.kind]}
+                strokeDasharray={entry.kind === "event" ? "6 5" : undefined}
+                markerEnd={`url(#${marker}-${entry.kind})`}
               />
             );
           })}
+          {detail.lines.map((entry) => (
+            <path key={entry.key} d={entry.path} className={styles.hit} data-line={entry.key} onClick={() => openLine(entry.key)} />
+          ))}
         </svg>
         {detail.rows.map((row) => (
           <Row key={row.key} row={row} chosen={row.side === "own" && row.key === chosen?.key} dimmed={isDimmed(row)} lit={lit} onOpen={() => follow(row)} />
@@ -196,7 +210,7 @@ function Row({ row, chosen, dimmed, lit, onOpen }: { row: DetailRow; chosen: boo
 
 const uniqueNames = (ends: End[]) => [...new Set(ends.map((end) => end.label))].join(", ");
 
-function Facts({ right, graph, links, end, editHref }: { right?: number; graph: Graph; links: GraphLink[]; end: End; editHref: string }) {
+function Facts({ graph, links, end, editHref }: { graph: Graph; links: GraphLink[]; end: End; editHref: string }) {
   const t = useT("connection");
   const calledBy = links.filter((link) => link.to.key === end.key);
   const uses = links.filter((link) => link.from.key === end.key);
@@ -208,7 +222,7 @@ function Facts({ right, graph, links, end, editHref }: { right?: number; graph: 
     { label: t("detail.flows"), text: flows || t("detail.none"), warning: flows === "" && calledBy.length + uses.length > 0 },
   ];
   return (
-    <div className={styles.facts} style={{ right }} role="status">
+    <div className={styles.facts} role="status">
       <span>
         <strong>{end.label}</strong>
         {service ? t("detail.of", { kind: t(`kind.${end.type}`), service }) : t("map.tool")}

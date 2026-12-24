@@ -67,6 +67,20 @@
     transition: opacity 120ms ease;
   }
 
+  /* What the pointer meets of a line: wider than the line itself. */
+  .hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 14px;
+    cursor: pointer;
+    pointer-events: stroke;
+
+    &:hover {
+      stroke: var(--accent-primary);
+      stroke-opacity: 0.18;
+    }
+  }
+
   .lineLit[stroke] {
     opacity: 1;
     stroke-width: 2;

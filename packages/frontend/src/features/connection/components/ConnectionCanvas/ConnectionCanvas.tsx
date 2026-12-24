@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { getViewportForBounds, ReactFlow, useViewport, ViewportPortal, type Node, type NodeTypes, type ReactFlowInstance } from "@xyflow/react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Route, X } from "lucide-react";
 import { useT } from "@/i18n";
 import styles from "./ConnectionCanvas.module.scss";
 
@@ -65,18 +65,27 @@ export default function ConnectionCanvas<N extends Node>({ label, trail, size: {
     },
     [flow, aside, width],
   );
+  const keepList = useCallback(() => {
+    const box = canvas.current;
+    if (!flow || !box) return;
+    const free = Math.max(200, box.clientWidth - aside);
+    const zoom = Math.min(1, free / width);
+    const middle = box.clientHeight / 2;
+    const now = flow.getViewport();
+    void flow.setViewport({ x: (free - width * zoom) / 2, y: Math.min(LIST_TOP, middle - ((middle - now.y) / now.zoom) * zoom), zoom }, { duration: 220 });
+  }, [flow, aside, width]);
 
   const isList = list !== undefined;
   const at = list?.at;
-  const listed = useRef<{ at: number; by: typeof showList } | null>(null);
+  const listed = useRef<{ at?: number; by: typeof showList } | null>(null);
   useEffect(() => {
     if (!flow || !isList) return;
-    // A list keeps its place when rows fold in or out, or when there is no row to bring into view anymore.
-    if (at === undefined && listed.current?.by === showList) return;
-    const next = at ?? listed.current?.at ?? 0;
-    showList(next, listed.current !== null);
-    listed.current = { at: next, by: showList };
-  }, [flow, isList, at, showList]);
+    // A list moves only to a new row; when a panel takes some of its width, what stands in the middle stays there.
+    const before = listed.current;
+    if (!before || (at !== undefined && at !== before.at)) showList(at ?? 0, before !== null);
+    else if (before.by !== showList) keepList();
+    listed.current = { at, by: showList };
+  }, [flow, isList, at, showList, keepList]);
 
   useEffect(() => {
     if (!flow || isList) return;
@@ -123,6 +132,18 @@ export default function ConnectionCanvas<N extends Node>({ label, trail, size: {
         {over}
       </div>
     </div>
+  );
+}
+
+/** The flow that is lit, and the way to put it out. */
+export function LitFlow({ name, onClear }: { name: string; onClear: () => void }) {
+  const t = useT("connection");
+  return (
+    <button type="button" className={styles.toolActive} aria-label={t("flows.clear", { name })} title={t("flows.clear", { name })} onClick={onClear}>
+      <Route size={13} aria-hidden />
+      {name}
+      <X size={13} aria-hidden />
+    </button>
   );
 }
 
