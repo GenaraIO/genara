@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fills ctx/ for the genara-cli image from a Genara OSS checkout: the CLI packages, the SDK packages they need, the plugins.
-# Usage: GENARA_OSS=~/dev/genara/genara-oss/genara ./pack.sh && docker build -t genara-bench:16 --build-arg GENARA_OSS_COMMIT=$(cat ctx/commit) .
+# bench.py runs it on a clean worktree of HEAD. By hand: GENARA_OSS=<checkout> ./pack.sh && docker build -t genara-bench:oss-<commit> --build-arg GENARA_OSS_COMMIT=$(cat ctx/commit) .
 set -euo pipefail
 oss=${GENARA_OSS:?set GENARA_OSS to the Genara OSS checkout}
 here=$(cd "$(dirname "$0")" && pwd)

@@ -3,6 +3,7 @@
 # Usage: python bench.py <task> <harness> <seed> [--arm genara] [--short]
 #        python bench.py <task> oracle [--short]   reference solution through the same task copy; no model, no meta.json
 # Genara arm: the image's Genara CLI as `genara` (sandbox/genara), no MCP server (2026-12-21).
+# Every trial tests the CLI of this repo's HEAD: bench.py builds genara-bench:oss-<commit> once per commit (2026-12-24).
 import argparse, asyncio, json, os, re, secrets, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.error, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,6 +17,9 @@ RUNNER = Path(__file__).resolve().parent
 BENCH = RUNNER.parent
 TASKS = BENCH / 'tasks'
 PROXY_TS = RUNNER.parents[1] / 'agent-token-proxy' / 'src' / 'proxy.ts'
+REPO = RUNNER.parents[2]
+CLI_IMAGE = RUNNER / 'images' / 'genara-cli'
+BASE_IMAGE = 'genara-bench:15'
 OLLAMA = 'http://127.0.0.1:11434'
 PROXY = 'http://127.0.0.1:11435'
 IN_CONTAINER = 'http://host.docker.internal'
@@ -96,10 +100,34 @@ def read_num_ctx(parameters):
     return int(match.group(1))
 
 
-def read_image(task):
-    # The FROM line of the task's Dockerfile, e.g. "FROM genara-bench:4"; comments and other lines are skipped.
-    match = re.search(r'^FROM\s+(\S+)', (TASKS / task / 'environment' / 'Dockerfile').read_text(), re.M)
-    return match.group(1)
+def git(*args):
+    return subprocess.run(['git', '-C', str(REPO), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def has_image(image):
+    return subprocess.run(['docker', 'image', 'inspect', image], capture_output=True).returncode == 0
+
+
+def ensure_cli_image():
+    # The CLI of HEAD, packed from a clean worktree; uncommitted changes are not in it.
+    commit = git('rev-parse', '--short', 'HEAD')
+    image = f'genara-bench:oss-{commit}'
+    if git('status', '--porcelain', '--', 'packages', 'services', 'plugins', 'scripts', 'skills'):
+        print(f'warning: uncommitted changes are not tested; {image} holds HEAD only', file=sys.stderr)
+    if has_image(image):
+        return image
+    if not has_image(BASE_IMAGE):
+        sys.exit(f'{BASE_IMAGE} is missing; build runner/images/base and runner/images/bench first')
+    tree = Path(tempfile.mkdtemp(prefix='genara-oss-')) / commit
+    git('worktree', 'add', '--detach', str(tree), commit)
+    try:
+        print(f'building {image} from {commit}', file=sys.stderr)
+        subprocess.run(['bun', 'install', '--frozen-lockfile'], cwd=tree, check=True, stdout=subprocess.DEVNULL)
+        subprocess.run([str(CLI_IMAGE / 'pack.sh')], env={**os.environ, 'GENARA_OSS': str(tree)}, check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(['docker', 'build', '-q', '-t', image, '--build-arg', f'GENARA_OSS_COMMIT={commit}', str(CLI_IMAGE)], check=True, stdout=subprocess.DEVNULL)
+    finally:
+        git('worktree', 'remove', '--force', str(tree))
+    return image
 
 
 def read_labels(image):
@@ -111,10 +139,13 @@ def read_labels(image):
     return labels
 
 
-def build_task_copy(task, short, arm):
+def build_task_copy(task, short, arm, image):
     # Harbor has no step selection or arm switch at run time, so every trial runs its own copy of the task.
     target = Path(tempfile.mkdtemp(prefix=f'{task}-')) / task
     shutil.copytree(TASKS / task, target)
+    dockerfile = target / 'environment' / 'Dockerfile'
+    # Replaces the image of the FROM line, e.g. "FROM genara-bench:16" becomes "FROM genara-bench:oss-e4d6568"; other lines stay.
+    dockerfile.write_text(re.sub(r'^FROM\s+\S+', f'FROM {image}', dockerfile.read_text(), count=1, flags=re.M))
     # Hidden check, its report and the HTTP helpers exist once for all tasks.
     shutil.copytree(TASKS / 'shared' / 'tests', target / 'tests', dirs_exist_ok=True)
     if arm == 'genara':
@@ -174,26 +205,27 @@ def main():
     parser.add_argument('--arm', choices=['plain', 'genara'], default='plain')
     parser.add_argument('--short', action='store_true', help='build and fix only; counts in no result')
     parser.add_argument('--cap', type=int)
+    parser.add_argument('--image', help='run on this image instead of building the CLI of HEAD, e.g. to repeat an old trial')
     args = parser.parse_args()
 
     work = Path(os.environ.get('BENCH_DIR') or RUNNER)
     (work / 'jobs').mkdir(parents=True, exist_ok=True)
+    image = args.image or ensure_cli_image()
     if args.harness == 'oracle':
-        sys.exit(run_oracle(args.task, args.short, work))
+        sys.exit(run_oracle(args.task, args.short, work, image))
     suffix = ('' if args.arm == 'plain' else f'-{args.arm}') + ('-short' if args.short else '')
     name = f'{args.task}-{args.harness}{suffix}-s{args.seed}-{datetime.now().strftime("%Y%m%d-%H%M")}'
     cap = args.cap or CAPS[args.task]
     key = secrets.token_hex(16)
     parameters = read_parameters()
     num_ctx = read_num_ctx(parameters)
-    image = read_image(args.task)
     labels = read_labels(image)
     versions = {harness: labels[f'genara.bench.{harness}'] for harness in HARNESSES}
     bun = subprocess.run(['docker', 'run', '--rm', '--entrypoint', '/opt/score/bin/bun', image, '--version'], capture_output=True, text=True).stdout.strip()
     ensure_proxy(work)
     # Keep the model loaded between requests of a trial (reload costs 6-11 s).
     call(f'{OLLAMA}/api/generate', {'model': MODEL, 'keep_alive': '60m'}, timeout=300)
-    task_path = build_task_copy(args.task, args.short, args.arm)
+    task_path = build_task_copy(args.task, args.short, args.arm, image)
     environment = build_genara_environment() if args.arm == 'genara' else {}
     sys.path.insert(0, str(RUNNER))
     config = JobConfig(job_name=name, jobs_dir=work / 'jobs', n_concurrent_trials=1, tasks=[TaskConfig(path=task_path)],
@@ -226,10 +258,10 @@ def main():
     sys.exit(1 if error else 0)
 
 
-def run_oracle(task, short, work):
+def run_oracle(task, short, work, image):
     # Checks the task copy and the hidden checks: every step of the reference solution must pass.
     name = f'oracle-{task}{"-short" if short else ""}-{datetime.now().strftime("%Y%m%d-%H%M%S")}'
-    task_path = build_task_copy(task, short, 'plain')
+    task_path = build_task_copy(task, short, 'plain', image)
     try:
         asyncio.run(run_job(JobConfig(job_name=name, jobs_dir=work / 'jobs', n_concurrent_trials=1, tasks=[TaskConfig(path=task_path)], agents=[AgentConfig(name='oracle')])))
     finally:

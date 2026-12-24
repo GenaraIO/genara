@@ -19,8 +19,10 @@ Fix that in the CLI or the skill, rebuild the image, run again. Repeat until age
 
 ## First steps for a fresh agent
 
-1. Build the images in order: `images/base`, `images/bench`, `images/genara-cli`. See `runner/README.md`.
-2. Pack the CLI from a clean checkout of this repo, best a fresh `git worktree`. A dirty tree marks the image label `-dirty`.
+1. Build `images/base` and `images/bench` once. See `runner/README.md`.
+2. Commit your CLI change. `bench.py` tests the CLI of this repo's `HEAD`, never uncommitted files.
+   On the first trial of a commit it builds `genara-bench:oss-<commit>` from a clean worktree. That takes a few minutes.
+   No npm release is needed.
 3. Run the oracle for all three tasks: `python bench.py <task> oracle`. Every step must give `reward` 1.
 4. Run one short trial: `python bench.py library pi 1 --short --arm genara`. It takes about one hour.
 5. Read the result (see below). Start a series only after a clean test trial.
@@ -42,9 +44,19 @@ Prove a cause in the trial before you report it. Example: who wrote `start.sh`, 
 1. Read the tool calls of the Genara arm. Look for refusals, misleading hints, detours and steps the agent repeats.
 2. Compare with the plain arm of the same task and seed.
 3. Fix the CLI (`packages/`, `services/`) or the skill (`skills/genara/SKILL.md`). `genara guide` prints the skill.
-4. Build a new image tag. Never rebuild a tag that finished trials used.
-5. Point `tasks/*/environment/Dockerfile` and the READMEs at the new tag. Run the oracle again.
-6. Run the same trial again. `meta.json` names the OSS commit, so trials stay traceable.
+4. Commit the fix. The next trial builds the image of the new commit by itself.
+5. Run the oracle once for the new commit, then the same trial again.
+6. `meta.json` names the commit and the image, so every trial stays traceable.
+   `--image genara-bench:oss-<commit>` repeats a trial on an older image.
+
+## Stop failing trials early
+
+A trial takes up to an hour. Do not wait for its end when it already went wrong.
+
+- Watch the first step of the Genara arm: `pi.txt` grows in the container under `/logs/agent/`.
+- Stop the trial when the agent hits a CLI bug, loops on the same refusal or gives up on Genara.
+- Stop it with `kill -INT <pid of bench.py>`. Harbor removes the container, and `meta.json` records the stop as `error`.
+- Fix the cause, commit, and start the trial again. A stopped trial counts in no result.
 
 ## Traps that cost trials
 

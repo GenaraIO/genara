@@ -31,12 +31,14 @@ A trial is one Harbor task from `../tasks/<task>/` with four steps: `build`, `fi
 | `desktop.sh` | Sets up a project folder with `task/` for a manual run, for example in Claude Code Desktop. |
 | `digest.py` | Prints the tool calls of a trial, step by step. |
 | `images/base`, `images/bench` | `genara-bench:15`: both harnesses in one image, plus a bun copy that only the check uses. |
-| `images/genara-cli` | `genara-bench:16`: `genara-bench:15` plus the Genara CLI and its plugins under `/opt/genara`. The tasks run on it. |
+| `images/genara-cli` | `genara-bench:oss-<commit>`: `genara-bench:15` plus the Genara CLI of one commit and its plugins under `/opt/genara`. `bench.py` builds it. |
 
 ## Run
 
 Build the images first: `images/base` as `genara-bench-base:2`, then `images/bench` as `genara-bench:15`.
-Then fill `images/genara-cli/ctx/` with `GENARA_OSS=<OSS checkout> ./pack.sh` and build it as `genara-bench:16`; the head of `pack.sh` has the line.
+`bench.py` builds the CLI image itself: `genara-bench:oss-<commit>` from a clean worktree of this repo's `HEAD`, once per commit.
+It writes that image into the `FROM` line of its task copy. The `FROM` line in `tasks/*/environment/Dockerfile` is only a default.
+`--image <tag>` skips the build and runs on that image.
 Create the model alias from `models/`: `ollama create qwen3.6:35b-a3b-coding-ctx65536-t1.0-pp1.5 -f models/qwen3.6-35b-a3b-coding-ctx65536-t1.0-pp1.5.Modelfile`.
 It sets temperature 1.0 and presence_penalty 1.5, Qwen's thinking default. At 0.2 the model looped while thinking (2026-12-15).
 Hermes left the benchmark on 2026-12-22; its trials stay in `jobs/`.

@@ -35,7 +35,7 @@ For a manual run, `runner/desktop.sh` sets up such a folder.
 ## Genara OSS
 
 Since 2026-12-21 the Genara arm uses the Genara CLI instead of the MCP server (the CLI is lighter).
-The image `genara-bench:16` carries the CLI under `/opt/genara`, built from an OSS checkout by
+The image `genara-bench:oss-<commit>` carries the CLI of this repo's `HEAD` under `/opt/genara`, built by `bench.py` with
 [runner/images/genara-cli/pack.sh](runner/images/genara-cli/pack.sh). The plugins come from the same checkout, from disk.
 The registry stays off. The agent models, renders and runs `genara init` itself, all inside the container.
 Trials with the MCP server (before 2026-12-21) are not comparable with CLI trials.
