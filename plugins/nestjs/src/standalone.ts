@@ -13,13 +13,15 @@ import { packageJson } from './package-json.js';
 import { MAIN_TS } from './main-ts.js';
 import { COOKIES_DTO_DECORATOR } from './cookies-dto-decorator.js';
 import { GITIGNORE } from './gitignore.js';
-import { CLAUDE_MD } from './claude-md.js';
+import { CLAUDE_MD, RESOURCES_CLAUDE_MD } from './claude-md.js';
 import { TSCONFIG_JSON } from './tsconfig.js';
 import { TSCONFIG_BUILD_JSON } from './tsconfig-build.js';
 import { DeclarationStyleError, declarationStyleRef, HELPERS, resolveDeclarationStyle, type PluginContext, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { builtinModelStyleIds } from '@genara-io/plugin-sdk/declaration';
 import { renderService } from './template/render';
 import { templateDeclarations } from './template/declaration';
+import { appModuleTs as resourceModuleTs, controllerTs, serviceTs as resourceServiceTs } from './resources/render.js';
+import { listResources } from './resources/resources.js';
 import type { PluginInput } from './template/plugin-input';
 
 // Owned by genara/prisma / prettier / eslint — not taken over here.
@@ -34,6 +36,9 @@ const FOREIGN_PATHS = new Set([
 // Written from own content, skipped when harvesting the template. `src/main.ts` belongs under
 // MAIN_TS_PATH instead: genara/swagger reads it back every run and aborts if it is missing.
 const OWNED_PATHS = new Map<string, string>([['nest-cli.json', NEST_CLI_JSON], ['src/decorators/cookies-dto.decorator.ts', COOKIES_DTO_DECORATOR], ['.gitignore', GITIGNORE], ['CLAUDE.md', CLAUDE_MD], ['tsconfig.json', TSCONFIG_JSON], ['tsconfig.build.json', TSCONFIG_BUILD_JSON]]);
+
+// Nothing uses it, so the layout with a folder per resource leaves it out, like the guard.
+const COOKIES_PATH = 'src/decorators/cookies-dto.decorator.ts';
 
 const MAIN_TS_PATH = 'src/main.ts';
 
@@ -174,8 +179,19 @@ function collectFiles(root: string, prefix = ''): { path: string; content: strin
   return files.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-/** One service as its own app in `dir` (services/<name>, as units.ts reads it); file names inside take the kebab-case name. */
-export async function applyStandalone(ctx: PluginContext, serviceId: string, dir: string): Promise<void> {
+/** A folder per resource with a controller and a service that has every method, and an app module that registers them all. */
+async function writeResources(ctx: PluginContext, serviceId: string, dir: string, plugins: PluginInput): Promise<void> {
+  const resources = listResources(ctx.specData, serviceId);
+  for (const resource of resources) {
+    const base = `${dir}/src/${resource.folder}/${resource.folder}`;
+    if (resource.endpoints.length > 0) await ctx.workspace.write(`${base}.controller.ts`, controllerTs(ctx.specData, resource, plugins));
+    await ctx.workspace.write(`${base}.service.ts`, resourceServiceTs(ctx.specData, resource, plugins));
+  }
+  await ctx.workspace.write(`${dir}/src/app.module.ts`, resourceModuleTs(resources));
+}
+
+/** One service as its own app in `dir` (services/<name>, as units.ts reads it); file names inside take the kebab-case name. With `byResource` each resource gets a folder. */
+export async function applyStandalone(ctx: PluginContext, serviceId: string, dir: string, byResource: boolean): Promise<void> {
   {
     const service = ctx.specData.services[serviceId];
     if (!service) throw new Error(`unknown service id ${serviceId}`);
@@ -208,18 +224,19 @@ export async function applyStandalone(ctx: PluginContext, serviceId: string, dir
         if (file.path === '.env-example') continue;
         if (file.path === PIPE_PATH) continue;
         if (mergePaths.has(file.path)) continue;
+        if (byResource && file.path === `src/${serviceDir}.controller.ts`) continue;
 
         await ctx.workspace.write(`${dir}/${file.path}`, file.content);
       }
 
-      await ctx.workspace.write(`${dir}/src/${HELPERS.kebab(service.name)}.guard.ts`, guardTs(service.name));
-      await ctx.workspace.write(`${dir}/README.md`, readmeMd(ctx, serviceId, dir));
+      if (byResource) await writeResources(ctx, serviceId, dir, pluginInput);
+      else {
+        await ctx.workspace.write(`${dir}/src/${HELPERS.kebab(service.name)}.guard.ts`, guardTs(service.name));
+        await ctx.workspace.write(`${dir}/src/app.module.ts`, appModuleTs(service.name));
+        await ctx.workspace.write(`${dir}/src/${serviceDir}.service.ts`, serviceTs(service.name));
+      }
+      await ctx.workspace.write(`${dir}/README.md`, readmeMd(ctx, serviceId, dir, byResource));
       await ctx.workspace.write(`${dir}/.env-example`, envExample(variablesOf(ctx, serviceId)));
-      await ctx.workspace.write(`${dir}/src/app.module.ts`, appModuleTs(service.name));
-      await ctx.workspace.write(
-        `${dir}/src/${serviceDir}.service.ts`,
-        serviceTs(service.name),
-      );
       await ctx.workspace.write(
         `${dir}/package.json`,
         packageJson(HELPERS.kebab(service.name), service.description),
@@ -230,7 +247,8 @@ export async function applyStandalone(ctx: PluginContext, serviceId: string, dir
       }
 
       for (const [path, content] of OWNED_PATHS) {
-        await ctx.workspace.write(`${dir}/${path}`, content);
+        if (byResource && path === COOKIES_PATH) continue;
+        await ctx.workspace.write(`${dir}/${path}`, byResource && path === 'CLAUDE.md' ? RESOURCES_CLAUDE_MD : content);
       }
     } finally {
       rmSync(scratch, { recursive: true, force: true });

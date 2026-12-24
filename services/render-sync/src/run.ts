@@ -13,15 +13,21 @@ export type RunOutcome = { changed: number; written: string[]; deleted: string[]
 /** What one pull changed, from either backend: the lines below and the JSON of --json are the same for both. */
 type Applied = { written: string[]; deleted: string[]; merged: string[]; conflicts: string[] };
 
-// The service class of an app: services/<app>/src/<name>.service.ts, not one in a folder below and not a client such as shop.prisma.service.ts.
-const SERVICE_FILE = /^(services\/[^/]+)\/src\/[^/.]+\.service\.ts$/;
+// A service class of an app: services/<app>/src/<name>.service.ts or src/<name>/<name>.service.ts, not a client such as shop.prisma.service.ts.
+const SERVICE_FILE = /^(services\/[^/]+)\/src\/(?:([^/.]+)\/\2|[^/.]+)\.service\.ts$/;
 
-/** Where the work goes on after a pull that wrote the class of a service for the logic. */
-export const listNextSteps = (written: string[]): string[] =>
-  written.flatMap((path) => {
+/** Where the work goes on after a pull that wrote service classes for the logic: a line per app. */
+export function listNextSteps(written: string[]): string[] {
+  const byApp = new Map<string, string[]>();
+  for (const path of written) {
     const app = SERVICE_FILE.exec(path)?.[1];
-    return app ? [`next: write the logic in ${path}${written.includes(`${app}/README.md`) ? `; ${app}/README.md says what is generated and how to build, run and test` : ''}`] : [];
+    if (app) byApp.set(app, [...(byApp.get(app) ?? []), path]);
+  }
+  return [...byApp].map(([app, paths]) => {
+    const place = paths.length === 1 ? paths[0]! : `the ${paths.length} files ${app}/src/*/*.service.ts`;
+    return `next: write the logic in ${place}${written.includes(`${app}/README.md`) ? `; ${app}/README.md says what is generated and how to build, run and test` : ''}`;
   });
+}
 
 /** The lines of a pull: each file once (a merged file is written too, and listed as merged), then the count. */
 export function printOutcome(result: Applied, hints: string[] = []): RunOutcome {

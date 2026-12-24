@@ -1,6 +1,7 @@
 import { applyModuleRegistration, buildDatabaseFiles, definePlugin, HELPERS, type DatabaseFile, type PluginContext, mergeImports, readImports, withImports } from '@genara-io/plugin-sdk';
 import { inScope, inUnit, referenceOf, unitsOf, type Unit } from './units';
-import { applySqlite } from './sqlite/apply-sqlite';
+import { listServiceFiles } from './service-files';
+import { applySqlite, injectClients } from './sqlite/apply-sqlite';
 import { applyErrorFilter } from './error-filter';
 import { applyMigrations } from './migrations/apply-migrations';
 import type { Enums } from './postgres/enums';
@@ -192,6 +193,11 @@ async function applyService(ctx: PluginContext, unit: Unit, groups: DatabaseFile
     // nestjs-service's strip, so add/remove round-trips byte-identically.
     // genara/nestjs names the files inside the folder in kebab case: services/Song Service/src/song-service.service.ts.
     const servicePath = `services/${name}/src/${HELPERS.kebab(name)}.service.ts`;
+    const inFolders = nest ? (await listServiceFiles(ctx, unit, name)).filter((path) => path !== servicePath) : [];
+    for (const path of inFolders) {
+      const source = await ctx.workspace.read(path);
+      if (source !== null) await ctx.workspace.write(path, injectClients(source, [{ field: 'prisma', type: 'PrismaService', from: '../prisma.service' }]));
+    }
     const serviceSource = nest ? await ctx.workspace.read(servicePath) : null;
     if (serviceSource !== null && !serviceSource.includes('PrismaService')) {
       const injected = serviceSource.replace(

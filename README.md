@@ -212,14 +212,14 @@ A second pull without a model change says `nothing changed`. `genara watch` pull
 from the terminal, the studio or an agent.
 
 **6. Edit the code, change the model, pull again.** Write your own code into a generated file, for example a
-method in `services/orders/src/orders.service.ts`. Then change the model and pull:
+method in `services/orders/src/orders/orders.service.ts`. Then change the model and pull:
 
 ```sh
 genara model endpoints create --service orders --name cancel-order --method DELETE --path /orders/:id
 genara pull
 ```
 
-The new endpoint is in the controller, and your method is still there. When the model and your edit change the
+The new endpoint is in the controller and has a method in the service to fill in, and your method is still there. When the model and your edit change the
 same lines, your version stays and the render's lines go into a `*.rej` file beside it.
 
 **7. See it in the browser.**

@@ -54,7 +54,7 @@ const DESCRIPTIONS: Record<string, string> = {
   contributes: 'What the plugin adds beyond files: user-facing options and rules, data types, type mappings, and the model declaration it renders types with.',
   recognizes: 'Reading direction for the spec importer: how this plugin’s output is recognised in foreign code. Only what inverting `typeMappings` cannot say.',
   migratesFrom: 'Inert; accepted only so manifests published before 2026-12-23 parse. Leave it out.',
-  'contributes.options': 'Settings the user can change in the stack builder. Read them from `ctx.config.options`.',
+  'contributes.options': 'Settings the user can change in the stack builder. Read them from `ctx.config.options`. A boolean may name `initial`: a new installation stores it, while one without a stored value keeps `default`, so a new option leaves existing projects as they are.',
   'contributes.rules': 'Lint-style rules with a severity the user can override. Read them from `ctx.config.rules`.',
   'contributes.dataTypes': 'New data types the spec may reference, each with its mappings per selector.',
   'contributes.typeMappings': 'Extra mappings for types that already exist: `{ STRING: { "typescript+zod": { type: "z.string()" } } }`. A base type may be refined for a new selector, never overwritten.',

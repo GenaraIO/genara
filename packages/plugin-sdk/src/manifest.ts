@@ -215,6 +215,7 @@ export const pluginOptionSchema: z.ZodDiscriminatedUnion<
       {
         kind: z.ZodLiteral<"boolean">;
         default: z.ZodBoolean;
+        initial: z.ZodOptional<z.ZodBoolean>;
         key: z.ZodString;
         label: z.ZodString;
         description: z.ZodOptional<z.ZodString>;
@@ -319,7 +320,8 @@ export const pluginOptionSchema: z.ZodDiscriminatedUnion<
   ],
   "kind"
 > = z.discriminatedUnion("kind", [
-  z.object({ ...optionBase, kind: z.literal("boolean"), default: z.boolean() }),
+  // `initial` is what a new installation stores; one without a stored value keeps `default`, so existing projects do not change.
+  z.object({ ...optionBase, kind: z.literal("boolean"), default: z.boolean(), initial: z.boolean().optional() }),
   z.object({
     ...optionBase,
     kind: z.literal("number"),

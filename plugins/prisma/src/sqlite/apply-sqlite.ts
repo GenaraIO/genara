@@ -1,4 +1,5 @@
 import { HELPERS, applyModuleRegistration, mergeImports, readImports, withImports, type DatabaseFile, type PluginContext } from '@genara-io/plugin-sdk';
+import { listServiceFiles } from '../service-files';
 import { inUnit, type Unit } from '../units';
 import type { Enums } from './enums';
 import { buildModelName, planGroup, type Link } from './plan';
@@ -226,13 +227,13 @@ export async function applySqlite(ctx: PluginContext, unit: Unit, files: Databas
     if (!service) continue;
     const reached = files.filter((file) => file.services.some((member) => member.serviceId === serviceId));
     if (reached.length === 0) continue;
-    const folder = HELPERS.kebab(service.name);
-    const servicePath = unit.grouped ? at(`src/${folder}/${folder}.service.ts`) : at(`src/${folder}.service.ts`);
-    const source = await ctx.workspace.read(servicePath);
-    if (source === null) continue;
-    const base = unit.grouped ? '..' : '.';
-    const injected = injectClients(source, reached.map((file) => ({ field: fieldName(file.name), type: className(file.name), from: `${base}/${file.name}.prisma.service` })));
-    if (injected !== source) await ctx.workspace.write(servicePath, injected);
+    for (const servicePath of await listServiceFiles(ctx, unit, service.name)) {
+      const source = await ctx.workspace.read(servicePath);
+      if (source === null) continue;
+      const base = servicePath.slice(at('src/').length).includes('/') ? '..' : '.';
+      const injected = injectClients(source, reached.map((file) => ({ field: fieldName(file.name), type: className(file.name), from: `${base}/${file.name}.prisma.service` })));
+      if (injected !== source) await ctx.workspace.write(servicePath, injected);
+    }
   }
 
   // Up to the project root, where databases/<file>/ lives.

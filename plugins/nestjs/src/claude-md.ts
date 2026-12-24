@@ -96,3 +96,20 @@ Where the services of a project reference each other, their seeds are linked thr
 Choose seed data so the affected UI is **fully clickable** with it — mock data is the foundation of frontend development, not an afterthought.
 
 Exception: Services that hold runtime data only deliberately have no seed. Once persistent reference data appears there, a \`prisma/seed.ts\` gets added.`;
+
+
+/** The rules for the layout with a folder per resource: one module registers them all and the DTOs lie together. */
+export const RESOURCES_CLAUDE_MD = CLAUDE_MD.replace(
+  `Controller, service, DTOs and module-specific helpers of an entity live in **one** module folder:`,
+  `Controller, service and helpers of an entity live in **one** folder:`,
+).replace(
+  `├── <entity>.module.ts
+├── <entity>.controller.ts
+├── <entity>.service.ts
+└── dto/
+    └── <use-case>.dto.ts
+`,
+  `├── <entity>.controller.ts
+└── <entity>.service.ts
+`,
+).replace('- **Deliberately central:** `src/pipes`', '- **One module:** `src/app.module.ts` registers every controller and service, so a service takes another one in its constructor.\n- **Deliberately central:** `src/dto`, `src/pipes`');

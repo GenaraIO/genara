@@ -1,11 +1,12 @@
 import { HELPERS, resolveDataType, resolveServiceEndpoints, type PluginContext, type ResolvedDataType, type ResolvedEndpoint } from '@genara-io/plugin-sdk';
+import { listResources } from './resources/resources.js';
 import { buildHandlerNames } from './template/controller.js';
 
 type Spec = PluginContext['specData'];
 
 const TYPES: Record<string, string> = { STRING: 'string', NUMBER: 'number', DOUBLE: 'number', INTEGER: 'number', BOOLEAN: 'boolean', DATE: 'Date', UNKNOWN: 'unknown' };
 
-const typeName = (type: ResolvedDataType): string => (type.isPredefined ? (TYPES[type.name.toUpperCase()] ?? 'unknown') : HELPERS.pascal(type.name));
+export const typeName = (type: ResolvedDataType): string => (type.isPredefined ? (TYPES[type.name.toUpperCase()] ?? 'unknown') : HELPERS.pascal(type.name));
 
 /** The handler of an endpoint and what it answers: `createBook(body: BookInput)` answers 201 with `Book`. */
 function describeHandler(spec: Spec, endpoint: ResolvedEndpoint, handler: string): string {
@@ -61,32 +62,41 @@ function listDataTypes(spec: Spec, endpoints: ResolvedEndpoint[]): string[] {
  * jetzt die STRUKTUR (Titel, Beschreibung, ein Abschnitt pro Endpunkt) und ausdruecklich, dass
  * weder `undefined` noch das Komma-Artefakt wieder auftauchen.
  */
-export const readmeMd = (ctx: PluginContext, serviceId: string, dir: string): string => {
+export const readmeMd = (ctx: PluginContext, serviceId: string, dir: string, byResource = false): string => {
   const spec = ctx.specData as unknown as {
     services: Record<string, { name: string; description?: string }>;
     endpoints: Record<string, { name: string; method: string; path: string; description?: string; serviceId: string }>;
   };
   const service = spec.services[serviceId]!;
   const resolved = resolveServiceEndpoints(ctx.specData, serviceId);
-  const handlers = buildHandlerNames(resolved, [HELPERS.camel(service.name)]);
+  const resources = byResource ? listResources(ctx.specData, serviceId) : [];
+  const handlers = byResource
+    ? new Map(resources.flatMap((resource) => resource.endpoints.map((endpoint) => [endpoint.id, resource.handlers.get(endpoint)!] as const)))
+    : new Map([...buildHandlerNames(resolved, [HELPERS.camel(service.name)])].map(([endpoint, name]) => [endpoint.id, name] as const));
   const endpoints = Object.entries(spec.endpoints ?? {})
     .filter(([, endpoint]) => endpoint.serviceId === serviceId)
     .map(([id, endpoint]) => {
       const own = resolved.find((each) => each.id === id);
-      const parts = [`### ${endpoint.name}\n${endpoint.method} ${endpoint.path}`, ...(own ? [describeHandler(ctx.specData, own, handlers.get(own)!)] : []), ...(endpoint.description ? [endpoint.description] : [])];
+      const parts = [`### ${endpoint.name}\n${endpoint.method} ${endpoint.path}`, ...(own ? [describeHandler(ctx.specData, own, handlers.get(id)!)] : []), ...(endpoint.description ? [endpoint.description] : [])];
       return parts.join('\n\n');
     });
   const dataTypes = listDataTypes(ctx.specData, resolved);
 
   const file = HELPERS.kebab(service.name);
+  const logic = byResource
+    ? `Write the logic in the services: every handler already calls its method there, which throws until you fill it.
+A service takes another one in its constructor. The other files in \`src/\` are complete: this file says what the logic needs of them.
+
+${resources.map((resource) => `- \`src/${resource.folder}/${resource.folder}.service.ts\`${resource.endpoints.length > 0 ? `: ${resource.endpoints.map((endpoint) => `\`${resource.handlers.get(endpoint)!}\``).join(', ')}` : ''}`).join('\n')}`
+    : `Write the logic in \`src/${file}.service.ts\` and call it from the handlers in \`src/${file}.controller.ts\`:
+\`return this.${HELPERS.camel(service.name)}.<method>(body)\`. The other files in \`src/\` are complete: this file says what the logic needs of them.`;
   return `# ${service.name}
 ${service.description ?? ''}
 
 ## What is there
 
 Routes, status codes and the checks of path, query and body are generated: an invalid or unknown field answers 400.
-Write the logic in \`src/${file}.service.ts\` and call it from the handlers in \`src/${file}.controller.ts\`:
-\`return this.${HELPERS.camel(service.name)}.<method>(body)\`. The other files in \`src/\` are complete: this file says what the logic needs of them.
+${logic}
 
 ## Run
 

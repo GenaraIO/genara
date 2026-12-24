@@ -36,7 +36,7 @@ const schemaAffixes = (dt: TypeRef, plugins: PluginInput): [string, string] => {
 };
 
 /** The names a DTO import binds: the class or type, and the schema constant for a schema-validated one. */
-const buildDtoNames = (dt: TypeRef, plugins: PluginInput): string[] => {
+export const buildDtoNames = (dt: TypeRef, plugins: PluginInput): string[] => {
   const name = pascalCase(dt.name)().toString();
   if (!usesSchema(dt, plugins)) return [name];
   const [prefix, suffix] = schemaAffixes(dt, plugins);
@@ -58,7 +58,7 @@ import type { ${pascalCase(dt.name)} } from './dto/${kebabCase(dt.name)}.dto';`;
   return genara`import { type ${pascalCase(dt.name)}, ${prefix}${camelCase(dt.name)}${suffix} } from './dto/${kebabCase(dt.name)}.dto';`;
 };
 
-const methodMap: Record<Method, string> = {
+export const methodMap: Record<Method, string> = {
   [Method.GET]: "Get",
   [Method.POST]: "Post",
   [Method.PUT]: "Put",
@@ -110,11 +110,11 @@ const SCALARS: Record<string, { annotation: string }> = {
 const scalarOf = (dt: TypeRef) => (dt.isPredefined ? SCALARS[dt.name.toUpperCase()] : undefined);
 
 /** The spec path in Nest's syntax: `/invoices/:id`. */
-const buildRoutePath = (path: PathSegment[]): string =>
+export const buildRoutePath = (path: PathSegment[]): string =>
   `/${path.map((segment) => ("text" in segment ? segment.text : `:${segment.param}`)).join("/")}`;
 
 // Header, path, form or body (form wins), then query: the order the handler signature has always had.
-const PARAMETERS = [
+export const PARAMETERS = [
   ["headers", "Headers", "headers"],
   ["path", "Param", "params"],
   ["form", "Body", "formdata"],
@@ -124,13 +124,17 @@ const PARAMETERS = [
 
 // Nest answers 201 to a POST and 200 to everything else; any other first success status is written out.
 // Read off the spec: the resolved endpoint leaves out an answer without a data type, such as 204.
-const httpCodeOf = (project: ProjectSpecificationAPI["project"], ep: ResolvedEndpoint): number | undefined => {
+export const httpCodeOf = (project: Pick<ProjectSpecificationAPI["project"], "endpointResponseDataTypeAssociations">, ep: ResolvedEndpoint): number | undefined => {
   const statuses = Object.values(project.endpointResponseDataTypeAssociations ?? {})
     .filter((response) => response.endpointId === ep.id && response.httpStatusCode >= 200 && response.httpStatusCode < 300)
     .map((response) => response.httpStatusCode);
   const status = statuses.length > 0 ? Math.min(...statuses) : undefined;
   return status === (ep.method === Method.POST ? 201 : 200) ? undefined : status;
 };
+
+/** The names in the path that are parameters of their own: every :name, unless the path has a data type. */
+export const listPathNames = (ep: ResolvedEndpoint): string[] =>
+  ep.inputs.path === undefined ? ep.path.flatMap((segment) => ("param" in segment ? [segment.param] : [])) : [];
 
 export const endpoint = (
   ep: ResolvedEndpoint,
@@ -145,8 +149,7 @@ export const endpoint = (
     return dt === undefined ? [] : [param(file, decorator, name, dt, plugins)];
   });
 
-  // Without a data type of the path each :name of it is a parameter of its own.
-  const named = ep.inputs.path === undefined ? ep.path.flatMap((segment) => ("param" in segment ? [segment.param] : [])) : [];
+  const named = listPathNames(ep);
   if (named.length > 0) {
     const decorator = file.use("@nestjs/common", "Param");
     const taken = new Set<string>(PARAMETERS.map(([, , name]) => name));

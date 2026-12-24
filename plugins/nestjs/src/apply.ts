@@ -3,7 +3,7 @@ import { writeEnvConfig } from './env-config.js';
 import { applyGroup } from './group/apply-group.js';
 import { writeHealth } from './health.js';
 import { applyStandalone } from './standalone.js';
-import { referenceOf } from './units.js';
+import { optionsFor, referenceOf } from './units.js';
 
 type Service = PluginContext['specData']['services'][string];
 
@@ -29,13 +29,17 @@ export function buildUnits(services: Service[], groups: ServiceGroup[]): Unit[] 
 export default definePlugin({
   async apply(ctx) {
     // The scope of this installation: empty means every service, otherwise the other services belong to other framework plugins.
-    const scope = referenceOf(ctx, 'genara/nestjs')?.serviceIds ?? [];
+    const own = referenceOf(ctx, 'genara/nestjs');
+    const scope = own?.serviceIds ?? [];
     const services = Object.values(ctx.specData.services ?? {})
       .filter((service) => Boolean(service.id) && (scope.length === 0 || scope.includes(service.id!)))
       .sort((left, right) => left.name.localeCompare(right.name));
     const groups = (ctx.config.options.groups ?? []) as ServiceGroup[];
     for (const unit of buildUnits(services, groups)) {
-      if (unit.kind === 'service') await applyStandalone(ctx, unit.service.id!, unit.dir);
+      if (unit.kind === 'service') {
+        const options = optionsFor(ctx, own, { name: unit.service.name, dir: unit.dir, serviceIds: [unit.service.id!], grouped: false });
+        await applyStandalone(ctx, unit.service.id!, unit.dir, options.resources === true);
+      }
       else await applyGroup(ctx, unit.dir, unit.services);
     }
     await writeHealth(ctx);

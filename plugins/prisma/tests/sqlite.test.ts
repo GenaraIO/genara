@@ -88,6 +88,17 @@ describe('genara/prisma with genara/sqlite', () => {
     expect(service).toContain("import { BillingApiPrismaService } from './billing-api.prisma.service';");
   });
 
+  it('injects the client into the service of every resource when genara/nestjs writes a folder for each', async () => {
+    const store = new MemoryStore();
+    const input = stack(withPlugins(withTable, [sqliteRef()]));
+    input.plugins[0] = { ...input.plugins[0]!, config: { options: { resources: true } as never } };
+    expect((await runStack(store, input)).errors).toEqual([]);
+    // A service class in the folder of its name.
+    const services = store.list().filter((path) => /^services\/billing-api\/src\/([^/]+)\/\1\.service\.ts$/.test(path));
+    expect(services.length).toBeGreaterThan(0);
+    for (const path of services) expect(store.read(path)).toContain("import { BillingApiPrismaService } from '../billing-api.prisma.service';");
+  });
+
   it('generates the client before a build and a test, and migrates the files with db:migrate', async () => {
     const store = new MemoryStore();
     await runStack(store, stack(withPlugins(withTable, [sqliteRef(), scriptRef])));

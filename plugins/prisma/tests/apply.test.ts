@@ -85,6 +85,20 @@ describe('genara/prisma', () => {
     expect(serviceClass).toContain('constructor(private readonly prisma: PrismaService) {}');
   });
 
+  it('injects PrismaService into the service of every resource when genara/nestjs writes a folder for each', async () => {
+    const store = new MemoryStore();
+    const input = stack();
+    input.plugins[0] = { ...input.plugins[0]!, config: { options: { resources: true } as never } };
+    expect((await runStack(store, input)).errors).toEqual([]);
+    // A service class in the folder of its name.
+    const services = store.list().filter((path) => /^services\/billing-api\/src\/([^/]+)\/\1\.service\.ts$/.test(path));
+    expect(services.length).toBeGreaterThan(0);
+    for (const path of services) {
+      expect(store.read(path)).toContain('constructor(private readonly prisma: PrismaService) {}');
+      expect(store.read(path)).toContain("import { PrismaService } from '../prisma.service';");
+    }
+  });
+
   it('merges dependencies and scripts key-level into package.json', async () => {
     const store = new MemoryStore();
     await runStack(store, stack());

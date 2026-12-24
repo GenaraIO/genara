@@ -353,6 +353,9 @@
                   },
                   "default": {
                     "type": "boolean"
+                  },
+                  "initial": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -788,7 +791,7 @@
               }
             ]
           },
-          "description": "Settings the user can change in the stack builder. Read them from `ctx.config.options`."
+          "description": "Settings the user can change in the stack builder. Read them from `ctx.config.options`. A boolean may name `initial`: a new installation stores it, while one without a stored value keeps `default`, so a new option leaves existing projects as they are."
         },
         "rules": {
           "maxItems": 500,
