@@ -86,7 +86,9 @@ export function explainRefusal(input: { method: string; path: string; status: nu
     // The code names what is missing, which need not be what the path is about: an endpoint naming an unknown data type.
     const missing = what === noun ? resource : (resourceNamed(what) ?? resource);
     const listed = missing ? `genara model ${missing}` : 'genara model';
-    return { message: `no ${what}${id && what === noun ? ` ${id}` : ''} in this project`, hint: `\`${listed} list\` shows what there is.` };
+    // What is missing is the entry of the path, or one the input names: serviceId for a service.
+    const named = what === noun ? id : (input.sent as Record<string, unknown> | undefined)?.[`${toSpecKey(what.replace(/ /g, '-'))}Id`];
+    return { message: `no ${what}${typeof named === 'string' && named !== '' ? ` ${named}` : ''} in this project`, hint: `\`${listed} list\` shows what there is.` };
   }
   if (/_IN_USE$|_REFERENCED$|_HAS_DEPENDENTS$/.test(code)) {
     return {
