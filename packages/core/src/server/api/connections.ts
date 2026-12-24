@@ -1,8 +1,9 @@
-import type { ElementRef } from '@genara-io/model';
+import { connectionIdOf, type AccessLevel, type ElementRef } from '@genara-io/model';
+import type { Prisma } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
 import { getDb } from '../../db';
 import { recordVersion } from '../../history';
-import { buildConnectionView, buildServiceDependencies, flowsByConnection, fromRef, toRef, type ConnectionRow } from '../../modeling/flow-graph';
-import { bulkConnectionSchema, connectionQuerySchema, createConnectionSchema } from '../../schemas/connection';
+import { buildConnectionView, buildServiceDependencies, flowsByConnection, fromRef, toRef, type ConnectionRow, type RefLabels } from '../../modeling/flow-graph';
+import { bulkConnectionSchema, connectionQuerySchema, createConnectionSchema, setManyConnectionsSchema } from '../../schemas/connection';
 import { drawOnFlow, withRefusals } from './flows';
 import { cutConnectionsFromFlows, orientPair, readProjectFlows, readRefLabels, refExists, upsertConnection } from './graph-support';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
@@ -32,8 +33,7 @@ async function listConnections(project: ProjectRow, request: ApiRequest): Promis
 }
 
 /** Both ends exist, the pair is allowed (turned when a one-way kind was given first) and only a database end has a level. */
-async function checkPair(projectId: string, from: ElementRef, to: ElementRef, access?: string): Promise<{ from: ElementRef; to: ElementRef } | ApiResponse> {
-  const labels = await readRefLabels(getDb(), projectId);
+function checkPair(labels: RefLabels, from: ElementRef, to: ElementRef, access?: string): { from: ElementRef; to: ElementRef } | ApiResponse {
   if (!refExists(labels, from) || !refExists(labels, to)) return failure(404, 'ERR_CONNECTION_END_NOT_FOUND', { from, to });
   const pair = orientPair(from, to);
   if (!pair) return failure(422, 'ERR_CONNECTION_PAIR_NOT_ALLOWED', { from: from.type, to: to.type });
@@ -45,7 +45,7 @@ async function createConnection(project: ProjectRow, request: ApiRequest): Promi
   const parsed = validateBody(createConnectionSchema, request.body);
   if ('response' in parsed) return parsed.response;
   const { access, flowId } = parsed.value;
-  const pair = await checkPair(project.id, parsed.value.from, parsed.value.to, access);
+  const pair = checkPair(await readRefLabels(getDb(), project.id), parsed.value.from, parsed.value.to, access);
   if ('status' in pair) return pair;
   return withRefusals(async () => {
     const result = await getDb().$transaction(async (tx) => {
@@ -103,12 +103,10 @@ async function readConnectionsCanDelete(projectId: string, ids: string[]): Promi
 const refuseInFlows = (request: ApiRequest, check: CanDelete): ApiResponse | null =>
   check.canDelete ? null : isCascade(request) ? checkDeletePlan(check, request.query.get('plan')) : buildBlocked(IN_FLOWS, check);
 
-async function deleteConnections(projectId: string, rows: ConnectionRow[]): Promise<void> {
-  await getDb().$transaction(async (tx) => {
-    await cutConnectionsFromFlows(tx, projectId, rows.map((row) => row.id));
-    for (const row of rows) await recordVersion(tx, { projectId, entityType: 'CONNECTION', entityId: row.id, entityName: row.id, action: 'DELETED', state: null });
-    await tx.connection.deleteMany({ where: { project_id: projectId, id: { in: rows.map((row) => row.id) } } });
-  });
+async function deleteConnections(tx: Prisma.TransactionClient, projectId: string, rows: ConnectionRow[]): Promise<void> {
+  await cutConnectionsFromFlows(tx, projectId, rows.map((row) => row.id));
+  for (const row of rows) await recordVersion(tx, { projectId, entityType: 'CONNECTION', entityId: row.id, entityName: row.id, action: 'DELETED', state: null });
+  await tx.connection.deleteMany({ where: { project_id: projectId, id: { in: rows.map((row) => row.id) } } });
 }
 
 // Revoke everything: every connection from the caller to an endpoint or function of the service.
@@ -131,8 +129,39 @@ async function revokeAll(project: ProjectRow, request: ApiRequest): Promise<ApiR
   const refused = refuseInFlows(request, await readConnectionsCanDelete(project.id, rows.map((row) => row.id)));
   if (refused) return refused;
   const views = await readViews(project.id, rows);
-  await deleteConnections(project.id, rows);
+  await getDb().$transaction((tx) => deleteConnections(tx, project.id, rows));
   return ok({ created: 0, existing: 0, removed: rows.length, connections: views });
+}
+
+// One save of many changes: every pair is checked before anything is written. What is gone already counts as removed.
+async function setMany(project: ProjectRow, request: ApiRequest): Promise<ApiResponse> {
+  const parsed = validateBody(setManyConnectionsSchema, request.body);
+  if ('response' in parsed) return parsed.response;
+  const { set, remove } = parsed.value;
+  const labels = await readRefLabels(getDb(), project.id);
+  const removed = new Set(remove);
+  const pairs: { from: ElementRef; to: ElementRef; access?: AccessLevel }[] = [];
+  for (const { from, to, access } of set) {
+    const pair = checkPair(labels, from, to, access);
+    if ('status' in pair) return pair;
+    if (removed.has(connectionIdOf(pair.from, pair.to))) return failure(400, 'ERR_CONNECTION_SET_AND_REMOVED', pair);
+    pairs.push({ ...pair, access });
+  }
+  const rows = remove.length === 0 ? [] : await getDb().connection.findMany({ where: { project_id: project.id, id: { in: remove } } });
+  const refused = refuseInFlows(request, await readConnectionsCanDelete(project.id, rows.map((row) => row.id)));
+  if (refused) return refused;
+  return ok(
+    await getDb().$transaction(async (tx) => {
+      const result = { created: 0, changed: 0, removed: rows.length };
+      if (rows.length > 0) await deleteConnections(tx, project.id, rows);
+      for (const { from, to, access } of pairs) {
+        const upserted = await upsertConnection(tx, project.id, from, to, access, true);
+        if (upserted.created) result.created += 1;
+        else if (upserted.changed) result.changed += 1;
+      }
+      return result;
+    }, { timeout: 60_000 }),
+  );
 }
 
 async function deleteConnection(project: ProjectRow, id: string, request: ApiRequest): Promise<ApiResponse> {
@@ -140,7 +169,7 @@ async function deleteConnection(project: ProjectRow, id: string, request: ApiReq
   if (!row) return notFound(NOT_FOUND);
   const refused = refuseInFlows(request, await readConnectionsCanDelete(project.id, [id]));
   if (refused) return refused;
-  await deleteConnections(project.id, [row]);
+  await getDb().$transaction((tx) => deleteConnections(tx, project.id, [row]));
   return ok({ success: true });
 }
 
@@ -163,6 +192,7 @@ export async function handleConnections(request: ApiRequest, project: ProjectRow
   }
   if (id === 'grant-all') return method === 'POST' ? grantAll(project, request) : null;
   if (id === 'revoke-all') return method === 'POST' ? revokeAll(project, request) : null;
+  if (id === 'set-many') return method === 'POST' ? setMany(project, request) : null;
   if (id === 'service-dependencies') return method === 'GET' ? readServiceDependencies(project) : null;
   if (!nested) {
     if (method === 'GET') {

@@ -11,6 +11,3 @@ export function orientPair<T extends Typed>(from: T, to: T): { from: T; to: T } 
   const oneWay = ONE_WAY_TYPES.includes(from.type) || ONE_WAY_TYPES.includes(to.type);
   return oneWay && pairAllowed(to.type, from.type) ? { from: to, to: from } : undefined;
 }
-
-/** Kinds that may call a service's endpoints and functions: what "grant everything" takes as its caller. */
-export const BULK_CALLER_TYPES: readonly ElementType[] = ["endpoint", "function", "actor", "externalTool"];

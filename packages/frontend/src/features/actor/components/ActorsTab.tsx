@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Globe, KeyRound, Lock, Pencil, Trash2 } from "lucide-react";
+import { Globe, KeyRound, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { ContextMenu, EntityList, Textbox } from "@/components/ui";
 import { errorText, useT } from "@/i18n";
 import type { ActorResponse } from "@core/schemas/connection";
@@ -16,15 +16,14 @@ const ICON = { public: Globe, authenticated: Lock, role: KeyRound } as const;
 type Props = {
   projectId: string;
   projectRef: ProjectRef;
-  editing: ActorResponse | "new" | null;
-  onEditingChange: (editing: ActorResponse | "new" | null) => void;
 };
 
 /** Who calls from outside: World and Signed in come with every project, every other actor is a token role. */
-export default function ActorsTab({ projectId, projectRef, editing, onEditingChange }: Props) {
+export default function ActorsTab({ projectId, projectRef }: Props) {
   const t = useT("connection");
   const tCommon = useT("common");
   const { data: actors = [], isLoading, isError } = useActors(projectId);
+  const [editing, setEditing] = useState<ActorResponse | "new" | null>(null);
   const [deleting, setDeleting] = useState<ActorResponse | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const sorted = [...actors].sort((a, b) => Number(b.builtIn) - Number(a.builtIn) || a.name.localeCompare(b.name));
@@ -34,9 +33,14 @@ export default function ActorsTab({ projectId, projectRef, editing, onEditingCha
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      {editing && <ActorModal projectId={projectId} actor={editing === "new" ? undefined : editing} onClose={() => onEditingChange(null)} />}
+      {editing && <ActorModal projectId={projectId} actor={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
       {deleting && <DeleteActorDialog projectId={projectId} actor={deleting} onClose={() => setDeleting(null)} />}
-      <Textbox.Helper>{t("actors.intro")}</Textbox.Helper>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+        <Textbox.Helper>{t("actors.intro")}</Textbox.Helper>
+        <button type="button" className="cta-button medium-button" onClick={() => setEditing("new")}>
+          <Plus size={16} /> {t("actors.new")}
+        </button>
+      </div>
       {isLoading && <Textbox.Helper>{t("loading")}</Textbox.Helper>}
       {isError && <Textbox.Error>{errorText("ERR_CLIENT_ACTORS_LOAD_FAILED")}</Textbox.Error>}
       {sorted.length > 0 && (
@@ -64,7 +68,7 @@ export default function ActorsTab({ projectId, projectRef, editing, onEditingCha
                           <EntityList.MenuButton label={`${tCommon("options")} ${actor.name}`} />
                         </ContextMenu.Trigger>
                         <ContextMenu.Content>
-                          <ContextMenu.Item icon={<Pencil size={14} />} onClick={() => onEditingChange(actor)}>
+                          <ContextMenu.Item icon={<Pencil size={14} />} onClick={() => setEditing(actor)}>
                             {tCommon("action.edit")}
                           </ContextMenu.Item>
                           <ContextMenu.Separator />

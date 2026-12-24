@@ -33,6 +33,20 @@ export type BulkConnectionRequest = z.infer<typeof bulkConnectionSchema>;
 
 export const bulkResultSchema = z.object({ created: z.number(), existing: z.number(), removed: z.number(), connections: connectionsResponseSchema });
 
+/**
+ * One save of many changes, all or none: `set` makes a connection or gives it exactly this access (absent means
+ * readwrite), `remove` deletes by id. A connection both set and removed is refused.
+ */
+export const setManyConnectionsSchema = z
+  .object({
+    set: z.array(z.object({ from: elementRefSchema, to: elementRefSchema, access: accessSchema.optional() }).strict()).max(5000).default([]),
+    remove: z.array(z.string().min(1)).max(5000).default([]),
+  })
+  .strict();
+export type SetManyConnectionsRequest = z.input<typeof setManyConnectionsSchema>;
+
+export const setManyResultSchema = z.object({ created: z.number(), changed: z.number(), removed: z.number() });
+
 export const connectionQuerySchema = z
   .object({ of: z.string().min(1).optional(), flow: z.string().min(1).optional(), unflowed: z.enum(["true", "false"]).optional() })
   .strict();

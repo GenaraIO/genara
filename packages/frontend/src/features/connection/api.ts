@@ -2,14 +2,14 @@ import { projectAxios } from "@/api/client";
 import { parseResponse } from "@/api/parseResponse";
 import { API_ENDPOINTS } from "@core/utils/constants";
 import {
-  bulkConnectionSchema,
-  bulkResultSchema,
   connectionResultSchema,
   connectionsResponseSchema,
   createConnectionSchema,
-  type BulkConnectionRequest,
+  setManyConnectionsSchema,
+  setManyResultSchema,
   type ConnectionResponse,
   type CreateConnectionRequest,
+  type SetManyConnectionsRequest,
 } from "@core/schemas/connection";
 import { serviceDependenciesSchema, type ServiceDependency } from "@core/schemas/flow";
 import { canDeleteResultSchema, type CanDeleteResult } from "@core/schemas/reference-check";
@@ -17,7 +17,7 @@ import { buildCascadeParams } from "@/utils/deletePlan";
 import type { z } from "zod";
 
 export type ConnectionFilter = { of?: string; flow?: string; unflowed?: boolean };
-export type BulkResult = z.infer<typeof bulkResultSchema>;
+export type SetManyResult = z.infer<typeof setManyResultSchema>;
 
 export const getConnections = async (projectId: string, filter: ConnectionFilter = {}): Promise<ConnectionResponse[]> => {
   const params = {
@@ -48,18 +48,10 @@ export const deleteConnection = async (projectId: string, id: string, plan?: str
   await projectAxios.delete(API_ENDPOINTS.CONNECTIONS.ITEM(projectId, id), { params: buildCascadeParams(plan) });
 };
 
-export const grantAll = async (projectId: string, input: BulkConnectionRequest): Promise<BulkResult> => {
-  const { data } = await projectAxios.post(API_ENDPOINTS.CONNECTIONS.GRANT_ALL(projectId), bulkConnectionSchema.parse(input));
-  return parseResponse(bulkResultSchema, data, "POST /connections/grant-all");
-};
-
-export const revokeAll = async (
-  projectId: string,
-  input: Pick<BulkConnectionRequest, "from" | "serviceId">,
-  plan?: string,
-): Promise<BulkResult> => {
-  const { data } = await projectAxios.post(API_ENDPOINTS.CONNECTIONS.REVOKE_ALL(projectId), { from: input.from, serviceId: input.serviceId }, { params: buildCascadeParams(plan) });
-  return parseResponse(bulkResultSchema, data, "POST /connections/revoke-all");
+/** Every change of one save, all or none; with the plan of a refusal, what is deleted also leaves the flows that draw it. */
+export const setManyConnections = async (projectId: string, input: SetManyConnectionsRequest, plan?: string): Promise<SetManyResult> => {
+  const { data } = await projectAxios.post(API_ENDPOINTS.CONNECTIONS.SET_MANY(projectId), setManyConnectionsSchema.parse(input), { params: buildCascadeParams(plan) });
+  return parseResponse(setManyResultSchema, data, "POST /connections/set-many");
 };
 
 export const getServiceDependencies = async (projectId: string): Promise<ServiceDependency[]> => {

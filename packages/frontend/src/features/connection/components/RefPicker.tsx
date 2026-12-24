@@ -20,11 +20,10 @@ type Props = {
   palette: FlowPalette;
   value: PickedRef;
   onChange: (value: PickedRef) => void;
-  kinds?: readonly ElementTypeName[];
 };
 
 /** Picks one element of the project: its kind, then which one. */
-export default function RefPicker({ label, palette, value, onChange, kinds = ALL_KINDS }: Props) {
+export default function RefPicker({ label, palette, value, onChange }: Props) {
   const t = useT("connection");
   const entries = palette[PALETTE_KEY[value.type]];
   const grouped = value.type === "endpoint" || value.type === "function";
@@ -35,7 +34,7 @@ export default function RefPicker({ label, palette, value, onChange, kinds = ALL
           ariaLabel={t("picker.kind", { label })}
           value={value.type}
           onValueChange={(type) => onChange({ type: type as ElementTypeName, id: "" })}
-          options={kinds.map((kind) => ({ value: kind, label: t(`kind.${kind}`) }))}
+          options={ALL_KINDS.map((kind) => ({ value: kind, label: t(`kind.${kind}`) }))}
         />
       </Select.Root>
       <Select.Root label={"\u00a0"}>

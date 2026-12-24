@@ -1,0 +1,142 @@
+import { refKey, type ElementRef } from "@genara-io/model";
+import type { ConnectionResponse, WorkloadResponse } from "@core/schemas/connection";
+import type { ElementTypeName, FlowPalette, PaletteEntry } from "@core/schemas/flow";
+
+/** An element that can stand at the end of a connection. */
+export type End = { key: string; ref: ElementRef; type: ElementTypeName; label: string; detail?: string; serviceId?: string };
+
+export type ServiceNode = { id: string; name: string; workloadId: string; elements: End[] };
+
+/** Services that run as one process. A service in no workload is one of its own, under the id of the service. */
+export type WorkloadNode = { id: string; name: string; services: ServiceNode[] };
+
+export type Graph = {
+  ends: ReadonlyMap<string, End>;
+  services: ServiceNode[];
+  workloads: WorkloadNode[];
+  /** The kinds outside a service, by name. */
+  outside: Record<"actor" | "cronJob" | "externalTool" | "event" | "database", End[]>;
+  /** One end per tool operation some connection names, beside the tool as a whole. */
+  toolOperations: End[];
+};
+
+/** A connection with its two ends resolved. */
+export type Edge = { key: string; id: string; from: End; to: End; access?: "read" | "readwrite"; flows: { id: string; name: string }[] };
+
+/** How a call travels: derived from the two ends and their workloads, never stored. */
+export const LINK_KINDS = ["http", "rpc", "event", "local", "database", "tool", "schedule"] as const;
+export type LinkKind = (typeof LINK_KINDS)[number];
+
+/** What talks to what. An event joins its senders and its receivers; `edges` are the connections behind the link. */
+export type Link = { from: End; to: End; via?: End; kind: LinkKind; edges: Edge[] };
+
+const byLabel = (a: End, b: End) => a.label.localeCompare(b.label);
+
+/** `GET /orders/:id` in its two parts. */
+export const splitEndpoint = (label: string): { method: string; path: string } => {
+  const at = label.indexOf(" ");
+  return at < 0 ? { method: "", path: label } : { method: label.slice(0, at), path: label.slice(at + 1) };
+};
+
+// Endpoints by path, then functions by name.
+const byElement = (a: End, b: End) =>
+  a.type !== b.type
+    ? a.type === "endpoint"
+      ? -1
+      : 1
+    : a.type === "endpoint"
+      ? splitEndpoint(a.label).path.localeCompare(splitEndpoint(b.label).path) || byLabel(a, b)
+      : byLabel(a, b);
+
+const toEnd = (type: ElementTypeName, entry: PaletteEntry): End => {
+  const ref: ElementRef = { type, id: entry.id };
+  return { key: refKey(ref), ref, type, label: entry.label, ...(entry.detail ? { detail: entry.detail } : {}), ...(entry.serviceId ? { serviceId: entry.serviceId } : {}) };
+};
+
+export function buildGraph(palette: FlowPalette, workloads: Pick<WorkloadResponse, "id" | "name" | "serviceIds">[], connections: ConnectionResponse[]): Graph {
+  const elements = [...palette.endpoints.map((entry) => toEnd("endpoint", entry)), ...palette.functions.map((entry) => toEnd("function", entry))].sort(byElement);
+  const elementsOf = new Map<string, End[]>();
+  for (const end of elements) if (end.serviceId) elementsOf.set(end.serviceId, [...(elementsOf.get(end.serviceId) ?? []), end]);
+
+  const names = new Map(palette.services.map((service) => [service.id, service.name]));
+  const node = (id: string, workloadId: string): ServiceNode => ({ id, name: names.get(id) ?? id, workloadId, elements: elementsOf.get(id) ?? [] });
+  const grouped = new Set(workloads.flatMap((workload) => workload.serviceIds));
+  const nodes: WorkloadNode[] = [
+    ...workloads.map((workload) => ({ id: workload.id, name: workload.name, services: workload.serviceIds.filter((id) => names.has(id)).map((id) => node(id, workload.id)) })),
+    ...palette.services.filter((service) => !grouped.has(service.id)).map((service) => ({ id: service.id, name: service.name, services: [node(service.id, service.id)] })),
+  ].sort((a, b) => a.name.localeCompare(b.name));
+
+  const outside = {
+    actor: palette.actors.map((entry) => toEnd("actor", entry)),
+    cronJob: palette.cronJobs.map((entry) => toEnd("cronJob", entry)).sort(byLabel),
+    externalTool: palette.tools.map((entry) => toEnd("externalTool", entry)).sort(byLabel),
+    event: palette.events.map((entry) => toEnd("event", entry)).sort(byLabel),
+    database: palette.databases.map((entry) => toEnd("database", entry)).sort(byLabel),
+  };
+  const ends = new Map([...elements, ...Object.values(outside).flat()].map((end) => [end.key, end]));
+  // The palette lists tools as a whole; an operation is known from the connections that name it.
+  const toolOperations: End[] = [];
+  for (const { from, to } of connections) {
+    for (const { type, id, endpointKey } of [from, to]) {
+      if (!endpointKey) continue;
+      const tool = ends.get(refKey({ type, id }));
+      const ref: ElementRef = { type: "externalTool", id, endpointKey };
+      if (!tool || ends.has(refKey(ref))) continue;
+      const end: End = { key: refKey(ref), ref, type: "externalTool", label: `${tool.label} · ${endpointKey}` };
+      ends.set(end.key, end);
+      toolOperations.push(end);
+    }
+  }
+  return { ends, services: nodes.flatMap((workload) => workload.services), workloads: nodes, outside, toolOperations: toolOperations.sort(byLabel) };
+}
+
+export const pairKey = (from: Pick<End, "key">, to: Pick<End, "key">): string => `${from.key}>${to.key}`;
+
+const keyOf = ({ type, id, endpointKey }: ConnectionResponse["from"]) => refKey({ type, id, ...(endpointKey ? { endpointKey } : {}) } as ElementRef);
+
+/** The connections whose two ends the project has. */
+export function buildEdges(graph: Graph, connections: ConnectionResponse[]): Edge[] {
+  return connections.flatMap((connection) => {
+    const from = graph.ends.get(keyOf(connection.from));
+    const to = graph.ends.get(keyOf(connection.to));
+    if (!from || !to) return [];
+    return [{ key: pairKey(from, to), id: connection.id, from, to, ...(to.type === "database" ? { access: connection.access ?? ("readwrite" as const) } : {}), flows: connection.flows }];
+  });
+}
+
+export function workloadLookup(graph: Graph): (end: End) => string | undefined {
+  const of = new Map(graph.services.map((service) => [service.id, service.workloadId]));
+  return (end) => (end.serviceId ? of.get(end.serviceId) : undefined);
+}
+
+export function kindOf(from: End, to: End, workloadOf: (end: End) => string | undefined): LinkKind {
+  if (from.type === "event" || to.type === "event") return "event";
+  if (to.type === "database") return "database";
+  if (from.type === "externalTool" || to.type === "externalTool") return "tool";
+  if (from.type === "cronJob") return "schedule";
+  if (workloadOf(from) !== undefined && workloadOf(from) === workloadOf(to)) return "local";
+  return to.type === "function" ? "rpc" : "http";
+}
+
+/** An event nobody receives, or nobody sends, stays an end of its own link: its connection would be lost otherwise. */
+export function buildLinks(graph: Graph, edges: Edge[]): Link[] {
+  const workloadOf = workloadLookup(graph);
+  const receivers = new Map<string, Edge[]>();
+  for (const edge of edges) if (edge.from.type === "event") receivers.set(edge.from.key, [...(receivers.get(edge.from.key) ?? []), edge]);
+  const sent = new Set<string>();
+  const links: Link[] = [];
+  for (const edge of edges) {
+    if (edge.from.type === "event") continue;
+    const heard = edge.to.type === "event" ? receivers.get(edge.to.key) : undefined;
+    if (edge.to.type === "event") sent.add(edge.to.key);
+    if (heard) for (const next of heard) links.push({ from: edge.from, to: next.to, via: edge.to, kind: "event", edges: [edge, next] });
+    else links.push({ from: edge.from, to: edge.to, kind: kindOf(edge.from, edge.to, workloadOf), edges: [edge] });
+  }
+  for (const [event, heard] of receivers) if (!sent.has(event)) for (const edge of heard) links.push({ from: edge.from, to: edge.to, kind: "event", edges: [edge] });
+  return links;
+}
+
+export const isUnflowed = (edges: Pick<Edge, "flows">[]): boolean => edges.some((edge) => edge.flows.length === 0);
+
+/** The names of the flows that draw the connections, each once. */
+export const flowNames = (edges: Pick<Edge, "flows">[]): string[] => [...new Set(edges.flatMap((edge) => edge.flows.map((flow) => flow.name)))];

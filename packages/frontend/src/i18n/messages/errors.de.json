@@ -706,6 +706,7 @@
     "ERR_CONNECTION_END_NOT_FOUND": "Ein Ende der Verbindung gibt es in diesem Projekt nicht.",
     "ERR_CONNECTION_PAIR_NOT_ALLOWED": "Diese beiden lassen sich in keiner Richtung verbinden.",
     "ERR_CONNECTION_ACCESS_ONLY_DATABASE": "Nur eine Verbindung zu einer Datenbank hat eine Zugriffsstufe.",
+    "ERR_CONNECTION_SET_AND_REMOVED": "Eine Verbindung wird in diesem Speichern gesetzt und zugleich entfernt. Lade die Seite neu und versuche es noch einmal.",
     "ERR_CONNECTION_IN_FLOWS": "Flows zeichnen diese Verbindung noch. Bestätige, um sie auch dort herauszunehmen.",
     "ERR_SERVICE_HAS_NO_RECEIVER": "Dieser Service hat keinen Endpunkt und keine Funktion, mit denen sich etwas verbinden ließe.",
     "ERR_ACTOR_NOT_FOUND": "Diesen Akteur gibt es nicht mehr.",

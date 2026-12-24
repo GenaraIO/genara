@@ -5,6 +5,7 @@ import {
   bulkConnectionSchema,
   createActorSchema,
   createConnectionSchema,
+  setManyConnectionsSchema,
   createWorkloadSchema,
   updateActorSchema,
   updateWorkloadSchema,
@@ -233,6 +234,34 @@ function handleConnections({ method, body, query }: MockRequest, slug: string, r
     const views = rows.map((row) => viewConnection(slug, row, labels));
     removeConnections(slug, new Set(rows.map((row) => row.id)));
     return ok({ created: 0, existing: 0, removed: rows.length, connections: views });
+  }
+  if (id === "set-many" && method === "POST") {
+    const invalid = rejected(setManyConnectionsSchema, body);
+    if (invalid) return invalid;
+    const input = setManyConnectionsSchema.parse(body);
+    const pairs: { from: Ref; to: Ref; access?: "read" | "readwrite" }[] = [];
+    for (const { from, to, access } of input.set) {
+      const pair = orientPair(from, to);
+      if (!pair) return fail(422, "ERR_CONNECTION_PAIR_NOT_ALLOWED", { from: from.type, to: to.type });
+      pairs.push({ ...pair, access });
+    }
+    const existing = new Set(connectionsOf(slug).map((connection) => connection.id));
+    const removing = input.remove.filter((entry) => existing.has(entry));
+    const refused = refuse(query, connectionsCanDelete(slug, removing), "ERR_CONNECTION_IN_FLOWS");
+    if (refused) return refused;
+    removeConnections(slug, new Set(removing));
+    const result = { created: 0, changed: 0, removed: removing.length };
+    for (const { from, to, access } of pairs) {
+      const level = to.type === "database" ? (access ?? "readwrite") : undefined;
+      const { connection, created: isNew } = upsertConnection(slug, from, to, level);
+      if (isNew) result.created += 1;
+      else if (level && connection.access !== level) {
+        connection.access = level;
+        connection.updatedAt = now();
+        result.changed += 1;
+      }
+    }
+    return ok(result);
   }
   if (id === "service-dependencies" && method === "GET") return ok(serviceDependencies(slug, labels));
 

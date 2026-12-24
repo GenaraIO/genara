@@ -2,15 +2,14 @@
 
 import { skipToken, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { qk } from "@/api/queryKeys";
-import type { BulkConnectionRequest, CreateConnectionRequest } from "@core/schemas/connection";
+import type { CreateConnectionRequest, SetManyConnectionsRequest } from "@core/schemas/connection";
 import {
   createConnection,
   deleteConnection,
   getConnectionCanDelete,
   getConnections,
   getServiceDependencies,
-  grantAll,
-  revokeAll,
+  setManyConnections,
   type ConnectionFilter,
 } from "./api";
 
@@ -61,11 +60,11 @@ export function useConnectionMutations(projectId: string) {
     mutationFn: (vars: { id: string; plan?: string }) => deleteConnection(projectId, vars.id, vars.plan),
     onSettled: invalidate,
   });
-  const grant = useMutation({ mutationFn: (data: BulkConnectionRequest) => grantAll(projectId, data), onSuccess: invalidate });
-  const revoke = useMutation({
-    mutationFn: (vars: { data: Pick<BulkConnectionRequest, "from" | "serviceId">; plan?: string }) => revokeAll(projectId, vars.data, vars.plan),
-    onSettled: invalidate,
+  const setMany = useMutation({
+    mutationFn: (vars: { data: SetManyConnectionsRequest; plan?: string }) => setManyConnections(projectId, vars.data, vars.plan),
+    // Awaited: the unsaved marks go when the lists show what was saved.
+    onSuccess: invalidate,
   });
 
-  return { create, remove, grant, revoke };
+  return { create, remove, setMany };
 }

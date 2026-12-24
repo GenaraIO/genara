@@ -111,18 +111,19 @@ export const connectionSnapshot = (row: ConnectionRow) => ({ id: row.id, from: f
 
 /**
  * The connection between the two ends, created or found; an access given raises a database connection to it, never
- * lowers it (the higher level wins, as two arrows did). `created` says whether it is new.
+ * lowers it (the higher level wins, as two arrows did), unless `exact` asks for this very level. `created` says whether
+ * it is new, `changed` whether its access moved.
  */
-export async function upsertConnection(tx: Prisma.TransactionClient, projectId: string, from: ElementRef, to: ElementRef, access?: AccessLevel): Promise<{ row: ConnectionRow; created: boolean }> {
+export async function upsertConnection(tx: Prisma.TransactionClient, projectId: string, from: ElementRef, to: ElementRef, access?: AccessLevel, exact = false): Promise<{ row: ConnectionRow; created: boolean; changed: boolean }> {
   const id = connectionIdOf(from, to);
-  const level = to.type === 'database' ? access : undefined;
+  const level = to.type === 'database' ? (access ?? (exact ? 'readwrite' : undefined)) : undefined;
   const existing = await tx.connection.findFirst({ where: { id, project_id: projectId } });
   if (existing) {
     const current = existing.access === 'read' ? 'read' : 'readwrite';
-    if (!level || ACCESS_RANK[level] <= ACCESS_RANK[current]) return { row: existing, created: false };
+    if (!level || level === current || (!exact && ACCESS_RANK[level] < ACCESS_RANK[current])) return { row: existing, created: false, changed: false };
     const row = await tx.connection.update({ where: { id }, data: { access: level === 'readwrite' ? null : level, updated_at: new Date() } });
     await recordVersion(tx, { projectId, entityType: 'CONNECTION', entityId: id, entityName: id, action: 'UPDATED', state: connectionSnapshot(row) });
-    return { row, created: false };
+    return { row, created: false, changed: true };
   }
   const now = new Date();
   const row = await tx.connection.create({
@@ -136,7 +137,7 @@ export async function upsertConnection(tx: Prisma.TransactionClient, projectId: 
     },
   });
   await recordVersion(tx, { projectId, entityType: 'CONNECTION', entityId: id, entityName: id, action: 'CREATED', state: connectionSnapshot(row) });
-  return { row, created: true };
+  return { row, created: true, changed: false };
 }
 
 /** World and Signed in, which every project has: made when missing. */

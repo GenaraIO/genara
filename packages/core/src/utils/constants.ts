@@ -51,8 +51,7 @@ export const API_ENDPOINTS = {
     LIST: (projectId: string) => `/${projectId}/connections`,
     ITEM: (projectId: string, id: string) => `/${projectId}/connections/${id}`,
     CAN_DELETE: (projectId: string, id: string) => `/${projectId}/connections/${id}/can-delete`,
-    GRANT_ALL: (projectId: string) => `/${projectId}/connections/grant-all`,
-    REVOKE_ALL: (projectId: string) => `/${projectId}/connections/revoke-all`,
+    SET_MANY: (projectId: string) => `/${projectId}/connections/set-many`,
     SERVICE_DEPENDENCIES: (projectId: string) => `/${projectId}/connections/service-dependencies`,
   },
   ACTORS: {

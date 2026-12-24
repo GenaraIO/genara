@@ -1,0 +1,151 @@
+import type { ElementTypeName } from "@core/schemas/flow";
+import { workloadLookup, type End, type Graph, type Link, type LinkKind } from "./model";
+
+/** One workload from the inside: who calls in on the left, its services in the middle, what it uses on the right. */
+
+export type Side = "in" | "own" | "out";
+export type DetailRow = {
+  key: string;
+  side: Side;
+  /** The element, or the event a call travels as. */
+  end: End;
+  /** With an event: who sends it (left) or what it starts (right). */
+  far: End[];
+  links: Link[];
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+};
+export type DetailBox = { key: string; side: Side; x: number; y: number; w: number; h: number } & (
+  | { type: "service"; name: string; workloadId?: string }
+  | { type: ElementTypeName }
+);
+export type DetailLine = { key: string; kind: LinkKind; path: string; links: Link[] };
+export type Detail = { boxes: DetailBox[]; rows: DetailRow[]; lines: DetailLine[]; columns: Record<Side, number>; width: number; height: number };
+
+export const HEAD_HEIGHT = 34;
+const TOP = 46;
+const ROW = 30;
+const ROW_WITH_EVENT = 42;
+const PAD = 24;
+const SIDE_WIDTH = 256;
+const OWN_WIDTH = 330;
+/** Free on the left of the middle cards, for the calls that stay inside. */
+const GUTTER = 26;
+export const MIN_DETAIL_WIDTH = 1060;
+const GROUP_ORDER: DetailBox["type"][] = ["service", "actor", "cronJob", "database", "externalTool", "event", "endpoint", "function"];
+
+/** Every link with an end in the workload, by the side it is drawn on. */
+export function splitLinks(graph: Graph, links: Link[], workloadId: string): Record<Side, Link[]> {
+  const workloadOf = workloadLookup(graph);
+  const sides: Record<Side, Link[]> = { in: [], own: [], out: [] };
+  for (const link of links) {
+    const from = workloadOf(link.from) === workloadId;
+    const to = workloadOf(link.to) === workloadId;
+    if (from && to) sides.own.push(link);
+    else if (to) sides.in.push(link);
+    else if (from) sides.out.push(link);
+  }
+  return sides;
+}
+
+export function buildDetail(graph: Graph, links: Link[], workloadId: string, available: number): Detail {
+  const workload = graph.workloads.find((entry) => entry.id === workloadId);
+  const sides = splitLinks(graph, links, workloadId);
+  const width = Math.max(MIN_DETAIL_WIDTH, available);
+  const columns: Record<Side, number> = { in: PAD, own: Math.round((width - OWN_WIDTH) / 2), out: width - PAD - SIDE_WIDTH };
+  const services = new Map(graph.services.map((service) => [service.id, service]));
+  const names = new Map(graph.workloads.map((entry) => [entry.id, entry.name]));
+  const boxes: DetailBox[] = [];
+  const rows: DetailRow[] = [];
+
+  const buildColumn = (side: "in" | "out"): number => {
+    const groups = new Map<string, { box: { type: "service"; name: string; workloadId: string } | { type: ElementTypeName }; rows: Map<string, DetailRow> }>();
+    for (const link of sides[side]) {
+      const far = side === "in" ? link.from : link.to;
+      const service = far.serviceId ? services.get(far.serviceId) : undefined;
+      const groupKey = service ? service.workloadId : far.type;
+      const entry = groups.get(groupKey) ?? {
+        box: service ? { type: "service" as const, name: names.get(service.workloadId) ?? service.name, workloadId: service.workloadId } : { type: far.type },
+        rows: new Map<string, DetailRow>(),
+      };
+      groups.set(groupKey, entry);
+      // An event is one row on the way in; on the way out it is one per element it starts.
+      const rowKey = `${side} ${link.via ? (side === "in" ? link.via.key : `${link.via.key}>${far.key}`) : far.key}`;
+      const row = entry.rows.get(rowKey) ?? { key: rowKey, side, end: link.via ?? far, far: [], links: [], x: columns[side] + 6, y: 0, w: SIDE_WIDTH - 12, h: link.via ? ROW_WITH_EVENT : ROW };
+      if (link.via && !row.far.some((end) => end.key === far.key)) row.far.push(far);
+      row.links.push(link);
+      entry.rows.set(rowKey, row);
+    }
+    let y = TOP;
+    // Other workloads first, then what is outside.
+    for (const [key, entry] of [...groups].sort(([, a], [, b]) => GROUP_ORDER.indexOf(a.box.type) - GROUP_ORDER.indexOf(b.box.type))) {
+      const top = y;
+      y += HEAD_HEIGHT;
+      for (const row of entry.rows.values()) {
+        row.y = y;
+        rows.push(row);
+        y += row.h;
+      }
+      y += 7;
+      boxes.push({ key: `${side} ${key}`, side, x: columns[side], y: top, w: SIDE_WIDTH, h: y - top, ...entry.box });
+      y += 14;
+    }
+    return y;
+  };
+
+  const heights = [buildColumn("in"), buildColumn("out")];
+  let y = TOP;
+  for (const service of workload?.services ?? []) {
+    const top = y;
+    y += HEAD_HEIGHT;
+    for (const end of service.elements) {
+      rows.push({ key: end.key, side: "own", end, far: [], links: links.filter((link) => link.from.key === end.key || link.to.key === end.key), x: columns.own + GUTTER, y, w: OWN_WIDTH - GUTTER - 6, h: ROW });
+      y += ROW;
+    }
+    y += 9;
+    boxes.push({ key: `own ${service.id}`, side: "own", x: columns.own, y: top, w: OWN_WIDTH, h: y - top, type: "service", name: service.name });
+    y += 12;
+  }
+
+  const middle = (row: DetailRow) => row.y + row.h / 2;
+  const own = new Map(rows.filter((row) => row.side === "own").map((row) => [row.end.key, row]));
+  const outer = new Map(rows.filter((row) => row.side !== "own").flatMap((row) => row.links.map((link) => [link, row] as const)));
+  const lines = new Map<string, DetailLine>();
+  const draw = (link: Link, path: string) => {
+    const line = lines.get(path) ?? { key: path, kind: link.kind, path, links: [] };
+    line.links.push(link);
+    lines.set(path, line);
+  };
+  const curve = (ax: number, ay: number, bx: number, by: number) => `M${ax},${ay} C${(ax + bx) / 2},${ay} ${(ax + bx) / 2},${by} ${bx},${by}`;
+  for (const link of sides.in) draw(link, curve(columns.in + SIDE_WIDTH, middle(outer.get(link)!), columns.own, middle(own.get(link.to.key)!)));
+  for (const link of sides.out) draw(link, curve(columns.own + OWN_WIDTH, middle(own.get(link.from.key)!), columns.out, middle(outer.get(link)!)));
+  for (const link of sides.own) {
+    const from = middle(own.get(link.from.key)!);
+    const to = middle(own.get(link.to.key)!);
+    const x = columns.own + GUTTER;
+    const bend = Math.min(GUTTER, 11 + Math.abs(to - from) / 12);
+    draw(link, link.from.key === link.to.key ? `M${x},${from - 7} C${x - 18},${from - 7} ${x - 18},${from + 7} ${x},${from + 7}` : `M${x},${from} C${x - bend},${from} ${x - bend},${to} ${x},${to}`);
+  }
+  return { boxes, rows, lines: [...lines.values()], columns, width, height: Math.max(...heights, y) };
+}
+
+/** What calls the element, and everything that follows from it inside its workload. */
+export function traceLinks(graph: Graph, links: Link[], workloadId: string, key: string): Set<Link> {
+  const workloadOf = workloadLookup(graph);
+  const byCaller = new Map<string, Link[]>();
+  for (const link of links) byCaller.set(link.from.key, [...(byCaller.get(link.from.key) ?? []), link]);
+  const lit = new Set(links.filter((link) => link.to.key === key));
+  const seen = new Set([key]);
+  const queue = [key];
+  while (queue.length > 0) {
+    for (const link of byCaller.get(queue.shift()!) ?? []) {
+      lit.add(link);
+      if (workloadOf(link.to) !== workloadId || seen.has(link.to.key)) continue;
+      seen.add(link.to.key);
+      queue.push(link.to.key);
+    }
+  }
+  return lit;
+}

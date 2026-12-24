@@ -695,6 +695,7 @@
     "ERR_CONNECTION_END_NOT_FOUND": "One end of the connection doesn't exist in this project.",
     "ERR_CONNECTION_PAIR_NOT_ALLOWED": "These two can't be connected in either direction.",
     "ERR_CONNECTION_ACCESS_ONLY_DATABASE": "Only a connection into a database has an access level.",
+    "ERR_CONNECTION_SET_AND_REMOVED": "A connection is both set and removed in this save. Reload the page and try again.",
     "ERR_CONNECTION_IN_FLOWS": "Flows still draw this connection. Confirm to take it out of them too.",
     "ERR_SERVICE_HAS_NO_RECEIVER": "This service has no endpoint and no function to connect to.",
     "ERR_ACTOR_NOT_FOUND": "This actor doesn't exist any more.",

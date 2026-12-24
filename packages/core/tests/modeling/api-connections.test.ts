@@ -83,6 +83,35 @@ describe('connections', () => {
     expect((await connect({ type: 'service', id: api } as Ref, ep(signup))).status).toBe(400);
   });
 
+  it('saves many changes at once: makes, sets the access also down, deletes, and keeps a changed one in its flows', async () => {
+    const setMany = (body: Record<string, unknown>, query = '') => call('POST', `project/${slug}/connections/set-many`, body, query);
+    const database = { type: 'database', id: databaseId };
+    const drawnFlow = await createFlow('Many');
+    const drawn = bodyOf<{ connection: Connection }>(await connect(fn(sync), database, { access: 'readwrite', flowId: drawnFlow.id })).connection;
+    const gone = bodyOf<{ connection: Connection }>(await connect(ep(page), fn(sync))).connection;
+
+    // Nothing is written when one pair is refused.
+    const refused = await setMany({ set: [{ from: ep(me), to: ep(signup) }, { from: database, to: database }], remove: [gone.id] });
+    expect(refused.body).toMatchObject({ code: 'ERR_CONNECTION_PAIR_NOT_ALLOWED' });
+    expect((await call('GET', `project/${slug}/connections/${gone.id}`)).status).toBe(200);
+    expect((await setMany({ set: [{ from: ep(page), to: fn(sync) }], remove: [gone.id] })).body).toMatchObject({ code: 'ERR_CONNECTION_SET_AND_REMOVED' });
+
+    const saved = await setMany({ set: [{ from: ep(me), to: ep(signup) }, { from: fn(sync), to: database, access: 'read' }], remove: [gone.id, 'cn_gone'] });
+    expect(saved.body).toEqual({ created: 1, changed: 1, removed: 1 });
+    const lowered = bodyOf<Connection>(await call('GET', `project/${slug}/connections/${drawn.id}`));
+    expect([lowered.access, lowered.flows.map((flow) => flow.id)]).toEqual(['read', [drawnFlow.id]]);
+    expect((await setMany({ set: [{ from: fn(sync), to: database, access: 'read' }] })).body).toEqual({ created: 0, changed: 0, removed: 0 });
+
+    // A flow still draws it: the answer carries the plan, and with the plan the save goes through.
+    const blocked = await setMany({ set: [], remove: [drawn.id] });
+    expect(blocked).toMatchObject({ status: 409, body: { code: 'ERR_CONNECTION_IN_FLOWS' } });
+    const { planHash } = bodyOf<{ params: { planHash: string } }>(blocked).params;
+    expect((await setMany({ remove: [drawn.id] }, `cascade=true&plan=${planHash}`)).body).toMatchObject({ removed: 1 });
+    expect((await readFlow(drawnFlow.id)).edges).toEqual([]);
+    await call('DELETE', `project/${slug}/flows/${drawnFlow.id}`);
+    await setMany({ set: [{ from: fn(sync), to: database }], remove: [connectionIdOf({ type: 'endpoint', id: me }, { type: 'endpoint', id: signup })] });
+  });
+
   it('lists the connections of an element, of a flow and those no flow draws', async () => {
     const flow = await createFlow('Signup');
     await connect(ep(page), ep(signup), { flowId: flow.id });

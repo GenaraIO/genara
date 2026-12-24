@@ -30,7 +30,17 @@ export const ROUTES = {
   projectEnvironmentVariable: (ref: ProjectRef, key: string) =>
     `/project/${ref}/variables/${encodeURIComponent(key)}`,
   projectConnections: (ref: ProjectRef) => `/project/${ref}/connections`,
-  projectActors: (ref: ProjectRef) => `/project/${ref}/connections?tab=actors`,
+  projectWorkloadConnections: (ref: ProjectRef, workloadId: string, element?: string) =>
+    `/project/${ref}/connections/${encodeURIComponent(workloadId)}${element ? `?element=${encodeURIComponent(element)}` : ""}`,
+  /** `of` is the chosen element or service, `type:id`; `unflowed` shows only connections no flow draws. */
+  projectAccess: (ref: ProjectRef, view: { by?: "caller" | "receiver"; of?: string; unflowed?: boolean } = {}) => {
+    const query = new URLSearchParams();
+    if (view.by === "receiver") query.set("by", view.by);
+    if (view.of) query.set("of", view.of);
+    if (view.unflowed) query.set("unflowed", "true");
+    return `/project/${ref}/connections/access${query.size > 0 ? `?${query.toString()}` : ""}`;
+  },
+  projectActors: (ref: ProjectRef) => `/project/${ref}/connections/actors`,
   projectWorkloads: (ref: ProjectRef) => `/project/${ref}/workloads`,
   projectExport: (ref: ProjectRef) => `/project/${ref}/export`,
   projectDeployment: (ref: ProjectRef) => `/project/${ref}/deployment`,
