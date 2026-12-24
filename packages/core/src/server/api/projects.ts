@@ -1,6 +1,7 @@
 import { getDb } from '../../db';
 import { buildSlug, createProject, pickFreeSlug } from '../../projects';
 import { pickFreeFolder, ProjectFolderError, projectsRoot, resolveProjectFolder } from '../../project-folder';
+import { matchPin } from '../../plugins/pins';
 import { PREDEFINED_TYPES } from '../../modeling/predefined';
 import { PROJECT_DESCRIPTION_MAX } from '../../schemas/project';
 import { conflict, created, notFound, ok, readString, refused, type ApiRequest, type ApiResponse } from './respond';
@@ -60,9 +61,9 @@ async function listProjects(request: ApiRequest): Promise<ApiResponse> {
   const page = Math.max(1, Number(request.query.get('page') ?? 1));
   const limit = Math.min(200, Math.max(1, Number(request.query.get('limit') ?? 20)));
   const search = (request.query.get('search') ?? '').trim().toLowerCase();
-  const plugins = new Set((request.query.get('plugins') ?? '').split(',').filter(Boolean));
+  const plugins = (request.query.get('plugins') ?? '').split(',').filter(Boolean);
   const all = await readListedProjects();
-  const rows = all.filter((row) => row.name.toLowerCase().includes(search) && (plugins.size === 0 || row.plugin_installation.some((plugin) => plugins.has(plugin.plugin_id))));
+  const rows = all.filter((row) => row.name.toLowerCase().includes(search) && (plugins.length === 0 || row.plugin_installation.some((plugin) => matchPin(plugin.plugin_id, plugins) !== undefined)));
   const order = SORTS[request.query.get('sort') ?? ''];
   if (order) rows.sort(order);
   const data = rows.slice((page - 1) * limit, page * limit).map((row) => ({ ...buildProjectResponse(row), serviceCount: row._count.service, endpointCount: row._count.endpoint, pluginIds: pluginIdsOf([row]) }));
