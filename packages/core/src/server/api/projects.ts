@@ -33,15 +33,40 @@ const buildProjectResponse = (row: ProjectRow) => ({
 const folderRefusal = (error: ProjectFolderError): ApiResponse =>
   error.apiCode === 'ERR_PROJECT_FOLDER_IN_USE' ? conflict('folder', error.apiCode) : refused('folder', error.apiCode);
 
+type ListedProject = Awaited<ReturnType<typeof readListedProjects>>[number];
+
+const readListedProjects = () =>
+  getDb().project.findMany({
+    where: { deleted_at: null },
+    orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
+    include: { _count: { select: { service: true, endpoint: true } }, plugin_installation: { where: { enabled: true }, select: { plugin_id: true } } },
+  });
+
+const byName = (a: ListedProject, b: ListedProject) => a.name.localeCompare(b.name);
+
+// The orders of the platform's list; any other value keeps the newest first.
+const SORTS: Record<string, (a: ListedProject, b: ListedProject) => number> = {
+  updated: (a, b) => b.updated_at.getTime() - a.updated_at.getTime(),
+  name: byName,
+  created: (a, b) => b.created_at.getTime() - a.created_at.getTime(),
+  services: (a, b) => b._count.service - a._count.service || byName(a, b),
+  endpoints: (a, b) => b._count.endpoint - a._count.endpoint || byName(a, b),
+};
+
+const pluginIdsOf = (rows: ListedProject[]): string[] => [...new Set(rows.flatMap((row) => row.plugin_installation.map((plugin) => plugin.plugin_id)))].sort();
+
+// Search, plugins (any of them) and sort work over every project, then the page is cut; the facets name what there is to filter by.
 async function listProjects(request: ApiRequest): Promise<ApiResponse> {
   const page = Math.max(1, Number(request.query.get('page') ?? 1));
   const limit = Math.min(200, Math.max(1, Number(request.query.get('limit') ?? 20)));
-  const where = { deleted_at: null };
-  const [rows, total] = await Promise.all([
-    getDb().project.findMany({ where, orderBy: { created_at: 'desc' }, skip: (page - 1) * limit, take: limit, include: { _count: { select: { service: true, endpoint: true } } } }),
-    getDb().project.count({ where }),
-  ]);
-  return ok({ data: rows.map((row) => ({ ...buildProjectResponse(row), serviceCount: row._count.service, endpointCount: row._count.endpoint })), total, page, limit });
+  const search = (request.query.get('search') ?? '').trim().toLowerCase();
+  const plugins = new Set((request.query.get('plugins') ?? '').split(',').filter(Boolean));
+  const all = await readListedProjects();
+  const rows = all.filter((row) => row.name.toLowerCase().includes(search) && (plugins.size === 0 || row.plugin_installation.some((plugin) => plugins.has(plugin.plugin_id))));
+  const order = SORTS[request.query.get('sort') ?? ''];
+  if (order) rows.sort(order);
+  const data = rows.slice((page - 1) * limit, page * limit).map((row) => ({ ...buildProjectResponse(row), serviceCount: row._count.service, endpointCount: row._count.endpoint, pluginIds: pluginIdsOf([row]) }));
+  return ok({ data, facets: { tags: [], pluginIds: pluginIdsOf(all) }, total: rows.length, page, limit });
 }
 
 async function createProjectFromRequest(request: ApiRequest): Promise<ApiResponse> {

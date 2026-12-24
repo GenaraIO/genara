@@ -10,6 +10,7 @@ process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 
 const { prepareData } = await import('../../src/server/data');
 const { handleApiRequest } = await import('../../src/server/api/router');
+const { getDb } = await import('../../src/db');
 
 const call = (method: string, path: string, body: Record<string, unknown> = {}, query = '') =>
   handleApiRequest({ method, segments: path.split('/').filter(Boolean), query: new URLSearchParams(query), body });
@@ -48,6 +49,30 @@ describe('project routes', () => {
     const counts = (slug: string) => data.filter((project) => project.slug === slug).map((project) => [project.serviceCount, project.endpointCount]);
     expect(counts('counted')).toEqual([[2, 1]]);
     expect(counts('bare')).toEqual([[0, 0]]);
+  });
+
+  it('searches, sorts, filters by plugin and pages the list, and names the plugins to filter by', async () => {
+    const make = async (name: string) => ((await call('POST', 'project', { name })).body as { id: string }).id;
+    const zebra = await make('List zebra');
+    const apple = await make('LIST Apple');
+    await make('list Öl');
+    await call('POST', `project/${zebra}/services`, { name: 'api' });
+    const now = new Date();
+    const install = (id: string, project_id: string, plugin_id: string, enabled: boolean) => getDb().pluginInstallation.create({ data: { id, project_id, plugin_id, version: '1.0.0', enabled, config: {}, service_ids: [], cron_job_ids: [], database_ids: [], tool_ids: [], created_at: now, updated_at: now } });
+    await install('p1', apple, 'genara/nestjs', true);
+    await install('p2', zebra, 'genara/fastapi', false);
+
+    const list = async (query: string) => (await call('GET', 'project', {}, query)).body as { data: { name: string; pluginIds: string[] }[]; total: number; facets: { pluginIds: string[] } };
+    const names = async (query: string) => (await list(query)).data.map((project) => project.name);
+    expect(await names('search=list&sort=name')).toEqual(['LIST Apple', 'list Öl', 'List zebra']);
+    expect(await names('search=ÖL')).toEqual(['list Öl']);
+    expect(await names('search=list&sort=services')).toEqual(['List zebra', 'LIST Apple', 'list Öl']);
+    expect(await names('search=list&sort=name&limit=2&page=2')).toEqual(['List zebra']);
+    expect((await list('search=list&limit=2')).total).toBe(3);
+    // A plugin that is switched off counts for nothing.
+    expect(await names('plugins=genara/nestjs,genara/fastapi')).toEqual(['LIST Apple']);
+    expect((await list('search=apple')).data[0]!.pluginIds).toEqual(['genara/nestjs']);
+    expect((await list('search=zebra')).facets.pluginIds).toEqual(['genara/nestjs']);
   });
 
   it('finds a project by a name only it has, case ignored, never by a name two share', async () => {
