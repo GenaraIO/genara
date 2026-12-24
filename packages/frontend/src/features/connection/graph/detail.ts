@@ -1,7 +1,7 @@
 import type { ElementTypeName } from "@core/schemas/flow";
-import { nodeLookup, type End, type Graph, type Link, type LinkKind } from "./model";
+import { nodeLookup, type End, type Graph, type Link, type LinkKind, type Scope } from "./model";
 
-/** One workload or external tool from the inside: who calls in on the left, itself in the middle, what it uses on the right. */
+/** One service or external tool from the inside: who calls in on the left, itself in the middle, what it uses on the right. */
 
 export type Side = "in" | "own" | "out";
 export type DetailRow = {
@@ -18,13 +18,15 @@ export type DetailRow = {
   h: number;
 };
 export type DetailBox = { key: string; side: Side; x: number; y: number; w: number; h: number } & (
-  // Carries its own name: a service or tool in the middle, the workload or tool it leads to on the sides.
+  // Carries its own name: what is open in the middle, the workload, service or tool it leads to on the sides.
   | { type: "service" | "externalTool"; name: string; nodeId?: string }
   | { type: Exclude<ElementTypeName, "externalTool"> }
 );
 type BoxKind = { type: "service" | "externalTool"; name: string; nodeId?: string } | { type: Exclude<ElementTypeName, "externalTool"> };
 export type DetailLine = { key: string; kind: LinkKind; path: string; links: Link[] };
-export type Detail = { boxes: DetailBox[]; rows: DetailRow[]; lines: DetailLine[]; columns: Record<Side, number>; width: number; height: number };
+/** The row that stands for the elements nothing calls and that use nothing. */
+export type DetailFold = { x: number; y: number; w: number; h: number; count: number; open: boolean };
+export type Detail = { boxes: DetailBox[]; rows: DetailRow[]; lines: DetailLine[]; fold?: DetailFold; columns: Record<Side, number>; width: number; height: number };
 
 export const HEAD_HEIGHT = 34;
 const TOP = 46;
@@ -35,16 +37,18 @@ const SIDE_WIDTH = 256;
 const OWN_WIDTH = 330;
 /** Free on the left of the middle cards, for the calls that stay inside. */
 const GUTTER = 26;
-export const MIN_DETAIL_WIDTH = 1060;
+const WIDTH = 1060;
+/** Fewer unused elements than this just stand there. */
+const FOLD_FROM = 4;
 const GROUP_ORDER: DetailBox["type"][] = ["service", "externalTool", "actor", "cronJob", "database", "event", "endpoint", "function"];
 
-/** Every link with an end in the workload, by the side it is drawn on. */
-export function splitLinks(graph: Graph, links: Link[], workloadId: string): Record<Side, Link[]> {
-  const nodeOf = nodeLookup(graph);
+/** Every link with an end in what is open, by the side it is drawn on. */
+export function splitLinks(graph: Graph, links: Link[], scope: Scope): Record<Side, Link[]> {
+  const nodeOf = nodeLookup(graph, scope.inside);
   const sides: Record<Side, Link[]> = { in: [], own: [], out: [] };
   for (const link of links) {
-    const from = nodeOf(link.from) === workloadId;
-    const to = nodeOf(link.to) === workloadId;
+    const from = nodeOf(link.from) === scope.id;
+    const to = nodeOf(link.to) === scope.id;
     if (from && to) sides.own.push(link);
     else if (to) sides.in.push(link);
     else if (from) sides.out.push(link);
@@ -52,15 +56,14 @@ export function splitLinks(graph: Graph, links: Link[], workloadId: string): Rec
   return sides;
 }
 
-export function buildDetail(graph: Graph, links: Link[], workloadId: string, available: number): Detail {
-  const middleNode = [...graph.workloads, ...graph.tools].find((entry) => entry.id === workloadId);
-  const nodeOf = nodeLookup(graph);
-  const sides = splitLinks(graph, links, workloadId);
-  const width = Math.max(MIN_DETAIL_WIDTH, available);
-  const columns: Record<Side, number> = { in: PAD, own: Math.round((width - OWN_WIDTH) / 2), out: width - PAD - SIDE_WIDTH };
-  const names = new Map([...graph.workloads, ...graph.tools].map((entry) => [entry.id, entry.name]));
+export function buildDetail(graph: Graph, links: Link[], scope: Scope, showUnused = false): Detail {
+  const nodeOf = nodeLookup(graph, scope.inside);
+  const sides = splitLinks(graph, links, scope);
+  const columns: Record<Side, number> = { in: PAD, own: Math.round((WIDTH - OWN_WIDTH) / 2), out: WIDTH - PAD - SIDE_WIDTH };
+  const names = new Map([...graph.workloads, ...graph.tools, ...graph.services].map((entry) => [entry.id, entry.name]));
   const boxes: DetailBox[] = [];
   const rows: DetailRow[] = [];
+  let fold: DetailFold | undefined;
 
   const buildColumn = (side: "in" | "out"): number => {
     const groups = new Map<string, { box: BoxKind; rows: Map<string, DetailRow> }>();
@@ -99,15 +102,24 @@ export function buildDetail(graph: Graph, links: Link[], workloadId: string, ava
 
   const heights = [buildColumn("in"), buildColumn("out")];
   let y = TOP;
-  for (const service of middleNode?.services ?? []) {
+  for (const service of scope.services) {
     const top = y;
     y += HEAD_HEIGHT;
-    for (const end of service.elements) {
+    const place = (end: End) => {
       rows.push({ key: end.key, side: "own", end, far: [], links: links.filter((link) => link.from.key === end.key || link.to.key === end.key), x: columns.own + GUTTER, y, w: OWN_WIDTH - GUTTER - 6, h: ROW });
       y += ROW;
+    };
+    const inUse = new Set([...sides.in, ...sides.own, ...sides.out].flatMap((link) => [link.from.key, link.to.key]));
+    const unused = service.elements.filter((end) => !inUse.has(end.key));
+    const folds = unused.length >= FOLD_FROM;
+    service.elements.filter((end) => !folds || inUse.has(end.key)).forEach(place);
+    if (folds) {
+      fold = { x: columns.own + GUTTER, y, w: OWN_WIDTH - GUTTER - 6, h: ROW, count: unused.length, open: showUnused };
+      y += ROW;
+      if (showUnused) unused.forEach(place);
     }
     y += 9;
-    boxes.push({ key: `own ${service.id}`, side: "own", x: columns.own, y: top, w: OWN_WIDTH, h: y - top, type: service.elements[0]?.type === "externalTool" ? "externalTool" : "service", name: service.name });
+    boxes.push({ key: `own ${service.id}`, side: "own", x: columns.own, y: top, w: OWN_WIDTH, h: y - top, type: scope.kind === "tool" ? "externalTool" : "service", name: service.name });
     y += 12;
   }
 
@@ -130,12 +142,12 @@ export function buildDetail(graph: Graph, links: Link[], workloadId: string, ava
     const bend = Math.min(GUTTER, 11 + Math.abs(to - from) / 12);
     draw(link, link.from.key === link.to.key ? `M${x},${from - 7} C${x - 18},${from - 7} ${x - 18},${from + 7} ${x},${from + 7}` : `M${x},${from} C${x - bend},${from} ${x - bend},${to} ${x},${to}`);
   }
-  return { boxes, rows, lines: [...lines.values()], columns, width, height: Math.max(...heights, y) };
+  return { boxes, rows, lines: [...lines.values()], ...(fold ? { fold } : {}), columns, width: WIDTH, height: Math.max(...heights, y) };
 }
 
-/** What calls the element, and everything that follows from it inside its workload. */
-export function traceLinks(graph: Graph, links: Link[], workloadId: string, key: string): Set<Link> {
-  const nodeOf = nodeLookup(graph);
+/** What calls the element, and everything that follows from it inside what is open. */
+export function traceLinks(graph: Graph, links: Link[], scope: Scope, key: string): Set<Link> {
+  const nodeOf = nodeLookup(graph, scope.inside);
   const byCaller = new Map<string, Link[]>();
   for (const link of links) byCaller.set(link.from.key, [...(byCaller.get(link.from.key) ?? []), link]);
   const lit = new Set(links.filter((link) => link.to.key === key));
@@ -144,7 +156,7 @@ export function traceLinks(graph: Graph, links: Link[], workloadId: string, key:
   while (queue.length > 0) {
     for (const link of byCaller.get(queue.shift()!) ?? []) {
       lit.add(link);
-      if (nodeOf(link.to) !== workloadId || seen.has(link.to.key)) continue;
+      if (nodeOf(link.to) !== scope.id || seen.has(link.to.key)) continue;
       seen.add(link.to.key);
       queue.push(link.to.key);
     }

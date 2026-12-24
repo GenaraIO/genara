@@ -1,8 +1,7 @@
 export { useConnections, useConnectionMutations, useConnectionCanDelete, useServiceDependencies, invalidateGraph } from "./hooks";
 export { orientPair } from "./pairs";
 export { default as ConnectionsFrame } from "./components/ConnectionsFrame/ConnectionsFrame";
-export { default as WorkloadGraph } from "./components/WorkloadGraph/WorkloadGraph";
-export { default as WorkloadDetail } from "./components/WorkloadDetail/WorkloadDetail";
+export { default as ConnectionNode } from "./components/ConnectionNode";
 export { default as AccessScreen } from "./components/AccessScreen/AccessScreen";
 export { default as ConnectionList } from "./components/ConnectionList/ConnectionList";
 export { default as ElementConnections } from "./components/ElementConnections";

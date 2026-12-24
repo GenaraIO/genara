@@ -7,7 +7,7 @@ export type Point = { x: number; y: number };
 export type Route = { path: string; label: Point };
 export type Layout = { positions: Map<string, Point>; routes: Map<string, Route>; width: number; height: number };
 
-const COLUMN_GAP = 168;
+const COLUMN_GAP = 112;
 const ROW_GAP = 34;
 const PART_GAP = 56;
 /** What a line keeps free where it passes a column. */

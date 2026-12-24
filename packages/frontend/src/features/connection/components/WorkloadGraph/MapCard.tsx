@@ -12,6 +12,7 @@ import styles from "./WorkloadGraph.module.scss";
 const CARD_WIDTH = 190;
 const SATELLITE_SIZE = { w: 150, h: 34 };
 const MAX_SERVICES = 6;
+const OPEN = { workload: "map.open", service: "map.openService", tool: "map.openTool" } as const;
 
 /** A workload of one service carries its name; only several are listed. */
 const cardHeight = (services: number): number => (services > 1 ? 74 + Math.min(services, MAX_SERVICES) * 20 : 62);
@@ -37,12 +38,12 @@ function MapCard({ id, data: { node, dimmed, active, href, onHover } }: NodeProp
     [endpoints > 0 ? t("count.endpoints", { count: endpoints }) : "", functions > 0 ? t("count.functions", { count: functions }) : ""].filter(Boolean).join(" · ") || t("count.nothing");
   const toolCounts = (operations: number) => (operations > 0 ? t("count.operations", { count: operations }) : t("map.tool"));
   const counts = node.kind === "tool" ? toolCounts(node.operations) : workloadCounts(node.endpoints, node.functions);
-  const services = node.kind === "tool" ? [] : node.services;
+  const services = node.kind === "workload" ? node.services : [];
   const listed = services.length > MAX_SERVICES ? services.slice(0, MAX_SERVICES - 1) : services;
   return (
-    <Link href={href} draggable={false} className={`${styles.card} ${state} ${node.alone ? styles.cardAlone : ""}`} aria-label={`${t(node.kind === "tool" ? "map.openTool" : "map.open", { name: node.name })}: ${counts}`} {...hover}>
+    <Link href={href} draggable={false} className={`${styles.card} ${state} ${node.kind === "service" ? styles.cardOwn : ""} ${node.alone ? styles.cardAlone : ""}`} aria-label={`${t(OPEN[node.kind], { name: node.name })}: ${counts}`} {...hover}>
       <span className={styles.cardName} title={node.name}>
-        {node.kind === "tool" && <KindMark type="externalTool" size={14} />}
+        {node.kind !== "workload" && <KindMark type={node.kind === "tool" ? "externalTool" : "service"} size={14} />}
         <span className={styles.name}>{node.name}</span>
         {node.alone && <TriangleAlert size={13} aria-hidden />}
       </span>

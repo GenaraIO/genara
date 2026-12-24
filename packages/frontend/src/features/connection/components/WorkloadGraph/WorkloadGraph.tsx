@@ -1,57 +1,61 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import Link from "next/link";
-import { getViewportForBounds, ReactFlow, useViewport, ViewportPortal, type Node, type NodeTypes, type ReactFlowInstance } from "@xyflow/react";
+import type { Node, NodeTypes } from "@xyflow/react";
+import { Route } from "lucide-react";
 import { useT } from "@/i18n";
 import { useAppRouter } from "@/utils/router";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import { layoutGraph } from "../../graph/layout";
 import { buildMap, type Layer, type MapNode, type MapPair } from "../../graph/map";
-import { useConnectionGraph, type ConnectionGraph } from "../../useConnectionGraph";
-import GraphState from "../ConnectionsFrame/GraphState";
+import { collectFlows, homeOf, isInFlow, linksOf, nodeLookup, type End, type Link as GraphLink, type Scope } from "../../graph/model";
+import type { ConnectionGraph } from "../../useConnectionGraph";
+import ConnectionCanvas, { ToolButton } from "../ConnectionCanvas/ConnectionCanvas";
+import canvasStyles from "../ConnectionCanvas/ConnectionCanvas.module.scss";
+import FlowPanel from "../ConnectionCanvas/FlowPanel";
+import { PANEL_ASIDE } from "../ConnectionCanvas/Panel";
+import { useGraphQuery } from "../ConnectionCanvas/useGraphQuery";
 import { ArrowHeads, kindClass, KindMark } from "../KindMark";
 import MapCard, { sizeOf, type MapCardNode } from "./MapCard";
-import PairPanel, { PANEL_WIDTH } from "./PairPanel";
+import PairPanel from "./PairPanel";
 import styles from "./WorkloadGraph.module.scss";
 
 const nodeTypes: NodeTypes = { card: MapCard };
-const PADDING = 56;
-const ZOOM = { min: 0.15, max: 1.6 };
 const LAYERS: { id: Layer; mark: "actor" | "database" }[] = [
   { id: "outside", mark: "actor" },
   { id: "databases", mark: "database" },
 ];
 const LINE_COLORS = { line: "var(--text-muted)", faint: "var(--border-hover)", lit: "var(--accent-primary)" };
 
-type Sign = { kind: "http" | "rpc" | "tool" | "event"; text: string }[];
+type Sign = { kind: "http" | "rpc" | "local" | "tool" | "event"; text: string }[];
 
 const signOf = ({ counts }: MapPair, t: ReturnType<typeof useT<"connection">>): Sign =>
-  (["http", "rpc", "tool", "event"] as const).filter((kind) => counts[kind] > 0).map((kind) => ({ kind, text: t(`count.${kind}`, { count: counts[kind] }) }));
+  (["http", "rpc", "local", "tool", "event"] as const).filter((kind) => counts[kind] > 0).map((kind) => ({ kind, text: t(`count.${kind}`, { count: counts[kind] }) }));
 
 /** About how wide a sign gets: its letters, a dot before each part and the space around them. */
 const signWidth = (sign: Sign): number => sign.reduce((sum, { text }) => sum + text.length * 6.6 + 20, 13);
 
-type Props = { projectId: string; projectRef: ProjectRef };
+type Props = { data: ConnectionGraph; projectRef: ProjectRef; open?: Scope };
 
-/** Which workloads and tools talk to which: one line per pair; a line opens what is behind it, a card the node. */
-export default function WorkloadGraph({ projectId, projectRef }: Props) {
-  const { data, isError } = useConnectionGraph(projectId);
-  return data ? <GraphCanvas data={data} projectRef={projectRef} /> : <GraphState isError={isError} />;
-}
-
-function GraphCanvas({ data, projectRef }: { data: ConnectionGraph; projectRef: ProjectRef }) {
+/**
+ * Who talks to whom: one line per pair, a line opens what is behind it, a card the node. The whole project by its
+ * workloads and tools, or one workload by its services, with only what they talk to around them.
+ */
+export default function WorkloadGraph({ data, projectRef, open }: Props) {
   const t = useT("connection");
   const router = useAppRouter();
   const marker = useId();
-  const canvas = useRef<HTMLDivElement>(null);
-  const [flow, setFlow] = useState<ReactFlowInstance<MapCardNode> | null>(null);
   const [layers, setLayers] = useState<ReadonlySet<Layer>>(new Set());
   const [query, setQuery] = useState("");
   const [hot, setHot] = useState<string | null>(null);
-  const [openPair, setOpenPair] = useState<string | null>(null);
+  const [panel, setPanel] = useState<{ pair: string } | "flows" | null>(null);
+  const [flowId, chooseFlow] = useGraphQuery("flow");
 
-  const map = useMemo(() => buildMap(data.graph, data.edges, data.links, layers), [data, layers]);
+  const { graph, edges, links } = data;
+  const flows = useMemo(() => collectFlows(open ? linksOf(graph, links, open) : links), [graph, links, open]);
+  const flow = flows.find((entry) => entry.id === flowId);
+  const map = useMemo(() => buildMap(graph, edges, links, layers, open), [graph, edges, links, layers, open]);
   const signs = useMemo(() => new Map(map.pairs.filter((entry) => entry.main).map((entry) => [entry.id, signOf(entry, t)])), [map, t]);
   const layout = useMemo(
     () =>
@@ -61,42 +65,47 @@ function GraphCanvas({ data, projectRef }: { data: ConnectionGraph; projectRef: 
       ),
     [map, signs],
   );
+  const openPair = panel !== null && panel !== "flows" ? panel.pair : null;
   const pair = map.pairs.find((entry) => entry.id === openPair && entry.main);
-  const nameOf = useMemo(() => new Map([...data.graph.workloads, ...data.graph.tools].map((node) => [node.id, node.name])), [data]);
+  const nameOf = useMemo(() => new Map(map.nodes.flatMap((node) => (node.kind === "satellite" ? [] : [[node.id, node.name] as const]))), [map]);
 
-  const show = useCallback(
-    (bounds: { x: number; y: number; width: number; height: number }, aside: number, animated: boolean) => {
-      const box = canvas.current;
-      if (!flow || !box) return;
-      const viewport = getViewportForBounds(bounds, Math.max(200, box.clientWidth - aside), box.clientHeight, ZOOM.min, 1, `${PADDING}px`);
-      void flow.setViewport(viewport, animated ? { duration: 220 } : undefined);
-    },
-    [flow],
-  );
-  const fit = useCallback((animated = true) => show({ x: 0, y: 0, width: layout.width, height: layout.height }, 0, animated), [show, layout]);
-  useEffect(() => fit(false), [fit]);
+  // Also the node a call of the flow stays inside of.
+  const flowNodes = useMemo(() => {
+    if (!flow) return undefined;
+    const nodeOf = nodeLookup(graph, open?.inside);
+    const inFlow = (link: GraphLink) => isInFlow(link, flow.id);
+    const ends = map.pairs.filter((entry) => entry.links.some(inFlow)).flatMap((entry) => [entry.a, entry.b]);
+    return new Set([...ends, ...(open ? linksOf(graph, links, open) : links).filter(inFlow).flatMap((link) => [nodeOf(link.from), nodeOf(link.to)])]);
+  }, [map, flow, graph, links, open]);
 
-  // The panel takes the right side: the two workloads move out from under it.
-  const togglePair = (next: MapPair | null) => {
-    setOpenPair(next?.id ?? null);
-    setHot(null);
-    if (!next) return fit();
-    const ends = map.nodes.filter((node) => node.id === next.a || node.id === next.b).map((node) => ({ at: layout.positions.get(node.id)!, ...sizeOf(node) }));
+  // What was chosen moves out from under the panel: the two ends of a line, or the way of a flow.
+  const focused = useMemo(() => (pair ? new Set([pair.a, pair.b]) : panel === "flows" ? flowNodes : undefined), [pair, panel, flowNodes]);
+  const focus = useMemo(() => {
+    if (!focused) return undefined;
+    const ends = map.nodes.filter((node) => focused.has(node.id)).map((node) => ({ at: layout.positions.get(node.id)!, ...sizeOf(node) }));
     const x = Math.min(...ends.map((end) => end.at.x));
     const y = Math.min(...ends.map((end) => end.at.y));
-    show({ x, y, width: Math.max(...ends.map((end) => end.at.x + end.w)) - x, height: Math.max(...ends.map((end) => end.at.y + end.h)) - y }, PANEL_WIDTH + 24, true);
+    return { x, y, width: Math.max(...ends.map((end) => end.at.x + end.w)) - x, height: Math.max(...ends.map((end) => end.at.y + end.h)) - y };
+  }, [map, layout, focused]);
+
+  const togglePair = (id: string | null) => {
+    setPanel(id === null || id === openPair ? null : { pair: id });
+    setHot(null);
   };
 
   const needle = query.trim().toLowerCase();
   const { litNodes, litPairs } = useMemo(() => {
-    const everything = { litNodes: undefined, litPairs: undefined };
-    const matches = (node: MapNode) => node.kind !== "satellite" && [node.name, ...(node.kind === "workload" ? node.services : [])].some((name) => name.toLowerCase().includes(needle));
-    const found = needle ? new Set(map.nodes.filter(matches).map((node) => node.id)) : undefined;
-    const chosen = pair ? new Set([pair.id]) : found ? new Set(map.pairs.filter((entry) => found.has(entry.a) || found.has(entry.b)).map((entry) => entry.id)) : hot ? new Set(map.pairs.filter((entry) => entry.id === hot || entry.a === hot || entry.b === hot).map((entry) => entry.id)) : undefined;
-    if (!chosen) return everything;
-    const around = map.pairs.filter((entry) => chosen.has(entry.id)).flatMap((entry) => [entry.a, entry.b]);
-    return { litPairs: chosen, litNodes: found ?? new Set([...around, ...(hot && !pair ? [hot] : [])]) };
-  }, [map, needle, hot, pair]);
+    const light = (pairs: MapPair[], more: string[] = []) => ({ litPairs: new Set(pairs.map((entry) => entry.id)), litNodes: new Set([...pairs.flatMap((entry) => [entry.a, entry.b]), ...more]) });
+    if (pair) return light([pair]);
+    if (needle) {
+      const matches = (node: MapNode) => node.kind !== "satellite" && [node.name, ...(node.kind === "workload" ? node.services : [])].some((name) => name.toLowerCase().includes(needle));
+      const found = new Set(map.nodes.filter(matches).map((node) => node.id));
+      return { litPairs: new Set(map.pairs.filter((entry) => found.has(entry.a) || found.has(entry.b)).map((entry) => entry.id)), litNodes: found };
+    }
+    if (hot) return light(map.pairs.filter((entry) => entry.id === hot || entry.a === hot || entry.b === hot), [hot]);
+    if (flow && flowNodes) return { litPairs: new Set(map.pairs.filter((entry) => entry.links.some((link) => isInFlow(link, flow.id))).map((entry) => entry.id)), litNodes: flowNodes };
+    return { litNodes: undefined, litPairs: undefined };
+  }, [map, needle, hot, pair, flow, flowNodes]);
 
   const nodes: MapCardNode[] = useMemo(
     () =>
@@ -110,158 +119,132 @@ function GraphCanvas({ data, projectRef }: { data: ConnectionGraph; projectRef: 
           node,
           dimmed: litNodes !== undefined && !litNodes.has(node.id),
           active: node.id === hot || (pair !== undefined && (node.id === pair.a || node.id === pair.b)),
-          href: node.kind !== "satellite" ? ROUTES.projectWorkloadConnections(projectRef, node.id) : ROUTES.projectAccess(projectRef, { by: node.end.type === "database" ? "receiver" : "caller", of: node.end.key }),
+          href: node.kind !== "satellite" ? ROUTES.projectConnectionNode(projectRef, node.id, { flow: flow?.id }) : ROUTES.projectAccess(projectRef, { by: node.end.type === "database" ? "receiver" : "caller", of: node.end.key }),
           onHover: setHot,
         },
       })),
-    [map, layout, litNodes, hot, pair, projectRef],
+    [map, layout, litNodes, hot, pair, projectRef, flow],
   );
 
   const isLit = (entry: MapPair) => !litPairs || litPairs.has(entry.id);
+  const openElement = (end: End) => {
+    const home = homeOf(end);
+    if (home !== undefined) router.push(ROUTES.projectConnectionNode(projectRef, home, { element: end.key, flow: flow?.id }));
+  };
 
-  if (data.graph.workloads.length + data.graph.tools.length === 0) return <div className={`${styles.canvas} ${styles.nothing}`}>{t("map.noWorkloads")}</div>;
+  if (map.nodes.length === 0) return <div className={styles.nothing}>{t("map.noWorkloads")}</div>;
 
   return (
-    <div className={styles.canvas} ref={canvas} role="region" aria-label={t("map.label")}>
-      <ReactFlow<MapCardNode>
-        nodes={nodes}
-        edges={[]}
-        nodeTypes={nodeTypes}
-        onInit={setFlow}
-        onPaneClick={() => pair && togglePair(null)}
-        nodesDraggable={false}
-        nodesConnectable={false}
-        nodesFocusable={false}
-        elementsSelectable={false}
-        deleteKeyCode={null}
-        minZoom={ZOOM.min}
-        maxZoom={ZOOM.max}>
-        <ViewportPortal>
-          <svg className={styles.lines} aria-hidden>
-            <ArrowHeads id={marker} colors={LINE_COLORS} />
-            {map.pairs.map((entry) => {
-              const color = entry.id === openPair || entry.id === hot ? "lit" : entry.main ? "line" : "faint";
-              // The layout may draw a line against its first direction: a cycle, or a callee left of its caller.
-              const flipped = layout.positions.get(entry.a)!.x > layout.positions.get(entry.b)!.x;
-              const atEnd = flipped ? entry.back : entry.forward;
-              const atStart = flipped ? entry.forward : entry.back;
-              return (
-                <path
-                  key={entry.id}
-                  d={layout.routes.get(entry.id)!.path}
-                  className={isLit(entry) ? styles.line : `${styles.line} ${styles.lineDimmed}`}
-                  stroke={LINE_COLORS[color]}
-                  strokeWidth={entry.main ? 1.4 + Math.min(3, entry.links.length * 0.4) : 1.3}
-                  strokeDasharray={entry.eventsOnly ? "6 5" : undefined}
-                  markerEnd={atEnd ? `url(#${marker}-${color})` : undefined}
-                  markerStart={atStart ? `url(#${marker}-${color})` : undefined}
-                />
-              );
-            })}
-          </svg>
-          {map.pairs
-            .filter((entry) => entry.main)
-            .map((entry) => {
-              const { label } = layout.routes.get(entry.id)!;
-              const shown = signs.get(entry.id)!;
-              return (
-                <button
-                  key={entry.id}
-                  type="button"
-                  className={["nopan", styles.pill, entry.id === openPair ? styles.pillActive : "", isLit(entry) ? "" : styles.dimmed].join(" ")}
-                  style={{ transform: `translate(-50%, -50%) translate(${label.x}px, ${label.y}px)` }}
-                  aria-expanded={entry.id === openPair}
-                  aria-label={`${t("map.pair", { a: nameOf.get(entry.a)!, b: nameOf.get(entry.b)! })}: ${shown.map((part) => part.text).join(", ")}`}
-                  onClick={() => togglePair(entry.id === openPair ? null : entry)}
-                  onMouseEnter={() => setHot(entry.id)}
-                  onMouseLeave={() => setHot(null)}>
-                  {shown.map((part) => (
-                    <span key={part.kind} className={`${styles.part} ${kindClass(part.kind)}`}>
-                      {part.text}
-                    </span>
-                  ))}
-                </button>
-              );
-            })}
-        </ViewportPortal>
-        <Zoom flow={flow} onFit={() => fit()} />
-      </ReactFlow>
-
-      <div className={styles.tools}>
-        <input
-          type="search"
-          className={styles.search}
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setOpenPair(null);
-          }}
-          placeholder={t("map.search")}
-          aria-label={t("map.search")}
-        />
-        <div className={styles.layers} role="group" aria-label={t("map.layers")}>
+    <ConnectionCanvas<MapCardNode>
+      label={open ? t("map.inside", { name: open.name }) : t("map.label")}
+      trail={open && { above: [{ id: "whole", name: t("detail.back"), href: ROUTES.projectConnections(projectRef, flow?.id) }], name: open.name }}
+      size={layout}
+      focus={focus}
+      aside={focused ? PANEL_ASIDE : 0}
+      nodes={nodes}
+      nodeTypes={nodeTypes}
+      onPaneClick={() => setPanel(null)}
+      search={{
+        value: query,
+        onChange: (value) => {
+          setQuery(value);
+          setPanel(null);
+        },
+        placeholder: t("map.search"),
+      }}
+      tools={
+        <>
           {LAYERS.map(({ id, mark }) => {
             const on = layers.has(id);
             return (
-              <button
+              <ToolButton
                 key={id}
-                type="button"
-                className={on ? styles.layerActive : undefined}
-                aria-pressed={on}
+                on={on}
                 onClick={() => {
                   setLayers(new Set(on ? [...layers].filter((layer) => layer !== id) : [...layers, id]));
-                  setOpenPair(null);
+                  setPanel(null);
                 }}>
                 <KindMark type={mark} size={13} />
                 {t(`map.layer.${id}`)}
-              </button>
+              </ToolButton>
             );
           })}
-        </div>
-      </div>
-      <p className={styles.legend}>
-        <span>{t("map.legendCalls")}</span>
-        <span className={styles.legendEvents}>{t("map.legendEvents")}</span>
-      </p>
-      {data.edges.length === 0 && (
-        <div className={styles.empty}>
-          <span>
-            <strong>{t("map.emptyTitle")}</strong>
-            {t("map.emptyText")}
-          </span>
-          <Link href={ROUTES.projectAccess(projectRef)} className="cta-button medium-button">
-            {t("map.emptyAction")}
-          </Link>
-        </div>
-      )}
-      {pair && (
-        <PairPanel
-          graph={data.graph}
-          pair={pair}
-          names={[nameOf.get(pair.a)!, nameOf.get(pair.b)!]}
-          onOpen={(nodeId, element) => router.push(ROUTES.projectWorkloadConnections(projectRef, nodeId, element))}
-          onClose={() => togglePair(null)}
-        />
-      )}
-    </div>
-  );
-}
-
-function Zoom({ flow, onFit }: { flow: ReactFlowInstance<MapCardNode> | null; onFit: () => void }) {
-  const t = useT("connection");
-  const { zoom } = useViewport();
-  return (
-    <div className={`${styles.zoom} nopan`}>
-      <button type="button" aria-label={t("map.zoomOut")} onClick={() => void flow?.zoomOut({ duration: 120 })}>
-        −
-      </button>
-      <span>{Math.round(zoom * 100)}%</span>
-      <button type="button" aria-label={t("map.zoomIn")} onClick={() => void flow?.zoomIn({ duration: 120 })}>
-        +
-      </button>
-      <button type="button" onClick={onFit}>
-        {t("map.fit")}
-      </button>
-    </div>
+          <ToolButton on={flow !== undefined || panel === "flows"} onClick={() => setPanel(panel === "flows" ? null : "flows")}>
+            <Route size={13} aria-hidden />
+            {flow?.name ?? t("flows.button", { count: flows.length })}
+          </ToolButton>
+        </>
+      }
+      legend={
+        <>
+          {open && <span className={canvasStyles.legendOwn}>{t("map.legendOwn")}</span>}
+          <span>{t("map.legendCalls")}</span>
+          <span className={canvasStyles.legendDashed}>{t("map.legendEvents")}</span>
+        </>
+      }
+      over={
+        <>
+          {edges.length === 0 && (
+            <div className={styles.empty}>
+              <span>
+                <strong>{t("map.emptyTitle")}</strong>
+                {t("map.emptyText")}
+              </span>
+              <Link href={ROUTES.projectAccess(projectRef)} className="cta-button medium-button">
+                {t("map.emptyAction")}
+              </Link>
+            </div>
+          )}
+          {pair && <PairPanel graph={graph} open={open} pair={pair} names={[nameOf.get(pair.a)!, nameOf.get(pair.b)!]} onOpen={openElement} onClose={() => togglePair(null)} />}
+          {panel === "flows" && <FlowPanel projectRef={projectRef} flows={flows} chosen={flow?.id} name={open?.name} onChoose={chooseFlow} onClose={() => setPanel(null)} />}
+        </>
+      }>
+      <svg className={styles.lines} aria-hidden>
+        <ArrowHeads id={marker} colors={LINE_COLORS} />
+        {map.pairs.map((entry) => {
+          const color = entry.id === openPair || entry.id === hot ? "lit" : entry.main ? "line" : "faint";
+          // The layout may draw a line against its first direction: a cycle, or a callee left of its caller.
+          const flipped = layout.positions.get(entry.a)!.x > layout.positions.get(entry.b)!.x;
+          const atEnd = flipped ? entry.back : entry.forward;
+          const atStart = flipped ? entry.forward : entry.back;
+          return (
+            <path
+              key={entry.id}
+              d={layout.routes.get(entry.id)!.path}
+              className={isLit(entry) ? styles.line : `${styles.line} ${styles.lineDimmed}`}
+              stroke={LINE_COLORS[color]}
+              strokeWidth={entry.main ? 1.4 + Math.min(3, entry.links.length * 0.4) : 1.3}
+              strokeDasharray={entry.eventsOnly ? "6 5" : undefined}
+              markerEnd={atEnd ? `url(#${marker}-${color})` : undefined}
+              markerStart={atStart ? `url(#${marker}-${color})` : undefined}
+            />
+          );
+        })}
+      </svg>
+      {map.pairs
+        .filter((entry) => entry.main)
+        .map((entry) => {
+          const { label } = layout.routes.get(entry.id)!;
+          const shown = signs.get(entry.id)!;
+          return (
+            <button
+              key={entry.id}
+              type="button"
+              className={["nopan", styles.pill, entry.id === openPair ? styles.pillActive : "", isLit(entry) ? "" : styles.dimmed].join(" ")}
+              style={{ transform: `translate(-50%, -50%) translate(${label.x}px, ${label.y}px)` }}
+              aria-expanded={entry.id === openPair}
+              aria-label={`${t("map.pair", { a: nameOf.get(entry.a)!, b: nameOf.get(entry.b)! })}: ${shown.map((part) => part.text).join(", ")}`}
+              onClick={() => togglePair(entry.id)}
+              onMouseEnter={() => setHot(entry.id)}
+              onMouseLeave={() => setHot(null)}>
+              {shown.map((part) => (
+                <span key={part.kind} className={`${styles.part} ${kindClass(part.kind)}`}>
+                  {part.text}
+                </span>
+              ))}
+            </button>
+          );
+        })}
+    </ConnectionCanvas>
   );
 }

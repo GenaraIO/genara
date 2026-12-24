@@ -119,10 +119,47 @@ export function workloadLookup(graph: Graph): (end: End) => string | undefined {
   return (end) => (end.serviceId ? of.get(end.serviceId) : undefined);
 }
 
-/** The node an end belongs to in the pictures: its workload, or the external tool itself. */
-export function nodeLookup(graph: Graph): (end: End) => string | undefined {
+/** The node an end belongs to in the pictures: its workload or the external tool itself; in the workload `inside`, its service. */
+export function nodeLookup(graph: Graph, inside?: string): (end: End) => string | undefined {
   const workloadOf = workloadLookup(graph);
-  return (end) => (end.type === "externalTool" ? end.ref.id : workloadOf(end));
+  return (end) => {
+    if (end.type === "externalTool") return end.ref.id;
+    const workload = workloadOf(end);
+    return workload !== undefined && workload === inside ? end.serviceId : workload;
+  };
+}
+
+/** The service or tool whose page shows the element; an actor, job, event or database has none. */
+export const homeOf = (end: End): string | undefined => (end.type === "externalTool" ? end.ref.id : end.serviceId);
+
+/** What one page of the graph has open. A workload of one service opens as that service. */
+export type Scope = {
+  id: string;
+  name: string;
+  kind: "workload" | "service" | "tool";
+  services: ServiceNode[];
+  /** The workload whose services stand as nodes of their own. */
+  inside?: string;
+  /** The workload one step up, when it has more than this service. */
+  parent?: { id: string; name: string };
+};
+
+export function findScope(graph: Graph, id: string): Scope | undefined {
+  const tool = graph.tools.find((entry) => entry.id === id);
+  if (tool) return { id, name: tool.name, kind: "tool", services: tool.services };
+  const workload = graph.workloads.find((entry) => entry.id === id);
+  if (workload && workload.services.length !== 1) return { id, name: workload.name, kind: "workload", services: workload.services, inside: id };
+  const service = workload?.services[0] ?? graph.services.find((entry) => entry.id === id);
+  const home = graph.workloads.find((entry) => entry.id === service?.workloadId);
+  if (!service || !home) return undefined;
+  const shared = home.services.length > 1;
+  return { id: service.id, name: shared ? service.name : home.name, kind: "service", services: [service], inside: home.id, ...(shared ? { parent: { id: home.id, name: home.name } } : {}) };
+}
+
+/** The links with an end in what is open. */
+export function linksOf(graph: Graph, links: Link[], scope: Scope): Link[] {
+  const nodeOf = nodeLookup(graph, scope.kind === "workload" ? undefined : scope.inside);
+  return links.filter((link) => nodeOf(link.from) === scope.id || nodeOf(link.to) === scope.id);
 }
 
 export function kindOf(from: End, to: End, workloadOf: (end: End) => string | undefined): LinkKind {
@@ -154,5 +191,33 @@ export function buildLinks(graph: Graph, edges: Edge[]): Link[] {
 
 export const isUnflowed = (edges: Pick<Edge, "flows">[]): boolean => edges.some((edge) => edge.flows.length === 0);
 
+type FlowRef = Edge["flows"][number];
+
+const uniqueFlows = (flows: FlowRef[]): FlowRef[] => [...new Map(flows.map((flow) => [flow.id, flow])).values()];
+
 /** The names of the flows that draw the connections, each once. */
-export const flowNames = (edges: Pick<Edge, "flows">[]): string[] => [...new Set(edges.flatMap((edge) => edge.flows.map((flow) => flow.name)))];
+export const flowNames = (edges: Pick<Edge, "flows">[]): string[] => uniqueFlows(edges.flatMap((edge) => edge.flows)).map((flow) => flow.name);
+
+/** The flows that draw the link. One over an event is drawn by those that have both halves, else by those that have one. */
+export function flowsOf(link: Link): FlowRef[] {
+  const [first, ...others] = link.edges.map((edge) => edge.flows);
+  const whole = first!.filter((flow) => others.every((flows) => flows.some((entry) => entry.id === flow.id)));
+  return whole.length > 0 ? whole : uniqueFlows(link.edges.flatMap((edge) => edge.flows));
+}
+
+export const isInFlow = (link: Link, flowId: string): boolean => flowsOf(link).some((flow) => flow.id === flowId);
+
+export type FlowSummary = FlowRef & { connections: number };
+
+/** Every flow that draws one of the links, by name, with how many of their connections it draws. */
+export function collectFlows(links: Link[]): FlowSummary[] {
+  const found = new Map<string, { flow: FlowRef; ids: Set<string> }>();
+  for (const link of links) {
+    for (const flow of flowsOf(link)) {
+      const entry = found.get(flow.id) ?? { flow, ids: new Set<string>() };
+      for (const edge of link.edges) if (edge.flows.some((own) => own.id === flow.id)) entry.ids.add(edge.id);
+      found.set(flow.id, entry);
+    }
+  }
+  return [...found.values()].map(({ flow, ids }) => ({ ...flow, connections: ids.size })).sort((a, b) => a.name.localeCompare(b.name));
+}

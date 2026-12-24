@@ -5,7 +5,7 @@ import { allowedKeys, applyEdits, buildAccess, buildMatrix, buildTree, levelOf, 
 import { buildDetail, traceLinks } from "./detail";
 import { layoutGraph, spread } from "./layout";
 import { buildMap } from "./map";
-import { buildEdges, buildGraph, buildLinks, type Edge } from "./model";
+import { buildEdges, buildGraph, buildLinks, collectFlows, findScope, isInFlow, linksOf, type Edge } from "./model";
 
 const element = (id: string, label: string, serviceId: string) => ({ id, label, serviceId, detail: serviceId });
 const palette: FlowPalette = {
@@ -65,7 +65,7 @@ describe("graph", () => {
 
   it("draws one line per pair of workloads or tools and counts an event once", () => {
     const { nodes, pairs } = buildMap(graph, edges, links, new Set());
-    const none = { http: 0, rpc: 0, tool: 0, event: 0 };
+    const none = { http: 0, rpc: 0, local: 0, tool: 0, event: 0 };
     expect(pairs.map((pair) => [pair.id, pair.counts, pair.eventsOnly, pair.main])).toEqual([
       ["web~shop", { ...none, http: 2 }, false, true],
       ["shop~billing", { ...none, event: 1 }, true, true],
@@ -118,27 +118,67 @@ describe("layout", () => {
   });
 });
 
-describe("one workload", () => {
-  it("lists who calls in, its own elements and what it uses, and draws a line for each", () => {
-    const detail = buildDetail(graph, links, "shop", 1200);
-    const rows = (side: string) => detail.rows.filter((row) => row.side === side).map((row) => [row.end.label, row.far.map((end) => end.label)]);
-    expect(rows("in")).toEqual([["GET /cart", []]]);
-    expect(rows("out")).toEqual([["order.placed", ["Charge"]], ["order.placed", ["Send mail"]], ["orders-db", []], ["order.lost", []]]);
-    expect(rows("own")).toHaveLength(5);
+const scope = (id: string) => findScope(graph, id)!;
+
+describe("one step deeper", () => {
+  it("opens a workload by its services, and one of a single service as that service", () => {
+    expect(scope("shop")).toMatchObject({ kind: "workload", name: "shop", inside: "shop" });
+    expect(scope("orders")).toMatchObject({ kind: "service", name: "orders-api", parent: { id: "shop", name: "shop" } });
+    expect(scope("billing")).toMatchObject({ kind: "service", name: "billing-api" });
+    expect(scope("billing").parent).toBeUndefined();
+    expect(scope("stripe")).toMatchObject({ kind: "tool", name: "Stripe" });
+    expect(findScope(graph, "deleted")).toBeUndefined();
+  });
+
+  it("draws the services of a workload with only what they talk to around them", () => {
+    const { nodes, pairs } = buildMap(graph, edges, links, new Set(), scope("shop"));
+    expect(nodes.map((node) => [node.kind, node.id])).toEqual([["service", "orders"], ["service", "catalog"], ["workload", "billing"], ["workload", "mailer"], ["workload", "web"]]);
+    expect(pairs.map((pair) => pair.id).sort()).toEqual(["orders~billing", "orders~catalog", "orders~mailer", "web~catalog", "web~orders"]);
+    expect(pairs.find((pair) => pair.id === "orders~catalog")!.counts).toEqual({ http: 0, rpc: 0, local: 1, tool: 0, event: 0 });
+  });
+
+  it("lists the flows of what is open and what they draw there", () => {
+    expect(collectFlows(linksOf(graph, links, scope("shop")))).toEqual([{ id: "f", name: "Checkout", connections: 9 }]);
+    expect(links.filter((link) => !isInFlow(link, "f")).map((link) => link.to.ref.id)).toEqual(["products"]);
+  });
+});
+
+describe("one service", () => {
+  const rows = (detail: ReturnType<typeof buildDetail>, side: string) => detail.rows.filter((row) => row.side === side).map((row) => [row.end.label, row.far.map((end) => end.label)]);
+
+  it("lists who calls in, its own elements and what it uses, also the other services of its workload", () => {
+    const detail = buildDetail(graph, links, scope("orders"));
+    expect(rows(detail, "in")).toEqual([["GET /cart", []]]);
+    expect(rows(detail, "own").map(([label]) => label)).toEqual(["POST /checkout", "GET /orders", "Validate cart"]);
+    expect(rows(detail, "out").map(([label]) => label).sort()).toEqual(["Price items", "order.lost", "order.placed", "order.placed", "orders-db"]);
+    expect(detail.boxes.find((box) => "nodeId" in box && box.nodeId === "catalog")).toMatchObject({ side: "out", name: "catalog-api" });
+    expect(detail.fold).toBeUndefined();
     expect(detail.lines.every((line) => !line.path.includes("NaN"))).toBe(true);
   });
 
-  it("opens an external tool like a workload: its operations in the middle, who calls them on the left", () => {
-    const { rows, boxes, lines } = buildDetail(graph, links, "stripe", 1200);
-    expect(rows.map((row) => [row.side, row.end.label])).toEqual([["in", "Charge"], ["own", "Stripe · refund"]]);
-    expect(boxes.map((box) => [box.side, box.type, "name" in box ? box.name : ""])).toEqual([["in", "service", "billing-api"], ["own", "externalTool", "Stripe"]]);
-    expect(lines).toHaveLength(1);
+  it("opens an external tool like a service: its operations in the middle, who calls them on the left", () => {
+    const detail = buildDetail(graph, links, scope("stripe"));
+    expect(detail.rows.map((row) => [row.side, row.end.label])).toEqual([["in", "Charge"], ["own", "Stripe · refund"]]);
+    expect(detail.boxes.map((box) => [box.side, box.type, "name" in box ? box.name : ""])).toEqual([["in", "service", "billing-api"], ["own", "externalTool", "Stripe"]]);
+    expect(detail.lines).toHaveLength(1);
     // From the other side the tool is a card of its own that leads to it.
-    expect(buildDetail(graph, links, "billing", 1200).boxes.find((box) => box.side === "out")).toMatchObject({ type: "externalTool", name: "Stripe", nodeId: "stripe" });
+    expect(buildDetail(graph, links, scope("billing")).boxes.find((box) => box.side === "out")).toMatchObject({ type: "externalTool", name: "Stripe", nodeId: "stripe" });
   });
 
-  it("lights what calls an element and everything that follows from it", () => {
-    const lit = traceLinks(graph, links, "shop", "endpoint:checkout");
+  it("folds what is not used into one row that opens", () => {
+    const more = buildGraph({ ...palette, endpoints: [...palette.endpoints, ...["a", "b", "c", "d"].map((id) => element(id, `GET /${id}`, "orders"))] }, workloads, connections);
+    const open = findScope(more, "orders")!;
+    const folded = buildDetail(more, links, open);
+    expect(folded.fold).toMatchObject({ count: 4, open: false });
+    expect(rows(folded, "own")).toHaveLength(3);
+    const unfolded = buildDetail(more, links, open, true);
+    expect(rows(unfolded, "own")).toHaveLength(7);
+    const ownHeight = (detail: typeof folded) => detail.boxes.find((box) => box.side === "own")!.h;
+    expect(ownHeight(unfolded)).toBeGreaterThan(ownHeight(folded));
+  });
+
+  it("lights what calls an element and everything that follows from it inside the service", () => {
+    const lit = traceLinks(graph, links, scope("orders"), "endpoint:checkout");
     expect([...lit].map((link) => `${link.from.ref.id}>${link.to.ref.id}`).sort()).toEqual(["cart>checkout", "checkout>charge", "checkout>db", "checkout>mail", "checkout>validate", "validate>price"]);
   });
 });
