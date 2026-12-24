@@ -42,6 +42,8 @@ Run every `genara` command in the project folder.
          - created_at:timestamptz
          - state:text default=draft
          - deleted_at:timestamptz?
+       indexes:                    # unique over several columns: the database refuses the second row, which answers 409
+         - {unique: true, columns: [author_id, created_at]}
    enums:                          # fixed values; the name is a field type, the column stays text
      - {name: ArticleState, values: [draft, published]}
    data-types:                     # field: name:TYPE, [] = list, ? = optional, then rules
@@ -52,6 +54,9 @@ Run every `genara` command in the project folder.
          - wordCount:INTEGER min=1
          - tags:STRING[]?
          - code:STRING pattern=^\d{4}$
+     - name: ArticleFilter         # the query of a list
+       fields:
+         - limit:INTEGER? min=1 max=100
      - name: Article               # an answer
        fields:
          - id:STRING
@@ -60,7 +65,7 @@ Run every `genara` command in the project folder.
          - deletedAt:STRING nullable
    endpoints:                      # response: status and data type
      - {name: create article, method: POST, path: /articles, body: ArticleInput, response: 201 Article}
-     - {name: list articles, method: GET, path: /articles, response: '200 Article[]'}
+     - {name: list articles, method: GET, path: /articles, query: ArticleFilter, response: '200 Article[]'}
      - {name: get article, method: GET, path: '/articles/:id', response: 200 Article}
      - {name: publish article, method: POST, path: '/articles/:id/publish', response: 200 Article}
      - {name: delete article, method: DELETE, path: '/articles/:id', response: 204}
