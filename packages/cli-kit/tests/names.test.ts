@@ -8,6 +8,7 @@ const S1 = '11111111-1111-4111-8111-111111111111';
 const D1 = '22222222-2222-4222-8222-222222222222';
 const lists: Record<string, unknown> = {
   '/project-service/p/services': [{ id: S1, name: 'orders' }, { id: 'x', name: 'twin' }, { id: 'y', name: 'twin' }],
+  [`/project-service/p/services/${S1}/endpoints`]: { data: [{ id: 'e1', name: 'get order' }] },
   '/project-service/p/data-types': { data: [{ id: D1, name: 'Order' }] },
 };
 const calls: string[] = [];
@@ -23,6 +24,13 @@ describe('names where ids are asked for', () => {
     expect(request.path).toBe(`/project-service/p/services/${S1}/endpoints`);
     expect(request.body).toEqual({ bodyDatatypeId: D1, responseDataTypes: [{ dataTypeId: D1 }] });
     expect(calls).toEqual(['/project-service/p/services', '/project-service/p/data-types']);
+  });
+
+  it('finds an endpoint of a service by its name (benchmark: delete "get order" found no endpoint get%20order)', async () => {
+    const path = async (from: string) => (await resolveNames({ method: 'DELETE', path: from }, list)).path;
+    expect(await path('/project-service/p/services/orders/endpoints/get%20order')).toBe(`/project-service/p/services/${S1}/endpoints/e1`);
+    expect(await path('/project-service/p/services/orders/endpoints/get%20order/can-delete')).toBe(`/project-service/p/services/${S1}/endpoints/e1/can-delete`);
+    expect(await path('/project-service/p/services/orders/can-delete')).toBe(`/project-service/p/services/${S1}/can-delete`);
   });
 
   it('speaks of the typed name again when the call is refused', async () => {

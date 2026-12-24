@@ -9,6 +9,9 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The resources of a project whose entries have a name that commands may use instead of the id. */
 const NAMED = new Set(['services', 'data-types', 'databases', 'enums', 'events', 'workflows', 'rule-sets', 'external-tools', 'cron-jobs', 'collections', 'tables', 'variables']);
 
+/** The same for the entries of one service, which are listed below it: `services/<id>/endpoints`. */
+const NAMED_BELOW_SERVICE = new Set(['endpoints', 'processes']);
+
 /** Body keys that hold the id of a named entry, and its resource. */
 function resourceOfKey(key: string): string | undefined {
   if (/datatypeids?$/i.test(key)) return 'data-types';
@@ -60,9 +63,10 @@ export class NameResolver {
     return row && { type: row.kind === 'number' ? 'INTEGER' : 'STRING', enumId: row.id };
   }
 
-  async idOf(resource: string, value: string): Promise<string> {
-    if (ID.test(value) || !NAMED.has(resource)) return value;
-    const matches = (await this.rows(resource)).filter((row) => row.name === value);
+  /** `list` is the path the entries are listed at, when they are not at the top of the project. */
+  async idOf(resource: string, value: string, list = resource): Promise<string> {
+    if (ID.test(value) || !(list === resource ? NAMED : NAMED_BELOW_SERVICE).has(resource)) return value;
+    const matches = (await this.rows(list)).filter((row) => row.name === value);
     if (matches.length > 1) {
       throw new CliError('usage', `${matches.length} ${resource} are called "${value}"`, `Name one by its id: ${matches.map((row) => row.id).join(', ')}.`);
     }
@@ -126,7 +130,8 @@ async function resolveWith<T extends { method: string; path: string; body?: unkn
   for (let index = 1; index + 1 < segments.length; index += 2) {
     const resource = segments[index]!;
     const value = decodeURIComponent(segments[index + 1]!);
-    if (value) segments[index + 1] = encodeURIComponent(await resolver.idOf(resource, value));
+    const list = segments[index - 2] === 'services' ? segments.slice(1, index + 1).join('/') : resource;
+    if (value) segments[index + 1] = encodeURIComponent(await resolver.idOf(resource, value, list));
   }
   const path = `${base}${segments.join('/')}`;
   const body = request.body === undefined ? undefined : await resolveBody(request.body, resolver);
