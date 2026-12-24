@@ -188,10 +188,10 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
   }
   // Last: a service is linked through its endpoints. A link that exists stays as it is.
   for (const { database, service } of listLinks(model)) {
-    await attempt(`databases ${database}`, async () => {
+    await attempt(`databases ${database} to ${service}`, async () => {
       if (!options.plan) await send({ method: 'POST', path: `${projectPath}/databases/${encodeURIComponent(database)}/links`, body: { serviceId: service, access: 'readwrite' } });
       changes.push({ action: 'link', resource: 'databases', name: `${database} to ${service}` });
-    });
+    }, { name: `${database} to ${service}`, database, service });
   }
   if (refusals.length === 1 && waiting.length === 0) throw refusals[0];
   if (refusals.length > 0) throw buildRefusals(refusals, waiting, changes.length);

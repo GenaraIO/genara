@@ -130,6 +130,17 @@ describe('genara model apply', () => {
     await expect(refused).rejects.toThrow('1 entry was refused, 0 applied:\n  - data-types Book: bad field\n  waiting for what was refused above: endpoints List');
   });
 
+  it('counts the link of a refused database as waiting, not as a second refusal (benchmark)', async () => {
+    const send = async (request: ApiRequest): Promise<unknown> => {
+      if (request.method === 'GET') return [];
+      if (request.path.endsWith('/databases')) throw new CliError('usage', 'bad name');
+      if (request.path.endsWith('/links')) throw new CliError('not_found', 'no database shop_db');
+      return { id: 'x' };
+    };
+    const refused = applyModel(readModelFile('x.yaml', 'services:\n  - {name: shop}\ndatabases:\n  - {name: shop_db, services: [shop]}\n'), 'shop', send);
+    await expect(refused).rejects.toThrow('1 entry was refused, 1 applied:\n  - databases shop_db: bad name\n  waiting for what was refused above: databases shop_db to shop');
+  });
+
   it('reads a list type without quotes, and says which line needs quotes otherwise (benchmark)', () => {
     const file = 'data-types:\n  - {name: A, fields: [tags:STRING[]?, id:STRING, all:B[]]}\nendpoints:\n  - {name: list, method: GET, path: /a, response: 200 A[]}\n  - {name: more, path: /b, responses: [200 A[], 404]}\n';
     const model = readModelFile('x.yaml', file);

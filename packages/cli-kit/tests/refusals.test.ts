@@ -26,6 +26,13 @@ describe('explainRefusal', () => {
     expect(explainRefusal({ method: 'POST', path: '/project-service/p-1/data-types', status: 400, body: { code: 'ERR_FIELD_TYPE_UNKNOWN' }, sent: { fields: [{ type: 'STRNG' }] } })).toEqual({ message: 'unknown field type "STRNG"', hint: 'Did you mean STRING?' });
   });
 
+  it('says what a name may hold and suggests one the API takes (benchmark: clinic_db)', () => {
+    const refuse = (name: string) => explainRefusal({ method: 'POST', path: '/project-service/p-1/databases', status: 400, body: { code: 'ERR_RESOURCE_NAME_INVALID' }, sent: { name } });
+    expect(refuse('clinic_db')).toEqual({ message: '"clinic_db" is no valid name for a database', hint: 'Use 2 to 63 lower-case letters, digits and dashes, starting with a letter: clinic-db.' });
+    expect(refuse('ClinicData 2!')?.hint).toEndWith(': clinic-data-2.');
+    expect(refuse('42')?.hint).toEndWith('starting with a letter.');
+  });
+
   it('names the refused fields of a validation error', () => {
     expect(explainRefusal({ method: 'GET', path, status: 400, body: { code: 'ERR_VALIDATION', details: [{ field: 'entityId' }] } })?.message).toBe('the input was refused: entityId');
   });
