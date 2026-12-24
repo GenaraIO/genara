@@ -163,27 +163,45 @@ export function migrateSpec12To13(input: unknown): MigrationResult {
     return { ...entry, configuration };
   });
 
-  // 3. Actors, once per name (trimmed, case-insensitive): World is public, every other named actor a role.
+  // 3. Actors. A role entry of the allow list checks a claim, exactly as written: its role actor comes first, so a
+  //    named actor of the same name (case ignored) becomes that actor. A named actor (a canvas box, NAMED_ACTOR) is
+  //    found by its name, trimmed and case ignored: World is public, Signed in authenticated, every other a role of
+  //    its name. A role is never matched to World or Signed in by its name: "world" stays a role.
   const actors: Record<string, Actor> = {};
-  const actorFor = (name: string, identity?: ActorIdentity): string => {
+  const byName = new Map<string, string>();
+  const byRole = new Map<string, string>();
+  const addActor = (name: string, identity: ActorIdentity): string => {
     const id = actorIdOf(scope, name);
-    if (actors[id]) return id;
-    const trimmed = name.trim();
-    const lower = trimmed.toLowerCase();
-    const resolved: ActorIdentity =
-      identity ??
-      (lower === WORLD_ACTOR_NAME.toLowerCase()
-        ? { kind: "public" }
-        : lower === SIGNED_IN_ACTOR_NAME.toLowerCase()
-          ? { kind: "authenticated" }
-          : { kind: "role", role: roleOf(trimmed) });
-    if (!identity && resolved.kind === "role")
-      log.push(`Actor ${trimmed} became a role actor: callers need the role ${resolved.role} in their token`);
-    actors[id] = { id, name: trimmed, identity: resolved };
+    actors[id] = { id, name, identity };
+    byName.set(name.toLowerCase(), id);
+    if (identity.kind === "role") byRole.set(identity.role, id);
     return id;
   };
-  actorFor(WORLD_ACTOR_NAME, { kind: "public" });
-  actorFor(SIGNED_IN_ACTOR_NAME, { kind: "authenticated" });
+  addActor(WORLD_ACTOR_NAME, { kind: "public" });
+  addActor(SIGNED_IN_ACTOR_NAME, { kind: "authenticated" });
+  const roleActor = (typed: string): string => {
+    const role = roleOf(typed);
+    const known = byRole.get(role);
+    if (known) return known;
+    // A name another actor holds (World, or "Admin" of a role spelled otherwise) is told apart by the word Role.
+    let name = typed.trim() || role;
+    for (let n = 2; byName.has(name.toLowerCase()); n += 1) name = n === 2 ? `Role ${role}` : `Role ${role} ${n}`;
+    return addActor(name, { kind: "role", role });
+  };
+  const actorFor = (typed: string): string => {
+    const name = typed.trim();
+    const known = byName.get(name.toLowerCase());
+    if (known) return known;
+    const role = roleOf(name);
+    const sameRole = byRole.get(role);
+    if (sameRole) return sameRole;
+    log.push(`Actor ${name} became a role actor: callers need the role ${role} in their token`);
+    return addActor(name, { kind: "role", role });
+  };
+  for (const key of Object.keys(accessControlAllowList).sort()) {
+    const entry = accessControlAllowList[key]!;
+    if (entry.actorType === "ROLE" && entry.allowed && entry.actorRef && entry.endpointId in endpoints) roleActor(entry.actorRef);
+  }
 
   // The receivers and callers a service stands for, sorted by id so the result does not depend on key order.
   const endpointsOf = (serviceId: string): Ref[] =>
@@ -311,7 +329,7 @@ export function migrateSpec12To13(input: unknown): MigrationResult {
       if (!(caller in services) || caller === endpoint.serviceId || reaches(caller, entry.endpointId)) continue;
       for (const from of [...endpointsOf(caller), ...functionsOf(caller)]) add(from);
     } else if (entry.actorType === "NAMED_ACTOR") add({ type: "actor", id: actorFor(entry.actorRef) });
-    else if (entry.actorType === "ROLE") add({ type: "actor", id: actorFor(entry.actorRef, { kind: "role", role: roleOf(entry.actorRef) }) });
+    else if (entry.actorType === "ROLE") add({ type: "actor", id: roleActor(entry.actorRef) });
     else if (entry.actorType === "AUTHENTICATED") add({ type: "actor", id: actorFor(SIGNED_IN_ACTOR_NAME) });
   }
   if (fromStore.length > 0)

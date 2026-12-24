@@ -193,6 +193,34 @@ describe("migrateSpec12To13", () => {
     expect(log).toContain("Actor Admin User became a role actor: callers need the role Admin-User in their token");
   });
 
+  it("keeps a role entry a role: \"world\" does not open the endpoint to everyone, and a box \"Admin\" checks the role as written", () => {
+    const boxes = {
+      name: "Admins",
+      description: "",
+      elements: { a: { type: "actor", name: "Admin", position: at }, e: { type: "endpoint", endpointId: "e-owner", position: at } },
+      connectors: { c1: { originId: "a", destinationId: "e" } },
+    };
+    const { spec } = migrate(
+      spec12({
+        workflows: { w: boxes },
+        accessControlAllowList: {
+          r: { endpointId: "e-me", actorType: "ROLE", actorRef: "world", allowed: true },
+          s: { endpointId: "e-page", actorType: "ROLE", actorRef: "admin", allowed: true },
+        },
+      }),
+    );
+    const actorOf = (endpointId: string) =>
+      Object.values(spec.connections)
+        .filter((c) => c.to.id === endpointId && c.from.type === "actor")
+        .map((c) => spec.actors![c.from.id]!)
+        .map(({ name, identity }) => ({ name, identity }));
+    expect(actorOf("e-me")).toEqual([{ name: "Role world", identity: { kind: "role", role: "world" } }]);
+    expect(actorOf("e-page")).toEqual([{ name: "admin", identity: { kind: "role", role: "admin" } }]);
+    // The box Admin is the role admin: a token with "admin" is let in where the box drew it.
+    expect(actorOf("e-owner")).toEqual([{ name: "admin", identity: { kind: "role", role: "admin" } }]);
+    expect(Object.values(spec.actors!).filter((actor) => actor.identity.kind === "public")).toHaveLength(1);
+  });
+
   it("derives actor and workload ids from the project, so two migrated projects do not share one", () => {
     const groups = { plugins: [{ id: "genara/nestjs", version: "0.13.0", enabled: true, serviceIds: [], configuration: { options: { groups: [{ name: "core", serviceIds: ["s-user"] }] } } }] };
     const one = migrate(spec12({ id: "p-one", ...groups })).spec;
