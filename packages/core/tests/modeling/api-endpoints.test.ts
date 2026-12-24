@@ -11,6 +11,7 @@ process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 const { prepareData } = await import('../../src/server/data');
 const { call, createTestProject, bodyOf } = await import('./api-call');
 const { getDb } = await import('../../src/db');
+const { endpointListResponseSchema } = await import('../../src/schemas/endpoint');
 
 type Endpoint = { id: string; name: string; method: string; path: string; bodyDatatypeId: string | null; denyAll?: boolean; responseDataTypes: { httpStatusCode: number; dataTypeId: string; isArray: boolean }[] };
 
@@ -51,7 +52,9 @@ describe('endpoint routes', () => {
     const made = await call('POST', base(), { name: 'Remove user', method: 'DELETE', path: '/users/:id', responseDataTypes: [{ httpStatusCode: 204 }] });
     expect(made.status).toBe(201);
     const endpoint = bodyOf<Endpoint>(made);
-    expect(endpoint.responseDataTypes).toEqual([expect.objectContaining({ httpStatusCode: 204, dataTypeId: null, isArray: false })]);
+    expect(endpoint.responseDataTypes).toEqual([expect.objectContaining({ httpStatusCode: 204, isArray: false })]);
+    // The studio checks what it reads: a null here would refuse the whole list.
+    expect(endpointListResponseSchema.safeParse((await call('GET', base())).body).success).toBe(true);
     expect(bodyOf<Endpoint>(await call('GET', `${base()}/${endpoint.id}`)).responseDataTypes).toHaveLength(1);
   });
 
