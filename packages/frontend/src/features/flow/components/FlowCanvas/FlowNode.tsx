@@ -12,12 +12,12 @@ import type { FlowNode as FlowNodeType } from "../../canvas";
 import styles from "./FlowCanvas.module.scss";
 
 /** The card of the connections graph with a handle on each side: a line starts on the right and ends on the left. */
-function FlowNode({ data: { end, home, missing, loose }, selected }: NodeProps<FlowNodeType>) {
+function FlowNode({ data: { end, home, missing }, selected }: NodeProps<FlowNodeType>) {
   const t = useT("flow");
   const edit = useEdit();
   const target = missing ? undefined : targetOf(end);
   return (
-    <div className={[cards.card, styles.card, selected ? styles.cardSelected : "", missing ? styles.cardMissing : "", loose ? cards.cardAlone : ""].join(" ")}>
+    <div className={[cards.card, styles.card, selected ? styles.cardSelected : "", missing ? styles.cardMissing : ""].join(" ")}>
       <Handle type="target" position={Position.Left} className={styles.handle} />
       {missing ? (
         <>
@@ -29,7 +29,7 @@ function FlowNode({ data: { end, home, missing, loose }, selected }: NodeProps<F
           <span className={cards.cardCounts}>{t("missing.gone")}</span>
         </>
       ) : (
-        <ElementFace end={end} home={home} loose={loose} onOpen={edit && target && (() => edit(target))} />
+        <ElementFace end={end} home={home} onOpen={edit && target && (() => edit(target))} />
       )}
       <EditButton target={target} name={end.label} />
       <Handle type="source" position={Position.Right} className={styles.handle} />
