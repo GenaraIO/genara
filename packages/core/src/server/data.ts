@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@libsql/client';
-import { databaseUrlKey } from '../db';
+import { databaseUrlKey, LOCK_WAIT } from '../db';
 import { copyGenaraDb, moveOutOfProjectDb } from './split-db';
 import { readLegacyProjects, writeSpec13 } from './spec-13';
 
@@ -37,7 +37,7 @@ export async function prepareData(): Promise<void> {
     const key = databaseUrlKey(name);
     const folder = join(findMigrationsRoot(), name, 'prisma', 'migrations');
     if (!existsSync(folder)) continue;
-    const client = createClient({ url: process.env[key]! });
+    const client = createClient({ url: process.env[key]!, timeout: LOCK_WAIT });
     try {
       await client.execute('CREATE TABLE IF NOT EXISTS _genara_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
       const done = new Set((await client.execute('SELECT name FROM _genara_migrations')).rows.map((row) => String(row.name)));
