@@ -180,6 +180,12 @@ describe('table routes', () => {
     expect((await call('POST', path('tables'), tableBody('badfk', { foreignKeys: [{ columnIds: ['c-id'], targetTableId: 'missing', targetColumnIds: ['c-id'] }] }))).body).toEqual({ code: 'ERR_TABLE_NOT_FOUND' });
   });
 
+  it('names a key a strict body does not know as the refused field (benchmark: a refusal without a reason)', async () => {
+    const answer = await call('POST', path('data-types'), { name: 'Extra', colour: 'red' });
+    expect(answer.status).toBe(400);
+    expect((answer.body as { details: { field: string }[] }).details.map((detail) => detail.field)).toEqual(['colour']);
+  });
+
   it('says per field why a table body is refused: the expected type, the allowed values (benchmark: columns without id)', async () => {
     const answer = await call('POST', path('tables'), { databaseId: relational, name: 'books', columns: [{ name: 'id', type: 'STRING', isPrimaryKey: true }], foreignKeys: [] });
     expect(answer.status).toBe(400);

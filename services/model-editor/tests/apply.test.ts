@@ -50,6 +50,14 @@ describe('genara model apply', () => {
     expect(() => readModelFile('x.yaml', 'databases:\n  - {name: main, tables: {name: items}}\n')).toThrow('x.yaml: tables of main must be a list of entries');
   });
 
+  it('takes the style of a plugin in the two keys of the specification (benchmark)', () => {
+    const read = (keys: string) => readModelFile('x.yaml', `data-types:\n  - {name: Order, ${keys}}\n`)['data-types'];
+    const zod = [{ name: 'Order', declaration: { kind: 'plugin', style: 'zod', pluginId: 'genara/zod' } }];
+    expect(read('declarationStyle: zod, declarationStylePlugin: genara/zod')).toEqual(zod);
+    expect(read('declarationStylePlugin: genara/zod')).toEqual(zod);
+    expect(read('declarationStyle: interface')).toEqual([{ name: 'Order', declarationStyle: 'interface' }]);
+  });
+
   it('refuses a key that nothing reads instead of dropping it', () => {
     expect(() => readModelFile('x.yaml', 'services:\n  - {name: shop, databases: [main]}\n')).toThrow('x.yaml: services shop: unknown key databases');
     expect(() => readModelFile('x.yaml', 'tables:\n  - {name: items, colums: []}\n')).toThrow('unknown key colums');

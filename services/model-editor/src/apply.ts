@@ -133,6 +133,11 @@ function readOwners(resource: string, entry: Record<string, unknown>): Record<st
     const { database, ...rest } = entry;
     return { ...rest, databaseId: database };
   }
+  // The specification keeps the style of a plugin in two keys, the API takes them as one.
+  if (resource === 'data-types' && entry.declarationStylePlugin !== undefined) {
+    const { declarationStyle, declarationStylePlugin, ...rest } = entry;
+    return { declaration: { kind: 'plugin', style: declarationStyle ?? String(declarationStylePlugin).split('/').at(-1), pluginId: declarationStylePlugin }, ...rest };
+  }
   return entry;
 }
 
