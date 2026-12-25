@@ -105,8 +105,8 @@ export class CustomersService {
     const store = await render(stack(SHOP));
     for (const path of ['billing-api.controller.ts', 'billing-api.service.ts', 'billing-api.guard.ts', 'decorators/cookies-dto.decorator.ts']) expect(store.read(`${APP}/src/${path}`)).toBeNull();
     const readme = store.read(`${APP}/README.md`)!;
-    expect(readme).toContain('- `src/invoices/invoices.service.ts`: `createInvoice`, `searchInvoices`, `getInvoice`');
-    expect(readme).toContain('`getInvoice(id: string)` answers 200 with `Invoice`');
+    // Below the file, a line per endpoint with the method the logic goes into.
+    expect(readme).toMatch(/`src\/invoices\/invoices\.service\.ts`\n\n- `POST [^`]+`: `createInvoice\([^\n]+\n- [^\n]+`searchInvoices\([^\n]+\n- `GET [^`]+`: `getInvoice\(id: string\)` answers 200 with `Invoice`/);
     expect(readme).not.toContain('billing-api.service.ts');
     const rules = store.read(`${APP}/CLAUDE.md`)!;
     expect(rules).not.toContain('<entity>.module.ts');

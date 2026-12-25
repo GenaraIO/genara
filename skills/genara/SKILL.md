@@ -72,7 +72,8 @@ Run every `genara` command in the project folder.
    ```
 
    Column types: text, uuid, integer, bigint, boolean, decimal, float8, timestamptz, date, jsonb. Column names are
-   snake_case. Field types: STRING, INTEGER, DOUBLE, BOOLEAN, DATE or the name of a data type
+   snake_case. On SQLite an `integer` column holds whole numbers up to 9007199254740991 and the client returns a `number`;
+   `bigint` returns a BigInt, which JSON cannot write. On PostgreSQL `integer` ends at 2147483647. Field types: STRING, INTEGER, DOUBLE, BOOLEAN, DATE or the name of a data type
    or an enum. The example and these lists are the whole format of these parts. `genara model schema` describes how Genara
    stores the model, in another spelling; this file does not need it.
 4. `genara model apply -f model.yaml`. It names every entry it refuses; correct the file and apply it again.
@@ -84,9 +85,9 @@ The pull generates routes, status codes, request validation (400, also for unkno
 database client, 409 for a query that breaks a `unique` column or a reference, and `main.ts`, which listens on `PORT` on
 every address. All of it works as it is. Do not write or change it by hand, least of all in `databases/`.
 
-- `services/<service>/README.md` names the database client and its models, each handler with its input and answer, the
-  fields of the data types, the files the logic goes into, and the commands to build, run and test the service. Read it
-  first: the logic needs no other generated file.
+- `services/<service>/README.md` names the database client and its models, the files the logic goes into, each method there
+  with its input and answer, and the commands to build, run and test the service. Read it first: the logic needs no other
+  generated file. The data types have the fields of the model.
 - The logic goes into `services/<service>/src/<resource>/<resource>.service.ts`, one for each first part of the paths. Every
   endpoint has its typed method there, already called by its handler: replace each `throw new Error('… is not implemented')`.
 - A project from before that layout has one `src/<service>.service.ts`. There, replace each `//Your code comes here` in

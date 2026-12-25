@@ -119,27 +119,24 @@ const README_TITLE = '## Database';
 
 const isOptional = (link: Link): boolean => link.columns.some((name) => link.ownerTable.columns.find((column) => column.name === name)?.nullable);
 
-/** What a delete does to the rows that refer to the deleted one, a line per table others refer to. */
+/** What a delete does to the rows that refer to the deleted one: a line per effect with the columns that have it. */
 function describeDeletes(links: Link[]): string {
-  const targets = [...new Set(links.map((link) => link.target.name))].sort();
-  const lines = targets.map((target) => {
-    const list = (wanted: string[]): string =>
-      links
-        // Without an action a required reference refuses the delete and an optional one is cleared, as genara/sqlite writes it.
-        .filter((link) => link.target.name === target && wanted.includes(link.foreignKey.onDelete ?? (isOptional(link) ? 'SetNull' : 'Restrict')))
-        .map((link) => `\`${link.ownerTable.name}.${link.columns.join(', ')}\``)
-        .join(', ');
-    const [refused, deleted, cleared] = [list(['Restrict', 'NoAction']), list(['Cascade']), list(['SetNull'])];
-    const effects = [
-      ...(refused ? [`fails with 409 while any row refers to it by ${refused}`] : []),
-      ...(deleted ? [`deletes the rows that refer to it by ${deleted}`] : []),
-      ...(cleared ? [`empties ${cleared}`] : []),
-    ];
-    return `- \`${target}\`: ${effects.join('; ')}`;
-  });
-  return `What the database does when a row is deleted (\`on-delete=cascade\`, \`set-null\` or \`restrict\` at the column in the model changes it):
+  const list = (wanted: string[]): string =>
+    links
+      // Without an action a required reference refuses the delete and an optional one is cleared, as genara/sqlite writes it.
+      .filter((link) => wanted.includes(link.foreignKey.onDelete ?? (isOptional(link) ? 'SetNull' : 'Restrict')))
+      .map((link) => `\`${link.ownerTable.name}.${link.columns.join(', ')}\``)
+      .sort()
+      .join(', ');
+  const [refused, deleted, cleared] = [list(['Restrict', 'NoAction']), list(['Cascade']), list(['SetNull'])];
+  const effects = [
+    ...(refused ? [`- answers 409 while a row refers to it by ${refused}`] : []),
+    ...(deleted ? [`- deletes the rows that refer to it by ${deleted}`] : []),
+    ...(cleared ? [`- empties ${cleared}`] : []),
+  ];
+  return `The delete of a row others refer to (\`on-delete=cascade\`, \`set-null\` or \`restrict\` at the column in the model changes it):
 
-${lines.join('\n')}
+${effects.join('\n')}
 `;
 }
 
@@ -148,9 +145,9 @@ function addDatabaseNote(readme: string, files: DatabaseFile[], tables: NonNulla
   const lines = files.map((file) => {
     const models = Object.values(tables)
       .filter((table) => file.databaseIds.includes(table.databaseId))
-      .map((table) => `\`this.${fieldName(file.name)}.${clientModel(table.name)}\``)
+      .map((table) => `\`${clientModel(table.name)}\``)
       .sort();
-    return `- ${file.name}: the class \`${className(file.name)}\` in \`src/${file.name}.prisma.service.ts\`, address in \`${envKey(file.name)}\`${single ? ' or `DATABASE_URL`' : ''}: ${models.join(', ')}`;
+    return `- ${file.name}: the class \`${className(file.name)}\` in \`src/${file.name}.prisma.service.ts\`, address in \`${envKey(file.name)}\`${single ? ' or `DATABASE_URL`' : ''}. In a service \`this.${fieldName(file.name)}.<model>\`, with the models ${models.join(', ')}`;
   });
   const links = files.flatMap((file) => planGroup(file.databaseIds, tables).links);
   const section = `${README_TITLE}
@@ -264,6 +261,7 @@ export async function applySqlite(ctx: PluginContext, unit: Unit, files: Databas
   // The part of the README that genara/nestjs writes for the logic: how the service reaches its tables.
   const readmePath = at('README.md');
   const readme = nest && viaPrisma ? await ctx.workspace.read(readmePath) : null;
+  if (nest && viaPrisma) for (const file of files) ctx.log('info', `${at('src')}: the services have the client this.${fieldName(file.name)}, address in ${envKey(file.name)}${total === 1 ? ' or DATABASE_URL' : ''}; a broken unique or reference answers 409, a missing row 404`);
   if (readme !== null && !readme.includes(README_TITLE)) await ctx.workspace.write(readmePath, addDatabaseNote(readme, files, ctx.specData.tables ?? {}, total === 1));
 
   const envPath = at('.env-example');

@@ -128,7 +128,12 @@ describe('genara/prisma with genara/sqlite', () => {
   it('migrates with prisma migrate deploy over the SQL of databases/<file>/prisma with the option migrations', async () => {
     const input = stack(withPlugins(withTable, [sqliteRef()]));
     const store = new MemoryStore();
-    expect((await runStack(store, input)).errors).toEqual([]);
+    const result = await runStack(store, input);
+    expect(result.errors).toEqual([]);
+    // What an agent otherwise looks up in the generated files (benchmark).
+    const lines = Object.values(result.reports).flatMap((report) => report.log);
+    expect(lines).toContain('info: 1 service(s), listening on PORT or 3020; an invalid or unknown field answers 400');
+    expect(lines).toContain('info: services/billing-api/src: the services have the client this.billingApiPrisma, address in BILLING_API_DATABASE_URL or DATABASE_URL; a broken unique or reference answers 409, a missing row 404');
     const pkg = JSON.parse(store.read('services/billing-api/package.json')!);
     expect(pkg.scripts['db:migrate']).toBe('mkdir -p data && BILLING_API_DATABASE_URL="${BILLING_API_DATABASE_URL:-${DATABASE_URL:-file:./data/billing-api.db}}" prisma migrate deploy --config prisma.billing-api.migrate.config.ts');
     // The start and the tests find a migrated file (benchmark).
@@ -136,7 +141,7 @@ describe('genara/prisma with genara/sqlite', () => {
     expect(pkg.scripts['prestart:prod']).toBeUndefined();
     expect(pkg.scripts.pretest).toBe('bun run prisma:generate && bun run db:migrate');
     const readme = store.read('services/billing-api/README.md')!;
-    expect(readme).toContain('- billing-api: the class `BillingApiPrismaService` in `src/billing-api.prisma.service.ts`, address in `BILLING_API_DATABASE_URL` or `DATABASE_URL`: `this.billingApiPrisma.');
+    expect(readme).toContain('- billing-api: the class `BillingApiPrismaService` in `src/billing-api.prisma.service.ts`, address in `BILLING_API_DATABASE_URL` or `DATABASE_URL`. In a service `this.billingApiPrisma.<model>`, with the models `');
     // Without them an agent read the generated client to find out (benchmark).
     expect(readme).toContain('with the usual methods (`findMany`,\n`findUnique`, `create`, `update`, `delete`, `count`)');
     // It holds no models on purpose; an agent filled it in and broke the migration (benchmark).
@@ -168,7 +173,7 @@ describe('genara/prisma with genara/sqlite', () => {
     expect((await runStack(store, stack(withPlugins({ ...withTable, tables } as unknown as Spec, [sqliteRef()])))).errors).toEqual([]);
     // Two agents met the 409 of a refused delete only after the fact or in the hidden check (benchmark).
     expect(store.read('services/billing-api/README.md')).toContain(
-      '- `rooms`: fails with 409 while any row refers to it by `visits.room_id`; deletes the rows that refer to it by `door_keys.room_id`; empties `lamps.room_id`\n',
+      '- answers 409 while a row refers to it by `visits.room_id`\n- deletes the rows that refer to it by `door_keys.room_id`\n- empties `lamps.room_id`\n',
     );
     let sql = '';
     const plugins = new Map([['genara/sqlite', { manifest: load(sqliteManifestJson), artifactId: 'genara/sqlite' }]]);

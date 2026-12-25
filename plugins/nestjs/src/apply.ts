@@ -35,7 +35,8 @@ export default definePlugin({
       .filter((service) => Boolean(service.id) && (scope.length === 0 || scope.includes(service.id!)))
       .sort((left, right) => left.name.localeCompare(right.name));
     const groups = (ctx.config.options.groups ?? []) as ServiceGroup[];
-    for (const unit of buildUnits(services, groups)) {
+    const units = buildUnits(services, groups);
+    for (const unit of units) {
       if (unit.kind === 'service') {
         const options = optionsFor(ctx, own, { name: unit.service.name, dir: unit.dir, serviceIds: [unit.service.id!], grouped: false });
         await applyStandalone(ctx, unit.service.id!, unit.dir, options.resources === true);
@@ -44,5 +45,8 @@ export default definePlugin({
     }
     await writeHealth(ctx);
     await writeEnvConfig(ctx);
+    // One line for all of them; a group has a main.ts of its own kind.
+    const count = units.filter((unit) => unit.kind === 'service').length;
+    if (count > 0) ctx.log('info', `${count} service(s), listening on PORT or 3020; an invalid or unknown field answers 400`);
   },
 });
