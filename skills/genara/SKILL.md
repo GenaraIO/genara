@@ -39,9 +39,10 @@ Run every `genara` command in the project folder.
        without: [update]           # of create, list, get, update, delete; an update is a PATCH
        fields:                     # name:TYPE, ? = may be left out, nullable = may be null, then rules and what the field is:
          - title:STRING min=1 max=100
-         - authorId:STRING ref=authors on-delete=cascade filter    # on-delete=cascade deletes the row with the one it
-                                                                   # refers to, else that delete fails; filter = in the query
-         - wordCount:INTEGER default=0 min=0
+         - authorId:STRING ref=authors filter                     # an author with articles cannot be deleted, that answers 409;
+                                                                  # on-delete=cascade deletes the articles too. filter = in the query
+         - wordCount:INTEGER min=0
+         - language:STRING default=en                             # a default makes the field optional in the body
          - code:STRING? unique pattern=^\d{4}$                     # a pattern comes last
          - state:ArticleState default=draft readonly              # readonly = the service sets it; fixed = no update of it
          - comments:INTEGER computed                              # in the answer only, no column
