@@ -28,49 +28,50 @@ Run every `genara` command in the project folder.
      - name: <database>            # lower-case letters, digits and dashes
        kind: relational
        services: [<service>]       # gives the service its database client
-   tables:                         # column: name:type, ? = nullable, then pk, unique, ref=<table>, default=<value>;
-                                   # on-delete=cascade deletes the row with the one it refers to, else that delete fails
-     - name: authors
-       columns:
-         - id:uuid pk
-         - email:text unique
-     - name: articles
-       columns:
-         - id:uuid pk
-         - author_id:uuid ref=authors on-delete=cascade
-         - word_count:integer
-         - created_at:timestamptz
-         - state:text default=draft
-         - deleted_at:timestamptz?
-       indexes:                    # unique over several columns: the database refuses the second row, which answers 409;
-                                   # it covers every row of the table, a condition is not possible
-         - {unique: true, columns: [author_id, created_at]}
+   resources:                      # what is stored and served: each entry is the table, the data types and the endpoints of one thing
+     - name: author                # singular; gives the table authors, the paths /authors and /authors/:id and the data types
+                                   # AuthorInput, AuthorUpdate, Author, AuthorFilter and AuthorPage; the id is there by itself
+       fields:
+         - name:STRING min=1
+         - email:STRING unique format=email
+     - name: article
+       list: array                 # without it a list is a page: {items, total}, with limit and offset
+       without: [update]           # of create, list, get, update, delete; an update is a PATCH
+       fields:                     # name:TYPE, ? = may be left out, nullable = may be null, then rules and what the field is:
+         - title:STRING min=1 max=100
+         - authorId:STRING ref=authors on-delete=cascade filter    # on-delete=cascade deletes the row with the one it
+                                                                   # refers to, else that delete fails; filter = in the query
+         - wordCount:INTEGER default=0 min=0
+         - code:STRING? unique pattern=^\d{4}$                     # a pattern comes last
+         - state:ArticleState default=draft readonly              # readonly = the service sets it; fixed = no update of it
+         - comments:INTEGER computed                              # in the answer only, no column
+       unique: [authorId, title]   # together: the database refuses the second row, which answers 409; it covers every
+                                   # row of the table, a condition is not possible
    enums:                          # fixed values; the name is a field type, the column stays text
      - {name: ArticleState, values: [draft, published]}
-   data-types:                     # field: name:TYPE, [] = list, ? = may be absent, nullable = may be null, then rules
-     - name: ArticleInput          # a request body
-       fields:
-         - title:STRING min=1 max=100
-         - authorEmail:STRING format=email
-         - wordCount:INTEGER min=1
-         - tags:STRING[]?
-         - code:STRING pattern=^\d{4}$
-     - name: ArticleFilter         # the query of a list
-       fields:
-         - limit:INTEGER? min=1 max=100
-     - name: Article               # an answer
-       fields:
-         - id:STRING
-         - title:STRING
-         - state:ArticleState
-         - deletedAt:STRING nullable
-   endpoints:                      # response: status and data type
-     - {name: create article, method: POST, path: /articles, body: ArticleInput, response: 201 Article}
-     - {name: list articles, method: GET, path: /articles, query: ArticleFilter, response: '200 Article[]'}
-     - {name: get article, method: GET, path: '/articles/:id', response: 200 Article}
+   endpoints:                      # all others; response: status and data type
      - {name: publish article, method: POST, path: '/articles/:id/publish', response: 200 Article}
-     - {name: delete article, method: DELETE, path: '/articles/:id', response: 204}
+     - {name: tag article, method: POST, path: '/articles/:id/tags', body: TagInput, response: '201 Tag[]'}
+   data-types:                     # those of the other endpoints; [] = list
+     - name: TagInput
+       fields:
+         - names:STRING[] min=1
+     - name: Tag
+       fields:
+         - name:STRING
+         - note:STRING nullable
+   tables:                         # those no resource has; column: name:type, ? = nullable, then pk, unique, ref=, on-delete=, default=
+     - name: article_tags
+       columns:
+         - id:uuid pk
+         - article_id:uuid ref=articles on-delete=cascade
+         - name:text
+         - created_at:timestamptz default=now()
+       indexes:
+         - {unique: true, columns: [article_id, name]}
    ```
+
+   A data type, table or endpoint you list yourself replaces the one of its name that a resource would give.
 
    Column types: text, uuid, integer, bigint, boolean, decimal, float8, timestamptz, date, jsonb. Column names are
    snake_case. On SQLite an `integer` column holds whole numbers up to 9007199254740991 and the client returns a `number`;
@@ -91,7 +92,9 @@ every address. All of it works as it is. Do not write or change it by hand, leas
   with its input and answer, and the commands to build, run and test the service. Read it first: the logic needs no other
   generated file. The data types have the fields of the model.
 - The logic goes into `services/<service>/src/<resource>/<resource>.service.ts`, one for each first part of the paths. Every
-  endpoint has its typed method there, already called by its handler: replace each `throw new Error('… is not implemented')`.
+  endpoint has its typed method there, already called by its handler. Those that create, list, get, update and delete the
+  rows of a table are written and know what the model says; add your own rules to them. Replace each
+  `throw new Error('… is not implemented')`; the README lists both.
 - A project from before that layout has one `src/<service>.service.ts`. There, replace each `//Your code comes here` in
   `src/<service>.controller.ts` with a call of it: `return this.<service>.<method>(body);`.
 - The database client returns the columns of the model (`created_at`), not the fields of a data type (`createdAt`).

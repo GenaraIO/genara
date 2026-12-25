@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { parse as parseYaml } from 'yaml';
 import { CliError } from '../../../packages/core/src/errors';
 import { expandField, joinPair, namedTables, withoutRefs } from '../../../packages/cli-kit/src/short-forms';
+import { expandResources } from '../../../packages/cli-kit/src/resource-forms';
 import { buildPartSchema } from './schema.js';
 import type { ApiRequest } from './transport.js';
 
@@ -20,7 +21,7 @@ const OF_A_DATABASE = new Set(['tables', 'collections']);
 
 /** What may be written below the entry it belongs to instead of at the top, and the key that names that entry. */
 const NESTED: Record<string, { owner: string; resources: string[] }> = {
-  services: { owner: 'service', resources: ['endpoints', 'processes'] },
+  services: { owner: 'service', resources: ['endpoints', 'processes', 'resources'] },
   databases: { owner: 'database', resources: ['tables', 'collections'] },
 };
 
@@ -105,11 +106,11 @@ export function readModelFile(file: string, text = readFileSync(file, 'utf8')): 
   const value = parseModelText(file, text);
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new CliError('usage', `${file} holds no model`, 'Write the resources as keys, each with a list of entries: services:, data-types:, endpoints: …');
   const model: ModelFile = {};
-  for (const [key, given] of Object.entries(liftNested(file, value as Record<string, unknown>))) {
+  for (const [key, given] of Object.entries(expandResources(file, liftNested(file, value as Record<string, unknown>)))) {
     // A key with nothing below it is an empty list.
     const entries: unknown = given ?? [];
     const resource = kebab(key);
-    if (!(APPLY_ORDER as readonly string[]).includes(resource)) throw new CliError('usage', `${file}: ${key} is no resource of the model`, `The resources: ${APPLY_ORDER.join(', ')}.`);
+    if (!(APPLY_ORDER as readonly string[]).includes(resource)) throw new CliError('usage', `${file}: ${key} is no resource of the model`, `The keys: resources, ${APPLY_ORDER.join(', ')}.`);
     if (!Array.isArray(entries)) throw new CliError('usage', `${file}: ${key} must be a list of entries`, `Write each as a list item: ${key}:\n  - name: …`);
     const names = entries.map((entry) => `${String((entry as { service?: unknown } | null)?.service ?? '')} ${String((entry as { name?: unknown } | null)?.name)}`);
     const twice = entries.find((_entry, index) => names.indexOf(names[index]!) !== index) as { name?: unknown } | undefined;

@@ -18,14 +18,14 @@ const SHORT = /^([A-Za-z_$][\w$-]*)(\?)?:\s*([A-Za-z_][\w.-]*)(\[\])?(\?)?(?:\s+
 
 type Parsed = { name: string; type: string; optional: boolean; list: boolean; rules: string };
 
-function parseLine(text: string): Parsed | null {
+export function parseLine(text: string): Parsed | null {
   const match = SHORT.exec(text.trim());
   if (!match) return null;
   return { name: match[1]!, type: match[3]!, optional: Boolean(match[2] || match[5]), list: Boolean(match[4]), rules: match[6] ?? '' };
 }
 
 /** The words of a rule list as key and value: `min=1 unique pattern=a b` is min=1, unique and pattern=`a b`, which takes the rest. */
-function splitRules(rules: string): [string, string | undefined][] {
+export function splitRules(rules: string): [string, string | undefined][] {
   const found: [string, string | undefined][] = [];
   let rest = rules.trim();
   while (rest !== '') {

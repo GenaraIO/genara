@@ -489,6 +489,7 @@ endpoints:
   - {name: Place order, method: POST, path: /orders, body: Order, response: 201 Order}
 ```
 
+- `resources`: a thing that is stored and served over HTTP, written once; see below.
 - `databases`: `services` names the services that read and write it, as `genara model databases link` does.
 - `tables`: a column is `name:type`, `?` for nullable, then `pk`, `unique`, `ref=<table>` (a foreign key to its primary
   key, or `ref=<table>.<column>`), `on-delete=cascade` (or `set-null`, `restrict`, `no-action`) or `default=<value>` (SQL; a bare word on a `text` column is quoted). A column as an object takes the same words as keys.
@@ -499,6 +500,32 @@ endpoints:
 - `endpoints`: `body`, `params`, `query`, `headers` and `form` name data types; `response` is a status with a data type
   (`201 Order`, `200 Order[]`, `204`), `responses` a list of them. A `:name` in the path needs no data type.
 - `service` and `database` name what an entry belongs to; they may be left out when there is exactly one.
+
+A resource stands for its table, its data types and its endpoints. They are written out before the file is applied, so the
+model holds only those and every plugin reads them as before:
+
+```yaml
+resources:
+  - name: article            # singular: the table articles, /articles and /articles/:id
+    fields:
+      - title:STRING min=1 max=100
+      - authorId:STRING ref=authors on-delete=cascade filter
+      - state:ArticleState default=draft readonly
+      - comments:INTEGER computed
+    unique: [authorId, title]
+```
+
+- It gives `ArticleInput`, `ArticleUpdate`, `Article`, `ArticleFilter` and `ArticlePage`, and the endpoints `create article`,
+  `list articles`, `get article`, `update article` (PATCH) and `delete article`. `without: [update]` leaves some out.
+- A field is one of a data type, followed by `unique`, `ref=<table>`, `on-delete=…`, `default=<value>`, `filter` (the list can
+  be filtered by it), `fixed` (an update cannot change it), `readonly` (the service sets it) or `computed` (in the answer, no
+  column). A `pattern=` comes last. A list is no column: give it a table of its own.
+- `list: page` answers `{ items, total }` and takes `limit` and `offset`; `list: array` answers the rows.
+- `path` replaces the plural of the name; `service` and `database` are needed when there is more than one.
+- An entry of the file with the name of a generated one replaces it, an endpoint also by its method and path.
+
+With `genara/nestjs` and `genara/prisma` the methods of these endpoints are written as well (option `standardMethods` of
+`genara/prisma`, on in a new project). It reads the model alone, so endpoints and tables written one by one get them too.
 
 The commands take the same lines: `--columns 'id:uuid pk'`, `--fields 'title:STRING min=1'`,
 `--response-data-types '201 Order'`.

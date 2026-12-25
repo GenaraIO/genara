@@ -112,7 +112,16 @@ Each resource is a key with a list of entries, in the spelling of the commands (
 exists by its name is changed, the others are created. Names work where ids are asked for. Run it again after a change:
 it lists what is new or different and counts the rest as unchanged.
 
-Example shop.yaml:
+A thing that is stored and served over HTTP is one entry of resources. It stands for its table, its data types and the
+endpoints to create, list, get, update and delete it:
+  resources:
+    - name: article
+      fields:
+        - title:STRING min=1 unique
+        - authorId:STRING ref=authors filter
+        - state:STRING default=draft readonly
+
+Example shop.yaml, with every part by itself:
   services:
     - name: orders
       baseUrl: /
@@ -145,6 +154,10 @@ Example shop.yaml:
     - {name: list orders, method: GET, path: /orders, response: '200 Order[]'}
     - {name: delete order, method: DELETE, path: '/orders/:id', response: 204}
 
+  resources  name in the singular; path, unique: [a, b], list: page or array, without: [update, delete]
+             a field is one of a data type, then: unique, ref=<table>, on-delete=, default=, filter (in the query of the
+             list), fixed (no update of it), readonly (the service sets it), computed (in the answer, no column)
+             an entry of the file with the name of a generated one replaces it
   databases  services: the services that read and write it
   tables     a column is name:type, ? for nullable, then pk, unique, ref=<table> or default=<value>
              types: text, uuid, integer, bigint, boolean, decimal, float8, timestamptz, date, jsonb, bytea

@@ -160,6 +160,15 @@ describe('genara model apply', () => {
     expect(api.writes.filter((write) => write.path.endsWith('/links')).map((write) => (write.body as { serviceId: string }).serviceId)).toEqual(['b']);
   });
 
+  it('writes a resource out as its table, data types and endpoints, also below its service', async () => {
+    const api = fakeApi({});
+    const file = 'services:\n  - name: shop\n    resources:\n      - {name: author, fields: [name:STRING unique], without: [update, delete]}\ndatabases:\n  - {name: main, services: [shop]}\nresources:\n  - name: article\n    fields:\n      - title: STRING min=1\n      - authorId: STRING ref=authors\n';
+    const changes = await applyModel(readModelFile('x.yaml', file), 'shop', api.send);
+    expect(changes.filter((change) => change.resource === 'tables').map((change) => change.name)).toEqual(['authors', 'articles']);
+    expect(changes.filter((change) => change.resource === 'endpoints').map((change) => change.name)).toEqual(['create article', 'list articles', 'get article', 'update article', 'delete article', 'create author', 'list authors', 'get author']);
+    expect(api.writes.filter((write) => write.path.endsWith('/endpoints')).every((write) => write.path === `${P}/services/shop/endpoints`)).toBe(true);
+  });
+
   it('changes the endpoint of the same method and path when its name changed', async () => {
     const api = fakeApi({ [`${P}/services`]: [{ id: 's1', name: 'shop' }] });
     const path = `${P}/services/shop/endpoints`;
@@ -232,11 +241,11 @@ describe('genara model apply', () => {
     const skill = readFileSync(new URL('../../../skills/genara/SKILL.md', import.meta.url), 'utf8');
     // The first fenced yaml block, indented by the list it stands in.
     const yaml = /```yaml\n([\s\S]*?)```/.exec(skill)![1]!.replace(/<(\w+)>/g, 'my-$1');
-    const tables = [{ id: 't1', name: 'authors', columns: [{ id: 'id', name: 'id', primaryKey: true }] }];
+    const tables = ['authors', 'articles'].map((name) => ({ id: `t-${name}`, name, columns: [{ id: 'id', name: 'id', primaryKey: true }] }));
     const api = fakeApi({});
     const changes = await applyModel(readModelFile('model.yaml', yaml), 'shop', async (request) => api.send(await expandShortForms(request, async () => tables)));
-    expect(changes).toHaveLength(14);
-    expect(api.writes.find((write) => (write.body as { name?: string }).name === 'articles')!.body).toMatchObject({ foreignKeys: [{ columnIds: ['author_id'], targetTableId: 't1', targetColumnIds: ['id'] }] });
+    expect(changes).toHaveLength(28);
+    expect(api.writes.find((write) => (write.body as { name?: string }).name === 'articles')!.body).toMatchObject({ foreignKeys: [{ columnIds: ['author_id'], targetTableId: 't-authors', targetColumnIds: ['id'] }] });
     const written = JSON.stringify(api.writes);
     expect(written).toContain('"unique":true');
     expect(written).toContain('"queryParamDatatypeId":');
