@@ -2,8 +2,8 @@
 
 The sync of a Genara project folder, for node: what `genara run` does to a folder, as a function that prints nothing.
 The edits of a render land on the files on disk through the project's formatter (prettier, biome or the format
-commands of `.genara/project.json`), hand edits outside them stay, an edit that does not apply goes next to its file as
-`.rej`, and `.genara/spec.json` records the spec the folder now matches. Files under `genara/tasks/` are never deleted.
+commands of `.genara/project.json`), hand edits outside them stay. Where both changed the same lines the file keeps its own, and the
+render's go next to it as `.rej`, a patch that `listConflicts` and `resolvePlaces` read. `.genara/spec.json` records the spec the folder now matches. Files under `genara/tasks/` are never deleted.
 
 ```ts
 import { platformSync, syncFolder } from '@genara-io/sync';

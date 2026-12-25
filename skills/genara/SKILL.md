@@ -46,7 +46,7 @@ Run every `genara` command in the project folder.
          - {unique: true, columns: [author_id, created_at]}
    enums:                          # fixed values; the name is a field type, the column stays text
      - {name: ArticleState, values: [draft, published]}
-   data-types:                     # field: name:TYPE, [] = list, ? = optional, then rules
+   data-types:                     # field: name:TYPE, [] = list, ? = may be absent, nullable = may be null, then rules
      - name: ArticleInput          # a request body
        fields:
          - title:STRING min=1 max=100
@@ -96,8 +96,9 @@ every address. All of it works as it is. Do not write or change it by hand, leas
 ## Change a project
 
 - Change `model.yaml`, apply it, pull. Do not build a part by hand that the model can say. An entry is found by its name.
-- Your hand edits stay. A clash lands in a `*.rej` file: merge it by hand and delete it. While one is left, every pull
-  ends with exit code 4.
+- Your hand edits stay. Where one and the render changed the same lines, yours stays and pull ends with exit code 4:
+  `genara conflicts` shows each place, `genara resolve <file> --take <n>`, `--theirs` or `--mine` finishes it. When neither
+  is right, edit the file, then `--mine`.
 - Leave `.genara/` as it is.
 - `genara model <part> list` shows what is there, `genara model <part> delete <name> --yes` removes an entry.
 - Install the command line, when it is missing, with `npm install -g @genara-io/cli` and

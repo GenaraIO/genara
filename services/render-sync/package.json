@@ -5,9 +5,11 @@
   "private": true,
   "type": "module",
   "bin": {
+    "genara-conflicts": "dist/bin/conflicts.js",
     "genara-link": "dist/bin/link.js",
     "genara-login": "dist/bin/login.js",
     "genara-pull": "dist/bin/pull.js",
+    "genara-resolve": "dist/bin/resolve.js",
     "genara-watch": "dist/bin/watch.js"
   },
   "scripts": {
@@ -30,7 +32,9 @@
       "login",
       "link",
       "pull",
-      "watch"
+      "watch",
+      "conflicts",
+      "resolve"
     ],
     "source": "src/main.ts"
   }

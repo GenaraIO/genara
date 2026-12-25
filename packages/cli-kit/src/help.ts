@@ -5,7 +5,7 @@ export const EXIT_ROWS: [number, string][] = [
   [EXIT.error, 'general error'],
   [EXIT.usage, 'wrong usage: unknown command or option, missing argument, or a question without a terminal'],
   [EXIT.notLoggedIn, 'not signed in'],
-  [EXIT.conflict, 'conflict: a .rej file was written'],
+  [EXIT.conflict, 'conflict: your edit and the render changed the same lines, see genara conflicts'],
   [EXIT.network, 'network or registry unreachable'],
 ];
 

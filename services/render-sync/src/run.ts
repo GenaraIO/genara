@@ -34,7 +34,7 @@ export function printOutcome(result: Applied, hints: string[] = []): RunOutcome 
   for (const path of result.written.filter((written) => !result.merged.includes(written))) console.log(`  written   ${path}`);
   for (const path of result.deleted) console.log(`  deleted   ${path}`);
   for (const path of result.merged) console.log(`  merged    ${path} (your edits kept)`);
-  // An earlier run's .rej still counts: the clash is open until the file is merged and the .rej deleted.
+  // An earlier run's .rej still counts: the clash is open until genara resolve, or a person, removes it.
   for (const path of result.conflicts) console.log(`  conflict  ${path} (see ${path}.rej)`);
   const changed = result.written.length + result.deleted.length;
   console.log(`${changed || 'nothing'} changed${result.conflicts.length ? `, ${result.conflicts.length} conflict(s)` : ''}`);
@@ -60,7 +60,7 @@ type LocalRender = Applied & { ok: boolean; errors: string[]; logs: Record<strin
 
 /**
  * One sync of a local project: local-workspace renders it from the local database into its folder, the same way the
- * platform's render lands (edits kept, clashes as .rej files). What the plugins said comes first, then the files.
+ * platform's render lands (edits kept, clashes left open). What the plugins said comes first, then the files.
  */
 export async function runLocalOnce(root: string, render: (projectId: string) => Promise<{ code: number; answer: LocalRender | null }> = (projectId) => runStudioJson<LocalRender>(['render-project', '--project', projectId])): Promise<RunOutcome> {
   const state = requireProjectState(root);
@@ -91,7 +91,7 @@ export async function confirmFormatCommands(root: string, ask?: (commands: Forma
 /** Conflicts stay as `.rej` files; the run then ends with the conflict exit code. */
 export function assertNoConflicts(outcome: RunOutcome): void {
   if (outcome.conflicts.length === 0) return;
-  throw new CliError('conflict', `${outcome.conflicts.length} file(s) conflict; see the .rej files next to them`, 'Merge each .rej by hand, delete it, then run again.');
+  throw new CliError('conflict', `${outcome.conflicts.length} file(s) conflict; your version stayed there`, 'See each place with `genara conflicts`, finish it with `genara resolve <file> --take <n>`, `--theirs` or `--mine`, then run again.');
 }
 
 export async function runCommand(root: string): Promise<RunOutcome> {

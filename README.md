@@ -77,7 +77,8 @@ genara pull                      # in the project's folder; the Export page show
 executable and start it under node when they need the database.
 
 The first pull writes the files. A second pull without a model change says `nothing changed`. Edit
-a generated file by hand and pull again: your lines stay, and a clash lands in a `*.rej` file.
+a generated file by hand and pull again: your lines stay. Where both changed the same lines, your version stays too:
+`genara conflicts` shows each place, `genara resolve <file>` finishes it.
 
 ## See it
 
@@ -135,7 +136,7 @@ The command line is a small core plus extensions, each its own npm package for N
 | `@genara-io/cli` | `genara` itself: help, version, status, doctor, completion, `extension`, and the dispatch to the others |
 | `@genara-io/local-workspace` | `studio`, `init`, `guide`: the web app and the local database |
 | `@genara-io/model-editor` | `model services list`, `model endpoints create`, …, `install`, `uninstall`, `ls`: edit the model of the project folder and its plugins, local or on the platform |
-| `@genara-io/render-sync` | `login`, `logout`, `link`, `pull`, `watch`: render a project into its folder, local or on the Genara platform |
+| `@genara-io/render-sync` | `login`, `logout`, `link`, `pull`, `watch`, `conflicts`, `resolve`: render a project into its folder, local or on the Genara platform |
 | `@genara-io/plugin-authoring` | `plugin dev`, `plugin publish`, `plugin list`: plugin authoring |
 
 To install your own build of a checkout instead:
@@ -220,7 +221,7 @@ genara pull
 ```
 
 The new endpoint is in the controller and has a method in the service to fill in, and your method is still there. When the model and your edit change the
-same lines, your version stays and the render's lines go into a `*.rej` file beside it.
+same lines, your version stays; `genara conflicts` shows both and `genara resolve` takes the ones you want from the render.
 
 **7. See it in the browser.**
 

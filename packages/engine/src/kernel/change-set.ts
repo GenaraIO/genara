@@ -1,6 +1,7 @@
-import { createTwoFilesPatch, diffLines } from 'diff';
+import { createTwoFilesPatch } from 'diff';
 import { sha256 } from '@genara-io/plugin-sdk';
 import type { Workspace } from '@genara-io/plugin-sdk';
+import { changedRegions, linesOf, type Region } from './merge.js';
 
 export type FileTree = ReadonlyMap<string, string>;
 
@@ -33,10 +34,6 @@ export type ApplyChangeSetResult = {
   drifted: string[];
 };
 
-// A line with its terminator, or a last line without one.
-const LINE = /[^\n]*\n|[^\n]+$/g;
-const linesOf = (text: string): string[] => text.match(LINE) ?? [];
-
 const isBinary = (text: string): boolean => text.includes('\u0000');
 
 const occurrences = (text: string, search: string): number => {
@@ -44,32 +41,6 @@ const occurrences = (text: string, search: string): number => {
   if (first === -1) return 0;
   return text.indexOf(search, first + 1) === -1 ? 1 : 2;
 };
-
-/** A changed run in line indices: old [start, end) became new [newStart, newEnd). */
-type Region = { start: number; end: number; newStart: number; newEnd: number };
-
-function changedRegions(before: string, after: string): Region[] {
-  const regions: Region[] = [];
-  let oldAt = 0;
-  let newAt = 0;
-  let open: Region | undefined;
-  for (const part of diffLines(before, after)) {
-    const count = linesOf(part.value).length;
-    if (!part.added && !part.removed) {
-      open = undefined;
-      oldAt += count;
-      newAt += count;
-      continue;
-    }
-    if (!open) {
-      open = { start: oldAt, end: oldAt, newStart: newAt, newEnd: newAt };
-      regions.push(open);
-    }
-    if (part.removed) open.end = oldAt += count;
-    else open.newEnd = newAt += count;
-  }
-  return regions;
-}
 
 /** Widen each region by unchanged lines until its old text is unique; regions that meet are merged. */
 function uniqueBlocks(before: string, after: string): EditBlock[] {

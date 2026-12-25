@@ -38,6 +38,7 @@ export {
   type EditBlock,
   type FileTree,
 } from './kernel/change-set.js';
+export { changedRegions, linesOf, mergeLines, type MergeClash, type MergeResult } from './kernel/merge.js';
 export { applyRefinements } from './kernel/refinements.js';
 export { treeFingerprint } from './kernel/fingerprint.js';
 export { tidy } from './kernel/tidy.js';

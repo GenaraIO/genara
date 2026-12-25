@@ -53,6 +53,15 @@ describe('applyDiff', () => {
     expect(store.read('src/a.ts')).toBe('rewritten by hand\n');
   });
 
+  test('does not take the end of a line for the line it looks for', () => {
+    const store = new DiskStore(freshRoot());
+    store.write('src/a.ts', '// run();\nstop();\n');
+    const changeSet = diffRenders(tree({ 'src/a.ts': 'run();\nstop();\n' }), tree({ 'src/a.ts': 'runAll();\nstop();\n' }));
+
+    expect(applyDiff(store, changeSet).conflicts).toEqual([{ path: 'src/a.ts', reason: 'search-not-found' }]);
+    expect(store.read('src/a.ts')).toBe('// run();\nstop();\n');
+  });
+
   test('skips a delete of a file that is already gone', () => {
     const store = new DiskStore(freshRoot());
     const changeSet = { ops: [{ op: 'delete' as const, path: 'src/x.ts', expectedSha256: 'x' }] };

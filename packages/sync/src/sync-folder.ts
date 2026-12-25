@@ -3,6 +3,7 @@ import { readSpecSnapshot, writeSpecSnapshot } from './spec-snapshot';
 import { applyDiff, openConflicts, rejects } from './apply';
 import { DiskStore } from './disk-store';
 import { formatChangeSet, writeRenderCopies, type FormattedChangeSet } from './format-sync';
+import { formatPlaces, joinPlaces, readReject, REJECT_SUFFIX, type Place } from './reject';
 import type { FormatSetup, FormatterLookup } from './formatter';
 
 /**
@@ -44,10 +45,17 @@ const noFormatter = (): FormatterLookup => ({});
 const touchesSnapshot = (op: ChangeOp): boolean =>
   op.op === 'rename' ? op.from === SPEC_SNAPSHOT_PATH || op.to === SPEC_SNAPSHOT_PATH : op.path === SPEC_SNAPSHOT_PATH;
 
+/** Writes the `.rej` of a file; what an earlier one still holds stays open. */
+function writePlaces(store: FileStore, path: string, fresh: Place[]): void {
+  const earlier = readReject(store.read(`${path}${REJECT_SUFFIX}`) ?? '');
+  const places = earlier.kind === 'places' ? joinPlaces(store.read(path) ?? '', earlier.places, fresh) : fresh;
+  store.write(`${path}${REJECT_SUFFIX}`, formatPlaces(path, places));
+}
+
 /**
  * One sync of a project folder, as `genara run` does it: the server diffs the spec of the last sync against the current
- * one, the edits land on the files as the project's formatter leaves them, hand edits outside them stay. An edit that does
- * not apply goes next to its file as `.rej`, like `git apply --reject`, and the base moves on. Prints nothing.
+ * one, the edits land on the files as the project's formatter leaves them, hand edits outside them stay. Where both
+ * changed the same lines, the file keeps its own and the render's go next to it as `.rej`; the base moves on. Prints nothing.
  */
 export async function syncFolder(options: SyncFolderOptions): Promise<SyncFolderResult> {
   const { root, requestSync } = options;
@@ -58,7 +66,9 @@ export async function syncFolder(options: SyncFolderOptions): Promise<SyncFolder
   const formatted = await formatChangeSet(root, store, { ops }, options.format === false ? noFormatter : undefined, options.format || undefined, previous);
   const applied = applyDiff(store, formatted.changeSet, formatted.renders);
   writeRenderCopies(store, formatted.copies);
-  for (const [path, text] of rejects(formatted.changeSet, applied.conflicts)) store.write(`${path}.rej`, text);
+  const others = applied.conflicts.filter((conflict) => !applied.places.has(conflict.path));
+  for (const [path, text] of rejects(formatted.changeSet, others)) store.write(`${path}${REJECT_SUFFIX}`, text);
+  for (const [path, places] of applied.places) writePlaces(store, path, places);
   // Written from the response, not the op: a server-normalized spec would make that edit conflict and pin the base.
   writeSpecSnapshot(store, result.spec);
   return {

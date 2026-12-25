@@ -6,7 +6,7 @@ the way kubectl runs its plugins. Install only the extensions you need:
 | Package | Commands |
 | --- | --- |
 | `@genara-io/cli` | `genara` itself: `help`, `version`, `status`, `doctor`, `completion`, `extension list`, and the dispatch to the extensions |
-| `@genara-io/render-sync` | `login`, `logout`, `link`, `pull`, `watch`: render a project into its folder, local or on the Genara platform |
+| `@genara-io/render-sync` | `login`, `logout`, `link`, `pull`, `watch`, `conflicts`, `resolve`: render a project into its folder, local or on the Genara platform |
 | `@genara-io/local-workspace` | `studio`, `init`, `guide`: the web app, the local database and the guide for agents |
 | `@genara-io/model-editor` | `model <noun> <verb>` on the project of the folder: `model services list`, `model endpoints create`, ... (a local project needs local-workspace, a platform project `genara login`) |
 | `@genara-io/plugin-authoring` | `plugin dev`, `plugin publish`, `plugin list`: plugin authoring |
@@ -80,7 +80,7 @@ genara link --help          # the same
 | 1 | General error. Read the message and the hint. |
 | 2 | Wrong usage: unknown command or option, missing argument, or a question without a terminal. |
 | 3 | Not signed in, or the token was refused. |
-| 4 | Conflict: a merge wrote a `.rej` file. |
+| 4 | Conflict: your edit and the render changed the same lines; see `genara conflicts`. |
 | 5 | Network or registry not reachable. |
 
 ## Errors
@@ -222,7 +222,8 @@ A bound project answers `{"linked":true,"projectId","slug","name","serviceIds"}`
 ### pull
 
 Renders the linked project once and writes it into its folder (the one with `.genara/project.json`, here or above).
-Your own edits stay. A clash becomes a `.rej` file next to the file. (Before CLI 0.4 this was `genara run`, which still
+Your own edits stay, and what the render changed elsewhere in the file is put in, as git merges. Where both changed the
+same lines, the file keeps your version and the place stays open: see [conflicts and resolve](#conflicts-and-resolve). (Before CLI 0.4 this was `genara run`, which still
 works.)
 
 The backend comes from `.genara/project.json`. A cloud project renders on the platform; a local one renders from the
@@ -233,8 +234,8 @@ genara pull
 genara pull --json
 ```
 
-Exit code 4 means a `.rej` file was written. A `.rej` file left by an earlier pull keeps every later one in conflict
-until it is merged and deleted. The JSON result has `changed`, `written`, `deleted`, `merged` and `conflicts`.
+Exit code 4 means that a place is open. One left by an earlier pull keeps every later one in conflict until it is
+resolved. The JSON result has `changed`, `written`, `deleted`, `merged` and `conflicts`.
 `.genara/spec.json` is the record of the last pull, not the model: edits to it are not read. The next pull compares
 against it, so leave it as the pull wrote it.
 
@@ -269,6 +270,22 @@ The commands run on your machine with your rights. `pull` and `watch` therefore 
 they run them. The answer is stored per machine. A changed list asks again.
 `--yes` allows without a question. Without a terminal or with `--json`, `pull` skips the commands and prints a hint.
 On Windows, `command` must name an `.exe`; a `.cmd` shim such as `npx` does not start without a shell.
+
+### conflicts and resolve
+
+`conflicts` shows each open place: what the render changed there, and as a diff what taking it does to your file.
+`resolve` finishes them, all at once or place by place. Neither asks a question, so an agent can use them as well.
+
+```sh
+genara conflicts                                 # all files; name one to see only that
+genara resolve <file> --take 1,3                 # take these places from the render, the others stay open
+genara resolve <file> --take 2 --mine            # take one, keep your version of the rest
+genara resolve <file> --theirs                   # take every place
+genara resolve <file> --mine                     # keep your file, also after merging it by hand
+```
+
+The places are kept in `<file>.rej`, a patch from your file to the render that `patch -p1` and `git apply` read too. It goes
+when nothing is open. If your file has changed at a place since, `resolve` writes nothing and says which one it is.
 
 ### watch
 

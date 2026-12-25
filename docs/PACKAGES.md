@@ -47,7 +47,7 @@ const result = await syncFolder({
   root: repo,
   requestSync: platformSync({ apiBase: 'https://app.genara.io', token: process.env.GENARA_PAT!, projectId }),
 });
-// result.written, result.deleted, result.merged (hand edits kept), result.conflicts (a .rej beside each)
+// result.written, result.deleted, result.merged (hand edits kept), result.conflicts (a .rej beside each; listConflicts and resolvePlaces finish them)
 ```
 
 Without `format`, no format command of `.genara/project.json` runs; prettier or biome still format the files if the
