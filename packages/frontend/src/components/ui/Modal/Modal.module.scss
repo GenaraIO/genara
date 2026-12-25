@@ -185,6 +185,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  // At the right edge also where nothing stands to their left.
+  margin-left: auto;
 
   > button {
     white-space: nowrap;

@@ -58,7 +58,7 @@
   }
 }
 
-.unflowed {
+.warning {
   @include chips.chip(sm);
   height: 36px;
   border-color: var(--color-amber-border);
@@ -73,7 +73,7 @@
   }
 }
 
-.unflowedActive {
+.warningActive {
   border-color: var(--color-amber);
 }
 

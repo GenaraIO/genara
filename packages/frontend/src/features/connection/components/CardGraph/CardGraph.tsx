@@ -2,12 +2,16 @@
 
 import { useId, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import type { NodeTypes } from "@xyflow/react";
+import { EditButton, targetOfNode } from "@/features/element";
 import { useT } from "@/i18n";
+import { useAppRouter } from "@/utils/router";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
+import { serviceKey } from "../../graph/access";
 import { layoutGraph } from "../../graph/layout";
 import { buildMap, type Layer, type MapNode, type MapPair } from "../../graph/map";
-import { collectFlows, isInFlow, LINK_KINDS, linksOf, type Link as GraphLink, type LinkKind, type Scope } from "../../graph/model";
+import { collectFlows, isInFlow, LINK_KINDS, linksOf, nodeLookup, type Link as GraphLink, type LinkKind, type Scope } from "../../graph/model";
 import { boundsOf, cardRoutes, type Box } from "../../graph/route";
 import { useConnectionTrailStore } from "@/store/connectionTrailStore";
 import type { ConnectionGraph } from "../../useConnectionGraph";
@@ -15,6 +19,7 @@ import ConnectionCanvas, { LegendKind, LitFlow, ToolButton } from "../Connection
 import Unconnected from "../ConnectionCanvas/Unconnected";
 import canvasStyles from "../ConnectionCanvas/ConnectionCanvas.module.scss";
 import LinePanel from "../ConnectionCanvas/LinePanel";
+import UnfinishedPanel from "../ConnectionCanvas/UnfinishedPanel";
 import { PANEL_ASIDE } from "../ConnectionCanvas/Panel";
 import { useLitFlow } from "../ConnectionCanvas/useLitFlow";
 import { usePlaces } from "../ConnectionCanvas/usePlaces";
@@ -64,11 +69,14 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
   const [flowId, chooseFlow] = useLitFlow();
   const places = usePlaces(projectId, open?.id ?? "whole");
 
-  const { graph, edges, links } = data;
+  const router = useAppRouter();
+  const unfinished = useSearchParams().get("unfinished") === "true" && !open;
+
+  const { graph, edges, links, loose } = data;
   const element = open?.kind === "element" ? open.element : undefined;
   const flows = useMemo(() => collectFlows(open ? linksOf(graph, links, open) : links), [graph, links, open]);
   const flow = flows.find((entry) => entry.id === flowId);
-  const map = useMemo(() => buildMap(graph, edges, links, layers, open), [graph, edges, links, layers, open]);
+  const map = useMemo(() => buildMap(graph, edges, links, layers, open, loose), [graph, edges, links, layers, open, loose]);
   const signs = useMemo(() => new Map(map.pairs.map((entry) => [entry.id, entry.main && !element ? signOf(entry, t) : []])), [map, element, t]);
   const layout = useMemo(
     () =>
@@ -118,8 +126,13 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
     }
     if (hot && !pair) return light(map.pairs.filter((entry) => entry.id === hot || entry.a === hot || entry.b === hot), [hot]);
     if (flow && flowNodes) return { litPairs: new Set(map.pairs.filter((entry) => entry.links.some((link) => isInFlow(link, flow.id))).map((entry) => entry.id)), litNodes: flowNodes };
+    if (unfinished) {
+      const nodeOf = nodeLookup(graph);
+      const homes = [...graph.ends.values()].flatMap((end) => (loose.has(end.key) ? (nodeOf(end) ?? end.key) : []));
+      return light([], [...homes, ...graph.services.flatMap((service) => (loose.has(serviceKey(service.id)) ? service.workloadId : []))]);
+    }
     return { litNodes: undefined, litPairs: undefined };
-  }, [map, needle, hot, pair, pairFlow, flow, flowNodes]);
+  }, [map, graph, loose, unfinished, needle, hot, pair, pairFlow, flow, flowNodes]);
 
   // Apart from the places, so a card on the move draws no other card again.
   const cards = useMemo(
@@ -132,11 +145,12 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
             dimmed: litNodes !== undefined && !litNodes.has(node.id),
             active: node.id === hot || (pair !== undefined && (node.id === pair.a || node.id === pair.b)),
             href: ROUTES.projectConnectionNode(projectRef, node.id, flow?.id),
+            edit: targetOfNode(graph, node.id),
             onHover: setHot,
           },
         ]),
       ),
-    [map, litNodes, hot, pair, projectRef, flow],
+    [map, graph, litNodes, hot, pair, projectRef, flow],
   );
   const nodes = useMemo(
     () => [...boxes].map(([id, { x, y, w, h }]): MapCardNode => ({ id, type: "card", position: { x, y }, zIndex: id in places.moved ? 1 : 0, width: w, height: h, measured: { width: w, height: h }, data: cards.get(id)! })),
@@ -171,7 +185,8 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
       bounds={boundsOf(boxes.values())}
       focus={focus}
       anchor={own && own.y + own.h / 2}
-      aside={focused ? PANEL_ASIDE : 0}
+      actions={open && <EditButton target={targetOfNode(graph, open.id)} name={open.name} labelled />}
+      aside={focused || unfinished ? PANEL_ASIDE : 0}
       nodes={nodes}
       nodeTypes={nodeTypes}
       places={places}
@@ -221,7 +236,8 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
       }
       over={
         <>
-          {(edges.length === 0 || (element && map.pairs.length === 0)) && (
+          {unfinished && !pair && <UnfinishedPanel graph={graph} loose={loose} projectRef={projectRef} onClose={() => router.push(ROUTES.projectConnections(projectRef, flow?.id))} />}
+          {!unfinished && (edges.length === 0 || (element && map.pairs.length === 0)) && (
             <Unconnected projectId={projectId} projectRef={projectRef} title={t(element ? "element.empty" : "map.emptyTitle")} accessHref={accessHref} shows={element?.ref} />
           )}
           {pair && (

@@ -2,6 +2,7 @@ import type { Edge, Node } from "@xyflow/react";
 import type { ElementTypeName, FlowPalette, PaletteEntry } from "@core/schemas/flow";
 import { connectionIdOf, refKey, type ElementRef as ModelRef } from "@genara-io/model";
 import { ELEMENT_SIZE } from "@/features/connection/graph/layout";
+import { findLoose, type Loose } from "@/features/connection/graph/loose";
 import { endOf, homeLookup, kindOf, workloadLookup, type End, type Edge as ConnectionEdge, type LinkKind } from "@/features/connection/graph/model";
 import type { Route } from "@/features/connection/graph/route";
 import { orientPair } from "@/features/connection/pairs";
@@ -9,7 +10,7 @@ import type { ConnectionGraph } from "@/features/connection/useConnectionGraph";
 import type { ElementRef, FlowGraph } from "./doc";
 
 /** `home`: the service or tool the element belongs to. An element that is gone keeps its box, without a name. */
-export type FlowNodeData = { end: End; home?: string; missing: boolean };
+export type FlowNodeData = { end: End; home?: string; missing: boolean; /** Why it looks unfinished, with the arrows of this flow counted. */ loose?: Loose };
 
 export type FlowNode = Node<FlowNodeData, "card">;
 
@@ -81,7 +82,9 @@ export function toFlow(flow: FlowGraph, { graph, edges: connections }: Pick<Conn
       },
     ];
   });
-  return { nodes, edges };
+  const drawn = edges.map((edge) => ({ from: ends.get(edge.source)!, to: ends.get(edge.target)! }));
+  const loose = findLoose(graph, [...connections, ...drawn]);
+  return { nodes: nodes.map((node) => ({ ...node, data: { ...node.data, loose: loose.get(node.data.end.key) } })), edges };
 }
 
 /** The two nodes in the direction the pair is connected in, or undefined when they cannot be connected. */
@@ -98,7 +101,7 @@ export function orientNodes(
   return pair ? { fromNode: pair.from.node, toNode: pair.to.node } : undefined;
 }
 
-const sameData = (a: FlowNodeData, b: FlowNodeData) => a.end.key === b.end.key && a.end.label === b.end.label && a.home === b.home && a.missing === b.missing;
+const sameData = (a: FlowNodeData, b: FlowNodeData) => a.end.key === b.end.key && a.end.label === b.end.label && a.home === b.home && a.missing === b.missing && a.loose === b.loose;
 
 /** Takes the document's nodes but keeps what React Flow owns: measured size, selection, a drag in progress. */
 export function mergeNodes(current: FlowNode[], next: FlowNode[], dragging: ReadonlySet<string>): FlowNode[] {

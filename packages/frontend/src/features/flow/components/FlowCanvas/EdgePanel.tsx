@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import canvas from "@/features/connection/components/ConnectionCanvas/ConnectionCanvas.module.scss";
 import Panel from "@/features/connection/components/ConnectionCanvas/Panel";
-import { EndName, kindClass, KindMark } from "@/features/connection/components/KindMark";
+import PanelEnd from "@/features/connection/components/ConnectionCanvas/PanelEnd";
+import { kindClass } from "@/features/connection/components/KindMark";
 import type { End } from "@/features/connection/graph/model";
 import { useT } from "@/i18n";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
@@ -24,10 +25,7 @@ export default function EdgePanel({ projectRef, flowId, from, to, data: { kind, 
         <h3>{t("inspector.label")}</h3>
         <div className={canvas.call}>
           {[from, to].map((end) => (
-            <Link key={end.key} href={ROUTES.projectConnectionNode(projectRef, end.key, flowId)} className={canvas.end}>
-              <KindMark type={end.type} size={13} />
-              <EndName end={end} whole />
-            </Link>
+            <PanelEnd key={end.key} end={end} projectRef={projectRef} flowId={flowId} />
           ))}
           <span className={canvas.facts}>
             <span className={`${canvas.kind} ${kindClass(kind)}`}>{access ? t(`access.${access}`) : tConnection(`link.${kind}`)}</span>

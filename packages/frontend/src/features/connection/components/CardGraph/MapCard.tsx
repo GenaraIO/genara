@@ -4,6 +4,7 @@ import { memo } from "react";
 import Link from "next/link";
 import type { Node, NodeProps } from "@xyflow/react";
 import { TriangleAlert } from "lucide-react";
+import { EditButton, type EditTarget } from "@/features/element";
 import { useT } from "@/i18n";
 import { ELEMENT_SIZE } from "../../graph/layout";
 import type { MapNode } from "../../graph/map";
@@ -25,25 +26,35 @@ export function sizeOf(node: MapNode): { w: number; h: number } {
   return { w: CARD_WIDTH, h: cardHeight(node.kind === "workload" ? node.services.length : 1) };
 }
 
-export type MapCardNode = Node<{ node: MapNode; dimmed: boolean; active: boolean; href: string; onHover: (id: string | null) => void }, "card">;
+export type MapCardNode = Node<{ node: MapNode; dimmed: boolean; active: boolean; href: string; edit?: EditTarget; onHover: (id: string | null) => void }, "card">;
 
-function MapCard({ id, data: { node, dimmed, active, href, onHover } }: NodeProps<MapCardNode>) {
+/** A card leads to its node, and the pencil on it opens what it stands for. */
+function MapCard({ id, data: { node, dimmed, active, href, edit, onHover } }: NodeProps<MapCardNode>) {
+  return (
+    <div className={styles.place} onMouseEnter={() => onHover(id)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(id)} onBlur={() => onHover(null)}>
+      <Card node={node} href={href} state={`${dimmed ? styles.dimmed : ""} ${active ? styles.cardActive : ""}`} />
+      <EditButton target={edit} name={"end" in node ? node.end.label : node.name} />
+    </div>
+  );
+}
+
+function Card({ node, href, state }: { node: MapNode; href: string; state: string }) {
   const t = useT("connection");
-  const hover = { onMouseEnter: () => onHover(id), onMouseLeave: () => onHover(null), onFocus: () => onHover(id), onBlur: () => onHover(null) };
-  const state = `${dimmed ? styles.dimmed : ""} ${active ? styles.cardActive : ""}`;
 
   if (node.kind === "satellite") {
+    const open = t("map.openElement", { name: node.end.label });
     return (
-      <Link href={href} draggable={false} className={`${styles.satellite} ${state}`} title={t("map.openElement", { name: node.end.label })} {...hover}>
+      <Link href={href} draggable={false} className={`${styles.satellite} ${state} ${node.loose ? styles.cardAlone : ""}`} title={node.loose ? `${open}: ${t(`loose.${node.loose}`)}` : open}>
         <KindMark type={node.end.type} size={13} />
         <span className={styles.name}>{node.end.label}</span>
+        {node.loose && <TriangleAlert size={13} className={styles.sign} aria-label={t(`loose.${node.loose}`)} />}
       </Link>
     );
   }
   if (node.kind === "element") {
     return (
-      <Link href={href} draggable={false} aria-current={node.own ? "page" : undefined} className={`${styles.card} ${state} ${node.own ? styles.cardOwn : ""}`} aria-label={t("map.openElement", { name: node.end.label })} {...hover}>
-        <ElementFace end={node.end} home={node.home} access={node.access} />
+      <Link href={href} draggable={false} aria-current={node.own ? "page" : undefined} className={`${styles.card} ${state} ${node.own ? styles.cardOwn : ""} ${node.loose ? styles.cardAlone : ""}`} aria-label={t("map.openElement", { name: node.end.label })}>
+        <ElementFace end={node.end} home={node.home} access={node.access} loose={node.loose} />
       </Link>
     );
   }
@@ -54,7 +65,7 @@ function MapCard({ id, data: { node, dimmed, active, href, onHover } }: NodeProp
   const services = node.kind === "workload" ? node.services : [];
   const listed = services.length > MAX_SERVICES ? services.slice(0, MAX_SERVICES - 1) : services;
   return (
-    <Link href={href} draggable={false} className={`${styles.card} ${state} ${node.kind === "service" ? styles.cardOwn : ""} ${node.alone ? styles.cardAlone : ""}`} aria-label={`${t(OPEN[node.kind], { name: node.name })}: ${counts}`} {...hover}>
+    <Link href={href} draggable={false} className={`${styles.card} ${state} ${node.kind === "service" ? styles.cardOwn : ""} ${node.alone ? styles.cardAlone : ""}`} aria-label={`${t(OPEN[node.kind], { name: node.name })}: ${counts}`}>
       <span className={styles.cardName} title={node.name}>
         {node.kind !== "workload" && <KindMark type={node.kind === "tool" ? "externalTool" : "service"} size={14} />}
         <span className={styles.name}>{node.name}</span>

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Checkbox } from "@/components/ui";
 import { refKey } from "@genara-io/model";
-import { NewElementMenu, type NewElement } from "@/features/new-element";
+import { EditButton, NewElementMenu, targetOf, type NewElement } from "@/features/element";
 import { useT } from "@/i18n";
 import type { ElementTypeName } from "@core/schemas/flow";
 import { buildAccess, keyFor, levelOf, partnersOf, type AccessFilter, type AccessGroup, type AccessRow, type AccessState, type By, type Level, type Selection } from "../../graph/access";
@@ -70,6 +70,7 @@ export default function AccessList({ projectId, graph, state, by, selection, fil
           <h2 title={name}>{selection.end ? <EndName end={selection.end} /> : name}</h2>
           <span>{t(verb)}</span>
           <span className={styles.sum}>{t("access.sum", { count: allowed, total })}</span>
+          <EditButton target={selection.end ? targetOf(selection.end) : { type: "service", id: selection.service!.id }} name={name} labelled />
         </div>
         <div className={styles.filters}>
           <input

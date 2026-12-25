@@ -4,3 +4,4 @@ export { default as ResourceDetail } from "./components/ResourceDetail/ResourceD
 export type { ResourceResponse, ResourceKind, AccessLevel } from "@core/schemas/resource";
 export type { UsageCard } from "./model";
 export { default as DatabaseWizard } from "./components/DatabaseWizard/DatabaseWizard";
+export { default as DatabaseModal } from "./components/DatabaseModal/DatabaseModal";

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { TriangleAlert } from "lucide-react";
 import { PageHeader } from "@/components/layout";
+import { EditProvider } from "@/features/element";
 import { useT } from "@/i18n";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import { useConnectionGraph } from "../../useConnectionGraph";
@@ -23,6 +24,9 @@ export default function ConnectionsFrame({ projectId, projectRef, children }: Pr
   const onAccess = pathname.endsWith("/connections/access");
   const onActors = pathname.endsWith("/connections/actors");
   const onlyUnflowed = onAccess && searchParams.get("unflowed") === "true";
+
+  const unfinished = data?.loose.size ?? 0;
+  const onUnfinished = pathname.endsWith("/connections") && searchParams.get("unfinished") === "true";
 
   const views = [
     { label: t("page.graph"), href: ROUTES.projectConnections(projectRef), active: !onAccess && !onActors },
@@ -45,10 +49,20 @@ export default function ConnectionsFrame({ projectId, projectRef, children }: Pr
         }
         actions={
           <>
+            {unfinished > 0 && (
+              <Link
+                href={onUnfinished ? ROUTES.projectConnections(projectRef) : ROUTES.projectUnfinished(projectRef)}
+                className={`${styles.warning} ${onUnfinished ? styles.warningActive : ""}`}
+                aria-current={onUnfinished ? "true" : undefined}
+                title={t("loose.hint")}>
+                <TriangleAlert size={13} aria-hidden />
+                {t("page.unfinished", { count: unfinished })}
+              </Link>
+            )}
             {unflowed > 0 && (
               <Link
                 href={ROUTES.projectAccess(projectRef, { unflowed: !onlyUnflowed })}
-                className={`${styles.unflowed} ${onlyUnflowed ? styles.unflowedActive : ""}`}
+                className={`${styles.warning} ${onlyUnflowed ? styles.warningActive : ""}`}
                 aria-current={onlyUnflowed ? "true" : undefined}
                 title={t("page.unflowedHint")}>
                 <TriangleAlert size={13} aria-hidden />
@@ -65,7 +79,9 @@ export default function ConnectionsFrame({ projectId, projectRef, children }: Pr
           </>
         }
       />
-      <div className={styles.body}>{children}</div>
+      <div className={styles.body}>
+        <EditProvider projectId={projectId}>{children}</EditProvider>
+      </div>
       <SaveBar projectId={projectId} data={data} />
     </div>
   );

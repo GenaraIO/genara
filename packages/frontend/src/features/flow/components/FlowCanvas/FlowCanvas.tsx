@@ -22,7 +22,7 @@ import { PANEL_ASIDE } from "@/features/connection/components/ConnectionCanvas/P
 import Zoom from "@/features/connection/components/ConnectionCanvas/Zoom";
 import { ArrowHeads } from "@/features/connection/components/KindMark";
 import { ELEMENT_SIZE } from "@/features/connection/graph/layout";
-import { LINK_KINDS, type End } from "@/features/connection/graph/model";
+import { LINK_KINDS } from "@/features/connection/graph/model";
 import { boundsOf, cardRoutes, type Box, type Point } from "@/features/connection/graph/route";
 import type { ConnectionGraph } from "@/features/connection/useConnectionGraph";
 import { hasMessage, useT, type MessageKey } from "@/i18n";
@@ -37,7 +37,6 @@ import CanvasToolbar, { type CanvasHistory, type CanvasTool } from "./CanvasTool
 import EdgePanel from "./EdgePanel";
 import FlowLine, { LINE_COLORS, LINE_HEADS } from "./FlowLine";
 import FlowNode from "./FlowNode";
-import { NodeOpenContext } from "./nodeOpen";
 import styles from "./FlowCanvas.module.scss";
 
 const nodeTypes: NodeTypes = { card: FlowNode };
@@ -75,12 +74,11 @@ interface FlowCanvasProps {
   onRemove: (keys: { nodes: string[]; edges: string[] }) => void;
   onMerge: (keys: string[]) => void;
   onSplit: (key: string) => void;
-  onOpenNode?: (end: End) => void;
   history: CanvasHistory;
 }
 
 /** One flow in the picture of the connections graph, and the place to edit it. */
-export default function FlowCanvas({ graph, flowId, projectRef, connections, onMove, onArrange, onConnect, onRemove, onMerge, onSplit, onOpenNode, history }: FlowCanvasProps) {
+export default function FlowCanvas({ graph, flowId, projectRef, connections, onMove, onArrange, onConnect, onRemove, onMerge, onSplit, history }: FlowCanvasProps) {
   const t = useT("flow");
   // React Flow's own screen-reader and control labels, in the language of the page.
   const ariaLabelConfig = useMemo(
@@ -353,48 +351,46 @@ export default function FlowCanvas({ graph, flowId, projectRef, connections, onM
   return (
     <div className={`${canvasStyles.frame} ${styles.frame}`}>
       <div className={[canvasStyles.canvas, tool === "hand" ? styles.hand : "", held === "line" ? styles.connecting : ""].join(" ")} ref={canvas} role="region" aria-label={t("canvas")}>
-        <NodeOpenContext.Provider value={onOpenNode}>
-          <ReactFlow<FlowNodeType, FlowEdge>
-            {...TOOL_PROPS[tool]}
-            selectionMode={SelectionMode.Partial}
-            multiSelectionKeyCode={MULTI_SELECT_KEYS}
-            nodes={shownNodes}
-            edges={shownEdges}
-            nodeTypes={nodeTypes}
-            edgeTypes={edgeTypes}
-            onInit={setView}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={handleConnect}
-            isValidConnection={isValidConnection}
-            onConnectStart={() => setHeld("line")}
-            onConnectEnd={release}
-            onNodeDragStart={() => setHeld("other")}
-            onNodeDragStop={release}
-            onSelectionStart={() => setHeld("other")}
-            onSelectionEnd={release}
-            onNodeMouseEnter={(_, node) => hover(node.id)}
-            onNodeMouseLeave={leave}
-            onEdgeMouseEnter={(_, edge) => hover(edge.id)}
-            onEdgeMouseLeave={leave}
-            onNodeContextMenu={onNodeContextMenu}
-            onEdgeContextMenu={onEdgeContextMenu}
-            onSelectionContextMenu={onSelectionContextMenu}
-            deleteKeyCode={DELETE_KEYS}
-            nodeDragThreshold={CLICK_DISTANCE}
-            connectionLineStyle={DRAWN_LINE}
-            panOnScroll
-            minZoom={ZOOM.min}
-            maxZoom={ZOOM.max}
-            fitView
-            fitViewOptions={FIT_VIEW}
-            ariaLabelConfig={ariaLabelConfig}>
-            <svg width={0} height={0} aria-hidden>
-              <ArrowHeads id={LINE_HEADS} colors={LINE_COLORS} />
-            </svg>
-            <Zoom flow={view} onFit={() => show(nodes.map((node) => node.position))} onArrange={isArranged ? undefined : arrange} />
-          </ReactFlow>
-        </NodeOpenContext.Provider>
+        <ReactFlow<FlowNodeType, FlowEdge>
+          {...TOOL_PROPS[tool]}
+          selectionMode={SelectionMode.Partial}
+          multiSelectionKeyCode={MULTI_SELECT_KEYS}
+          nodes={shownNodes}
+          edges={shownEdges}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          onInit={setView}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={handleConnect}
+          isValidConnection={isValidConnection}
+          onConnectStart={() => setHeld("line")}
+          onConnectEnd={release}
+          onNodeDragStart={() => setHeld("other")}
+          onNodeDragStop={release}
+          onSelectionStart={() => setHeld("other")}
+          onSelectionEnd={release}
+          onNodeMouseEnter={(_, node) => hover(node.id)}
+          onNodeMouseLeave={leave}
+          onEdgeMouseEnter={(_, edge) => hover(edge.id)}
+          onEdgeMouseLeave={leave}
+          onNodeContextMenu={onNodeContextMenu}
+          onEdgeContextMenu={onEdgeContextMenu}
+          onSelectionContextMenu={onSelectionContextMenu}
+          deleteKeyCode={DELETE_KEYS}
+          nodeDragThreshold={CLICK_DISTANCE}
+          connectionLineStyle={DRAWN_LINE}
+          panOnScroll
+          minZoom={ZOOM.min}
+          maxZoom={ZOOM.max}
+          fitView
+          fitViewOptions={FIT_VIEW}
+          ariaLabelConfig={ariaLabelConfig}>
+          <svg width={0} height={0} aria-hidden>
+            <ArrowHeads id={LINE_HEADS} colors={LINE_COLORS} />
+          </svg>
+          <Zoom flow={view} onFit={() => show(nodes.map((node) => node.position))} onArrange={isArranged ? undefined : arrange} />
+        </ReactFlow>
         {nodes.length === 0 && <p className={styles.empty}>{t("empty.canvas")}</p>}
         <div className={canvasStyles.tools}>
           <input type="search" className={canvasStyles.search} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} />

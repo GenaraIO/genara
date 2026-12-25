@@ -5,6 +5,7 @@ import { useFlowPalette } from "@/features/flow/hooks";
 import { useWorkloads } from "@/features/workload/hooks";
 import { useAccessDraftStore } from "@/store/accessDraftStore";
 import type { ConnectionResponse, WorkloadResponse } from "@core/schemas/connection";
+import { findLoose } from "./graph/loose";
 import { applyEdits, type AccessState, type Level } from "./graph/access";
 import { buildEdges, buildGraph, buildLinks, type Edge } from "./graph/model";
 import { useConnections } from "./hooks";
@@ -24,7 +25,7 @@ export function useConnectionGraph(projectId: string) {
     if (!palette.data || !workloads.data || !connections.data) return undefined;
     const graph = buildGraph(palette.data, groups, list);
     const edges = buildEdges(graph, list);
-    return { graph, edges, links: buildLinks(graph, edges) };
+    return { graph, edges, links: buildLinks(graph, edges), loose: findLoose(graph, edges) };
   }, [palette.data, workloads.data, connections.data, groups, list]);
   return { data, isError: palette.isError || workloads.isError || connections.isError };
 }

@@ -4,20 +4,22 @@ import { memo } from "react";
 import Link from "next/link";
 import type { Node, NodeProps } from "@xyflow/react";
 import { ChevronRight } from "lucide-react";
+import { EditButton, targetOf, type EditTarget } from "@/features/element";
 import { useT } from "@/i18n";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import type { DetailBox, DetailRow } from "../../graph/detail";
+import type { Loose, LooseEnds } from "../../graph/loose";
 import { isUnflowed } from "../../graph/model";
 import { EndMark, EndName, KindMark } from "../KindMark";
 import styles from "./ServiceDetail.module.scss";
 
 export type DetailCardNode = Node<
-  { box: DetailBox; projectRef: ProjectRef; flowId?: string; isDimmed: (row: DetailRow) => boolean; onHover: (row: DetailRow | null) => void; onFold: () => void },
+  { box: DetailBox; projectRef: ProjectRef; flowId?: string; loose: LooseEnds; /** What the name of the box stands for. */ edit?: EditTarget; isDimmed: (row: DetailRow) => boolean; onHover: (row: DetailRow | null) => void; onFold: () => void },
   "card"
 >;
 
 /** One box of the picture: a service, a tool or the elements of one kind, with a row for each element that talks. */
-function DetailCard({ data: { box, projectRef, flowId, isDimmed, onHover, onFold } }: NodeProps<DetailCardNode>) {
+function DetailCard({ data: { box, projectRef, flowId, loose, edit, isDimmed, onHover, onFold } }: NodeProps<DetailCardNode>) {
   const t = useT("connection");
   const { head, fold } = box;
   const place = { left: box.gutter, right: 6 };
@@ -34,9 +36,10 @@ function DetailCard({ data: { box, projectRef, flowId, isDimmed, onHover, onFold
         ) : (
           <span>{head.name}</span>
         )}
+        {"name" in head && <EditButton target={edit} name={head.name} />}
       </span>
       {box.rows.map((row) => (
-        <Row key={row.key} row={row} href={ROUTES.projectConnectionNode(projectRef, row.end.key, flowId)} style={{ ...place, top: row.y, height: row.h }} dimmed={isDimmed(row)} onHover={onHover} />
+        <Row key={row.key} row={row} loose={loose.get(row.end.key)} href={ROUTES.projectConnectionNode(projectRef, row.end.key, flowId)} style={{ ...place, top: row.y, height: row.h }} dimmed={isDimmed(row)} onHover={onHover} />
       ))}
       {fold && (
         <button type="button" className={`${styles.row} ${styles.fold}`} style={{ ...place, top: fold.y, height: fold.h }} aria-expanded={fold.open} onClick={onFold}>
@@ -48,38 +51,40 @@ function DetailCard({ data: { box, projectRef, flowId, isDimmed, onHover, onFold
   );
 }
 
-type RowProps = { row: DetailRow; href: string; style: React.CSSProperties; dimmed: boolean; onHover: (row: DetailRow | null) => void };
+type RowProps = { row: DetailRow; loose?: Loose; href: string; style: React.CSSProperties; dimmed: boolean; onHover: (row: DetailRow | null) => void };
 
-function Row({ row, href, style, dimmed, onHover }: RowProps) {
+function Row({ row, loose, href, style, dimmed, onHover }: RowProps) {
   const t = useT("connection");
   const names = row.far.map((end) => end.label).join(", ");
   const unused = row.side === "own" && row.links.length === 0;
   const unflowed = row.side !== "own" && isUnflowed(row.links.flatMap((link) => link.edges));
   const levels = row.end.type === "database" ? row.links.flatMap((link) => link.edges.map((edge) => edge.access)) : [];
-  const tag = unused ? t("detail.unused") : unflowed ? t("list.unflowed") : levels.length > 0 ? t(levels.includes("readwrite") ? "level.readwrite" : "level.read") : "";
+  const tag = loose ? t(`loose.${loose}`) : unflowed ? t("list.unflowed") : levels.length > 0 ? t(levels.includes("readwrite") ? "level.readwrite" : "level.read") : "";
   return (
-    <Link
-      href={href}
-      draggable={false}
-      className={[styles.row, dimmed ? styles.rowDimmed : "", unused ? styles.rowUnused : ""].join(" ")}
-      style={style}
-      onMouseEnter={() => onHover(row)}
-      onMouseLeave={() => onHover(null)}
-      onFocus={() => onHover(row)}
-      onBlur={() => onHover(null)}>
-      <span className={row.end.type === "endpoint" ? styles.markMethod : styles.mark}>
-        <EndMark end={row.end} />
-      </span>
-      <span className={styles.rowNames}>
-        {row.end.ref.type === "externalTool" && !row.end.ref.endpointKey ? <span title={row.end.label}>{t("detail.wholeTool")}</span> : <EndName end={row.end} own />}
-        {names && (
-          <span className={styles.rowFar} title={names}>
-            {t(row.side === "in" ? "detail.sentBy" : "detail.starts", { names })}
-          </span>
-        )}
-      </span>
-      {tag && <span className={unflowed && !unused ? styles.warning : styles.tag}>{tag}</span>}
-    </Link>
+    <div className={styles.rowPlace} style={style}>
+      <Link
+        href={href}
+        draggable={false}
+        className={[styles.row, dimmed ? styles.rowDimmed : "", unused ? styles.rowUnused : ""].join(" ")}
+        onMouseEnter={() => onHover(row)}
+        onMouseLeave={() => onHover(null)}
+        onFocus={() => onHover(row)}
+        onBlur={() => onHover(null)}>
+        <span className={row.end.type === "endpoint" ? styles.markMethod : styles.mark}>
+          <EndMark end={row.end} />
+        </span>
+        <span className={styles.rowNames}>
+          {row.end.ref.type === "externalTool" && !row.end.ref.endpointKey ? <span title={row.end.label}>{t("detail.wholeTool")}</span> : <EndName end={row.end} own />}
+          {names && (
+            <span className={styles.rowFar} title={names}>
+              {t(row.side === "in" ? "detail.sentBy" : "detail.starts", { names })}
+            </span>
+          )}
+        </span>
+        {tag && <span className={loose || unflowed ? styles.warning : styles.tag}>{tag}</span>}
+      </Link>
+      <EditButton target={targetOf(row.end)} name={row.end.label} />
+    </div>
   );
 }
 

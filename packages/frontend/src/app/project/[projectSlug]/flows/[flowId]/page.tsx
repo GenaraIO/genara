@@ -5,12 +5,8 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, GitBranch, Pencil, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { refKey } from "@genara-io/model";
 import type { ElementTypeName } from "@core/schemas/flow";
-import { EndpointModal, useServiceEndpoints } from "@/features/endpoint";
-import { EventModal, useEvents } from "@/features/event";
-import { FunctionModal, useProjectFunctions } from "@/features/function";
-import type { End } from "@/features/connection/graph/model";
 import { useConnectionGraph } from "@/features/connection/useConnectionGraph";
-import { NewElementDialog } from "@/features/new-element";
+import { EditProvider, NewElementDialog } from "@/features/element";
 import { useProjectAddress, useProjectId } from "@/features/project";
 import {
   AddElementModal,
@@ -45,23 +41,6 @@ export default function FlowDetailPage() {
   const connections = useConnectionGraph(projectId);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [creating, setCreating] = useState<ElementTypeName | null>(null);
-  const { data: functions = [] } = useProjectFunctions(projectId);
-  const { data: events = [] } = useEvents(projectId);
-  const [opened, setOpened] = useState<{ kind: "function" | "endpoint" | "event"; id: string } | null>(null);
-  const endpointService =
-    opened?.kind === "endpoint" ? (palette.data?.endpoints.find((entry) => entry.id === opened.id)?.serviceId ?? "") : "";
-  const { data: serviceEndpoints = [] } = useServiceEndpoints(projectId, endpointService);
-  const openedFunction = opened?.kind === "function" ? functions.find((each) => each.id === opened.id) : undefined;
-  const openedEndpoint = opened?.kind === "endpoint" ? serviceEndpoints.find((each) => each.id === opened.id) : undefined;
-  const openedEvent = opened?.kind === "event" ? events.find((each) => each.id === opened.id) : undefined;
-  const closeOpened = () => setOpened(null);
-
-  // Functions, endpoints and events open their dialog here; databases and tools are pages of their own.
-  const openNode = ({ type, ref: { id } }: End) => {
-    if (type === "function" || type === "endpoint" || type === "event") setOpened({ kind: type, id });
-    else if (type === "database") router.push(ROUTES.projectDatabase(ref, id));
-    else if (type === "externalTool") router.push(ROUTES.projectTool(ref, id));
-  };
 
   const flow = useNamedEntity(flows, flowId, (name) => ROUTES.projectFlow(ref, name)) ?? null;
   const doc = useFlowDoc(projectId, flow?.id);
@@ -143,7 +122,7 @@ export default function FlowDetailPage() {
       ) : !connections.data ? (
         <ErrorState icon={<GitBranch size={22} />} title={flow.name} description={errorText("ERR_CLIENT_FLOW_LOAD_FAILED")} tone="danger" />
       ) : (
-        <>
+        <EditProvider projectId={projectId}>
           <FlowCanvas
             key={flow.id}
             graph={doc.graph}
@@ -156,16 +135,12 @@ export default function FlowDetailPage() {
             onRemove={doc.remove}
             onMerge={doc.merge}
             onSplit={doc.split}
-            onOpenNode={openNode}
             history={{ canUndo: doc.canUndo, canRedo: doc.canRedo, onUndo: doc.undo, onRedo: doc.redo }}
           />
           <p className={styles.hint}>{t("flow.hint")}</p>
-        </>
+        </EditProvider>
       )}
 
-      {openedFunction ? <FunctionModal projectId={projectId} fn={openedFunction} onClose={closeOpened} /> : null}
-      {openedEndpoint ? <EndpointModal projectId={projectId} endpoint={openedEndpoint} onClose={closeOpened} /> : null}
-      {openedEvent ? <EventModal projectId={projectId} event={openedEvent} onClose={closeOpened} /> : null}
       {dialog === "edit" ? <FlowModal projectId={projectId} flow={flow} onClose={close} /> : null}
       {dialog === "delete" ? (
         <DeleteFlowDialog projectId={projectId} flow={flow} onClose={close} onDeleted={() => router.toProjectFlows(ref)} />

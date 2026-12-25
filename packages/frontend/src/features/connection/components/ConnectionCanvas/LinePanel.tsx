@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useT } from "@/i18n";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import { collectFlows, flowsOf, isInFlow, isUnflowed, type Link as GraphLink } from "../../graph/model";
-import { EndName, kindClass, KindMark } from "../KindMark";
+import { kindClass } from "../KindMark";
 import styles from "./ConnectionCanvas.module.scss";
 import Panel from "./Panel";
+import PanelEnd from "./PanelEnd";
 
 type Props = {
   projectRef: ProjectRef;
@@ -47,10 +48,7 @@ export default function LinePanel({ projectRef, title, directions, flowId, onFlo
             return (
               <div key={link.edges.map((edge) => edge.id).join(" ")} className={`${styles.call} ${flow && !isInFlow(link, flow.id) ? styles.aside : ""}`}>
                 {[link.from, ...(link.via ? [link.via] : []), link.to].map((end, i) => (
-                  <Link key={i} href={ROUTES.projectConnectionNode(projectRef, end.key, flow?.id)} className={styles.end}>
-                    <KindMark type={end.type} size={13} />
-                    <EndName end={end} whole />
-                  </Link>
+                  <PanelEnd key={i} end={end} projectRef={projectRef} flowId={flow?.id} />
                 ))}
                 <span className={styles.facts}>
                   <span className={`${styles.kind} ${kindClass(link.kind)}`}>{levels.length > 0 ? t(levels.includes("readwrite") ? "level.readwrite" : "level.read") : t(`link.${link.kind}`)}</span>

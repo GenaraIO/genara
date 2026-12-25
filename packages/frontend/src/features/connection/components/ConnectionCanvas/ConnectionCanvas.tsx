@@ -26,6 +26,8 @@ type Props<N extends Node> = {
   projectRef: ProjectRef;
   /** What is open, when that is not the whole graph: the way back up stands above the picture. */
   open?: Scope;
+  /** What can be done with what is open, beside its name. */
+  actions?: ReactNode;
   /** Where one came from, and how it looked here before. */
   trail: Trail;
   /** The flow that stays lit on the way. */
@@ -56,7 +58,7 @@ type Props<N extends Node> = {
 };
 
 /** The surface every step of the connections graph is drawn on: move, zoom, search, and the way back up. */
-export default function ConnectionCanvas<N extends Node>({ label, projectRef, open, trail, flowId, size: { width, height }, bounds, focus, anchor, aside = 0, list, nodes, nodeTypes, places, onPaneClick, search, tools, legend, children, over }: Props<N>) {
+export default function ConnectionCanvas<N extends Node>({ label, projectRef, open, actions, trail, flowId, size: { width, height }, bounds, focus, anchor, aside = 0, list, nodes, nodeTypes, places, onPaneClick, search, tools, legend, children, over }: Props<N>) {
   const t = useT("connection");
   const canvas = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
@@ -150,6 +152,7 @@ export default function ConnectionCanvas<N extends Node>({ label, projectRef, op
             </Fragment>
           ))}
           <h2>{open.name}</h2>
+          {actions}
         </nav>
       )}
       <div className={styles.canvas} ref={canvas} role="region" aria-label={label}>

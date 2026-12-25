@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { refKey } from "@genara-io/model";
-import { NewElementMenu, type NewElement } from "@/features/new-element";
+import { NewElementMenu, type NewElement } from "@/features/element";
 import { useT } from "@/i18n";
 import type { ElementTypeName } from "@core/schemas/flow";
 import type { ProjectRef } from "@/utils/routes";

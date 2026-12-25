@@ -20,6 +20,13 @@
   opacity: 0.22;
 }
 
+.place {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  pointer-events: all;
+}
+
 .card,
 .satellite {
   display: flex;
@@ -64,10 +71,24 @@
 .cardAlone {
   border-color: var(--color-amber-border);
 
-  .cardName svg,
-  .cardCounts {
+  .cardName > svg,
+  .cardCounts:only-of-type {
     color: var(--color-amber);
   }
+}
+
+.loose {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-amber);
+}
+
+.sign {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--color-amber);
 }
 
 .cardName {
@@ -142,6 +163,10 @@
   border-radius: 9px;
   color: var(--text-secondary);
   font-size: 12px;
+
+  &.cardAlone {
+    border-color: var(--color-amber-border);
+  }
 }
 
 .lines {

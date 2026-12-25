@@ -21,6 +21,7 @@
 }
 
 .boxTitle {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -30,7 +31,8 @@
   font-size: 12.5px;
   font-weight: 600;
 
-  > :last-child {
+  // The name, beside its mark.
+  > :nth-child(2) {
     min-width: 0;
     overflow: hidden;
     color: inherit;
@@ -96,6 +98,15 @@
   z-index: 2;
 }
 
+.rowPlace {
+  --pencil-top: 4px;
+  position: absolute;
+
+  .row {
+    inset: 0;
+  }
+}
+
 .row {
   position: absolute;
   display: flex;
@@ -132,7 +143,7 @@
 }
 
 .fold {
-  color: var(--text-muted);
+  color: var(--color-amber);
   font-size: 12px;
 
   svg {

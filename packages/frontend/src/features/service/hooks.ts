@@ -62,6 +62,7 @@ export function useServiceMutations(projectId: string) {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: qk.services(projectId) }),
       queryClient.invalidateQueries({ queryKey: qk.serviceCanDeletePrefix(projectId) }),
+      queryClient.invalidateQueries({ queryKey: qk.flowPalette(projectId) }),
     ]);
 
   const create = useMutation({

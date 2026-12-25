@@ -3,6 +3,7 @@
 import { useCallback, useId, useMemo, useState } from "react";
 import type { NodeTypes } from "@xyflow/react";
 import { refKey, type ElementRef } from "@genara-io/model";
+import { EditButton, targetOfNode } from "@/features/element";
 import { useT } from "@/i18n";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import { serviceKey } from "../../graph/access";
@@ -29,7 +30,7 @@ const matches = (row: DetailRow, needle: string) => [row.end, ...row.far].some((
 type Props = { data: ConnectionGraph; projectId: string; projectRef: ProjectRef; open: Scope };
 
 /** One service or external tool on its own: who calls which of its elements, and what they use. A row leads to the element. */
-export default function ServiceDetail({ data: { graph, links }, projectId, projectRef, open }: Props) {
+export default function ServiceDetail({ data: { graph, links, loose }, projectId, projectRef, open }: Props) {
   const t = useT("connection");
   const marker = useId();
   const [flowId, chooseFlow] = useLitFlow();
@@ -76,10 +77,10 @@ export default function ServiceDetail({ data: { graph, links }, projectId, proje
     () =>
       detail.boxes.map((box): DetailCardNode => {
         const { x, y, w, h } = boxes.get(box.key)!;
-        const data = { box, projectRef, flowId: flow?.id, isDimmed, onHover: setHot, onFold: toggleUnused };
+        const data = { box, projectRef, flowId: flow?.id, loose, edit: targetOfNode(graph, "nodeId" in box.head && box.head.nodeId ? box.head.nodeId : open.id), isDimmed, onHover: setHot, onFold: toggleUnused };
         return { id: box.key, type: "card", position: { x, y }, zIndex: box.key in places.moved ? 1 : 0, width: w, height: h, measured: { width: w, height: h }, data };
       }),
-    [detail, boxes, places.moved, projectRef, flow, isDimmed, toggleUnused],
+    [detail, boxes, places.moved, projectRef, graph, loose, open.id, flow, isDimmed, toggleUnused],
   );
 
   const tool: ElementRef | undefined = open.kind === "tool" ? { type: "externalTool", id: open.id } : undefined;
@@ -117,6 +118,7 @@ export default function ServiceDetail({ data: { graph, links }, projectId, proje
       label={t("detail.label", { name: open.name })}
       projectRef={projectRef}
       open={open}
+      actions={<EditButton target={targetOfNode(graph, open.id)} name={open.name} labelled />}
       trail={trail}
       flowId={flow?.id}
       size={detail}

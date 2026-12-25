@@ -4,6 +4,7 @@ import type { ElementTypeName, FlowPalette } from "@core/schemas/flow";
 import { allowedKeys, applyEdits, buildAccess, buildMatrix, buildTree, levelOf, partnersOf, selectionOf, serviceKey, type AccessState } from "./access";
 import { buildDetail, linePath, traceLinks, type Detail } from "./detail";
 import { layoutGraph, spread } from "./layout";
+import { findLoose } from "./loose";
 import { buildMap } from "./map";
 import { buildEdges, buildGraph, buildLinks, collectFlows, findScope, isInFlow, linksOf, type Edge } from "./model";
 import { orderColumns } from "./order";
@@ -77,7 +78,7 @@ describe("graph", () => {
     expect(nodes.flatMap((node) => ("alone" in node && node.alone ? [node.name] : []))).toEqual(["old-import"]);
     expect(nodes.filter((node) => node.kind === "tool")).toEqual([{ id: "stripe", kind: "tool", name: "Stripe", operations: 1, alone: false }]);
     const full = buildMap(graph, edges, links, new Set(["outside", "databases"]));
-    expect(full.nodes.flatMap((node) => (node.kind === "satellite" ? [node.id] : [])).sort()).toEqual(["actor:world", "database:db"]);
+    expect(full.nodes.flatMap((node) => (node.kind === "satellite" ? [node.id] : [])).sort()).toEqual(["actor:world", "cronJob:nightly", "database:db"]);
   });
 
   it("puts an event between who sends and who receives it, also when nobody receives it", () => {
@@ -85,6 +86,53 @@ describe("graph", () => {
     expect(nodes.flatMap((node) => (node.kind === "satellite" ? [node.id] : []))).toEqual(["event:placed", "event:unheard"]);
     const ofEvents = pairs.filter((pair) => pair.eventsOnly);
     expect(ofEvents.map((pair) => [pair.id, pair.forward.length, pair.main])).toEqual([["shop~event:placed", 1, false], ["event:placed~billing", 1, false], ["event:placed~mailer", 1, false], ["shop~event:unheard", 1, false]]);
+  });
+});
+
+describe("what is not finished", () => {
+  const more: FlowPalette = {
+    ...palette,
+    actors: [...palette.actors, { id: "signed", label: "Signed in" }, { id: "support", label: "Support" }],
+    events: [...palette.events, { id: "nobody", label: "order.nobody" }, { id: "unsent", label: "order.unsent" }],
+    databases: [...palette.databases, { id: "spare", label: "spare-db" }],
+    tools: [...palette.tools, { id: "slack", label: "Slack" }],
+  };
+  const list = [...connections, connection(["event", "unsent"], ["function", "mail"])];
+  const wide = buildGraph(more, workloads, list);
+  const wideEdges = buildEdges(wide, list);
+  const loose = findLoose(wide, wideEdges);
+
+  it("names what nothing is connected to, and why, but not the actors every project has", () => {
+    expect(Object.fromEntries(loose)).toEqual({
+      "service:old": "service",
+      "endpoint:orders": "endpoint",
+      "event:unheard": "unheard",
+      "event:unsent": "unsent",
+      "event:nobody": "event",
+      "cronJob:nightly": "cronJob",
+      "database:spare": "database",
+      "externalTool:slack": "externalTool",
+      "actor:support": "actor",
+    });
+  });
+
+  it("stands on the whole graph with its reason, and only there", () => {
+    const layers = new Set(["outside", "events", "databases"] as const);
+    const wideLinks = buildLinks(wide, wideEdges);
+    const shown = (scope?: string) =>
+      Object.fromEntries(buildMap(wide, wideEdges, wideLinks, layers, scope ? findScope(wide, scope) : undefined, loose).nodes.flatMap((node) => (node.kind === "satellite" ? [[node.id, node.loose]] : [])));
+    expect(shown()).toEqual({
+      "actor:world": undefined,
+      "event:placed": undefined,
+      "event:unheard": "unheard",
+      "event:unsent": "unsent",
+      "database:db": undefined,
+      "actor:support": "actor",
+      "cronJob:nightly": "cronJob",
+      "event:nobody": "event",
+      "database:spare": "database",
+    });
+    expect(Object.keys(shown("shop"))).not.toContain("actor:support");
   });
 });
 

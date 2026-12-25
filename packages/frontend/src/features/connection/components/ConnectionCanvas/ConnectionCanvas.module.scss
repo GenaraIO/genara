@@ -62,7 +62,7 @@
   }
 
   h2 {
-    margin: 0;
+    margin: 0 auto 0 0;
     padding: 0 8px;
     color: var(--text-primary);
     font-size: 14px;
@@ -379,6 +379,24 @@ p.warning {
   &:hover {
     text-decoration: underline;
   }
+}
+
+.endRow {
+  --pencil-top: -2px;
+  position: relative;
+
+  .end {
+    grid-template-columns: 15px minmax(0, 1fr) auto;
+  }
+}
+
+.home {
+  max-width: 110px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .facts {

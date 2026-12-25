@@ -31,6 +31,8 @@ export const ROUTES = {
     `/project/${ref}/variables/${encodeURIComponent(key)}`,
   /** The graph; `flow` is the one it lights. */
   projectConnections: (ref: ProjectRef, flow?: string) => `/project/${ref}/connections${flow ? `?flow=${encodeURIComponent(flow)}` : ""}`,
+  /** The graph beside the list of what is not finished. */
+  projectUnfinished: (ref: ProjectRef) => `/project/${ref}/connections?unfinished=true`,
   /** One workload, service or external tool of the graph by its id, or an element by its key, `type:id`. */
   projectConnectionNode: (ref: ProjectRef, nodeId: string, flow?: string) => `/project/${ref}/connections/${encodeURIComponent(nodeId)}${flow ? `?flow=${encodeURIComponent(flow)}` : ""}`,
   /** `of` is the chosen element or service, `type:id`; `unflowed` shows only connections no flow draws. */
