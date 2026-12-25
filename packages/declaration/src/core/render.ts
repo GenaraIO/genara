@@ -204,7 +204,17 @@ export function declarationImports(
 // Each backslash and single quote gets a backslash: `{value}` sits inside single quotes in every built-in line.
 const escapeQuoted = (value: string): string => value.replace(/[\\']/g, (character) => `\\${character}`);
 
-// The enum annotation names the enum it checks against, the optional and the nullable one take their own argument; the rest take none.
+// class-validator checks a list as one value unless told `each`; these decorators take their own options before that.
+const OPTIONS_FIRST: Record<string, string> = { IsNumber: '{}', IsEmail: '{}', IsUrl: '{}', IsDecimal: '{}', IsDateString: '{}', IsUUID: 'undefined' };
+
+/** The arguments that make the check of a type look at every entry of a list. */
+function buildEachArgument(field: DeclarationField, annotation: string, spec: ModelDeclarationSpec): string | undefined {
+  if (!field.isArray || spec.validation !== 'class-validator' || !field.resolved.annotations.includes(annotation)) return undefined;
+  const options = OPTIONS_FIRST[annotation];
+  return options ? `${options}, { each: true }` : '{ each: true }';
+}
+
+// The enum annotation names the enum it checks against, the optional and the nullable one take their own argument, a list its `each`; the rest take none.
 function formatAnnotation(
   spec: ModelDeclarationSpec,
   field: DeclarationField,
@@ -212,13 +222,14 @@ function formatAnnotation(
   profile: LanguageProfile,
 ): string {
   const call = (argument: string) => profile.annotationCallLine.replaceAll('{name}', annotation).replaceAll('{argument}', argument);
-  if (field.resolved.isEnum && annotation === spec.enumAnnotation) return call(field.resolved.type);
+  if (field.resolved.isEnum && annotation === spec.enumAnnotation) return call(field.isArray && spec.validation === 'class-validator' ? `${field.resolved.type}, { each: true }` : field.resolved.type);
   // One name may serve both, such as ValidateIf: the field says which it is.
   const isNullish = isNullableField(spec, field) && spec.nullishAnnotation !== undefined;
   const argument = field.isRequired
     ? annotation === spec.nullableAnnotation ? spec.nullableAnnotationArgument : undefined
     : annotation === spec.optionalAnnotation && !isNullish ? spec.optionalAnnotationArgument : undefined;
-  if (argument !== undefined) return call(argument);
+  const own = argument ?? buildEachArgument(field, annotation, spec);
+  if (own !== undefined) return call(own);
   return profile.annotationLine.replaceAll('{name}', annotation);
 }
 
