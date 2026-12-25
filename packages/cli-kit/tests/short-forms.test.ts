@@ -143,9 +143,21 @@ describe('an endpoint in short', () => {
       name: 'a', bodyDatatypeId: 'In', pathParamDatatypeId: 'Id', responseDataTypes: [{ httpStatusCode: 201, dataTypeId: 'Book', isArray: false }, { httpStatusCode: 404 }],
     });
   });
+
+  it('reads an empty body as none, and says where fields go', () => {
+    expect(expandEndpoint({ name: 'a', body: {} })).toEqual({ name: 'a', bodyDatatypeId: null });
+    expect(() => expandEndpoint({ name: 'a', body: { title: 'STRING' } })).toThrow('body holds fields, but takes the name of a data type');
+  });
 });
 
 describe('the request of a write', () => {
+  it('leaves an empty body out of a new endpoint and clears the one of an endpoint that is there', async () => {
+    const path = '/project-service/p/services/s/endpoints';
+    const read = async (method: string, at: string) => (await expandShortForms({ method, path: at, body: { name: 'a', body: {} } as unknown }, async () => [])).body;
+    expect(await read('POST', path)).toEqual({ name: 'a' });
+    expect(await read('PATCH', `${path}/e`)).toEqual({ name: 'a', bodyDatatypeId: null });
+  });
+
   it('lists the tables only when the table refers to one', async () => {
     const asked: string[] = [];
     const list = async (path: string) => (asked.push(path), [{ id: 't1', name: 'books', columns: [{ id: 'id', name: 'id', primaryKey: true }] }]);

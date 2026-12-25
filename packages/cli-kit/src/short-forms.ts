@@ -299,11 +299,19 @@ export function expandResponse(value: unknown): unknown {
 
 // The short keys of an endpoint in a model file, and the API's.
 const ENDPOINT_KEYS: Record<string, string> = { body: 'bodyDatatypeId', params: 'pathParamDatatypeId', query: 'queryParamDatatypeId', headers: 'headerDatatypeId', form: 'formDatatypeId' };
+const TYPE_KEYS = new Set(Object.values(ENDPOINT_KEYS));
+
+/** The data type an endpoint names; `body: {}` is an endpoint without a body. */
+function readTypeName(key: string, value: unknown): unknown {
+  if (!isEntry(value)) return value;
+  if (Object.keys(value).length === 0) return null;
+  throw refuse(`${key} holds fields, but takes the name of a data type`, `Write the fields under data-types and name the type here: ${key}: OrderInput.`);
+}
 
 /** An endpoint for the API: body, params, query, headers and form name data types, response or responses the answers. */
 export function expandEndpoint(body: Entry): Entry {
   const { response, responses, ...rest } = body;
-  const next: Entry = Object.fromEntries(Object.entries(rest).map(([key, value]) => [ENDPOINT_KEYS[key] ?? key, value]));
+  const next: Entry = Object.fromEntries(Object.entries(rest).map(([key, value]) => (key in ENDPOINT_KEYS ? [ENDPOINT_KEYS[key]!, readTypeName(key, value)] : [key, value])));
   const given = responses ?? response ?? next.responseDataTypes;
   if (given === undefined || given === null) return next;
   // Also as a map of statuses: { 201: Book }.
@@ -320,7 +328,12 @@ export async function expandShortForms<T extends { method: string; path: string;
   const match = WRITES.has(request.method) ? WRITTEN.exec(request.path) : null;
   if (!match || !isEntry(request.body)) return request;
   const [, base, endpoints, resource, id] = match;
-  if (endpoints) return { ...request, body: expandEndpoint(request.body) };
+  if (endpoints) {
+    const endpoint = expandEndpoint(request.body);
+    // A new endpoint has nothing to clear, and the API refuses null there.
+    const kept = Object.entries(endpoint).filter(([key, value]) => value !== null || !TYPE_KEYS.has(key));
+    return { ...request, body: request.method === 'POST' ? Object.fromEntries(kept) : endpoint };
+  }
   if (resource === 'enums') return { ...request, body: expandEnum(request.body) };
   if (resource === 'data-types') return Array.isArray(request.body.fields) ? { ...request, body: { ...request.body, fields: request.body.fields.map(expandField) } } : request;
   const answer = id !== undefined || namedTables(request.body).length > 0 ? await list(`${base}/tables`) : [];
