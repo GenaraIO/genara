@@ -143,12 +143,12 @@ CREATE TABLE "endpoint_response_association" (
     "http_status_code" INTEGER NOT NULL,
     "endpoint_id" TEXT NOT NULL,
     "data_type_id" TEXT,
+    "is_predefined_data_type" BOOLEAN NOT NULL DEFAULT false,
     "is_array" BOOLEAN NOT NULL DEFAULT false,
     "created_at" DATETIME NOT NULL,
     "updated_at" DATETIME NOT NULL,
     CONSTRAINT "endpoint_response_association_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "project" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "endpoint_response_association_endpoint_id_fkey" FOREIGN KEY ("endpoint_id") REFERENCES "endpoint" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "endpoint_response_association_data_type_id_fkey" FOREIGN KEY ("data_type_id") REFERENCES "data_type" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+    CONSTRAINT "endpoint_response_association_endpoint_id_fkey" FOREIGN KEY ("endpoint_id") REFERENCES "endpoint" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
@@ -307,6 +307,7 @@ CREATE TABLE "project" (
     "slug" TEXT NOT NULL,
     "description" TEXT,
     "architecture" TEXT NOT NULL DEFAULT 'microservice',
+    "tags" JSONB NOT NULL DEFAULT '[]',
     "folder_path" TEXT NOT NULL,
     "created_at" DATETIME NOT NULL,
     "updated_at" DATETIME NOT NULL,
@@ -322,6 +323,28 @@ CREATE TABLE "project_git_target" (
     "branch_mode" TEXT NOT NULL DEFAULT 'pull-request',
     "updated_at" DATETIME NOT NULL,
     CONSTRAINT "project_git_target_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "project" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "relation" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "project_id" TEXT NOT NULL,
+    "service_id" TEXT NOT NULL,
+    "description" TEXT,
+    "from_data_type_id" TEXT NOT NULL,
+    "from_field_name" TEXT NOT NULL,
+    "from_optional" BOOLEAN NOT NULL DEFAULT false,
+    "to_data_type_id" TEXT NOT NULL,
+    "to_field_name" TEXT NOT NULL,
+    "to_optional" BOOLEAN NOT NULL DEFAULT false,
+    "cardinality" TEXT NOT NULL,
+    "on_delete" TEXT,
+    "created_at" DATETIME NOT NULL,
+    "updated_at" DATETIME NOT NULL,
+    CONSTRAINT "relation_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "project" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "relation_service_id_fkey" FOREIGN KEY ("service_id") REFERENCES "service" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "relation_from_data_type_id_fkey" FOREIGN KEY ("from_data_type_id") REFERENCES "data_type" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "relation_to_data_type_id_fkey" FOREIGN KEY ("to_data_type_id") REFERENCES "data_type" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
@@ -482,6 +505,18 @@ CREATE UNIQUE INDEX "plugin_installation_project_id_plugin_id_key" ON "plugin_in
 
 -- CreateIndex
 CREATE UNIQUE INDEX "project_slug_key" ON "project"("slug");
+
+-- CreateIndex
+CREATE INDEX "relation_service_id_idx" ON "relation"("service_id");
+
+-- CreateIndex
+CREATE INDEX "relation_from_data_type_id_idx" ON "relation"("from_data_type_id");
+
+-- CreateIndex
+CREATE INDEX "relation_to_data_type_id_idx" ON "relation"("to_data_type_id");
+
+-- CreateIndex
+CREATE INDEX "relation_project_id_idx" ON "relation"("project_id");
 
 -- CreateIndex
 CREATE INDEX "rule_set_project_id_idx" ON "rule_set"("project_id");

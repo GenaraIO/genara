@@ -1315,7 +1315,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - table `database_table`: id, project_id, database_id, name, description, columns, foreign_keys, indexes, created_at, updated_at
   - table `derivation`: id, project_id, data_type_id, base_data_type_id, position, created_at, updated_at
   - table `endpoint`: id, project_id, service_id, name, method, path, description, query_param_datatype_id, path_param_datatype_id, body_datatype_id, header_datatype_id, form_datatype_id, deny_all, created_at, updated_at
-  - table `endpoint_response_association`: id, project_id, http_status_code, endpoint_id, data_type_id, is_array, created_at, updated_at
+  - table `endpoint_response_association`: id, project_id, http_status_code, endpoint_id, data_type_id, is_predefined_data_type, is_array, created_at, updated_at
   - table `entity_version`: id, project_id, entity_type, entity_id, version, kind, state, delta, action, actor_id, personal_access_token, entity_name, reverted_to_version, correlation_id, event_id, diff, created_at
   - table `enum_definition`: id, project_id, name, description, kind, members, created_at, updated_at
   - table `environment_variables`: id, project_id, key, value, kind, masked, file_name, applies_to_future_services, created_at, updated_at
@@ -1326,8 +1326,9 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - table `local_plugin`: id, path, kind, plugin_id, created_at
   - table `plugin_installation`: id, project_id, plugin_id, version, enabled, config, service_ids, service_config, refinements, cron_job_ids, database_ids, tool_ids, created_at, updated_at
   - table `predefined_data_type`: name, label, description, programming_language, sort_order, created_at, updated_at
-  - table `project`: id, name, slug, description, architecture, folder_path, created_at, updated_at, deleted_at
+  - table `project`: id, name, slug, description, architecture, tags, folder_path, created_at, updated_at, deleted_at
   - table `project_git_target`: project_id, host, repository, default_branch, branch_mode, updated_at
+  - table `relation`: id, project_id, service_id, description, from_data_type_id, from_field_name, from_optional, to_data_type_id, to_field_name, to_optional, cardinality, on_delete, created_at, updated_at
   - table `rule_set`: id, project_id, name, field_type, description, constraints, suggest_for, created_at, updated_at
   - table `service`: id, project_id, name, description, base_url, created_at, updated_at
   - table `service_function`: id, project_id, service_id, name, description, input_data_type_id, output_data_type_id, created_at, updated_at

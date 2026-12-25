@@ -73,9 +73,10 @@ model DataType {
   derivation Derivation[] @relation("derivation_data_type_id_fkey")
   derivation_by_base_data_type_id Derivation[] @relation("derivation_base_data_type_id_fkey")
   endpoint Endpoint[] @relation("endpoint_body_datatype_id_fkey")
-  endpoint_response_association EndpointResponseAssociation[] @relation("endpoint_response_association_data_type_id_fkey")
   event Event[] @relation("event_payload_data_type_id_fkey")
   field Field[] @relation("field_parent_data_type_id_fkey")
+  relation Relation[] @relation("relation_from_data_type_id_fkey")
+  relation_by_to_data_type_id Relation[] @relation("relation_to_data_type_id_fkey")
   service_function ServiceFunction[] @relation("service_function_input_data_type_id_fkey")
   service_function_by_output_data_type_id ServiceFunction[] @relation("service_function_output_data_type_id_fkey")
 
@@ -196,13 +197,14 @@ model EndpointResponseAssociation {
   project_id String
   http_status_code Int
   endpoint_id String
+  /// A data type of the project, or the name of a predefined one (STRING, INTEGER …) like field.data_type_id; empty when the status answers without a body.
   data_type_id String?
+  is_predefined_data_type Boolean @default(false)
   is_array Boolean @default(false)
   created_at DateTime
   updated_at DateTime
   project Project @relation("endpoint_response_association_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
   endpoint Endpoint @relation("endpoint_response_association_endpoint_id_fkey", fields: [endpoint_id], references: [id], onDelete: Cascade)
-  data_type DataType? @relation("endpoint_response_association_data_type_id_fkey", fields: [data_type_id], references: [id], onDelete: Cascade)
 
   @@index([project_id])
   @@index([endpoint_id])
@@ -401,6 +403,8 @@ model Project {
   slug String
   description String?
   architecture String @default(dbgenerated("'microservice'"))
+  /// Free labels to find the project by in the list, lowercase; at most ten.
+  tags Json @default(dbgenerated("'[]'"))
   /// Absolute path of the project folder
   folder_path String
   created_at DateTime
@@ -424,6 +428,7 @@ model Project {
   flow Flow[] @relation("flow_project_id_fkey")
   plugin_installation PluginInstallation[] @relation("plugin_installation_project_id_fkey")
   project_git_target ProjectGitTarget? @relation("project_git_target_project_id_fkey")
+  relation Relation[] @relation("relation_project_id_fkey")
   rule_set RuleSet[] @relation("rule_set_project_id_fkey")
   service Service[] @relation("service_project_id_fkey")
   service_function ServiceFunction[] @relation("service_function_project_id_fkey")
@@ -445,6 +450,36 @@ model ProjectGitTarget {
   project Project @relation("project_git_target_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
 
   @@map("project_git_target")
+}
+
+/// Relations between two data types of a service: which side holds how many, and the name each side has for the other. From an imported specification.
+model Relation {
+  id String @id
+  project_id String
+  service_id String
+  description String?
+  from_data_type_id String
+  from_field_name String
+  from_optional Boolean @default(false)
+  to_data_type_id String
+  to_field_name String
+  to_optional Boolean @default(false)
+  /// one-to-one, one-to-many (one from, many to) or many-to-many
+  cardinality String
+  /// Cascade, Restrict, NoAction or SetNull; empty leaves the generator's default
+  on_delete String?
+  created_at DateTime
+  updated_at DateTime
+  project Project @relation("relation_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
+  service Service @relation("relation_service_id_fkey", fields: [service_id], references: [id], onDelete: Cascade)
+  data_type DataType @relation("relation_from_data_type_id_fkey", fields: [from_data_type_id], references: [id], onDelete: Cascade)
+  data_type_by_to_data_type_id DataType @relation("relation_to_data_type_id_fkey", fields: [to_data_type_id], references: [id], onDelete: Cascade)
+
+  @@index([service_id])
+  @@index([from_data_type_id])
+  @@index([to_data_type_id])
+  @@index([project_id])
+  @@map("relation")
 }
 
 /// Rule sets for fields (validation).
@@ -475,6 +510,7 @@ model Service {
   updated_at DateTime
   project Project @relation("service_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
   endpoint Endpoint[] @relation("endpoint_service_id_fkey")
+  relation Relation[] @relation("relation_service_id_fkey")
   service_function ServiceFunction[] @relation("service_function_service_id_fkey")
   variable_service_association VariableServiceAssociation[] @relation("variable_service_association_service_id_fkey")
 
