@@ -1,7 +1,7 @@
 import { type AppUnit, type DatabaseFile, inUnit, optionsFor, type PluginContext, referenceOf, resolveDataType, type ResolvedEndpoint, resolveServiceEndpoints } from '@genara-io/plugin-sdk';
 import { TYPESCRIPT } from '@genara-io/plugin-sdk/declaration';
 import { listServiceFiles } from '../service-files.js';
-import { planMethod } from './plan.js';
+import { planMethod, type StandardMethod } from './plan.js';
 import { writeStandardMethods, type Client, type Outcome } from './render.js';
 
 /** The database files an app reaches, each with the client its services hold for it. */
@@ -15,9 +15,10 @@ export const readStandardMethods = (ctx: PluginContext, unit: AppUnit): boolean 
 /** Prisma's uuid() is random; version 7 starts with the time and counts within a millisecond. */
 export const sortIds = (schema: string): string => schema.replaceAll(' @id @default(uuid())', ' @id @default(uuid(7))');
 
+const formatRoute = (endpoint: ResolvedEndpoint): string => `${endpoint.method} /${endpoint.path.map((segment) => ('text' in segment ? segment.text : `:${segment.param}`)).join('/')}`;
+
 // The line genara/nestjs writes into a method nobody has filled.
-const buildPlaceholder = (endpoint: ResolvedEndpoint): string =>
-  `throw new Error(${TYPESCRIPT.stringLiteral(`${endpoint.method} /${endpoint.path.map((segment) => ('text' in segment ? segment.text : `:${segment.param}`)).join('/')} is not implemented`)});`;
+const buildPlaceholder = (endpoint: ResolvedEndpoint): string => `throw new Error(${TYPESCRIPT.stringLiteral(`${formatRoute(endpoint)} is not implemented`)});`;
 
 type FileOutcome = { path: string; written: Outcome['written']; open: string[] };
 
@@ -29,6 +30,18 @@ the id, which is by creation too; a page has 20 entries without a \`limit\`. The
 rule: put yours into them, a pull keeps your edits. What is listed one by one below is yours to write and says
 \`is not implemented\` until then.
 `;
+
+/** The fields a caller has to send to each create: a method that sets one itself does not take it out of the body. */
+export function describeCreates(methods: StandardMethod[]): string {
+  const lines = methods.flatMap((method) => (method.kind === 'create' && method.required.length > 0 ? [`- \`${formatRoute(method.endpoint)}\`: ${method.required.map((name) => `\`${name}\``).join(', ')}`] : []));
+  if (lines.length === 0) return '';
+  return `
+The caller has to send these fields to a create, even one its method then sets itself. Such a field belongs out of the
+body: \`readonly\` at the field of the resource in the model file, or no field of the body's data type.
+
+${lines.join('\n')}
+`;
+}
 
 /** The endpoints of genara/nestjs, one by one only where there is something to write: a long README is not read. */
 export function shortenEndpoints(section: string, outcomes: FileOutcome[]): string {
@@ -89,5 +102,6 @@ export async function applyStandardMethods(ctx: PluginContext, unit: AppUnit, so
   const readme = await ctx.workspace.read(readmePath);
   if (readme === null || readme.includes(TITLE)) return;
   const at = readme.indexOf('## Endpoints');
-  await ctx.workspace.write(readmePath, at === -1 ? `${readme.trimEnd()}\n\n${NOTE}` : `${readme.slice(0, at)}${NOTE}\n${shortenEndpoints(readme.slice(at), outcomes)}`);
+  const note = NOTE + describeCreates(plans.flatMap(({ methods }) => methods));
+  await ctx.workspace.write(readmePath, at === -1 ? `${readme.trimEnd()}\n\n${note}` : `${readme.slice(0, at)}${note}\n${shortenEndpoints(readme.slice(at), outcomes)}`);
 }

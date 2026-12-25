@@ -10,7 +10,7 @@ import sqliteModule from '@genara/sqlite/src/apply';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
 import { planMethod, type StandardMethod } from '../src/standard/plan';
-import { shortenEndpoints } from '../src/standard/apply-standard';
+import { describeCreates, shortenEndpoints } from '../src/standard/apply-standard';
 import { writeStandardMethods } from '../src/standard/render';
 import { sortIds } from '../src/standard/apply-standard';
 
@@ -179,6 +179,18 @@ describe('the endpoints in the README', () => {
   });
 });
 
+describe('the fields of a create in the README', () => {
+  const describePosts = (body: string): string => describeCreates(plan(buildSpec({ ...types, Loose: ['title:STRING?'] }, [{ method: 'POST', path: '/articles', body, answer: 'Article' }, { method: 'GET', path: '/articles/:id', answer: 'Article' }], [table('articles', [uuid, { name: 'title', type: 'text', nullable: true }, { name: 'author_id', type: 'uuid', nullable: true }, { name: 'due', type: 'date', nullable: true }, { name: 'state', type: 'text', default: "'draft'" }])])).flatMap((method) => method ?? []));
+
+  it('names what a caller has to send, not what may be left out', () => {
+    expect(describePosts('Input').trimEnd().split('\n').at(-1)).toBe('- `POST /articles`: `title`, `authorId`');
+  });
+
+  it('is left out when every field may be', () => {
+    expect(describePosts('Loose')).toBe('');
+  });
+});
+
 describe('genara/prisma with the option standardMethods', () => {
   const at = { createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
   const base = withDatabase(MINI_SPEC, 'svc-api', 'billing-api');
@@ -224,6 +236,7 @@ describe('genara/prisma with the option standardMethods', () => {
     expect(readme).toContain('`src/customers/customers.service.ts`: create, delete are written\n\n- `GET /customers/:id`: `getCustomer(');
     expect(readme).not.toContain('`createCustomer(');
     expect(readme).toContain(': `banCustomer(id: string)` answers 201');
+    expect(readme).toContain("no field of the body's data type.\n\n- `POST /customers`: `displayName`");
     expect(readme.indexOf('## Written methods')).toBeLessThan(readme.indexOf('## Endpoints'));
     expect(Object.values(result.reports).flatMap((report) => report.log).some((line) => line.includes('services/billing-api/src: 2 standard methods are written'))).toBe(true);
     expect(store.read('services/billing-api/prisma/billing-api/schema.prisma')).toContain('@id @default(uuid(7))');

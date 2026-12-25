@@ -17,7 +17,7 @@ type Common = { endpoint: ResolvedEndpoint; table: Table; key: string };
 
 /** An endpoint that does to one table what its method and path say, and nothing the model leaves open. */
 export type StandardMethod =
-  | (Common & { kind: 'create'; body: Pair[]; references: Reference[]; answer: Answer })
+  | (Common & { kind: 'create'; body: Pair[]; required: string[]; references: Reference[]; answer: Answer })
   | (Common & { kind: 'update'; body: Pair[]; references: Reference[]; answer: Answer })
   | (Common & { kind: 'list'; filters: Pair[]; hasLimit: boolean; hasOffset: boolean; isPage: boolean; order: string[]; answer: Answer })
   | (Common & { kind: 'get'; answer: Answer })
@@ -155,10 +155,11 @@ export function planMethod(spec: Spec, databaseIds: string[], endpoint: Resolved
   if (!body || body.length === 0) return undefined;
   const change = { ...common, body: body.map(({ pair }) => pair), references: listReferences(tables, table, body), answer };
   if (method === 'POST' && !isOne) {
-    const given = new Set(listFields(spec, inputs.body!).filter((field) => field.isRequired).map((field) => toColumnName(field.name)));
+    const required = listFields(spec, inputs.body!).filter((field) => field.isRequired).map((field) => field.name);
+    const given = new Set(required.map(toColumnName));
     // The client makes a uuid; any other column has to come from the body, a default, or be empty.
     const isFilled = (column: Column): boolean => given.has(column.name) || column.nullable === true || column.default !== undefined || (column.name === key && column.type === 'uuid');
-    return table.columns.every(isFilled) ? { ...change, kind: 'create' } : undefined;
+    return table.columns.every(isFilled) ? { ...change, kind: 'create', required } : undefined;
   }
   // PUT replaces the row: what may be left out would silently stay.
   const isWhole = listFields(spec, inputs.body!).every((field) => field.isRequired);
