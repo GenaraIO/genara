@@ -19,6 +19,7 @@ export * from "./access.js";
 export * from "./element-ref.js";
 export * from "./actor.js";
 export * from "./connection.js";
+export * from "./unfinished.js";
 export * from "./flow.js";
 export * from "./function.js";
 export * from "./workload.js";

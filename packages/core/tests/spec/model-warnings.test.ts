@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { connectionIdOf, type ProjectSpecification } from '@genara-io/model';
-import { findEmptyServices, findGraphWarnings, findModelWarnings, findUnreachedDatabases } from '../../src/spec/model-warnings';
+import { findEmptyServices, findGraphWarnings, findModelWarnings, findUnreachedDatabases, findUnusedElements } from '../../src/spec/model-warnings';
 
 const table = (databaseId: string) => ({ databaseId, name: 't', columns: [], foreignKeys: [] });
 const spec = (extra: Record<string, unknown> = {}) =>
@@ -63,6 +63,21 @@ describe('findEmptyServices', () => {
   it('comes before the database warnings', () => {
     const messages = findModelWarnings(spec({ endpoints: {} })).map((warning) => warning.message.split(' ').slice(0, 2).join(' '));
     expect(messages).toEqual(['service app', 'database docs', 'database library']);
+  });
+});
+
+describe('findUnusedElements', () => {
+  it('names what nothing is connected to, one warning per reason with the command that connects it', () => {
+    const unused = spec({
+      connections: reaching('db-library'),
+      actors: { w: { name: 'World', identity: { kind: 'public' } }, a: { name: 'Back office', identity: { kind: 'role', role: 'office' } } },
+      events: { e: { name: 'order.placed' }, f: { name: 'order.paid' } },
+    });
+    expect(findUnusedElements(unused).map((warning) => warning.message)).toEqual([
+      '1 actor calls nothing: Back office. Connect what is missing, or delete what is not needed:\n  genara model connections "Back office" "GET /<path>" --flow <flow>',
+      '2 events are neither sent nor received: order.paid, order.placed. Connect what is missing, or delete what is not needed:\n  genara model connections <endpoint or function> order.paid --flow <flow>',
+      '1 endpoint is called by nobody: GET /books. Connect what is missing, or delete what is not needed:\n  genara model connections <caller> "GET /books" --flow <flow>',
+    ]);
   });
 });
 

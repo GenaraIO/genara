@@ -1,5 +1,7 @@
-import { connectionWarnings, effectiveAccess, type ProjectSpecification } from '@genara-io/model';
+import { connectionWarnings, findUnfinishedIn, type ProjectSpecification, type UnfinishedReason } from '@genara-io/model';
 import type { PluginWarning } from '../plugins/plugin-warnings';
+
+const namesOf = (entries: Record<string, { name: string }> | undefined): Record<string, string> => Object.fromEntries(Object.entries(entries ?? {}).map(([id, entry]) => [id, entry.name]));
 
 const countItems = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
@@ -18,10 +20,10 @@ const endpointArgument = (spec: ProjectSpecification): string => {
  * which connects it locally and on the platform alike.
  */
 export function findUnreachedDatabases(spec: ProjectSpecification): PluginWarning[] {
-  const reached = new Set(effectiveAccess(graphOf(spec)).resources.map((entry) => entry.resourceId));
+  const unfinished = findUnfinishedIn(spec);
   const caller = endpointArgument(spec);
   return Object.entries(spec.databases ?? {})
-    .filter(([id]) => !reached.has(id))
+    .filter(([id]) => unfinished.has(`database:${id}`))
     .sort(([, a], [, b]) => a.name.localeCompare(b.name))
     .map(([id, database]) => {
       const tables = Object.values(spec.tables ?? {}).filter((table) => table.databaseId === id).length;
@@ -43,9 +45,9 @@ export function findUnreachedDatabases(spec: ProjectSpecification): PluginWarnin
  * empty controller for a broken render and gave up).
  */
 export function findEmptyServices(spec: ProjectSpecification): PluginWarning[] {
-  const used = new Set([...Object.values(spec.endpoints ?? {}), ...Object.values(spec.functions ?? {})].map((part) => part.serviceId));
+  const unfinished = findUnfinishedIn(spec);
   return Object.entries(spec.services ?? {})
-    .filter(([id]) => !used.has(id))
+    .filter(([id]) => unfinished.has(`service:${id}`))
     .map(([, service]) => service.name)
     .sort()
     .map((name) => ({
@@ -57,6 +59,37 @@ export function findEmptyServices(spec: ProjectSpecification): PluginWarning[] {
 }
 
 const SHOWN = 10;
+const listNames = (names: string[]): string => `${names.slice(0, SHOWN).join(', ')}${names.length > SHOWN ? ', …' : ''}`;
+
+type Unused = { type: 'actor' | 'cronJob' | 'event' | 'externalTool' | 'function' | 'endpoint'; one: string; many: string; example: (name: string) => string };
+
+// What to connect, by reason; an empty service and an unreached database have warnings of their own, for they change what renders.
+const UNUSED: Record<Exclude<UnfinishedReason, 'service' | 'database'>, Unused> = {
+  actor: { type: 'actor', one: 'actor calls nothing', many: 'actors call nothing', example: (name) => `${name} "GET /<path>"` },
+  cronJob: { type: 'cronJob', one: 'cron job starts nothing', many: 'cron jobs start nothing', example: (name) => `${name} <function>` },
+  event: { type: 'event', one: 'event is neither sent nor received', many: 'events are neither sent nor received', example: (name) => `<endpoint or function> ${name}` },
+  unheard: { type: 'event', one: 'event is sent but nobody receives it', many: 'events are sent but nobody receives them', example: (name) => `${name} <endpoint or function>` },
+  unsent: { type: 'event', one: 'event is received but nobody sends it', many: 'events are received but nobody sends them', example: (name) => `<endpoint or function> ${name}` },
+  externalTool: { type: 'externalTool', one: 'external tool is used by nothing', many: 'external tools are used by nothing', example: (name) => `<endpoint or function> ${name}` },
+  function: { type: 'function', one: 'function is called by nobody', many: 'functions are called by nobody', example: (name) => `<endpoint or function> ${name}` },
+  endpoint: { type: 'endpoint', one: 'endpoint is called by nobody', many: 'endpoints are called by nobody', example: (name) => `<caller> ${name}` },
+};
+
+const quoted = (name: string): string => (/^[\w.-]+$/.test(name) ? name : `"${name}"`);
+
+/** The other elements nothing is connected to, one warning per reason: either the model misses a connection or the element is not needed. */
+export function findUnusedElements(spec: ProjectSpecification): PluginWarning[] {
+  const names: Record<Unused['type'], Record<string, string>> = {
+    actor: namesOf(spec.actors), cronJob: namesOf(spec.cronJobs), event: namesOf(spec.events), externalTool: namesOf(spec.externalTools), function: namesOf(spec.functions),
+    endpoint: Object.fromEntries(Object.entries(spec.endpoints ?? {}).map(([id, endpoint]) => [id, `${endpoint.method} ${endpoint.path}`])),
+  };
+  const unfinished = [...findUnfinishedIn(spec)];
+  return Object.entries(UNUSED).flatMap(([reason, { type, one, many, example }]) => {
+    const found = unfinished.filter(([, why]) => why === reason).map(([key]) => names[type][key.slice(type.length + 1)]!).sort();
+    if (found.length === 0) return [];
+    return [{ message: [`${found.length} ${found.length === 1 ? one : many}: ${listNames(found)}. Connect what is missing, or delete what is not needed:`, `  genara model connections ${example(quoted(found[0]!))} --flow <flow>`].join('\n') }];
+  });
+}
 
 /**
  * The connections no flow draws, as one warning (nothing explains why the access exists), and the functions called
@@ -70,7 +103,7 @@ export function findGraphWarnings(spec: ProjectSpecification): PluginWarning[] {
   if (unflowed.length > 0) {
     result.push({
       message: [
-        `${countItems(unflowed.length, 'connection')} no flow draws, so nothing explains why the access exists: ${unflowed.slice(0, SHOWN).join(', ')}${unflowed.length > SHOWN ? ', …' : ''}.`,
+        `${countItems(unflowed.length, 'connection')} no flow draws, so nothing explains why the access exists: ${listNames(unflowed)}.`,
         'Draw each on the flow it belongs to, or delete it if nothing needs it:',
         '  genara model flows add <flow> <from> <to>',
         '  genara model connections list --unflowed',
@@ -84,4 +117,4 @@ export function findGraphWarnings(spec: ProjectSpecification): PluginWarning[] {
 }
 
 /** What the model lacks for a useful render, the empty services first: a database connection needs an endpoint. */
-export const findModelWarnings = (spec: ProjectSpecification): PluginWarning[] => [...findEmptyServices(spec), ...findUnreachedDatabases(spec), ...findGraphWarnings(spec)];
+export const findModelWarnings = (spec: ProjectSpecification): PluginWarning[] => [...findEmptyServices(spec), ...findUnreachedDatabases(spec), ...findUnusedElements(spec), ...findGraphWarnings(spec)];
