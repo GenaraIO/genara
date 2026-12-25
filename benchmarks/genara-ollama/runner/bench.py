@@ -32,7 +32,7 @@ IS_CLOUD = MODEL.startswith('claude-')
 # Made with `claude setup-token`; the file keeps the token out of the shell history and of Git.
 CLAUDE_TOKEN_FILE = Path(os.environ.get('CLAUDE_TOKEN_FILE') or Path.home() / '.genara-bench-claude-token')
 # Total tokens incl. cache hits (2026-12-12): about 3x Claude Code's library use; only stops runaway loops.
-CAPS = {'hello': 10_000_000, 'notes': 15_000_000, 'library': 30_000_000, 'clinic': 60_000_000, 'festival': 120_000_000}
+CAPS = {'hello': 10_000_000, 'notes': 15_000_000, 'library': 30_000_000, 'clinic': 60_000_000, 'festival': 120_000_000, 'erp': 400_000_000}
 SHORT_STEPS = ('build', 'fix')
 KEY_ENV = 'BENCH_TRIAL_KEY'
 GENARA_SKILLS = '/opt/genara/skills'

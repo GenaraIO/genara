@@ -11,6 +11,7 @@ Genara OSS and renders the code. The benchmark compares tokens and acceptance re
 | [library](tasks/library/steps/build/workdir/task/TASK.md) | 3 | 9 | 30 | [branches](tasks/library/steps/change/workdir/task/CHANGE.md) | 67 |
 | [clinic](tasks/clinic/steps/build/workdir/task/TASK.md) | 6 | 18 | 60 | [sites and shifts](tasks/clinic/steps/change/workdir/task/CHANGE.md) | 85 |
 | [festival](tasks/festival/steps/build/workdir/task/TASK.md) | 12 | 36 | 111 | [festival days](tasks/festival/steps/change/workdir/task/CHANGE.md) | 80 |
+| [erp](tasks/erp/steps/build/workdir/task/TASK.md) | 39 | 221 | 650 | [batches, approvals, reminders](tasks/erp/steps/change/workdir/task/CHANGE.md) | 683 |
 
 ## Folders
 
