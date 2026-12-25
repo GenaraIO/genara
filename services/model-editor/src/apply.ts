@@ -256,6 +256,7 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
     return names.size === 1 ? [...names][0] : undefined;
   };
 
+  let hasHomelessEndpoint = false;
   for (const resource of APPLY_ORDER) {
     const entries = model[resource];
     if (!entries?.length) continue;
@@ -272,8 +273,11 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
       }
       const name = await only(owner === 'service' ? 'services' : 'databases');
       const word = owner === 'service' ? 'service' : 'database';
-      if (name === undefined) refusals.push(new CliError('usage', `${resource} ${String(entry.name)} names no ${word}`, `Give the ${word} it belongs to: \`${word}: <name>\`. It may be left out when there is exactly one.`));
-      else owned.push({ ...entry, [owner]: name });
+      if (name === undefined) {
+        const meaning = word === 'service' ? ' A service is one program with a port of its own, for any number of resources.' : '';
+        refusals.push(new CliError('usage', `${resource} ${String(entry.name)} names no ${word}`, `Give the ${word} it belongs to: \`${word}: <name>\`. It may be left out when there is exactly one.${meaning}`));
+        if (resource === 'endpoints') hasHomelessEndpoint = true;
+      } else owned.push({ ...entry, [owner]: name });
     }
     if (resource === 'tables') {
       await applyInOrder(owned, resource, `${projectPath}/tables`, { existing, write }, TABLES);
@@ -289,6 +293,11 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
   }
   // Last: a service is linked through its endpoints. A link that exists stays as it is.
   for (const { database, service } of listLinks(model)) {
+    // The endpoint it lacks may be one that was refused for naming no service.
+    if (hasHomelessEndpoint && (await existing(`${projectPath}/services/${encodeURIComponent(service)}/endpoints`).catch(() => [])).length === 0) {
+      waiting.push(`databases ${database} to ${service}`);
+      continue;
+    }
     await attempt(`databases ${database} to ${service}`, async () => {
       if (!options.plan) await send({ method: 'POST', path: `${projectPath}/databases/${encodeURIComponent(database)}/links`, body: { serviceId: service, access: 'readwrite' } });
       const [owner, user] = await Promise.all([['databases', database], ['services', service]].map(async ([list, name]) => (await existing(`${projectPath}/${list}`)).find((row) => row.name === name)));

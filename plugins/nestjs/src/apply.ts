@@ -47,6 +47,6 @@ export default definePlugin({
     await writeEnvConfig(ctx);
     // One line for all of them; a group has a main.ts of its own kind.
     const count = units.filter((unit) => unit.kind === 'service').length;
-    if (count > 0) ctx.log('info', `${count} service(s), listening on PORT or 3020; an invalid or unknown field answers 400`);
+    if (count > 0) ctx.log('info', `${count} service(s)${count > 1 ? ', each a program of its own' : ''}, listening on PORT or 3020; an invalid or unknown field answers 400`);
   },
 });

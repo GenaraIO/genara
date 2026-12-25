@@ -21,7 +21,7 @@ Run every `genara` command in the project folder.
 3. Write `model.yaml`. This example shows every form; the names in it are placeholders.
 
    ```yaml
-   services:
+   services:                       # a service is one program with a port of its own; it holds any number of resources
      - name: <service>
        baseUrl: /
    databases:                      # leave out databases and tables when nothing is stored

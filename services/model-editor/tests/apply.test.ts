@@ -151,6 +151,15 @@ describe('genara model apply', () => {
     await expect(applyModel(readModelFile('x.yaml', 'endpoints:\n  - {name: List, path: /a}\n'), 'shop', two.send)).rejects.toThrow('endpoints List names no service');
   });
 
+  it('says what a service is and lets the links wait when endpoints name none of several', async () => {
+    const api = fakeApi({});
+    const file = 'services:\n  - {name: a}\n  - {name: b}\ndatabases:\n  - {name: shop, services: [a, b]}\nendpoints:\n  - {name: List, path: /a}\n  - {name: Get, path: /b, service: b}\n';
+    const refused = await applyModel(readModelFile('x.yaml', file), 'shop', api.send).catch((error: CliError) => error);
+    expect(refused).toMatchObject({ code: 'usage', hint: expect.stringContaining('A service is one program with a port of its own, for any number of resources.') });
+    expect((refused as CliError).message).toBe('1 entry was refused, 5 applied:\n  - endpoints List names no service\n  waiting for what was refused above: databases shop to a');
+    expect(api.writes.filter((write) => write.path.endsWith('/links')).map((write) => (write.body as { serviceId: string }).serviceId)).toEqual(['b']);
+  });
+
   it('changes the endpoint of the same method and path when its name changed', async () => {
     const api = fakeApi({ [`${P}/services`]: [{ id: 's1', name: 'shop' }] });
     const path = `${P}/services/shop/endpoints`;
