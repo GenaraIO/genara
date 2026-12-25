@@ -129,14 +129,18 @@ const SAFE_BOUNDS: FieldConstraints = { minimum: Number.MIN_SAFE_INTEGER, maximu
 
 const NUMBERS = new Set(["INTEGER", "NUMBER", "DOUBLE"]);
 
+// Number('') is 0, so `?limit=` stays the empty text it is, which the check for a number refuses.
+const readNumber = (isArray: boolean): string => {
+  const read = (name: string): string => `typeof ${name} === 'string' && ${name}.trim() ? Number(${name}) : ${name}`;
+  return isArray ? `({ value }) => (Array.isArray(value) ? value.map((item) => (${read("item")})) : ${read("value")})` : `({ value }) => (${read("value")})`;
+};
+
 /** `?limit=3` arrives as "3": a number or a boolean of a text input is read from it before the checks run. */
-function readFromText(resolved: ResolvedType, typeId: string, spec: ModelDeclarationSpec, use: InputUse): ResolvedType {
+function readFromText(resolved: ResolvedType, typeId: string, spec: ModelDeclarationSpec, use: InputUse, isArray: boolean): ResolvedType {
   const isNumber = NUMBERS.has(typeId);
   if (!use.asText || (!isNumber && typeId !== "BOOLEAN")) return resolved;
   if (spec.annotationImport === "class-validator") {
-    const annotation = isNumber
-      ? { name: "Type", argument: "() => Number" }
-      : { name: "Transform", argument: "({ value }) => (value === 'true' ? true : value === 'false' ? false : value)" };
+    const annotation = { name: "Transform", argument: isNumber ? readNumber(isArray) : "({ value }) => (value === 'true' ? true : value === 'false' ? false : value)" };
     return {
       ...resolved,
       externalAnnotations: [...(resolved.externalAnnotations ?? []), annotation],
@@ -146,7 +150,7 @@ function readFromText(resolved: ResolvedType, typeId: string, spec: ModelDeclara
   // A schema that reads text refuses a JSON boolean, so a type a body has as well keeps the one for JSON.
   if (use.asJson) return resolved;
   const replacements: Record<string, [string, string]> = isNumber
-    ? { zod: ["z.number()", "z.coerce.number()"], valibot: ["v.number()", "v.pipe(v.string(), v.transform(Number), v.number())"] }
+    ? { zod: ["z.number()", "z.coerce.number()"], valibot: ["v.number()", "v.pipe(v.string(), v.trim(), v.nonEmpty(), v.transform(Number), v.number())"] }
     : { zod: ["z.boolean()", "z.stringbool()"], valibot: ["v.boolean()", "v.pipe(v.picklist(['true', 'false']), v.transform((value) => value === 'true'))"] };
   const replacement = replacements[spec.strategy ?? ""];
   return replacement ? { ...resolved, type: resolved.type.replace(...replacement) } : resolved;
@@ -262,7 +266,7 @@ function declarationFields(
 
     if (nested) return { ...base, resolved: nested.resolved };
 
-    return { ...base, resolved: readFromText(resolveType(vocabulary, typeId, target), typeId, spec, use) };
+    return { ...base, resolved: readFromText(resolveType(vocabulary, typeId, target), typeId, spec, use, isArray) };
   });
 }
 

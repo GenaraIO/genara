@@ -44,9 +44,8 @@ async function renderPage(slots: string[], style?: keyof typeof PLUGINS): Promis
 describe('numbers and booleans in a query (benchmark: ?limit=3 answered "limit must be an integer number")', () => {
   it('reads them from the text before class-validator checks them', async () => {
     const dto = await renderPage(['queryParamDatatypeId']);
-    expect(dto).toContain("import { Type } from 'class-transformer';");
     expect(dto).toContain("import { Transform } from 'class-transformer';");
-    expect(dto).toMatch(/@Type\(\(\) => Number\)[^;]*limit\?: number;/);
+    expect(dto).toMatch(/@Transform\(\(\{ value \}\) => \(typeof value === 'string' && value\.trim\(\) \? Number\(value\) : value\)\)[^;]*limit\?: number;/);
     expect(dto).toMatch(/@Transform\(\(\{ value \}\) => \(value === 'true'[^;]*open: boolean;/);
   });
 
@@ -62,7 +61,7 @@ describe('numbers and booleans in a query (benchmark: ?limit=3 answered "limit m
     expect(zod).toContain('limit: z.coerce.number().int().optional()');
     expect(zod).toContain('open: z.stringbool()');
     const valibot = await renderPage(['headerDatatypeId'], 'valibot');
-    expect(valibot).toContain('v.pipe(v.pipe(v.string(), v.transform(Number), v.number()), v.integer())');
+    expect(valibot).toContain('v.pipe(v.pipe(v.string(), v.trim(), v.nonEmpty(), v.transform(Number), v.number()), v.integer())');
     expect(valibot).toContain("open: v.pipe(v.picklist(['true', 'false']), v.transform((value) => value === 'true'))");
   });
 
