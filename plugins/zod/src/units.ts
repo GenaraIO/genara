@@ -47,29 +47,5 @@ export function optionsFor(ctx: PluginContext, own: SpecReference | undefined, u
   return { ...ctx.config.options, ...override } as PluginConfig['options'];
 }
 
-/** The endpoints of an app that something outside it calls: an actor, or a service of another app. Only these have a route when the app is a group. */
-export function exposedEndpointIds(ctx: PluginContext, unit: Unit): Set<string> {
-  const endpoints = ctx.specData.endpoints ?? {};
-  const processes = ctx.specData.processes ?? {};
-  const inside = new Set(unit.serviceIds);
-  const exposed = new Set<string>();
-  for (const workflow of Object.values(ctx.specData.workflows ?? {})) {
-    const elements = workflow.elements ?? {};
-    for (const connector of Object.values(workflow.connectors ?? {})) {
-      const origin = elements[connector.originId];
-      const target = elements[connector.destinationId];
-      if (!origin || (target?.type !== 'endpoint' && target?.type !== 'service')) continue;
-      const owner = target.type === 'endpoint' ? endpoints[target.endpointId]?.serviceId : target.serviceId;
-      if (!owner || !inside.has(owner)) continue;
-      const from = origin.type === 'service' ? origin.serviceId : origin.type === 'endpoint' ? endpoints[origin.endpointId]?.serviceId : origin.type === 'process' ? processes[origin.processId]?.serviceId : undefined;
-      if (origin.type !== 'actor' && (!from || inside.has(from))) continue;
-      // An arrow into a whole service reaches every endpoint of it.
-      if (target.type === 'endpoint') exposed.add(target.endpointId);
-      else for (const [id, endpoint] of Object.entries(endpoints)) if (endpoint.serviceId === owner) exposed.add(id);
-    }
-  }
-  return exposed;
-}
-
 /** The pipeline file of an app, next to it. */
 export const ciFileOf = (unit: Unit): string => `${unit.dir}/.gitlab-ci.yml`;

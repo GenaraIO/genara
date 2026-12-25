@@ -22,11 +22,9 @@ export const manifestSource = defineManifest({
     'services/*/app/config.py',
     'services/*/app/routes.py',
     'services/*/app/schemas.py',
-    'services/*/app/auth.py',
     'services/*/.env-example',
     'services/*/.gitignore',
     'services/*/README.md',
-    'services/*/CLAUDE.md',
   ],
   // FastAPI validates every body with Pydantic, so the style a data type falls back to must exist.
   dependencies: { 'genara/pydantic': '^1.6.0' },

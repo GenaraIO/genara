@@ -204,7 +204,7 @@ export const CHECKLIST_ENTRY = (graph: Graph, registryPull = false, paths: Secre
 | the transit root token | the operator's hands | while it exists the supported path is a re-issue, not break-glass |
 | \`openbao_address\` | \`TF_VAR_openbao_address\` | a cluster fact |
 | externally-owned secret values | \`TF_VAR_secret_values\` | a third-party key has no generator; anything left out is generated instead. A file variable (a PEM) is such a value: set \`secret_values.<service>.<file name>\` |
-${registryPull ? '| \`registry-pull/dockerconfigjson\` | \`TF_VAR_secret_values\` | a registry login has no generator; a generated value would be a pull secret that logs in nowhere |\n' : ''}
+${registryPull ? '| `registry-pull/dockerconfigjson` | `TF_VAR_secret_values` | a registry login has no generator; a generated value would be a pull secret that logs in nowhere |\n' : ''}
 ### KV paths address STATE
 
 ${

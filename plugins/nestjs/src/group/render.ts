@@ -149,7 +149,7 @@ export function controllerTs(spec: Spec, graph: CallGraph, service: Service): st
   return `import { ${decorators.join(', ')} } from '@nestjs/common';
 ${dtoImports(methods).map((line) => `${line}\n`).join('')}import { ${classOf(service, 'Service')} } from './${folderOf(service)}.service';
 
-// Same prefix the gateway gives each service, so routes of two services cannot collide.
+// The service as prefix, so routes of two services cannot collide.
 @Controller('${folderOf(service)}')
 export class ${classOf(service, 'Controller')} {
   constructor(private readonly service: ${classOf(service, 'Service')}) {}

@@ -46,7 +46,6 @@ from app.routes import router
 
 ${app}`;
   return `${head}
-# No prefix: the gateway routes /api/<service>/* and strips it before the request arrives.
 app.include_router(router)
 
 
@@ -57,18 +56,6 @@ if __name__ == "__main__":
 `;
 };
 
-export const AUTH_PY = `from fastapi import HTTPException, status
-
-
-async def require_auth() -> None:
-    """Add as a dependency to a route or the router to protect it.
-
-    Fails closed until implemented: a check that lets everything through looks like
-    authorization but grants everything.
-    """
-    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
-`;
-
 export const GITIGNORE = `__pycache__/
 *.py[cod]
 .venv/
@@ -77,15 +64,6 @@ venv/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
-`;
-
-export const CLAUDE_MD = `# Service rules
-
-- \`app/routes.py\` holds one handler per endpoint of the specification. Keep handlers thin.
-- Business logic goes into its own module under \`app/\`, called from the handler.
-- \`app/schemas.py\` is generated from the data types. Change the type in Genara, not here.
-- Handlers answer 501 until implemented. Replace the \`raise\`, never leave a stub returning data.
-- \`app/auth.py\` fails closed. Wire \`Depends(require_auth)\` where a route needs a caller.
 `;
 
 export function renderReadme(spec: Spec, serviceId: string): string {

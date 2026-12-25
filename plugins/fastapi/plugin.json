@@ -21,11 +21,9 @@
     "services/*/app/config.py",
     "services/*/app/routes.py",
     "services/*/app/schemas.py",
-    "services/*/app/auth.py",
     "services/*/.env-example",
     "services/*/.gitignore",
-    "services/*/README.md",
-    "services/*/CLAUDE.md"
+    "services/*/README.md"
   ],
   "dependencies": {
     "genara/pydantic": "^1.6.0"

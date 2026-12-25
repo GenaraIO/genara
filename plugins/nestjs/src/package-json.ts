@@ -1,26 +1,4 @@
-/**
- * `package.json` des generierten Service -- aus dem eingefrorenen
- * nestjs-prisma-Template uebernommen, und zwar in der Fassung NACH dem
- * Beschnitt: `stripForeignFromPackageJson` warf bisher heraus, was
- * genara/prisma, genara/eslint und genara/prettier anschliessend selbst
- * wieder hineinmergen. Dieses Modul schreibt direkt das Ergebnis, damit der
- * Beschnitt und die beiden FOREIGN_*-Listen verschwinden koennen.
- *
- * Gemessen am 2026-08-26: 1933 Bytes fuer MINI_SPEC, sha1 adcdd946f36ec8a7334966039a363ffe4842d39a, und die EINZIGEN
- * vom Spec abhaengigen Stellen sind `name` und `description`.
- *
- * REPARIERT dabei einen Absturz: das Template schreibt
- * `"description": ${JSON.stringify(service.description)}`. Fehlt die
- * Beschreibung -- im Spec ist sie optional --, steht dort das nackte Wort
- * `undefined`, und das ist kein gueltiges JSON. Gemessen faellt der Render sogar
- * schon davor aus: `TypeError: undefined is not an object (evaluating
- * 'value.toString')`. Nicht die Datei fehlt dann, sondern der ganze Export
- * scheitert. Hier wird daraus ein leerer String.
- *
- * Die Schluessel-Reihenfolge ist die des Templates, nicht alphabetisch, und das
- * ist Absicht: genara/prisma merged per `mergeJson` in genau diese Struktur
- * hinein, und der Pflicht-Test `assertDeterministic` vergleicht BYTES.
- */
+/** `package.json`; the plugins that add packages or scripts merge into it. */
 
 /** Alles, was NICHT vom Spec abhaengt -- in der Reihenfolge des Templates. */
 const FIXED = {

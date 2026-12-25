@@ -6,7 +6,7 @@ import type { ChartDatabase, ChartModel as Graph, ChartWorkload as Workload } fr
  * docs: the installed CRD is what decides, and that tree is the measured form of it.
  *
  * The chart is DATA-DRIVEN on purpose — one workload is a `workloads[]` entry, not a new
- * template. That is the property plugins/META-TEMPLATE.md §1 measures: one spec field produces
+ * template. One spec field produces
  * every artifact that follows from it, and no name is typed twice.
  */
 
