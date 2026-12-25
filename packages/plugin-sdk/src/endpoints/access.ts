@@ -1,7 +1,7 @@
 import { effectiveAccess, ownerServiceOf, WORLD_ACTOR_NAME, type CallAccess } from '@genara-io/model';
 
 /** The name of the actor every project has that makes an endpoint public. */
-export const WORLD_ACTOR_REF = WORLD_ACTOR_NAME;
+export const WORLD_ACTOR_REF: string = WORLD_ACTOR_NAME;
 
 /** Structural, so `ctx.specData` and a plugin's narrowed spec both fit. */
 export type AccessSource = Parameters<typeof effectiveAccess>[0] & {
