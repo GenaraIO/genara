@@ -38,7 +38,8 @@ export default defineConfig({
 `;
 
 // In the app, where node_modules resolve prisma/config; the config in databases/<file>/ only works in its migrate image.
-const migrateConfig = (file: string, up: string): string => `import { defineConfig } from "prisma/config";
+// It finds the file as the client does, so a call of the Prisma CLI needs no other address than the server.
+const migrateConfig = (file: string, up: string, single: boolean): string => `import { defineConfig } from "prisma/config";
 
 export default defineConfig({
   schema: "${up}databases/${file}/prisma/schema.prisma",
@@ -46,7 +47,7 @@ export default defineConfig({
     path: "${up}databases/${file}/prisma/migrations",
   },
   datasource: {
-    url: process.env["${envKey(file)}"],
+    url: process.env["${envKey(file)}"] || ${single ? 'process.env["DATABASE_URL"] || ' : ''}"${defaultUrl(file)}",
   },
 });
 `;
@@ -246,7 +247,7 @@ export async function applySqlite(ctx: PluginContext, unit: AppUnit, files: Data
 
   // Up to the project root, where databases/<file>/ lives.
   const up = `${unit.dir.split('/').map(() => '..').join('/')}/`;
-  for (const name of viaPrisma ? names : []) await ctx.workspace.write(at(migrateConfigPath(name)), migrateConfig(name, up));
+  for (const name of viaPrisma ? names : []) await ctx.workspace.write(at(migrateConfigPath(name)), migrateConfig(name, up, total === 1));
   await ctx.workspace.mergeJson(at('package.json'), {
     ...PACKAGE_PATCH,
     scripts: {
@@ -258,11 +259,10 @@ export async function applySqlite(ctx: PluginContext, unit: AppUnit, files: Data
       // One script, no prestart:prod: an agent took that one for the start (benchmark). exec hands a kill on to the server.
       ...(viaPrisma && nest ? { 'start:prod': 'bun run db:migrate && exec node dist/src/main' } : {}),
       // With the option migrations Prisma replaces the sqlite3 script with prisma migrate deploy over the SQL in databases/<file>/prisma.
-      // The address is read as the client reads it: the plain DATABASE_URL counts when the project has one file.
       'db:migrate': names
         .map((name) =>
           viaPrisma
-            ? `mkdir -p data && ${envKey(name)}="\${${envKey(name)}:-${total === 1 ? `\${DATABASE_URL:-${defaultUrl(name)}}` : defaultUrl(name)}}" prisma migrate deploy --config ${migrateConfigPath(name)}`
+            ? `mkdir -p data && prisma migrate deploy --config ${migrateConfigPath(name)}`
             : `sh ${up}databases/${name}/migrate.sh`,
         )
         .join(' && '),

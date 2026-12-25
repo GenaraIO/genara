@@ -92,7 +92,7 @@ describe('a table in short', () => {
 
   it('quotes a bare word as the default of a text column, and leaves SQL alone', () => {
     const defaults = (columns: unknown[]) => (expandTable({ columns }, []).columns as { default?: string }[]).map((column) => column.default);
-    expect(defaults(['a:text default=open', "b:text default='x'", 'c:timestamptz default=now()', 'd:integer default=0', 'e:boolean default=false', 'f:text? default=NULL'])).toEqual(["'open'", "'x'", 'now()', '0', 'false', 'NULL']);
+    expect(defaults(['a:text default=open', "b:text default='x'", 'c:timestamptz default=now()', 'g:timestamptz default=now', 'd:integer default=0', 'e:boolean default=false', 'f:text? default=NULL'])).toEqual(["'open'", "'x'", 'now()', 'now()', '0', 'false', 'NULL']);
     expect(defaults([{ name: 'a', type: 'integer', default: 3 }])).toEqual(['3']);
   });
 

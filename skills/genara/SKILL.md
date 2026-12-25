@@ -33,12 +33,12 @@ Run every `genara` command in the project folder.
        services: [<service>]       # connects its endpoints with the database, which gives the service its database client
    resources:                      # what is stored and served: each entry is the table, the data types and the endpoints of one thing
      - name: author                # singular; gives the table authors, the paths /authors and /authors/:id and the data types
-                                   # AuthorInput, AuthorUpdate, Author, AuthorFilter and AuthorPage; the id is there by itself
+                                   # AuthorInput, AuthorUpdate and Author; the id is there by itself
        fields:
          - name:STRING min=1
          - email:STRING unique format=email
      - name: article
-       list: array                 # without it a list is a page: {items, total}, with limit and offset
+       list: page                  # {items, total}, with limit and offset in the query; without it the list is an array
        without: [update]           # of create, list, get, update, delete; an update is a PATCH
        fields:                     # name:TYPE, ? = may be left out, nullable = may be null, then rules and what the field is:
          - title:STRING min=1 max=100
@@ -47,7 +47,8 @@ Run every `genara` command in the project folder.
          - wordCount:INTEGER min=0
          - language:STRING default=en                             # a default makes the field optional in the body
          - code:STRING? unique pattern=^\d{4}$                     # a pattern comes last
-         - state:ArticleState default=draft readonly              # readonly = the service sets it; fixed = no update of it
+         - state:ArticleState default=draft readonly              # readonly = the service sets it, not in the body; fixed = no update
+         - createdAt:DATE readonly default=now()                  # DATE is a date with a time
          - comments:INTEGER computed                              # in the answer only, no column
        unique: [authorId, title]   # together: the database refuses the second row, which answers 409; it covers every
                                    # row of the table, a condition is not possible

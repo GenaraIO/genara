@@ -9,6 +9,7 @@ describe('a resource of a model file', () => {
       name: 'article',
       fields: ['title:STRING unique min=1 max=100', 'authorId:STRING ref=authors on-delete=cascade filter fixed', 'note:STRING?', 'words:INTEGER default=0 min=0', 'state:ArticleState default=draft readonly filter', 'comments:INTEGER computed'],
       unique: ['authorId', 'title'],
+      list: 'page',
     });
     expect(parts.tables).toEqual([{
       name: 'articles',
@@ -46,7 +47,7 @@ describe('a resource of a model file', () => {
   });
 
   it('names a table and a path of several words, takes a path as it is, and leaves endpoints out', () => {
-    const rate = expandResource({ name: 'tax rate', service: 'shop', database: 'main', fields: ['name:STRING'], list: 'array', without: ['delete', 'update'] });
+    const rate = expandResource({ name: 'tax rate', service: 'shop', database: 'main', fields: ['name:STRING'], without: ['delete', 'update'] });
     expect(rate.tables[0]).toMatchObject({ name: 'tax_rates', database: 'main' });
     expect(rate.endpoints.map((endpoint) => `${endpoint.service} ${endpoint.method} ${endpoint.path} ${endpoint.response}`)).toEqual(['shop POST /tax-rates 201 TaxRate', 'shop GET /tax-rates 200 TaxRate[]', 'shop GET /tax-rates/:id 200 TaxRate']);
     expect(rate['data-types'].map((type) => type.name)).toEqual(['TaxRateInput', 'TaxRate']);
@@ -60,6 +61,13 @@ describe('a resource of a model file', () => {
     expect(expandResource(entry).tables[0]!.columns).toEqual(['id:uuid pk', 'until:text?', 'at:timestamptz default=now()', 'note:text?']);
     expect(fieldsOf(entry, 'LoanInput')).toEqual(['until:STRING nullable format=date', 'note:STRING? nullable']);
     expect(fieldsOf(entry, 'LoanUpdate')).toEqual(['until:STRING? nullable format=date', 'note:STRING? nullable']);
+  });
+
+  it('reads a question mark that stands alone, now, and the column name of a time (benchmark)', () => {
+    const entry = { name: 'note', fields: ['made:DATE readonly default=now', 'archived:DATE readonly ?', 'seen:timestamptz?', 'code:STRING ? pattern=^a ?$'] };
+    expect(expandResource(entry).tables[0]!.columns).toEqual(['id:uuid pk', 'made:timestamptz default=now', 'archived:timestamptz?', 'seen:timestamptz?', 'code:text?']);
+    expect(fieldsOf(entry, 'NoteInput')).toEqual(['seen:timestamptz?', 'code:STRING? pattern=^a ?$']);
+    expect(() => expandResource({ name: 'note', fields: ['made:DATE readonly'] })).toThrow(expect.objectContaining({ hint: expect.stringContaining("'made:DATE readonly default=now()'") }));
   });
 
   it('has no update when every field is fixed', () => {

@@ -254,7 +254,7 @@ describe('genara model apply', () => {
     const tables = ['authors', 'articles'].map((name) => ({ id: `t-${name}`, name, columns: [{ id: 'id', name: 'id', primaryKey: true }] }));
     const api = fakeApi({});
     const changes = await applyModel(readModelFile('model.yaml', yaml), 'shop', async (request) => api.send(await expandShortForms(request, async () => tables)));
-    expect(changes).toHaveLength(31);
+    expect(changes).toHaveLength(30);
     expect(api.writes.find((write) => (write.body as { name?: string }).name === 'articles')!.body).toMatchObject({ foreignKeys: [{ columnIds: ['author_id'], targetTableId: 't-authors', targetColumnIds: ['id'] }] });
     const written = JSON.stringify(api.writes);
     expect(written).toContain('"unique":true');

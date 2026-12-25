@@ -172,7 +172,7 @@ Example shop.yaml, with every part by itself:
     - {name: list orders, method: GET, path: /orders, response: '200 Order[]'}
     - {name: delete order, method: DELETE, path: '/orders/:id', response: 204}
 
-  resources  name in the singular; path, unique: [a, b], list: page or array, without: [update, delete]
+  resources  name in the singular; path, unique: [a, b], list: page ({items, total}; else an array), without: [update, delete]
              a field is one of a data type, then: unique, ref=<table>, on-delete=, default=, filter (in the query of the
              list), fixed (no update of it), readonly (the service sets it), computed (in the answer, no column)
              an entry of the file with the name of a generated one replaces it

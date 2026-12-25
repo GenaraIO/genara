@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { connectionIdOf, type ProjectSpecification } from '@genara-io/model';
-import { findEmptyServices, findGraphWarnings, findModelWarnings, findUnreachedDatabases, findUnusedElements } from '../../src/spec/model-warnings';
+import { findEmptyServices, findGraphWarnings, findModelWarnings, findUnreachedDatabases, findUnusedDataTypes, findUnusedElements } from '../../src/spec/model-warnings';
 
 const table = (databaseId: string) => ({ databaseId, name: 't', columns: [], foreignKeys: [] });
 const spec = (extra: Record<string, unknown> = {}) =>
@@ -48,6 +48,28 @@ describe('findUnreachedDatabases', () => {
       },
     ]);
     expect(findUnreachedDatabases(spec({ services: undefined, databases: undefined }))).toEqual([]);
+  });
+});
+
+describe('findUnusedDataTypes', () => {
+  const types = {
+    endpoints: { e: { serviceId: 'svc-app', method: 'POST', path: '/books', bodyDatatypeId: 'dt-input' } },
+    dataTypes: { 'dt-input': { name: 'BookInput' }, 'dt-part': { name: 'Part' }, 'dt-base': { name: 'Base' }, 'dt-own': { name: 'CreateBookInput' }, 'dt-text': { name: 'STRING', isPredefined: true } },
+    fields: { f1: { parentDataTypeId: 'dt-input', dataTypeId: 'dt-part' }, f2: { parentDataTypeId: 'dt-own', dataTypeId: 'dt-own' } },
+    derivations: { d1: { dataTypeId: 'dt-input', baseDataTypeId: 'dt-base' } },
+  };
+
+  it('names the types no endpoint, field or other element refers to (benchmark)', () => {
+    const [warning, ...others] = findUnusedDataTypes(spec(types));
+    expect(others).toEqual([]);
+    expect(warning!.message).toStartWith('1 data type is used by nothing, so no request is checked against it: CreateBookInput.');
+    expect(findModelWarnings(spec(types)).map((each) => each.message)).toContain(warning!.message);
+  });
+
+  it('says nothing about a used type, nor in a project without endpoints', () => {
+    expect(findUnusedDataTypes(spec({ ...types, functions: { f: { inputDataTypeId: 'dt-own' } } }))).toEqual([]);
+    expect(findUnusedDataTypes(spec({ ...types, endpoints: {} }))).toEqual([]);
+    expect(findUnusedDataTypes(spec())).toEqual([]);
   });
 });
 

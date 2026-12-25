@@ -21,7 +21,11 @@ type Parsed = { name: string; type: string; optional: boolean; list: boolean; ru
 export function parseLine(text: string): Parsed | null {
   const match = SHORT.exec(text.trim());
   if (!match) return null;
-  return { name: match[1]!, type: match[3]!, optional: Boolean(match[2] || match[5]), list: Boolean(match[4]), rules: match[6] ?? '' };
+  // The words before a pattern, which may hold spaces and question marks itself.
+  const [, words = '', pattern = ''] = /^(.*?)((?:^|\s)pattern=.*)?$/.exec(match[6] ?? '') ?? [];
+  // A question mark that stands alone: `created:DATE readonly ?` is `created:DATE? readonly`.
+  const rest = words.replace(/(^|\s)\?(?=\s|$)/g, '').trim();
+  return { name: match[1]!, type: match[3]!, optional: Boolean(match[2] || match[5]) || rest !== words.trim(), list: Boolean(match[4]), rules: `${rest}${pattern}`.trim() };
 }
 
 /** The words of a rule list as key and value: `min=1 unique pattern=a b` is min=1, unique and pattern=`a b`, which takes the rest. */
@@ -41,7 +45,7 @@ export function splitRules(rules: string): [string, string | undefined][] {
 // What a person or a model calls a built-in type of the fields, all lower or all upper case: `Text` may be a data type.
 const FIELD_TYPE_WORDS: Record<string, string> = {
   string: 'STRING', text: 'STRING', uuid: 'STRING', int: 'INTEGER', integer: 'INTEGER', int32: 'INTEGER', int64: 'INTEGER', long: 'INTEGER',
-  number: 'DOUBLE', float: 'DOUBLE', double: 'DOUBLE', decimal: 'DOUBLE', bool: 'BOOLEAN', boolean: 'BOOLEAN', date: 'DATE', datetime: 'DATE', timestamp: 'DATE',
+  number: 'DOUBLE', float: 'DOUBLE', double: 'DOUBLE', decimal: 'DOUBLE', bool: 'BOOLEAN', boolean: 'BOOLEAN', date: 'DATE', datetime: 'DATE', timestamp: 'DATE', timestamptz: 'DATE',
 };
 const readFieldType = (type: string): string => (type === type.toLowerCase() || type === type.toUpperCase() ? (FIELD_TYPE_WORDS[type.toLowerCase()] ?? type) : type);
 const COLUMN_TYPE_WORDS: Record<string, string> = { string: 'text', varchar: 'text', int: 'integer', bool: 'boolean', float: 'float8', double: 'float8', datetime: 'timestamptz', timestamp: 'timestamptz', json: 'jsonb' };
@@ -168,10 +172,13 @@ function readColumn(value: unknown): ReadColumn {
 const BARE_WORD = /^[A-Za-z][\w-]*$/;
 const SQL_WORDS = new Set(['null', 'current_timestamp', 'current_date', 'current_time']);
 
+const isTime = (type: unknown): boolean => type === 'timestamptz' || type === 'date';
+
 /** The default as SQL, as the API stores it: a bare word on a text column gets its quotes. */
 function writeDefault(column: Entry): Entry {
   if (column.default === undefined || column.default === null) return column;
-  const value = String(column.default);
+  // `now` and `now()` are one: the time the row is made.
+  const value = isTime(column.type) && /^now$/i.test(String(column.default)) ? 'now()' : String(column.default);
   const text = column.type === 'text' && BARE_WORD.test(value) && !SQL_WORDS.has(value.toLowerCase());
   return { ...column, default: text ? `'${value}'` : value };
 }

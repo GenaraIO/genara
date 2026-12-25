@@ -57,14 +57,14 @@ function readField(value: unknown): Field {
   if (line.list) field.type = `${line.type}[]`;
   if (field.onDelete && !field.ref) throw refuse(`field ${line.name}: on-delete needs ref=<table>`);
   if (flags.has('computed') && (field.ref || field.default !== undefined || flags.size > 1)) throw refuse(`field ${line.name}: a computed field has no column, so it takes no other word`);
-  if (flags.has('readonly') && !field.optional && !field.nullable && field.default === undefined) throw refuse(`field ${line.name}: a readonly field needs a value when the row is made`, 'Give it default=<value>, or ? when it is empty at first.');
+  if (flags.has('readonly') && !field.optional && !field.nullable && field.default === undefined) throw refuse(`field ${line.name}: a readonly field needs a value when the row is made`, `Give it ${pickColumnType(field) === 'timestamptz' ? 'default=now()' : 'default=<value>'}, or ? when it is empty at first: '${line.name}:${line.type} readonly default=${pickColumnType(field) === 'timestamptz' ? 'now()' : '<value>'}', '${line.name}:${line.type}? readonly'.`);
   // An empty text is no id, so it is a broken rule and not an unknown row.
   if (field.ref && !rules.some(([word]) => word.startsWith('min') || word === 'pattern' || word === 'format')) rules.unshift(['min', '1']);
   field.rules = formatRules(rules);
   return field;
 }
 
-const COLUMNS: Record<string, string> = { string: 'text', text: 'text', uuid: 'text', integer: 'integer', int: 'integer', double: 'float8', number: 'float8', float: 'float8', boolean: 'boolean', bool: 'boolean', date: 'timestamptz', datetime: 'timestamptz' };
+const COLUMNS: Record<string, string> = { string: 'text', text: 'text', uuid: 'text', integer: 'integer', int: 'integer', double: 'float8', number: 'float8', float: 'float8', boolean: 'boolean', bool: 'boolean', date: 'timestamptz', datetime: 'timestamptz', timestamp: 'timestamptz', timestamptz: 'timestamptz' };
 
 /** The type of the column: a date-time is one in the database too, a plain date stays the text it is. The name of an enum is text. */
 function pickColumnType(field: Field): string {
@@ -127,8 +127,8 @@ export function expandResource(entry: Entry): ResourceParts {
   const without = entry.without === undefined ? [] : [entry.without].flat().map(String);
   const wrong = without.filter((name) => !ENDPOINTS.includes(name));
   if (wrong.length > 0) throw refuse(`without names ${wrong.join(', ')}`, `It takes ${ENDPOINTS.join(', ')}.`);
-  const list = entry.list ?? 'page';
-  if (list !== 'page' && list !== 'array') throw refuse(`list is ${String(list)}`, 'It takes page (items and total, with limit and offset) or array.');
+  const list = entry.list ?? 'array';
+  if (list !== 'page' && list !== 'array') throw refuse(`list is ${String(list)}`, 'It takes array (the rows) or page (items and total, with limit and offset).');
 
   const fields = (Array.isArray(entry.fields) ? entry.fields : []).map(readField);
   if (fields.length === 0) throw refuse('the resource has no fields');

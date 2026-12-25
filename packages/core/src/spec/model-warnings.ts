@@ -121,5 +121,28 @@ export function findGraphWarnings(spec: ProjectSpecification): PluginWarning[] {
   return result;
 }
 
+/** Every text in a value: an id of the model is one, whatever the key it stands under. */
+function* listTexts(value: unknown): Generator<string> {
+  if (typeof value === 'string') yield value;
+  else if (typeof value === 'object' && value !== null) for (const each of Object.values(value)) yield* listTexts(each);
+}
+
+/** The data types nothing refers to: an agent wrote the input of a create under a name of its own, and the one of the resource stayed in place (benchmark). */
+export function findUnusedDataTypes(spec: ProjectSpecification): PluginWarning[] {
+  // Without endpoints the types may be all the project is about.
+  if (Object.keys(spec.endpoints ?? {}).length === 0) return [];
+  const { dataTypes = {}, fields = {}, derivations = {}, ...others } = spec;
+  // A type does not use itself by its own fields and bases.
+  const inTypes = [
+    ...Object.values(fields).map(({ parentDataTypeId, dataTypeId }) => (parentDataTypeId === dataTypeId ? '' : dataTypeId)),
+    ...Object.values(derivations).map(({ baseDataTypeId }) => baseDataTypeId),
+  ];
+  const used = new Set([...listTexts(others), ...inTypes]);
+  const names = Object.entries(dataTypes).filter(([id, type]) => !type.isPredefined && !used.has(id)).map(([, type]) => type.name).sort();
+  if (names.length === 0) return [];
+  const it = names.length === 1 ? 'it' : 'them';
+  return [{ message: `${names.length} ${names.length === 1 ? 'data type is' : 'data types are'} used by nothing, so no request is checked against ${it}: ${listNames(names)}. Name ${it} as the body, query or response of an endpoint, or delete ${it}. In a model file the body of a create is <Resource>Input, made from the fields of the resource; a data type of that name replaces it.` }];
+}
+
 /** What the model lacks for a useful render, the empty services first: a database connection needs an endpoint. */
-export const findModelWarnings = (spec: ProjectSpecification): PluginWarning[] => [...findEmptyServices(spec), ...findUnreachedDatabases(spec), ...findUnusedElements(spec), ...findGraphWarnings(spec)];
+export const findModelWarnings = (spec: ProjectSpecification): PluginWarning[] => [...findEmptyServices(spec), ...findUnreachedDatabases(spec), ...findUnusedElements(spec), ...findUnusedDataTypes(spec), ...findGraphWarnings(spec)];

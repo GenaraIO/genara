@@ -141,7 +141,7 @@ describe('genara/prisma with genara/sqlite', () => {
     expect(lines).toContain('info: 1 service(s), listening on PORT or 3020; an invalid or unknown field answers 400');
     expect(lines).toContain('info: services/billing-api/src: the services have the client this.billingApiPrisma, address in BILLING_API_DATABASE_URL or DATABASE_URL; a broken unique or reference answers 409, a missing row 404');
     const pkg = JSON.parse(store.read('services/billing-api/package.json')!);
-    expect(pkg.scripts['db:migrate']).toBe('mkdir -p data && BILLING_API_DATABASE_URL="${BILLING_API_DATABASE_URL:-${DATABASE_URL:-file:./data/billing-api.db}}" prisma migrate deploy --config prisma.billing-api.migrate.config.ts');
+    expect(pkg.scripts['db:migrate']).toBe('mkdir -p data && prisma migrate deploy --config prisma.billing-api.migrate.config.ts');
     // The start and the tests find a migrated file (benchmark).
     expect(pkg.scripts['start:prod']).toBe('bun run db:migrate && exec node dist/src/main');
     expect(pkg.scripts['prestart:prod']).toBeUndefined();
@@ -156,7 +156,7 @@ describe('genara/prisma with genara/sqlite', () => {
     const config = store.read('services/billing-api/prisma.billing-api.migrate.config.ts')!;
     expect(config).toContain('schema: "../../databases/billing-api/prisma/schema.prisma"');
     expect(config).toContain('path: "../../databases/billing-api/prisma/migrations"');
-    expect(config).toContain('process.env["BILLING_API_DATABASE_URL"]');
+    expect(config).toContain('url: process.env["BILLING_API_DATABASE_URL"] || process.env["DATABASE_URL"] || "file:./data/billing-api.db",');
     expect(store.read('databases/billing-api/prisma.config.ts')).toContain('schema: "prisma/schema.prisma"');
     expect(store.read('databases/billing-api/prisma/migrations/migration_lock.toml')).toContain('provider = "sqlite"');
     expect(store.read('databases/billing-api/Dockerfile.migrate')).toContain('prisma migrate deploy over databases/billing-api/prisma/migrations');

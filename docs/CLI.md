@@ -557,14 +557,15 @@ resources:
       - state:ArticleState default=draft readonly
       - comments:INTEGER computed
     unique: [authorId, title]
+    list: page
 ```
 
-- It gives `ArticleInput`, `ArticleUpdate`, `Article`, `ArticleFilter` and `ArticlePage`, and the endpoints `create article`,
+- It gives `ArticleInput`, `ArticleUpdate`, `Article`, `ArticleFilter` (for a filter or a page) and `ArticlePage`, and the endpoints `create article`,
   `list articles`, `get article`, `update article` (PATCH) and `delete article`. `without: [update]` leaves some out.
 - A field is one of a data type, followed by `unique`, `ref=<table>`, `on-delete=…`, `default=<value>`, `filter` (the list can
   be filtered by it), `fixed` (an update cannot change it), `readonly` (the service sets it) or `computed` (in the answer, no
   column). A `pattern=` comes last. A list is no column: give it a table of its own.
-- `list: page` answers `{ items, total }` and takes `limit` and `offset`; `list: array` answers the rows.
+- The list answers an array; with `list: page` it answers `{ items, total }` and takes `limit` and `offset`.
 - `callers` and `flow` are those of its endpoints.
 - `path` replaces the plural of the name; `service` and `database` are needed when there is more than one.
 - An entry of the file with the name of a generated one replaces it, an endpoint also by its method and path.
