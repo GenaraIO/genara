@@ -66,6 +66,8 @@ describe('genara/nestjs', () => {
     const tsconfig = JSON.parse(store.read('services/billing-api/tsconfig.json')!);
     expect(tsconfig.compilerOptions.rootDir).toBe('./');
     expect(tsconfig.compilerOptions.outDir).toBe('./dist');
+    // Map.groupBy and the rest of ES2024, which Node 24 and Bun have.
+    expect(tsconfig.compilerOptions.target).toBe('ES2024');
     const pkg = JSON.parse(store.read('services/billing-api/package.json')!);
     expect(pkg.scripts['start:prod']).toBe('node dist/src/main');
   });

@@ -273,7 +273,7 @@ export const TSCONFIG_JSON = `{
     "experimentalDecorators": true,
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
-    "target": "ES2023",
+    "target": "ES2024",
     "sourceMap": true,
     "outDir": "./dist",
     "rootDir": "./",
