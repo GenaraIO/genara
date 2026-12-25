@@ -14,8 +14,8 @@ export type RunOutcome = { changed: number; written: string[]; deleted: string[]
 /** What one pull changed, from either backend: the lines below and the JSON of --json are the same for both. */
 type Applied = { written: string[]; deleted: string[]; merged: string[]; conflicts: string[] };
 
-// A service class of an app: services/<app>/src/<name>.service.ts or src/<name>/<name>.service.ts, not a client such as shop.prisma.service.ts.
-const SERVICE_FILE = /^(services\/[^/]+)\/src\/(?:([^/.]+)\/\2|[^/.]+)\.service\.ts$/;
+// A service class of an app: services/<app>/src/<name>.service.ts or src/<name>/<name>.service.ts, not a client: shop.prisma.service.ts, prisma.service.ts.
+const SERVICE_FILE = /^(services\/[^/]+)\/src\/(?!prisma\.service\.ts$)(?:([^/.]+)\/\2|[^/.]+)\.service\.ts$/;
 
 /** Where the work goes on after a pull that wrote service classes for the logic: a line per app. */
 export function listNextSteps(written: string[]): string[] {

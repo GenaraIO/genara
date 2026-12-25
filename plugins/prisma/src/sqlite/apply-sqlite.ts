@@ -1,5 +1,6 @@
 import { HELPERS, applyModuleRegistration, mergeImports, readImports, withImports, type DatabaseFile, type PluginContext } from '@genara-io/plugin-sdk';
 import { listServiceFiles } from '../service-files';
+import { applyStandardMethods, readStandardMethods, sortIds } from '../standard/apply-standard';
 import { inUnit, type Unit } from '../units';
 import type { Enums } from './enums';
 import { buildModelName, planGroup, type Link } from './plan';
@@ -204,8 +205,10 @@ export async function applySqlite(ctx: PluginContext, unit: Unit, files: Databas
   const at = (path: string) => inUnit(unit, path);
   const names = files.map((file) => file.name);
   const enums = (ctx.specData as { enums?: Enums }).enums ?? {};
+  const isStandard = nest && !unit.grouped && readStandardMethods(ctx, unit);
   for (const file of files) {
-    await ctx.workspace.write(at(`prisma/${file.name}/schema.prisma`), renderSchema(file.databaseIds, ctx.specData.tables ?? {}, ctx.specData.databases ?? {}, enums));
+    const schema = renderSchema(file.databaseIds, ctx.specData.tables ?? {}, ctx.specData.databases ?? {}, enums);
+    await ctx.workspace.write(at(`prisma/${file.name}/schema.prisma`), isStandard ? sortIds(schema) : schema);
     await ctx.workspace.write(at(nest ? `src/${file.name}.prisma.service.ts` : `src/${file.name}.prisma.ts`), nest ? clientService(file.name, total === 1) : clientModule(file.name, total === 1));
   }
   await ctx.workspace.write(at('prisma.config.ts'), prismaConfig(`prisma/${names[0]}/schema.prisma`));
@@ -263,6 +266,7 @@ export async function applySqlite(ctx: PluginContext, unit: Unit, files: Databas
   const readme = nest && viaPrisma ? await ctx.workspace.read(readmePath) : null;
   if (nest && viaPrisma) for (const file of files) ctx.log('info', `${at('src')}: the services have the client this.${fieldName(file.name)}, address in ${envKey(file.name)}${total === 1 ? ' or DATABASE_URL' : ''}; a broken unique or reference answers 409, a missing row 404`);
   if (readme !== null && !readme.includes(README_TITLE)) await ctx.workspace.write(readmePath, addDatabaseNote(readme, files, ctx.specData.tables ?? {}, total === 1));
+  if (nest) await applyStandardMethods(ctx, unit, files.map((file) => ({ file, client: { field: fieldName(file.name), models: `../../prisma/${file.name}/generated/prisma/models` } })));
 
   const envPath = at('.env-example');
   const env = await ctx.workspace.read(envPath);

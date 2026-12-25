@@ -68,6 +68,15 @@
         "default": false
       },
       {
+        "kind": "boolean",
+        "key": "standardMethods",
+        "label": "Standard methods",
+        "description": "Writes the methods of a NestJS service that only create, list, get, update or delete the rows of a table: POST and GET on /things, GET, PATCH, PUT and DELETE on /things/:id, with the table things and a column for every field. Needs the folder per resource of genara/nestjs. The ids it makes sort by creation.",
+        "default": false,
+        "initial": true,
+        "changeWarning": "The next pull puts the standard methods next to the code you wrote in the services. Where you filled a method already, it reports a conflict and keeps yours."
+      },
+      {
         "kind": "enum",
         "key": "postgresMajor",
         "label": "Postgres major for the CI database",

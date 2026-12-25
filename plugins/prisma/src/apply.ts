@@ -3,6 +3,7 @@ import { inScope, inUnit, referenceOf, unitsOf, type Unit } from './units';
 import { listServiceFiles } from './service-files';
 import { applySqlite, injectClients } from './sqlite/apply-sqlite';
 import { applyErrorFilter } from './error-filter';
+import { applyStandardMethods, readStandardMethods, sortIds } from './standard/apply-standard';
 import { addIgnored } from './gitignore';
 import { applyMigrations } from './migrations/apply-migrations';
 import type { Enums } from './postgres/enums';
@@ -168,7 +169,8 @@ async function applyService(ctx: PluginContext, unit: Unit, groups: DatabaseFile
       await applySeveral(ctx, { ...unit, dir: `services/${name}` }, groups, nest);
       return;
     }
-    rendered['prisma/schema.prisma'] = renderSchema(groups[0]?.databaseIds ?? [], ctx.specData.tables ?? {}, ctx.specData.databases ?? {}, readEnums(ctx));
+    const schema = renderSchema(groups[0]?.databaseIds ?? [], ctx.specData.tables ?? {}, ctx.specData.databases ?? {}, readEnums(ctx));
+    rendered['prisma/schema.prisma'] = nest && readStandardMethods(ctx, unit) ? sortIds(schema) : schema;
     rendered['prisma.config.ts'] = PRISMA_CONFIG;
 
     for (const [path, content] of Object.entries(rendered)) {
@@ -193,6 +195,7 @@ async function applyService(ctx: PluginContext, unit: Unit, groups: DatabaseFile
       const source = await ctx.workspace.read(path);
       if (source !== null) await ctx.workspace.write(path, injectClients(source, [{ field: 'prisma', type: 'PrismaService', from: '../prisma.service' }]));
     }
+    if (nest && groups[0]) await applyStandardMethods(ctx, unit, [{ file: groups[0], client: { field: 'prisma', models: '../../prisma/generated/prisma/models' } }]);
     const serviceSource = nest ? await ctx.workspace.read(servicePath) : null;
     if (serviceSource !== null && !serviceSource.includes('PrismaService')) {
       const injected = serviceSource.replace(

@@ -46,8 +46,8 @@ export const readmeMd = (ctx: PluginContext, serviceId: string, dir: string, byR
     ? resources.map((resource) => [`\`src/${resource.folder}/${resource.folder}.service.ts\``, ...(resource.endpoints.length > 0 ? ['', ...resource.endpoints.map((endpoint) => describeEndpoint(endpoint.id))] : [])].join('\n')).join('\n\n')
     : ids.map(describeEndpoint).join('\n');
   const logic = byResource
-    ? `Write the logic in the services listed under Endpoints: every handler already calls its method there, which throws until you
-fill it. A service takes another one in its constructor. The other files in \`src/\` are complete, the logic needs none of them.`
+    ? `Write the logic in the services listed under Endpoints: every handler already calls its method there. Fill the ones that throw
+\`… is not implemented\`. A service takes another one in its constructor. The other files in \`src/\` are complete, the logic needs none of them.`
     : `Write the logic in \`src/${file}.service.ts\` and call it from the handlers in \`src/${file}.controller.ts\`:
 \`return this.${HELPERS.camel(service.name)}.<method>(body)\`. The other files in \`src/\` are complete, the logic needs none of them.`;
   return `# ${service.name}

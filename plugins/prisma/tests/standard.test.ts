@@ -1,0 +1,221 @@
+import { describe, expect, it } from 'bun:test';
+import { parseManifestV2, resolveDataType, resolveServiceEndpoints, type PluginContext } from '@genara-io/plugin-sdk';
+import { MemoryStore } from '@genara-io/engine';
+import { assertDeterministic, runStack, stubSpec, withDatabase, type StackInput } from '@genara-io/plugin-testing';
+import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
+import nestManifestJson from '@genara/nestjs/plugin.json';
+import nestModule from '@genara/nestjs/src/apply';
+import sqliteManifestJson from '@genara/sqlite/plugin.json';
+import sqliteModule from '@genara/sqlite/src/apply';
+import manifestJson from '../plugin.json';
+import module from '../src/apply';
+import { planMethod, type StandardMethod } from '../src/standard/plan';
+import { writeStandardMethods } from '../src/standard/render';
+import { sortIds } from '../src/standard/apply-standard';
+
+type Spec = PluginContext['specData'];
+type Column = { name: string; type: string; nullable?: boolean; default?: string; primaryKey?: boolean };
+
+const uuid: Column = { name: 'id', type: 'uuid', primaryKey: true };
+const table = (name: string, columns: Column[], foreignKeys: unknown[] = []) => ({ databaseId: 'db', name, columns: columns.map((column) => ({ id: `${name}-${column.name}`, ...column })), foreignKeys });
+
+/** Types as `name:TYPE`, ? for optional, ! for nullable, [] for a list; endpoints as `METHOD path body>status answer`. */
+function buildSpec(types: Record<string, string[]>, endpoints: { method: string; path: string; body?: string; query?: string; answer?: string }[], tables: unknown[]): Spec {
+  const names = ['STRING', 'INTEGER', 'DOUBLE', 'BOOLEAN', 'DATE'];
+  const fields = Object.entries(types).flatMap(([parentDataTypeId, list]) =>
+    list.map((line, index) => {
+      const [name, type] = line.split(':') as [string, string];
+      return [`${parentDataTypeId}-${index}`, { name, parentDataTypeId, dataTypeId: type.replace(/[?![\]]/g, ''), isRequired: !type.includes('?'), isNullable: type.includes('!'), isArray: type.includes('[]') }];
+    }),
+  );
+  return {
+    services: { s: { id: 's', name: 'shop' } },
+    dataTypes: Object.fromEntries([...names.map((name) => [name, { name, isPredefined: true }]), ...Object.keys(types).map((name) => [name, { name }])]),
+    fields: Object.fromEntries(fields),
+    tables: Object.fromEntries((tables as { name: string }[]).map((each) => [each.name, each])),
+    endpoints: Object.fromEntries(endpoints.map(({ method, path, body, query }, index) => [`e${index}`, { name: `e${index}`, method, path, serviceId: 's', bodyDatatypeId: body, queryParamDatatypeId: query }])),
+    endpointResponseDataTypeAssociations: Object.fromEntries(endpoints.map(({ answer }, index) => [`r${index}`, { endpointId: `e${index}`, httpStatusCode: 200, dataTypeId: answer?.replace('[]', ''), isArray: answer?.endsWith('[]') }])),
+  } as unknown as Spec;
+}
+
+const plan = (spec: Spec): (StandardMethod | undefined)[] => resolveServiceEndpoints(spec, 's').map((endpoint) => planMethod(spec, ['db'], endpoint, (id) => resolveDataType(spec, id)));
+const kinds = (spec: Spec): (string | undefined)[] => plan(spec).map((method) => method?.kind);
+
+const articles = table('articles', [uuid, { name: 'title', type: 'text' }, { name: 'author_id', type: 'uuid' }, { name: 'due', type: 'date', nullable: true }, { name: 'state', type: 'text', default: "'draft'" }], [{ columnIds: ['articles-author_id'], targetTableId: 'authors', targetColumnIds: ['authors-id'] }]);
+const authors = table('authors', [uuid, { name: 'name', type: 'text' }]);
+const types = {
+  Input: ['title:STRING', 'authorId:STRING', 'due:STRING?!'],
+  Update: ['title:STRING?', 'due:STRING?!'],
+  Filter: ['limit:INTEGER?', 'offset:INTEGER?', 'authorId:STRING?'],
+  Article: ['id:STRING', 'title:STRING', 'authorId:STRING', 'due:STRING!', 'state:STRING'],
+  Page: ['items:Article[]', 'total:INTEGER'],
+  Counted: ['id:STRING', 'title:STRING', 'comments:INTEGER'],
+  Search: ['q:STRING?'],
+  Lines: ['title:STRING', 'authorId:STRING', 'lines:STRING[]'],
+  NoTitle: ['authorId:STRING'],
+};
+const standard = [
+  { method: 'POST', path: '/articles', body: 'Input', answer: 'Article' },
+  { method: 'GET', path: '/articles', query: 'Filter', answer: 'Page' },
+  { method: 'GET', path: '/articles/:id', answer: 'Article' },
+  { method: 'PATCH', path: '/articles/:id', body: 'Update', answer: 'Article' },
+  { method: 'DELETE', path: '/articles/:id' },
+];
+
+describe('the plan of a standard method', () => {
+  it('finds create, list, get, update and delete by method, path and table', () => {
+    expect(kinds(buildSpec(types, standard, [articles, authors]))).toEqual(['create', 'list', 'get', 'update', 'delete']);
+  });
+
+  it('leaves alone what the model does not fully say', () => {
+    const open = [
+      { method: 'POST', path: '/articles/:id/publish', answer: 'Article' },
+      { method: 'GET', path: '/authors/:id/articles', answer: 'Article[]' },
+      { method: 'GET', path: '/articles', query: 'Search', answer: 'Article[]' },
+      { method: 'POST', path: '/articles', body: 'Lines', answer: 'Article' },
+      { method: 'POST', path: '/articles', body: 'NoTitle', answer: 'Article' },
+      { method: 'POST', path: '/articles', body: 'Input' },
+      { method: 'PUT', path: '/articles/:id', body: 'Update', answer: 'Article' },
+      { method: 'GET', path: '/reports', answer: 'Article[]' },
+      { method: 'DELETE', path: '/articles' },
+    ];
+    expect(kinds(buildSpec(types, open, [articles, authors]))).toEqual(open.map(() => undefined));
+  });
+
+  it('needs a key of its own that a path can hold', () => {
+    expect(kinds(buildSpec(types, standard, [{ ...articles, columns: articles.columns.map((column) => (column.name === 'id' ? { ...column, type: 'integer' } : column)) }, authors]))).toEqual(standard.map(() => undefined));
+    // Nothing makes a text key, so the row cannot be created; the rest works.
+    expect(kinds(buildSpec(types, standard, [{ ...articles, columns: articles.columns.map((column) => (column.name === 'id' ? { ...column, type: 'text' } : column)) }, authors]))).toEqual([undefined, 'list', 'get', 'update', 'delete']);
+  });
+
+  it('reads a page and its filters, sorts by created_at where there is one, and computes what is no column', () => {
+    const [list] = plan(buildSpec(types, [standard[1]!], [{ ...articles, columns: [...articles.columns, { id: 'c', name: 'created_at', type: 'timestamptz', default: 'now()' }] }, authors]));
+    expect(list).toMatchObject({ kind: 'list', isPage: true, hasLimit: true, hasOffset: true, order: ['created_at', 'id'], filters: [{ field: 'authorId', column: 'author_id' }] });
+    const [get] = plan(buildSpec(types, [{ method: 'GET', path: '/articles/:id', answer: 'Counted' }], [articles]));
+    expect(get).toMatchObject({ kind: 'get', answer: { type: 'Counted', computed: ['comments'] } });
+  });
+
+  it('checks a reference only where the client can: in the same database, by the key', () => {
+    const [here] = plan(buildSpec(types, [standard[0]!], [articles, authors]));
+    expect(here).toMatchObject({ references: [{ field: 'authorId', table: 'authors', column: 'id' }] });
+    const [there] = plan(buildSpec(types, [standard[0]!], [articles, { ...authors, databaseId: 'other' }]));
+    expect(there).toMatchObject({ kind: 'create', references: [] });
+  });
+});
+
+const CLASS = `import { Injectable } from '@nestjs/common';
+import type { Article } from '../dto/article.dto';
+import type { Input } from '../dto/input.dto';
+
+@Injectable()
+export class ArticlesService {
+  constructor(private readonly db: DbService) {}
+
+  async createArticle(body: Input): Promise<Article> {
+    throw new Error('POST /articles is not implemented');
+  }
+
+  async getArticle(articleId: string): Promise<Article> {
+    throw new Error('GET /articles/:id is not implemented');
+  }
+
+  async publishArticle(id: string): Promise<Article> {
+    throw new Error('POST /articles/:id/publish is not implemented');
+  }
+}
+`;
+const placeholder = ({ endpoint }: StandardMethod): string => `throw new Error('${endpoint.method} /${endpoint.path.map((segment) => ('text' in segment ? segment.text : `:${segment.param}`)).join('/')} is not implemented');`;
+const write = (source: string, spec: Spec) => writeStandardMethods(source, plan(spec).filter((method) => method !== undefined), { field: 'db', models: '../../prisma/models' }, placeholder);
+
+describe('the code of the standard methods', () => {
+  const spec = buildSpec(types, standard, [articles, authors]);
+
+  it('fills the methods it knows and names the others', () => {
+    const { source, written, open } = write(CLASS, spec);
+    expect(written).toEqual(['createArticle', 'getArticle']);
+    expect(open).toEqual(['publishArticle']);
+    expect(source).toContain("import { Injectable, NotFoundException } from '@nestjs/common';");
+    expect(source).toContain("import type { ArticlesModel } from '../../prisma/models';");
+    expect(source).toContain('    await this.checkArticleReferences(body);\n    const row = await this.db.articles.create({\n      data: {\n        title: body.title,\n        author_id: body.authorId,\n        due: body.due && new Date(body.due),\n      },\n    });\n    return toArticle(row);');
+    // The name of the parameter is the one of the class.
+    expect(source).toContain('findUnique({ where: { id: articleId } })');
+    expect(source).toContain('    due: row.due?.toISOString().slice(0, 10) ?? null,\n');
+    expect(source).toContain('`authorId: ${body.authorId} does not exist`');
+    expect(source.endsWith('}\n')).toBe(true);
+  });
+
+  it('writes nothing into a class whose methods are written', () => {
+    const { source } = write(CLASS, spec);
+    expect(write(source, spec)).toEqual({ source, written: [], open: ['publishArticle'] });
+  });
+
+  it('leaves a place for a value that is no column', () => {
+    const { source, open } = write(CLASS, buildSpec(types, [{ method: 'GET', path: '/articles/:id', answer: 'Counted' }], [articles]));
+    expect(open).toEqual(['createArticle', 'publishArticle', 'computeCounted']);
+    expect(source).toContain('...(await this.computeCounted(row)),');
+    expect(source).toContain("Promise<Pick<Counted, 'comments'>> {\n    throw new Error('Counted.comments is not implemented');");
+  });
+
+  it('makes ids that sort by creation, and leaves other keys alone', () => {
+    expect(sortIds('  id String @id @default(uuid()) @db.Uuid\n  ref String @default(uuid())')).toBe('  id String @id @default(uuid(7)) @db.Uuid\n  ref String @default(uuid())');
+  });
+});
+
+describe('genara/prisma with the option standardMethods', () => {
+  const at = { createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
+  const base = withDatabase(MINI_SPEC, 'svc-api', 'billing-api');
+  const customers = { id: 'tb-customers', databaseId: 'db-billing-api', ...at, name: 'customers', columns: [{ id: 'id', name: 'id', type: 'uuid', primaryKey: true }, { id: 'display_name', name: 'display_name', type: 'text' }, { id: 'active', name: 'active', type: 'boolean' }], foreignKeys: [], indexes: [] };
+  const endpoint = (id: string, method: string, path: string, more = {}) => [id, { ...at, id, name: id, method, path, serviceId: 'svc-api', ...more }];
+  const buildInput = (isOn: boolean): StackInput => {
+    const plugins = [
+      { id: 'genara/nestjs', version: '0.13.0', enabled: true, configuration: { options: { resources: true }, rules: {} }, serviceIds: [] },
+      { id: 'genara/sqlite', version: '0.6.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
+      { id: 'genara/prisma', version: '4.25.0', enabled: true, configuration: { options: { standardMethods: isOn }, rules: {} }, serviceIds: [] },
+    ];
+    const answer = (id: string, endpointId: string, httpStatusCode: number, dataTypeId?: string) => [id, { ...at, id, endpointId, httpStatusCode, dataTypeId, isArray: false }];
+    return {
+      plugins: [[nestManifestJson, nestModule], [sqliteManifestJson, sqliteModule], [manifestJson, module]].map(([raw, each], index) => {
+        const parsed = parseManifestV2(raw);
+        if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+        return { manifest: parsed.manifest, module: each, config: { options: plugins[index]!.configuration.options } };
+      }) as StackInput['plugins'],
+      services: [],
+      spec: stubSpec(),
+      specData: {
+        ...base,
+        plugins,
+        tables: { ...base.tables, 'tb-customers': customers },
+        fields: { ...base.fields, 'f-6': { ...at, id: 'f-6', name: 'id', parentDataTypeId: 'dt-answer', dataTypeId: 'dt-string', isRequired: true }, 'f-7': { ...at, id: 'f-7', name: 'displayName', parentDataTypeId: 'dt-answer', dataTypeId: 'dt-string', isRequired: true } },
+        dataTypes: { ...base.dataTypes, 'dt-answer': { ...at, id: 'dt-answer', name: 'CustomerAnswer', isPredefined: false } },
+        endpoints: Object.fromEntries([...Object.entries(base.endpoints), endpoint('create-customer', 'POST', '/customers', { bodyDatatypeId: 'dt-customer' }), endpoint('delete-customer', 'DELETE', '/customers/:id'), endpoint('ban-customer', 'POST', '/customers/:id/ban')]),
+        endpointResponseDataTypeAssociations: Object.fromEntries([answer('a-1', 'create-customer', 201, 'dt-answer'), answer('a-2', 'delete-customer', 204)]),
+      } as unknown as StackInput['specData'],
+    };
+  };
+  const SERVICE = 'services/billing-api/src/customers/customers.service.ts';
+
+  it('writes them into the classes of genara/nestjs, and the README and the log say which are left', async () => {
+    const store = new MemoryStore();
+    const result = await runStack(store, buildInput(true));
+    expect(result.errors).toEqual([]);
+    const source = store.read(SERVICE)!;
+    expect(source).toContain('const row = await this.billingApiPrisma.customers.create({\n      data: {\n        display_name: body.displayName,\n        active: body.active,\n      },\n    });\n    return toCustomerAnswer(row);');
+    expect(source).toContain('await this.billingApiPrisma.customers.delete({ where: { id } });');
+    expect(source).toContain("throw new Error('POST /customers/:id/ban is not implemented');");
+    const readme = store.read('services/billing-api/README.md')!;
+    expect(readme).toContain('- `src/customers/customers.service.ts`: `createCustomer`, `deleteCustomer`\n');
+    expect(readme).toMatch(/Yours to write[^\n]+\n\n- `src\/customers\/customers\.service\.ts`: [^\n]*`banCustomer`/);
+    expect(readme.indexOf('## Written methods')).toBeLessThan(readme.indexOf('## Endpoints'));
+    expect(Object.values(result.reports).flatMap((report) => report.log).some((line) => line.includes('services/billing-api/src: 2 standard methods are written'))).toBe(true);
+    expect(store.read('services/billing-api/prisma/billing-api/schema.prisma')).toContain('@id @default(uuid(7))');
+    await assertDeterministic(buildInput(true));
+  });
+
+  it('writes none of it while the option is off, as in a project from before it', async () => {
+    const store = new MemoryStore();
+    expect((await runStack(store, buildInput(false))).errors).toEqual([]);
+    expect(store.read(SERVICE)).toContain("throw new Error('POST /customers is not implemented');");
+    expect(store.read('services/billing-api/README.md')).not.toContain('## Written methods');
+    expect(store.read('services/billing-api/prisma/billing-api/schema.prisma')).not.toContain('uuid(7)');
+  });
+});
