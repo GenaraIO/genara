@@ -73,7 +73,8 @@ Run every `genara` command in the project folder.
 
    Column types: text, uuid, integer, bigint, boolean, decimal, float8, timestamptz, date, jsonb. Column names are
    snake_case. On SQLite an `integer` column holds whole numbers up to 9007199254740991 and the client returns a `number`;
-   `bigint` returns a BigInt, which JSON cannot write. On PostgreSQL `integer` ends at 2147483647. Field types: STRING, INTEGER, DOUBLE, BOOLEAN, DATE or the name of a data type
+   `bigint` returns a BigInt, which JSON cannot write. On PostgreSQL `integer` ends at 2147483647. An INTEGER field refuses larger numbers than
+   9007199254740991 by itself. Field types: STRING, INTEGER, DOUBLE, BOOLEAN, DATE or the name of a data type
    or an enum. The example and these lists are the whole format of these parts. `genara model schema` describes how Genara
    stores the model, in another spelling; this file does not need it.
 4. `genara model apply -f model.yaml`. It names every entry it refuses; correct the file and apply it again.

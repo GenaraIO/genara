@@ -50,14 +50,10 @@ const FIXED = {
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.0",
-    "@nestjs/schematics": "^12.0.1",
     "@nestjs/testing": "^12.0.1",
     "@types/bun": "^1.4.2",
     "@types/express": "^5.0.0",
     "@types/node": "^22.10.7",
-    "ts-loader": "^9.5.2",
-    "ts-node": "^10.9.2",
-    "tsconfig-paths": "^4.2.0",
     "typescript": "^6.0.3",
   },
 };

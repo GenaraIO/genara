@@ -107,6 +107,25 @@ function readInputUse(api: ProjectSpecificationAPI, dataTypeId: string): InputUs
   };
 }
 
+const INPUTS = [...TEXT_INPUTS, "bodyDatatypeId"] as const;
+
+/** Whether a request brings this data type, itself or inside another one. */
+function isInput(api: ProjectSpecificationAPI, dataTypeId: string): boolean {
+  const open = Object.values(api.project.endpoints ?? {}).flatMap((endpoint) => INPUTS.map((key) => endpoint[key]));
+  const seen = new Set<string>();
+  while (open.length > 0) {
+    const id = open.pop();
+    if (!id || seen.has(id)) continue;
+    if (id === dataTypeId) return true;
+    seen.add(id);
+    for (const field of Object.values(api.fieldProvider.findByDataTypeId(id)) as Field[]) open.push(field.dataTypeId);
+  }
+  return false;
+}
+
+// IsInt lets 1e19 pass, which no longer is the number that was sent and which a database client refuses; z.int() stops here too.
+const SAFE_BOUNDS: FieldConstraints = { minimum: Number.MIN_SAFE_INTEGER, maximum: Number.MAX_SAFE_INTEGER };
+
 const NUMBERS = new Set(["INTEGER", "NUMBER", "DOUBLE"]);
 
 /** `?limit=3` arrives as "3": a number or a boolean of a text input is read from it before the checks run. */
@@ -148,14 +167,16 @@ function declarationFields(
   ]);
 
   const use = readInputUse(api, parentId);
+  const needsBounds = spec.annotationImport === "class-validator" && isInput(api, parentId);
   return fields.map((field) => {
     const dataType = api.dataTypeProvider.get(field.dataTypeId);
     const isArray = field.isArray ?? false;
     // A DATE with format date renders as an ISO date string, the STRING mappings check it.
     const typeId = dataType.isPredefined ? resolveRenderedTypeId(vocabulary, dataType.name, field.constraints) : dataType.name;
     // A constraint the style cannot render is left out here; the editor shows it as skipped.
+    const isBounded = needsBounds && dataType.isPredefined && typeId === "INTEGER" && field.enumId === undefined;
     const resolvedConstraints = resolveConstraints({
-      constraints: field.constraints,
+      constraints: isBounded ? { ...SAFE_BOUNDS, ...field.constraints } : field.constraints,
       mappings: constraintMappings,
       target,
       valueTarget: dataType.isPredefined ? resolveConstraintTarget(vocabulary, typeId) : undefined,

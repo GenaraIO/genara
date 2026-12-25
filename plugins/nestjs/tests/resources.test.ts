@@ -101,16 +101,15 @@ export class CustomersService {
     await assertDeterministic(stack(SHOP));
   });
 
-  it('leaves out the single controller, the guard and the decorator, and says so in the README and the rules', async () => {
+  it('leaves out the single controller, the guard and the decorator, and says so in the README', async () => {
     const store = await render(stack(SHOP));
     for (const path of ['billing-api.controller.ts', 'billing-api.service.ts', 'billing-api.guard.ts', 'decorators/cookies-dto.decorator.ts']) expect(store.read(`${APP}/src/${path}`)).toBeNull();
     const readme = store.read(`${APP}/README.md`)!;
     // Below the file, a line per endpoint with the method the logic goes into.
     expect(readme).toMatch(/`src\/invoices\/invoices\.service\.ts`\n\n- `POST [^`]+`: `createInvoice\([^\n]+\n- [^\n]+`searchInvoices\([^\n]+\n- `GET [^`]+`: `getInvoice\(id: string\)` answers 200 with `Invoice`/);
     expect(readme).not.toContain('billing-api.service.ts');
-    const rules = store.read(`${APP}/CLAUDE.md`)!;
-    expect(rules).not.toContain('<entity>.module.ts');
-    expect(rules).toContain('- **One module:**');
+    // Rules for an agent are no part of a NestJS app.
+    expect(store.read(`${APP}/CLAUDE.md`)).toBeNull();
   });
 
   it('keeps one controller and one service without the option, for a project from before it, and for a service that turns it off', async () => {

@@ -50,6 +50,13 @@ describe('numbers and booleans in a query (benchmark: ?limit=3 answered "limit m
     expect(dto).toMatch(/@Transform\(\(\{ value \}\) => \(value === 'true'[^;]*open: boolean;/);
   });
 
+  it('refuses a whole number beyond what a number can hold, in a request only (benchmark: 1e19 answered 500)', async () => {
+    const bounds = /@Min\(-9007199254740991\)\s+@Max\(9007199254740991\)[^;]*limit\?: number;/;
+    expect(await renderPage(['queryParamDatatypeId'])).toMatch(bounds);
+    expect(await renderPage(['bodyDatatypeId'])).toMatch(bounds);
+    expect(await renderPage(['bodyDatatypeId'], 'zod')).not.toContain('9007199254740991');
+  });
+
   it('reads them in a zod and in a valibot schema', async () => {
     const zod = await renderPage(['queryParamDatatypeId'], 'zod');
     expect(zod).toContain('limit: z.coerce.number().int().optional()');

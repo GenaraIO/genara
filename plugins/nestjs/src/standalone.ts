@@ -13,7 +13,6 @@ import { packageJson } from './package-json.js';
 import { MAIN_TS } from './main-ts.js';
 import { COOKIES_DTO_DECORATOR } from './cookies-dto-decorator.js';
 import { GITIGNORE } from './gitignore.js';
-import { CLAUDE_MD, RESOURCES_CLAUDE_MD } from './claude-md.js';
 import { TSCONFIG_JSON } from './tsconfig.js';
 import { TSCONFIG_BUILD_JSON } from './tsconfig-build.js';
 import { DeclarationStyleError, declarationStyleRef, HELPERS, resolveDeclarationStyle, type PluginContext, type PluginManifestV2 } from '@genara-io/plugin-sdk';
@@ -35,7 +34,7 @@ const FOREIGN_PATHS = new Set([
 
 // Written from own content, skipped when harvesting the template. `src/main.ts` belongs under
 // MAIN_TS_PATH instead: genara/swagger reads it back every run and aborts if it is missing.
-const OWNED_PATHS = new Map<string, string>([['nest-cli.json', NEST_CLI_JSON], ['src/decorators/cookies-dto.decorator.ts', COOKIES_DTO_DECORATOR], ['.gitignore', GITIGNORE], ['CLAUDE.md', CLAUDE_MD], ['tsconfig.json', TSCONFIG_JSON], ['tsconfig.build.json', TSCONFIG_BUILD_JSON]]);
+const OWNED_PATHS = new Map<string, string>([['nest-cli.json', NEST_CLI_JSON], ['src/decorators/cookies-dto.decorator.ts', COOKIES_DTO_DECORATOR], ['.gitignore', GITIGNORE], ['tsconfig.json', TSCONFIG_JSON], ['tsconfig.build.json', TSCONFIG_BUILD_JSON]]);
 
 // Nothing uses it, so the layout with a folder per resource leaves it out, like the guard.
 const COOKIES_PATH = 'src/decorators/cookies-dto.decorator.ts';
@@ -248,7 +247,7 @@ export async function applyStandalone(ctx: PluginContext, serviceId: string, dir
 
       for (const [path, content] of OWNED_PATHS) {
         if (byResource && path === COOKIES_PATH) continue;
-        await ctx.workspace.write(`${dir}/${path}`, byResource && path === 'CLAUDE.md' ? RESOURCES_CLAUDE_MD : content);
+        await ctx.workspace.write(`${dir}/${path}`, content);
       }
     } finally {
       rmSync(scratch, { recursive: true, force: true });

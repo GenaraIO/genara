@@ -17,7 +17,6 @@
     "services/*/nest-cli.json",
     "services/*/src/decorators/cookies-dto.decorator.ts",
     "services/*/.gitignore",
-    "services/*/CLAUDE.md",
     "services/*/tsconfig.json",
     "services/*/tsconfig.build.json",
     "services/*/src/main.ts",
