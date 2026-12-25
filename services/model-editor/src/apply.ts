@@ -39,7 +39,7 @@ const SERVER_KEYS = new Set(['id', 'projectId', 'createdAt', 'updatedAt']);
 
 export type ModelFile = Record<string, Record<string, unknown>[]>;
 
-export type ApplyChange = { action: 'create' | 'update' | 'link'; resource: string; name: string };
+export type ApplyChange = { action: 'create' | 'update' | 'link' | 'unchanged'; resource: string; name: string };
 
 export type Send = (request: ApiRequest) => Promise<unknown>;
 
@@ -155,12 +155,25 @@ function prefixed(error: unknown, about: string): unknown {
   return error instanceof CliError ? new CliError(error.code, `${about}: ${error.message}`, error.hint, { status: error.status, retryAfterMs: error.retryAfterMs }) : error;
 }
 
-type Row = { id: string; name?: string; method?: string; path?: string };
+type Row = { id: string; name?: string; method?: string; path?: string; access?: { serviceId?: string }[] };
 
 const rowsOf = (answer: unknown): Row[] => {
   const rows = Array.isArray(answer) ? answer : ((answer as { data?: unknown } | null)?.data ?? []);
   return (Array.isArray(rows) ? rows : []).filter((row): row is Row => typeof (row as Row)?.id === 'string');
 };
+
+/** What a list shows of an entry's content. Without it, an entry that looks the same may still have changed. */
+const CONTENT: Record<string, string> = { services: 'baseUrl', enums: 'members', 'data-types': 'fields', databases: 'access', tables: 'columns', endpoints: 'responseDataTypes' };
+
+// Set anew by every write, also in the parts of an entry; tables is how many a database holds.
+const NO_CONTENT = new Set(['id', 'createdAt', 'updatedAt', 'tables']);
+
+/** The content of a listed entry as text, to compare it before and after; undefined when the list does not show it. */
+function readContent(resource: string, row: Row | undefined): string | undefined {
+  const key = CONTENT[resource];
+  if (key === undefined || row === undefined || !(key in row)) return undefined;
+  return JSON.stringify(row, (name, value: unknown) => (NO_CONTENT.has(name) ? undefined : value));
+}
 
 /** What the entries of a file are applied with: the lists of what is there, and the write of one entry. */
 type Applying = { existing: (path: string) => Promise<Row[]>; write: (resource: string, base: string, entry: Record<string, unknown>) => Promise<void> };
@@ -168,8 +181,9 @@ type Applying = { existing: (path: string) => Promise<Row[]>; write: (resource: 
 /**
  * Applies the model to the project: what exists by name is changed (PATCH), the rest created (POST). With plan nothing
  * is written: the changes come back as they would be made. A data type or table that names another new one of the file
- * waits for it; those that name each other are created without the reference first and get it right after. A refused
- * entry does not stop the others: the error at the end names every one.
+ * waits for it; those that name each other are created without the reference first and get it right after. An entry whose
+ * content is the same afterwards comes back as unchanged. A refused entry does not stop the others: the error at the end
+ * names every one.
  */
 export async function applyModel(model: ModelFile, project: string, send: Send, options: { plan?: boolean } = {}): Promise<ApplyChange[]> {
   const projectPath = `/project-service/${encodeURIComponent(project)}`;
@@ -179,6 +193,8 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
   const refused = new Set<string>();
   const waiting: string[] = [];
   const lists = new Map<string, Promise<Row[]>>();
+  // What is only updated, with the content it had: compared with the list once everything is written.
+  const updated: { change: ApplyChange; base: string; id: string; content: string }[] = [];
   const existing = (path: string): Promise<Row[]> => {
     let rows = lists.get(path);
     if (!rows) lists.set(path, (rows = send({ method: 'GET', path }).then(rowsOf)));
@@ -209,7 +225,10 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
         // What was created is found by the next entry of that name: a data type that gets its fields in a second step.
         rows.push({ id: typeof made?.id === 'string' ? made.id : name, name });
       }
-      changes.push({ action: found ? 'update' : 'create', resource, name });
+      const change: ApplyChange = { action: found ? 'update' : 'create', resource, name };
+      changes.push(change);
+      const content = readContent(resource, found);
+      if (content !== undefined) updated.push({ change, base, id: found!.id, content });
     }, entry);
   // The one entry of a resource, for what may leave out whom it belongs to; undefined when there is none or a choice.
   const only = async (resource: 'services' | 'databases'): Promise<string | undefined> => {
@@ -252,11 +271,21 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
   for (const { database, service } of listLinks(model)) {
     await attempt(`databases ${database} to ${service}`, async () => {
       if (!options.plan) await send({ method: 'POST', path: `${projectPath}/databases/${encodeURIComponent(database)}/links`, body: { serviceId: service, access: 'readwrite' } });
-      changes.push({ action: 'link', resource: 'databases', name: `${database} to ${service}` });
+      const [owner, user] = await Promise.all([['databases', database], ['services', service]].map(async ([list, name]) => (await existing(`${projectPath}/${list}`)).find((row) => row.name === name)));
+      const isLinked = user !== undefined && owner?.access?.some((access) => access.serviceId === user.id) === true;
+      changes.push({ action: isLinked ? 'unchanged' : 'link', resource: 'databases', name: `${database} to ${service}` });
     }, { name: `${database} to ${service}`, database, service });
   }
+  if (!options.plan) {
+    // Everything is written by now: a list that cannot be read leaves its entries as updated.
+    const bases = [...new Set(updated.map(({ base }) => base))];
+    const now = new Map(await Promise.all(bases.map(async (base) => [base, await send({ method: 'GET', path: base }).then(rowsOf, () => [])] as const)));
+    for (const { change, base, id, content } of updated) {
+      if (readContent(change.resource, now.get(base)!.find((row) => row.id === id)) === content) change.action = 'unchanged';
+    }
+  }
   if (refusals.length === 1 && waiting.length === 0) throw refusals[0];
-  if (refusals.length > 0) throw buildRefusals(refusals, waiting, changes.length);
+  if (refusals.length > 0) throw buildRefusals(refusals, waiting, changes.filter((change) => change.action !== 'unchanged').length);
   return changes;
 }
 

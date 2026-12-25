@@ -90,7 +90,7 @@ export function setup(program: Command): void {
   setDefaultTransport(async (request) => sendWithNames(await expandShortForms(request, list), list, cascade));
 }
 
-const DONE = { create: 'created', update: 'updated', link: 'linked' } as const;
+const DONE = { create: 'created', update: 'updated', link: 'linked', unchanged: 'unchanged' } as const;
 
 /** `genara model apply -f shop.yaml`: the model of a file, created or changed entry by entry (apply.ts). */
 function registerApply(program: Command): void {
@@ -100,7 +100,8 @@ function registerApply(program: Command): void {
       'after',
       `
 Each resource is a key with a list of entries, in the spelling of the commands (data-types or dataTypes). An entry that
-exists by its name is changed, the others are created. Names work where ids are asked for. Run it again after a change.
+exists by its name is changed, the others are created. Names work where ids are asked for. Run it again after a change:
+it lists what is new or different and counts the rest as unchanged.
 
 Example shop.yaml:
   services:
@@ -154,9 +155,11 @@ Examples:
     .action(async (options: { project: string; file: string; plan?: boolean }) => {
       const changes = await applyModel(readModelFile(options.file), options.project, call, { plan: options.plan === true });
       if (currentFlags().json) return print({ plan: options.plan === true, changes });
-      for (const change of changes) process.stdout.write(`  ${(options.plan ? `would ${change.action}` : DONE[change.action]).padEnd(14)} ${change.resource} ${change.name}\n`);
-      process.stdout.write(`${changes.length || 'nothing'} ${options.plan ? 'would change; nothing written (--plan)' : 'applied'}\n`);
-      if (!options.plan && changes.length > 0) process.stdout.write('next: genara pull writes the code\n');
+      const written = changes.filter((change) => change.action !== 'unchanged');
+      const same = changes.length - written.length;
+      for (const change of written) process.stdout.write(`  ${(options.plan ? `would ${change.action}` : DONE[change.action]).padEnd(14)} ${change.resource} ${change.name}\n`);
+      process.stdout.write(`${written.length || 'nothing'} ${options.plan ? 'would change; nothing written (--plan)' : 'applied'}${same > 0 ? `, ${same} unchanged` : ''}\n`);
+      if (!options.plan && written.length > 0) process.stdout.write('next: genara pull writes the code\n');
     });
 }
 

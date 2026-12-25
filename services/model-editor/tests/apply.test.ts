@@ -68,6 +68,26 @@ describe('genara model apply', () => {
     expect(api.writes[2]!.body).toEqual({ name: 'Pay', method: 'POST', path: '/pay' });
   });
 
+  it('tells what stayed the same from what changed, by the content the lists show (festival benchmark)', async () => {
+    const lists: Record<string, any[]> = {
+      [`${P}/services`]: [{ id: 's1', name: 'shop', baseUrl: '/', updatedAt: 1 }],
+      [`${P}/data-types`]: [{ id: 'd1', name: 'Order', fields: [{ id: 'f1', name: 'id' }], updatedAt: 1 }, { id: 'd2', name: 'Basket', fields: [{ id: 'f2', name: 'id' }] }],
+      [`${P}/databases`]: [{ id: 'b1', name: 'main', access: [{ serviceId: 's1' }], tables: 1 }, { id: 'b2', name: 'logs', access: [] }],
+      // This list does not show the values, so nothing can be said about them.
+      [`${P}/enums`]: [{ id: 'e1', name: 'Color' }],
+    };
+    const send = async ({ method, path, body }: ApiRequest): Promise<unknown> => {
+      if (method === 'GET') return structuredClone(lists[path] ?? []);
+      const [, base, id] = /^(.*)\/([^/]+)$/.exec(path)!;
+      // A write sets the time and the ids of the fields anew.
+      lists[base!] = (lists[base!] ?? []).map((row) => (row.id === id ? { ...row, ...(body as object), ...(row.fields ? { fields: (body as any).fields.map(({ name }: any) => ({ id: `new-${name}`, name })) } : {}), updatedAt: 2 } : row));
+      return {};
+    };
+    const model = readModelFile('shop.yaml', "services:\n  - {name: shop, baseUrl: /}\nenums:\n  - {name: Color, values: [red]}\ndata-types:\n  - {name: Order, fields: [id:STRING]}\n  - {name: Basket, fields: [id:STRING, note:STRING]}\ndatabases:\n  - {name: main, services: [shop]}\n  - {name: logs, services: [shop]}\n");
+    const changes = await applyModel(model, 'shop', send);
+    expect(changes.map((change) => `${change.action} ${change.name}`)).toEqual(['unchanged shop', 'update Color', 'unchanged Order', 'update Basket', 'unchanged main', 'unchanged logs', 'unchanged main to shop', 'link logs to shop']);
+  });
+
   it('creates a data type after the new ones it names, and types that name each other in two steps', async () => {
     const api = fakeApi({});
     const model = readModelFile('shop.yaml', "data-types:\n  - {name: Basket, fields: ['lines:Line[]', 'owner:Customer']}\n  - {name: Line, fields: [sku:STRING, basket:Basket]}\n  - {name: Customer, fields: [email:STRING]}\n");
