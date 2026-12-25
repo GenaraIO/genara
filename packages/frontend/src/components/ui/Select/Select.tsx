@@ -297,6 +297,8 @@ function SelectInput({
         event.preventDefault();
         runActive();
       } else if (event.key === "Escape" || event.key === "Tab") {
+        // It closes the list, and not what the list stands in as well.
+        if (event.key === "Escape" && open) event.preventDefault();
         setOpen(false);
         triggerRef.current?.focus();
       }

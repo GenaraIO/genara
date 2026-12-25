@@ -2,7 +2,6 @@
 
 import { useId, useMemo, useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { ListChecks } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import type { NodeTypes } from "@xyflow/react";
 import { useT } from "@/i18n";
@@ -129,6 +128,7 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
     setHot(null);
   };
   const pick = useFlowPick(projectId, edges);
+  const isChoosing = pick.isOn;
   const clickLine = (entry: MapPair, event: MouseEvent) => {
     if (!pick.isMeant(event)) return togglePair(entry.id);
     // The line that was open is the first of them.
@@ -153,7 +153,8 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
       const found = new Set(map.nodes.filter((node) => searched(node).some((name) => name.toLowerCase().includes(needle))).map((node) => node.id));
       return { litPairs: new Set(map.pairs.filter((entry) => found.has(entry.a) || found.has(entry.b)).map((entry) => entry.id)), litNodes: found };
     }
-    if (hot && !pair) return light(map.pairs.filter((entry) => entry.id === hot || entry.a === hot || entry.b === hot), [hot]);
+    // While choosing, what is chosen and what is left to choose both stay in sight.
+    if (hot && !pair && !isChoosing) return light(map.pairs.filter((entry) => entry.id === hot || entry.a === hot || entry.b === hot), [hot]);
     if (flow && flowNodes) return { litPairs: new Set(map.pairs.filter((entry) => entry.links.some((link) => isInFlow(link, flow.id))).map((entry) => entry.id)), litNodes: flowNodes };
     if (unfinished) {
       const nodeOf = nodeLookup(graph);
@@ -161,7 +162,7 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
       return light(map.pairs.filter(lacksFlow), [...homes, ...graph.services.flatMap((service) => (loose.has(serviceKey(service.id)) ? service.workloadId : []))]);
     }
     return { litNodes: undefined, litPairs: undefined };
-  }, [map, graph, loose, drawing, unfinished, needle, hot, pair, pairFlow, flow, flowNodes]);
+  }, [map, graph, loose, drawing, unfinished, needle, hot, pair, pairFlow, flow, flowNodes, isChoosing]);
 
   // Apart from the places, so a card on the move draws no other card again.
   const cards = useMemo(
@@ -228,6 +229,7 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
       nodeTypes={nodeTypes}
       places={places}
       connect={connect}
+      onBack={pick.stop}
       onPaneClick={() => togglePair(null)}
       search={{
         value: query,
@@ -239,10 +241,6 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
       }}
       tools={
         <>
-          <ToolButton on={pick.isOn} title={t("choose.key")} onClick={() => (pick.isOn ? pick.stop() : pick.start())}>
-            <ListChecks size={13} aria-hidden />
-            {t("choose.tool")}
-          </ToolButton>
           {element && <Link href={accessHref}>{t("detail.edit")}</Link>}
           {!element &&
             LAYERS.map(({ id, mark }) => {
@@ -285,7 +283,7 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
             <Unconnected projectId={projectId} projectRef={projectRef} title={t(element ? "element.empty" : "map.emptyTitle")} accessHref={accessHref} data={data} open={open} />
           )}
           {pair && !pick.isOn && (
-            <LinePanel projectId={projectId} projectRef={projectRef} title={t("map.pair", { a: names.get(pair.a)!, b: names.get(pair.b)! })} directions={directionsOf(pair)} flowId={flow?.id} onFlow={chooseFlow} onChoose={() => {
+            <LinePanel projectRef={projectRef} title={t("map.pair", { a: names.get(pair.a)!, b: names.get(pair.b)! })} directions={directionsOf(pair)} flowId={flow?.id} onFlow={chooseFlow} onChoose={() => {
               pick.start(pair.links);
               openLine(null);
             }} onClose={() => togglePair(null)} />

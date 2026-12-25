@@ -21,3 +21,7 @@ export const useFlowPickStore = create<FlowPickState>()((set) => ({
     }),
   stop: (projectId) => set((state) => ({ picks: Object.fromEntries(Object.entries(state.picks).filter(([id]) => id !== projectId)) })),
 }));
+
+// Back in the browser gives the choice up, any other way through the pictures keeps it. Listened to here, as the
+// router has taken the picture away before it could hear of it.
+if (typeof window !== "undefined") window.addEventListener("popstate", () => useFlowPickStore.setState({ picks: {} }));

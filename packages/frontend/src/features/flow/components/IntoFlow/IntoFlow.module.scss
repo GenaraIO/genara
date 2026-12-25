@@ -3,3 +3,12 @@
   flex-direction: column;
   gap: 8px;
 }
+
+.confirm {
+  display: flex;
+  gap: 8px;
+
+  > :last-child {
+    flex: 1;
+  }
+}

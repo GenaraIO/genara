@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useId, useMemo, useState, type MouseEvent } from "react";
-import { ListChecks } from "lucide-react";
 import type { NodeTypes } from "@xyflow/react";
 import { refKey, type ElementRef } from "@genara-io/model";
 import { useT } from "@/i18n";
@@ -16,7 +15,7 @@ import { boundsOf } from "@/features/graph/route";
 import type { ConnectionGraph } from "@/features/graph/useConnectionGraph";
 import { useConnect, type Place } from "../Connect/useConnect";
 import CreateFlowButton from "../ConnectionCanvas/CreateFlowButton";
-import ConnectionCanvas, { LitFlow, ToolButton } from "../ConnectionCanvas/ConnectionCanvas";
+import ConnectionCanvas, { LitFlow } from "../ConnectionCanvas/ConnectionCanvas";
 import LinePanel from "../ConnectionCanvas/LinePanel";
 import { PANEL_ASIDE } from "@/features/graph/components/Panel";
 import Unconnected from "../ConnectionCanvas/Unconnected";
@@ -65,12 +64,14 @@ export default function ServiceDetail({ data, projectId, projectRef, open }: Pro
   const [made, setMade] = useState<ReadonlySet<string> | null>(null);
   const line = detail.lines.find((entry) => entry.key === lineKey) ?? (made ? detail.lines.find((entry) => entry.links.some((link) => link.edges.some((edge) => made.has(edge.key)))) : undefined);
   const lineFlow = flow && line?.links.some((link) => isInFlow(link, flow.id)) ? flow : undefined;
+  const pick = useFlowPick(projectId, data.edges);
+  const isChoosing = pick.isOn;
   const lit = useMemo(() => {
     if (line && !lineFlow) return new Set(line.links);
     if (needle && !line) return new Set(rows.filter((row) => matches(row, needle)).flatMap((row) => row.links));
-    if (hot && !line) return hot.side === "own" ? traceLinks(graph, links, open, hot.key) : new Set(hot.links);
+    if (hot && !line && !isChoosing) return hot.side === "own" ? traceLinks(graph, links, open, hot.key) : new Set(hot.links);
     return flow ? new Set(own.filter((link) => isInFlow(link, flow.id))) : undefined;
-  }, [graph, links, own, open, needle, hot, rows, flow, line, lineFlow]);
+  }, [graph, links, own, open, needle, hot, rows, flow, line, lineFlow, isChoosing]);
 
   // The row to bring into view: the first one found, or the first of the flow.
   const ownBox = detail.boxes.find((box) => box.side === "own")!;
@@ -85,7 +86,6 @@ export default function ServiceDetail({ data, projectId, projectRef, open }: Pro
     chooseLine(key === line?.key ? null : key);
     setHot(null);
   };
-  const pick = useFlowPick(projectId, data.edges);
   const clickLine = (entry: DetailLine, event: MouseEvent) => {
     if (!pick.isMeant(event)) return openLine(entry.key);
     // The line that was open is the first of them.
@@ -170,6 +170,7 @@ export default function ServiceDetail({ data, projectId, projectRef, open }: Pro
       nodeTypes={nodeTypes}
       places={places}
       connect={connect}
+      onBack={pick.stop}
       onPaneClick={() => openLine(null)}
       search={{
         value: query,
@@ -179,15 +180,7 @@ export default function ServiceDetail({ data, projectId, projectRef, open }: Pro
         },
         placeholder: t("detail.search"),
       }}
-      tools={
-        <>
-          <ToolButton on={pick.isOn} title={t("choose.key")} onClick={() => (pick.isOn ? pick.stop() : pick.start())}>
-            <ListChecks size={13} aria-hidden />
-            {t("choose.tool")}
-          </ToolButton>
-          {flow && <LitFlow name={flow.name} onClear={() => chooseFlow()} />}
-        </>
-      }
+      tools={flow && <LitFlow name={flow.name} onClear={() => chooseFlow()} />}
       legend={
         <>
           {kinds.map((kind) => (
@@ -204,7 +197,6 @@ export default function ServiceDetail({ data, projectId, projectRef, open }: Pro
           )}
           {line && !pick.isOn && (
             <LinePanel
-              projectId={projectId}
               projectRef={projectRef}
               title={t("map.pair", { a: homeName(line.links[0]!.from), b: homeName(line.links[0]!.to) })}
               directions={[{ label: t("pair.behind"), links: line.links }]}

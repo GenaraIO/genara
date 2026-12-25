@@ -51,6 +51,8 @@ type Props<N extends Node> = {
   places: Places;
   /** New connections, drawn or picked. */
   connect: Connecting;
+  /** The way back was taken. */
+  onBack: () => void;
   onPaneClick?: () => void;
   search: { value: string; onChange: (value: string) => void; placeholder: string };
   tools: ReactNode;
@@ -62,7 +64,7 @@ type Props<N extends Node> = {
 };
 
 /** The surface every step of the connections graph is drawn on: move, zoom, search, and the way back up. */
-export default function ConnectionCanvas<N extends Node>({ label, projectRef, open, actions, trail, flowId, size: { width, height }, bounds, focus, anchor, aside = 0, list, nodes, nodeTypes, places, connect, onPaneClick, search, tools, legend, children, over }: Props<N>) {
+export default function ConnectionCanvas<N extends Node>({ label, projectRef, open, actions, trail, flowId, size: { width, height }, bounds, focus, anchor, aside = 0, list, nodes, nodeTypes, places, connect, onBack, onPaneClick, search, tools, legend, children, over }: Props<N>) {
   const t = useT("connection");
   const canvas = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
@@ -142,7 +144,7 @@ export default function ConnectionCanvas<N extends Node>({ label, projectRef, op
       {open && (
         <nav className={styles.trail} aria-label={t("detail.trail")}>
           {back && (
-            <Link href={back.id === "" ? ROUTES.projectConnections(projectRef, flowId) : ROUTES.projectConnectionNode(projectRef, back.id, flowId)} className={styles.back}>
+            <Link href={back.id === "" ? ROUTES.projectConnections(projectRef, flowId) : ROUTES.projectConnectionNode(projectRef, back.id, flowId)} className={styles.back} onClick={onBack}>
               <ArrowLeft size={16} aria-hidden />
               {back.name === undefined ? t("detail.backToGraph") : t("detail.backTo", { name: back.name })}
             </Link>
@@ -209,9 +211,9 @@ export function LitFlow({ name, onClear }: { name: string; onClear: () => void }
 }
 
 /** A button of the tools that is on or off. */
-export function ToolButton({ on, title, onClick, children }: { on: boolean; title?: string; onClick: () => void; children: ReactNode }) {
+export function ToolButton({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" className={on ? styles.toolActive : undefined} aria-pressed={on} title={title} onClick={onClick}>
+    <button type="button" className={on ? styles.toolActive : undefined} aria-pressed={on} onClick={onClick}>
       {children}
     </button>
   );

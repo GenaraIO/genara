@@ -14,6 +14,7 @@ type Props = { projectId: string; projectRef: ProjectRef; edges: readonly Edge[]
 /** The connections chosen so far, and the flow they go into together. */
 export default function PickPanel({ projectId, projectRef, edges, pick: { chosen, add, remove, stop } }: Props) {
   const t = useT("connection");
+  const shownBy = chosen[0]?.flows.map((flow) => flow.id).filter((id) => chosen.every((edge) => edge.flows.some((flow) => flow.id === id)));
   const unflowed = edges.filter((edge) => edge.flows.length === 0 && !chosen.includes(edge));
   return (
     <Panel
@@ -21,7 +22,13 @@ export default function PickPanel({ projectId, projectRef, edges, pick: { chosen
       label={t("choose.label")}
       closeLabel={t("choose.stop")}
       onClose={stop}
-      foot={<IntoFlow projectId={projectId} projectRef={projectRef} seed={seedOfEdges(chosen)} disabled={chosen.length === 0} onDone={stop} />}>
+      foot={
+        <IntoFlow projectId={projectId} projectRef={projectRef} seed={seedOfEdges(chosen)} disabled={chosen.length === 0} except={shownBy} onDone={stop}>
+          <button type="button" className="secondary-button small-button" onClick={stop}>
+            {t("choose.back")}
+          </button>
+        </IntoFlow>
+      }>
       <section>
         <p className={styles.hint}>{t("choose.hint")}</p>
         {unflowed.length > 0 && (
