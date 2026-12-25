@@ -96,8 +96,9 @@ const DONE = { create: 'created', update: 'updated', link: 'linked', unchanged: 
 /** What an apply did as lines: one per entry, or for many one per kind with all their names. */
 export function formatChanges(changes: ApplyChange[], isPlan = false): string[] {
   const wordOf = ({ action }: ApplyChange): string => (isPlan ? `would ${action}` : DONE[action]).padEnd(14);
-  if (changes.length <= SINGLE_LINES) return changes.map((change) => `  ${wordOf(change)} ${change.resource} ${change.name}`);
-  return [...groupBy(changes, (change) => `  ${wordOf(change)} ${change.resource}`)].map(([head, group]) => `${head} ${group.map((change) => change.name).join(', ')}`);
+  const removed = changes.flatMap((change) => (change.removed ?? []).map((part) => `  ${'removed'.padEnd(14)} ${change.name}: ${part}, which the file does not list`));
+  if (changes.length <= SINGLE_LINES) return [...changes.map((change) => `  ${wordOf(change)} ${change.resource} ${change.name}`), ...removed];
+  return [...[...groupBy(changes, (change) => `  ${wordOf(change)} ${change.resource}`)].map(([head, group]) => `${head} ${group.map((change) => change.name).join(', ')}`), ...removed];
 }
 
 /** `genara model apply -f shop.yaml`: the model of a file, created or changed entry by entry (apply.ts). */
@@ -147,6 +148,7 @@ Example shop.yaml:
   databases  services: the services that read and write it
   tables     a column is name:type, ? for nullable, then pk, unique, ref=<table> or default=<value>
              types: text, uuid, integer, bigint, boolean, decimal, float8, timestamptz, date, jsonb, bytea
+             a table with columns has the indexes and references the file lists: one taken out of it is removed
   data-types a field is name:TYPE, [] for a list, ? for optional, then rules: min=1 max=100 format=email pattern=^\\d+$
              types: STRING, INTEGER, DOUBLE, BOOLEAN, DATE or the name of a data type
   endpoints  body, query, params and headers name a data type; response is a status and a data type

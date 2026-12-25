@@ -39,7 +39,8 @@ const SERVER_KEYS = new Set(['id', 'projectId', 'createdAt', 'updatedAt']);
 
 export type ModelFile = Record<string, Record<string, unknown>[]>;
 
-export type ApplyChange = { action: 'create' | 'update' | 'link' | 'unchanged'; resource: string; name: string };
+/** `removed` names the indexes and references a table had and the file no longer lists. */
+export type ApplyChange = { action: 'create' | 'update' | 'link' | 'unchanged'; resource: string; name: string; removed?: string[] };
 
 export type Send = (request: ApiRequest) => Promise<unknown>;
 
@@ -160,7 +161,10 @@ function prefixed(error: unknown, about: string): unknown {
   return error instanceof CliError ? new CliError(error.code, `${about}: ${error.message}`, error.hint, { status: error.status, retryAfterMs: error.retryAfterMs }) : error;
 }
 
-type Row = { id: string; name?: string; method?: string; path?: string; access?: { serviceId?: string }[] };
+type Row = {
+  id: string; name?: string; method?: string; path?: string; access?: { serviceId?: string }[];
+  columns?: { id: string; name: string }[]; indexes?: { unique?: boolean; columns: { columnId: string }[] }[]; foreignKeys?: { columnIds: string[] }[];
+};
 
 const rowsOf = (answer: unknown): Row[] => {
   const rows = Array.isArray(answer) ? answer : ((answer as { data?: unknown } | null)?.data ?? []);
@@ -180,6 +184,15 @@ function readContent(resource: string, row: Row | undefined): string | undefined
   return JSON.stringify(row, (name, value: unknown) => (NO_CONTENT.has(name) ? undefined : value));
 }
 
+/** The indexes and references of a listed table in words, by the names of their columns. */
+function nameTableParts({ columns = [], indexes = [], foreignKeys = [] }: Row): string[] {
+  const names = (ids: string[]): string => ids.map((id) => columns.find((column) => column.id === id)?.name ?? id).join(', ');
+  return [
+    ...indexes.map((index) => `${index.unique ? 'unique index' : 'index'} on ${names(index.columns.map((column) => column.columnId))}`),
+    ...foreignKeys.map((key) => `reference of ${names(key.columnIds)}`),
+  ];
+}
+
 /** What the entries of a file are applied with: the lists of what is there, and the write of one entry. */
 type Applying = { existing: (path: string) => Promise<Row[]>; write: (resource: string, base: string, entry: Record<string, unknown>) => Promise<void> };
 
@@ -187,7 +200,8 @@ type Applying = { existing: (path: string) => Promise<Row[]>; write: (resource: 
  * Applies the model to the project: what exists by name is changed (PATCH), the rest created (POST). With plan nothing
  * is written: the changes come back as they would be made. A data type or table that names another new one of the file
  * waits for it; those that name each other are created without the reference first and get it right after. An entry whose
- * content is the same afterwards comes back as unchanged. A refused entry does not stop the others: the error at the end
+ * content is the same afterwards comes back as unchanged. A table with its columns in the file has the indexes and
+ * references of the file and no others. A refused entry does not stop the others: the error at the end
  * names every one.
  */
 export async function applyModel(model: ModelFile, project: string, send: Send, options: { plan?: boolean } = {}): Promise<ApplyChange[]> {
@@ -199,7 +213,7 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
   const waiting: string[] = [];
   const lists = new Map<string, Promise<Row[]>>();
   // What is only updated, with the content it had: compared with the list once everything is written.
-  const updated: { change: ApplyChange; base: string; id: string; content: string }[] = [];
+  const updated: { change: ApplyChange; base: string; id: string; content: string; parts: string[] }[] = [];
   const existing = (path: string): Promise<Row[]> => {
     let rows = lists.get(path);
     if (!rows) lists.set(path, (rows = send({ method: 'GET', path }).then(rowsOf)));
@@ -224,7 +238,8 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
       const rows = await existing(base);
       const found = rows.find((row) => row.name === name) ?? (resource === 'endpoints' ? rows.find((row) => row.path !== undefined && row.path === entry.path && row.method === (entry.method ?? 'GET')) : undefined);
       if (found) {
-        if (!options.plan) await send({ method: 'PATCH', path: `${base}/${encodeURIComponent(found.id)}`, body });
+        const whole = resource === 'tables' && Array.isArray(body.columns) ? { indexes: [], foreignKeys: [], ...body } : body;
+        if (!options.plan) await send({ method: 'PATCH', path: `${base}/${encodeURIComponent(found.id)}`, body: whole });
       } else {
         const made = options.plan ? null : ((await send({ method: 'POST', path: base, body })) as { id?: unknown } | null);
         // What was created is found by the next entry of that name: a data type that gets its fields in a second step.
@@ -233,7 +248,7 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
       const change: ApplyChange = { action: found ? 'update' : 'create', resource, name };
       changes.push(change);
       const content = readContent(resource, found);
-      if (content !== undefined) updated.push({ change, base, id: found!.id, content });
+      if (content !== undefined) updated.push({ change, base, id: found!.id, content, parts: nameTableParts(found!) });
     }, entry);
   // The one entry of a resource, for what may leave out whom it belongs to; undefined when there is none or a choice.
   const only = async (resource: 'services' | 'databases'): Promise<string | undefined> => {
@@ -285,8 +300,12 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
     // Everything is written by now: a list that cannot be read leaves its entries as updated.
     const bases = [...new Set(updated.map(({ base }) => base))];
     const now = new Map(await Promise.all(bases.map(async (base) => [base, await send({ method: 'GET', path: base }).then(rowsOf, () => [])] as const)));
-    for (const { change, base, id, content } of updated) {
-      if (readContent(change.resource, now.get(base)!.find((row) => row.id === id)) === content) change.action = 'unchanged';
+    for (const { change, base, id, content, parts } of updated) {
+      const row = now.get(base)!.find((each) => each.id === id);
+      if (readContent(change.resource, row) === content) change.action = 'unchanged';
+      const left = row && nameTableParts(row);
+      const removed = left ? parts.filter((part) => !left.includes(part)) : [];
+      if (removed.length > 0) change.removed = removed;
     }
   }
   if (refusals.length === 1 && waiting.length === 0) throw refusals[0];

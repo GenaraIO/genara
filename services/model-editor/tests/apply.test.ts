@@ -97,6 +97,22 @@ describe('genara model apply', () => {
     expect(changes.map((change) => `${change.action} ${change.name}`)).toEqual(['unchanged shop', 'update Color', 'unchanged Order', 'update Basket', 'unchanged main', 'unchanged logs', 'unchanged main to shop', 'link logs to shop']);
   });
 
+  it('removes the index and the reference a table no longer lists, and says so (benchmark)', async () => {
+    const columns = [{ id: 'c1', name: 'id' }, { id: 'c2', name: 'email' }, { id: 'c3', name: 'shop_id' }];
+    let row: any = { id: 't1', name: 'members', columns, indexes: [{ unique: true, columns: [{ columnId: 'c2' }] }], foreignKeys: [{ columnIds: ['c3'], targetTableId: 't2', targetColumnIds: ['x'] }] };
+    const send = async ({ method, path, body }: ApiRequest): Promise<unknown> => {
+      if (method !== 'GET') row = { ...row, ...(body as object), columns };
+      return path.startsWith(`${P}/tables`) ? [structuredClone(row)] : [{ id: 'b1', name: 'main' }];
+    };
+    const apply = async (text: string) => applyModel(readModelFile('x.yaml', `tables:\n  - {name: members, ${text}}\n`), 'shop', send);
+    // Without columns the file says nothing about the parts of the table.
+    expect((await apply('description: people'))[0]!.removed).toBeUndefined();
+    const changes = await apply('columns: [id:uuid pk, email:text, shop_id:uuid]');
+    expect(changes).toEqual([{ action: 'update', resource: 'tables', name: 'members', removed: ['unique index on email', 'reference of shop_id'] }]);
+    expect(formatChanges(changes)).toEqual(['  updated        tables members', '  removed        members: unique index on email, which the file does not list', '  removed        members: reference of shop_id, which the file does not list']);
+    expect(row).toMatchObject({ indexes: [], foreignKeys: [] });
+  });
+
   it('creates a data type after the new ones it names, and types that name each other in two steps', async () => {
     const api = fakeApi({});
     const model = readModelFile('shop.yaml', "data-types:\n  - {name: Basket, fields: ['lines:Line[]', 'owner:Customer']}\n  - {name: Line, fields: [sku:STRING, basket:Basket]}\n  - {name: Customer, fields: [email:STRING]}\n");
