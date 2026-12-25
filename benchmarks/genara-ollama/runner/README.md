@@ -21,6 +21,8 @@ A trial is one Harbor task from `../tasks/<task>/` with four steps: `build`, `fi
 - `FIX.md` says since 2026-12-24 that the check starts only after the agent's turn. Before that, agents of both arms waited for `FEEDBACK.md`, one of them for more than 15 minutes; do not compare the times of older trials.
 - `change` adds `task/CHANGE.md` and removes the old `task/FEEDBACK.md`.
 - `change` runs only if `fix` passed every check (`min_reward = 1.0`).
+- `erp` has two more change requests since 2026-12-26: `change-2` and `change-3`, each with its `-fix` step. They show how the cost of a change develops
+  as the project grows. The first four steps are unchanged, so older trials of `erp` compare up to `change-fix`.
 - The token cap counts all tokens including cache hits: library 30M, clinic 60M, festival 120M.
 
 ## Files

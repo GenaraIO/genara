@@ -1,5 +1,6 @@
-// Reference server of the task erp: everything in memory, the rules of TASK.md. V2 adds those of CHANGE.md.
-const V2 = true;
+// Reference server of the task erp: everything in memory, the rules of TASK.md. V2 adds those of CHANGE.md, V3 of CHANGE-2.md, V4 of CHANGE-3.md.
+const LEVEL = 2;
+const [V2, V3, V4] = [LEVEL >= 2, LEVEL >= 3, LEVEL >= 4];
 type Row = Record<string, any>;
 class Refusal extends Error { constructor(readonly status: number) { super(String(status)); } }
 const bad = (when: unknown): void => { if (when) throw new Refusal(400); };
@@ -180,7 +181,7 @@ resource('products', {
   unique: [['sku']], filters: { categoryId: text, ...(V2 ? { status: PRODUCT_STATUS } : { discontinued: bool }), q: str(0) }, match: matchQ('name', 'sku'),
   rule: (next, old) => clash(V2 && old && next.status === 'discontinued' && old.status !== 'discontinued' && stockOf({ productId: old.id }) > 0),
   view: (row) => { const [stock, reserved] = [stockOf({ productId: row.id }), reservedOf(row.id)]; return { ...row, stock, reserved, available: stock - reserved }; },
-  blocked: (row) => ['prices', 'offers', 'stock-movements', 'equipment', 'batches'].some((name) => has(name, (r) => r.productId === row.id)) || ['purchase-orders', 'quotes', 'sales-orders'].some((name) => has(name, (r) => r.lines.some((l: Row) => l.productId === row.id))),
+  blocked: (row) => ['prices', 'offers', 'stock-movements', 'equipment', 'batches', 'agreements', 'targets'].some((name) => has(name, (r) => r.productId === row.id)) || ['purchase-orders', 'quotes', 'sales-orders'].some((name) => has(name, (r) => r.lines.some((l: Row) => l.productId === row.id))),
 });
 resource('price-lists', {
   fields: { name: text, validFrom: date, validTo: orNull(date) }, unique: [['name']], check: (body) => bad(body.validTo && body.validTo < body.validFrom),
@@ -201,19 +202,25 @@ resource('customer-groups', { fields: { name: text, discountPercent: int(0, 100)
 const invoicesOf = (customerId: string): Row[] => rows('invoices', (i) => i.customerId === customerId).map((i) => view('invoices', i));
 const balanceOf = (customerId: string): number => sum(invoicesOf(customerId), (i) => i.open);
 resource('customers', {
-  fields: { name: text, email, groupId: orNull(id('customer-groups')), creditLimit: cents, blocked: opt(bool, false) }, unique: [['email']], filters: { groupId: text, blocked: bool, q: str(0) }, match: matchQ('name', 'email'),
+  fields: { name: text, email, groupId: orNull(id('customer-groups')), creditLimit: cents, blocked: opt(bool, false), ...(V3 ? { paymentDays: opt(int(0, 365), 30) } : {}) }, unique: [['email']], filters: { groupId: text, blocked: bool, q: str(0) }, match: matchQ('name', 'email'),
   view: (row) => ({ ...row, openBalance: balanceOf(row.id) }), blocked: (row) => ['quotes', 'sales-orders', 'projects', 'support-tickets', 'equipment'].some((name) => has(name, (r) => r.customerId === row.id)),
-  drop: (row) => { for (const name of ['contacts', 'addresses', 'activities']) wipe(name, (r) => r.customerId === row.id); },
+  drop: (row) => { for (const name of ['contacts', 'addresses', 'activities', 'agreements']) wipe(name, (r) => r.customerId === row.id); },
 });
 const priceFor = (customer: Row, product: Row, day: string): Row => {
   const group = customer.groupId ? find('customer-groups', customer.groupId) : undefined;
   const priceList = group?.priceListId ? find('price-lists', group.priceListId) : undefined;
   const valid = priceList && priceList.validFrom <= day && (priceList.validTo === null || day <= priceList.validTo);
   const entry = valid ? rows('prices', (r) => r.priceListId === priceList.id && r.productId === product.id)[0] : undefined;
+  const agreed = rows('agreements', (a) => a.customerId === customer.id && a.productId === product.id && a.validFrom <= day && day <= (a.validTo ?? '9999-12-31'))[0];
+  if (agreed) return { productId: product.id, base: agreed.price, discountPercent: 0, price: agreed.price, source: 'agreement' };
   const base = entry?.price ?? product.price; const discountPercent = group?.discountPercent ?? 0;
   return { productId: product.id, base, discountPercent, price: Math.floor((base * (100 - discountPercent)) / 100), source: entry ? 'list' : 'product' };
 };
 route('GET /customers/:id/price', ({ p, query }) => { const { productId, date: day } = readQuery({ productId: text, date }, query, true); return [200, priceFor(find('customers', p[0]!), find('products', productId), day)]; });
+if (V4) resource('agreements', {
+  fields: { customerId: fixed(id('customers')), productId: fixed(id('products')), price: cents, validFrom: date, validTo: orNull(date) }, filters: { customerId: text, productId: text }, check: (body) => bad(body.validTo && body.validTo < body.validFrom),
+  rule: (next, old) => clash(has('agreements', (a) => a.id !== old?.id && a.customerId === next.customerId && a.productId === next.productId && a.validFrom <= (next.validTo ?? '9999-12-31') && next.validFrom <= (a.validTo ?? '9999-12-31'))),
+});
 resource('contacts', {
   fields: { customerId: fixed(id('customers')), name: text, email, phone: orNull(text), primary: opt(bool, false) }, filters: { customerId: text },
   after: (row, body) => { if (body.primary) for (const other of rows('contacts', (c) => c.customerId === row.customerId && c.id !== row.id)) other.primary = false; },
@@ -232,7 +239,7 @@ move('leads', 'qualify', ['new'], 'qualified');
 move('leads', 'lose', ['new', 'qualified'], 'lost');
 action('leads', 'convert', { creditLimit: cents }, (row, { creditLimit }) => {
   clash(row.status !== 'qualified' || has('customers', (c) => c.email === row.email));
-  row.customerId = insert('customers', { name: row.name, email: row.email, groupId: null, creditLimit, blocked: false }).id; row.status = 'converted';
+  row.customerId = insert('customers', { name: row.name, email: row.email, groupId: null, creditLimit, blocked: false, ...(V3 ? { paymentDays: 30 } : {}) }).id; row.status = 'converted';
 });
 resource('activities', {
   fields: { customerId: id('customers'), employeeId: id('employees'), kind: oneOf('call', 'mail', 'visit'), note: str(1, 500), date }, filters: { customerId: text, employeeId: text }, skip: 'PATCH',
@@ -251,14 +258,28 @@ resource('purchase-orders', {
   fields: { supplierId: id('suppliers'), warehouseId: id('warehouses'), lines: list({ productId: id('products'), quantity: int(1), price: cents }) }, filters: { supplierId: text, status: oneOf('draft', 'ordered', 'received', 'cancelled', ...(V2 ? ['approved'] : [])) }, skip: 'PATCH DELETE',
   check: (body) => bad(repeats(body.lines, (l) => l.productId)),
   rule: (next) => clash(next.lines.some((l: Row) => !has('offers', (o) => o.supplierId === next.supplierId && o.productId === l.productId) || (V2 && find('products', l.productId).status !== 'active'))),
-  start: (body) => ({ status: 'draft', ...(V2 ? { approvedById: null } : {}), lines: body.lines.map((l: Row) => ({ id: crypto.randomUUID(), ...l, received: 0 })) }), view: (row) => ({ ...row, total: sum(row.lines, (l) => l.quantity * l.price) }),
+  start: (body) => ({ status: 'draft', ...(V2 ? { approvedById: null } : {}), lines: body.lines.map((l: Row) => ({ id: crypto.randomUUID(), ...l, received: 0 })) }), view: (row) => ({ ...row, total: sum(row.lines, (l) => l.quantity * l.price), ...(V3 ? { billed: billedOf(row.id) } : {}) }),
 });
 if (V2) action('purchase-orders', 'approve', { employeeId: id('employees') }, (row, { employeeId }) => {
   const employee = find('employees', employeeId); clash(row.status !== 'draft' || !employee.active || view('purchase-orders', row).total > employee.approvalLimit);
   row.status = 'approved'; row.approvedById = employeeId;
 });
 move('purchase-orders', 'order', [V2 ? 'approved' : 'draft'], 'ordered');
-move('purchase-orders', 'cancel', ['draft', 'ordered', ...(V2 ? ['approved'] : [])], 'cancelled', (row) => clash(row.lines.some((l: Row) => l.received > 0)));
+move('purchase-orders', 'cancel', ['draft', 'ordered', ...(V2 ? ['approved'] : [])], 'cancelled', (row) => clash(row.lines.some((l: Row) => l.received > 0) || has('supplier-invoices', (i) => i.purchaseOrderId === row.id)));
+function billedOf(purchaseOrderId: string): number { return sum(rows('supplier-invoices', (i) => i.purchaseOrderId === purchaseOrderId), (i) => i.amount); }
+if (V3) {
+  resource('supplier-invoices', {
+    fields: { purchaseOrderId: id('purchase-orders'), number: text, date, dueDate: date, amount: int(1) }, filters: { purchaseOrderId: text, supplierId: text, status: oneOf('open', 'paid') }, skip: 'PATCH',
+    check: (body) => bad(body.dueDate < body.date), start: (body) => ({ supplierId: find('purchase-orders', body.purchaseOrderId).supplierId, status: 'open', paidOn: null }), blocked: (row) => row.status === 'paid',
+    rule: (next) => { const order = view('purchase-orders', find('purchase-orders', next.purchaseOrderId)); clash(!['ordered', 'received'].includes(order.status) || order.billed + next.amount > order.total || has('supplier-invoices', (i) => i.supplierId === order.supplierId && i.number === next.number)); },
+  });
+  action('supplier-invoices', 'pay', { date }, (row, body) => { clash(row.status === 'paid'); row.status = 'paid'; row.paidOn = body.date; });
+  route('GET /reports/payables', ({ query }) => {
+    const { on } = readQuery({ on: date }, query, true); const owed = rows('supplier-invoices', (i) => i.status === 'open');
+    const suppliers = rows('suppliers').map((s) => { const own = owed.filter((i) => i.supplierId === s.id); return { supplierId: s.id, name: s.name, open: sum(own, (i) => i.amount), overdue: sum(own.filter((i) => i.dueDate < on), (i) => i.amount) }; }).filter((s) => s.open > 0).sort(by((s) => s.name));
+    return [200, { open: sum(suppliers, (s) => s.open), overdue: sum(suppliers, (s) => s.overdue), suppliers }];
+  });
+}
 const batchField: Fields = V2 ? { batchId: id('batches') } : {};
 const pickBatch = (row: Row): Row => (V2 ? { batchId: row.batchId } : {});
 const checkBatch = (batchId: string, productId: string): void => clash(V2 && find('batches', batchId).productId !== productId);
@@ -272,7 +293,7 @@ route('POST /purchase-orders/:id/receipts', ({ p, body }) => {
 });
 
 // Warehouse
-resource('warehouses', { fields: { branchId: id('branches'), name: text }, unique: [['branchId', 'name']], filters: { branchId: text }, blocked: (row) => ['bins', 'purchase-orders', 'sales-orders', 'stocktakes'].some((name) => has(name, (r) => r.warehouseId === row.id)) });
+resource('warehouses', { fields: { branchId: id('branches'), name: text }, unique: [['branchId', 'name']], filters: { branchId: text }, blocked: (row) => ['bins', 'purchase-orders', 'sales-orders', 'stocktakes'].some((name) => has(name, (r) => r.warehouseId === row.id)), drop: (row) => wipe('targets', (t) => t.warehouseId === row.id) });
 resource('bins', {
   fields: { warehouseId: fixed(id('warehouses')), code: text, capacity: int(1) }, unique: [['warehouseId', 'code']], filters: { warehouseId: text },
   view: (row) => { const used = stockOf({ binId: row.id }); return { ...row, used, free: row.capacity - used }; }, rule: (next, old) => clash(old && next.capacity < stockOf({ binId: old.id })), blocked: (row) => has('stock-movements', (m) => m.binId === row.id),
@@ -328,6 +349,18 @@ route('POST /stocktakes/:id/close', ({ p }) => {
   const take = find('stocktakes', p[0]!); clash(take.status !== 'open');
   book(take.counts.filter((c: Row) => c.difference !== 0).map((c: Row) => ({ binId: c.binId, productId: c.productId, ...pickBatch(c), quantity: c.difference })), 'stocktake'); take.status = 'closed'; return [200, take];
 });
+if (V4) {
+  const viewTarget = ({ productId, minimum, target }: Row): Row => ({ productId, minimum, target }); const targetsOf = (warehouseId: string): Row[] => { find('warehouses', warehouseId); return rows('targets', (t) => t.warehouseId === warehouseId).sort(by(skuOf)); };
+  route('PUT /warehouses/:id/targets/:productId', ({ p, body }) => {
+    const input = readBody({ minimum: int(1), target: int(1) }, body); bad(input.target < input.minimum); find('warehouses', p[0]!); find('products', p[1]!);
+    const row = rows('targets', (t) => t.warehouseId === p[0] && t.productId === p[1])[0] ?? insert('targets', { warehouseId: p[0], productId: p[1] }); return [200, viewTarget(Object.assign(row, input))];
+  });
+  route('GET /warehouses/:id/targets', ({ p }) => [200, targetsOf(p[0]!).map(viewTarget)]);
+  route('DELETE /warehouses/:id/targets/:productId', ({ p }) => { const row = rows('targets', (t) => t.warehouseId === p[0] && t.productId === p[1])[0]; gone(!row); table('targets').delete(row!.id); return [204]; });
+  route('GET /warehouses/:id/replenishment', ({ p }) => [200, targetsOf(p[0]!).filter((t) => find('products', t.productId).status === 'active').map((t) => {
+    const available = stockOf({ productId: t.productId }, p[0]) - reservedOf(t.productId, p[0]); return { productId: t.productId, sku: skuOf(t), available, minimum: t.minimum, target: t.target, missing: t.target - available };
+  }).filter((t) => t.available < t.minimum)]);
+}
 if (V2) resource('batches', {
   fields: { productId: fixed(id('products')), number: text, expiresOn: orNull(date) }, unique: [['productId', 'number']], filters: { productId: text }, view: (row) => ({ ...row, stock: stockOf({ batchId: row.id }) }),
   blocked: (row) => has('stock-movements', (m) => m.batchId === row.id) || has('stocktakes', (s) => s.counts.some((c: Row) => c.batchId === row.id)),
@@ -367,8 +400,8 @@ move('sales-orders', 'confirm', ['draft'], 'confirmed', (order) => {
 });
 move('sales-orders', 'cancel', ['draft', 'confirmed'], 'cancelled', (order) => clash(order.lines.some((l: Row) => l.shipped > 0)));
 route('POST /shipments', ({ body }) => {
-  const input = readBody({ orderId: text, lines: list({ orderLineId: text, binId: text, quantity: int(1), ...batchField }), ...(V2 ? { date } : {}) }, body);
-  bad(repeats(input.lines, (l) => `${l.orderLineId} ${l.binId} ${l.batchId}`)); const order = find('sales-orders', input.orderId);
+  const input = readBody({ orderId: text, lines: list({ orderLineId: text, binId: text, quantity: int(1), ...batchField }), ...(V2 ? { date } : {}), ...(V3 ? { carrierId: orNull(id('carriers')), trackingCode: orNull(text) } : {}) }, body);
+  bad(V3 && input.trackingCode !== null && input.carrierId === null); bad(repeats(input.lines, (l) => `${l.orderLineId} ${l.binId} ${l.batchId}`)); const order = find('sales-orders', input.orderId); if (V3 && input.carrierId) find('carriers', input.carrierId);
   const lines: Row[] = input.lines.map((l: Row) => { const line = order.lines.find((o: Row) => o.id === l.orderLineId); gone(!line); find('bins', l.binId); if (V2) find('batches', l.batchId); return { orderLineId: l.orderLineId, productId: line.productId, binId: l.binId, ...pickBatch(l), quantity: l.quantity }; });
   clash(order.status !== 'confirmed'); const asked = (lineId: string): number => sum(lines.filter((l) => l.orderLineId === lineId), (l) => l.quantity);
   for (const line of order.lines) clash(asked(line.id) > line.quantity - line.shipped);
@@ -376,24 +409,36 @@ route('POST /shipments', ({ body }) => {
   book(lines.map((l) => ({ binId: l.binId, productId: l.productId, ...pickBatch(l), quantity: -l.quantity })), 'shipment', (productId) => sum(lines.filter((l) => l.productId === productId), (l) => l.quantity));
   for (const line of order.lines) line.shipped += asked(line.id);
   if (order.lines.every((l: Row) => l.shipped === l.quantity)) order.status = 'shipped';
-  return [201, insert('shipments', { orderId: order.id, createdAt: now(), ...(V2 ? { date: input.date } : {}), lines })];
+  return [201, insert('shipments', { orderId: order.id, createdAt: now(), ...(V2 ? { date: input.date } : {}), ...(V3 ? { carrierId: input.carrierId, trackingCode: input.trackingCode, deliveredOn: null } : {}), lines })];
 });
-route('GET /shipments', ({ query }) => page(query, { orderId: text }, (filter) => rows('shipments', (s) => equals(s, filter))));
+route('GET /shipments', ({ query }) => page(query, { orderId: text, ...(V3 ? { carrierId: text } : {}) }, (filter) => rows('shipments', (s) => equals(s, filter))));
 route('GET /shipments/:id', ({ p }) => [200, find('shipments', p[0]!)]);
+if (V3) {
+  resource('carriers', { fields: { name: text, maxDays: int(1, 60) }, unique: [['name']], blocked: (row) => has('shipments', (s) => s.carrierId === row.id) });
+  route('POST /shipments/:id/deliver', ({ p, body }) => {
+    const input = readBody({ date }, body); const row = find('shipments', p[0]!); clash(row.deliveredOn || input.date < row.date); row.deliveredOn = input.date; return [200, row];
+  });
+  route('GET /reports/late-deliveries', ({ query }) => {
+    const { on } = readQuery({ on: date }, query, true);
+    return [200, rows('shipments', (s) => s.carrierId && !s.deliveredOn).map((s) => { const carrier = find('carriers', s.carrierId); return { shipmentId: s.id, orderId: s.orderId, carrier: carrier.name, dueOn: addDays(s.date, carrier.maxDays) }; }).filter((s) => s.dueOn < on).sort(by((s) => s.dueOn, (s) => s.carrier))];
+  });
+}
+const CONDITION = oneOf('good', 'damaged');
+if (V4) route('GET /returns', ({ query }) => page(query, { shipmentId: text, condition: CONDITION }, (filter) => rows('returns', (r) => equals(r, filter))));
 route('POST /returns', ({ body }) => {
-  const fields: Fields = { shipmentId: id('shipments'), productId: id('products'), binId: id('bins'), quantity: int(1), reason: text, ...batchField }; const input = readBody(fields, body); checkIds(fields, input); checkBatch(input.batchId, input.productId);
+  const fields: Fields = { shipmentId: id('shipments'), productId: id('products'), binId: id('bins'), quantity: int(1), reason: text, ...batchField, ...(V4 ? { condition: opt(CONDITION, 'good') } : {}) }; const input = readBody(fields, body); checkIds(fields, input); checkBatch(input.batchId, input.productId);
   const same = { productId: input.productId, ...pickBatch(input) }; const held = sum(find('shipments', input.shipmentId).lines.filter((l: Row) => equals(l, same)), (l) => l.quantity);
   clash(input.quantity > held - sum(rows('returns', (r) => equals(r, { ...same, shipmentId: input.shipmentId })), (r) => r.quantity));
-  book([{ binId: input.binId, ...same, quantity: input.quantity }], 'return'); return [201, insert('returns', input)];
+  if (input.condition !== 'damaged') book([{ binId: input.binId, ...same, quantity: input.quantity }], 'return'); return [201, insert('returns', input)];
 });
 route('GET /returns/:id', ({ p }) => [200, find('returns', p[0]!)]);
 
 // Invoicing
 const counters = new Map<string, number>();
 resource('invoices', {
-  fields: { orderId: id('sales-orders'), date, dueDate: date }, filters: { customerId: text, status: oneOf('open', 'paid'), overdueOn: date }, skip: 'PATCH DELETE', check: (body) => bad(body.dueDate < body.date),
+  fields: { orderId: id('sales-orders'), date, dueDate: V3 ? opt(date, undefined) : date }, filters: { customerId: text, status: oneOf('open', 'paid'), overdueOn: date }, skip: 'PATCH DELETE', check: (body) => bad(body.dueDate < body.date),
   rule: (next) => { const order = find('sales-orders', next.orderId); clash(order.status !== 'shipped' || invoiced(order)); },
-  start: (body) => { const order = view('sales-orders', find('sales-orders', body.orderId)); const year = body.date.slice(0, 4); const n = (counters.get(year) ?? 0) + 1; counters.set(year, n); return { number: `INV-${year}-${String(n).padStart(4, '0')}`, customerId: order.customerId, net: order.net, tax: order.tax, gross: order.gross }; },
+  start: (body) => { const order = view('sales-orders', find('sales-orders', body.orderId)); const year = body.date.slice(0, 4); const n = (counters.get(year) ?? 0) + 1; counters.set(year, n); return { dueDate: body.dueDate ?? addDays(body.date, find('customers', order.customerId).paymentDays), number: `INV-${year}-${String(n).padStart(4, '0')}`, customerId: order.customerId, net: order.net, tax: order.tax, gross: order.gross }; },
   view: (row) => {
     const [paid, credited] = ['payments', 'credit-notes'].map((name) => sum(rows(name, (r) => r.invoiceId === row.id), (r) => r.amount)) as [number, number];
     const reminders = rows('reminders', (r) => r.invoiceId === row.id); const fees = sum(reminders, (r) => r.fee); const open = row.gross + fees - paid - credited;
@@ -413,11 +458,22 @@ if (V2) {
   route('GET /invoices/:id/reminders', ({ p }) => { find('invoices', p[0]!); return [200, rows('reminders', (r) => r.invoiceId === p[0])]; });
 }
 
+if (V3) route('GET /customers/:id/statement', ({ p, query }) => {
+  const { from, to } = range(query); find('customers', p[0]!); const own = (name: string): Row[] => rows(name, (r) => find('invoices', r.invoiceId).customerId === p[0]);
+  const all = [
+    ...rows('invoices', (i) => i.customerId === p[0]).map((i) => ({ kind: 'invoice', id: i.id, date: i.date, amount: i.gross })),
+    ...own('reminders').filter((r) => r.fee > 0).map((r) => ({ kind: 'reminder', id: r.id, date: r.date, amount: r.fee })),
+    ...own('payments').map((r) => ({ kind: 'payment', id: r.id, date: r.date, amount: -r.amount })),
+  ].sort(by((e) => e.date));
+  const [entries, opening] = [all.filter((e) => e.date >= from && e.date <= to), sum(all.filter((e) => e.date < from), (e) => e.amount)];
+  return [200, { opening, entries, closing: opening + sum(entries, (e) => e.amount) }];
+});
+
 // Projects
 const PROJECT_STATUS = oneOf('active', 'on_hold', 'closed');
 resource('projects', {
   fields: { customerId: fixed(id('customers')), name: text, budgetMinutes: int(0) }, unique: [['customerId', 'name']], filters: { customerId: text, status: PROJECT_STATUS }, start: () => ({ status: 'active' }),
-  view: (row) => { const entries = rows('time-entries', (e) => find('tasks', e.taskId).projectId === row.id).map((e) => view('time-entries', e)); return { ...row, spentMinutes: sum(entries, (e) => e.minutes), cost: sum(entries, (e) => e.cost) }; },
+  view: (row) => { const entries = rows('time-entries', (e) => find('tasks', e.taskId).projectId === row.id).map((e) => view('time-entries', e)); return { ...row, spentMinutes: sum(entries, (e) => e.minutes), cost: sum(entries, (e) => e.cost), ...(V4 ? { billed: sum(rows('bills', (b) => b.projectId === row.id), (b) => b.amount) } : {}) }; },
   blocked: (row) => ['tasks', 'milestones'].some((name) => has(name, (r) => r.projectId === row.id)),
 });
 move('projects', 'hold', ['active'], 'on_hold');
@@ -445,14 +501,28 @@ route('PUT /tasks/:id/prerequisites/:otherId', ({ p }) => {
 route('GET /tasks/:id/prerequisites', ({ p }) => { find('tasks', p[0]!); return [200, before(p[0]!)]; });
 route('DELETE /tasks/:id/prerequisites/:otherId', ({ p }) => { const row = rows('prerequisites', (r) => r.taskId === p[0] && r.otherId === p[1])[0]; gone(!row); table('prerequisites').delete(row!.id); return [204]; });
 resource('time-entries', {
-  fields: { taskId: fixed(id('tasks')), employeeId: fixed(id('employees')), date: fixed(date), minutes: int(1, 1440), note: orNull(str(1, 200)) }, filters: { taskId: text, employeeId: text, from: date, to: date },
-  match: (row, { from, to, ...filter }) => equals(row, filter) && (!from || row.date >= from) && (!to || row.date <= to), start: (body) => ({ rate: find('employees', body.employeeId).hourlyRate }),
+  fields: { taskId: fixed(id('tasks')), employeeId: fixed(id('employees')), date: fixed(date), minutes: int(1, 1440), note: orNull(str(1, 200)), ...(V4 ? { billable: opt(bool, true) } : {}) }, filters: { taskId: text, employeeId: text, from: date, to: date },
+  match: (row, { from, to, ...filter }) => equals(row, filter) && (!from || row.date >= from) && (!to || row.date <= to), start: (body) => ({ rate: find('employees', body.employeeId).hourlyRate, ...(V4 ? { billId: null } : {}) }), blocked: (row) => row.billId,
   view: ({ rate, ...row }) => ({ ...row, cost: Math.floor((row.minutes * rate) / 60) } as Row),
   rule: (next, old) => {
+    clash(old?.billId);
     clash(!old && (find('tasks', next.taskId).status !== 'doing' || has('absences', (a) => a.employeeId === next.employeeId && a.status === 'approved' && a.from <= next.date && next.date <= a.to)));
     clash(next.minutes + sum(rows('time-entries', (e) => e.id !== old?.id && e.employeeId === next.employeeId && e.date === next.date), (e) => e.minutes) > 1440);
   },
 });
+
+if (V4) {
+  route('POST /projects/:id/bills', ({ p, body }) => {
+    const { until } = readBody({ until: date }, body); find('projects', p[0]!);
+    const due = rows('time-entries', (e) => e.billable && !e.billId && e.date <= until && find('tasks', e.taskId).projectId === p[0]); clash(due.length === 0);
+    const bill = insert('bills', { projectId: p[0], until, entries: due.length, minutes: sum(due, (e) => e.minutes), amount: sum(due, (e) => view('time-entries', e).cost) }); for (const entry of due) entry.billId = bill.id;
+    return [201, bill];
+  });
+  route('GET /projects/:id/bills', ({ p }) => { find('projects', p[0]!); return [200, rows('bills', (b) => b.projectId === p[0])]; });
+  route('DELETE /projects/:id/bills/:billId', ({ p }) => {
+    find('projects', p[0]!); gone(find('bills', p[1]!).projectId !== p[0]); for (const entry of rows('time-entries', (e) => e.billId === p[1])) entry.billId = null; table('bills').delete(p[1]!); return [204];
+  });
+}
 
 // Support
 resource('equipment', {
@@ -470,14 +540,19 @@ const tagsOf = (ticketId: string): Row[] => rows('ticket-tags', (r) => r.ticketI
 const dueAt = (ticket: Row): string | null => { const policy = rows('sla-policies', (r) => r.priority === ticket.priority)[0]; return policy ? new Date(Date.parse(ticket.openedAt) + policy.responseHours * 3_600_000).toISOString() : null; };
 resource('support-tickets', {
   fields: { customerId: fixed(id('customers')), equipmentId: orNull(id('equipment')), subject: text, priority: PRIORITY, openedAt: fixed(instant) }, skip: 'DELETE',
-  filters: { customerId: text, status: oneOf('open', 'in_progress', 'resolved', 'closed'), priority: PRIORITY, assigneeId: text, tagId: text }, match: (row, { tagId, ...filter }) => equals(row, filter) && (!tagId || tagsOf(row.id).some((t) => t.id === tagId)),
-  rule: (next, old) => clash(old?.status === 'closed' || (next.equipmentId && find('equipment', next.equipmentId).customerId !== next.customerId)), start: () => ({ status: 'open', assigneeId: null }), after: (row, body) => { if (body.priority) row.dueAt = dueAt(row); },
+  filters: { customerId: text, status: oneOf('open', 'in_progress', 'resolved', 'closed', ...(V3 ? ['waiting'] : [])), priority: PRIORITY, assigneeId: text, tagId: text }, match: (row, { tagId, ...filter }) => equals(row, filter) && (!tagId || tagsOf(row.id).some((t) => t.id === tagId)),
+  rule: (next, old) => clash(old?.status === 'closed' || (next.equipmentId && find('equipment', next.equipmentId).customerId !== next.customerId)), start: () => ({ status: 'open', assigneeId: null, ...(V3 ? { waitingUntil: null } : {}) }), after: (row, body) => { if (body.priority) row.dueAt = dueAt(row); },
 });
 action('support-tickets', 'assign', { employeeId: id('employees') }, (row, { employeeId }) => { clash(!find('employees', employeeId).active || !['open', 'in_progress'].includes(row.status)); row.assigneeId = employeeId; row.status = 'in_progress'; });
+const resume = (row: Row): void => { row.status = 'in_progress'; row.waitingUntil = null; };
+if (V3) {
+  action('support-tickets', 'wait', { until: date }, (row, { until }) => { clash(row.status !== 'in_progress'); row.status = 'waiting'; row.waitingUntil = until; });
+  action('support-tickets', 'resume', {}, (row) => { clash(row.status !== 'waiting'); resume(row); });
+}
 move('support-tickets', 'resolve', ['in_progress'], 'resolved');
 move('support-tickets', 'reopen', ['resolved'], 'in_progress');
 move('support-tickets', 'close', ['resolved'], 'closed');
-action('support-tickets', 'comments', { employeeId: orNull(id('employees')), text: str(1, 1000), internal: opt(bool, false) }, (row, body) => { clash(row.status === 'closed'); return insert('comments', { ticketId: row.id, ...body, createdAt: now() }) as never; }, 201, (_row, comment) => comment);
+action('support-tickets', 'comments', { employeeId: orNull(id('employees')), text: str(1, 1000), internal: opt(bool, false) }, (row, body) => { clash(row.status === 'closed'); if (row.status === 'waiting' && body.employeeId === null) resume(row); return insert('comments', { ticketId: row.id, ...body, createdAt: now() }) as never; }, 201, (_row, comment) => comment);
 route('GET /support-tickets/:id/comments', ({ p }) => { find('support-tickets', p[0]!); return [200, rows('comments', (c) => c.ticketId === p[0])]; });
 resource('tags', { fields: { name: text }, unique: [['name']], drop: (row) => wipe('ticket-tags', (r) => r.tagId === row.id) });
 route('PUT /support-tickets/:id/tags/:tagId', ({ p }) => { find('support-tickets', p[0]!); find('tags', p[1]!); if (!has('ticket-tags', (r) => r.ticketId === p[0] && r.tagId === p[1])) insert('ticket-tags', { ticketId: p[0], tagId: p[1] }); return [200, tagsOf(p[0]!)]; });
@@ -485,7 +560,7 @@ route('GET /support-tickets/:id/tags', ({ p }) => { find('support-tickets', p[0]
 route('DELETE /support-tickets/:id/tags/:tagId', ({ p }) => { const row = rows('ticket-tags', (r) => r.ticketId === p[0] && r.tagId === p[1])[0]; gone(!row); table('ticket-tags').delete(row!.id); return [204]; });
 
 // Reports
-const range = (query: URLSearchParams, more: Fields = {}): Row => { const input = readQuery({ from: date, to: date, ...more }, query, true); bad(input.to < input.from); return input; };
+function range(query: URLSearchParams, more: Fields = {}): Row { const input = readQuery({ from: date, to: date, ...more }, query, true); bad(input.to < input.from); return input; }
 route('GET /reports/revenue', ({ query }) => {
   const { from, to } = range(query); const found = rows('invoices', (i) => i.date >= from && i.date <= to); const customers = [...new Set(found.map((i) => i.customerId))];
   return [200, customers.map((customerId) => { const own = found.filter((i) => i.customerId === customerId); return { customerId, name: find('customers', customerId).name, invoices: own.length, net: sum(own, (i) => i.net), gross: sum(own, (i) => i.gross) }; }).sort(by((r) => -r.net, (r) => r.name))];

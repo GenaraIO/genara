@@ -2,7 +2,7 @@
 
 import os
 
-os.environ["ERP_CHANGED"] = "1"
+os.environ.setdefault("ERP_LEVEL", "2")
 # The star brings the shared tests in; pytest collects them here.
 from erp_rules import *
 

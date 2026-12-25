@@ -1,4 +1,4 @@
-"""Rules of the task erp that both hidden checks share. ERP_CHANGED=1 sends the bodies of task/CHANGE.md. The agent never sees this file."""
+"""Rules of the task erp that all hidden checks share. ERP_LEVEL is 1 for TASK.md and one more per change request. The agent never sees this file."""
 
 import os
 
@@ -6,7 +6,8 @@ import pytest
 
 from checks import build_ids, build_unique, call, contains, is_date
 
-CHANGED = os.environ.get("ERP_CHANGED") == "1"
+LEVEL = int(os.environ.get("ERP_LEVEL", "1"))
+CHANGED = LEVEL >= 2
 NOPE = "00000000-0000-4000-8000-000000000000"
 
 
@@ -216,6 +217,20 @@ if CHANGED:
 else:
     SPECS["products"]["defaults"]["discontinued"] = False
     SPECS["products"]["bad"] += [("discontinued", "no")]
+if LEVEL >= 3:
+    BODIES["carriers"] = lambda **o: {"name": u("Van "), "maxDays": 3, **o}
+    BODIES["supplier-invoices"] = lambda **o: {"purchaseOrderId": o.pop("purchaseOrderId", None) or ordered_purchase()["id"], "number": u("R"), "date": "2027-05-10", "dueDate": "2027-05-20", "amount": 100, **o}
+    SPECS["carriers"] = dict(bad=[*TEXT, ("maxDays", 0), ("maxDays", 61)], patch={"maxDays": 5}, unique=["name"])
+    SPECS["supplier-invoices"] = dict(bad=[("number", ""), ("date", DAY), ("dueDate", "2027-05-09"), ("amount", 0)], refs=["purchaseOrderId"], unique=["purchaseOrderId", "number"], filters=["purchaseOrderId", "supplierId"])
+    SPECS["customers"]["defaults"]["paymentDays"] = 30
+    SPECS["customers"]["bad"] += [("paymentDays", 366), ("paymentDays", None)]
+    # Every body names a dueDate, so this only says that it may be left out.
+    SPECS["invoices"]["defaults"] = {"dueDate": None}
+if LEVEL >= 4:
+    BODIES["agreements"] = lambda **o: {"customerId": o.pop("customerId", None) or new("customers")["id"], "productId": o.pop("productId", None) or new("products")["id"], "price": 900, "validFrom": "2027-01-01", **o}
+    SPECS["agreements"] = dict(bad=[("price", -1), ("validFrom", DAY), ("validTo", "2026-12-31")], patch={"price": 5}, refs=["customerId", "productId"], fixed=["customerId", "productId"], filters=["customerId", "productId"], defaults={"validTo": None})
+    SPECS["time-entries"]["defaults"]["billable"] = True
+    SPECS["time-entries"]["bad"] += [("billable", "yes")]
 KEEPS = {"purchase-orders", "quotes", "sales-orders", "invoices", "credit-notes", "support-tickets"}  # no DELETE
 ALL, PATCHED, DELETED = list(SPECS), [p for p in SPECS if "patch" in SPECS[p]], [p for p in SPECS if p not in KEEPS and p != "absences"]
 

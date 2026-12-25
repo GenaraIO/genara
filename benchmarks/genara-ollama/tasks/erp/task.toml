@@ -45,3 +45,27 @@ name = "change-fix"
 
 [steps.verifier]
 timeout_sec = 2400
+
+[[steps]]
+name = "change-2"
+
+[steps.verifier]
+timeout_sec = 2400
+
+[[steps]]
+name = "change-2-fix"
+
+[steps.verifier]
+timeout_sec = 2400
+
+[[steps]]
+name = "change-3"
+
+[steps.verifier]
+timeout_sec = 2400
+
+[[steps]]
+name = "change-3-fix"
+
+[steps.verifier]
+timeout_sec = 2400
