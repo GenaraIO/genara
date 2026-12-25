@@ -16,7 +16,8 @@ const pathsOf = (op: ChangeOp): string[] => (op.op === 'rename' ? [op.from, op.t
 /**
  * Applies the server's edits to the files on disk. A conflicting file stays as it
  * is; a file whose hand edits lie outside the edited blocks keeps them and is reported as drifted. So does a TypeScript file
- * whose lines around an edit changed, as long as the edit only adds members to its classes (`renders` holds both renders).
+ * whose lines around an edit changed, as long as the edit only adds members to its classes or parameters to those
+ * (`renders` holds both renders).
  */
 export function applyDiff(store: FileStore, changeSet: ChangeSet, renders: ReadonlyMap<string, RenderPair> = new Map()): ApplyDiffResult {
   const ops = changeSet.ops.filter((op) => !(op.op === 'delete' && op.path.startsWith(KEPT_PREFIX)));

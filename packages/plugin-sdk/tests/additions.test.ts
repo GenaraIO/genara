@@ -64,6 +64,24 @@ function view(row: Row) {
     expect(merged).toBe(`export class A {\n  own = 1;\n\n  ${stub('run')}\n}\n`);
   });
 
+  it('gives a method written by hand the parameter the render adds, with its import (festival benchmark)', () => {
+    const scan = (parameters: string) => `async scanCart(${parameters}): Promise<Cart> {\n    throw new Error('scanCart');\n  }`;
+    const old = render(BASE, stub('getCart'), scan('id: string'));
+    const edited = old.replace("async scanCart(id: string): Promise<Cart> {\n    throw new Error('scanCart');", 'scanCart(id: string): Promise<Cart> {\n    return this.db.scan(id, (row) => row);');
+    const after = render(`${BASE}\nimport type { ScanInput } from './scan';`, stub('getCart'), scan('\n    id: string,\n    body: ScanInput,\n  '), stub('payCart'));
+    const merged = addToEdited(edited, old, after)!;
+    expect(merged).toContain('  scanCart(\n    id: string,\n    body: ScanInput,\n  ): Promise<Cart> {\n    return this.db.scan(id, (row) => row);');
+    expect(merged).toContain("import type { ScanInput } from './scan';");
+    expect(merged).toContain(stub('payCart'));
+    // A constructor grows the same way.
+    expect(addToEdited(edited, old, old.replace('private readonly db: Db', 'private readonly db: Db, private readonly mail: Mail'))).toBe(edited.replace('private readonly db: Db', 'private readonly db: Db, private readonly mail: Mail'));
+    // Parameters that were edited, and a render that changes, drops or swaps one, are for a person.
+    expect(addToEdited(edited.replace('scanCart(id: string)', 'scanCart(cartId: string)'), old, after)).toBeNull();
+    for (const parameters of ['id: number', '', 'body: ScanInput']) expect(addToEdited(edited, old, render(BASE, stub('getCart'), scan(parameters)))).toBeNull();
+    const two = render(BASE, scan('id: string, day: string'));
+    expect(addToEdited(two, two, render(BASE, scan('day: string, id: string')))).toBeNull();
+  });
+
   it('leaves everything else to a person', () => {
     const grown = render(BASE, stub('getCart'), stub('dropCart'), stub('payCart'));
     // The render also changed a method, or took one away.
