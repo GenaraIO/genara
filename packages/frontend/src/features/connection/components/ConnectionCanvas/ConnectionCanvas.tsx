@@ -209,9 +209,9 @@ export function LitFlow({ name, onClear }: { name: string; onClear: () => void }
 }
 
 /** A button of the tools that is on or off. */
-export function ToolButton({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+export function ToolButton({ on, title, onClick, children }: { on: boolean; title?: string; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" className={on ? styles.toolActive : undefined} aria-pressed={on} onClick={onClick}>
+    <button type="button" className={on ? styles.toolActive : undefined} aria-pressed={on} title={title} onClick={onClick}>
       {children}
     </button>
   );

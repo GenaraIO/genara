@@ -18,10 +18,12 @@ type Props = {
   quiet?: boolean;
   /** Flows that show it already are not offered. */
   except?: readonly string[];
+  /** They are on their way. */
+  onDone?: () => void;
 };
 
 /** Brings connections and their elements onto a flow: a new one, a draft, or one that is saved. It opens there and is saved there. */
-export default function IntoFlow({ projectId, projectRef, seed, disabled, quiet, except = [] }: Props) {
+export default function IntoFlow({ projectId, projectRef, seed, disabled, quiet, except = [], onDone }: Props) {
   const t = useT("flow");
   const { data: flows = [] } = useFlows(projectId);
   const { drafts, create, addToDraft, addToFlow } = useFlowDrafts(projectId, projectRef);
@@ -33,10 +35,14 @@ export default function IntoFlow({ projectId, projectRef, seed, disabled, quiet,
     const flow = flows.find((entry) => entry.id === id);
     if (flow) addToFlow(flow, seed);
     else addToDraft(id, seed);
+    onDone?.();
   };
   return (
     <div className={styles.into}>
-      <button type="button" className={`${quiet ? "secondary-button" : "cta-button"} small-button`} disabled={disabled} onClick={() => create(seed)}>
+      <button type="button" className={`${quiet ? "secondary-button" : "cta-button"} small-button`} disabled={disabled} onClick={() => {
+          create(seed);
+          onDone?.();
+        }}>
         <Route size={14} aria-hidden /> {t("into.new")}
       </button>
       {options.length > 0 && !disabled && (

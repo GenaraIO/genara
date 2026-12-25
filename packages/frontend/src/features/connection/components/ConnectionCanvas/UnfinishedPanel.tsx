@@ -2,18 +2,18 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { UNFINISHED_REASONS } from "@genara-io/model";
 import { Checkbox } from "@/components/ui";
 import { IntoFlow, seedOfEdges } from "@/features/flow";
 import styles from "@/features/graph/components/canvas.module.scss";
-import { EndMark, EndName } from "@/features/graph/components/KindMark";
 import Panel from "@/features/graph/components/Panel";
 import PanelEnd from "@/features/graph/components/PanelEnd";
 import { homeLookup, serviceKey, type Edge } from "@/features/graph/model";
 import type { ConnectionGraph } from "@/features/graph/useConnectionGraph";
 import { useT } from "@/i18n";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
+import EdgeChoice from "./EdgeChoice";
 import own from "./UnfinishedPanel.module.scss";
 
 type Props = { projectId: string; projectRef: ProjectRef; data: ConnectionGraph; onClose: () => void };
@@ -96,21 +96,7 @@ export default function UnfinishedPanel({ projectId, projectRef, data: { graph, 
                   </Checkbox>
                 </summary>
                 {group.map((edge) => (
-                  <label key={edge.id} className={own.edge}>
-                    <Checkbox.Input checked={picked.has(edge.id)} onChange={(event) => toggle([edge.id], event.target.checked)} />
-                    <Checkbox.Indicator />
-                    <span className={own.ends}>
-                      <span>
-                        <EndMark end={edge.from} size={13} />
-                        <EndName end={edge.from} />
-                      </span>
-                      <span>
-                        <ArrowRight size={12} aria-hidden />
-                        <EndMark end={edge.to} size={13} />
-                        <EndName end={edge.to} />
-                      </span>
-                    </span>
-                  </label>
+                  <EdgeChoice key={edge.id} edge={edge} checked={picked.has(edge.id)} onChange={(on) => toggle([edge.id], on)} />
                 ))}
               </details>
             );

@@ -62,8 +62,12 @@
   flex-direction: row-reverse;
   gap: 10px;
   padding: 7px 10px;
-  border-top: 1px solid var(--border-default);
   cursor: pointer;
+
+  summary ~ &,
+  & + & {
+    border-top: 1px solid var(--border-default);
+  }
 
   &:hover {
     background: var(--hover-bg-color);

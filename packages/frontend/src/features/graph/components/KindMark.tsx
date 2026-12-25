@@ -37,6 +37,9 @@ const METHOD: Record<string, string | undefined> = {
 
 export const LINK_COLORS = Object.fromEntries(LINK_KINDS.map((kind) => [kind, `var(--link-${kind})`])) as Record<LinkKind, string>;
 
+/** Of a line with a connection no flow shows, however it travels. */
+export const UNFLOWED_COLOR = "var(--color-amber)";
+
 /** The class that puts the colour of a way to call into `--kind`. */
 export const kindClass = (kind: LinkKind): string => styles[kind] ?? "";
 

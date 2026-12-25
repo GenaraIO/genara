@@ -1,7 +1,8 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useState, type MouseEvent } from "react";
 import Link from "next/link";
+import { ListChecks } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import type { NodeTypes } from "@xyflow/react";
 import { useT } from "@/i18n";
@@ -13,7 +14,7 @@ import { useAppRouter } from "@/utils/router";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import { layoutGraph } from "@/features/graph/layout";
 import { buildMap, type Layer, type MapNode, type MapPair } from "../../graph/map";
-import { collectFlows, isInFlow, LINK_KINDS, linksOf, nodeLookup, serviceKey, type Link as GraphLink, type LinkKind, type Scope } from "@/features/graph/model";
+import { collectFlows, isInFlow, isUnflowed, LINK_KINDS, linksOf, nodeLookup, serviceKey, type Link as GraphLink, type LinkKind, type Scope } from "@/features/graph/model";
 import { boundsOf, cardRoutes, type Box } from "@/features/graph/route";
 import { useConnectionTrailStore } from "@/store/connectionTrailStore";
 import type { ConnectionGraph } from "@/features/graph/useConnectionGraph";
@@ -23,12 +24,14 @@ import ConnectionCanvas, { LitFlow, ToolButton } from "../ConnectionCanvas/Conne
 import Unconnected from "../ConnectionCanvas/Unconnected";
 import canvasStyles from "@/features/graph/components/canvas.module.scss";
 import LinePanel from "../ConnectionCanvas/LinePanel";
+import PickPanel from "../ConnectionCanvas/PickPanel";
 import UnfinishedPanel from "../ConnectionCanvas/UnfinishedPanel";
 import { PANEL_ASIDE } from "@/features/graph/components/Panel";
+import { useFlowPick } from "../ConnectionCanvas/useFlowPick";
 import { useLitFlow } from "../ConnectionCanvas/useLitFlow";
 import { usePlaces } from "../ConnectionCanvas/usePlaces";
 import { useTrail } from "../ConnectionCanvas/useTrail";
-import { ArrowHeads, kindClass, KindMark, LINK_COLORS } from "@/features/graph/components/KindMark";
+import { ArrowHeads, kindClass, KindMark, LINK_COLORS, UNFLOWED_COLOR } from "@/features/graph/components/KindMark";
 import MapCard, { sizeOf, type MapCardNode } from "./MapCard";
 import styles from "@/features/graph/components/cards.module.scss";
 
@@ -38,7 +41,9 @@ const LAYERS: { id: Layer; mark: "actor" | "event" | "database" }[] = [
   { id: "events", mark: "event" },
   { id: "databases", mark: "database" },
 ];
-const LINE_COLORS: Record<string, string> = { line: "var(--text-muted)", faint: "var(--border-hover)", lit: "var(--accent-primary)", ...LINK_COLORS };
+const LINE_COLORS: Record<string, string> = { line: "var(--text-muted)", faint: "var(--border-hover)", lit: "var(--accent-primary)", unflowed: UNFLOWED_COLOR, ...LINK_COLORS };
+
+const lacksFlow = (entry: MapPair): boolean => entry.links.some((link) => isUnflowed(link.edges));
 
 type Sign = { kind: LinkKind; text: string }[];
 
@@ -123,11 +128,18 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
     openLine(id === pair?.id ? null : id);
     setHot(null);
   };
+  const pick = useFlowPick(projectId, edges);
+  const clickLine = (entry: MapPair, event: MouseEvent) => {
+    if (!pick.isMeant(event)) return togglePair(entry.id);
+    // The line that was open is the first of them.
+    pick.toggle(!pick.isOn && pair && pair !== entry ? [...pair.links, ...entry.links] : entry.links);
+    openLine(null);
+  };
   const connect = useConnect({
     projectId,
     data,
     at: ({ node }) => ({ ends: endsOfNode(graph, node), name: names.get(node) ?? "" }),
-    onMade: setMade,
+    onMade: (keys) => (pick.isOn ? pick.add([...keys]) : setMade(keys)),
     onAsk: () => openLine(null),
   });
   const { drawing } = connect;
@@ -146,7 +158,7 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
     if (unfinished) {
       const nodeOf = nodeLookup(graph);
       const homes = [...graph.ends.values()].flatMap((end) => (loose.has(end.key) ? (nodeOf(end) ?? end.key) : []));
-      return light([], [...homes, ...graph.services.flatMap((service) => (loose.has(serviceKey(service.id)) ? service.workloadId : []))]);
+      return light(map.pairs.filter(lacksFlow), [...homes, ...graph.services.flatMap((service) => (loose.has(serviceKey(service.id)) ? service.workloadId : []))]);
     }
     return { litNodes: undefined, litPairs: undefined };
   }, [map, graph, loose, drawing, unfinished, needle, hot, pair, pairFlow, flow, flowNodes]);
@@ -211,7 +223,7 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
           </>
         )
       }
-      aside={focused || unfinished || connect.isAsking ? PANEL_ASIDE : 0}
+      aside={focused || unfinished || pick.isOn || connect.isAsking ? PANEL_ASIDE : 0}
       nodes={nodes}
       nodeTypes={nodeTypes}
       places={places}
@@ -227,6 +239,10 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
       }}
       tools={
         <>
+          <ToolButton on={pick.isOn} title={t("choose.key")} onClick={() => (pick.isOn ? pick.stop() : pick.start())}>
+            <ListChecks size={13} aria-hidden />
+            {t("choose.tool")}
+          </ToolButton>
           {element && <Link href={accessHref}>{t("detail.edit")}</Link>}
           {!element &&
             LAYERS.map(({ id, mark }) => {
@@ -258,24 +274,32 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
               <span className={canvasStyles.legendDashed}>{t("map.legendEvents")}</span>
             </>
           )}
+          {map.pairs.some(lacksFlow) && <span className={canvasStyles.legendUnflowed}>{t("list.unflowed")}</span>}
         </>
       }
       over={
         <>
-          {unfinished && !pair && !connect.isAsking && <UnfinishedPanel projectId={projectId} data={data} projectRef={projectRef} onClose={() => router.push(ROUTES.projectConnections(projectRef, flow?.id))} />}
-          {!unfinished && (edges.length === 0 || (element && map.pairs.length === 0)) && (
+          {pick.isOn && !connect.isAsking && <PickPanel projectId={projectId} projectRef={projectRef} edges={edges} pick={pick} />}
+          {unfinished && !pair && !pick.isOn && !connect.isAsking && <UnfinishedPanel projectId={projectId} data={data} projectRef={projectRef} onClose={() => router.push(ROUTES.projectConnections(projectRef, flow?.id))} />}
+          {!unfinished && !pick.isOn && (edges.length === 0 || (element && map.pairs.length === 0)) && (
             <Unconnected projectId={projectId} projectRef={projectRef} title={t(element ? "element.empty" : "map.emptyTitle")} accessHref={accessHref} data={data} open={open} />
           )}
-          {pair && (
-            <LinePanel projectId={projectId} projectRef={projectRef} title={t("map.pair", { a: names.get(pair.a)!, b: names.get(pair.b)! })} directions={directionsOf(pair)} flowId={flow?.id} onFlow={chooseFlow} onClose={() => togglePair(null)} />
+          {pair && !pick.isOn && (
+            <LinePanel projectId={projectId} projectRef={projectRef} title={t("map.pair", { a: names.get(pair.a)!, b: names.get(pair.b)! })} directions={directionsOf(pair)} flowId={flow?.id} onFlow={chooseFlow} onChoose={() => {
+              pick.start(pair.links);
+              openLine(null);
+            }} onClose={() => togglePair(null)} />
           )}
         </>
       }>
       <svg className={styles.lines} aria-hidden>
         <ArrowHeads id={marker} colors={LINE_COLORS} />
+        {map.pairs.filter((entry) => pick.has(entry.links)).map((entry) => (
+          <path key={entry.id} d={routeOf(entry).path} className={styles.picked} />
+        ))}
         {map.pairs.map((entry) => {
           // Between two elements there is one call, so the line shows how it travels.
-          const color = entry.id === pair?.id || entry.id === hot ? "lit" : element ? entry.links[0]!.kind : entry.main ? "line" : "faint";
+          const color = entry.id === pair?.id || entry.id === hot ? "lit" : lacksFlow(entry) ? "unflowed" : element ? entry.links[0]!.kind : entry.main ? "line" : "faint";
           // The layout may draw a line against its first direction: a cycle, or a callee left of its caller.
           const flipped = !rerouted.has(entry.id) && layout.positions.get(entry.a)!.x > layout.positions.get(entry.b)!.x;
           const [atStart, atEnd] = flipped ? [entry.forward, entry.back] : [entry.back, entry.forward];
@@ -293,7 +317,7 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
           );
         })}
         {map.pairs.map((entry) => (
-          <path key={entry.id} d={routeOf(entry).path} className={styles.hit} data-line={entry.id} onClick={() => togglePair(entry.id)} onMouseEnter={() => setHot(entry.id)} onMouseLeave={() => setHot(null)} />
+          <path key={entry.id} d={routeOf(entry).path} className={styles.hit} data-line={entry.id} onClick={(event) => clickLine(entry, event)} onMouseEnter={() => setHot(entry.id)} onMouseLeave={() => setHot(null)} />
         ))}
       </svg>
       {map.pairs.map((entry) => {
@@ -304,11 +328,11 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
           <button
             key={entry.id}
             type="button"
-            className={["nopan", styles.pill, entry.id === pair?.id ? styles.pillActive : "", isLit(entry) ? "" : styles.dimmed].join(" ")}
+            className={["nopan", styles.pill, entry.id === pair?.id || pick.has(entry.links) ? styles.pillActive : "", isLit(entry) ? "" : styles.dimmed].join(" ")}
             style={{ transform: `translate(-50%, -50%) translate(${label.x}px, ${label.y}px)` }}
-            aria-expanded={entry.id === pair?.id}
+            {...(pick.isOn ? { "aria-pressed": pick.has(entry.links) } : { "aria-expanded": entry.id === pair?.id })}
             aria-label={`${t("map.pair", { a: names.get(entry.a)!, b: names.get(entry.b)! })}: ${shown.map((part) => part.text).join(", ")}`}
-            onClick={() => togglePair(entry.id)}
+            onClick={(event) => clickLine(entry, event)}
             onMouseEnter={() => setHot(entry.id)}
             onMouseLeave={() => setHot(null)}>
             {shown.map((part) => (

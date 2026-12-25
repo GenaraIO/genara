@@ -64,6 +64,15 @@
     transition: opacity 120ms ease;
   }
 
+  /* Under a line that is chosen for a flow. */
+  .picked[d] {
+    fill: none;
+    stroke: var(--accent-primary);
+    stroke-linecap: round;
+    stroke-opacity: 0.45;
+    stroke-width: 9px;
+  }
+
   /* What the pointer meets of a line: wider than the line itself. */
   .hit {
     fill: none;

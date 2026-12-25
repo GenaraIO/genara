@@ -208,6 +208,10 @@
     }
   }
 
+  .legendUnflowed {
+    --kind: var(--color-amber);
+  }
+
   .legendDashed::before {
     border-top-style: dashed;
   }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useId, useMemo, useState } from "react";
+import { useCallback, useId, useMemo, useState, type MouseEvent } from "react";
+import { ListChecks } from "lucide-react";
 import type { NodeTypes } from "@xyflow/react";
 import { refKey, type ElementRef } from "@genara-io/model";
 import { useT } from "@/i18n";
@@ -9,26 +10,31 @@ import LegendKind from "@/features/graph/components/LegendKind";
 import { canPartner, endsOfNode } from "@/features/graph/partners";
 import { targetOfNode } from "@/features/graph/target";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
-import { buildDetail, linePath, traceLinks, type DetailBox, type DetailRow, type Side } from "../../graph/detail";
-import { collectFlows, isInFlow, LINK_KINDS, linksOf, serviceKey, type End, type Scope } from "@/features/graph/model";
+import { buildDetail, linePath, traceLinks, type DetailBox, type DetailLine, type DetailRow, type Side } from "../../graph/detail";
+import { collectFlows, isInFlow, isUnflowed, LINK_KINDS, linksOf, serviceKey, type End, type Scope } from "@/features/graph/model";
 import { boundsOf } from "@/features/graph/route";
 import type { ConnectionGraph } from "@/features/graph/useConnectionGraph";
 import { useConnect, type Place } from "../Connect/useConnect";
 import CreateFlowButton from "../ConnectionCanvas/CreateFlowButton";
-import ConnectionCanvas, { LitFlow } from "../ConnectionCanvas/ConnectionCanvas";
+import ConnectionCanvas, { LitFlow, ToolButton } from "../ConnectionCanvas/ConnectionCanvas";
 import LinePanel from "../ConnectionCanvas/LinePanel";
 import { PANEL_ASIDE } from "@/features/graph/components/Panel";
 import Unconnected from "../ConnectionCanvas/Unconnected";
+import PickPanel from "../ConnectionCanvas/PickPanel";
+import { useFlowPick } from "../ConnectionCanvas/useFlowPick";
 import { useLitFlow } from "../ConnectionCanvas/useLitFlow";
 import { usePlaces } from "../ConnectionCanvas/usePlaces";
 import { useTrail } from "../ConnectionCanvas/useTrail";
-import { ArrowHeads, LINK_COLORS } from "@/features/graph/components/KindMark";
+import { ArrowHeads, LINK_COLORS, UNFLOWED_COLOR } from "@/features/graph/components/KindMark";
 import DetailCard, { type DetailCardNode } from "./DetailCard";
+import canvasStyles from "@/features/graph/components/canvas.module.scss";
 import styles from "./ServiceDetail.module.scss";
 
 const nodeTypes: NodeTypes = { card: DetailCard };
+const LINE_COLORS = { unflowed: UNFLOWED_COLOR, ...LINK_COLORS };
 const SIDES: Side[] = ["in", "own", "out"];
 
+const lacksFlow = ({ links }: Pick<DetailLine, "links">): boolean => links.some((link) => isUnflowed(link.edges));
 const matches = (row: DetailRow, needle: string) => [row.end, ...row.far].some((end) => end.label.toLowerCase().includes(needle));
 
 type Props = { data: ConnectionGraph; projectId: string; projectRef: ProjectRef; open: Scope };
@@ -79,6 +85,13 @@ export default function ServiceDetail({ data, projectId, projectRef, open }: Pro
     chooseLine(key === line?.key ? null : key);
     setHot(null);
   };
+  const pick = useFlowPick(projectId, data.edges);
+  const clickLine = (entry: DetailLine, event: MouseEvent) => {
+    if (!pick.isMeant(event)) return openLine(entry.key);
+    // The line that was open is the first of them.
+    pick.toggle(!pick.isOn && line && line.key !== entry.key ? [...line.links, ...entry.links] : entry.links);
+    chooseLine(null);
+  };
   /** A row is its element; the name of a box all of what it stands for. */
   const placeAt = ({ node, row }: Place) => {
     const end = row === undefined ? undefined : (graph.ends.get(row) ?? rows.find((entry) => entry.end.key === row)?.end);
@@ -88,7 +101,7 @@ export default function ServiceDetail({ data, projectId, projectRef, open }: Pro
     const id = box.side === "own" ? open.id : "nodeId" in box.head ? box.head.nodeId : undefined;
     return { ends: id ? endsOfNode(graph, id) : box.rows.map((entry) => entry.end), name: "name" in box.head ? box.head.name : t("connect.several", { count: box.rows.length }) };
   };
-  const connect = useConnect({ projectId, data, at: placeAt, onMade: setMade, onAsk: () => chooseLine(null) });
+  const connect = useConnect({ projectId, data, at: placeAt, onMade: (keys) => (pick.isOn ? pick.add([...keys]) : setMade(keys)), onAsk: () => chooseLine(null) });
   const { drawing } = connect;
   const toggleUnused = useCallback(() => setUnfolded((before) => !before), []);
   const isDimmed = useCallback((row: DetailRow) => (drawing ? !canPartner(drawing, row.end) && !drawing.ends.includes(row.end) : lit !== undefined && row.key !== hot?.key && !(needle && !line && matches(row, needle)) && !row.links.some((link) => lit.has(link))), [drawing, lit, hot, needle, line]);
@@ -112,21 +125,25 @@ export default function ServiceDetail({ data, projectId, projectRef, open }: Pro
     const drawn = detail.lines.filter((entry) => (entry.reach !== undefined) === inside).map((entry) => ({ ...entry, path: linePath(entry, boxes) }));
     return (
       <>
+        {drawn.filter((entry) => pick.has(entry.links)).map(({ key, path }) => (
+          <path key={key} d={path} className={styles.picked} />
+        ))}
         {drawn.map(({ key, kind, path, links: calls }) => {
+          const color = lacksFlow({ links: calls }) ? "unflowed" : kind;
           const on = !lit || calls.some((link) => lit.has(link));
           return (
             <path
               key={key}
               d={path}
               className={on ? (lit ? styles.lineLit : undefined) : styles.lineDimmed}
-              stroke={LINK_COLORS[kind]}
+              stroke={LINE_COLORS[color]}
               strokeDasharray={kind === "event" ? "6 5" : undefined}
-              markerEnd={`url(#${marker}-${kind})`}
+              markerEnd={`url(#${marker}-${color})`}
             />
           );
         })}
-        {drawn.map(({ key, path }) => (
-          <path key={key} d={path} className={`${styles.hit} ${inside ? styles.hitInside : ""}`} data-line={key} onClick={() => openLine(key)} />
+        {drawn.map((entry) => (
+          <path key={entry.key} d={entry.path} className={`${styles.hit} ${inside ? styles.hitInside : ""}`} data-line={entry.key} onClick={(event) => clickLine(entry, event)} />
         ))}
       </>
     );
@@ -147,7 +164,7 @@ export default function ServiceDetail({ data, projectId, projectRef, open }: Pro
       flowId={flow?.id}
       size={detail}
       bounds={boundsOf(boxes.values())}
-      aside={line || connect.isAsking ? PANEL_ASIDE : 0}
+      aside={line || pick.isOn || connect.isAsking ? PANEL_ASIDE : 0}
       list={{ at: ownBox.y + (wanted?.y ?? 0) }}
       nodes={nodes}
       nodeTypes={nodeTypes}
@@ -162,16 +179,30 @@ export default function ServiceDetail({ data, projectId, projectRef, open }: Pro
         },
         placeholder: t("detail.search"),
       }}
-      tools={flow && <LitFlow name={flow.name} onClear={() => chooseFlow()} />}
-      legend={kinds.map((kind) => (
-        <LegendKind key={kind} kind={kind} />
-      ))}
+      tools={
+        <>
+          <ToolButton on={pick.isOn} title={t("choose.key")} onClick={() => (pick.isOn ? pick.stop() : pick.start())}>
+            <ListChecks size={13} aria-hidden />
+            {t("choose.tool")}
+          </ToolButton>
+          {flow && <LitFlow name={flow.name} onClear={() => chooseFlow()} />}
+        </>
+      }
+      legend={
+        <>
+          {kinds.map((kind) => (
+            <LegendKind key={kind} kind={kind} />
+          ))}
+          {detail.lines.some(lacksFlow) && <span className={canvasStyles.legendUnflowed}>{t("list.unflowed")}</span>}
+        </>
+      }
       over={
         <>
-          {own.length === 0 && (
+          {pick.isOn && !connect.isAsking && <PickPanel projectId={projectId} projectRef={projectRef} edges={data.edges} pick={pick} />}
+          {own.length === 0 && !pick.isOn && (
             <Unconnected projectId={projectId} projectRef={projectRef} title={t("element.empty")} accessHref={ROUTES.projectAccess(projectRef, tool ? { by: "receiver", of: refKey(tool) } : { of: serviceKey(open.id) })} data={data} open={open} />
           )}
-          {line && (
+          {line && !pick.isOn && (
             <LinePanel
               projectId={projectId}
               projectRef={projectRef}
@@ -179,6 +210,10 @@ export default function ServiceDetail({ data, projectId, projectRef, open }: Pro
               directions={[{ label: t("pair.behind"), links: line.links }]}
               flowId={flow?.id}
               onFlow={chooseFlow}
+              onChoose={() => {
+                pick.start(line.links);
+                chooseLine(null);
+              }}
               onClose={() => openLine(null)}
             />
           )}
@@ -190,7 +225,7 @@ export default function ServiceDetail({ data, projectId, projectRef, open }: Pro
         </h3>
       ))}
       <svg className={styles.lines} aria-hidden>
-        <ArrowHeads id={marker} colors={LINK_COLORS} />
+        <ArrowHeads id={marker} colors={LINE_COLORS} />
         {drawLines(false)}
       </svg>
       <svg className={`${styles.lines} ${styles.linesInside}`} aria-hidden>
