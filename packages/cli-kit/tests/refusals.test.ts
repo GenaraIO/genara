@@ -73,6 +73,13 @@ describe('explainRefusal', () => {
   });
 });
 
+describe('a plugin nobody has', () => {
+  it('points at the commands that list plugins', () => {
+    const answer = explainRefusal({ method: 'PATCH', path: '/project-service/p-1/plugins/genara/nest', status: 404, body: { code: 'ERR_PLUGIN_NOT_FOUND' } });
+    expect(JSON.stringify(answer)).toContain('genara plugin list');
+  });
+});
+
 describe('a word of an earlier version', () => {
   it('is refused with the word it has now', () => {
     const refused = (word: string) => usageError(new CommanderError(1, 'commander.unknownCommand', `error: unknown command '${word}'`), 'genara model').hint;

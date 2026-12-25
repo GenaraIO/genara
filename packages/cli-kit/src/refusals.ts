@@ -85,6 +85,8 @@ export function explainRefusal(input: { method: string; path: string; status: nu
     const what = code.replace(/^ERR_/, '').replace(/_NOT_FOUND$/, '').toLowerCase().replace(/_/g, ' ') || noun;
     // The code names what is missing, which need not be what the path is about: an endpoint naming an unknown data type.
     const missing = what === noun ? resource : (resourceNamed(what) ?? resource);
+    // Plugins are no part of `genara model`.
+    if (missing === 'plugins') return { message: 'this project has no such plugin', hint: '`genara plugin list` shows the catalog, `genara ls` the plugins of this project.' };
     const listed = missing ? `genara model ${missing}` : 'genara model';
     // What is missing is the entry of the path, or one the input names: serviceId for a service.
     const named = what === noun ? id : (input.sent as Record<string, unknown> | undefined)?.[`${toSpecKey(what.replace(/ /g, '-'))}Id`];

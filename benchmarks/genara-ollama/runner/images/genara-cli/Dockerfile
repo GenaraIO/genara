@@ -14,7 +14,7 @@ RUN cd /opt/genara && npm install --no-audit --no-fund --omit=dev && mkdir bin &
 # Plugins come from /opt/genara/plugins only: the registry stays off, the local plugin row sits in the image's database.
 # The probe pulls once in a database of its own, so the agent's database holds no project.
 RUN export PATH=/opt/genara/node/bin:/opt/genara/bin:$PATH GENARA_REGISTRY_URL= && \
-    register='{"method":"POST","segments":["plugin","local"],"body":{"path":"/opt/genara/plugins"}}' && \
+    register='{"method":"POST","segments":["local","plugins"],"body":{"path":"/opt/genara/plugins"}}' && \
     echo "$register" | genara studio api | grep -q '"status":201' && \
     mkdir -p /tmp/probe && cd /tmp/probe && export GENARA_DATA_DIR=/tmp/probe/data GENARA_HOME=/tmp/probe/home && \
     echo "$register" | genara studio api | grep -q '"status":201' && genara init probe --json > /dev/null && \
