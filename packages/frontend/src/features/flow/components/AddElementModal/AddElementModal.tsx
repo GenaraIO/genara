@@ -1,6 +1,6 @@
 "use client";
 
-import { Circle, Clock, Cog, Cylinder, Route, User, Wrench, X } from "lucide-react";
+import { Circle, Clock, Cog, Cylinder, Plus, Route, User, Wrench, X } from "lucide-react";
 import { Select, Textbox, useModalDialog, useModalDraft } from "@/components/ui";
 import { useT } from "@/i18n";
 import { refKey } from "@genara-io/model";
@@ -35,10 +35,12 @@ interface AddElementModalProps {
   /** The refs the flow already shows, by refKey: adding one again shows it apart. */
   present: ReadonlySet<string>;
   onAdd: (ref: ElementRef, position: FlowPosition) => void;
+  /** Asks for an element of this kind that the project does not have yet. */
+  onCreate: (kind: ElementTypeName) => void;
   onClose: () => void;
 }
 
-export default function AddElementModal({ draftKey, palette, position, present, onAdd, onClose }: AddElementModalProps) {
+export default function AddElementModal({ draftKey, palette, position, present, onAdd, onCreate, onClose }: AddElementModalProps) {
   const t = useT("flow");
   const draft = useModalDraft(draftKey);
   const discard = () => {
@@ -109,6 +111,12 @@ export default function AddElementModal({ draftKey, palette, position, present, 
               </Select.Input>
             </Select.Root>
           )}
+
+          <div>
+            <button type="button" className="secondary-button small-button" onClick={() => onCreate(kind)}>
+              <Plus size={14} /> {t(`new.${kind}`)}
+            </button>
+          </div>
 
           {kind === "externalTool" && entries.length > 0 ? (
             <Textbox.Root label={t("add.endpointKey")}>

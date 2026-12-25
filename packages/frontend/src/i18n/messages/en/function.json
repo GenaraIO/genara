@@ -10,6 +10,7 @@
   "service.search": "Search services…",
   "service.none": "No services yet",
   "service.noMatch": "No matches",
+  "service.new": "New service",
   "service.helper": "The service runs it. Within one workload it is called in process, across workloads over the network.",
   "cronJob.eyebrow.new": "NEW JOB",
   "cronJob.eyebrow.edit": "EDIT JOB",

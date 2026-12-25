@@ -26,11 +26,12 @@ interface Props {
   endpoint?: EndpointResponse;
   initialServiceId?: string;
   onClose: () => void;
+  onCreated?: (endpoint: EndpointResponse) => void;
 }
 
-export default function EndpointModal({ projectId, endpoint, initialServiceId = "", onClose }: Props) {
+export default function EndpointModal({ projectId, endpoint, initialServiceId = "", onClose, onCreated }: Props) {
   const t = useT("endpoint");
-  const form = useEndpointForm({ projectId, endpoint, initialServiceId, onClose });
+  const form = useEndpointForm({ projectId, endpoint, initialServiceId, onClose, onCreated });
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const submitLabel = form.isSubmitting

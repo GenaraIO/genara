@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { ConnectionResponse } from "@core/schemas/connection";
 import type { ElementTypeName, FlowPalette } from "@core/schemas/flow";
-import { allowedKeys, applyEdits, buildAccess, buildMatrix, buildTree, levelOf, selectionOf, serviceKey, type AccessState } from "./access";
+import { allowedKeys, applyEdits, buildAccess, buildMatrix, buildTree, levelOf, partnersOf, selectionOf, serviceKey, type AccessState } from "./access";
 import { buildDetail, linePath, traceLinks, type Detail } from "./detail";
 import { layoutGraph, spread } from "./layout";
 import { buildMap } from "./map";
@@ -316,6 +316,13 @@ describe("access", () => {
     const tree = buildTree(graph, state(), "caller", { query: "", onlyUnflowed: true });
     expect(tree.flatMap((section) => section.rows.map((row) => [row.key, row.count]))).toEqual([["service:web", 1]]);
     expect(buildAccess(graph, state(), "caller", cart, { ...all, onlyUnflowed: true }).groups.flatMap((group) => group.rows.map((row) => row.other.label))).toEqual(["GET /products"]);
+  });
+
+  it("offers the kinds that something new may have at the other side", () => {
+    const partners = (by: "caller" | "receiver", key: string) => partnersOf(by, selectionOf(graph, key)!).sort();
+    expect(partners("caller", "service:web")).toEqual(["database", "endpoint", "event", "externalTool", "function"]);
+    expect(partners("caller", "cronJob:nightly")).toEqual(["function"]);
+    expect(partners("receiver", "database:db")).toEqual(["endpoint", "function"]);
   });
 
   it("fills the matrix by service, database level and flow warning", () => {

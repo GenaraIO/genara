@@ -2,7 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { refKey } from "@genara-io/model";
+import { NewElementMenu, type NewElement } from "@/features/new-element";
 import { useT } from "@/i18n";
+import type { ElementTypeName } from "@core/schemas/flow";
 import type { ProjectRef } from "@/utils/routes";
 import { ROUTES } from "@/utils/routes";
 import { buildTree, callersOf, receiversOf, selectionOf, type AccessFilter, type AccessState, type By, type Level } from "../../graph/access";
@@ -19,21 +22,28 @@ type Props = { projectId: string; projectRef: ProjectRef };
 export default function AccessScreen({ projectId, projectRef }: Props) {
   const { data, isError } = useConnectionGraph(projectId);
   const { state, change } = useAccessDraft(projectId, data);
-  return data ? <Access data={data} state={state} change={change} projectRef={projectRef} /> : <GraphState isError={isError} />;
+  return data ? <Access data={data} state={state} change={change} projectId={projectId} projectRef={projectRef} /> : <GraphState isError={isError} />;
 }
 
 const NO_FILTER: AccessFilter = { query: "", type: "all", onlyAllowed: false, onlyUnflowed: false };
 const VIEWS = ["caller", "receiver", "matrix"] as const;
+const ELEMENTS: ElementTypeName[] = ["endpoint", "function", "event", "database", "externalTool", "actor", "cronJob"];
+/** Without one of these there is nothing to allow. */
+const FIRST_ELEMENTS: ElementTypeName[] = ["endpoint", "function", "event"];
+/** The kinds that stand on one side only. */
+const ONLY_SIDE: Partial<Record<ElementTypeName, By>> = { database: "receiver", actor: "caller", cronJob: "caller" };
 
-type AccessProps = { data: ConnectionGraph; state: AccessState; change: (changes: Record<string, Level>) => void; projectRef: ProjectRef };
+type AccessProps = { data: ConnectionGraph; state: AccessState; change: (changes: Record<string, Level>) => void; projectId: string; projectRef: ProjectRef };
 
-function Access({ data: { graph }, state, change, projectRef }: AccessProps) {
+function Access({ data: { graph }, state, change, projectId, projectRef }: AccessProps) {
   const t = useT("connection");
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [matrix, setMatrix] = useState(false);
   const [filter, setFilter] = useState<AccessFilter>(NO_FILTER);
   const [treeQuery, setTreeQuery] = useState("");
+  /** The element created here last, which comes into view. */
+  const [created, setCreated] = useState<string>();
   // What is chosen is in the address: the graph and the matrix lead here, and the page can be sent to someone.
   const by: By = searchParams.get("by") === "receiver" ? "receiver" : "caller";
   const onlyUnflowed = searchParams.get("unflowed") === "true";
@@ -54,12 +64,28 @@ function Access({ data: { graph }, state, change, projectRef }: AccessProps) {
 
   const go = (view: { by?: By; of?: string; unflowed?: boolean }, next: Partial<AccessFilter> = {}) => {
     setMatrix(false);
+    setCreated(undefined);
     setFilter({ ...NO_FILTER, ...next });
     const url = ROUTES.projectAccess(projectRef, { by: view.by ?? by, of: view.of, unflowed: view.unflowed ?? onlyUnflowed });
     window.history.replaceState(null, "", `${pathname}${url.includes("?") ? url.slice(url.indexOf("?")) : ""}`);
   };
 
-  if (graph.services.every((service) => service.elements.length === 0) && graph.outside.event.length === 0) return <p className={styles.nothing}>{t("access.noElements")}</p>;
+  // What was created opens, on the side it can stand on, ready to be given access.
+  const openCreated = (element: NewElement) => {
+    const key = refKey(element);
+    setTreeQuery("");
+    go({ by: ONLY_SIDE[element.type] ?? by, of: key, unflowed: false });
+    setCreated(key);
+  };
+  const createMenu = (types: ElementTypeName[]) => <NewElementMenu projectId={projectId} label={t("create.open")} types={types} onCreated={openCreated} />;
+
+  if (graph.services.every((service) => service.elements.length === 0) && graph.outside.event.length === 0)
+    return (
+      <div className={styles.nothing}>
+        <p>{t("access.noElements")}</p>
+        {createMenu(FIRST_ELEMENTS)}
+      </div>
+    );
 
   const view = matrix ? "matrix" : by;
   return (
@@ -78,6 +104,7 @@ function Access({ data: { graph }, state, change, projectRef }: AccessProps) {
           ))}
         </div>
         <p>{t(matrix ? "by.matrixRule" : "by.rule")}</p>
+        {createMenu(ELEMENTS)}
       </div>
       {matrix ? (
         <AccessMatrix graph={graph} state={state} onOpen={go} />
@@ -90,10 +117,26 @@ function Access({ data: { graph }, state, change, projectRef }: AccessProps) {
             onQueryChange={setTreeQuery}
             selected={selection?.key}
             selectedService={selection?.end?.serviceId ?? selection?.service?.id}
+            created={created}
             onSelect={(key) => go({ of: key }, { onlyAllowed: filter.onlyAllowed })}
           />
           {selection ? (
-            <AccessList key={`${by} ${selection.key}`} graph={graph} state={state} by={by} selection={selection} filter={{ ...filter, onlyUnflowed }} onFilterChange={setFilter} onChange={change} />
+            <AccessList
+              key={`${by} ${selection.key}`}
+              projectId={projectId}
+              graph={graph}
+              state={state}
+              by={by}
+              selection={selection}
+              filter={{ ...filter, onlyUnflowed }}
+              created={created}
+              onFilterChange={setFilter}
+              onChange={change}
+              onCreated={(key) => {
+                go({ of: selection.key, unflowed: false });
+                setCreated(key);
+              }}
+            />
           ) : (
             <p className={styles.nothing}>{t(onlyUnflowed ? "access.allInFlows" : "access.nothing")}</p>
           )}

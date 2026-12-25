@@ -30,6 +30,7 @@ export function useEventMutations(projectId: string) {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: qk.events(projectId) }),
       queryClient.invalidateQueries({ queryKey: qk.eventCanDeletePrefix(projectId) }),
+      queryClient.invalidateQueries({ queryKey: qk.flowPalette(projectId) }),
     ]);
 
   const create = useMutation({

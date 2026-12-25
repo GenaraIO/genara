@@ -4,10 +4,12 @@ import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft, GitBranch, LayoutGrid, Pencil, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { refKey } from "@genara-io/model";
+import type { ElementTypeName } from "@core/schemas/flow";
 import { EndpointModal, useServiceEndpoints } from "@/features/endpoint";
 import { EventModal, useEvents } from "@/features/event";
 import { FunctionModal, useProjectFunctions } from "@/features/function";
 import { useConnections } from "@/features/connection";
+import { NewElementDialog } from "@/features/new-element";
 import { useProjectAddress, useProjectId } from "@/features/project";
 import {
   AddElementModal,
@@ -42,6 +44,7 @@ export default function FlowDetailPage() {
   const palette = useFlowPalette(projectId);
   const { data: connections = [] } = useConnections(projectId);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [creating, setCreating] = useState<ElementTypeName | null>(null);
   const { data: functions = [] } = useProjectFunctions(projectId);
   const { data: events = [] } = useEvents(projectId);
   const [opened, setOpened] = useState<{ kind: "function" | "endpoint" | "event"; id: string } | null>(null);
@@ -207,7 +210,19 @@ export default function FlowDetailPage() {
           position={nextPosition(doc.graph)}
           present={present}
           onAdd={doc.add}
+          onCreate={(kind) => {
+            close();
+            setCreating(kind);
+          }}
           onClose={close}
+        />
+      ) : null}
+      {creating ? (
+        <NewElementDialog
+          projectId={projectId}
+          type={creating}
+          onCreated={({ type, id }) => doc.add({ type, id }, nextPosition(doc.graph))}
+          onClose={() => setCreating(null)}
         />
       ) : null}
     </div>

@@ -6,10 +6,10 @@ import { translate, useT } from "@/i18n";
 import type { ActorResponse } from "@core/schemas/connection";
 import { useActorMutations } from "../hooks";
 
-type Props = { projectId: string; actor?: ActorResponse; onClose: () => void };
+type Props = { projectId: string; actor?: ActorResponse; onClose: () => void; onCreated?: (actor: ActorResponse) => void };
 
 /** A role actor: a caller whose verified token carries the role. The role defaults to the name. */
-export default function ActorModal({ projectId, actor, onClose }: Props) {
+export default function ActorModal({ projectId, actor, onClose, onCreated }: Props) {
   const t = useT("connection");
   const isEdit = Boolean(actor);
   const { create, update } = useActorMutations(projectId);
@@ -21,7 +21,7 @@ export default function ActorModal({ projectId, actor, onClose }: Props) {
   const save = async () => {
     const data = { name: name.trim(), ...(role.trim() ? { role: role.trim() } : {}) };
     if (actor) await update.mutateAsync({ id: actor.id, data: { ...data, description: description.trim() || null } });
-    else await create.mutateAsync({ ...data, ...(description.trim() ? { description: description.trim() } : {}) });
+    else onCreated?.(await create.mutateAsync({ ...data, ...(description.trim() ? { description: description.trim() } : {}) }));
     return translate("connection", isEdit ? "actors.saved" : "actors.created", { name: data.name });
   };
   const title = t(isEdit ? "actors.editTitle" : "actors.newTitle");

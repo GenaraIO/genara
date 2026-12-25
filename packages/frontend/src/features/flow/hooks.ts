@@ -10,6 +10,7 @@ import { apiErrorMessage } from "@/utils/apiError";
 import { invalidateGraph } from "@/features/connection/hooks";
 import type { CreateFlowRequest, FlowPosition, UpdateFlowRequest } from "@core/schemas/flow";
 import { createFlow, deleteFlow, getFlowPalette, getFlowState, getFlows, layoutFlow, saveFlowCanvas, updateFlow } from "./api";
+import { nextPosition } from "./canvas";
 import {
   addEdge,
   addNode,
@@ -25,6 +26,8 @@ import {
   type ElementRef,
   type FlowGraph,
 } from "./doc";
+
+const EMPTY_GRAPH: FlowGraph = { nodes: [], edges: [] };
 
 export function useFlows(projectId: string | undefined) {
   return useQuery({
@@ -45,7 +48,18 @@ export function useFlowMutations(projectId: string) {
   // exact: the state queries share the prefix, and refetching one would reset an open canvas.
   const invalidate = () => queryClient.invalidateQueries({ queryKey: qk.flows(projectId), exact: true });
 
-  const create = useMutation({ mutationFn: (data: CreateFlowRequest) => createFlow(projectId, data), onSuccess: invalidate });
+  const create = useMutation({
+    mutationFn: async ({ data, shows }: { data: CreateFlowRequest; shows?: ElementRef }) => {
+      const flow = await createFlow(projectId, data);
+      if (shows) {
+        const canvas = { nodes: { [crypto.randomUUID()]: { ref: shows, position: nextPosition(EMPTY_GRAPH) } }, edges: {} };
+        // The flow is there either way; trying again would ask for a second one of this name.
+        await saveFlowCanvas(projectId, flow.id, canvas).catch((e) => toast.error(apiErrorMessage(e, "ERR_CLIENT_FLOW_SAVE_FAILED")));
+      }
+      return flow;
+    },
+    onSuccess: invalidate,
+  });
   const update = useMutation({
     mutationFn: (vars: { id: string; data: UpdateFlowRequest }) => updateFlow(projectId, vars.id, vars.data),
     // Also on error: a save the server only partly applied still changed what is stored.
@@ -56,8 +70,6 @@ export function useFlowMutations(projectId: string) {
 
   return { create, update, remove };
 }
-
-const EMPTY_GRAPH: FlowGraph = { nodes: [], edges: [] };
 
 // The canvas is a local copy of the saved one until it is saved.
 export function useFlowDoc(projectId: string, flowId: string | undefined) {

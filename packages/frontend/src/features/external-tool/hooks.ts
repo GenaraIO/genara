@@ -3,7 +3,7 @@
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { qk } from "@/api/queryKeys";
 import type { ExternalToolBody } from "@core/schemas/external-tool";
-import { invalidateGraph } from "@/features/connection";
+import { invalidateGraph } from "@/features/connection/hooks";
 import { createExternalTool, deleteExternalTool, getExternalTools, updateExternalTool } from "./api";
 
 export function useExternalTools(projectId: string | undefined) {
@@ -12,11 +12,8 @@ export function useExternalTools(projectId: string | undefined) {
 
 export function useExternalToolMutations(projectId: string) {
   const queryClient = useQueryClient();
-  const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: qk.externalTools(projectId) });
-    // Flow boxes and connections name the tool, and a delete takes its connections with it.
-    invalidateGraph(queryClient, projectId);
-  };
+  // Flow boxes and connections name the tool, and a delete takes its connections with it.
+  const invalidate = () => Promise.all([queryClient.invalidateQueries({ queryKey: qk.flowPalette(projectId) }), invalidateGraph(queryClient, projectId)]);
   const create = useMutation({ mutationFn: (data: ExternalToolBody) => createExternalTool(projectId, data), onSuccess: invalidate });
   const update = useMutation({
     mutationFn: (vars: { id: string; data: Partial<ExternalToolBody> }) => updateExternalTool(projectId, vars.id, vars.data),

@@ -12,6 +12,7 @@ import { boundsOf, cardRoutes, type Box } from "../../graph/route";
 import { useConnectionTrailStore } from "@/store/connectionTrailStore";
 import type { ConnectionGraph } from "../../useConnectionGraph";
 import ConnectionCanvas, { LegendKind, LitFlow, ToolButton } from "../ConnectionCanvas/ConnectionCanvas";
+import Unconnected from "../ConnectionCanvas/Unconnected";
 import canvasStyles from "../ConnectionCanvas/ConnectionCanvas.module.scss";
 import LinePanel from "../ConnectionCanvas/LinePanel";
 import { PANEL_ASIDE } from "../ConnectionCanvas/Panel";
@@ -221,15 +222,7 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
       over={
         <>
           {(edges.length === 0 || (element && map.pairs.length === 0)) && (
-            <div className={styles.empty}>
-              <span>
-                <strong>{t(element ? "element.empty" : "map.emptyTitle")}</strong>
-                {t("map.emptyText")}
-              </span>
-              <Link href={accessHref} className="cta-button medium-button">
-                {t("map.emptyAction")}
-              </Link>
-            </div>
+            <Unconnected projectId={projectId} projectRef={projectRef} title={t(element ? "element.empty" : "map.emptyTitle")} accessHref={accessHref} shows={element?.ref} />
           )}
           {pair && (
             <LinePanel projectRef={projectRef} title={t("map.pair", { a: names.get(pair.a)!, b: names.get(pair.b)! })} directions={directionsOf(pair)} flowId={flow?.id} onFlow={chooseFlow} onClose={() => togglePair(null)} />

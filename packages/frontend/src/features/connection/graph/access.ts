@@ -117,7 +117,13 @@ export type AccessGroup = {
 
 export type AccessFilter = { query: string; type: ElementTypeName | "all"; onlyAllowed: boolean; onlyUnflowed: boolean };
 
-export const keyFor = (by: By, own: End, other: End): string => (by === "caller" ? pairKey(own, other) : pairKey(other, own));
+export const keyFor = (by: By, own: Pick<End, "key">, other: Pick<End, "key">): string => (by === "caller" ? pairKey(own, other) : pairKey(other, own));
+
+const ALL_TYPES = Object.keys(CONNECTION_TARGETS) as ElementTypeName[];
+
+/** The kinds that something of the choice could be connected with on the other side. */
+export const partnersOf = (by: By, selection: Selection): ElementTypeName[] =>
+  ALL_TYPES.filter((type) => selection.mine.some((own) => (by === "caller" ? pairAllowed(own.type, type) : pairAllowed(type, own.type))));
 
 const HIGHEST: Record<Level, number> = { "": 0, on: 1, read: 1, readwrite: 2 };
 

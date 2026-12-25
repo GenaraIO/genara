@@ -2,8 +2,10 @@
 
 import { useCallback, useId, useMemo, useState } from "react";
 import type { NodeTypes } from "@xyflow/react";
+import { refKey, type ElementRef } from "@genara-io/model";
 import { useT } from "@/i18n";
-import type { ProjectRef } from "@/utils/routes";
+import { ROUTES, type ProjectRef } from "@/utils/routes";
+import { serviceKey } from "../../graph/access";
 import { buildDetail, linePath, traceLinks, type DetailBox, type DetailRow, type Side } from "../../graph/detail";
 import { collectFlows, isInFlow, LINK_KINDS, linksOf, type End, type Scope } from "../../graph/model";
 import { boundsOf } from "../../graph/route";
@@ -11,6 +13,7 @@ import type { ConnectionGraph } from "../../useConnectionGraph";
 import ConnectionCanvas, { LegendKind, LitFlow } from "../ConnectionCanvas/ConnectionCanvas";
 import LinePanel from "../ConnectionCanvas/LinePanel";
 import { PANEL_ASIDE } from "../ConnectionCanvas/Panel";
+import Unconnected from "../ConnectionCanvas/Unconnected";
 import { useLitFlow } from "../ConnectionCanvas/useLitFlow";
 import { usePlaces } from "../ConnectionCanvas/usePlaces";
 import { useTrail } from "../ConnectionCanvas/useTrail";
@@ -79,6 +82,7 @@ export default function ServiceDetail({ data: { graph, links }, projectId, proje
     [detail, boxes, places.moved, projectRef, flow, isDimmed, toggleUnused],
   );
 
+  const tool: ElementRef | undefined = open.kind === "tool" ? { type: "externalTool", id: open.id } : undefined;
   const kinds = LINK_KINDS.filter((kind) => detail.lines.some((entry) => entry.kind === kind));
   const homeName = (end: End) => graph.services.find((service) => service.id === end.serviceId)?.name ?? end.label;
   // A column has a title as long as it is one.
@@ -136,16 +140,21 @@ export default function ServiceDetail({ data: { graph, links }, projectId, proje
         <LegendKind key={kind} kind={kind} />
       ))}
       over={
-        line && (
-          <LinePanel
-            projectRef={projectRef}
-            title={t("map.pair", { a: homeName(line.links[0]!.from), b: homeName(line.links[0]!.to) })}
-            directions={[{ label: t("pair.behind"), links: line.links }]}
-            flowId={flow?.id}
-            onFlow={chooseFlow}
-            onClose={() => openLine(null)}
-          />
-        )
+        <>
+          {own.length === 0 && (
+            <Unconnected projectId={projectId} projectRef={projectRef} title={t("element.empty")} accessHref={ROUTES.projectAccess(projectRef, tool ? { by: "receiver", of: refKey(tool) } : { of: serviceKey(open.id) })} shows={tool} />
+          )}
+          {line && (
+            <LinePanel
+              projectRef={projectRef}
+              title={t("map.pair", { a: homeName(line.links[0]!.from), b: homeName(line.links[0]!.to) })}
+              directions={[{ label: t("pair.behind"), links: line.links }]}
+              flowId={flow?.id}
+              onFlow={chooseFlow}
+              onClose={() => openLine(null)}
+            />
+          )}
+        </>
       }>
       {columns.map(({ side, x, y }) => (
         <h3 key={side} className={styles.column} style={{ left: x, top: y - 26 }}>

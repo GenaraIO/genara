@@ -6,6 +6,7 @@ import { useT } from "@/i18n";
 import type { By, TreeSection } from "../../graph/access";
 import type { End } from "../../graph/model";
 import { EndMark, EndName, KindMark } from "../KindMark";
+import { showWhole } from "./showWhole";
 import styles from "./AccessScreen.module.scss";
 
 type Props = {
@@ -16,17 +17,19 @@ type Props = {
   selected?: string;
   /** The service of the choice, which stands open. */
   selectedService?: string;
+  /** Just created: scrolled into view. */
+  created?: string;
   onSelect: (key: string) => void;
 };
 
 /** Every element that can stand on this side, services foldable into their endpoints and functions. */
-export default function AccessTree({ sections, by, query, onQueryChange, selected, selectedService, onSelect }: Props) {
+export default function AccessTree({ sections, by, query, onQueryChange, selected, selectedService, created, onSelect }: Props) {
   const t = useT("connection");
   const [folded, setFolded] = useState<Readonly<Record<string, boolean>>>({});
   const find = t(by === "caller" ? "tree.findCaller" : "tree.findReceiver");
 
   const row = (key: string, count: number, label: { end: End } | { service: string }, nested: boolean) => (
-    <button type="button" className={[styles.treeRow, nested ? styles.treeNested : "", key === selected ? styles.treeSelected : "", count === 0 ? styles.treeEmpty : ""].join(" ")} aria-pressed={key === selected} onClick={() => onSelect(key)}>
+    <button type="button" ref={key === created ? showWhole : undefined} className={[styles.treeRow, nested ? styles.treeNested : "", key === selected ? styles.treeSelected : "", count === 0 ? styles.treeEmpty : ""].join(" ")} aria-pressed={key === selected} onClick={() => onSelect(key)}>
       {"end" in label ? (
         <>
           <EndMark end={label.end} size={13} />

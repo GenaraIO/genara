@@ -3,11 +3,14 @@
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Checkbox } from "@/components/ui";
+import { refKey } from "@genara-io/model";
+import { NewElementMenu, type NewElement } from "@/features/new-element";
 import { useT } from "@/i18n";
 import type { ElementTypeName } from "@core/schemas/flow";
-import { buildAccess, keyFor, levelOf, type AccessFilter, type AccessGroup, type AccessRow, type AccessState, type By, type Level, type Selection } from "../../graph/access";
+import { buildAccess, keyFor, levelOf, partnersOf, type AccessFilter, type AccessGroup, type AccessRow, type AccessState, type By, type Level, type Selection } from "../../graph/access";
 import { workloadLookup, type End, type Graph } from "../../graph/model";
 import { EndMark, EndName, kindClass, KindMark } from "../KindMark";
+import { showWhole } from "./showWhole";
 import styles from "./AccessScreen.module.scss";
 
 const TYPES: ElementTypeName[] = ["endpoint", "function", "event", "database", "externalTool", "actor", "cronJob"];
@@ -16,17 +19,21 @@ const LEVELS = ["", "read", "readwrite"] as const;
 const OPEN_ALL_ROWS = 150;
 
 type Props = {
+  projectId: string;
   graph: Graph;
   state: AccessState;
   by: By;
   selection: Selection;
   filter: AccessFilter;
   onFilterChange: (filter: AccessFilter) => void;
+  /** Just created: scrolled into view. */
+  created?: string;
   onChange: (changes: Record<string, Level>) => void;
+  onCreated: (key: string) => void;
 };
 
 /** Everything the choice could be connected with. An element is ticked row by row; a service shows the sum of its elements. */
-export default function AccessList({ graph, state, by, selection, filter, onFilterChange, onChange }: Props) {
+export default function AccessList({ projectId, graph, state, by, selection, filter, created, onFilterChange, onChange, onCreated }: Props) {
   const t = useT("connection");
   const [folded, setFolded] = useState<Readonly<Record<string, boolean>>>({});
   const [openRow, setOpenRow] = useState<string | null>(null);
@@ -37,6 +44,17 @@ export default function AccessList({ graph, state, by, selection, filter, onFilt
   const name = selection.service?.name ?? selection.end!.label;
   const allOpen = groups.reduce((sum, group) => sum + group.rows.length, 0) <= OPEN_ALL_ROWS;
   const empty = filter.query.trim() ? t("access.noMatch", { query: filter.query.trim() }) : filter.onlyUnflowed ? t("access.allInFlows") : filter.onlyAllowed ? t("access.noneAllowed") : t("access.noneOfKind");
+
+  // It was created to be connected: an element gets it as an unsaved change, a service first asks which of its elements.
+  const connectCreated = (element: NewElement) => {
+    const key = refKey(element);
+    const { end } = selection;
+    if (end) onChange({ [keyFor(by, end, { key })]: element.type === "database" || end.type === "database" ? "read" : "on" });
+    else setOpenRow(key);
+    setFolded({ ...folded, [element.serviceId ?? element.type]: false });
+    onCreated(key);
+  };
+  const partners = partnersOf(by, selection);
 
   const workloadHint = (group: AccessGroup): string => {
     const workload = graph.workloads.find((entry) => entry.id === group.service?.workloadId);
@@ -75,6 +93,7 @@ export default function AccessList({ graph, state, by, selection, filter, onFilt
               {t("access.onlyAllowed")}
             </button>
           </div>
+          <NewElementMenu projectId={projectId} label={t("create.allow")} hint={t("create.allowHint", { name })} types={TYPES.filter((entry) => partners.includes(entry))} onCreated={connectCreated} />
         </div>
       </header>
       <div className={styles.listScroll}>
@@ -107,6 +126,7 @@ export default function AccessList({ graph, state, by, selection, filter, onFilt
                     selection={selection}
                     name={name}
                     open={openRow === row.other.key}
+                    created={created === row.other.key}
                     onOpen={() => setOpenRow(openRow === row.other.key ? null : row.other.key)}
                     onChange={(own, level) => onChange({ [keyFor(by, own, row.other)]: level })}
                   />
@@ -145,9 +165,6 @@ function GroupHead({ group, title, hint, open, onFold, onAll }: GroupHeadProps) 
   );
 }
 
-/** What opens at the lower edge moves into view. */
-const showWhole = (element: HTMLElement | null) => element?.scrollIntoView({ block: "nearest" });
-
 type RowProps = {
   row: AccessRow;
   by: By;
@@ -155,11 +172,12 @@ type RowProps = {
   selection: Selection;
   name: string;
   open: boolean;
+  created: boolean;
   onOpen: () => void;
   onChange: (own: End, level: Level) => void;
 };
 
-function Row({ row, by, state, selection, name, open, onOpen, onChange }: RowProps) {
+function Row({ row, by, state, selection, name, open, created, onOpen, onChange }: RowProps) {
   const t = useT("connection");
   const { other } = row;
   const isDatabase = other.type === "database" || selection.end?.type === "database";
@@ -170,7 +188,7 @@ function Row({ row, by, state, selection, name, open, onOpen, onChange }: RowPro
   const kind = isDatabase && selection.service && row.level !== "" && row.level !== "on" ? t(`level.${row.level}`) : t(`link.${row.kind}`);
 
   return (
-    <div className={`${styles.row} ${open ? styles.rowOpen : ""} ${on ? "" : styles.rowOff}`}>
+    <div ref={created ? showWhole : undefined} className={`${styles.row} ${open ? styles.rowOpen : ""} ${on ? "" : styles.rowOff}`}>
       <div className={styles.rowLine}>
         {selection.end && !isDatabase ? (
           <Checkbox className={styles.rowTick}>

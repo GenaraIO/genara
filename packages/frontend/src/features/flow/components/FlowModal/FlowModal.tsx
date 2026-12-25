@@ -5,17 +5,20 @@ import { useEntityForm } from "@/features/drafts";
 import { translate, useT } from "@/i18n";
 import { fieldLimits } from "@/utils/validation";
 import { createFlowSchema, type FlowResponse } from "@core/schemas/flow";
+import type { ElementRef } from "../../doc";
 import { useFlowMutations } from "../../hooks";
 
 const LIMITS = fieldLimits(createFlowSchema.shape);
 interface FlowModalProps {
   projectId: string;
   flow?: FlowResponse;
+  /** The element a new flow starts with. */
+  shows?: ElementRef;
   onClose: () => void;
   onSaved?: (flow: FlowResponse) => void;
 }
 
-export default function FlowModal({ projectId, flow, onClose, onSaved }: FlowModalProps) {
+export default function FlowModal({ projectId, flow, shows, onClose, onSaved }: FlowModalProps) {
   const t = useT("flow");
   const isEdit = Boolean(flow);
   const { create, update } = useFlowMutations(projectId);
@@ -32,7 +35,7 @@ export default function FlowModal({ projectId, flow, onClose, onSaved }: FlowMod
     // A PATCH keeps what it does not receive, so an emptied description is sent empty.
     const saved = flow
       ? await update.mutateAsync({ id: flow.id, data: { ...data, description: description.trim() } })
-      : await create.mutateAsync(data);
+      : await create.mutateAsync({ data, shows });
     onSaved?.(saved);
     return translate("flow", isEdit ? "toast.saved" : "toast.created", { name: saved.name });
   };

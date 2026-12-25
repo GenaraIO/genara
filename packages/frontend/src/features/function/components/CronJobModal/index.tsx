@@ -16,9 +16,10 @@ interface Props {
   projectId: string;
   cronJob?: CronJobResponse;
   onClose: () => void;
+  onCreated?: (cronJob: CronJobResponse) => void;
 }
 
-export default function CronJobModal({ projectId, cronJob, onClose }: Props) {
+export default function CronJobModal({ projectId, cronJob, onClose, onCreated }: Props) {
   const t = useT("function");
   const isEdit = Boolean(cronJob);
   const { create, update } = useCronJobMutations(projectId);
@@ -37,7 +38,7 @@ export default function CronJobModal({ projectId, cronJob, onClose }: Props) {
   const save = async () => {
     const data = { name: name.trim(), description: description.trim(), schedule: schedule.trim(), timezone };
     if (cronJob) await update.mutateAsync({ id: cronJob.id, data });
-    else await create.mutateAsync(data);
+    else onCreated?.(await create.mutateAsync(data));
     return translate("function", isEdit ? "cronJob.toast.saved" : "cronJob.toast.created", { name: data.name });
   };
   const canSave = name.trim() !== "" && scheduleValid && !form.isSubmitting;

@@ -10,6 +10,7 @@
   "service.search": "Services durchsuchen…",
   "service.none": "Noch keine Services",
   "service.noMatch": "Keine Treffer",
+  "service.new": "Neuer Service",
   "service.helper": "Der Service führt sie aus. Innerhalb eines Workloads wird sie direkt aufgerufen, über Workloads hinweg über das Netz.",
   "cronJob.eyebrow.new": "NEUER JOB",
   "cronJob.eyebrow.edit": "JOB BEARBEITEN",

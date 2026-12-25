@@ -45,6 +45,7 @@ interface Params {
   endpoint?: EndpointResponse;
   initialServiceId: string;
   onClose: () => void;
+  onCreated?: (endpoint: EndpointResponse) => void;
 }
 
 // Seeded from the legacy single-type responseBody, so an old endpoint keeps its response.
@@ -55,7 +56,7 @@ function initialResponseDataTypes(endpoint: EndpointResponse | undefined): Respo
     : [];
 }
 
-export function useEndpointForm({ projectId, endpoint, initialServiceId, onClose }: Params) {
+export function useEndpointForm({ projectId, endpoint, initialServiceId, onClose, onCreated }: Params) {
   const isEdit = !!endpoint;
   const { data: services = [] } = useServices(projectId);
   const { data: dataTypes = [] } = useDataTypes(projectId);
@@ -258,7 +259,7 @@ export function useEndpointForm({ projectId, endpoint, initialServiceId, onClose
           },
         });
       } else {
-        await createEndpoint.mutateAsync({
+        const created = await createEndpoint.mutateAsync({
           serviceId,
           data: {
             ...data,
@@ -268,6 +269,7 @@ export function useEndpointForm({ projectId, endpoint, initialServiceId, onClose
             responseDataTypes: responses.length > 0 ? responses : undefined,
           },
         });
+        onCreated?.(created);
       }
       toast.success(translate("endpoint", isEdit ? "toast.saved" : "toast.created", { name: data.name }), {
         detail: `${data.method} ${data.path}`,

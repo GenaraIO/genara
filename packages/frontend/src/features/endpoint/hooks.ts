@@ -87,12 +87,14 @@ export function useEndpointVersions(projectId: string, endpointId: string) {
 export function useEndpointMutations(projectId: string) {
   const queryClient = useQueryClient();
   // The reference map aggregates endpoint references across services, so it goes too.
-  const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: qk.endpointsPrefix(projectId) });
-    queryClient.invalidateQueries({ queryKey: qk.dataTypeReferences(projectId) });
-    // A saved response change must not leave an old delete check behind.
-    queryClient.invalidateQueries({ queryKey: qk.endpointCanDeletePrefix(projectId) });
-  };
+  const invalidate = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: qk.endpointsPrefix(projectId) }),
+      queryClient.invalidateQueries({ queryKey: qk.dataTypeReferences(projectId) }),
+      // A saved response change must not leave an old delete check behind.
+      queryClient.invalidateQueries({ queryKey: qk.endpointCanDeletePrefix(projectId) }),
+      queryClient.invalidateQueries({ queryKey: qk.flowPalette(projectId) }),
+    ]);
 
   const create = useMutation({
     mutationFn: (vars: { serviceId: string; data: CreateEndpointRequest }) =>

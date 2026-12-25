@@ -2,7 +2,7 @@
 
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { qk } from "@/api/queryKeys";
-import { invalidateGraph } from "@/features/connection";
+import { invalidateGraph } from "@/features/connection/hooks";
 import {
   createService,
   deleteService,
