@@ -1,24 +1,20 @@
 "use client";
 
-import { useFlowPalette } from "@/features/graph/hooks";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useParams } from "next/navigation";
-import { ArrowLeft, GitBranch, Pencil, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
-import { refKey } from "@genara-io/model";
-import type { ElementTypeName } from "@core/schemas/flow";
+import { GitBranch, RotateCcw, Save, Trash2 } from "lucide-react";
+import { BackToFlows, DeleteFlowDialog, FlowEditor, useFlowDoc, useFlowMutations, useFlows } from "@/features/flow";
 import { useConnectionGraph } from "@/features/graph/useConnectionGraph";
-import { EditProvider, NewElementDialog } from "@/features/element";
 import { useProjectAddress, useProjectId } from "@/features/project";
-import { AddElementModal, graphServices, nextPosition, useFlowDoc, DeleteFlowDialog, useFlows, flowServices, FlowCanvas, FlowModal } from "@/features/flow";
-import { PageHeader } from "@/components/layout";
 import { ConfirmDialog, ErrorState, LoadingScreen } from "@/components/ui";
 import { errorText, useT } from "@/i18n";
+import { toast } from "@/store/toastStore";
+import { apiErrorCode, apiErrorMessage, apiFieldErrors } from "@/utils/apiError";
 import { useAppRouter } from "@/utils/router";
 import { ROUTES } from "@/utils/routes";
 import { useNamedEntity } from "@/utils/useNamedEntity";
+import type { UpdateFlowRequest } from "@core/schemas/flow";
 import styles from "./page.module.scss";
-
-type Dialog = "edit" | "delete" | "add" | "discard" | null;
 
 export default function FlowDetailPage() {
   const { projectSlug, flowId } = useParams<{ projectSlug: string; flowId: string }>();
@@ -27,29 +23,21 @@ export default function FlowDetailPage() {
   const projectId = useProjectId();
   const { ref } = useProjectAddress(projectSlug);
   const { data: flows, isPending, error } = useFlows(projectId);
-  const palette = useFlowPalette(projectId);
   const connections = useConnectionGraph(projectId);
-  const [dialog, setDialog] = useState<Dialog>(null);
-  const [creating, setCreating] = useState<ElementTypeName | null>(null);
+  const { update } = useFlowMutations(projectId);
+  const [dialog, setDialog] = useState<"delete" | "discard" | null>(null);
+  const [nameError, setNameError] = useState<string>();
 
   const flow = useNamedEntity(flows, flowId, (name) => ROUTES.projectFlow(ref, name)) ?? null;
-  const doc = useFlowDoc(projectId, flow?.id);
-  const present = useMemo(() => new Set(doc.graph.nodes.map((node) => refKey(node.ref))), [doc.graph]);
+  const { save, discard, isSaving, isDiscarding, ...canvas } = useFlowDoc(projectId, flow?.id);
   const close = () => setDialog(null);
-
-  const backButton = (
-    <button className={styles.backButton} onClick={() => router.toProjectFlows(ref)}>
-      <ArrowLeft size={16} />
-      {t("flow.all")}
-    </button>
-  );
 
   if (isPending) return <LoadingScreen />;
 
   if (error || !flow) {
     return (
       <div className={styles.container}>
-        {backButton}
+        <BackToFlows projectRef={ref} />
         <ErrorState
           icon={<GitBranch size={22} />}
           title={t("flow.title")}
@@ -60,116 +48,67 @@ export default function FlowDetailPage() {
     );
   }
 
-  const services = palette.data && !doc.isPending ? graphServices(doc.graph, palette.data) : flowServices(flow);
+  const change = async (data: UpdateFlowRequest): Promise<boolean> => {
+    setNameError(undefined);
+    try {
+      await update.mutateAsync({ id: flow.id, data });
+      return true;
+    } catch (e) {
+      const ofName = apiErrorCode(e) === "ERR_FLOW_NAME_EXISTS" ? apiErrorMessage(e, "ERR_CLIENT_FLOW_UPDATE_FAILED") : apiFieldErrors(e).name;
+      if (ofName) setNameError(ofName);
+      else toast.error(apiErrorMessage(e, "ERR_CLIENT_FLOW_UPDATE_FAILED"));
+      return false;
+    }
+  };
+  const isBusy = isSaving || isDiscarding;
 
   return (
-    <div className={styles.container}>
-      {backButton}
-      <PageHeader
-        title={flow.name}
-        subtitle={flow.description || undefined}
+    <>
+      <FlowEditor
+        projectId={projectId}
+        projectRef={ref}
+        flowId={flow.id}
+        name={flow.name}
+        nameError={nameError}
+        description={flow.description}
+        // A flow keeps its name when the field is left empty.
+        onName={(name) => (name ? change({ name }) : undefined)}
+        onDescription={(description) => change({ description })}
         actions={
-          <div className={styles.headerActions}>
-            <span className={styles.status}>{doc.isSaving ? <span className={styles.saving}>{t("flow.saving")}</span> : null}</span>
-            <button className="secondary-button small-button" onClick={() => setDialog("edit")} aria-label={t("flow.edit")}>
-              <Pencil size={14} />
+          <>
+            {canvas.isUnsaved && (
+              <>
+                <span className={styles.unsaved}>{t("flow.unsaved")}</span>
+                <button type="button" className="secondary-button medium-button" onClick={() => setDialog("discard")} disabled={isBusy}>
+                  <RotateCcw size={14} aria-hidden /> {t("flow.discard")}
+                </button>
+                <button type="button" className="cta-button medium-button" onClick={() => void save()} disabled={isBusy}>
+                  <Save size={14} aria-hidden /> {isSaving ? t("flow.saving") : t("flow.save")}
+                </button>
+              </>
+            )}
+            <button type="button" className="secondary-button medium-button" onClick={() => setDialog("delete")} aria-label={t("flows.delete")} title={t("flows.delete")}>
+              <Trash2 size={14} aria-hidden />
             </button>
-            <button className="secondary-button small-button" onClick={() => setDialog("delete")} aria-label={t("flows.delete")}>
-              <Trash2 size={14} />
-            </button>
-          </div>
+          </>
         }
+        canvas={canvas}
+        connections={connections}
       />
-
-      <div className={styles.toolbar}>
-        <ul className={styles.services} aria-label={t("flow.servicesInvolved")}>
-          {services.map((service) => (
-            <li key={service} className={styles.serviceChip}>
-              {service}
-            </li>
-          ))}
-        </ul>
-        <div className={styles.draftActions}>
-          {doc.isUnsaved ? (
-            <>
-              <span className={styles.unsaved}>{t("flow.unsaved")}</span>
-              <button className="secondary-button small-button" onClick={() => setDialog("discard")} disabled={doc.isSaving || doc.isDiscarding}>
-                <RotateCcw size={14} /> {t("flow.discard")}
-              </button>
-              <button className="cta-button small-button" onClick={() => void doc.save()} disabled={doc.isSaving || doc.isDiscarding}>
-                <Save size={14} /> {t("flow.save")}
-              </button>
-            </>
-          ) : null}
-          <button className="secondary-button small-button" onClick={() => setDialog("add")} disabled={!palette.data || doc.isPending}>
-            <Plus size={14} /> {t("flow.addElement")}
-          </button>
-        </div>
-      </div>
-
-      {doc.isPending || palette.isPending || (!connections.data && !connections.isError) ? (
-        <LoadingScreen />
-      ) : !connections.data ? (
-        <ErrorState icon={<GitBranch size={22} />} title={flow.name} description={errorText("ERR_CLIENT_FLOW_LOAD_FAILED")} tone="danger" />
-      ) : (
-        <EditProvider projectId={projectId}>
-          <FlowCanvas
-            key={flow.id}
-            graph={doc.graph}
-            flowId={flow.id}
-            projectRef={ref}
-            connections={connections.data}
-            onMove={doc.move}
-            onArrange={doc.arrange}
-            onConnect={doc.connect}
-            onRemove={doc.remove}
-            onMerge={doc.merge}
-            onSplit={doc.split}
-            history={{ canUndo: doc.canUndo, canRedo: doc.canRedo, onUndo: doc.undo, onRedo: doc.redo }}
-          />
-          <p className={styles.hint}>{t("flow.hint")}</p>
-        </EditProvider>
-      )}
-
-      {dialog === "edit" ? <FlowModal projectId={projectId} flow={flow} onClose={close} /> : null}
-      {dialog === "delete" ? (
-        <DeleteFlowDialog projectId={projectId} flow={flow} onClose={close} onDeleted={() => router.toProjectFlows(ref)} />
-      ) : null}
-      {dialog === "discard" ? (
+      {dialog === "delete" && <DeleteFlowDialog projectId={projectId} flow={flow} onClose={close} onDeleted={() => router.toProjectFlows(ref)} />}
+      {dialog === "discard" && (
         <ConfirmDialog
           title={t("flow.discardTitle")}
           message={t("flow.discardMessage")}
           confirmLabel={t("flow.discard")}
-          isBusy={doc.isDiscarding}
+          isBusy={isDiscarding}
           onCancel={close}
           onConfirm={async () => {
-            await doc.discard();
+            await discard();
             close();
           }}
         />
-      ) : null}
-      {dialog === "add" && palette.data ? (
-        <AddElementModal
-          draftKey={`flow-element:${projectId}:${flow.id}`}
-          palette={palette.data}
-          position={nextPosition(doc.graph)}
-          present={present}
-          onAdd={doc.add}
-          onCreate={(kind) => {
-            close();
-            setCreating(kind);
-          }}
-          onClose={close}
-        />
-      ) : null}
-      {creating ? (
-        <NewElementDialog
-          projectId={projectId}
-          type={creating}
-          onCreated={({ type, id }) => doc.add({ type, id }, nextPosition(doc.graph))}
-          onClose={() => setCreating(null)}
-        />
-      ) : null}
-    </div>
+      )}
+    </>
   );
 }

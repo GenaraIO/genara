@@ -9,10 +9,13 @@ import { ROUTES, type ProjectRef } from "@/utils/routes";
 import type { Scope } from "@/features/graph/model";
 import { CLICK_DISTANCE, PADDING, ZOOM } from "@/features/graph/components/canvas";
 import styles from "@/features/graph/components/canvas.module.scss";
+import { ConnectContext } from "@/features/graph/components/ConnectHandle";
+import type { Connecting } from "../Connect/useConnect";
 import type { Places } from "./usePlaces";
 import type { Trail } from "./useTrail";
 import Zoom from "@/features/graph/components/Zoom";
 
+const DRAWN_LINE = { stroke: "var(--accent-primary)", strokeWidth: 1.6 };
 /** Free above a list for the tools. */
 const LIST_TOP = 60;
 /** Smaller than this, nobody reads a card; a long column starts at up to the larger one. */
@@ -46,6 +49,8 @@ type Props<N extends Node> = {
   nodes: N[];
   nodeTypes: NodeTypes;
   places: Places;
+  /** New connections, drawn or picked. */
+  connect: Connecting;
   onPaneClick?: () => void;
   search: { value: string; onChange: (value: string) => void; placeholder: string };
   tools: ReactNode;
@@ -57,7 +62,7 @@ type Props<N extends Node> = {
 };
 
 /** The surface every step of the connections graph is drawn on: move, zoom, search, and the way back up. */
-export default function ConnectionCanvas<N extends Node>({ label, projectRef, open, actions, trail, flowId, size: { width, height }, bounds, focus, anchor, aside = 0, list, nodes, nodeTypes, places, onPaneClick, search, tools, legend, children, over }: Props<N>) {
+export default function ConnectionCanvas<N extends Node>({ label, projectRef, open, actions, trail, flowId, size: { width, height }, bounds, focus, anchor, aside = 0, list, nodes, nodeTypes, places, connect, onPaneClick, search, tools, legend, children, over }: Props<N>) {
   const t = useT("connection");
   const canvas = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
@@ -155,31 +160,37 @@ export default function ConnectionCanvas<N extends Node>({ label, projectRef, op
         </nav>
       )}
       <div className={styles.canvas} ref={canvas} role="region" aria-label={label}>
-        <ReactFlow<N>
-          nodes={nodes}
-          edges={[]}
-          nodeTypes={nodeTypes}
-          onInit={setFlow}
-          onPaneClick={onPaneClick}
-          onNodesChange={places.onNodesChange}
-          nodeDragThreshold={CLICK_DISTANCE}
-          nodeClickDistance={CLICK_DISTANCE}
-          nodesConnectable={false}
-          nodesFocusable={false}
-          elementsSelectable={false}
-          deleteKeyCode={null}
-          panOnScroll
-          minZoom={ZOOM.min}
-          maxZoom={ZOOM.max}>
-          <ViewportPortal>{children}</ViewportPortal>
-          <Zoom flow={flow} onFit={() => show(bounds, true)} onArrange={Object.keys(places.moved).length > 0 ? places.arrange : undefined} />
-        </ReactFlow>
+        <ConnectContext.Provider value={connect.ask}>
+          <ReactFlow<N>
+            nodes={nodes}
+            edges={[]}
+            nodeTypes={nodeTypes}
+            onInit={setFlow}
+            onPaneClick={onPaneClick}
+            onNodesChange={places.onNodesChange}
+            nodeDragThreshold={CLICK_DISTANCE}
+            nodeClickDistance={CLICK_DISTANCE}
+            {...connect.canvas}
+            connectOnClick={false}
+            connectionDragThreshold={CLICK_DISTANCE}
+            connectionLineStyle={DRAWN_LINE}
+            nodesFocusable={false}
+            elementsSelectable={false}
+            deleteKeyCode={null}
+            panOnScroll
+            minZoom={ZOOM.min}
+            maxZoom={ZOOM.max}>
+            <ViewportPortal>{children}</ViewportPortal>
+            <Zoom flow={flow} onFit={() => show(bounds, true)} onArrange={Object.keys(places.moved).length > 0 ? places.arrange : undefined} />
+          </ReactFlow>
+        </ConnectContext.Provider>
         <div className={styles.tools}>
           <input type="search" className={styles.search} value={search.value} onChange={(event) => search.onChange(event.target.value)} placeholder={search.placeholder} aria-label={search.placeholder} />
           <div className={styles.toolGroup}>{tools}</div>
         </div>
         <p className={styles.legend} style={aside > 0 ? { right: aside } : undefined}>{legend}</p>
         {over}
+        {connect.over}
       </div>
     </div>
   );

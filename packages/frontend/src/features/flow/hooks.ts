@@ -1,23 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Y from "yjs";
 import { qk } from "@/api/queryKeys";
 import { translate } from "@/i18n";
+import { useFlowDraftStore } from "@/store/flowDraftStore";
 import { toast } from "@/store/toastStore";
 import { apiErrorMessage } from "@/utils/apiError";
 import { refreshElements } from "@/api/refreshElements";
-import type { CreateFlowRequest, FlowPosition, UpdateFlowRequest } from "@core/schemas/flow";
+import type { CreateFlowRequest, FlowPosition, FlowResponse, UpdateFlowRequest } from "@core/schemas/flow";
 import { createFlow, deleteFlow, getFlowState, getFlows, saveFlowCanvas, updateFlow } from "./api";
 import { arrangeFlow, isUntouched } from "./arrange";
-import { nextPosition } from "./canvas";
 import {
   addEdge,
-  addNode,
   createOwnUndo,
+  docFromCanvas,
   docFromState,
   graphOf,
+  insertStep,
   mergeNodes,
   moveNode,
   placeNodes,
@@ -25,9 +26,9 @@ import {
   removeEdges,
   removeNodes,
   splitNode,
-  type ElementRef,
   type FlowGraph,
 } from "./doc";
+import { planSeed, type FlowStep } from "./seed";
 
 const EMPTY_GRAPH: FlowGraph = { nodes: [], edges: [] };
 
@@ -44,15 +45,7 @@ export function useFlowMutations(projectId: string) {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: qk.flows(projectId), exact: true });
 
   const create = useMutation({
-    mutationFn: async ({ data, shows }: { data: CreateFlowRequest; shows?: ElementRef }) => {
-      const flow = await createFlow(projectId, data);
-      if (shows) {
-        const canvas = { nodes: { [crypto.randomUUID()]: { ref: shows, position: nextPosition(EMPTY_GRAPH) } }, edges: {} };
-        // The flow is there either way; trying again would ask for a second one of this name.
-        await saveFlowCanvas(projectId, flow.id, canvas).catch((e) => toast.error(apiErrorMessage(e, "ERR_CLIENT_FLOW_SAVE_FAILED")));
-      }
-      return flow;
-    },
+    mutationFn: (data: CreateFlowRequest) => createFlow(projectId, data),
     onSuccess: invalidate,
   });
   const update = useMutation({
@@ -66,7 +59,93 @@ export function useFlowMutations(projectId: string) {
   return { create, update, remove };
 }
 
-// The canvas is a local copy of the saved one until it is saved.
+type Opened = { doc: Y.Doc; /** It differs from what is stored, though nobody has touched it here. */ isUnsaved: boolean };
+
+/** A canvas somebody edits: a document of its own, with its steps to undo. `open` is asked again when the source changes. */
+function useCanvasDoc(source: unknown, open: () => Opened, onEdit: (doc: Y.Doc) => void) {
+  const docRef = useRef<Y.Doc | null>(null);
+  const undoRef = useRef<Y.UndoManager | null>(null);
+  const [graph, setGraph] = useState<FlowGraph | null>(null);
+  const [isUnsaved, setIsUnsaved] = useState(false);
+  const [history, setHistory] = useState({ canUndo: false, canRedo: false });
+  const latest = useRef({ open, onEdit });
+  useEffect(() => {
+    latest.current = { open, onEdit };
+  });
+
+  useEffect(() => {
+    if (source === undefined) return;
+    const { doc, isUnsaved: differs } = latest.current.open();
+    docRef.current = doc;
+    setGraph(graphOf(doc));
+    setIsUnsaved(differs);
+
+    // Created after the load, so what was there is no step anyone can undo.
+    const undo = createOwnUndo(doc);
+    undoRef.current = undo;
+    const onHistory = () => setHistory({ canUndo: undo.undoStack.length > 0, canRedo: undo.redoStack.length > 0 });
+    undo.on("stack-item-added", onHistory);
+    undo.on("stack-item-popped", onHistory);
+    onHistory();
+    const onUpdate = () => {
+      setGraph(graphOf(doc));
+      setIsUnsaved(true);
+      latest.current.onEdit(doc);
+    };
+    doc.on("update", onUpdate);
+
+    return () => {
+      doc.off("update", onUpdate);
+      undo.destroy();
+      undoRef.current = null;
+      doc.destroy();
+      docRef.current = null;
+    };
+  }, [source]);
+
+  const steps = useMemo(() => {
+    const act = (change: (doc: Y.Doc) => void) => {
+      if (docRef.current) change(docRef.current);
+    };
+    // Its own step to undo, not a part of the drag before it.
+    const step = (change: (doc: Y.Doc) => void) => {
+      undoRef.current?.stopCapturing();
+      act(change);
+    };
+    const arrange = (doc: Y.Doc) => placeNodes(doc, arrangeFlow(graphOf(doc)).positions);
+    return {
+      move: (key: string, position: FlowPosition) => act((doc) => moveNode(doc, key, position)),
+      arrange: () => step(arrange),
+      /** `inPlace`: everything stood where the picture places it, so it does again with what is new. */
+      insert: (added: FlowStep, inPlace: boolean) =>
+        step((doc) =>
+          doc.transact(() => {
+            insertStep(doc, added);
+            if (inPlace) arrange(doc);
+          }),
+        ),
+      connect: (fromNode: string, toNode: string) => step((doc) => addEdge(doc, fromNode, toNode)),
+      merge: (keys: string[]) => step((doc) => mergeNodes(doc, keys)),
+      split: (key: string) => step((doc) => splitNode(doc, key)),
+      remove: ({ nodes, edges }: { nodes: string[]; edges: string[] }) =>
+        step((doc) => {
+          if (edges.length > 0) removeEdges(doc, edges);
+          if (nodes.length > 0) removeNodes(doc, nodes);
+        }),
+      undo: () => void undoRef.current?.undo(),
+      redo: () => void undoRef.current?.redo(),
+    };
+  }, []);
+
+  return { docRef, graph: graph ?? EMPTY_GRAPH, isPending: graph === null, isUnsaved, setIsUnsaved, ...history, ...steps };
+}
+
+export type CanvasDoc = Omit<ReturnType<typeof useCanvasDoc>, "docRef" | "setIsUnsaved">;
+
+const say = (createdConnections: number) =>
+  toast.success(createdConnections > 0 ? translate("flow", "toast.savedWithConnections", { count: createdConnections }) : translate("flow", "toast.canvasSaved"));
+
+/** The canvas of a saved flow: a local copy until it is saved. What was sent to it from elsewhere lies on it already. */
 export function useFlowDoc(projectId: string, flowId: string | undefined) {
   const queryClient = useQueryClient();
   const query = useQuery({
@@ -74,136 +153,92 @@ export function useFlowDoc(projectId: string, flowId: string | undefined) {
     queryFn: flowId ? () => getFlowState(projectId, flowId) : skipToken,
     // The canvas edits this state locally; a refetch would fight the user's own drag.
     staleTime: Infinity,
+    // Opened again, it shows what is stored then.
+    gcTime: 0,
   });
-
-  const docRef = useRef<Y.Doc | null>(null);
-  const [graph, setGraph] = useState<FlowGraph>(EMPTY_GRAPH);
-  const [isUnsaved, setIsUnsaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isDiscarding, setIsDiscarding] = useState(false);
-  const undoRef = useRef<Y.UndoManager | null>(null);
-  const [history, setHistory] = useState({ canUndo: false, canRedo: false });
+  const sow = useFlowDraftStore((state) => state.sow);
 
-  useEffect(() => {
-    if (!flowId) return;
-    const local = query.data;
-    if (!local) return;
+  const { docRef, setIsUnsaved, ...canvas } = useCanvasDoc(
+    query.data,
+    () => {
+      const doc = docFromState(query.data!);
+      // A flow nobody has arranged opens as the connections graph would draw it. That is no edit: nothing is unsaved by it.
+      const saved = graphOf(doc);
+      const inPlace = isUntouched(saved);
+      const seed = flowId ? useFlowDraftStore.getState().seeds[flowId] : undefined;
+      const step = seed && planSeed(saved, seed);
+      if (step) insertStep(doc, step);
+      if (inPlace) placeNodes(doc, arrangeFlow(graphOf(doc)).positions);
+      return { doc, isUnsaved: step !== undefined && step.nodes.length + step.edges.length > 0 };
+    },
+    () => flowId && sow(flowId, undefined),
+  );
 
-    const doc = docFromState(local);
-    // A flow nobody has arranged opens as the connections graph would draw it. That is no edit: nothing is unsaved by it.
-    const saved = graphOf(doc);
-    if (isUntouched(saved)) placeNodes(doc, arrangeFlow(saved).positions);
-    docRef.current = doc;
-    setGraph(graphOf(doc));
-    setIsUnsaved(false);
-
-    let undo: Y.UndoManager | null = null;
-    const onHistory = () =>
-      setHistory({ canUndo: (undo?.undoStack.length ?? 0) > 0, canRedo: (undo?.redoStack.length ?? 0) > 0 });
-
-    const onUpdate = (_update: Uint8Array, origin: unknown) => {
-      setGraph(graphOf(doc));
-      if (origin === null || origin === undefined || origin === undo) setIsUnsaved(true);
-    };
-    doc.on("update", onUpdate);
-
-    // Created after the load, so the saved canvas is not a step anyone can undo.
-    undo = createOwnUndo(doc);
-    undoRef.current = undo;
-    undo.on("stack-item-added", onHistory);
-    undo.on("stack-item-popped", onHistory);
-    onHistory();
-
-    return () => {
-      doc.off("update", onUpdate);
-      undoRef.current?.destroy();
-      undoRef.current = null;
-      doc.destroy();
-      docRef.current = null;
-    };
-  }, [query.data, flowId]);
-
-  const save = useCallback(async () => {
+  const save = async () => {
     const doc = docRef.current;
     if (!doc || !flowId) return;
     setIsSaving(true);
     try {
       const { createdConnections } = await saveFlowCanvas(projectId, flowId, readCanvas(doc));
       setIsUnsaved(false);
-      toast.success(
-        createdConnections > 0
-          ? translate("flow", "toast.savedWithConnections", { count: createdConnections })
-          : translate("flow", "toast.canvasSaved"),
-      );
+      sow(flowId, undefined);
+      say(createdConnections);
       await refreshElements(queryClient, projectId);
     } catch (e) {
       toast.error(apiErrorMessage(e, "ERR_CLIENT_FLOW_SAVE_FAILED"));
     } finally {
       setIsSaving(false);
     }
-  }, [projectId, flowId, queryClient]);
+  };
 
   // The saved canvas is loaded again.
-  const discard = useCallback(async () => {
+  const discard = async () => {
     if (!flowId) return;
     setIsDiscarding(true);
     try {
+      sow(flowId, undefined);
       await queryClient.resetQueries({ queryKey: qk.flowState(projectId, flowId) });
     } catch (e) {
       toast.error(apiErrorMessage(e, "ERR_CLIENT_FLOW_DISCARD_FAILED"));
     } finally {
       setIsDiscarding(false);
     }
-  }, [projectId, flowId, queryClient]);
-
-  const withDoc = <T,>(act: (doc: Y.Doc) => T, fallback: T) => {
-    const doc = docRef.current;
-    return doc ? act(doc) : fallback;
   };
 
-  const move = useCallback((key: string, position: FlowPosition) => void withDoc((doc) => moveNode(doc, key, position), false), []);
-  const add = useCallback((ref: ElementRef, position: FlowPosition) => withDoc((doc) => addNode(doc, ref, position), null), []);
-  const connect = useCallback((fromNode: string, toNode: string) => withDoc((doc) => addEdge(doc, fromNode, toNode), null), []);
-  const merge = useCallback((keys: string[]) => withDoc((doc) => mergeNodes(doc, keys), false), []);
-  const split = useCallback((key: string) => withDoc((doc) => splitNode(doc, key), 0), []);
+  return { ...canvas, save, discard, isSaving, isDiscarding };
+}
 
-  const remove = useCallback((keys: { nodes: string[]; edges: string[] }) => {
+/** A flow that is not saved yet. Every step is kept in the browser; saving makes it a flow of the project. */
+export function useDraftDoc(projectId: string, draftId: string) {
+  const queryClient = useQueryClient();
+  const draft = useFlowDraftStore((state) => (state.drafts[draftId]?.projectId === projectId ? state.drafts[draftId] : undefined));
+  const change = useFlowDraftStore((state) => state.change);
+  const [isSaving, setIsSaving] = useState(false);
+  const { docRef, setIsUnsaved: _, ...canvas } = useCanvasDoc(
+    draft?.id,
+    () => ({ doc: docFromCanvas(useFlowDraftStore.getState().drafts[draftId]!.canvas), isUnsaved: true }),
+    (doc) => change(draftId, { canvas: readCanvas(doc) }),
+  );
+
+  /** Gives the flow it became, or throws what kept it from being created. */
+  const save = async (name: string): Promise<FlowResponse | undefined> => {
     const doc = docRef.current;
-    if (!doc) return;
-    if (keys.edges.length > 0) removeEdges(doc, keys.edges);
-    if (keys.nodes.length > 0) removeNodes(doc, keys.nodes);
-  }, []);
-
-  const arrange = useCallback(() => {
-    const doc = docRef.current;
-    if (!doc) return;
-    // Its own step to undo, not a part of the drag before it.
-    undoRef.current?.stopCapturing();
-    placeNodes(doc, arrangeFlow(graphOf(doc)).positions);
-  }, []);
-
-  const undo = useCallback(() => void undoRef.current?.undo(), []);
-  const redo = useCallback(() => void undoRef.current?.redo(), []);
-
-  return {
-    graph,
-    undo,
-    redo,
-    canUndo: history.canUndo,
-    canRedo: history.canRedo,
-    move,
-    arrange,
-    add,
-    connect,
-    merge,
-    split,
-    remove,
-    save,
-    discard,
-    isUnsaved,
-    isSaving,
-    isDiscarding,
-    isPending: query.isPending,
-    error: query.error,
+    if (!doc || !draft) return undefined;
+    setIsSaving(true);
+    try {
+      const details = { name, description: draft.description.trim() };
+      const flow = draft.flowId ? await updateFlow(projectId, draft.flowId, details) : await createFlow(projectId, details);
+      change(draftId, { flowId: flow.id });
+      const { createdConnections } = await saveFlowCanvas(projectId, flow.id, readCanvas(doc));
+      say(createdConnections);
+      return flow;
+    } finally {
+      await refreshElements(queryClient, projectId);
+      setIsSaving(false);
+    }
   };
+
+  return { draft, ...canvas, change: (value: Parameters<typeof change>[1]) => change(draftId, value), save, isSaving };
 }

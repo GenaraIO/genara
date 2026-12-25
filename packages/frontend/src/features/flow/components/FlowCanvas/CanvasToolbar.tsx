@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { Hand, MousePointer2, Redo2, Undo2 } from "lucide-react";
+import { Hand, MousePointer2, Plus, Redo2, Undo2 } from "lucide-react";
 import { useT } from "@/i18n";
 import canvas from "@/features/graph/components/canvas.module.scss";
 
@@ -27,9 +27,11 @@ interface CanvasToolbarProps {
   tool: CanvasTool;
   onChange: (tool: CanvasTool) => void;
   history: CanvasHistory;
+  /** Asks what to add; what was pressed is where the question opens. */
+  onAdd: (button: HTMLElement) => void;
 }
 
-export default function CanvasToolbar({ tool, onChange, history }: CanvasToolbarProps) {
+export default function CanvasToolbar({ tool, onChange, history, onAdd }: CanvasToolbarProps) {
   const t = useT("flow");
   const { onUndo, onRedo } = history;
 
@@ -60,6 +62,10 @@ export default function CanvasToolbar({ tool, onChange, history }: CanvasToolbar
 
   return (
     <div className={canvas.toolGroup} role="toolbar" aria-label={t("tools")}>
+      <button type="button" className={canvas.toolActive} onClick={(event) => onAdd(event.currentTarget)}>
+        <Plus size={13} aria-hidden />
+        {t("add.open")}
+      </button>
       {TOOLS.map(({ tool: value, key, Icon }) => (
         <button key={value} type="button" className={tool === value ? canvas.toolActive : undefined} aria-pressed={tool === value} title={t("tool.shortcut", { label: t(`tool.${value}`), key: key.toUpperCase() })} onClick={() => onChange(value)}>
           <Icon size={13} aria-hidden />

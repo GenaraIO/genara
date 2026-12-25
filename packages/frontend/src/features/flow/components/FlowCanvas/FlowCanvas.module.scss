@@ -1,14 +1,7 @@
-.frame {
-  // While one side of a line is held, every card shows where it may end.
-  :global(.react-flow__handle.connectingfrom),
-  :global(.react-flow__handle.connectionindicator) {
-    cursor: crosshair;
-  }
-}
-
-.connecting .handle {
+// A card a line may end on answers to the pointer that brings one.
+.connecting .card:hover {
   border-color: var(--accent-primary);
-  opacity: 1;
+  box-shadow: 0 0 0 3px var(--color-purple-light);
 }
 
 .hand .card {
@@ -21,50 +14,17 @@
 
 .card {
   cursor: default;
-
-  &:hover .handle {
-    opacity: 1;
-  }
 }
 
 .cardSelected {
   border-color: var(--accent-primary);
   box-shadow: 0 0 0 3px var(--color-purple-light), 0 8px 22px var(--shadow-color-soft);
-
-  .handle {
-    border-color: var(--accent-primary);
-    opacity: 1;
-  }
 }
 
 .cardMissing {
   border-color: var(--destructive-border);
   border-style: dashed;
   color: var(--text-secondary);
-}
-
-.handle {
-  width: 11px;
-  height: 11px;
-  border: 1.5px solid var(--border-hover);
-  background: var(--bg-primary);
-  opacity: 0;
-  transition: opacity 120ms ease;
-
-  // What the pointer meets is larger than what it sees.
-  &::after {
-    position: absolute;
-    inset: -8px;
-    content: "";
-  }
-
-  &:hover {
-    border-color: var(--accent-primary);
-  }
-
-  @media (hover: none) {
-    opacity: 1;
-  }
 }
 
 .sign {
@@ -76,10 +36,16 @@
   position: absolute;
   inset: 0;
   display: grid;
+  gap: 14px;
   place-content: center;
+  justify-items: center;
   color: var(--text-muted);
   font-size: 13px;
   pointer-events: none;
+
+  button {
+    pointer-events: auto;
+  }
 }
 
 .panelHint {
@@ -95,10 +61,4 @@
   &:hover {
     border-color: var(--accent-primary);
   }
-}
-
-// Two classes: a button of the panel is a column.
-.removeEdge.removeEdge {
-  flex-direction: row;
-  align-items: center;
 }

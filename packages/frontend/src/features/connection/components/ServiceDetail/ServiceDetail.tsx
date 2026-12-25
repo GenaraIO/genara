@@ -1,18 +1,20 @@
 "use client";
 
-import EditButton from "@/features/graph/components/EditButton";
-import { targetOfNode } from "@/features/graph/target";
-import { serviceKey } from "@/features/graph/model";
-import LegendKind from "@/features/graph/components/LegendKind";
 import { useCallback, useId, useMemo, useState } from "react";
 import type { NodeTypes } from "@xyflow/react";
 import { refKey, type ElementRef } from "@genara-io/model";
 import { useT } from "@/i18n";
+import EditButton from "@/features/graph/components/EditButton";
+import LegendKind from "@/features/graph/components/LegendKind";
+import { canPartner, endsOfNode } from "@/features/graph/partners";
+import { targetOfNode } from "@/features/graph/target";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import { buildDetail, linePath, traceLinks, type DetailBox, type DetailRow, type Side } from "../../graph/detail";
-import { collectFlows, isInFlow, LINK_KINDS, linksOf, type End, type Scope } from "@/features/graph/model";
+import { collectFlows, isInFlow, LINK_KINDS, linksOf, serviceKey, type End, type Scope } from "@/features/graph/model";
 import { boundsOf } from "@/features/graph/route";
 import type { ConnectionGraph } from "@/features/graph/useConnectionGraph";
+import { useConnect, type Place } from "../Connect/useConnect";
+import CreateFlowButton from "../ConnectionCanvas/CreateFlowButton";
 import ConnectionCanvas, { LitFlow } from "../ConnectionCanvas/ConnectionCanvas";
 import LinePanel from "../ConnectionCanvas/LinePanel";
 import { PANEL_ASIDE } from "@/features/graph/components/Panel";
@@ -32,7 +34,8 @@ const matches = (row: DetailRow, needle: string) => [row.end, ...row.far].some((
 type Props = { data: ConnectionGraph; projectId: string; projectRef: ProjectRef; open: Scope };
 
 /** One service or external tool on its own: who calls which of its elements, and what they use. A row leads to the element. */
-export default function ServiceDetail({ data: { graph, links, loose }, projectId, projectRef, open }: Props) {
+export default function ServiceDetail({ data, projectId, projectRef, open }: Props) {
+  const { graph, links, loose } = data;
   const t = useT("connection");
   const marker = useId();
   const [flowId, chooseFlow] = useLitFlow();
@@ -52,7 +55,9 @@ export default function ServiceDetail({ data: { graph, links, loose }, projectId
   const boxes = useMemo(() => new Map(detail.boxes.map((box): [string, DetailBox] => [box.key, { ...box, ...places.moved[box.key] }])), [detail, places.moved]);
   const rows = useMemo(() => detail.boxes.flatMap((box) => box.rows), [detail]);
 
-  const line = detail.lines.find((entry) => entry.key === lineKey);
+  // What was just connected opens as soon as its line is drawn.
+  const [made, setMade] = useState<ReadonlySet<string> | null>(null);
+  const line = detail.lines.find((entry) => entry.key === lineKey) ?? (made ? detail.lines.find((entry) => entry.links.some((link) => link.edges.some((edge) => made.has(edge.key)))) : undefined);
   const lineFlow = flow && line?.links.some((link) => isInFlow(link, flow.id)) ? flow : undefined;
   const lit = useMemo(() => {
     if (line && !lineFlow) return new Set(line.links);
@@ -66,15 +71,27 @@ export default function ServiceDetail({ data: { graph, links, loose }, projectId
   const wanted = needle ? ownBox.rows.find((row) => matches(row, needle)) : flow && ownBox.rows.find((row) => row.links.some((link) => isInFlow(link, flow.id)));
 
   const chooseLine = (key: string | null) => {
+    setMade(null);
     setLineKey(key);
     trail.leave({ line: key });
   };
   const openLine = (key: string | null) => {
-    chooseLine(key === lineKey ? null : key);
+    chooseLine(key === line?.key ? null : key);
     setHot(null);
   };
+  /** A row is its element; the name of a box all of what it stands for. */
+  const placeAt = ({ node, row }: Place) => {
+    const end = row === undefined ? undefined : (graph.ends.get(row) ?? rows.find((entry) => entry.end.key === row)?.end);
+    if (end) return { ends: [end], name: end.label };
+    const box = boxes.get(node);
+    if (!box) return undefined;
+    const id = box.side === "own" ? open.id : "nodeId" in box.head ? box.head.nodeId : undefined;
+    return { ends: id ? endsOfNode(graph, id) : box.rows.map((entry) => entry.end), name: "name" in box.head ? box.head.name : t("connect.several", { count: box.rows.length }) };
+  };
+  const connect = useConnect({ projectId, data, at: placeAt, onMade: setMade, onAsk: () => chooseLine(null) });
+  const { drawing } = connect;
   const toggleUnused = useCallback(() => setUnfolded((before) => !before), []);
-  const isDimmed = useCallback((row: DetailRow) => lit !== undefined && row.key !== hot?.key && !(needle && !line && matches(row, needle)) && !row.links.some((link) => lit.has(link)), [lit, hot, needle, line]);
+  const isDimmed = useCallback((row: DetailRow) => (drawing ? !canPartner(drawing, row.end) && !drawing.ends.includes(row.end) : lit !== undefined && row.key !== hot?.key && !(needle && !line && matches(row, needle)) && !row.links.some((link) => lit.has(link))), [drawing, lit, hot, needle, line]);
   const nodes = useMemo(
     () =>
       detail.boxes.map((box): DetailCardNode => {
@@ -120,16 +137,22 @@ export default function ServiceDetail({ data: { graph, links, loose }, projectId
       label={t("detail.label", { name: open.name })}
       projectRef={projectRef}
       open={open}
-      actions={<EditButton target={targetOfNode(graph, open.id)} name={open.name} labelled />}
+      actions={
+        <>
+          <EditButton target={targetOfNode(graph, open.id)} name={open.name} labelled />
+          <CreateFlowButton projectId={projectId} projectRef={projectRef} data={data} open={open} />
+        </>
+      }
       trail={trail}
       flowId={flow?.id}
       size={detail}
       bounds={boundsOf(boxes.values())}
-      aside={line ? PANEL_ASIDE : 0}
+      aside={line || connect.isAsking ? PANEL_ASIDE : 0}
       list={{ at: ownBox.y + (wanted?.y ?? 0) }}
       nodes={nodes}
       nodeTypes={nodeTypes}
       places={places}
+      connect={connect}
       onPaneClick={() => openLine(null)}
       search={{
         value: query,
@@ -146,10 +169,11 @@ export default function ServiceDetail({ data: { graph, links, loose }, projectId
       over={
         <>
           {own.length === 0 && (
-            <Unconnected projectId={projectId} projectRef={projectRef} title={t("element.empty")} accessHref={ROUTES.projectAccess(projectRef, tool ? { by: "receiver", of: refKey(tool) } : { of: serviceKey(open.id) })} shows={tool} />
+            <Unconnected projectId={projectId} projectRef={projectRef} title={t("element.empty")} accessHref={ROUTES.projectAccess(projectRef, tool ? { by: "receiver", of: refKey(tool) } : { of: serviceKey(open.id) })} data={data} open={open} />
           )}
           {line && (
             <LinePanel
+              projectId={projectId}
               projectRef={projectRef}
               title={t("map.pair", { a: homeName(line.links[0]!.from), b: homeName(line.links[0]!.to) })}
               directions={[{ label: t("pair.behind"), links: line.links }]}

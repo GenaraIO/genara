@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useT } from "@/i18n";
+import { IntoFlow, seedOfEdges } from "@/features/flow";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import { collectFlows, flowsOf, isInFlow, isUnflowed, type Link as GraphLink } from "@/features/graph/model";
 import { kindClass } from "@/features/graph/components/KindMark";
@@ -10,6 +11,7 @@ import Panel from "@/features/graph/components/Panel";
 import PanelEnd from "@/features/graph/components/PanelEnd";
 
 type Props = {
+  projectId: string;
   projectRef: ProjectRef;
   title: string;
   /** What talks over the line, by direction. */
@@ -20,10 +22,13 @@ type Props = {
 };
 
 /** What is behind one line: the flows that show why it is there, and which element calls which, and how. Each leads to its own page. */
-export default function LinePanel({ projectRef, title, directions, flowId, onFlow, onClose }: Props) {
+export default function LinePanel({ projectId, projectRef, title, directions, flowId, onFlow, onClose }: Props) {
   const t = useT("connection");
   const flows = collectFlows(directions.flatMap((direction) => direction.links));
   const flow = flows.find((entry) => entry.id === flowId);
+  const edges = [...new Map(directions.flatMap(({ links }) => links.flatMap((link) => link.edges)).map((edge) => [edge.id, edge])).values()];
+  const missing = edges.filter((edge) => edge.flows.length === 0);
+  const shownBy = flows.map((entry) => entry.id).filter((id) => edges.every((edge) => edge.flows.some((entry) => entry.id === id)));
   return (
     <Panel title={title} label={t("pair.label")} closeLabel={t("pair.close")} onClose={onClose}>
       <section>
@@ -37,6 +42,9 @@ export default function LinePanel({ projectRef, title, directions, flowId, onFlo
             <Link href={ROUTES.projectFlow(projectRef, entry.id)}>{t("flows.open")}</Link>
           </div>
         ))}
+        {missing.length > 0 && flows.length > 0 && <p className={styles.warning}>{t("flows.missing", { count: missing.length })}</p>}
+        {/* What no flow shows goes first; what each shows already may go into one more. */}
+        <IntoFlow projectId={projectId} projectRef={projectRef} seed={seedOfEdges(missing.length > 0 ? missing : edges)} quiet={missing.length === 0} except={missing.length > 0 ? [] : shownBy} />
       </section>
       {directions.map(({ label, links }) => (
         <section key={label}>

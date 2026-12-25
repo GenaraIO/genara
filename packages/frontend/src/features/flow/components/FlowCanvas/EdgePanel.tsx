@@ -12,7 +12,7 @@ import { ROUTES, type ProjectRef } from "@/utils/routes";
 import type { FlowEdgeData } from "../../canvas";
 import styles from "./FlowCanvas.module.scss";
 
-type Props = { projectRef: ProjectRef; flowId: string; from: End; to: End; data: FlowEdgeData; onRemove: () => void; onClose: () => void };
+type Props = { projectRef: ProjectRef; flowId?: string; from: End; to: End; data: FlowEdgeData; onRemove: () => void; onClose: () => void };
 
 /** The connection the chosen line stands for, and the other flows that draw it. Removing the line takes it out of this flow only. */
 export default function EdgePanel({ projectRef, flowId, from, to, data: { kind, connection, access }, onRemove, onClose }: Props) {
@@ -45,7 +45,7 @@ export default function EdgePanel({ projectRef, flowId, from, to, data: { kind, 
         </section>
       )}
       <section>
-        <button type="button" className={styles.removeEdge} onClick={onRemove}>
+        <button type="button" className="secondary-button small-button" onClick={onRemove}>
           <Trash2 size={13} aria-hidden /> {t("menu.deleteEdge")}
         </button>
       </section>

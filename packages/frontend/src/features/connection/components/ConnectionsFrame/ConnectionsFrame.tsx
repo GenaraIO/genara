@@ -23,9 +23,8 @@ export default function ConnectionsFrame({ projectId, projectRef, children }: Pr
   const unflowed = data?.edges.filter((edge) => edge.flows.length === 0).length ?? 0;
   const onAccess = pathname.endsWith("/connections/access");
   const onActors = pathname.endsWith("/connections/actors");
-  const onlyUnflowed = onAccess && searchParams.get("unflowed") === "true";
 
-  const unfinished = data?.loose.size ?? 0;
+  const unfinished = (data?.loose.size ?? 0) + unflowed;
   const onUnfinished = pathname.endsWith("/connections") && searchParams.get("unfinished") === "true";
 
   const views = [
@@ -54,19 +53,9 @@ export default function ConnectionsFrame({ projectId, projectRef, children }: Pr
                 href={onUnfinished ? ROUTES.projectConnections(projectRef) : ROUTES.projectUnfinished(projectRef)}
                 className={`${styles.warning} ${onUnfinished ? styles.warningActive : ""}`}
                 aria-current={onUnfinished ? "true" : undefined}
-                title={t("loose.hint")}>
+                title={t("page.unfinishedHint", { loose: data?.loose.size ?? 0, unflowed })}>
                 <TriangleAlert size={13} aria-hidden />
                 {t("page.unfinished", { count: unfinished })}
-              </Link>
-            )}
-            {unflowed > 0 && (
-              <Link
-                href={ROUTES.projectAccess(projectRef, { unflowed: !onlyUnflowed })}
-                className={`${styles.warning} ${onlyUnflowed ? styles.warningActive : ""}`}
-                aria-current={onlyUnflowed ? "true" : undefined}
-                title={t("page.unflowedHint")}>
-                <TriangleAlert size={13} aria-hidden />
-                {t("page.unflowed", { count: unflowed })}
               </Link>
             )}
             <nav className={styles.views} aria-label={t("page.views")}>

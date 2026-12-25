@@ -1,6 +1,8 @@
 "use client";
 
+import ConnectHandle from "@/features/graph/components/ConnectHandle";
 import EditButton from "@/features/graph/components/EditButton";
+import { hasWay, type Way } from "@/features/graph/partners";
 import { targetOf, type EditTarget } from "@/features/graph/target";
 import { memo } from "react";
 import Link from "next/link";
@@ -19,6 +21,8 @@ export type DetailCardNode = Node<
   { box: DetailBox; projectRef: ProjectRef; flowId?: string; loose: LooseEnds; /** What the name of the box stands for. */ edit?: EditTarget; isDimmed: (row: DetailRow) => boolean; onHover: (row: DetailRow | null) => void; onFold: () => void },
   "card"
 >;
+
+const WAYS: Way[] = ["in", "out"];
 
 /** One box of the picture: a service, a tool or the elements of one kind, with a row for each element that talks. */
 function DetailCard({ data: { box, projectRef, flowId, loose, edit, isDimmed, onHover, onFold } }: NodeProps<DetailCardNode>) {
@@ -63,7 +67,7 @@ function Row({ row, loose, href, style, dimmed, onHover }: RowProps) {
   const levels = row.end.type === "database" ? row.links.flatMap((link) => link.edges.map((edge) => edge.access)) : [];
   const tag = loose ? t(`loose.${loose}`) : unflowed ? t("list.unflowed") : levels.length > 0 ? t(levels.includes("readwrite") ? "level.readwrite" : "level.read") : "";
   return (
-    <div className={styles.rowPlace} style={style}>
+    <div className={styles.rowPlace} style={style} data-row={row.end.key}>
       <Link
         href={href}
         draggable={false}
@@ -86,6 +90,7 @@ function Row({ row, loose, href, style, dimmed, onHover }: RowProps) {
         {tag && <span className={loose || unflowed ? styles.warning : styles.tag}>{tag}</span>}
       </Link>
       <EditButton target={targetOf(row.end)} name={row.end.label} />
+      {WAYS.map((way) => hasWay([row.end], way) && <ConnectHandle key={way} way={way} name={row.end.label} row={row.end.key} />)}
     </div>
   );
 }

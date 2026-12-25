@@ -1,22 +1,24 @@
 "use client";
 
-import EditButton from "@/features/graph/components/EditButton";
-import { targetOfNode } from "@/features/graph/target";
-import { serviceKey } from "@/features/graph/model";
-import LegendKind from "@/features/graph/components/LegendKind";
 import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { NodeTypes } from "@xyflow/react";
 import { useT } from "@/i18n";
+import EditButton from "@/features/graph/components/EditButton";
+import LegendKind from "@/features/graph/components/LegendKind";
+import { canPartner, endsOfNode, hasWay, type Way } from "@/features/graph/partners";
+import { targetOfNode } from "@/features/graph/target";
 import { useAppRouter } from "@/utils/router";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import { layoutGraph } from "@/features/graph/layout";
 import { buildMap, type Layer, type MapNode, type MapPair } from "../../graph/map";
-import { collectFlows, isInFlow, LINK_KINDS, linksOf, nodeLookup, type Link as GraphLink, type LinkKind, type Scope } from "@/features/graph/model";
+import { collectFlows, isInFlow, LINK_KINDS, linksOf, nodeLookup, serviceKey, type Link as GraphLink, type LinkKind, type Scope } from "@/features/graph/model";
 import { boundsOf, cardRoutes, type Box } from "@/features/graph/route";
 import { useConnectionTrailStore } from "@/store/connectionTrailStore";
 import type { ConnectionGraph } from "@/features/graph/useConnectionGraph";
+import { useConnect } from "../Connect/useConnect";
+import CreateFlowButton from "../ConnectionCanvas/CreateFlowButton";
 import ConnectionCanvas, { LitFlow, ToolButton } from "../ConnectionCanvas/ConnectionCanvas";
 import Unconnected from "../ConnectionCanvas/Unconnected";
 import canvasStyles from "@/features/graph/components/canvas.module.scss";
@@ -50,6 +52,7 @@ const signWidth = (sign: Sign): number => (sign.length > 0 ? sign.reduce((sum, {
 const nameOf = (node: MapNode): string => ("end" in node ? node.end.label : node.name);
 const searched = (node: MapNode): string[] => [nameOf(node), ...(node.kind === "workload" ? node.services : []), ...(node.kind === "element" && node.home ? [node.home] : [])];
 
+const WAYS: Way[] = ["in", "out"];
 const NONE_HIDDEN: readonly Layer[] = [];
 
 type Props = { data: ConnectionGraph; projectId: string; projectRef: ProjectRef; open?: Scope };
@@ -94,7 +97,9 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
   // The layout knows ways around the cards; a line of a moved card goes straight there.
   const rerouted = useMemo(() => cardRoutes(boxes, map.pairs.filter((entry) => entry.a in places.moved || entry.b in places.moved)), [boxes, map, places.moved]);
   const routeOf = (entry: MapPair) => rerouted.get(entry.id) ?? layout.routes.get(entry.id)!;
-  const pair = map.pairs.find((entry) => entry.id === openPair);
+  // What was just connected opens as soon as its line is drawn.
+  const [made, setMade] = useState<ReadonlySet<string> | null>(null);
+  const pair = map.pairs.find((entry) => entry.id === openPair) ?? (made ? map.pairs.find((entry) => entry.links.some((link) => link.edges.some((edge) => made.has(edge.key)))) : undefined);
   const names = useMemo(() => new Map(map.nodes.map((node) => [node.id, nameOf(node)])), [map]);
 
   // Also the node a call of the flow stays inside of.
@@ -110,17 +115,27 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
   const focus = focused && pair && { key: pairFlow?.id ?? pair.id, ...boundsOf([...boxes].filter(([id]) => focused.has(id)).map(([, box]) => box)) };
 
   const openLine = (id: string | null) => {
+    setMade(null);
     setOpenPair(id);
     trail.leave({ line: id });
   };
   const togglePair = (id: string | null) => {
-    openLine(id === openPair ? null : id);
+    openLine(id === pair?.id ? null : id);
     setHot(null);
   };
+  const connect = useConnect({
+    projectId,
+    data,
+    at: ({ node }) => ({ ends: endsOfNode(graph, node), name: names.get(node) ?? "" }),
+    onMade: setMade,
+    onAsk: () => openLine(null),
+  });
+  const { drawing } = connect;
 
   const needle = query.trim().toLowerCase();
   const { litNodes, litPairs } = useMemo(() => {
     const light = (pairs: MapPair[], more: string[] = []) => ({ litPairs: new Set(pairs.map((entry) => entry.id)), litNodes: new Set([...pairs.flatMap((entry) => [entry.a, entry.b]), ...more]) });
+    if (drawing) return light([], map.nodes.filter((node) => endsOfNode(graph, node.id).some((end) => canPartner(drawing, end) || drawing.ends.includes(end))).map((node) => node.id));
     if (pair && !pairFlow) return light([pair]);
     if (needle && !pair) {
       const found = new Set(map.nodes.filter((node) => searched(node).some((name) => name.toLowerCase().includes(needle))).map((node) => node.id));
@@ -134,7 +149,7 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
       return light([], [...homes, ...graph.services.flatMap((service) => (loose.has(serviceKey(service.id)) ? service.workloadId : []))]);
     }
     return { litNodes: undefined, litPairs: undefined };
-  }, [map, graph, loose, unfinished, needle, hot, pair, pairFlow, flow, flowNodes]);
+  }, [map, graph, loose, drawing, unfinished, needle, hot, pair, pairFlow, flow, flowNodes]);
 
   // Apart from the places, so a card on the move draws no other card again.
   const cards = useMemo(
@@ -148,6 +163,7 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
             active: node.id === hot || (pair !== undefined && (node.id === pair.a || node.id === pair.b)),
             href: ROUTES.projectConnectionNode(projectRef, node.id, flow?.id),
             edit: targetOfNode(graph, node.id),
+            ways: WAYS.filter((way) => hasWay(endsOfNode(graph, node.id), way)),
             onHover: setHot,
           },
         ]),
@@ -187,11 +203,19 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
       bounds={boundsOf(boxes.values())}
       focus={focus}
       anchor={own && own.y + own.h / 2}
-      actions={open && <EditButton target={targetOfNode(graph, open.id)} name={open.name} labelled />}
-      aside={focused || unfinished ? PANEL_ASIDE : 0}
+      actions={
+        open && (
+          <>
+            <EditButton target={targetOfNode(graph, open.id)} name={open.name} labelled />
+            <CreateFlowButton projectId={projectId} projectRef={projectRef} data={data} open={open} />
+          </>
+        )
+      }
+      aside={focused || unfinished || connect.isAsking ? PANEL_ASIDE : 0}
       nodes={nodes}
       nodeTypes={nodeTypes}
       places={places}
+      connect={connect}
       onPaneClick={() => togglePair(null)}
       search={{
         value: query,
@@ -238,12 +262,12 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
       }
       over={
         <>
-          {unfinished && !pair && <UnfinishedPanel graph={graph} loose={loose} projectRef={projectRef} onClose={() => router.push(ROUTES.projectConnections(projectRef, flow?.id))} />}
+          {unfinished && !pair && !connect.isAsking && <UnfinishedPanel projectId={projectId} data={data} projectRef={projectRef} onClose={() => router.push(ROUTES.projectConnections(projectRef, flow?.id))} />}
           {!unfinished && (edges.length === 0 || (element && map.pairs.length === 0)) && (
-            <Unconnected projectId={projectId} projectRef={projectRef} title={t(element ? "element.empty" : "map.emptyTitle")} accessHref={accessHref} shows={element?.ref} />
+            <Unconnected projectId={projectId} projectRef={projectRef} title={t(element ? "element.empty" : "map.emptyTitle")} accessHref={accessHref} data={data} open={open} />
           )}
           {pair && (
-            <LinePanel projectRef={projectRef} title={t("map.pair", { a: names.get(pair.a)!, b: names.get(pair.b)! })} directions={directionsOf(pair)} flowId={flow?.id} onFlow={chooseFlow} onClose={() => togglePair(null)} />
+            <LinePanel projectId={projectId} projectRef={projectRef} title={t("map.pair", { a: names.get(pair.a)!, b: names.get(pair.b)! })} directions={directionsOf(pair)} flowId={flow?.id} onFlow={chooseFlow} onClose={() => togglePair(null)} />
           )}
         </>
       }>
@@ -251,7 +275,7 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
         <ArrowHeads id={marker} colors={LINE_COLORS} />
         {map.pairs.map((entry) => {
           // Between two elements there is one call, so the line shows how it travels.
-          const color = entry.id === openPair || entry.id === hot ? "lit" : element ? entry.links[0]!.kind : entry.main ? "line" : "faint";
+          const color = entry.id === pair?.id || entry.id === hot ? "lit" : element ? entry.links[0]!.kind : entry.main ? "line" : "faint";
           // The layout may draw a line against its first direction: a cycle, or a callee left of its caller.
           const flipped = !rerouted.has(entry.id) && layout.positions.get(entry.a)!.x > layout.positions.get(entry.b)!.x;
           const [atStart, atEnd] = flipped ? [entry.forward, entry.back] : [entry.back, entry.forward];
@@ -280,9 +304,9 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
           <button
             key={entry.id}
             type="button"
-            className={["nopan", styles.pill, entry.id === openPair ? styles.pillActive : "", isLit(entry) ? "" : styles.dimmed].join(" ")}
+            className={["nopan", styles.pill, entry.id === pair?.id ? styles.pillActive : "", isLit(entry) ? "" : styles.dimmed].join(" ")}
             style={{ transform: `translate(-50%, -50%) translate(${label.x}px, ${label.y}px)` }}
-            aria-expanded={entry.id === openPair}
+            aria-expanded={entry.id === pair?.id}
             aria-label={`${t("map.pair", { a: names.get(entry.a)!, b: names.get(entry.b)! })}: ${shown.map((part) => part.text).join(", ")}`}
             onClick={() => togglePair(entry.id)}
             onMouseEnter={() => setHot(entry.id)}

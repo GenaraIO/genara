@@ -1,4 +1,4 @@
-@use "../../../../styles/filter-chips.scss" as chips;
+@use "../../../styles/filter-chips.scss" as chips;
 
 .frame {
   display: flex;
@@ -303,7 +303,8 @@
     gap: 6px;
   }
 
-  button,
+  // Weightless: how a flow of the list differs is told further down.
+  :where(.flow) button,
   .call {
     display: flex;
     flex-direction: column;
@@ -318,13 +319,21 @@
     text-align: left;
   }
 
-  button {
+  :where(.flow) button {
     cursor: pointer;
 
     &:hover {
       border-color: var(--accent-primary);
     }
   }
+}
+
+.panelFoot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border-default);
 }
 
 .warning {

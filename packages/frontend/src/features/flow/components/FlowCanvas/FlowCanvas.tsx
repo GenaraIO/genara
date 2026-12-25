@@ -1,6 +1,5 @@
 "use client";
 
-import LegendKind from "@/features/graph/components/LegendKind";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import {
   applyEdgeChanges,
@@ -13,16 +12,22 @@ import {
   type EdgeTypes,
   type NodeChange,
   type NodeTypes,
+  type OnConnectEnd,
   type ReactFlowInstance,
   type ReactFlowProps,
 } from "@xyflow/react";
+import { Plus } from "lucide-react";
+import { ElementPicker } from "@/features/element";
 import canvasStyles from "@/features/graph/components/canvas.module.scss";
 import { CLICK_DISTANCE, PADDING, ZOOM } from "@/features/graph/components/canvas";
+import { ConnectContext, dropTarget, type HandleStart } from "@/features/graph/components/ConnectHandle";
+import LegendKind from "@/features/graph/components/LegendKind";
 import { PANEL_ASIDE } from "@/features/graph/components/Panel";
 import Zoom from "@/features/graph/components/Zoom";
 import { ArrowHeads } from "@/features/graph/components/KindMark";
 import { ELEMENT_SIZE } from "@/features/graph/layout";
-import { LINK_KINDS } from "@/features/graph/model";
+import { LINK_KINDS, type End } from "@/features/graph/model";
+import { canPartner, type Way } from "@/features/graph/partners";
 import { boundsOf, cardRoutes, type Box, type Point } from "@/features/graph/route";
 import type { ConnectionGraph } from "@/features/graph/useConnectionGraph";
 import { hasMessage, useT, type MessageKey } from "@/i18n";
@@ -32,6 +37,7 @@ import type { FlowPosition } from "@core/schemas/flow";
 import { arrangeFlow } from "../../arrange";
 import { mergeEdges, mergeNodes, orientNodes, toFlow, type FlowEdge, type FlowNode as FlowNodeType, type LineLook } from "../../canvas";
 import type { FlowGraph } from "../../doc";
+import { planAdd, type FlowStep } from "../../seed";
 import CanvasMenu, { type CanvasMenuTarget } from "./CanvasMenu";
 import CanvasToolbar, { type CanvasHistory, type CanvasTool } from "./CanvasToolbar";
 import EdgePanel from "./EdgePanel";
@@ -62,14 +68,20 @@ const TOOL_PROPS: Record<CanvasTool, Pick<ReactFlowProps, "panOnDrag" | "selecti
 const boxAt = ({ x, y }: Point): Box => ({ x, y, ...ELEMENT_SIZE });
 const isAt = (place: Point | undefined, { x, y }: Point) => place !== undefined && Math.round(place.x) === x && Math.round(place.y) === y;
 
+/** The elements that are being picked: where they go, and what they are connected with. */
+type Picking = { at: Point; anchor?: { node: string; way: Way }; drop?: Point };
+
 interface FlowCanvasProps {
+  projectId: string;
   graph: FlowGraph;
-  flowId: string;
+  /** Absent while the flow is a draft. */
+  flowId?: string;
   projectRef: ProjectRef;
   /** The project's elements and connections: what the boxes stand for, and which arrows are new. */
   connections: ConnectionGraph;
   onMove: (key: string, position: FlowPosition) => void;
   onArrange: () => void;
+  onInsert: (step: FlowStep, inPlace: boolean) => void;
   onConnect: (fromNode: string, toNode: string) => void;
   onRemove: (keys: { nodes: string[]; edges: string[] }) => void;
   onMerge: (keys: string[]) => void;
@@ -78,7 +90,7 @@ interface FlowCanvasProps {
 }
 
 /** One flow in the picture of the connections graph, and the place to edit it. */
-export default function FlowCanvas({ graph, flowId, projectRef, connections, onMove, onArrange, onConnect, onRemove, onMerge, onSplit, history }: FlowCanvasProps) {
+export default function FlowCanvas({ projectId, graph, flowId, projectRef, connections, onMove, onArrange, onInsert, onConnect, onRemove, onMerge, onSplit, history }: FlowCanvasProps) {
   const t = useT("flow");
   // React Flow's own screen-reader and control labels, in the language of the page.
   const ariaLabelConfig = useMemo(
@@ -118,8 +130,9 @@ export default function FlowCanvas({ graph, flowId, projectRef, connections, onM
   const [tool, setTool] = useState<CanvasTool>("select");
   const [query, setQuery] = useState("");
   const [hot, setHot] = useState<string | null>(null);
-  /** Something is held: a card, a line or a selection box. Nothing lights up under it. */
-  const [held, setHeld] = useState<"line" | "other" | null>(null);
+  /** Something is held: a line, a card or a selection box. */
+  const [held, setHeld] = useState<HandleStart | "other" | null>(null);
+  const [picking, setPicking] = useState<Picking | null>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<ReactFlowInstance<FlowNodeType, FlowEdge> | null>(null);
   const dragging = useRef(new Set<string>());
@@ -235,19 +248,37 @@ export default function FlowCanvas({ graph, flowId, projectRef, connections, onM
     [graph],
   );
 
+  const join = useCallback(
+    (source: string, target: string) => {
+      const oriented = orientNodes(graph, source, target);
+      if (oriented) onConnect(oriented.fromNode, oriented.toNode);
+    },
+    [graph, onConnect],
+  );
+
+  // Let go on a card, a line ends there; let go beside every card, it asks what it leads to.
+  const onConnectEnd: OnConnectEnd = (event, { isValid, fromHandle }) => {
+    setHeld(null);
+    if (isValid || !fromHandle) return;
+    const { at, node, onCanvas } = dropTarget(event);
+    const own = fromHandle.nodeId;
+    const way: Way = fromHandle.type === "source" ? "out" : "in";
+    if (node && node !== own) join(way === "out" ? own : node, way === "out" ? node : own);
+    else if (onCanvas && view) setPicking({ at, anchor: { node: own, way }, drop: view.screenToFlowPosition(at) });
+  };
+  const askBeside = useCallback(({ node, way }: HandleStart, at: Point) => setPicking({ at, anchor: { node, way } }), []);
+  const askNew = (button: HTMLElement) => {
+    const { left, bottom } = button.getBoundingClientRect();
+    setPicking({ at: { x: left, y: bottom + 6 } });
+  };
+
   // A pair that cannot be connected either way is refused; a one-way pair drawn backwards is turned on connect.
   const isValidConnection = useCallback(
     (connection: Connection | FlowEdge) => orientNodes(graph, connection.source, connection.target) !== undefined,
     [graph],
   );
 
-  const handleConnect = useCallback(
-    (connection: Connection) => {
-      const oriented = orientNodes(graph, connection.source, connection.target);
-      if (oriented) onConnect(oriented.fromNode, oriented.toNode);
-    },
-    [graph, onConnect],
-  );
+  const handleConnect = useCallback((connection: Connection) => join(connection.source, connection.target), [join]);
 
   // Only what is drawn decides the places, not where the cards stand: a card on the move asks for no new layout.
   const structure = JSON.stringify([graph.nodes.map(({ key, ref }) => [key, ref.type]), graph.edges.map(({ key, fromNode, toNode }) => [key, fromNode, toNode])]);
@@ -283,6 +314,12 @@ export default function FlowCanvas({ graph, flowId, projectRef, connections, onM
   const chosenId = chosen?.id;
   const lit = useMemo(() => {
     const light = (lines: FlowEdge[], cards: string[] = []) => ({ lines: new Set(lines.map((edge) => edge.id)), cards: new Set([...cards, ...lines.flatMap((edge) => [edge.source, edge.target])]) });
+    // While a line is drawn, what it may end on stays lit.
+    if (held && held !== "other") {
+      const own = nodes.find((node) => node.id === held.node)?.data.end;
+      const anchor = own && { ends: [own], way: held.way };
+      return light([], [held.node, ...nodes.filter((node) => anchor && canPartner(anchor, node.data.end)).map((node) => node.id)]);
+    }
     if (chosenId) return light(edges.filter((edge) => edge.id === chosenId));
     if (needle) {
       const found = nodes.filter(({ data }) => `${data.end.label} ${data.home ?? ""}`.toLowerCase().includes(needle)).map((node) => node.id);
@@ -342,6 +379,22 @@ export default function FlowCanvas({ graph, flowId, projectRef, connections, onM
     if (over > 0) void view.setViewport({ x: x - over, y, zoom }, { duration: 220 });
   }, [view, source, target]);
 
+  const present = useMemo(() => new Set(graph.nodes.map((node) => refKey(node.ref))), [graph]);
+  const pickedFor = picking?.anchor && endOf(picking.anchor.node);
+  const way = picking?.anchor?.way;
+  const anchor = useMemo(() => (pickedFor && way ? { ends: [pickedFor], way } : undefined), [pickedFor, way]);
+  const closePicker = useCallback(() => setPicking(null), []);
+  const add = (ends: End[]) => {
+    if (!picking) return;
+    const step = planAdd(
+      graph,
+      ends.map((end) => end.ref),
+      { anchor: picking.anchor, drop: picking.drop, connections: connections.edges },
+    );
+    // Where somebody let the line go, the card stays.
+    onInsert(step, isArranged && !picking.drop);
+  };
+
   const kinds = LINK_KINDS.filter((kind) => edges.some((edge) => edge.data?.kind === kind));
   const release = () => setHeld(null);
   const hover = (id: string) => setHot(id);
@@ -349,64 +402,89 @@ export default function FlowCanvas({ graph, flowId, projectRef, connections, onM
   const deselect = () => setEdges((current) => current.map((edge) => (edge.selected ? { ...edge, selected: false } : edge)));
 
   return (
-    <div className={`${canvasStyles.frame} ${styles.frame}`}>
-      <div className={[canvasStyles.canvas, tool === "hand" ? styles.hand : "", held === "line" ? styles.connecting : ""].join(" ")} ref={canvas} role="region" aria-label={t("canvas")}>
-        <ReactFlow<FlowNodeType, FlowEdge>
-          {...TOOL_PROPS[tool]}
-          selectionMode={SelectionMode.Partial}
-          multiSelectionKeyCode={MULTI_SELECT_KEYS}
-          nodes={shownNodes}
-          edges={shownEdges}
-          nodeTypes={nodeTypes}
-          edgeTypes={edgeTypes}
-          onInit={setView}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={handleConnect}
-          isValidConnection={isValidConnection}
-          onConnectStart={() => setHeld("line")}
-          onConnectEnd={release}
-          onNodeDragStart={() => setHeld("other")}
-          onNodeDragStop={release}
-          onSelectionStart={() => setHeld("other")}
-          onSelectionEnd={release}
-          onNodeMouseEnter={(_, node) => hover(node.id)}
-          onNodeMouseLeave={leave}
-          onEdgeMouseEnter={(_, edge) => hover(edge.id)}
-          onEdgeMouseLeave={leave}
-          onNodeContextMenu={onNodeContextMenu}
-          onEdgeContextMenu={onEdgeContextMenu}
-          onSelectionContextMenu={onSelectionContextMenu}
-          deleteKeyCode={DELETE_KEYS}
-          nodeDragThreshold={CLICK_DISTANCE}
-          connectionLineStyle={DRAWN_LINE}
-          panOnScroll
-          minZoom={ZOOM.min}
-          maxZoom={ZOOM.max}
-          fitView
-          fitViewOptions={FIT_VIEW}
-          ariaLabelConfig={ariaLabelConfig}>
-          <svg width={0} height={0} aria-hidden>
-            <ArrowHeads id={LINE_HEADS} colors={LINE_COLORS} />
-          </svg>
-          <Zoom flow={view} onFit={() => show(nodes.map((node) => node.position))} onArrange={isArranged ? undefined : arrange} />
-        </ReactFlow>
-        {nodes.length === 0 && <p className={styles.empty}>{t("empty.canvas")}</p>}
-        <div className={canvasStyles.tools}>
-          <input type="search" className={canvasStyles.search} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} />
-          <CanvasToolbar tool={tool} onChange={setTool} history={history} />
+    <ConnectContext.Provider value={askBeside}>
+      <div className={canvasStyles.frame}>
+        <div className={[canvasStyles.canvas, tool === "hand" ? styles.hand : "", held && held !== "other" ? styles.connecting : ""].join(" ")} ref={canvas} role="region" aria-label={t("canvas")}>
+          <ReactFlow<FlowNodeType, FlowEdge>
+            {...TOOL_PROPS[tool]}
+            selectionMode={SelectionMode.Partial}
+            multiSelectionKeyCode={MULTI_SELECT_KEYS}
+            nodes={shownNodes}
+            edges={shownEdges}
+            nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
+            onInit={setView}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={handleConnect}
+            isValidConnection={isValidConnection}
+            onConnectStart={(_, { nodeId, handleType }) => nodeId && setHeld({ node: nodeId, way: handleType === "source" ? "out" : "in" })}
+            onConnectEnd={onConnectEnd}
+            connectOnClick={false}
+            connectionDragThreshold={CLICK_DISTANCE}
+            onNodeDragStart={() => setHeld("other")}
+            onNodeDragStop={release}
+            onSelectionStart={() => setHeld("other")}
+            onSelectionEnd={release}
+            onNodeMouseEnter={(_, node) => hover(node.id)}
+            onNodeMouseLeave={leave}
+            onEdgeMouseEnter={(_, edge) => hover(edge.id)}
+            onEdgeMouseLeave={leave}
+            onNodeContextMenu={onNodeContextMenu}
+            onEdgeContextMenu={onEdgeContextMenu}
+            onSelectionContextMenu={onSelectionContextMenu}
+            deleteKeyCode={DELETE_KEYS}
+            nodeDragThreshold={CLICK_DISTANCE}
+            connectionLineStyle={DRAWN_LINE}
+            panOnScroll
+            minZoom={ZOOM.min}
+            maxZoom={ZOOM.max}
+            fitView
+            fitViewOptions={FIT_VIEW}
+            ariaLabelConfig={ariaLabelConfig}>
+            <svg width={0} height={0} aria-hidden>
+              <ArrowHeads id={LINE_HEADS} colors={LINE_COLORS} />
+            </svg>
+            <Zoom flow={view} onFit={() => show(nodes.map((node) => node.position))} onArrange={isArranged ? undefined : arrange} />
+          </ReactFlow>
+          {nodes.length === 0 && (
+            <div className={styles.empty}>
+              {t("empty.canvas")}
+              <button type="button" className="cta-button medium-button" onClick={(event) => askNew(event.currentTarget)}>
+                <Plus size={14} aria-hidden /> {t("add.open")}
+              </button>
+            </div>
+          )}
+          <div className={canvasStyles.tools}>
+            <input type="search" className={canvasStyles.search} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} />
+            <CanvasToolbar tool={tool} onChange={setTool} history={history} onAdd={askNew} />
+          </div>
+          <p className={canvasStyles.legend} style={chosen ? { right: PANEL_ASIDE } : undefined}>
+            {kinds.map((kind) => (
+              <LegendKind key={kind} kind={kind} />
+            ))}
+            {edges.some((edge) => !edge.data?.connection) && <span className={canvasStyles.legendDotted}>{t("legend.new")}</span>}
+          </p>
+          {chosen?.data && from && to && (
+            <EdgePanel projectRef={projectRef} flowId={flowId} from={from} to={to} data={chosen.data} onRemove={() => onRemove({ nodes: [], edges: [chosen.id] })} onClose={deselect} />
+          )}
         </div>
-        <p className={canvasStyles.legend} style={chosen ? { right: PANEL_ASIDE } : undefined}>
-          {kinds.map((kind) => (
-            <LegendKind key={kind} kind={kind} />
-          ))}
-          {edges.some((edge) => !edge.data?.connection) && <span className={canvasStyles.legendDotted}>{t("legend.new")}</span>}
-        </p>
-        {chosen?.data && from && to && (
-          <EdgePanel projectRef={projectRef} flowId={flowId} from={from} to={to} data={chosen.data} onRemove={() => onRemove({ nodes: [], edges: [chosen.id] })} onClose={deselect} />
+        <CanvasMenu target={menuTarget} canMerge={canMerge} canSplit={canSplit} onDelete={deleteTarget} onMerge={onMerge} onSplit={onSplit} />
+        {picking && (
+          <ElementPicker
+            projectId={projectId}
+            graph={connections.graph}
+            edges={connections.edges}
+            title={pickedFor ? t(picking.anchor?.way === "in" ? "add.before" : "add.after", { name: pickedFor.label }) : t("add.title")}
+            anchor={anchor}
+            present={present}
+            at={picking.at}
+            submitLabel={(count) => t("add.submit", { count })}
+            onPick={add}
+            onClose={closePicker}
+          />
         )}
       </div>
-      <CanvasMenu target={menuTarget} canMerge={canMerge} canSplit={canSplit} onDelete={deleteTarget} onMerge={onMerge} onSplit={onSplit} />
-    </div>
+    </ConnectContext.Provider>
   );
 }

@@ -1,12 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import FlowModal from "@/features/flow/components/FlowModal/FlowModal";
-import type { ElementRef } from "@/features/flow/doc";
+import type { Scope } from "@/features/graph/model";
+import type { ConnectionGraph } from "@/features/graph/useConnectionGraph";
 import { useT } from "@/i18n";
-import { useAppRouter } from "@/utils/router";
 import type { ProjectRef } from "@/utils/routes";
+import CreateFlowButton from "./CreateFlowButton";
 import styles from "./Unconnected.module.scss";
 
 type Props = {
@@ -14,32 +13,26 @@ type Props = {
   projectRef: ProjectRef;
   title: string;
   accessHref: string;
+  data: ConnectionGraph;
   /** What a flow created from here starts with. */
-  shows?: ElementRef;
+  open?: Scope;
 };
 
-/** Where no line is drawn yet: the two ways to connect something, by its access or on a flow. */
-export default function Unconnected({ projectId, projectRef, title, accessHref, shows }: Props) {
+/** Where no line is drawn yet: the ways to connect something, by a line, by its access or on a flow. */
+export default function Unconnected({ projectId, projectRef, title, accessHref, data, open }: Props) {
   const t = useT("connection");
-  const router = useAppRouter();
-  const [creating, setCreating] = useState(false);
   return (
-    <>
-      <div className={styles.panel}>
-        <span>
-          <strong>{title}</strong>
-          {t("map.emptyText")}
-        </span>
-        <div className={styles.actions}>
-          <button type="button" className="secondary-button medium-button" onClick={() => setCreating(true)}>
-            {t("map.emptyFlow")}
-          </button>
-          <Link href={accessHref} className="cta-button medium-button">
-            {t("map.emptyAction")}
-          </Link>
-        </div>
+    <div className={styles.panel}>
+      <span>
+        <strong>{title}</strong>
+        {t("map.emptyText")}
+      </span>
+      <div className={styles.actions}>
+        {!open && <CreateFlowButton projectId={projectId} projectRef={projectRef} data={data} />}
+        <Link href={accessHref} className="secondary-button medium-button">
+          {t("map.emptyAction")}
+        </Link>
       </div>
-      {creating && <FlowModal projectId={projectId} shows={shows} onClose={() => setCreating(false)} onSaved={(flow) => router.toProjectFlow(projectRef, flow.name)} />}
-    </>
+    </div>
   );
 }

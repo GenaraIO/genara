@@ -1,6 +1,8 @@
 "use client";
 
+import ConnectHandle from "@/features/graph/components/ConnectHandle";
 import EditButton from "@/features/graph/components/EditButton";
+import type { Way } from "@/features/graph/partners";
 import { type EditTarget } from "@/features/graph/target";
 import { memo } from "react";
 import Link from "next/link";
@@ -27,14 +29,18 @@ export function sizeOf(node: MapNode): { w: number; h: number } {
   return { w: CARD_WIDTH, h: cardHeight(node.kind === "workload" ? node.services.length : 1) };
 }
 
-export type MapCardNode = Node<{ node: MapNode; dimmed: boolean; active: boolean; href: string; edit?: EditTarget; onHover: (id: string | null) => void }, "card">;
+export type MapCardNode = Node<{ node: MapNode; dimmed: boolean; active: boolean; href: string; edit?: EditTarget; /** The sides something can be connected on. */ ways: Way[]; onHover: (id: string | null) => void }, "card">;
 
 /** A card leads to its node, and the pencil on it opens what it stands for. */
-function MapCard({ id, data: { node, dimmed, active, href, edit, onHover } }: NodeProps<MapCardNode>) {
+function MapCard({ id, data: { node, dimmed, active, href, edit, ways, onHover } }: NodeProps<MapCardNode>) {
+  const name = "end" in node ? node.end.label : node.name;
   return (
     <div className={styles.place} onMouseEnter={() => onHover(id)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(id)} onBlur={() => onHover(null)}>
       <Card node={node} href={href} state={`${dimmed ? styles.dimmed : ""} ${active ? styles.cardActive : ""}`} />
-      <EditButton target={edit} name={"end" in node ? node.end.label : node.name} />
+      <EditButton target={edit} name={name} />
+      {ways.map((way) => (
+        <ConnectHandle key={way} way={way} name={name} />
+      ))}
     </div>
   );
 }

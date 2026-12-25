@@ -25,6 +25,8 @@ export const ROUTES = {
   projectFunctions: (ref: ProjectRef) => `/project/${ref}/functions`,
   projectFlows: (ref: ProjectRef) => `/project/${ref}/flows`,
   projectFlow: (ref: ProjectRef, flowId: string) => `/project/${ref}/flows/${encodeURIComponent(flowId)}`,
+  /** A flow that is not saved yet; one level below the flows, so no name of a flow can mean it. */
+  projectFlowDraft: (ref: ProjectRef, draftId: string) => `/project/${ref}/flows/drafts/${encodeURIComponent(draftId)}`,
   projectEnvironmentVariables: (ref: ProjectRef) => `/project/${ref}/variables`,
   projectEnvironmentVariablesImport: (ref: ProjectRef) => `/project/${ref}/variables/import`,
   projectEnvironmentVariable: (ref: ProjectRef, key: string) =>

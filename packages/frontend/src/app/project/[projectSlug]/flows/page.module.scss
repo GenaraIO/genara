@@ -62,6 +62,29 @@ $control-height: 38px;
   background: var(--bg-secondary);
 }
 
+.drafts {
+  margin-bottom: 22px;
+
+  h2 {
+    margin: 0 0 10px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .rowName {
+    text-decoration: none;
+  }
+}
+
+.draftBadge {
+  padding: 2px 9px;
+  border: 1px solid var(--color-amber-border);
+  border-radius: 999px;
+  color: var(--color-amber);
+  font-size: 12px;
+}
+
 .row {
   display: flex;
   align-items: center;

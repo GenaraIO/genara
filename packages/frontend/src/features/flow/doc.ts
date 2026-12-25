@@ -55,6 +55,15 @@ export function docFromState(state: Uint8Array): Y.Doc {
   return doc;
 }
 
+export function docFromCanvas(canvas: FlowCanvasBody): Y.Doc {
+  const doc = new Y.Doc();
+  insertStep(doc, {
+    nodes: Object.entries(canvas.nodes).map(([key, { ref, position }]) => ({ key, ref, position: position ?? { x: 0, y: 0 } })),
+    edges: Object.values(canvas.edges),
+  });
+  return doc;
+}
+
 // Touches only `position`, so each node is its own Y.Map.
 export function moveNode(doc: Y.Doc, key: string, position: FlowPosition): boolean {
   const node = nodesMap(doc).get(key);
@@ -70,15 +79,25 @@ export function placeNodes(doc: Y.Doc, positions: ReadonlyMap<string, FlowPositi
   });
 }
 
+function setNode(doc: Y.Doc, key: string, ref: ElementRef, position: FlowPosition): void {
+  const map = new Y.Map<unknown>();
+  nodesMap(doc).set(key, map);
+  map.set("ref", { ...ref });
+  map.set("position", round(position));
+}
+
 export function addNode(doc: Y.Doc, ref: ElementRef, position: FlowPosition): string {
   const key = crypto.randomUUID();
-  const map = new Y.Map<unknown>();
-  doc.transact(() => {
-    nodesMap(doc).set(key, map);
-    map.set("ref", { ...ref });
-    map.set("position", round(position));
-  });
+  doc.transact(() => setNode(doc, key, ref, position));
   return key;
+}
+
+/** Boxes and the arrows between them in one step, so one undo takes them back. */
+export function insertStep(doc: Y.Doc, { nodes, edges }: { nodes: FlowDocNode[]; edges: { fromNode: string; toNode: string }[] }, origin?: unknown): void {
+  doc.transact(() => {
+    for (const { key, ref, position } of nodes) setNode(doc, key, ref, position);
+    for (const { fromNode, toNode } of edges) addEdge(doc, fromNode, toNode);
+  }, origin);
 }
 
 /** Also removes every edge touching the nodes; the connections stay. */

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ChevronRight,
@@ -8,7 +9,6 @@ import {
   GitBranch,
   Layers,
   MoreHorizontal,
-  Pencil,
   Plus,
   Server,
   Trash2,
@@ -20,12 +20,16 @@ import {
   DeleteFlowDialog,
   useFlows,
   flowServices,
-  FlowModal,
+  suggestFlowName,
+  useFlowDrafts,
   type FlowResponse,
 } from "@/features/flow";
+import { graphOfCanvas } from "@/features/flow/seed";
+import { useConnectionGraph } from "@/features/graph/useConnectionGraph";
 import { PageHeader } from "@/components/layout";
-import { ContextMenu, ErrorState, LoadingScreen, Select, Textbox } from "@/components/ui";
+import { ConfirmDialog, ContextMenu, ErrorState, LoadingScreen, Select, Textbox } from "@/components/ui";
 import { errorText, useT } from "@/i18n";
+import type { FlowDraft } from "@/store/flowDraftStore";
 import { useAppRouter } from "@/utils/router";
 import { ROUTES } from "@/utils/routes";
 import styles from "./page.module.scss";
@@ -34,6 +38,7 @@ export default function FlowsPage() {
   const t = useT("pages");
   const tCommon = useT("common");
   const tUi = useT("ui");
+  const tFlow = useT("flow");
   const { projectSlug } = useParams<{ projectSlug: string }>();
   const router = useAppRouter();
   const nextRouter = useRouter();
@@ -42,9 +47,10 @@ export default function FlowsPage() {
   const { ref } = useProjectAddress(projectSlug);
   const { data: flows = [], isPending, error } = useFlows(projectId);
 
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [editing, setEditing] = useState<FlowResponse | null>(null);
+  const connections = useConnectionGraph(projectId);
+  const { drafts, create, drop } = useFlowDrafts(projectId, ref);
   const [deleting, setDeleting] = useState<FlowResponse | null>(null);
+  const [discarding, setDiscarding] = useState<FlowDraft | null>(null);
   const [search, setSearch] = useState("");
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
 
@@ -84,6 +90,9 @@ export default function FlowsPage() {
     );
   });
 
+  const draftName = (draft: FlowDraft): string =>
+    draft.name ?? (connections.data ? suggestFlowName(graphOfCanvas(draft.canvas), connections.data.graph, flows.map((flow) => flow.name), draft.about) : t("flows.draft"));
+
   const hasActiveFilters = search !== "" || selectedServices.length > 0;
   const hiddenCount = flows.length - filtered.length;
 
@@ -102,18 +111,58 @@ export default function FlowsPage() {
             : t("flows.subtitle")
         }
         actions={
-          <button className="cta-button medium-button" onClick={() => setIsCreateOpen(true)}>
+          <button className="cta-button medium-button" onClick={() => create()}>
             <Plus size={16} /> {t("flows.new")}
           </button>
         }
       />
+
+      {drafts.length > 0 && (
+        <section className={styles.drafts} aria-label={t("flows.drafts")}>
+          <h2>{t("flows.drafts")}</h2>
+          <div className={styles.list}>
+            {drafts.map((draft) => {
+              const name = draftName(draft);
+              return (
+                <div key={draft.id} className={styles.row} onClick={() => nextRouter.push(ROUTES.projectFlowDraft(ref, draft.id))}>
+                  <div className={styles.rowInfo}>
+                    <Link href={ROUTES.projectFlowDraft(ref, draft.id)} className={styles.rowName} onClick={(e) => e.stopPropagation()}>
+                      {name}
+                    </Link>
+                    {draft.description && <p className={styles.rowDescription}>{draft.description}</p>}
+                  </div>
+                  <div className={styles.rowMeta}>
+                    <span className={styles.draftBadge}>{t("flows.draft")}</span>
+                    <span className={styles.metaItem}>
+                      <Layers size={15} />
+                      {t("flows.steps", { count: Object.keys(draft.canvas.nodes).length })}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.menuButton}
+                      aria-label={t("flows.discardDraft", { name })}
+                      title={t("flows.discardDraft", { name })}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDiscarding(draft);
+                      }}>
+                      <Trash2 size={15} />
+                    </button>
+                    <ChevronRight size={18} className={styles.rowChevron} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {flows.length === 0 ? (
         <ErrorState
           icon={<GitBranch size={22} />}
           title={t("flows.emptyTitle")}
           description={t("flows.emptyText")}>
-          <button className="cta-button medium-button" onClick={() => setIsCreateOpen(true)}>
+          <button className="cta-button medium-button" onClick={() => create()}>
             <Plus size={14} /> {t("flows.create")}
           </button>
         </ErrorState>
@@ -193,9 +242,6 @@ export default function FlowsPage() {
                             onClick={() => router.toProjectFlow(ref, flow.name)}>
                             {t("flows.open")}
                           </ContextMenu.Item>
-                          <ContextMenu.Item icon={<Pencil size={14} />} onClick={() => setEditing(flow)}>
-                            {t("flows.editDetails")}
-                          </ContextMenu.Item>
                           <ContextMenu.Separator />
                           <ContextMenu.DestructiveItem
                             icon={<Trash2 size={14} />}
@@ -221,16 +267,18 @@ export default function FlowsPage() {
         </>
       )}
 
-      {isCreateOpen ? (
-        <FlowModal
-          projectId={projectId}
-          onClose={() => setIsCreateOpen(false)}
-          onSaved={(flow) => router.toProjectFlow(ref, flow.name)}
+      {discarding && (
+        <ConfirmDialog
+          title={tFlow("draft.discardTitle", { name: draftName(discarding) })}
+          message={tFlow("draft.discardMessage")}
+          confirmLabel={tFlow("draft.discard")}
+          onCancel={() => setDiscarding(null)}
+          onConfirm={() => {
+            drop(discarding.id);
+            setDiscarding(null);
+          }}
         />
-      ) : null}
-      {editing ? (
-        <FlowModal projectId={projectId} flow={editing} onClose={() => setEditing(null)} />
-      ) : null}
+      )}
       {deleting ? (
         <DeleteFlowDialog projectId={projectId} flow={deleting} onClose={() => setDeleting(null)} />
       ) : null}

@@ -8,10 +8,10 @@ export const PANEL_WIDTH = 348;
 /** What the canvas leaves free for it. */
 export const PANEL_ASIDE = PANEL_WIDTH + 24;
 
-type Props = { title: string; label: string; closeLabel: string; onClose: () => void; children: ReactNode };
+type Props = { title: string; label: string; closeLabel: string; onClose: () => void; /** Stays in sight below what scrolls. */ foot?: ReactNode; children: ReactNode };
 
 /** The panel on the right of the canvas. */
-export default function Panel({ title, label, closeLabel, onClose, children }: Props) {
+export default function Panel({ title, label, closeLabel, onClose, foot, children }: Props) {
   return (
     <aside className={styles.panel} aria-label={label} style={{ width: PANEL_WIDTH }}>
       <header>
@@ -21,6 +21,7 @@ export default function Panel({ title, label, closeLabel, onClose, children }: P
         </button>
       </header>
       <div className={styles.panelBody}>{children}</div>
+      {foot && <div className={styles.panelFoot}>{foot}</div>}
     </aside>
   );
 }
