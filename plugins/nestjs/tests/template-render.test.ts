@@ -65,10 +65,27 @@ const render = async (chosen: Record<string, unknown> = {}, withZod = false) => 
 };
 
 describe('the template parts inside genara/nestjs', () => {
-  it('renders nested types, arrays and dates into the DTOs exactly as the shared template did', async () => {
+  it('renders nested types with a check of what is inside, arrays and dates into the DTOs', async () => {
     const read = await render();
-    expect(read('src/dto/invoice.dto.ts')).toBe("import { IsString, IsNumber, IsArray, ValidateIf, IsDate } from 'class-validator';\nimport { Customer } from './customer.dto';\nimport { OrderLine } from './order-line.dto';\nimport { Type } from 'class-transformer';\n\n\nexport class Invoice {\n  @IsString()\n  invoiceNumber: string;\n  @IsNumber()\n  amount: number;\n  @IsString()\n  @IsArray()\n  @ValidateIf((_object, value) => value !== undefined)\n  tags?: string[];\n  customer: Customer;\n  @IsArray()\n  @ValidateIf((_object, value) => value !== undefined)\n  lines?: OrderLine[];\n  @Type(() => Date)\n  @IsDate()\n  @ValidateIf((_object, value) => value !== undefined)\n  issuedOn?: Date;\n}");
+    expect(read('src/dto/invoice.dto.ts')).toBe("import { IsString, IsNumber, IsArray, ValidateIf, IsObject, ValidateNested, IsDate } from 'class-validator';\nimport { Customer } from './customer.dto';\nimport { Type } from 'class-transformer';\nimport { OrderLine } from './order-line.dto';\n\n\nexport class Invoice {\n  @IsString()\n  invoiceNumber: string;\n  @IsNumber()\n  amount: number;\n  @IsString()\n  @IsArray()\n  @ValidateIf((_object, value) => value !== undefined)\n  tags?: string[];\n  @Type(() => Customer)\n  @IsObject()\n  @ValidateNested()\n  customer: Customer;\n  @Type(() => OrderLine)\n  @IsArray()\n  @ValidateIf((_object, value) => value !== undefined)\n  @IsObject({ each: true })\n  @ValidateNested({ each: true })\n  lines?: OrderLine[];\n  @Type(() => Date)\n  @IsDate()\n  @ValidateIf((_object, value) => value !== undefined)\n  issuedOn?: Date;\n}");
     expect(read('src/dto/order-line.dto.ts')).toBe("import { IsString } from 'class-validator';\n\n\nexport class OrderLine {\n  @IsString()\n  sku: string;\n}");
+  });
+
+  it('names the schema of a nested type, and stays loadable when a type contains itself (benchmark)', async () => {
+    const zod = { declarationStyle: 'zod', declarationStylePlugin: 'genara/zod' };
+    const spec = richSpec(zod) as { dataTypes: Record<string, object>; fields: Record<string, object> };
+    spec.dataTypes['dt-order'] = { ...spec.dataTypes['dt-order'], ...zod };
+    spec.fields['f-self'] = { ...stamps, id: 'f-self', name: 'parts', parentDataTypeId: 'dt-order', dataTypeId: 'dt-order', isRequired: false, isArray: true };
+    const store = new MemoryStore();
+    const plugins = [{ manifest: load(zodManifestJson), module: definePlugin({ async apply() {} }) }, { manifest: load(manifestJson), module }];
+    expect((await runStack(store, { plugins, services: [{ id: 'svc-api' }], spec: stubSpec(), specData: spec as never })).errors).toEqual([]);
+    const read = (name: string) => store.read(`services/billing-api/src/dto/${name}.dto.ts`)!;
+    expect(read('invoice')).toContain("import { orderLineSchema } from './order-line.dto';");
+    expect(read('invoice')).toContain('lines: z.array(orderLineSchema).optional(),');
+    // Customer is a class: it has no schema to name.
+    expect(read('invoice')).toContain("import type { Customer } from './customer.dto';");
+    expect(read('invoice')).toContain("customer: z.custom<Customer>((value) => typeof value === 'object' && value !== null),");
+    expect(read('order-line')).toContain('parts: z.array(z.lazy((): z.ZodType<unknown> => orderLineSchema)).optional(),');
   });
 
   it('renders the controller as recorded', async () => {
@@ -97,8 +114,8 @@ describe('the template parts inside genara/nestjs', () => {
     expect(controller).toContain('@Post("/invoices/search")\nsearchInvoices(');
   });
 
-  it('renders a plugin declaration style exactly as the shared template did', async () => {
+  it('renders a plugin declaration style, with only a check for an object where a nested type has no schema', async () => {
     const read = await render({ declarationStyle: 'zod', declarationStylePlugin: 'genara/zod' }, true);
-    expect(read('src/dto/invoice.dto.ts')).toBe("import { z } from 'zod';\nimport { Customer } from './customer.dto';\nimport { OrderLine } from './order-line.dto';\n\n\nexport const invoiceSchema = z.object({\n  invoiceNumber: z.string(),\n  amount: z.number(),\n  tags: z.array(z.string()).optional(),\n  customer: Customer,\n  lines: z.array(OrderLine).optional(),\n  issuedOn: z.iso.datetime({ offset: true }).transform((value) => new Date(value)).optional(),\n});\n\nexport type Invoice = z.infer<typeof invoiceSchema>;");
+    expect(read('src/dto/invoice.dto.ts')).toBe("import { z } from 'zod';\nimport type { Customer } from './customer.dto';\nimport type { OrderLine } from './order-line.dto';\n\n\nexport const invoiceSchema = z.object({\n  invoiceNumber: z.string(),\n  amount: z.number(),\n  tags: z.array(z.string()).optional(),\n  customer: z.custom<Customer>((value) => typeof value === 'object' && value !== null),\n  lines: z.array(z.custom<OrderLine>((value) => typeof value === 'object' && value !== null)).optional(),\n  issuedOn: z.iso.datetime({ offset: true }).transform((value) => new Date(value)).optional(),\n});\n\nexport type Invoice = z.infer<typeof invoiceSchema>;");
   });
 });
