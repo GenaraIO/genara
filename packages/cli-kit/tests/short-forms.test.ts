@@ -43,6 +43,15 @@ describe('a field in short', () => {
 describe('a table in short', () => {
   const books = { id: 't-books', name: 'books', columns: [{ id: 'c1', name: 'id', primaryKey: true }, { id: 'c2', name: 'isbn' }] };
 
+  it('makes one index of a unique column that is listed as a unique index as well', () => {
+    const listed = (indexes: unknown[]) => expandTable({ name: 'members', columns: ['id:uuid pk', 'email:text unique'], indexes }, []).indexes;
+    const email = { unique: true, columns: [{ columnId: 'email' }] };
+    expect(listed([{ unique: true, columns: ['email'] }])).toEqual([email]);
+    expect(listed([{ name: 'one_mail', unique: true, columns: ['email'] }])).toEqual([{ name: 'one_mail', ...email }]);
+    expect(listed([{ columns: ['email'] }])).toEqual([{ ...email, unique: false }, email]);
+    expect(listed([{ unique: true, columns: ['email', 'id'] }])).toEqual([{ unique: true, columns: [{ columnId: 'email' }, { columnId: 'id' }] }, email]);
+  });
+
   it('takes the name of a column as its id, ref as a foreign key and unique as an index', () => {
     expect(expandTable({ name: 'loans', columns: ['id:uuid pk', 'book_id:uuid ref=books', 'code:text? unique'] }, [books])).toEqual({
       name: 'loans',

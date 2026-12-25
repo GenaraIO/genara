@@ -206,6 +206,7 @@ export function withoutRefs(body: Entry): Entry {
 export function expandTable(body: Entry, tables: TableRow[], stored?: TableRow): Entry {
   const next = { ...body };
   let columns: Entry[] = (stored?.columns ?? []) as Entry[];
+  let unique: string[] = [];
   if (Array.isArray(body.columns)) {
     const read = body.columns.map(readColumn);
     const renamed = read.map(({ column }) => String(column.name)).filter((name) => name !== snake(name));
@@ -223,9 +224,8 @@ export function expandTable(body: Entry, tables: TableRow[], stored?: TableRow):
       if (!key) throw refuse(`table ${name} has no primary key to refer to`, `Name the column: ref=${name}.<column>.`);
       return [{ columnIds: [idIn(columns, column.name)], targetTableId: target.id, targetColumnIds: [key], ...(onDelete ? { onDelete } : {}) }];
     });
-    const unique = read.filter((each) => each.unique).map(({ column }) => ({ unique: true, columns: [{ columnId: idIn(columns, column.name) }] }));
+    unique = read.filter((each) => each.unique).map(({ column }) => String(idIn(columns, column.name)));
     if (refs.length > 0) next.foreignKeys = [...((body.foreignKeys as unknown[] | undefined) ?? []), ...refs];
-    if (unique.length > 0) next.indexes = [...((body.indexes as unknown[] | undefined) ?? []), ...unique];
   }
   if (Array.isArray(next.foreignKeys)) {
     next.foreignKeys = next.foreignKeys.map((key) => {
@@ -241,6 +241,12 @@ export function expandTable(body: Entry, tables: TableRow[], stored?: TableRow):
       if (!isEntry(index) || !Array.isArray(index.columns)) return index;
       return { unique: false, ...index, columns: index.columns.map((column) => (typeof column === 'string' ? { columnId: idIn(columns, column) } : isEntry(column) ? { ...column, columnId: idIn(columns, column.columnId) } : column)) };
     });
+  }
+  if (unique.length > 0) {
+    const listed = (next.indexes as unknown[] | undefined) ?? [];
+    // `email:text unique` and a unique index over email alone say the same thing: one index.
+    const isListed = (id: string) => listed.some((index) => isEntry(index) && index.unique === true && Array.isArray(index.columns) && index.columns.length === 1 && isEntry(index.columns[0]) && index.columns[0].columnId === id);
+    next.indexes = [...listed, ...unique.filter((id) => !isListed(id)).map((columnId) => ({ unique: true, columns: [{ columnId }] }))];
   }
   return next;
 }
