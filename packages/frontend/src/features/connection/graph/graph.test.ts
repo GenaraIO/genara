@@ -1,14 +1,15 @@
+import { serviceKey } from "@/features/graph/model";
 import { describe, expect, it } from "bun:test";
 import type { ConnectionResponse } from "@core/schemas/connection";
 import type { ElementTypeName, FlowPalette } from "@core/schemas/flow";
-import { allowedKeys, applyEdits, buildAccess, buildMatrix, buildTree, levelOf, partnersOf, selectionOf, serviceKey, type AccessState } from "./access";
+import { allowedKeys, applyEdits, buildAccess, buildMatrix, buildTree, levelOf, partnersOf, selectionOf, type AccessState } from "./access";
 import { buildDetail, linePath, traceLinks, type Detail } from "./detail";
-import { layoutGraph, spread } from "./layout";
-import { findLoose } from "./loose";
+import { layoutGraph, spread } from "@/features/graph/layout";
+import { findLoose } from "@/features/graph/loose";
 import { buildMap } from "./map";
-import { buildEdges, buildGraph, buildLinks, collectFlows, findScope, isInFlow, linksOf, type Edge } from "./model";
-import { orderColumns } from "./order";
-import { boundsOf, bracketRoute, cardRoutes, sideRoute, type Box } from "./route";
+import { buildEdges, buildGraph, buildLinks, collectFlows, findScope, isInFlow, linksOf, type Edge } from "@/features/graph/model";
+import { orderColumns } from "@/features/graph/order";
+import { boundsOf, bracketRoute, cardRoutes, sideRoute, type Box } from "@/features/graph/route";
 
 const element = (id: string, label: string, serviceId: string) => ({ id, label, serviceId, detail: serviceId });
 const palette: FlowPalette = {

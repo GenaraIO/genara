@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { NodeChange } from "@xyflow/react";
-import type { Point } from "../../graph/route";
+import type { Point } from "@/features/graph/route";
 
 export type Places = {
   /** Where the cards stand that were moved by hand. */

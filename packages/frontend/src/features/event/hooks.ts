@@ -2,6 +2,7 @@
 
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { qk } from "@/api/queryKeys";
+import { refreshElements } from "@/api/refreshElements";
 import { createEvent, deleteEvent, getEventCanDelete, getEvents, updateEvent } from "./api";
 import type { CreateEventRequest, UpdateEventRequest } from "@core/schemas/event";
 
@@ -26,12 +27,7 @@ export function useEventCanDelete(
 
 export function useEventMutations(projectId: string) {
   const queryClient = useQueryClient();
-  const invalidate = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: qk.events(projectId) }),
-      queryClient.invalidateQueries({ queryKey: qk.eventCanDeletePrefix(projectId) }),
-      queryClient.invalidateQueries({ queryKey: qk.flowPalette(projectId) }),
-    ]);
+  const invalidate = () => refreshElements(queryClient, projectId);
 
   const create = useMutation({
     mutationFn: (data: CreateEventRequest) => createEvent(projectId, data),

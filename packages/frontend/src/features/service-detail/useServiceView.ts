@@ -1,5 +1,6 @@
 "use client";
 
+import { useConnections } from "@/features/graph/hooks";
 import { useCallback, useMemo } from "react";
 import { useDataTypeReferences, useDataTypes } from "@/features/data-type";
 import { useResources, type AccessLevel, type ResourceResponse } from "@/features/database";
@@ -17,7 +18,7 @@ import {
 } from "@/features/plugin";
 import { useProjectActivity, type ActivityFeedEntry } from "@/features/project";
 import { useService, useServices, type ServiceResponse } from "@/features/service";
-import { useConnections, useServiceDependencies } from "@/features/connection";
+import { useServiceDependencies } from "@/features/connection";
 import { translate } from "@/i18n";
 import {
   attentionItems,

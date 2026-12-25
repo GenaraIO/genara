@@ -1,19 +1,10 @@
 "use client";
 
-import { Clock, Code, Cog, Cylinder, TriangleAlert, User, Wrench, Zap, type LucideIcon } from "lucide-react";
-import type { ElementTypeName, RefView } from "@core/schemas/flow";
+import { TriangleAlert } from "lucide-react";
+import { KIND_ICON } from "@/features/graph/components/KindMark";
+import type { RefView } from "@core/schemas/flow";
 import { useT } from "@/i18n";
 import styles from "./ConnectionList/ConnectionList.module.scss";
-
-export const KIND_ICON: Record<ElementTypeName, LucideIcon> = {
-  endpoint: Code,
-  function: Cog,
-  event: Zap,
-  cronJob: Clock,
-  database: Cylinder,
-  externalTool: Wrench,
-  actor: User,
-};
 
 /** One end of a connection: its kind, what it is called and where it lives. */
 export default function RefChip({ end }: { end: RefView }) {

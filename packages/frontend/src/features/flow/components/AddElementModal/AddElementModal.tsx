@@ -1,11 +1,11 @@
 "use client";
 
+import { PALETTE_KEY } from "@/features/graph/palette";
 import { Circle, Clock, Cog, Cylinder, Plus, Route, User, Wrench, X } from "lucide-react";
 import { Select, Textbox, useModalDialog, useModalDraft } from "@/components/ui";
 import { useT } from "@/i18n";
 import { refKey } from "@genara-io/model";
 import type { ElementTypeName, FlowPalette, FlowPosition, PaletteEntry } from "@core/schemas/flow";
-import { PALETTE_KEY } from "../../canvas";
 import type { ElementRef } from "../../doc";
 import styles from "../FlowDialog/FlowDialog.module.scss";
 

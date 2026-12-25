@@ -2,17 +2,17 @@
 
 import { TriangleAlert } from "lucide-react";
 import { useT } from "@/i18n";
-import type { Loose } from "../../graph/loose";
-import type { End } from "../../graph/model";
-import { EndMark, EndName } from "../KindMark";
-import styles from "./CardGraph.module.scss";
+import type { UnfinishedReason } from "@genara-io/model";
+import type { End } from "../model";
+import { EndMark, EndName } from "./KindMark";
+import styles from "./cards.module.scss";
 
 type Props = {
   end: End;
   home?: string;
   access?: "read" | "readwrite";
   /** Why it looks unfinished. */
-  loose?: Loose;
+  loose?: UnfinishedReason;
   /** On a card that can be moved and chosen, the name is what opens it. */
   onOpen?: () => void;
 };

@@ -1,8 +1,9 @@
 "use client";
 
+import { useConnections } from "@/features/graph/hooks";
 import { useMemo } from "react";
 import { useActors } from "@/features/actor";
-import { useConnections, useServiceDependencies } from "@/features/connection";
+import { useServiceDependencies } from "@/features/connection";
 import { useDataTypes } from "@/features/data-type";
 import { useResources } from "@/features/database";
 import { useProjectEndpoints, type EndpointResponse } from "@/features/endpoint";

@@ -6,13 +6,12 @@ import { getViewportForBounds, ReactFlow, ViewportPortal, type Node, type NodeTy
 import { ArrowLeft, ChevronRight, Route, X } from "lucide-react";
 import { useT } from "@/i18n";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
-import type { LinkKind, Scope } from "../../graph/model";
-import { kindClass } from "../KindMark";
-import { CLICK_DISTANCE, PADDING, ZOOM } from "./canvas";
-import styles from "./ConnectionCanvas.module.scss";
+import type { Scope } from "@/features/graph/model";
+import { CLICK_DISTANCE, PADDING, ZOOM } from "@/features/graph/components/canvas";
+import styles from "@/features/graph/components/canvas.module.scss";
 import type { Places } from "./usePlaces";
 import type { Trail } from "./useTrail";
-import Zoom from "./Zoom";
+import Zoom from "@/features/graph/components/Zoom";
 
 /** Free above a list for the tools. */
 const LIST_TOP = 60;
@@ -196,12 +195,6 @@ export function LitFlow({ name, onClear }: { name: string; onClear: () => void }
       <X size={13} aria-hidden />
     </button>
   );
-}
-
-/** A way to call, in the colour its lines have. */
-export function LegendKind({ kind }: { kind: LinkKind }) {
-  const t = useT("connection");
-  return <span className={`${kindClass(kind)} ${kind === "event" ? styles.legendDashed : ""}`}>{t(`link.${kind}`)}</span>;
 }
 
 /** A button of the tools that is on or off. */

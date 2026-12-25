@@ -4,10 +4,10 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { useT } from "@/i18n";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
-import { findScope } from "../graph/model";
-import { useConnectionGraph } from "../useConnectionGraph";
+import { findScope } from "@/features/graph/model";
+import { useConnectionGraph } from "@/features/graph/useConnectionGraph";
 import CardGraph from "./CardGraph/CardGraph";
-import styles from "./ConnectionCanvas/ConnectionCanvas.module.scss";
+import styles from "@/features/graph/components/canvas.module.scss";
 import GraphState from "./ConnectionsFrame/GraphState";
 import ServiceDetail from "./ServiceDetail/ServiceDetail";
 

@@ -1,32 +1,34 @@
 "use client";
 
+import EditButton from "@/features/graph/components/EditButton";
+import { targetOfNode } from "@/features/graph/target";
+import { serviceKey } from "@/features/graph/model";
+import LegendKind from "@/features/graph/components/LegendKind";
 import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { NodeTypes } from "@xyflow/react";
-import { EditButton, targetOfNode } from "@/features/element";
 import { useT } from "@/i18n";
 import { useAppRouter } from "@/utils/router";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
-import { serviceKey } from "../../graph/access";
-import { layoutGraph } from "../../graph/layout";
+import { layoutGraph } from "@/features/graph/layout";
 import { buildMap, type Layer, type MapNode, type MapPair } from "../../graph/map";
-import { collectFlows, isInFlow, LINK_KINDS, linksOf, nodeLookup, type Link as GraphLink, type LinkKind, type Scope } from "../../graph/model";
-import { boundsOf, cardRoutes, type Box } from "../../graph/route";
+import { collectFlows, isInFlow, LINK_KINDS, linksOf, nodeLookup, type Link as GraphLink, type LinkKind, type Scope } from "@/features/graph/model";
+import { boundsOf, cardRoutes, type Box } from "@/features/graph/route";
 import { useConnectionTrailStore } from "@/store/connectionTrailStore";
-import type { ConnectionGraph } from "../../useConnectionGraph";
-import ConnectionCanvas, { LegendKind, LitFlow, ToolButton } from "../ConnectionCanvas/ConnectionCanvas";
+import type { ConnectionGraph } from "@/features/graph/useConnectionGraph";
+import ConnectionCanvas, { LitFlow, ToolButton } from "../ConnectionCanvas/ConnectionCanvas";
 import Unconnected from "../ConnectionCanvas/Unconnected";
-import canvasStyles from "../ConnectionCanvas/ConnectionCanvas.module.scss";
+import canvasStyles from "@/features/graph/components/canvas.module.scss";
 import LinePanel from "../ConnectionCanvas/LinePanel";
 import UnfinishedPanel from "../ConnectionCanvas/UnfinishedPanel";
-import { PANEL_ASIDE } from "../ConnectionCanvas/Panel";
+import { PANEL_ASIDE } from "@/features/graph/components/Panel";
 import { useLitFlow } from "../ConnectionCanvas/useLitFlow";
 import { usePlaces } from "../ConnectionCanvas/usePlaces";
 import { useTrail } from "../ConnectionCanvas/useTrail";
-import { ArrowHeads, kindClass, KindMark, LINK_COLORS } from "../KindMark";
+import { ArrowHeads, kindClass, KindMark, LINK_COLORS } from "@/features/graph/components/KindMark";
 import MapCard, { sizeOf, type MapCardNode } from "./MapCard";
-import styles from "./CardGraph.module.scss";
+import styles from "@/features/graph/components/cards.module.scss";
 
 const nodeTypes: NodeTypes = { card: MapCard };
 const LAYERS: { id: Layer; mark: "actor" | "event" | "database" }[] = [

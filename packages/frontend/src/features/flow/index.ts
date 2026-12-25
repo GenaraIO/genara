@@ -1,4 +1,4 @@
-export { useFlows, useFlowDoc, useFlowMutations, useFlowPalette } from "./hooks";
+export { useFlows, useFlowDoc, useFlowMutations } from "./hooks";
 
 export { flowServices, graphServices, matchesFlowSearch, flowsShowing } from "./summary";
 
@@ -7,7 +7,7 @@ export { default as DeleteFlowDialog } from "./components/DeleteFlowDialog/Delet
 export { default as FlowModal } from "./components/FlowModal/FlowModal";
 export { default as AddElementModal } from "./components/AddElementModal/AddElementModal";
 
-export { nextPosition, paletteLookup, PALETTE_KEY, type FlowNode, type FlowNodeData } from "./canvas";
+export { nextPosition, type FlowNode, type FlowNodeData } from "./canvas";
 export type { FlowGraph, ElementRef } from "./doc";
 
 export type { FlowResponse, FlowNodeResponse, FlowEdgeResponse, FlowPosition, FlowPalette, PaletteEntry, ServiceDependency, RefView } from "@core/schemas/flow";

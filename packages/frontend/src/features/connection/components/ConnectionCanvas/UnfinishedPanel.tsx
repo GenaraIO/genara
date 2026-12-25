@@ -1,13 +1,14 @@
 "use client";
 
+import { serviceKey } from "@/features/graph/model";
 import { useT } from "@/i18n";
 import type { ProjectRef } from "@/utils/routes";
-import { serviceKey } from "../../graph/access";
-import { LOOSE, type LooseEnds } from "../../graph/loose";
-import { homeLookup, type Graph } from "../../graph/model";
-import styles from "./ConnectionCanvas.module.scss";
-import Panel from "./Panel";
-import PanelEnd from "./PanelEnd";
+import { UNFINISHED_REASONS } from "@genara-io/model";
+import type { LooseEnds } from "@/features/graph/loose";
+import { homeLookup, type Graph } from "@/features/graph/model";
+import styles from "@/features/graph/components/canvas.module.scss";
+import Panel from "@/features/graph/components/Panel";
+import PanelEnd from "@/features/graph/components/PanelEnd";
 
 type Props = { graph: Graph; loose: LooseEnds; projectRef: ProjectRef; onClose: () => void };
 
@@ -22,7 +23,7 @@ export default function UnfinishedPanel({ graph, loose, projectRef, onClose }: P
   return (
     <Panel title={t("page.unfinished", { count: loose.size })} label={t("loose.label")} closeLabel={t("pair.close")} onClose={onClose}>
       <p className={styles.warning}>{t(loose.size > 0 ? "loose.hint" : "loose.none")}</p>
-      {LOOSE.map((reason) => {
+      {UNFINISHED_REASONS.map((reason) => {
         const found = entries.filter(({ key }) => loose.get(key) === reason);
         if (found.length === 0) return null;
         return (

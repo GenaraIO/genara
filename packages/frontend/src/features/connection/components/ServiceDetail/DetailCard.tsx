@@ -1,16 +1,18 @@
 "use client";
 
+import EditButton from "@/features/graph/components/EditButton";
+import { targetOf, type EditTarget } from "@/features/graph/target";
 import { memo } from "react";
 import Link from "next/link";
 import type { Node, NodeProps } from "@xyflow/react";
 import { ChevronRight } from "lucide-react";
-import { EditButton, targetOf, type EditTarget } from "@/features/element";
 import { useT } from "@/i18n";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import type { DetailBox, DetailRow } from "../../graph/detail";
-import type { Loose, LooseEnds } from "../../graph/loose";
-import { isUnflowed } from "../../graph/model";
-import { EndMark, EndName, KindMark } from "../KindMark";
+import type { UnfinishedReason } from "@genara-io/model";
+import type { LooseEnds } from "@/features/graph/loose";
+import { isUnflowed } from "@/features/graph/model";
+import { EndMark, EndName, KindMark } from "@/features/graph/components/KindMark";
 import styles from "./ServiceDetail.module.scss";
 
 export type DetailCardNode = Node<
@@ -51,7 +53,7 @@ function DetailCard({ data: { box, projectRef, flowId, loose, edit, isDimmed, on
   );
 }
 
-type RowProps = { row: DetailRow; loose?: Loose; href: string; style: React.CSSProperties; dimmed: boolean; onHover: (row: DetailRow | null) => void };
+type RowProps = { row: DetailRow; loose?: UnfinishedReason; href: string; style: React.CSSProperties; dimmed: boolean; onHover: (row: DetailRow | null) => void };
 
 function Row({ row, loose, href, style, dimmed, onHover }: RowProps) {
   const t = useT("connection");

@@ -1,5 +1,6 @@
-import { isBuiltIn, type Loose, type LooseEnds } from "./loose";
-import { homeLookup, linksOf, nodeLookup, splitEvents, type Edge, type End, type Graph, type Link, type Scope, type ServiceNode } from "./model";
+import type { UnfinishedReason } from "@genara-io/model";
+import { isBuiltIn, type LooseEnds } from "@/features/graph/loose";
+import { homeLookup, linksOf, nodeLookup, splitEvents, type Edge, type End, type Graph, type Link, type Scope, type ServiceNode } from "@/features/graph/model";
 
 export type Layer = "outside" | "events" | "databases";
 
@@ -7,9 +8,9 @@ export type MapNode =
   | { id: string; kind: "workload"; name: string; services: string[]; endpoints: number; functions: number; alone: boolean }
   | { id: string; kind: "service"; name: string; endpoints: number; functions: number; alone: boolean }
   | { id: string; kind: "tool"; name: string; operations: number; alone: boolean }
-  | { id: string; kind: "satellite"; end: End; loose?: Loose }
+  | { id: string; kind: "satellite"; end: End; loose?: UnfinishedReason }
   /** One element as a card: the service or tool it belongs to, and with the database it talks to, or is, what it may do there. */
-  | { id: string; kind: "element"; end: End; home?: string; own: boolean; access?: "read" | "readwrite"; loose?: Loose };
+  | { id: string; kind: "element"; end: End; home?: string; own: boolean; access?: "read" | "readwrite"; loose?: UnfinishedReason };
 
 /** One line between two nodes, whatever talks over it; `forward` is a to b, `back` is b to a. */
 export type MapPair = {

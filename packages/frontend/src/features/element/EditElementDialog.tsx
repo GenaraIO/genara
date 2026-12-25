@@ -1,6 +1,5 @@
 "use client";
 
-import type { ElementTypeName } from "@core/schemas/flow";
 import ActorModal from "@/features/actor/components/ActorModal";
 import { useActors } from "@/features/actor/hooks";
 import { DatabaseModal, useResources } from "@/features/database";
@@ -8,11 +7,9 @@ import { EndpointModal, useServiceEndpoints } from "@/features/endpoint";
 import { EventModal, useEvents } from "@/features/event";
 import { ToolModal, useExternalTools } from "@/features/external-tool";
 import { CronJobModal, FunctionModal, useCronJobs, useProjectFunctions } from "@/features/function";
+import type { EditTarget } from "@/features/graph/target";
 import { ServiceModal, useServices } from "@/features/service";
 import { useWorkloads, WorkloadModal } from "@/features/workload";
-
-/** What the pictures of the project show and somebody can change. An endpoint is found by its service. */
-export type EditTarget = { type: ElementTypeName | "service" | "workload"; id: string; serviceId?: string };
 
 type Props = { projectId: string; target: EditTarget; onClose: () => void };
 

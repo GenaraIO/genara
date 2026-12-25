@@ -1,5 +1,6 @@
 "use client";
 
+import { useConnections } from "@/features/graph/hooks";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Textbox } from "@/components/ui";
@@ -7,7 +8,6 @@ import { errorText, useT } from "@/i18n";
 import type { ConnectionResponse } from "@core/schemas/connection";
 import type { ElementTypeName } from "@core/schemas/flow";
 import type { ProjectRef } from "@/utils/routes";
-import { useConnections } from "../hooks";
 import ConnectionList from "./ConnectionList/ConnectionList";
 import DeleteConnectionDialog from "./DeleteConnectionDialog";
 import NewConnectionDialog from "./NewConnectionDialog";

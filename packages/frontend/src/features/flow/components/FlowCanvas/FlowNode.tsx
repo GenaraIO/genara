@@ -1,12 +1,14 @@
 "use client";
 
+import EditButton from "@/features/graph/components/EditButton";
+import { targetOf } from "@/features/graph/target";
+import { useEdit } from "@/features/graph/components/EditButton";
 import { memo } from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { TriangleAlert } from "lucide-react";
-import cards from "@/features/connection/components/CardGraph/CardGraph.module.scss";
-import ElementFace from "@/features/connection/components/CardGraph/ElementFace";
-import { KindMark } from "@/features/connection/components/KindMark";
-import { EditButton, targetOf, useEdit } from "@/features/element";
+import cards from "@/features/graph/components/cards.module.scss";
+import ElementFace from "@/features/graph/components/ElementFace";
+import { KindMark } from "@/features/graph/components/KindMark";
 import { useT } from "@/i18n";
 import type { FlowNode as FlowNodeType } from "../../canvas";
 import styles from "./FlowCanvas.module.scss";

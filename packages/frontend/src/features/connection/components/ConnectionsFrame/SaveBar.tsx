@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccessDraft } from "../../useAccessDraft";
 import { useEffect, useState } from "react";
 import { ConfirmDialog, ReferencesPanel } from "@/components/ui";
 import { translate, useT } from "@/i18n";
@@ -8,9 +9,9 @@ import { apiErrorCode, apiErrorMessage, apiErrorParams } from "@/utils/apiError"
 import type { SetManyConnectionsRequest } from "@core/schemas/connection";
 import type { CanDeleteResult } from "@core/schemas/reference-check";
 import { splitPair, type AccessState } from "../../graph/access";
-import type { Graph } from "../../graph/model";
+import type { Graph } from "@/features/graph/model";
 import { useConnectionMutations } from "../../hooks";
-import { useAccessDraft, type ConnectionGraph } from "../../useConnectionGraph";
+import { type ConnectionGraph } from "@/features/graph/useConnectionGraph";
 import styles from "./ConnectionsFrame.module.scss";
 
 /** The unsaved changes as one request: what is gone is deleted by id, everything else set to its new level. */

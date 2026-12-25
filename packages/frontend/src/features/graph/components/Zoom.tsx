@@ -2,7 +2,7 @@
 
 import { useViewport, type Edge, type Node, type ReactFlowInstance } from "@xyflow/react";
 import { useT } from "@/i18n";
-import styles from "./ConnectionCanvas.module.scss";
+import styles from "./canvas.module.scss";
 
 type Props<N extends Node, E extends Edge> = { flow: ReactFlowInstance<N, E> | null; onFit: () => void; onArrange?: () => void };
 

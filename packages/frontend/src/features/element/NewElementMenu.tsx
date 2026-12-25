@@ -1,10 +1,10 @@
 "use client";
 
+import { KIND_ICON } from "@/features/graph/components/KindMark";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import type { ElementTypeName } from "@core/schemas/flow";
 import { ContextMenu } from "@/components/ui";
-import { KIND_ICON } from "@/features/connection/components/RefChip";
 import { useT } from "@/i18n";
 import NewElementDialog, { type NewElement } from "./NewElementDialog";
 

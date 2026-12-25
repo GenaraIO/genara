@@ -1,5 +1,6 @@
 "use client";
 
+import LegendKind from "@/features/graph/components/LegendKind";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import {
   applyEdgeChanges,
@@ -15,16 +16,15 @@ import {
   type ReactFlowInstance,
   type ReactFlowProps,
 } from "@xyflow/react";
-import canvasStyles from "@/features/connection/components/ConnectionCanvas/ConnectionCanvas.module.scss";
-import { LegendKind } from "@/features/connection/components/ConnectionCanvas/ConnectionCanvas";
-import { CLICK_DISTANCE, PADDING, ZOOM } from "@/features/connection/components/ConnectionCanvas/canvas";
-import { PANEL_ASIDE } from "@/features/connection/components/ConnectionCanvas/Panel";
-import Zoom from "@/features/connection/components/ConnectionCanvas/Zoom";
-import { ArrowHeads } from "@/features/connection/components/KindMark";
-import { ELEMENT_SIZE } from "@/features/connection/graph/layout";
-import { LINK_KINDS } from "@/features/connection/graph/model";
-import { boundsOf, cardRoutes, type Box, type Point } from "@/features/connection/graph/route";
-import type { ConnectionGraph } from "@/features/connection/useConnectionGraph";
+import canvasStyles from "@/features/graph/components/canvas.module.scss";
+import { CLICK_DISTANCE, PADDING, ZOOM } from "@/features/graph/components/canvas";
+import { PANEL_ASIDE } from "@/features/graph/components/Panel";
+import Zoom from "@/features/graph/components/Zoom";
+import { ArrowHeads } from "@/features/graph/components/KindMark";
+import { ELEMENT_SIZE } from "@/features/graph/layout";
+import { LINK_KINDS } from "@/features/graph/model";
+import { boundsOf, cardRoutes, type Box, type Point } from "@/features/graph/route";
+import type { ConnectionGraph } from "@/features/graph/useConnectionGraph";
 import { hasMessage, useT, type MessageKey } from "@/i18n";
 import type { ProjectRef } from "@/utils/routes";
 import { refKey } from "@genara-io/model";

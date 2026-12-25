@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useConnectionTrailStore, walk, type LeftView } from "@/store/connectionTrailStore";
-import { findScope, type Graph, type Scope } from "../../graph/model";
+import { findScope, type Graph, type Scope } from "@/features/graph/model";
 
 export type Trail = {
   /** The picture this one was opened from, or the one above it; the whole graph has the id "". */

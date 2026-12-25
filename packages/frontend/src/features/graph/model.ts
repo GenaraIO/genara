@@ -32,6 +32,9 @@ export type LinkKind = (typeof LINK_KINDS)[number];
 /** What talks to what. An event joins its senders and its receivers; `edges` are the connections behind the link. */
 export type Link = { from: End; to: End; via?: End; kind: LinkKind; edges: Edge[] };
 
+/** A service where elements are named by their key. */
+export const serviceKey = (id: string): string => `service:${id}`;
+
 const byLabel = (a: End, b: End) => a.label.localeCompare(b.label);
 
 /** `GET /orders/:id` in its two parts. */

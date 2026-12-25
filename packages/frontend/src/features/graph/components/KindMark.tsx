@@ -1,11 +1,20 @@
 "use client";
 
-import { Box } from "lucide-react";
+import { Box, Clock, Code, Cog, Cylinder, User, Wrench, Zap, type LucideIcon } from "lucide-react";
 import type { ElementTypeName } from "@core/schemas/flow";
 import { useT } from "@/i18n";
-import { LINK_KINDS, ownName, splitEndpoint, type End, type LinkKind } from "../graph/model";
-import { KIND_ICON } from "./RefChip";
+import { LINK_KINDS, ownName, splitEndpoint, type End, type LinkKind } from "../model";
 import styles from "./kinds.module.scss";
+
+export const KIND_ICON: Record<ElementTypeName, LucideIcon> = {
+  endpoint: Code,
+  function: Cog,
+  event: Zap,
+  cronJob: Clock,
+  database: Cylinder,
+  externalTool: Wrench,
+  actor: User,
+};
 
 const MARK: Record<ElementTypeName | "service", string | undefined> = {
   service: styles.markService,

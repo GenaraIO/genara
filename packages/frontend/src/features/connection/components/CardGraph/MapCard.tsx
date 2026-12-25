@@ -1,16 +1,17 @@
 "use client";
 
+import EditButton from "@/features/graph/components/EditButton";
+import { type EditTarget } from "@/features/graph/target";
 import { memo } from "react";
 import Link from "next/link";
 import type { Node, NodeProps } from "@xyflow/react";
 import { TriangleAlert } from "lucide-react";
-import { EditButton, type EditTarget } from "@/features/element";
 import { useT } from "@/i18n";
-import { ELEMENT_SIZE } from "../../graph/layout";
+import { ELEMENT_SIZE } from "@/features/graph/layout";
 import type { MapNode } from "../../graph/map";
-import { KindMark } from "../KindMark";
-import ElementFace from "./ElementFace";
-import styles from "./CardGraph.module.scss";
+import { KindMark } from "@/features/graph/components/KindMark";
+import ElementFace from "@/features/graph/components/ElementFace";
+import styles from "@/features/graph/components/cards.module.scss";
 
 const CARD_WIDTH = 190;
 const SATELLITE_SIZE = { w: 150, h: 34 };

@@ -4,8 +4,8 @@ import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { useT } from "@/i18n";
 import type { By, TreeSection } from "../../graph/access";
-import type { End } from "../../graph/model";
-import { EndMark, EndName, KindMark } from "../KindMark";
+import type { End } from "@/features/graph/model";
+import { EndMark, EndName, KindMark } from "@/features/graph/components/KindMark";
 import { showWhole } from "./showWhole";
 import styles from "./AccessScreen.module.scss";
 

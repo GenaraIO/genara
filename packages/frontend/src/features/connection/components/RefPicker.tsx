@@ -1,9 +1,9 @@
 "use client";
 
+import { PALETTE_KEY } from "@/features/graph/palette";
 import { Select } from "@/components/ui";
 import { useT } from "@/i18n";
 import type { ElementTypeName, FlowPalette, PaletteEntry } from "@core/schemas/flow";
-import { PALETTE_KEY } from "@/features/flow/canvas";
 
 export type PickedRef = { type: ElementTypeName; id: string };
 

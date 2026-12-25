@@ -1,5 +1,6 @@
 "use client";
 
+import { useAccessDraft } from "../../useAccessDraft";
 import { useMemo, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { refKey } from "@genara-io/model";
@@ -9,7 +10,7 @@ import type { ElementTypeName } from "@core/schemas/flow";
 import type { ProjectRef } from "@/utils/routes";
 import { ROUTES } from "@/utils/routes";
 import { buildTree, callersOf, receiversOf, selectionOf, type AccessFilter, type AccessState, type By, type Level } from "../../graph/access";
-import { useAccessDraft, useConnectionGraph, type ConnectionGraph } from "../../useConnectionGraph";
+import { useConnectionGraph, type ConnectionGraph } from "@/features/graph/useConnectionGraph";
 import GraphState from "../ConnectionsFrame/GraphState";
 import AccessList from "./AccessList";
 import AccessMatrix from "./AccessMatrix";

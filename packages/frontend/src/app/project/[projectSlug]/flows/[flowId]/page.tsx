@@ -1,25 +1,15 @@
 "use client";
 
+import { useFlowPalette } from "@/features/graph/hooks";
 import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft, GitBranch, Pencil, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { refKey } from "@genara-io/model";
 import type { ElementTypeName } from "@core/schemas/flow";
-import { useConnectionGraph } from "@/features/connection/useConnectionGraph";
+import { useConnectionGraph } from "@/features/graph/useConnectionGraph";
 import { EditProvider, NewElementDialog } from "@/features/element";
 import { useProjectAddress, useProjectId } from "@/features/project";
-import {
-  AddElementModal,
-  graphServices,
-  nextPosition,
-  useFlowDoc,
-  DeleteFlowDialog,
-  useFlowPalette,
-  useFlows,
-  flowServices,
-  FlowCanvas,
-  FlowModal,
-} from "@/features/flow";
+import { AddElementModal, graphServices, nextPosition, useFlowDoc, DeleteFlowDialog, useFlows, flowServices, FlowCanvas, FlowModal } from "@/features/flow";
 import { PageHeader } from "@/components/layout";
 import { ConfirmDialog, ErrorState, LoadingScreen } from "@/components/ui";
 import { errorText, useT } from "@/i18n";

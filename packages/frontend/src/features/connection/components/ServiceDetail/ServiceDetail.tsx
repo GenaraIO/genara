@@ -1,24 +1,26 @@
 "use client";
 
+import EditButton from "@/features/graph/components/EditButton";
+import { targetOfNode } from "@/features/graph/target";
+import { serviceKey } from "@/features/graph/model";
+import LegendKind from "@/features/graph/components/LegendKind";
 import { useCallback, useId, useMemo, useState } from "react";
 import type { NodeTypes } from "@xyflow/react";
 import { refKey, type ElementRef } from "@genara-io/model";
-import { EditButton, targetOfNode } from "@/features/element";
 import { useT } from "@/i18n";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
-import { serviceKey } from "../../graph/access";
 import { buildDetail, linePath, traceLinks, type DetailBox, type DetailRow, type Side } from "../../graph/detail";
-import { collectFlows, isInFlow, LINK_KINDS, linksOf, type End, type Scope } from "../../graph/model";
-import { boundsOf } from "../../graph/route";
-import type { ConnectionGraph } from "../../useConnectionGraph";
-import ConnectionCanvas, { LegendKind, LitFlow } from "../ConnectionCanvas/ConnectionCanvas";
+import { collectFlows, isInFlow, LINK_KINDS, linksOf, type End, type Scope } from "@/features/graph/model";
+import { boundsOf } from "@/features/graph/route";
+import type { ConnectionGraph } from "@/features/graph/useConnectionGraph";
+import ConnectionCanvas, { LitFlow } from "../ConnectionCanvas/ConnectionCanvas";
 import LinePanel from "../ConnectionCanvas/LinePanel";
-import { PANEL_ASIDE } from "../ConnectionCanvas/Panel";
+import { PANEL_ASIDE } from "@/features/graph/components/Panel";
 import Unconnected from "../ConnectionCanvas/Unconnected";
 import { useLitFlow } from "../ConnectionCanvas/useLitFlow";
 import { usePlaces } from "../ConnectionCanvas/usePlaces";
 import { useTrail } from "../ConnectionCanvas/useTrail";
-import { ArrowHeads, LINK_COLORS } from "../KindMark";
+import { ArrowHeads, LINK_COLORS } from "@/features/graph/components/KindMark";
 import DetailCard, { type DetailCardNode } from "./DetailCard";
 import styles from "./ServiceDetail.module.scss";
 

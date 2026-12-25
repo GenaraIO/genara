@@ -1,6 +1,9 @@
-import { isBuiltIn } from "@/features/connection/graph/loose";
-import type { End, Graph } from "@/features/connection/graph/model";
-import type { EditTarget } from "./EditElementDialog";
+import type { ElementTypeName } from "@core/schemas/flow";
+import { isBuiltIn } from "./loose";
+import type { End, Graph } from "./model";
+
+/** What the pictures of the project show and somebody can change. An endpoint is found by its service. */
+export type EditTarget = { type: ElementTypeName | "service" | "workload"; id: string; serviceId?: string };
 
 /** What to edit about an element; the actors every project has cannot be changed. */
 export const targetOf = (end: End): EditTarget | undefined => (isBuiltIn(end) ? undefined : { type: end.type, id: end.ref.id, ...(end.serviceId ? { serviceId: end.serviceId } : {}) });

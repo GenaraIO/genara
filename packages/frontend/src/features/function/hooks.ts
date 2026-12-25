@@ -2,7 +2,7 @@
 
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { qk } from "@/api/queryKeys";
-import { invalidateGraph } from "@/features/connection/hooks";
+import { refreshElements } from "@/api/refreshElements";
 import {
   createCronJob,
   createFunction,
@@ -39,12 +39,7 @@ export function useFunctionCanDelete(projectId: string | undefined, id: string |
 
 export function useFunctionMutations(projectId: string) {
   const queryClient = useQueryClient();
-  const invalidate = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: qk.functions(projectId) }),
-      queryClient.invalidateQueries({ queryKey: qk.functionCanDeletePrefix(projectId) }),
-      queryClient.invalidateQueries({ queryKey: qk.flowPalette(projectId) }),
-    ]);
+  const invalidate = () => refreshElements(queryClient, projectId);
 
   const create = useMutation({ mutationFn: (data: CreateFunctionRequest) => createFunction(projectId, data), onSuccess: invalidate });
   const update = useMutation({
@@ -56,10 +51,7 @@ export function useFunctionMutations(projectId: string) {
   // Takes the function's connections, and the flow edges drawing them, along.
   const removeWithContents = useMutation({
     mutationFn: (vars: { id: string; plan: string }) => deleteFunction(projectId, vars.id, vars.plan),
-    onSettled: async () => {
-      await invalidate();
-      await invalidateGraph(queryClient, projectId);
-    },
+    onSettled: invalidate,
   });
 
   return { create, update, remove, removeWithContents };
@@ -79,11 +71,7 @@ export function useCronJobCanDelete(projectId: string | undefined, id: string | 
 
 export function useCronJobMutations(projectId: string) {
   const queryClient = useQueryClient();
-  const invalidate = async () => {
-    await queryClient.invalidateQueries({ queryKey: qk.cronJobs(projectId) });
-    await queryClient.invalidateQueries({ queryKey: qk.cronJobCanDeletePrefix(projectId) });
-    await queryClient.invalidateQueries({ queryKey: qk.flowPalette(projectId) });
-  };
+  const invalidate = () => refreshElements(queryClient, projectId);
 
   const create = useMutation({ mutationFn: (data: CreateCronJobRequest) => createCronJob(projectId, data), onSuccess: invalidate });
   const update = useMutation({
@@ -95,10 +83,7 @@ export function useCronJobMutations(projectId: string) {
   // Takes the job's connections, and the flow edges drawing them, along.
   const removeWithContents = useMutation({
     mutationFn: (vars: { id: string; plan: string }) => deleteCronJob(projectId, vars.id, vars.plan),
-    onSettled: async () => {
-      await invalidate();
-      await invalidateGraph(queryClient, projectId);
-    },
+    onSettled: invalidate,
   });
 
   return { create, update, remove, removeWithContents };

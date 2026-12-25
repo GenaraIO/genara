@@ -1,6 +1,6 @@
 import { CONNECTION_TARGETS, pairAllowed } from "@genara-io/model";
 import type { ElementTypeName } from "@core/schemas/flow";
-import { flowNames, isUnflowed, kindOf, pairKey, workloadLookup, type Edge, type End, type Graph, type LinkKind, type ServiceNode } from "./model";
+import { flowNames, isUnflowed, kindOf, pairKey, serviceKey, workloadLookup, type Edge, type End, type Graph, type LinkKind, type ServiceNode } from "@/features/graph/model";
 
 /** What a pair may do: `on` for a call or an event, a level toward a database; empty is not allowed. */
 export type Level = "" | "on" | "read" | "readwrite";
@@ -51,7 +51,6 @@ export const receiversOf = (graph: Graph): End[] => [...graph.ends.values()].fil
 /** A chosen service stands for all its elements, any other choice for itself. */
 export type Selection = { key: string; service?: ServiceNode; end?: End; mine: End[] };
 
-export const serviceKey = (id: string): string => `service:${id}`;
 
 export function selectionOf(graph: Graph, key: string): Selection | undefined {
   const service = graph.services.find((entry) => serviceKey(entry.id) === key);

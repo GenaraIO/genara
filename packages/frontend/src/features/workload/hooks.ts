@@ -2,6 +2,7 @@
 
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { qk } from "@/api/queryKeys";
+import { refreshElements } from "@/api/refreshElements";
 import type { CreateWorkloadRequest, UpdateWorkloadRequest } from "@core/schemas/connection";
 import { createWorkload, deleteWorkload, getWorkloads, updateWorkload } from "./api";
 
@@ -11,7 +12,7 @@ export function useWorkloads(projectId: string | undefined) {
 
 export function useWorkloadMutations(projectId: string) {
   const queryClient = useQueryClient();
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: qk.workloads(projectId) });
+  const invalidate = () => refreshElements(queryClient, projectId);
   const create = useMutation({ mutationFn: (data: CreateWorkloadRequest) => createWorkload(projectId, data), onSuccess: invalidate });
   const update = useMutation({
     mutationFn: (vars: { id: string; data: UpdateWorkloadRequest }) => updateWorkload(projectId, vars.id, vars.data),

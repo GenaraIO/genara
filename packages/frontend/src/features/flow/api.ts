@@ -5,13 +5,11 @@ import { parseResponse } from "@/api/parseResponse";
 import {
   createFlowSchema,
   flowCanvasResultSchema,
-  flowPaletteSchema,
   flowResponseSchema,
   flowStateResponseSchema,
   flowsResponseSchema,
   updateFlowSchema,
   type CreateFlowRequest,
-  type FlowPalette,
   type FlowResponse,
   type UpdateFlowRequest,
 } from "@core/schemas/flow";
@@ -50,9 +48,4 @@ export const updateFlow = async (projectId: string, id: string, input: UpdateFlo
 /** The flow goes, its connections stay: access is the graph's, not the flow's. */
 export const deleteFlow = async (projectId: string, id: string): Promise<void> => {
   await projectAxios.delete(API_ENDPOINTS.FLOWS.ITEM(projectId, id));
-};
-
-export const getFlowPalette = async (projectId: string): Promise<FlowPalette> => {
-  const { data } = await projectAxios.get(API_ENDPOINTS.FLOWS.PALETTE(projectId));
-  return parseResponse(flowPaletteSchema, data, "GET /flows/palette");
 };

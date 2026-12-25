@@ -1,10 +1,10 @@
 "use client";
 
+import { useConnections } from "@/features/graph/hooks";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { GitBranch, Search } from "lucide-react";
 import { Tabs, Textbox } from "@/components/ui";
-import { useConnections } from "@/features/connection";
 import type { ResourceKind, ResourceResponse } from "@core/schemas/resource";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import { serviceUsages, usageCounts, type ServiceUsage, type UsageCard } from "../../model";

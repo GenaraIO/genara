@@ -1,11 +1,12 @@
 "use client";
 
+import EditButton from "./EditButton";
+import { targetOf } from "../target";
 import Link from "next/link";
-import { EditButton, targetOf } from "@/features/element";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
-import type { End, ServiceNode } from "../../graph/model";
-import { EndName, KindMark } from "../KindMark";
-import styles from "./ConnectionCanvas.module.scss";
+import type { End, ServiceNode } from "../model";
+import { EndName, KindMark } from "./KindMark";
+import styles from "./canvas.module.scss";
 
 type Props = { projectRef: ProjectRef; flowId?: string } & ({ end: End; home?: string; service?: undefined } | { service: ServiceNode; end?: undefined; home?: undefined });
 

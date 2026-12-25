@@ -1,15 +1,17 @@
 "use client";
 
+import EditButton from "@/features/graph/components/EditButton";
+import { targetOf } from "@/features/graph/target";
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Checkbox } from "@/components/ui";
 import { refKey } from "@genara-io/model";
-import { EditButton, NewElementMenu, targetOf, type NewElement } from "@/features/element";
+import { NewElementMenu, type NewElement } from "@/features/element";
 import { useT } from "@/i18n";
 import type { ElementTypeName } from "@core/schemas/flow";
 import { buildAccess, keyFor, levelOf, partnersOf, type AccessFilter, type AccessGroup, type AccessRow, type AccessState, type By, type Level, type Selection } from "../../graph/access";
-import { workloadLookup, type End, type Graph } from "../../graph/model";
-import { EndMark, EndName, kindClass, KindMark } from "../KindMark";
+import { workloadLookup, type End, type Graph } from "@/features/graph/model";
+import { EndMark, EndName, kindClass, KindMark } from "@/features/graph/components/KindMark";
 import { showWhole } from "./showWhole";
 import styles from "./AccessScreen.module.scss";
 

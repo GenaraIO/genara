@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
-import styles from "./ConnectionCanvas.module.scss";
+import styles from "./canvas.module.scss";
 
 export const PANEL_WIDTH = 348;
 /** What the canvas leaves free for it. */

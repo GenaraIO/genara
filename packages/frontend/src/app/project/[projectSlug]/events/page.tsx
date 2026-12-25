@@ -1,12 +1,12 @@
 "use client";
 
+import { useConnections } from "@/features/graph/hooks";
 import { useMemo, useState } from "react";
 import { Plus, Zap, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import styles from "./page.module.scss";
 import { useEvents, DeleteEventDialog, EventModal } from "@/features/event";
 import { useDataTypes } from "@/features/data-type";
 import { useProjectId } from "@/features/project";
-import { useConnections } from "@/features/connection";
 import { PageHeader } from "@/components/layout";
 import { ContextMenu, Select, Textbox } from "@/components/ui";
 import { errorText, useT, type MessageKey } from "@/i18n";

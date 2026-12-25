@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { buildEdges, buildGraph } from "@/features/connection/graph/model";
+import { buildEdges, buildGraph } from "@/features/graph/model";
 import type { ConnectionResponse } from "@core/schemas/connection";
 import type { FlowPalette } from "@core/schemas/flow";
 import { connectionIdOf, type ElementRef } from "@genara-io/model";

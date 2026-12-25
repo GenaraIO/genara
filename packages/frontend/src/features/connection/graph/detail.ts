@@ -1,8 +1,8 @@
 import type { ElementTypeName } from "@core/schemas/flow";
-import { spread } from "./layout";
-import { linksOf, nodeLookup, type End, type Graph, type Link, type LinkKind, type Scope } from "./model";
-import { orderColumns } from "./order";
-import { bracketRoute, sideRoute, type Box } from "./route";
+import { spread } from "@/features/graph/layout";
+import { linksOf, nodeLookup, type End, type Graph, type Link, type LinkKind, type Scope } from "@/features/graph/model";
+import { orderColumns } from "@/features/graph/order";
+import { bracketRoute, sideRoute, type Box } from "@/features/graph/route";
 
 /** One service or external tool from the inside: who calls in on the left, itself in the middle, what it uses on the right. */
 

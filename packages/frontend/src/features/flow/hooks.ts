@@ -7,9 +7,9 @@ import { qk } from "@/api/queryKeys";
 import { translate } from "@/i18n";
 import { toast } from "@/store/toastStore";
 import { apiErrorMessage } from "@/utils/apiError";
-import { invalidateGraph } from "@/features/connection/hooks";
+import { refreshElements } from "@/api/refreshElements";
 import type { CreateFlowRequest, FlowPosition, UpdateFlowRequest } from "@core/schemas/flow";
-import { createFlow, deleteFlow, getFlowPalette, getFlowState, getFlows, saveFlowCanvas, updateFlow } from "./api";
+import { createFlow, deleteFlow, getFlowState, getFlows, saveFlowCanvas, updateFlow } from "./api";
 import { arrangeFlow, isUntouched } from "./arrange";
 import { nextPosition } from "./canvas";
 import {
@@ -38,13 +38,6 @@ export function useFlows(projectId: string | undefined) {
   });
 }
 
-export function useFlowPalette(projectId: string | undefined) {
-  return useQuery({
-    queryKey: qk.flowPalette(projectId),
-    queryFn: projectId ? () => getFlowPalette(projectId) : skipToken,
-  });
-}
-
 export function useFlowMutations(projectId: string) {
   const queryClient = useQueryClient();
   // exact: the state queries share the prefix, and refetching one would reset an open canvas.
@@ -68,7 +61,7 @@ export function useFlowMutations(projectId: string) {
     onSettled: invalidate,
   });
   // Its connections stay; only the lists that name the flow change.
-  const remove = useMutation({ mutationFn: (id: string) => deleteFlow(projectId, id), onSuccess: () => invalidateGraph(queryClient, projectId) });
+  const remove = useMutation({ mutationFn: (id: string) => deleteFlow(projectId, id), onSuccess: () => refreshElements(queryClient, projectId) });
 
   return { create, update, remove };
 }
@@ -142,7 +135,7 @@ export function useFlowDoc(projectId: string, flowId: string | undefined) {
           ? translate("flow", "toast.savedWithConnections", { count: createdConnections })
           : translate("flow", "toast.canvasSaved"),
       );
-      await invalidateGraph(queryClient, projectId);
+      await refreshElements(queryClient, projectId);
     } catch (e) {
       toast.error(apiErrorMessage(e, "ERR_CLIENT_FLOW_SAVE_FAILED"));
     } finally {

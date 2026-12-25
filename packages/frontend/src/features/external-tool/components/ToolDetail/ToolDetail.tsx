@@ -1,11 +1,12 @@
 "use client";
 
+import { useConnections } from "@/features/graph/hooks";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, GitBranch, Pencil, Trash2, Wrench } from "lucide-react";
 import { ContextMenu, EntityList, Tabs, Textbox } from "@/components/ui";
-import { ElementConnections, useConnections } from "@/features/connection";
+import { ElementConnections } from "@/features/connection";
 import { flowsShowing, useFlows } from "@/features/flow";
 import { errorText, useT } from "@/i18n";
 import type { ExternalToolResponse } from "@core/schemas/external-tool";

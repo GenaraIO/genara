@@ -1,6 +1,6 @@
+import { paletteLookup } from "@/features/graph/palette";
 import type { FlowPalette, FlowResponse } from "@core/schemas/flow";
 import type { FlowGraph } from "./doc";
-import { paletteLookup } from "./canvas";
 
 const sortedNames = (names: Set<string>) => [...names].sort((a, b) => a.localeCompare(b));
 

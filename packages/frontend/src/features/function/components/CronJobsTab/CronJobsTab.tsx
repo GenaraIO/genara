@@ -1,5 +1,6 @@
 "use client";
 
+import { useConnections } from "@/features/graph/hooks";
 import { useMemo, useState } from "react";
 import { Clock, Pencil, Trash2 } from "lucide-react";
 import CronJobModal from "../CronJobModal";
@@ -7,7 +8,6 @@ import { useCronJobs, useProjectFunctions } from "../../hooks";
 import DeleteCronJobDialog from "../DeleteCronJobDialog/DeleteCronJobDialog";
 import { groupStartedFunctions } from "../../startedFunctions";
 import type { CronJobResponse } from "../../types";
-import { useConnections } from "@/features/connection/hooks";
 import { ContextMenu, EntityList, Textbox } from "@/components/ui";
 import { errorText, useT } from "@/i18n";
 

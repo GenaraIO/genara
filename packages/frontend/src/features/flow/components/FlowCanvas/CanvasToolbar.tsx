@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { Hand, MousePointer2, Redo2, Undo2 } from "lucide-react";
 import { useT } from "@/i18n";
-import canvas from "@/features/connection/components/ConnectionCanvas/ConnectionCanvas.module.scss";
+import canvas from "@/features/graph/components/canvas.module.scss";
 
 export type CanvasTool = "select" | "hand";
 

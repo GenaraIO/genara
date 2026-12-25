@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/layout";
 import { EditProvider } from "@/features/element";
 import { useT } from "@/i18n";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
-import { useConnectionGraph } from "../../useConnectionGraph";
+import { useConnectionGraph } from "@/features/graph/useConnectionGraph";
 import SaveBar from "./SaveBar";
 import styles from "./ConnectionsFrame.module.scss";
 

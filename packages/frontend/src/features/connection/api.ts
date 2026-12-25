@@ -3,7 +3,6 @@ import { parseResponse } from "@/api/parseResponse";
 import { API_ENDPOINTS } from "@core/utils/constants";
 import {
   connectionResultSchema,
-  connectionsResponseSchema,
   createConnectionSchema,
   setManyConnectionsSchema,
   setManyResultSchema,
@@ -16,18 +15,7 @@ import { canDeleteResultSchema, type CanDeleteResult } from "@core/schemas/refer
 import { buildCascadeParams } from "@/utils/deletePlan";
 import type { z } from "zod";
 
-export type ConnectionFilter = { of?: string; flow?: string; unflowed?: boolean };
 export type SetManyResult = z.infer<typeof setManyResultSchema>;
-
-export const getConnections = async (projectId: string, filter: ConnectionFilter = {}): Promise<ConnectionResponse[]> => {
-  const params = {
-    ...(filter.of ? { of: filter.of } : {}),
-    ...(filter.flow ? { flow: filter.flow } : {}),
-    ...(filter.unflowed ? { unflowed: "true" } : {}),
-  };
-  const { data } = await projectAxios.get(API_ENDPOINTS.CONNECTIONS.LIST(projectId), { params });
-  return parseResponse(connectionsResponseSchema, data, "GET /connections");
-};
 
 /** Creates the connection or finds the one that is there; `created` says which. */
 export const createConnection = async (

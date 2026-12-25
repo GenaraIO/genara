@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { useT } from "@/i18n";
 import { buildMatrix, type AccessFilter, type AccessState, type By, type MatrixColumn, type MatrixRow } from "../../graph/access";
-import type { Graph } from "../../graph/model";
-import { EndMark, EndName, kindClass, KindMark } from "../KindMark";
+import type { Graph } from "@/features/graph/model";
+import { EndMark, EndName, kindClass, KindMark } from "@/features/graph/components/KindMark";
 import styles from "./AccessScreen.module.scss";
 
 type Props = {

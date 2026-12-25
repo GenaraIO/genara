@@ -1,5 +1,5 @@
 import { COLUMN_WIDTH, ROW_HEIGHT } from "@genara-io/model";
-import { ELEMENT_SIZE, layoutGraph, type Layout } from "@/features/connection/graph/layout";
+import { ELEMENT_SIZE, layoutGraph, type Layout } from "@/features/graph/layout";
 import type { FlowGraph } from "./doc";
 
 /** The room a sign on a line into a database takes: what it may do there. */

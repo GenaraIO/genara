@@ -1,12 +1,13 @@
 "use client";
 
+import { useFlowPalette } from "@/features/graph/hooks";
 import { Modal, Select, Textbox } from "@/components/ui";
 import { useEntityForm } from "@/features/drafts";
-import { useFlowPalette, useFlows } from "@/features/flow/hooks";
+import { useFlows } from "@/features/flow/hooks";
 import { translate, useT } from "@/i18n";
 import type { ElementTypeName } from "@core/schemas/flow";
 import { useConnectionMutations } from "../hooks";
-import { orientPair } from "../pairs";
+import { orientPair } from "@/features/graph/pairs";
 import RefPicker, { type PickedRef } from "./RefPicker";
 
 const NO_FLOW = "";

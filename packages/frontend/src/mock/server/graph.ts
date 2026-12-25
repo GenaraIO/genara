@@ -18,7 +18,7 @@ import { createFunctionSchema, updateFunctionSchema, type FunctionResponse } fro
 import type { ExternalToolResponse } from "@core/schemas/external-tool";
 import type { ResourceResponse } from "@core/schemas/resource";
 // Not the barrels: they re-export the canvas and dialogs, which a server route must not load.
-import { orientPair } from "@/features/connection/pairs";
+import { orientPair } from "@/features/graph/pairs";
 import { EDGES_KEY, NODES_KEY } from "@/features/flow/doc";
 import { findProject, nextId, now, state, type MockConnection, type MockFlow } from "./store";
 import type { MockRequest, MockResponse } from "./handle";

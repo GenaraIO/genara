@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
-import canvas from "@/features/connection/components/ConnectionCanvas/ConnectionCanvas.module.scss";
-import Panel from "@/features/connection/components/ConnectionCanvas/Panel";
-import PanelEnd from "@/features/connection/components/ConnectionCanvas/PanelEnd";
-import { kindClass } from "@/features/connection/components/KindMark";
-import type { End } from "@/features/connection/graph/model";
+import canvas from "@/features/graph/components/canvas.module.scss";
+import Panel from "@/features/graph/components/Panel";
+import PanelEnd from "@/features/graph/components/PanelEnd";
+import { kindClass } from "@/features/graph/components/KindMark";
+import type { End } from "@/features/graph/model";
 import { useT } from "@/i18n";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import type { FlowEdgeData } from "../../canvas";

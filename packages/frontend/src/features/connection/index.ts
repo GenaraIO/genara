@@ -1,5 +1,4 @@
-export { useConnections, useConnectionMutations, useConnectionCanDelete, useServiceDependencies, invalidateGraph } from "./hooks";
-export { orientPair } from "./pairs";
+export { useConnectionMutations, useConnectionCanDelete, useServiceDependencies } from "./hooks";
 export { default as ConnectionsFrame } from "./components/ConnectionsFrame/ConnectionsFrame";
 export { default as ConnectionNode } from "./components/ConnectionNode";
 export { default as AccessScreen } from "./components/AccessScreen/AccessScreen";
@@ -7,5 +6,5 @@ export { default as ConnectionList } from "./components/ConnectionList/Connectio
 export { default as ElementConnections } from "./components/ElementConnections";
 export { default as NewConnectionDialog } from "./components/NewConnectionDialog";
 export { default as DeleteConnectionDialog } from "./components/DeleteConnectionDialog";
-export { default as RefChip, KIND_ICON } from "./components/RefChip";
+export { default as RefChip } from "./components/RefChip";
 export type { ConnectionResponse } from "@core/schemas/connection";

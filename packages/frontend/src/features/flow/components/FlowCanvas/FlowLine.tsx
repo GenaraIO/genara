@@ -2,8 +2,8 @@
 
 import { memo } from "react";
 import { EdgeLabelRenderer, type EdgeProps } from "@xyflow/react";
-import cards from "@/features/connection/components/CardGraph/CardGraph.module.scss";
-import { kindClass, LINK_COLORS } from "@/features/connection/components/KindMark";
+import cards from "@/features/graph/components/cards.module.scss";
+import { kindClass, LINK_COLORS } from "@/features/graph/components/KindMark";
 import { useT } from "@/i18n";
 import type { FlowEdge } from "../../canvas";
 import styles from "./FlowCanvas.module.scss";

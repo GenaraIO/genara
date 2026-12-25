@@ -2,7 +2,7 @@
 
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { qk } from "@/api/queryKeys";
-import { invalidateGraph } from "@/features/connection/hooks";
+import { refreshElements } from "@/api/refreshElements";
 import type { CreateActorRequest, UpdateActorRequest } from "@core/schemas/connection";
 import { createActor, deleteActor, getActorCanDelete, getActors, updateActor } from "./api";
 
@@ -20,13 +20,7 @@ export function useActorCanDelete(projectId: string | undefined, id: string | un
 
 export function useActorMutations(projectId: string) {
   const queryClient = useQueryClient();
-  // An actor's name shows on its connections and on flow boxes.
-  const invalidate = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: qk.actors(projectId) }),
-      queryClient.invalidateQueries({ queryKey: qk.flowPalette(projectId) }),
-      invalidateGraph(queryClient, projectId),
-    ]);
+  const invalidate = () => refreshElements(queryClient, projectId);
   const create = useMutation({ mutationFn: (data: CreateActorRequest) => createActor(projectId, data), onSuccess: invalidate });
   const update = useMutation({
     mutationFn: (vars: { id: string; data: UpdateActorRequest }) => updateActor(projectId, vars.id, vars.data),

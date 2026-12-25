@@ -2,6 +2,7 @@
 
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { qk } from "@/api/queryKeys";
+import { refreshElements } from "@/api/refreshElements";
 import type { ResourceBody, ResourceKind } from "@core/schemas/resource";
 import { createResource, deleteResource, getResourceCanDelete, getResources, updateResource } from "./api";
 
@@ -21,14 +22,7 @@ export function useResourceCanDelete(projectId: string | undefined, kind: Resour
 // Flow boxes show resource names, so a rename or delete makes them stale too.
 export function useResourceMutations(projectId: string, kind: ResourceKind) {
   const queryClient = useQueryClient();
-  const invalidate = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: qk.resources(projectId, kind) }),
-      // exact: the canvas states share the prefix, and refetching one would reset an open canvas.
-      queryClient.invalidateQueries({ queryKey: qk.flows(projectId), exact: true }),
-      queryClient.invalidateQueries({ queryKey: qk.flowPalette(projectId) }),
-      queryClient.invalidateQueries({ queryKey: qk.databaseCanDeletePrefix(projectId) }),
-    ]);
+  const invalidate = () => refreshElements(queryClient, projectId);
   const create = useMutation({ mutationFn: (data: ResourceBody) => createResource(projectId, kind, data), onSuccess: invalidate });
   const update = useMutation({
     mutationFn: (vars: { id: string; data: ResourceBody }) => updateResource(projectId, kind, vars.id, vars.data),

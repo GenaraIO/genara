@@ -1,11 +1,10 @@
 import type { Edge, Node } from "@xyflow/react";
-import type { ElementTypeName, FlowPalette, PaletteEntry } from "@core/schemas/flow";
 import { connectionIdOf, refKey, type ElementRef as ModelRef } from "@genara-io/model";
-import { ELEMENT_SIZE } from "@/features/connection/graph/layout";
-import { endOf, homeLookup, kindOf, workloadLookup, type End, type Edge as ConnectionEdge, type LinkKind } from "@/features/connection/graph/model";
-import type { Route } from "@/features/connection/graph/route";
-import { orientPair } from "@/features/connection/pairs";
-import type { ConnectionGraph } from "@/features/connection/useConnectionGraph";
+import { ELEMENT_SIZE } from "@/features/graph/layout";
+import { endOf, homeLookup, kindOf, workloadLookup, type End, type Edge as ConnectionEdge, type LinkKind } from "@/features/graph/model";
+import type { Route } from "@/features/graph/route";
+import { orientPair } from "@/features/graph/pairs";
+import type { ConnectionGraph } from "@/features/graph/useConnectionGraph";
 import type { ElementRef, FlowGraph } from "./doc";
 
 /** `home`: the service or tool the element belongs to. An element that is gone keeps its box, without a name. */
@@ -32,24 +31,6 @@ export type FlowEdgeData = {
 };
 
 export type FlowEdge = Edge<FlowEdgeData, "line">;
-
-/** Where the palette lists each kind. */
-export const PALETTE_KEY = {
-  endpoint: "endpoints",
-  function: "functions",
-  event: "events",
-  cronJob: "cronJobs",
-  database: "databases",
-  externalTool: "tools",
-  actor: "actors",
-} as const satisfies Record<ElementTypeName, keyof Omit<FlowPalette, "services">>;
-
-export function paletteLookup(palette: FlowPalette): (ref: Pick<ElementRef, "type" | "id">) => PaletteEntry | undefined {
-  const maps = Object.fromEntries(
-    Object.entries(PALETTE_KEY).map(([type, key]) => [type, new Map(palette[key].map((entry) => [entry.id, entry]))]),
-  ) as Record<ElementTypeName, Map<string, PaletteEntry>>;
-  return (ref) => maps[ref.type].get(ref.id);
-}
 
 /** The document as a canvas: every box as the card of its element, every arrow in the way its connection travels. */
 export function toFlow(flow: FlowGraph, { graph, edges: connections }: Pick<ConnectionGraph, "graph" | "edges">): { nodes: FlowNode[]; edges: FlowEdge[] } {
