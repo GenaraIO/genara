@@ -39,9 +39,15 @@ export const MINI_SPEC = {
     'e-2': { ...stamps, id: 'e-2', name: 'createInvoice', method: 'POST', path: '/invoices', serviceId: 'svc-api', bodyDatatypeId: 'dt-invoice' },
     'e-3': { ...stamps, id: 'e-3', name: 'getCustomer', method: 'GET', path: '/customers/:id', serviceId: 'svc-api', pathParamDatatypeId: 'dt-customer' },
   },
-  workflows: {},
-  processes: {},
-  accessControlAllowList: {},
+  functions: {},
+  actors: {
+    world: { name: 'World', identity: { kind: 'public' } },
+    signed: { name: 'Signed in', identity: { kind: 'authenticated' } },
+    admin: { name: 'Admin', identity: { kind: 'role', role: 'admin' } },
+    customer: { name: 'Customer', identity: { kind: 'role', role: 'customer' } },
+  },
+  connections: {},
+  flows: {},
   variableServiceAssociations: {},
   endpointResponseDataTypeAssociations: {},
 } as unknown as ProjectSpecification;

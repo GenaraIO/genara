@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import type { FileStore } from '@genara-io/engine';
 import type { ProjectSpecification } from '@genara-io/model';
 import { getDb } from '../db';
+import { readProjectFolder } from '../project-folder-db';
 import { linkFolderToLocalProject } from '../config';
 import { loadPreviousPlugins, syncRenderSpec, type SyncResult } from '../sync/render';
 import { DiskStore } from '@genara-io/sync';
@@ -65,25 +66,26 @@ export async function renderProjectToFolder(projectId: string, options: RenderTo
   const dryRun = options.dryRun === true;
   const project = await getDb().project.findFirst({ where: { id: projectId, deleted_at: null } });
   if (!project) return emptyResult(projectId, '', dryRun, ['ERR_PROJECT_NOT_FOUND']);
+  const folder = await readProjectFolder(projectId);
   return runExclusive(projectId, async () => {
     const spec = JSON.parse(JSON.stringify(await buildProjectSpecification(projectId))) as ProjectSpecification;
     const wanted = (spec.plugins ?? []).filter((entry) => entry.enabled).map((entry) => ({ id: entry.id, version: entry.version }));
-    if (wanted.length === 0) return emptyResult(projectId, project.folder_path, dryRun, ['ERR_NO_PLUGIN_ENABLED']);
+    if (wanted.length === 0) return emptyResult(projectId, folder, dryRun, ['ERR_NO_PLUGIN_ENABLED']);
     const local = await readLocalPlugins();
     const sources: LocalSource[] = [...local.sources, ...(options.pluginsDir ? scanLocalPath(options.pluginsDir) : [])];
     const folders = [...local.folders, ...(options.pluginsDir ? [options.pluginsDir] : [])];
     const set = await loadPluginSet(wanted, { sources, folders, nodeModules: options.nodeModules });
-    if (set.errors.length > 0) return emptyResult(projectId, project.folder_path, dryRun, set.errors);
-    mkdirSync(project.folder_path, { recursive: true });
+    if (set.errors.length > 0) return emptyResult(projectId, folder, dryRun, set.errors);
+    mkdirSync(folder, { recursive: true });
     // The rendered folder is the project's folder: the CLI finds the project there as it finds it after genara init.
-    if (!dryRun) linkFolderToLocalProject(project.folder_path, projectId);
-    const disk = new DiskStore(project.folder_path);
+    if (!dryRun) linkFolderToLocalProject(folder, projectId);
+    const disk = new DiskStore(folder);
     const store = dryRun ? new OverlayStore(disk) : disk;
     const previous = await loadPreviousPlugins(store, set.plugins, (missing) => loadPluginSet(missing, { sources, folders, nodeModules: options.nodeModules }));
-    if (previous.errors.length > 0) return emptyResult(projectId, project.folder_path, dryRun, previous.errors);
-    const result = await syncRenderSpec(store, spec, set.plugins, options.services, previous.plugins, project.folder_path);
+    if (previous.errors.length > 0) return emptyResult(projectId, folder, dryRun, previous.errors);
+    const result = await syncRenderSpec(store, spec, set.plugins, options.services, previous.plugins, folder);
     const changed = result.written.length + result.deleted.length + result.merged.length + result.conflicts.length;
     const warnings = result.warnings && findModelWarnings(spec);
-    return { ...result, warnings, projectId, folder: project.folder_path, unchanged: result.ok && changed === 0, dryRun, pluginSources: set.from };
+    return { ...result, warnings, projectId, folder, unchanged: result.ok && changed === 0, dryRun, pluginSources: set.from };
   });
 }

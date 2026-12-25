@@ -69,7 +69,7 @@ function DuplicateProjectContent({ project }: { project: ProjectResponse }) {
   // Not "(Copy)": parentheses are outside the characters a project name may hold.
   const [name, setName] = useState(`${project.name} Copy`);
   const [slug, setSlug] = useState(`${project.slug}-copy`);
-  const [workflows, setWorkflows] = useState(true);
+  const [flows, setFlows] = useState(true);
   const [variables, setVariables] = useState(true);
   const [variableValues, setVariableValues] = useState(true);
   const [repository, setRepository] = useState(false);
@@ -87,7 +87,7 @@ function DuplicateProjectContent({ project }: { project: ProjectResponse }) {
     const input: DuplicateProjectInput = {
       name,
       slug,
-      workflows,
+      flows,
       variables: !variables ? "none" : variableValues ? "values" : "keys",
       repository,
     };
@@ -177,11 +177,11 @@ function DuplicateProjectContent({ project }: { project: ProjectResponse }) {
               disabled
             />
             <Option
-              label={t("dup.workflows")}
-              detail={t("dup.workflowsDetail")}
-              checked={workflows}
+              label={t("dup.flows")}
+              detail={t("dup.flowsDetail")}
+              checked={flows}
               disabled={busy}
-              onChange={setWorkflows}
+              onChange={setFlows}
             />
             <Option
               label={t("dup.variables")}

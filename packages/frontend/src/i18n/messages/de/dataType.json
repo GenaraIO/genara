@@ -62,7 +62,7 @@
   "deleteTitle": "{name} löschen?",
   "deleteMessage": "Der Datentyp wird aus dem Projekt entfernt. Solange er verwendet wird, wird das Löschen abgelehnt.",
   "cascade": "Löschen und Verweise kappen",
-  "cascadeMessage": "{name} wird entfernt. Felder anderer Datentypen, die ihn nutzen, werden entfernt, Endpoints verlieren ihn als Body, Parameter oder Antwort, abgeleitete Typen verlieren ihn als Basis. Die Events mit diesem Payload werden samt ihren Pfeilen in den Workflows mitgelöscht. Diese Datentypen und Endpoints bleiben. Das lässt sich nicht rückgängig machen.",
+  "cascadeMessage": "{name} wird entfernt. Felder anderer Datentypen, die ihn nutzen, werden entfernt, Endpoints verlieren ihn als Body, Parameter oder Antwort, abgeleitete Typen verlieren ihn als Basis. Die Events mit diesem Payload werden samt ihren Connections und ihren Boxen in Flows mitgelöscht. Diese Datentypen und Endpoints bleiben. Das lässt sich nicht rückgängig machen.",
   "deleting": "Wird gelöscht …",
   "title.new": "Neuer Datentyp",
   "closeDialog": "Dialog schließen",

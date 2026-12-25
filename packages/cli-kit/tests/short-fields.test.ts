@@ -23,10 +23,10 @@ describe('fields in short', () => {
     ]);
   });
 
-  it('name a data type of the project as the type of a field', async () => {
+  it('name a data type of the project as the type of a field, sent by its name as the platform takes it', async () => {
     const request = { method: 'POST', path: '/project-service/p/data-types', body: { name: 'Basket', fields: [{ name: 'pet', type: 'Pet' }, { name: 'item', type: 'STRING' }] } };
     const resolved = await resolveNames(request, async () => [{ id: '7607741b-b8e4-4b23-b135-f7f994fbe733', name: 'Pet' }]);
-    expect(resolved.body).toEqual({ name: 'Basket', fields: [{ name: 'pet', type: '7607741b-b8e4-4b23-b135-f7f994fbe733' }, { name: 'item', type: 'STRING' }] });
+    expect(resolved.body).toEqual({ name: 'Basket', fields: [{ name: 'pet', type: 'Pet' }, { name: 'item', type: 'STRING' }] });
   });
 });
 

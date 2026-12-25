@@ -1,22 +1,24 @@
 import { describe, expect, it } from 'bun:test';
 import type { ProjectSpecification } from '@genara-io/model';
 import type { PluginContext } from '../src/context.js';
-import { buildAppGraph, buildAppUnits, buildDatabaseFiles, ciFileOf, mergeDatabaseFiles, SERVICES_LAYOUT_FROM } from '../src/apps.js';
+import { buildAppGraph, buildAppUnits, buildDatabaseFiles, ciFileOf, inScope, inUnit, mergeDatabaseFiles, optionsFor } from '../src/apps.js';
 import { collectLinks, mapToolEdges, mergeUses } from '../src/apps.js';
 import { buildGraph } from '../src/graph.js';
-import { withDatabase } from './fixtures/spec-helpers.js';
+import { connectionsOf, cron, ep, fn, withDatabase } from './fixtures/spec-helpers.js';
 import { MINI_SPEC } from './fixtures/mini-spec.js';
 
 const now = new Date('2026-01-01T00:00:00.000Z');
 const stamps = { createdAt: now, updatedAt: now };
 
-const nestjsManifest = { id: 'genara/nestjs', contributes: { options: [{ key: 'groups', label: 'Groups', kind: 'serviceGroups', default: [], maxGroups: 5 }] } };
+const nestjsManifest = { id: 'genara/nestjs', contributes: {} };
+
+/** The workloads of a spec, keyed by name. */
+const workloadsOf = (groups: { name: string; serviceIds: string[] }[]) => Object.fromEntries(groups.map((group) => [`wl-${group.name}`, group]));
 
 // web-frontend calls billing-api; billing-api and reporting call each other. web-frontend and billing-api have endpoints.
 function threeServices(groups: { name: string; serviceIds: string[] }[], extra: Partial<ProjectSpecification> = {}): PluginContext {
   const service = (id: string, name: string) => ({ ...stamps, id, name });
   const endpoint = (id: string, name: string, method: string, path: string, serviceId: string) => ({ ...stamps, id, name, method, path, serviceId });
-  const entry = (id: string, endpointId: string, actorRef: string) => ({ ...stamps, id, endpointId, actorType: 'SERVICE', actorRef, allowed: true });
   const specData = {
     name: 'p',
     slug: 'p',
@@ -26,14 +28,13 @@ function threeServices(groups: { name: string; serviceIds: string[] }[], extra: 
       'e-1': endpoint('e-1', 'createInvoice', 'POST', '/invoices', 'svc-api'),
       'e-2': endpoint('e-2', 'refresh', 'POST', '/refresh', 'svc-rep'),
     },
-    accessControlAllowList: {
-      a1: entry('a1', 'e-1', 'svc-web'),
-      a2: entry('a2', 'e-1', 'svc-rep'),
-      a3: entry('a3', 'e-2', 'svc-api'),
-    },
+    functions: {},
+    connections: connectionsOf([ep('e-web'), ep('e-1')], [ep('e-2'), ep('e-1')], [ep('e-1'), ep('e-2')]),
+    flows: {},
+    workloads: workloadsOf(groups),
     variables: {},
     variableServiceAssociations: {},
-    plugins: [{ id: 'genara/nestjs', version: '0.2.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] }],
+    plugins: [{ id: 'genara/nestjs', version: '0.2.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] }],
     ...extra,
   } as unknown as ProjectSpecification;
   return {
@@ -48,36 +49,27 @@ function threeServices(groups: { name: string; serviceIds: string[] }[], extra: 
 }
 
 describe('buildAppUnits', () => {
-  it('makes every service an app without groups', () => {
+  it('makes every service an app without workloads', () => {
     expect(buildAppUnits(threeServices([])).map((unit) => [unit.name, unit.grouped])).toEqual([['billing-api', false], ['reporting', false], ['web-frontend', false]]);
   });
 
-  it('puts a group in services/<name> and one with every service at the root', () => {
+  it('puts every workload in services/<name>, the one with every service too', () => {
     const partial = buildAppUnits(threeServices([{ name: 'core', serviceIds: ['svc-api', 'svc-rep'] }]));
     expect(partial.map((unit) => [unit.name, unit.dir])).toEqual([['core', 'services/core'], ['web-frontend', 'services/web-frontend']]);
     expect(buildAppUnits(threeServices([{ name: 'app', serviceIds: ['svc-api', 'svc-rep', 'svc-web'] }]))).toEqual([
-      { name: 'app', dir: '', serviceIds: ['svc-api', 'svc-rep', 'svc-web'], grouped: true },
+      { name: 'app', dir: 'services/app', serviceIds: ['svc-api', 'svc-rep', 'svc-web'], grouped: true },
     ]);
   });
 
-  const buildPinnedContext = (version: string): PluginContext => {
-    const ctx = threeServices([{ name: 'app', serviceIds: ['svc-api', 'svc-rep', 'svc-web'] }]);
-    return { ...ctx, plugins: { ...ctx.plugins, get: (id: string) => (id === 'genara/nestjs' ? ({ id, version, manifest: nestjsManifest } as never) : undefined) } };
-  };
-
-  it('keeps a group with every service at the root below genara/nestjs 0.7.0', () => {
-    expect(SERVICES_LAYOUT_FROM).toBe('0.7.0');
-    expect(buildAppUnits(buildPinnedContext('0.6.0')).map((unit) => unit.dir)).toEqual(['']);
-  });
-
-  it('puts every group in services/<name> from genara/nestjs 0.7.0 on', () => {
-    expect(buildAppUnits(buildPinnedContext('0.7.0'))).toEqual([{ name: 'app', dir: 'services/app', serviceIds: ['svc-api', 'svc-rep', 'svc-web'], grouped: true }]);
-    expect(buildAppUnits(buildPinnedContext('1.2.0')).map((unit) => unit.dir)).toEqual(['services/app']);
+  it('keeps a workload to the services genara/nestjs is scoped to, and drops one left empty', () => {
+    const ctx = threeServices([{ name: 'core', serviceIds: ['svc-api', 'svc-rep'] }, { name: 'edge', serviceIds: ['svc-web', 'svc-gone'] }]);
+    const scoped = { ...ctx, specData: { ...ctx.specData, plugins: [{ id: 'genara/nestjs', version: '0.2.0', enabled: true, configuration: {}, serviceIds: ['svc-api'] }] } } as PluginContext;
+    expect(buildAppUnits(scoped).map((unit) => [unit.name, unit.serviceIds])).toEqual([['core', ['svc-api']], ['reporting', ['svc-rep']], ['web-frontend', ['svc-web']]]);
   });
 });
 
 describe('buildAppGraph', () => {
-  it('holds the workloads and edges of buildGraph when there are no groups', () => {
+  it('holds the workloads and edges of buildGraph when there are no workloads', () => {
     const ctx = threeServices([]);
     const flat = buildGraph(ctx);
     const apps = buildAppGraph(ctx);
@@ -97,7 +89,7 @@ describe('buildAppGraph', () => {
   it('holds one workload and no edge for a group with every service', () => {
     const graph = buildAppGraph(threeServices([{ name: 'app', serviceIds: ['svc-api', 'svc-rep', 'svc-web'] }]));
     expect(graph.workloads).toHaveLength(1);
-    expect(graph.workloads[0]).toMatchObject({ name: 'app', dir: '', exposed: true });
+    expect(graph.workloads[0]).toMatchObject({ name: 'app', dir: 'services/app', exposed: true });
     expect(graph.edges).toEqual([]);
   });
 
@@ -128,22 +120,12 @@ describe('buildAppGraph', () => {
   });
 
   it('does not call an app only a cron job starts unreachable', () => {
-    const at = { x: 0, y: 0 };
     const base = threeServices([]);
     const cronApp = threeServices([], {
       services: { ...base.specData.services, 'svc-job': { ...stamps, id: 'svc-job', name: 'purger' } },
-      processes: { 'p-purge': { ...stamps, id: 'p-purge', name: 'Purge', description: '', serviceId: 'svc-job' } },
+      functions: { 'p-purge': { ...stamps, id: 'p-purge', name: 'Purge', description: '', serviceId: 'svc-job' } },
       cronJobs: { 'c-1': { ...stamps, id: 'c-1', name: 'nightly', schedule: '0 3 * * *', timezone: 'UTC' } },
-      workflows: {
-        w: {
-          ...stamps,
-          id: 'w',
-          name: 'Nightly',
-          description: '',
-          elements: { cron: { type: 'cronJob', cronJobId: 'c-1', position: at }, run: { type: 'process', processId: 'p-purge', position: at } },
-          connectors: { k1: { originId: 'cron', destinationId: 'run' } },
-        },
-      },
+      connections: { ...base.specData.connections, ...connectionsOf([cron('c-1'), fn('p-purge')]) },
     } as never);
     const graph = buildAppGraph(cronApp);
     expect(graph.workloads.map((workload) => workload.name)).toContain('purger');
@@ -190,10 +172,25 @@ describe('mapToolEdges', () => {
   });
 });
 
-describe('ciFileOf', () => {
-  it('puts the pipeline next to the app, and under ci/ for the root app whose folder holds the project pipeline', () => {
-    expect(ciFileOf({ name: 'api', dir: 'services/api' })).toBe('services/api/.gitlab-ci.yml');
-    expect(ciFileOf({ name: 'app', dir: '' })).toBe('ci/app.gitlab-ci.yml');
+describe('ciFileOf, inUnit, inScope and optionsFor', () => {
+  it('puts the pipeline and the files of an app in its folder', () => {
+    expect(ciFileOf({ dir: 'services/api' })).toBe('services/api/.gitlab-ci.yml');
+    expect(inUnit({ dir: 'services/api' }, 'src/main.ts')).toBe('services/api/src/main.ts');
+  });
+
+  it('takes an app into a scope when the scope is empty or names one of its services', () => {
+    const core = { name: 'core', dir: 'services/core', serviceIds: ['svc-api', 'svc-rep'], grouped: true };
+    expect(inScope(core, undefined)).toBe(true);
+    expect(inScope(core, [])).toBe(true);
+    expect(inScope(core, ['svc-rep'])).toBe(true);
+    expect(inScope(core, ['svc-web'])).toBe(false);
+  });
+
+  it('lays the override of its service over the project options for an app on its own, never for a workload of several', () => {
+    const own = { id: 'genara/x', serviceConfiguration: { 'svc-api': { options: { port: 4000 } } } };
+    const ctx = { config: { options: { port: 3000, debug: true }, rules: {} } };
+    expect(optionsFor(ctx, own, { name: 'billing-api', dir: 'services/billing-api', serviceIds: ['svc-api'], grouped: false })).toEqual({ port: 4000, debug: true });
+    expect(optionsFor(ctx, own, { name: 'core', dir: 'services/core', serviceIds: ['svc-api'], grouped: true })).toEqual({ port: 3000, debug: true });
   });
 });
 
@@ -220,7 +217,7 @@ describe('buildDatabaseFiles', () => {
   const sqliteManifest = { id: 'genara/sqlite', contributes: { options: [{ key: 'groups', label: 'Files', kind: 'groups', of: 'databases', default: [], maxGroups: 5 }] } };
   const database = (name: string, engine = 'postgresql') => ({ ...stamps, name, engine });
   const filesOf = (groups: unknown[], databases: Record<string, unknown> = { d1: database('orders'), d2: database('users'), d3: database('events', 'mongodb') }, kind?: 'collection') => {
-    const ctx = threeServices([], { databases, workflows: {}, tables: {}, processes: {}, plugins: [{ id: 'genara/sqlite', version: '0.1.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] }] } as never);
+    const ctx = threeServices([], { databases, connections: {}, tables: {}, functions: {}, plugins: [{ id: 'genara/sqlite', version: '0.1.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] }] } as never);
     const plugins = { ...ctx.plugins, get: (id: string) => (id === 'genara/sqlite' ? ({ id, manifest: sqliteManifest } as never) : undefined) };
     return buildDatabaseFiles({ specData: ctx.specData, plugins }, 'genara/sqlite', kind);
   };
@@ -285,7 +282,7 @@ describe('mergeDatabaseFiles', () => {
   it('names every raise a group brings in the warnings of the graph', () => {
     expect(mergeDatabaseFiles({ ...graph, warnings: ['before'] }, [shop]).warnings).toEqual([
       'before',
-      'api: database group shop gives it readwrite on users too, which its workflows do not reach',
+      'api: database group shop gives it readwrite on users too, which its connections do not reach',
       'web: database orders is readwrite through the group shop, read alone',
     ]);
     expect('warnings' in mergeDatabaseFiles(graph, [shop])).toBe(false);
@@ -314,8 +311,11 @@ describe('database members by app', () => {
     base.services!['svc-mail'] = { createdAt: at, updatedAt: at, id: 'svc-mail', name: 'mail-api' };
     base.endpoints!['e-mail'] = { createdAt: at, updatedAt: at, id: 'e-mail', name: 'send', method: 'POST', path: '/mails', serviceId: 'svc-mail' };
     const spec = withDatabase(withDatabase(base as unknown as ProjectSpecification, 'svc-api', 'orders'), 'svc-mail', 'orders', 'read');
-    const groups = [{ name: 'core', serviceIds: ['svc-api', 'svc-mail'] }];
-    const specData = { ...spec, plugins: [{ id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] }] } as unknown as ProjectSpecification;
+    const specData = {
+      ...spec,
+      workloads: workloadsOf([{ name: 'core', serviceIds: ['svc-api', 'svc-mail'] }]),
+      plugins: [{ id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] }],
+    } as unknown as ProjectSpecification;
     const nestjs = { id: 'genara/nestjs', version: '0.7.0', manifest: nestjsManifest };
     return {
       specData,

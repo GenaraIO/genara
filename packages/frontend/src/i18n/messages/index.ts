@@ -9,12 +9,14 @@ import enService from "./en/service.json";
 import deService from "./de/service.json";
 import enEvent from "./en/event.json";
 import deEvent from "./de/event.json";
-import enProcess from "./en/process.json";
-import deProcess from "./de/process.json";
-import enAccess from "./en/access.json";
-import deAccess from "./de/access.json";
-import enWorkflow from "./en/workflow.json";
-import deWorkflow from "./de/workflow.json";
+import enFunction from "./en/function.json";
+import deFunction from "./de/function.json";
+import enConnection from "./en/connection.json";
+import deConnection from "./de/connection.json";
+import enFlow from "./en/flow.json";
+import deFlow from "./de/flow.json";
+import enWorkload from "./en/workload.json";
+import deWorkload from "./de/workload.json";
 import enOverview from "./en/overview.json";
 import deOverview from "./de/overview.json";
 import enTable from "./en/table.json";
@@ -65,9 +67,10 @@ const en = {
   search: enSearch,
   service: enService,
   event: enEvent,
-  process: enProcess,
-  access: enAccess,
-  workflow: enWorkflow,
+  function: enFunction,
+  connection: enConnection,
+  flow: enFlow,
+  workload: enWorkload,
   overview: enOverview,
   table: enTable,
   endpoint: enEndpoint,
@@ -101,9 +104,10 @@ const de: Catalog = {
   search: deSearch,
   service: deService,
   event: deEvent,
-  process: deProcess,
-  access: deAccess,
-  workflow: deWorkflow,
+  function: deFunction,
+  connection: deConnection,
+  flow: deFlow,
+  workload: deWorkload,
   overview: deOverview,
   table: deTable,
   endpoint: deEndpoint,

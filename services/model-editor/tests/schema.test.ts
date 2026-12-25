@@ -38,9 +38,7 @@ describe('genara model schema', () => {
   it('prints the whole specification file as one schema', async () => {
     const schema = JSON.parse(await capture(['model', 'schema', 'spec'])) as Schema & { required?: string[] };
     expect(schema.title).toBe('the specification');
-    expect(Object.keys(schema.properties)).toEqual(expect.arrayContaining(['services', 'endpoints', 'dataTypes', 'fields', 'tables', 'databases', 'plugins']));
-    // Allow-list keys carry '~' (endpoint~actorType~actorRef); the printed schema does not refuse them.
-    expect(JSON.stringify(schema.properties.accessControlAllowList)).not.toContain('propertyNames');
+    expect(Object.keys(schema.properties)).toEqual(expect.arrayContaining(['services', 'endpoints', 'dataTypes', 'fields', 'tables', 'databases', 'plugins', 'connections', 'flows', 'functions', 'actors', 'workloads']));
   });
 
   it('says in the help that a file for genara model apply is written in shorter forms', async () => {

@@ -1,6 +1,5 @@
-import { applyModuleRegistration, buildGraph, selectTools, type PluginContext } from '@genara-io/plugin-sdk';
+import { applyModuleRegistration, buildAppUnits, buildGraph, inScope, inUnit, type PluginContext, referenceOf, selectTools } from '@genara-io/plugin-sdk';
 import { IOREDIS_VERSION, buildClientService, buildDefaultUrl, buildEnvKey, buildFileName, buildPasswordKey, toPascal } from './client-files.js';
-import { inScope, inUnit, referenceOf, unitsOf } from './units.js';
 
 const VALKEY = 'genara/valkey';
 
@@ -10,7 +9,7 @@ export async function writeClients(ctx: PluginContext): Promise<void> {
   const valkeys = new Set(selectTools(ctx.specData, VALKEY).map((tool) => tool.name));
   const edges = buildGraph(ctx).toolEdges;
   const names = new Map(Object.values(ctx.specData.services ?? {}).map((service) => [service.id!, service.name]));
-  for (const unit of unitsOf(ctx)) {
+  for (const unit of buildAppUnits(ctx)) {
     if (!inScope(unit, own?.serviceIds)) continue;
     const members = new Set(unit.serviceIds.map((id) => names.get(id)));
     // The arrows the services of this app draw into a Valkey tool, whole tool or its resp port; any other endpoint is not Valkey's.

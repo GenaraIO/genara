@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../../db';
-import { recordVersion } from '../../history';
+import { recordVersion, transact } from '../../history';
 import { buildDataTypeView, buildRuleSetSnapshot, buildRuleSetView, type RuleSetUsageView } from '../../modeling/views';
-import { Prisma, type RuleSet } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+import { Prisma, type RuleSet } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { attachRuleSetFieldsSchema, createRuleSetSchema, updateRuleSetSchema } from '../../schemas/rule-set';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { buildCanDelete, failure, validateBody, type CanDelete, type ProjectRow } from './support';
@@ -57,7 +57,7 @@ async function readView(db: Db, row: RuleSet) {
 async function recordFieldChanges(tx: Tx, projectId: string, parentIds: Iterable<string>): Promise<void> {
   for (const parentId of new Set(parentIds)) {
     const saved = await tx.dataType.findUnique({ where: { id: parentId }, include: { field: true, derivation: true } });
-    if (saved) await recordVersion(tx, { projectId, entityType: 'DATA_TYPE', entityId: parentId, entityName: saved.name, action: 'UPDATED', state: buildDataTypeView(saved) });
+    if (saved) recordVersion(tx, { projectId, entityType: 'DATA_TYPE', entityId: parentId, entityName: saved.name, action: 'UPDATED', state: buildDataTypeView(saved) });
   }
 }
 
@@ -87,14 +87,14 @@ async function createRuleSet(project: ProjectRow, request: ApiRequest): Promise<
   const db = getDb();
   if (await findNameClash(db, project.id, name)) return failure(409, NAME_TAKEN);
   const now = new Date();
-  const row = await db.$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const set = await tx.ruleSet.create({
       data: {
         id: randomUUID(), project_id: project.id, name, field_type: fieldType, description: description || null,
         constraints: constraints as Prisma.InputJsonValue, suggest_for: normalizeSuggestFor(suggestFor ?? []), created_at: now, updated_at: now,
       },
     });
-    await recordVersion(tx, { projectId: project.id, entityType: 'RULE_SET', entityId: set.id, entityName: name, action: 'CREATED', state: buildRuleSetSnapshot(set) });
+    recordVersion(tx, { projectId: project.id, entityType: 'RULE_SET', entityId: set.id, entityName: name, action: 'CREATED', state: buildRuleSetSnapshot(set) });
     return set;
   });
   return created(await readView(db, row));
@@ -110,7 +110,7 @@ async function updateRuleSet(project: ProjectRow, id: string, request: ApiReques
   if (name !== undefined && (await findNameClash(db, project.id, name, id))) return failure(409, NAME_TAKEN);
   // The fields were checked against the old type; a new one would leave them on a set that does not fit.
   if (fieldType !== undefined && !sameText(fieldType, current.field_type) && (await readFollowers(db, project.id, [id])).length > 0) return failure(409, IN_USE);
-  const row = await db.$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const updated = await tx.ruleSet.update({
       where: { id },
       data: {
@@ -122,7 +122,7 @@ async function updateRuleSet(project: ProjectRow, id: string, request: ApiReques
         updated_at: new Date(),
       },
     });
-    await recordVersion(tx, { projectId: project.id, entityType: 'RULE_SET', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildRuleSetSnapshot(updated) });
+    recordVersion(tx, { projectId: project.id, entityType: 'RULE_SET', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildRuleSetSnapshot(updated) });
     return updated;
   });
   return ok(await readView(db, row));
@@ -137,9 +137,9 @@ async function readCanDelete(project: ProjectRow, id: string): Promise<CanDelete
 async function deleteRuleSet(project: ProjectRow, id: string): Promise<ApiResponse> {
   const set = await findRuleSet(project.id, id);
   if (!set) return notFound(NOT_FOUND);
-  await getDb().$transaction(async (tx) => {
+  await transact(async (tx) => {
     await releaseRuleSetFollowers(tx, project.id, set);
-    await recordVersion(tx, { projectId: project.id, entityType: 'RULE_SET', entityId: id, entityName: set.name, action: 'DELETED', state: null });
+    recordVersion(tx, { projectId: project.id, entityType: 'RULE_SET', entityId: id, entityName: set.name, action: 'DELETED', state: null });
     await tx.ruleSet.delete({ where: { id } });
   });
   return ok();
@@ -165,7 +165,7 @@ async function attachFields(project: ProjectRow, id: string, request: ApiRequest
   if (fields.length !== wanted.length) return failure(400, FIELDS_INVALID);
   const names = await readFieldTypeNames(db, project.id, fields);
   if (fields.some((field) => !(names.get(field.id) ?? []).some((name) => sameText(name, set.field_type)))) return failure(400, TYPE_MISMATCH);
-  await db.$transaction(async (tx) => {
+  await transact(async (tx) => {
     await tx.field.updateMany({ where: { project_id: project.id, id: { in: wanted } }, data: { rule_set_id: id, updated_at: new Date() } });
     await recordFieldChanges(tx, project.id, fields.filter((field) => field.rule_set_id !== id).map((field) => field.parent_data_type_id));
   });
@@ -180,7 +180,7 @@ async function detachField(project: ProjectRow, id: string, fieldId: string): Pr
   const field = await db.field.findFirst({ where: { id: fieldId, project_id: project.id }, select: { id: true, parent_data_type_id: true, rule_set_id: true } });
   if (!field) return failure(400, FIELDS_INVALID);
   if (field.rule_set_id === id) {
-    await db.$transaction(async (tx) => {
+    await transact(async (tx) => {
       await tx.field.update({ where: { id: fieldId }, data: { rule_set_id: null, updated_at: new Date() } });
       await recordFieldChanges(tx, project.id, [field.parent_data_type_id]);
     });

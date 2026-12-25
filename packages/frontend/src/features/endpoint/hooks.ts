@@ -8,6 +8,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { qk } from "@/api/queryKeys";
+import { refreshElements } from "@/api/refreshElements";
 import {
   createEndpoint,
   deleteEndpoint,
@@ -61,7 +62,7 @@ export function useEndpointCanDelete(
   });
 }
 
-// Only meaningful once the endpoint exists — new, unsaved endpoints can't be on a workflow yet.
+// Only meaningful once the endpoint exists — new, unsaved endpoints can't be in a flow yet.
 export function useEndpointLineage(
   projectId: string | undefined,
   serviceId: string | undefined,
@@ -86,13 +87,7 @@ export function useEndpointVersions(projectId: string, endpointId: string) {
 
 export function useEndpointMutations(projectId: string) {
   const queryClient = useQueryClient();
-  // The reference map aggregates endpoint references across services, so it goes too.
-  const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: qk.endpointsPrefix(projectId) });
-    queryClient.invalidateQueries({ queryKey: qk.dataTypeReferences(projectId) });
-    // A saved response change must not leave an old delete check behind.
-    queryClient.invalidateQueries({ queryKey: qk.endpointCanDeletePrefix(projectId) });
-  };
+  const invalidate = () => refreshElements(queryClient, projectId);
 
   const create = useMutation({
     mutationFn: (vars: { serviceId: string; data: CreateEndpointRequest }) =>
@@ -112,7 +107,7 @@ export function useEndpointMutations(projectId: string) {
       deleteEndpoint(projectId, vars.serviceId, vars.id),
     onSuccess: invalidate,
   });
-  // Takes the workflow elements and arrows that draw the endpoint out of all workflows first.
+  // Takes the boxes and connections of the endpoint out of every flow first.
   const removeWithContents = useMutation({
     mutationFn: (vars: { serviceId: string; id: string; plan: string }) =>
       deleteEndpoint(projectId, vars.serviceId, vars.id, vars.plan),

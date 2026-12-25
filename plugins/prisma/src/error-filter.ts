@@ -1,5 +1,4 @@
-import { applyModuleRegistration, type PluginContext } from '@genara-io/plugin-sdk';
-import { inUnit, type Unit } from './units';
+import { applyModuleRegistration, type AppUnit, inUnit, type PluginContext } from '@genara-io/plugin-sdk';
 
 // The runtime class is one for every client of the app, so one filter serves several databases.
 const ERROR_FILTER = `import { type ArgumentsHost, Catch, ConflictException, type HttpException, Logger, Module, NotFoundException } from '@nestjs/common';
@@ -36,7 +35,7 @@ export class PrismaErrorModule {}
 `;
 
 /** A NestJS app answers a query that breaks a rule of the model, such as a unique column, with 409 or 404 instead of 500. */
-export async function applyErrorFilter(ctx: PluginContext, unit: Unit): Promise<void> {
+export async function applyErrorFilter(ctx: PluginContext, unit: AppUnit): Promise<void> {
   await ctx.workspace.write(inUnit(unit, 'src/prisma-error.filter.ts'), ERROR_FILTER);
   const path = inUnit(unit, 'src/app.module.ts');
   const source = await ctx.workspace.read(path);

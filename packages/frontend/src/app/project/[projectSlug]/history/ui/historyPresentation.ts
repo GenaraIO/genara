@@ -1,4 +1,5 @@
 import {
+  Boxes,
   Braces,
   Code2,
   Clock,
@@ -10,9 +11,11 @@ import {
   Layers,
   Link2,
   ListChecks,
+  Network,
   Puzzle,
   SlidersHorizontal,
   Table2,
+  User,
   Wrench,
   Zap,
   type LucideIcon,
@@ -47,12 +50,18 @@ export function entityIcon(entityType: ActivityEntityType): LucideIcon {
       return ListChecks;
     case "EVENT":
       return Zap;
-    case "PROCESS":
+    case "FUNCTION":
       return Cog;
     case "CRON_JOB":
       return Clock;
-    case "WORKFLOW":
+    case "FLOW":
       return GitBranch;
+    case "CONNECTION":
+      return Network;
+    case "ACTOR":
+      return User;
+    case "WORKLOAD":
+      return Boxes;
     case "PLUGIN":
       return Puzzle;
     default:

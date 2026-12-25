@@ -284,7 +284,7 @@ export type DatabaseRow = {
   usedBy: { name: string; level: "read" | "readwrite" }[];
 };
 
-/** One row per database: its table names and the services the workflows connect to it. */
+/** One row per database: its table names and the services connected to it. */
 export function databaseRows(resources: ResourceView[], tables: Pick<TableResponse, "databaseId" | "name">[], services: ServiceRef[]): DatabaseRow[] {
   const serviceName = (id: string) => services.find((service) => service.id === id)?.name ?? id;
   return resources.map((resource) => ({

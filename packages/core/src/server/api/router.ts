@@ -1,5 +1,6 @@
-import { handleAccessControl } from './access-control';
+import { handleActors } from './actors';
 import { handleCollections } from './collections';
+import { handleConnections } from './connections';
 import { handleCronJobs } from './cron-jobs';
 import { handleDataTypes } from './data-types';
 import { handleDatabases } from './databases';
@@ -7,10 +8,12 @@ import { handleEnums } from './enums';
 import { handleEnvironmentVariables } from './environment-variables';
 import { handleEvents } from './events';
 import { handleExternalTools } from './external-tools';
+import { handleFlows } from './flows';
+import { handleFunctions } from './functions';
 import { handleGeneratorRoutes } from './generator-routes';
 import { handleHistory } from './history';
+import { handleLocalRoutes } from './local-routes';
 import { handlePluginRoutes } from './plugin-routes';
-import { listProjectProcesses } from './processes';
 import { handleProjectExport } from './project-export-routes';
 import { handleProjectPlugins } from './project-plugin-routes';
 import { handleProjectRoot } from './projects';
@@ -18,19 +21,16 @@ import { handleRuleSets } from './rule-sets';
 import { handleSearch } from './search';
 import { handleServices } from './services';
 import { handleTables } from './tables';
-import { handleWorkflows } from './workflows';
+import { handleWorkloads } from './workloads';
 import { findLiveProject, type ProjectRow } from './support';
 import { notAvailable, notFound, type ApiRequest, type ApiResponse } from './respond';
 
 type AreaHandler = (request: ApiRequest, project: ProjectRow) => Promise<ApiResponse | null>;
 
-// The project-wide process list is the only process route outside a service.
-const handleProcessList: AreaHandler = async (request, project) => (request.method === 'GET' && request.segments.length === 0 ? listProjectProcesses(project) : null);
-
 const AREA_HANDLERS: Record<string, AreaHandler> = {
   services: handleServices,
   'data-types': handleDataTypes,
-  processes: handleProcessList,
+  functions: handleFunctions,
   'cron-jobs': handleCronJobs,
   events: handleEvents,
   enums: handleEnums,
@@ -41,8 +41,10 @@ const AREA_HANDLERS: Record<string, AreaHandler> = {
   'rule-sets': handleRuleSets,
   'external-tools': handleExternalTools,
   search: handleSearch,
-  workflows: handleWorkflows,
-  'access-control': handleAccessControl,
+  connections: handleConnections,
+  flows: handleFlows,
+  actors: handleActors,
+  workloads: handleWorkloads,
   plugins: handleProjectPlugins,
   export: handleProjectExport,
 };
@@ -68,6 +70,7 @@ export async function handleApiRequest(request: ApiRequest): Promise<ApiResponse
   const scoped = { ...request, segments };
   if (service === 'project') return (await handleProjectRoot(scoped)) ?? (await handleProjectArea(scoped)) ?? notAvailable();
   if (service === 'history') return (await handleHistory(scoped)) ?? notAvailable();
+  if (service === 'local') return (await handleLocalRoutes(scoped)) ?? notAvailable();
   if (service === 'plugin') return (await handlePluginRoutes(scoped)) ?? notAvailable();
   if (service === 'generator') return (await handleGeneratorRoutes(scoped)) ?? notAvailable();
   return notAvailable();

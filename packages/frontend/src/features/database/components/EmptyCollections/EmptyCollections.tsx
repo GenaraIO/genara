@@ -80,8 +80,8 @@ export default function EmptyCollections({ projectRef, database, dataTypes, coll
               { name: database.name },
             )}
           </p>
-          <Link className={styles.link} href={ROUTES.projectWorkflows(projectRef)}>
-            {t("collections.openWorkflows")}
+          <Link className={styles.link} href={ROUTES.projectFlows(projectRef)}>
+            {t("collections.openFlows")}
           </Link>
         </div>
       )}

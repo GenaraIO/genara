@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { z, type ZodType } from 'zod';
 import { getDb } from '../../db';
-import { findDrawingRows } from './workflow-support';
+import { readConnectionGroups } from './graph-support';
 import type { ApiRequest, ApiResponse } from './respond';
 
 export type ReferenceGroup = { type: string; label: string; items: { id: string; label: string }[] };
@@ -82,8 +82,8 @@ export const buildBlocked = (code: string, check: CanDelete): ApiResponse => fai
 
 export const isCascade = (request: ApiRequest): boolean => request.query.get('cascade') === 'true';
 
-/** The workflows whose canvas holds an element that points at one of the ids. */
-export const findDrawingWorkflows = (projectId: string, ids: string[]): Promise<{ id: string; name: string }[]> => findDrawingRows(getDb(), projectId, ids);
+/** The connections on one of the elements, and the flows that draw them: what deleting the elements takes along. */
+export const findConnectionGroups = (projectId: string, ids: string[]): Promise<ReferenceGroup[]> => readConnectionGroups(getDb(), projectId, ids);
 
 // The first of "<base>-copy", "<base>-copy-2", ... not taken, the base cut so the whole fits the limit.
 export function pickCopyName(base: string, taken: ReadonlySet<string>, max: number): string {
@@ -96,14 +96,13 @@ export function pickCopyName(base: string, taken: ReadonlySet<string>, max: numb
   return build(attempt);
 }
 
-/** The check of an entity only workflows can hold: the ones whose canvas draws it. */
-export async function readDrawnCanDelete(projectId: string, id: string): Promise<CanDelete> {
-  const drawing = await findDrawingWorkflows(projectId, [id]);
-  return buildCanDelete([{ type: 'workflow', label: 'Workflows', items: drawing.map((row) => ({ id: row.id, label: row.name })) }]);
+/** The check of an element only connections hold: its connections, and the flows that draw them. */
+export async function readConnectedCanDelete(projectId: string, id: string): Promise<CanDelete> {
+  return buildCanDelete(await findConnectionGroups(projectId, [id]));
 }
 
-/** Null when the delete may go on: nothing draws the entity, or a cascade carries the plan of the check; the caller then cuts the elements out. */
-export function refuseDrawnDelete(request: ApiRequest, check: CanDelete, blockedCode: string): ApiResponse | null {
+/** Null when the delete may go on: nothing connects the element, or a cascade carries the plan of the check; the caller then cuts its connections. */
+export function refuseConnectedDelete(request: ApiRequest, check: CanDelete, blockedCode: string): ApiResponse | null {
   if (check.canDelete) return null;
   if (!isCascade(request)) return buildBlocked(blockedCode, check);
   return checkDeletePlan(check, request.query.get('plan'));

@@ -1,8 +1,8 @@
 import type { EndpointResponse } from "@/features/endpoint";
 import type { EventResponse } from "@/features/event";
-import type { ProcessResponse } from "@/features/process";
+import type { FunctionResponse } from "@/features/function";
 
-export type ServiceTab = "overview" | "endpoints" | "types" | "model" | "events" | "processes" | "vars" | "plugins" | "settings";
+export type ServiceTab = "overview" | "endpoints" | "types" | "model" | "events" | "functions" | "vars" | "plugins" | "settings";
 export type ViewAllKind = "endpoints" | "types" | "events" | "deps";
 
 export type ServiceActions = {
@@ -14,9 +14,9 @@ export type ServiceActions = {
   openType: (dataTypeId: string) => void;
   newEvent: () => void;
   openEvent: (event: EventResponse) => void;
-  newProcess: () => void;
-  openProcess: (process: ProcessResponse) => void;
+  newFunction: () => void;
+  openFunction: (fn: FunctionResponse) => void;
   openService: (serviceId: string) => void;
-  openWorkflow: (workflowId: string) => void;
+  openFlow: (flowId: string) => void;
   openDatabase: (databaseId: string) => void;
 };

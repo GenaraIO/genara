@@ -112,7 +112,7 @@ const SHORT_HELP: Record<string, string> = {
 /** An option's line in the help: commander's text, with "required" for an option the command cannot run without. */
 export const describeOption = (option: Option): string => {
   // Names are looked up where an id is asked for (names.ts), so the help says so.
-  const text = defaultHelp.optionDescription(option).replace(/^(ids?) of the (services?|data types?|databases?|enums?|events?|rule sets?)\b/, (_match, ids: string, what: string) => `${ids} or ${ids === 'ids' ? 'names' : 'name'} of the ${what}`);
+  const text = defaultHelp.optionDescription(option).replace(/^(ids?) of the (services?|data types?|databases?|enums?|events?|rule sets?|flows?|functions?|actors?|workloads?)\b/, (_match, ids: string, what: string) => `${ids} or ${ids === 'ids' ? 'names' : 'name'} of the ${what}`);
   // These take a short form too (acceptShortFields); it comes first, since it is the one to write by hand.
   const short = SHORT_HELP[option.long ?? ''];
   if (short) return `${option.mandatory ? 'required: ' : ''}${short}; or ${text.replace(/^the \w+( \w+)*, /, '')}`;
@@ -147,11 +147,22 @@ export function commandPath(command: Command): string {
   return words.join(' ');
 }
 
+// What earlier versions called it, and the word it has now.
+const RENAMED: Record<string, string> = {
+  workflows: '`genara model flows`',
+  processes: '`genara model functions`',
+  'access-control': '`genara model connections`',
+  link: '`genara model connections <caller> <callee>`, with --all for a whole service',
+  unlink: '`genara model connections delete <caller> <callee>`',
+};
+
 /** A usage error of commander as ours: its message without the "error:", its "Did you mean" or the failing command's help as the hint. */
 export function usageError(error: CommanderError, command = 'genara'): CliError {
   const [line = '', ...rest] = error.message.replace(/^error:\s*/, '').split('\n');
   const suggestion = rest.join(' ').match(/\((Did you mean [^)]*)\)/)?.[1];
-  return new CliError(USAGE_CODES[error.code] ?? 'usage', line.trim(), suggestion ?? `See \`${command} --help\`.`);
+  const unknown = /^unknown command '([^']+)'/.exec(line)?.[1];
+  const renamed = unknown === undefined ? undefined : RENAMED[unknown];
+  return new CliError(USAGE_CODES[error.code] ?? 'usage', line.trim(), (renamed && `Now: ${renamed}.`) ?? suggestion ?? `See \`${command} --help\`.`);
 }
 
 /**
@@ -295,8 +306,8 @@ export function refusal(request: ApiRequest, answer: { status: number; body: unk
   const reason = [body.code, body.message ?? body.error, details].filter(Boolean).join(': ') || JSON.stringify(answer.body).slice(0, 300);
   const explained = explainRefusal({ method: request.method, path: request.path, status: answer.status, body, sent: request.body });
   // A sentence and the next step where the code is known; the API's answer stays in parentheses for scripts and a search.
-  if (explained) return new CliError(CODES[answer.status] ?? 'error', `${explained.message} (${answer.status} ${reason})`, explained.hint);
-  return new CliError(CODES[answer.status] ?? 'error', `${request.method} ${request.path} answered ${answer.status}: ${reason}`);
+  if (explained) return new CliError(CODES[answer.status] ?? 'error', `${explained.message} (${answer.status} ${reason})`, explained.hint, { body: answer.body });
+  return new CliError(CODES[answer.status] ?? 'error', `${request.method} ${request.path} answered ${answer.status}: ${reason}`, undefined, { body: answer.body });
 }
 
 type Page = { data: unknown[]; total: number; page: number; limit: number };

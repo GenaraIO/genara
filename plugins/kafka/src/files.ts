@@ -15,7 +15,7 @@ const list = (names: string[]): string => `[${names.map((name) => JSON.stringify
 export const kafkaService = ({ published, consumed }: ServiceTopics): string => `import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { KafkaJS } from '@confluentinc/kafka-javascript';
 
-// One topic per event of the spec; the workflow arrows decide which this service sends and reads.
+// One topic per event of the spec; the connections decide which this service sends and reads.
 export const PUBLISHED_TOPICS = ${list(published)} as const;
 export const CONSUMED_TOPICS = ${list(consumed)} as const;
 

@@ -26,7 +26,7 @@ export default function EventsTab({ view, projectRef, actions }: Props) {
           <Plus size={12} strokeWidth={2.2} />
           {t("eventsTab.new")}
         </button>
-        <Link href={ROUTES.projectWorkflows(projectRef)} className={shared.button}>
+        <Link href={ROUTES.projectFlows(projectRef)} className={shared.button}>
           {t("eventsTab.emit")}
         </Link>
       </EmptyTab>

@@ -2,10 +2,10 @@ import { afterEach, beforeAll, describe, expect, it, spyOn } from 'bun:test';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { useDataDir } from '../use-data-dir';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-oss-cli-'));
-process.env.GENARA_DATA_DIR = dir;
-process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
+useDataDir(dir);
 process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 process.env.GENARA_HOME = join(dir, 'home');
 process.env.GENARA_REGISTRY_URL = 'https://registry.test';
@@ -15,7 +15,7 @@ process.env.GENARA_REGISTRY_TOKEN = 'test-token';
 const PLUGINS = resolve(import.meta.dir, 'fixtures/plugins');
 const { prepareData } = await import('../../src/server/data');
 const { call, createTestProject } = await import('../modeling/api-call');
-const { getDb } = await import('../../src/db');
+const { readProjectFolder } = await import('../../src/project-folder-db');
 const { setRegistryFetch } = await import('../../src/plugins/registry');
 const [{ runRenderProject }, { runPublish, ensureRegistryLogin }] = await Promise.all([
   import('../../../../services/local-workspace/src/extension'),
@@ -42,11 +42,11 @@ let slug = '';
 let folder = '';
 
 beforeAll(async () => {
-  await prepareData(['genara-db']);
+  await prepareData();
   const project = await createTestProject('Cli Render');
   slug = project.slug;
-  folder = (await getDb().project.findUniqueOrThrow({ where: { id: project.id } })).folder_path;
-  await call('POST', 'plugin/local', { path: PLUGINS });
+  folder = await readProjectFolder(project.id);
+  await call('POST', 'local/plugins', { path: PLUGINS });
   await call('PATCH', `project/${slug}/plugins/genara/monorepo-base`, { enabled: true });
 });
 

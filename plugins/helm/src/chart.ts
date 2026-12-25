@@ -60,14 +60,14 @@ const workloadEntry = (workload: Workload, graph: Graph): string => {
 
   if (workload.databases.length > 0) {
     lines.push(
-      '    # The databases its workflows connect it to; access levels become grants (templates/migration-jobs.yaml).',
+      '    # The databases its connections reach; access levels become grants (templates/migration-jobs.yaml).',
       `    databases: ${yamlList(workload.databases.map((use) => use.name))}`,
     );
     if (workload.grouped) lines.push('    # A group of genara/nestjs: genara/prisma reads <DATABASE>_DATABASE_URL even for one database.', '    grouped: true');
   }
   if (workload.buckets.length > 0) {
     lines.push(
-      '    # The buckets its workflows connect it to; every service with an arrow into the tool reads and writes (genara/buckets).',
+      '    # The buckets its connections reach; every service with a connection into the tool reads and writes (genara/buckets).',
       `    buckets: ${yamlList(workload.buckets.map((use) => use.name))}`,
     );
   }
@@ -80,13 +80,13 @@ const workloadEntry = (workload: Workload, graph: Graph): string => {
   }
   if (workload.cronOnly) {
     lines.push(
-      '    # Only cron jobs start its processes: no Deployment and no Service, just the identity the CronJob pods wear.',
+      '    # Only cron jobs start its functions: no Deployment and no Service, just the identity the CronJob pods wear.',
       '    cronOnly: true',
     );
   }
   const callers = graph.edges.filter((edge) => edge.to === workload.name);
   if (callers.length > 0) {
-    lines.push('    # Reversed accessControlAllowList: who may call, and on which path.');
+    lines.push('    # Who may call, and on which path: the calls its connections allow, reversed.');
     lines.push('    callers:');
     for (const edge of callers) {
       lines.push(`      - { app: ${edge.from}, path: "${edge.path}" }`);
@@ -184,7 +184,7 @@ workloads:
 ${graph.workloads.map((workload) => workloadEntry(workload, graph)).join('\n')}
 
 # One entry per database: a group of genara/postgresql is one. A migrator role owns it and its tables;
-# each service gets the grants its workflow arrows give it. migrate: genara/prisma, genara/goose,
+# each service gets the grants its connections give it. migrate: genara/prisma, genara/goose,
 # genara/alembic or genara/postgresql built the migrate image; runner: goose, alembic or psql for
 # theirs, Prisma's image otherwise.
 databases:${graph.databases.length === 0 ? ' []' : ''}
@@ -260,7 +260,7 @@ https://{{ $target }}.{{ $root.Values.namespace }}.svc.cluster.local:{{ $port }}
 {{- end -}}
 
 {{/*
-  The grants the workflows draw on one database, run by its migrator after the migrations. A role that lost its arrow loses
+  The grants the connections draw on one database, run by its migrator after the migrations. A role that lost its connection loses
   its grants.
 */}}
 {{- define "genara.grants" -}}
@@ -295,7 +295,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT {{ $sequences }} ON SEQUENCES TO
 
 {{/*
   Certificate login to the project's Postgres: the SVID's CN is the role, the bundle verifies the
-  server, the database is one the workflows connect the workload to (templates/postgres.yaml).
+  server, the database is one the connections of the workload reach (templates/postgres.yaml).
 */}}
 {{- define "genara.databaseUrl" -}}
 {{- $root := .root -}}{{- $w := .workload -}}
@@ -744,7 +744,7 @@ export const POSTGRES_YAML = `{{- $root := . }}
 # ONE cluster for the project and one DATABASE per spec database or group. Authentication is by client
 # certificate, and the CN of that certificate IS the database user: each service and each
 # database's migrator logs in as its own role. The migrator owns the database and its tables;
-# services get only the grants their workflow arrows give them (templates/migration-jobs.yaml).
+# services get only the grants their connections give them (templates/migration-jobs.yaml).
 {{- if eq $root.Values.postgres.certificates "openbao" }}
 # Server certificate for the read-write, read-only and any-instance service names, so a client that
 # verifies the host it dialled (verify-full) accepts it. EC P-384 because the OpenBao role for this
@@ -870,7 +870,7 @@ spec:
       {{- end }}
 ---
 # Without this the managed default-deny leaves the instance manager no route to the API server and the cluster never starts.
-# Ingress half of every database edge; the egress half sits on each caller (genara/zero-trust-netpol) and on the migrate jobs.
+# Ingress half of every database edge; the egress half sits on each caller, in the policy a network plugin draws, and on the migrate jobs.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -1018,9 +1018,9 @@ export const MIGRATION_JOBS_YAML = `{{- $root := . }}
 # CN = role. Prisma's migrate engine accepts the client certificate only as PKCS12 (sslidentity),
 # which is why the migrate image converts it before running.
 #
-# After the migrations the job applies the grants the workflows draw: read -> SELECT, readwrite ->
+# After the migrations the job applies the grants the connections draw: read -> SELECT, readwrite ->
 # SELECT/INSERT/UPDATE/DELETE, on existing tables and by default on future ones. A role that no
-# longer has an arrow loses its grants on the next run. Without genara/prisma (option migrations),
+# longer has a connection loses its grants on the next run. Without genara/prisma (option migrations),
 # genara/postgresql, genara/goose or genara/alembic there is no migrate image, so no job runs and the database stays empty.
 # Alembic's image runs \`alembic upgrade head\`, then grants.py with GENARA_GRANTS; psycopg reads the PEM files.
 # goose's runner is a static binary on distroless: \`migrate deploy\` applies the migrations and then

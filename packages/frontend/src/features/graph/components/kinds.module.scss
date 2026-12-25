@@ -1,0 +1,98 @@
+.http {
+  --kind: var(--link-http);
+}
+
+.rpc {
+  --kind: var(--link-rpc);
+}
+
+.event {
+  --kind: var(--link-event);
+}
+
+.local {
+  --kind: var(--link-local);
+}
+
+.database {
+  --kind: var(--link-database);
+}
+
+.tool {
+  --kind: var(--link-tool);
+}
+
+.schedule {
+  --kind: var(--link-schedule);
+}
+
+.mark {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--mark);
+}
+
+.method {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.markService,
+.markEndpoint {
+  --mark: var(--link-http);
+}
+
+.markFunction {
+  --mark: var(--link-rpc);
+}
+
+.markEvent {
+  --mark: var(--link-event);
+}
+
+.markDatabase {
+  --mark: var(--link-database);
+}
+
+.markExternalTool {
+  --mark: var(--link-tool);
+}
+
+.markActor,
+.markCronJob {
+  --mark: var(--link-schedule);
+}
+
+.methodGet {
+  --mark: var(--method-get);
+}
+
+.methodPost {
+  --mark: var(--method-post);
+}
+
+.methodPut {
+  --mark: var(--method-put);
+}
+
+.methodPatch {
+  --mark: var(--method-patch);
+}
+
+.methodDelete {
+  --mark: var(--method-delete);
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mono {
+  font-family: var(--font-geist-mono), monospace;
+}

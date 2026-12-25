@@ -1,6 +1,6 @@
 ---
 name: genara
-description: Build a backend with Genara. Model services, data types, databases, tables and endpoints with the genara command line, render the code, then write the logic in the generated files. Use when a task says to use Genara, or when the folder holds .genara/project.json.
+description: Build a backend with Genara. Model services, data types, databases, tables, endpoints and their connections with the genara command line, render the code, then write the logic in the generated files. Use when a task says to use Genara, or when the folder holds .genara/project.json.
 compatibility: Needs genara, node and bun on the PATH. When `genara --version` answers, genara is installed; do not install it again, that can replace it with another version. Only when it is missing, `npm install -g @genara-io/cli`; never `npx genara`.
 ---
 
@@ -24,10 +24,13 @@ Run every `genara` command in the project folder.
    services:                       # a service is one program with a port of its own; it holds any number of resources
      - name: <service>
        baseUrl: /
+       callers: [World]            # who may call its endpoints: World = anyone, Signed in = any signed-in caller, or an actor;
+                                   # without it they are closed. A resource or an endpoint may have callers of its own
+       flow: <flow>                # a name for the drawing that shows who calls what; a resource has one of its own name
    databases:                      # leave out databases and tables when nothing is stored
      - name: <database>            # lower-case letters, digits and dashes
        kind: relational
-       services: [<service>]       # gives the service its database client
+       services: [<service>]       # connects its endpoints with the database, which gives the service its database client
    resources:                      # what is stored and served: each entry is the table, the data types and the endpoints of one thing
      - name: author                # singular; gives the table authors, the paths /authors and /authors/:id and the data types
                                    # AuthorInput, AuthorUpdate, Author, AuthorFilter and AuthorPage; the id is there by itself
@@ -73,6 +76,10 @@ Run every `genara` command in the project folder.
    ```
 
    A data type, table or endpoint you list yourself replaces the one of its name that a resource would give.
+
+   Only when the project has them: `actors: [{name: admin}]` are roles, for `callers`. `functions: [{name: <function>, input:
+   Article, callers: ['POST /articles']}]` are units of work an endpoint hands over to. `connections: [{from: 'POST /articles',
+   to: <name>, flow: articles}]` is any other call, such as to an event or an external tool.
 
    Column types: text, uuid, integer, bigint, boolean, decimal, float8, timestamptz, date, jsonb. Column names are
    snake_case. On SQLite an `integer` column holds whole numbers up to 9007199254740991 and the client returns a `number`;

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { parseManifestV2, type PluginContext, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
 import { loadPluginFromBundle, type ProgramBundle } from '@genara-io/engine/runtime';
-import { runStack, stubSpec, type StackInput } from '@genara-io/plugin-testing';
+import { connect, ep, runStack, type StackInput, stubSpec, tool } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module, { ENV_FILE, README_FILE, TOOLS_FILE, escapeDollars } from '../src/apply';
@@ -116,18 +116,8 @@ describe('genara/docker-compose tools', () => {
     expect(readme).toContain('postgresql://postgres:${SEARCH_INDEX_PASSWORD}@search-index:5432/postgres');
   });
 
-  it('gives a Valkey user with a password variable to each service an arrow reaches the tool from', async () => {
-    const specData = withTools() as unknown as { workflows?: Record<string, unknown> };
-    const at = { x: 0, y: 0 };
-    specData.workflows = {
-      'wf-cache': {
-        ...stamps,
-        id: 'wf-cache',
-        name: 'Cache',
-        elements: { caller: { type: 'endpoint', endpointId: 'e-1', position: at }, tool: { type: 'externalTool', toolId: 't-cache', position: at } },
-        connectors: { c1: { originId: 'caller', destinationId: 'tool' } },
-      },
-    };
+  it('gives a Valkey user with a password variable to each service a connection reaches the tool from', async () => {
+    const specData = connect(withTools(), [ep('e-1'), tool('t-cache')]);
     const store = new MemoryStore();
     expect((await runStack(store, stack(specData as unknown as ProjectSpecification))).errors).toEqual([]);
     const file = store.read(TOOLS_FILE)!;

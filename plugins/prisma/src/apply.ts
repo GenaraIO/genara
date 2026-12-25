@@ -1,5 +1,4 @@
-import { applyModuleRegistration, buildDatabaseFiles, definePlugin, HELPERS, type DatabaseFile, type PluginContext, mergeImports, readImports, withImports } from '@genara-io/plugin-sdk';
-import { inScope, inUnit, referenceOf, unitsOf, type Unit } from './units';
+import { applyModuleRegistration, type AppUnit, buildAppUnits, buildDatabaseFiles, type DatabaseFile, definePlugin, HELPERS, inScope, inUnit, mergeImports, type PluginContext, readImports, referenceOf, withImports } from '@genara-io/plugin-sdk';
 import { listServiceFiles } from './service-files';
 import { applySqlite, injectClients } from './sqlite/apply-sqlite';
 import { applyErrorFilter } from './error-filter';
@@ -114,7 +113,7 @@ const withProvidersArray = (source: string | null): string | null =>
 const readEnums = (ctx: PluginContext): Enums => (ctx.specData as { enums?: Enums }).enums ?? {};
 
 /** An app that reaches several PostgreSQL databases, or a group: one schema, one client and one service class per database. */
-async function applySeveral(ctx: PluginContext, unit: Unit, groups: DatabaseFile[], nest: boolean): Promise<void> {
+async function applySeveral(ctx: PluginContext, unit: AppUnit, groups: DatabaseFile[], nest: boolean): Promise<void> {
   const at = (path: string): string => inUnit(unit, path);
   const names = groups.map((group) => group.name);
   for (const group of groups) {
@@ -152,7 +151,7 @@ async function applySeveral(ctx: PluginContext, unit: Unit, groups: DatabaseFile
   }
 }
 
-async function applyService(ctx: PluginContext, unit: Unit, groups: DatabaseFile[], nest: boolean): Promise<void> {
+async function applyService(ctx: PluginContext, unit: AppUnit, groups: DatabaseFile[], nest: boolean): Promise<void> {
   {
     const serviceId = unit.serviceIds[0]!;
     const service = ctx.specData.services[serviceId];
@@ -164,7 +163,7 @@ async function applyService(ctx: PluginContext, unit: Unit, groups: DatabaseFile
     const name = !nest || (await ctx.workspace.exists(`services/${service.name}/package.json`)) ? service.name : null;
     if (!name) throw new Error(`genara/nestjs left no services/${service.name}/package.json`);
 
-    // The client sees the whole PostgreSQL database the workflows connect the service to; several databases, one client each.
+    // The client sees the whole PostgreSQL database the service's connections reach; several databases, one client each.
     if (groups.length > 1) {
       await applySeveral(ctx, { ...unit, dir: `services/${name}` }, groups, nest);
       return;
@@ -226,7 +225,7 @@ export default definePlugin({
     const files = ctx.plugins.has(SQLITE) ? buildDatabaseFiles(ctx, SQLITE) : [];
     // The PostgreSQL databases of genara/postgresql: a group of spec databases shares one.
     const groups = ctx.plugins.has(POSTGRESQL) ? buildDatabaseFiles(ctx, POSTGRESQL) : [];
-    const units = unitsOf(ctx);
+    const units = buildAppUnits(ctx);
     for (const unit of units) {
       if (!inScope(unit, own?.serviceIds)) continue;
       if (ctx.plugins.has(SQLITE)) {

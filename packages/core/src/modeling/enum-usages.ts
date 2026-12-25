@@ -6,7 +6,7 @@ import {
   type Column,
   type EnumDefinition,
 } from '@genara-io/model';
-import type { Prisma } from '../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+import type { Prisma } from '../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 
 export type EnumShape = Pick<EnumDefinition, 'name' | 'kind' | 'members'>;
 

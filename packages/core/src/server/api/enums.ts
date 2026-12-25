@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { collectEnumIssues, ENUM_KINDS, namePattern, type EnumDefinition } from '@genara-io/model';
 import { getDb } from '../../db';
-import { recordVersion } from '../../history';
+import { recordVersion, transact } from '../../history';
 import { findBrokenUsages, findEnumUsages, type EnumShape, type EnumUsage } from '../../modeling/enum-usages';
 import { buildEnumView } from '../../modeling/views';
-import { Prisma } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+import { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { buildCanDelete, failure, validateBody, type CanDelete, type ProjectRow } from './support';
 
@@ -50,11 +50,11 @@ async function createEnum(project: ProjectRow, request: ApiRequest): Promise<Api
   const invalid = await checkEnumShape(db, project.id, input as EnumShape, 'new');
   if (invalid) return invalid;
   const now = new Date();
-  const row = await db.$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const made = await tx.enumDefinition.create({
       data: { id: randomUUID(), project_id: project.id, name: input.name, description: input.description ?? null, kind: input.kind, members: input.members as Prisma.InputJsonValue, created_at: now, updated_at: now },
     });
-    await recordVersion(tx, { projectId: project.id, entityType: 'ENUM', entityId: made.id, entityName: made.name, action: 'CREATED', state: buildEnumView(made) });
+    recordVersion(tx, { projectId: project.id, entityType: 'ENUM', entityId: made.id, entityName: made.name, action: 'CREATED', state: buildEnumView(made) });
     return made;
   });
   return created(buildEnumView(row));
@@ -70,7 +70,7 @@ async function updateEnum(project: ProjectRow, id: string, request: ApiRequest):
   const next = { name: input.name ?? current.name, kind: input.kind ?? (current.kind as EnumShape['kind']), members: (input.members ?? current.members) as EnumShape['members'] };
   const refused = (await checkEnumShape(db, project.id, next, id)) ?? (await checkEnumUsagesHold(db, project.id, id, next));
   if (refused) return refused;
-  const row = await db.$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const updated = await tx.enumDefinition.update({
       where: { id },
       data: {
@@ -81,7 +81,7 @@ async function updateEnum(project: ProjectRow, id: string, request: ApiRequest):
         updated_at: new Date(),
       },
     });
-    await recordVersion(tx, { projectId: project.id, entityType: 'ENUM', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildEnumView(updated) });
+    recordVersion(tx, { projectId: project.id, entityType: 'ENUM', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildEnumView(updated) });
     return updated;
   });
   return ok(buildEnumView(row));
@@ -104,8 +104,8 @@ async function deleteEnum(project: ProjectRow, id: string): Promise<ApiResponse>
   if (!row) return notFound(NOT_FOUND);
   const usages = await findEnumUsages(getDb(), project.id, id);
   if (usages.length > 0) return failure(409, 'ERR_ENUM_IN_USE', { usages: usages.map((usage) => usage.label).join(', ') });
-  await getDb().$transaction(async (tx) => {
-    await recordVersion(tx, { projectId: project.id, entityType: 'ENUM', entityId: id, entityName: row.name, action: 'DELETED', state: null });
+  await transact(async (tx) => {
+    recordVersion(tx, { projectId: project.id, entityType: 'ENUM', entityId: id, entityName: row.name, action: 'DELETED', state: null });
     await tx.enumDefinition.delete({ where: { id } });
   });
   return ok(buildEnumView(row));

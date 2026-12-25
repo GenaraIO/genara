@@ -3,18 +3,15 @@ import { ProjectSpecificationAPI } from "@/index.js";
 import {
   freshAPI,
   mkService,
-  mkRoleAccess,
-  mkProcess,
+  mkFunction,
   mkVariable,
   mkEndpoint,
   mkDataType,
-  mkWorkflow,
   mkEvent,
-  mkEvtEl,
-  mkProcEl,
-  mkConn,
-  mkAccess,
-  mkNamedActorAccess,
+  actorRef,
+  ep,
+  ev,
+  fn,
 } from "./test-helpers.js";
 
 describe("ServiceProvider", () => {
@@ -43,14 +40,19 @@ describe("ServiceProvider", () => {
     expect(Object.keys(api.serviceProvider.findByName("user"))).toHaveLength(1);
   });
 
-  it("canDelete returns false when processes exist for the service", () => {
-    api.processProvider.add("proc-1", mkProcess("handle", SVC));
+  it("canDelete returns false when functions exist for the service", () => {
+    api.functionProvider.add("fn-1", mkFunction("handle", SVC));
     expect(api.serviceProvider.canDelete(SVC).canDelete).toBe(false);
   });
 
-  it("delete removes the service", () => {
+  it("delete removes the service, its endpoints and its place in a workload", () => {
+    api.serviceProvider.add("svc-2", mkService("Other"));
+    api.endpointProvider.add("ep-1", mkEndpoint("getUser", SVC));
+    api.project.workloads = { w: { name: "app", serviceIds: [SVC, "svc-2"] } };
     api.serviceProvider.delete(SVC);
     expect(() => api.serviceProvider.get(SVC)).toThrow();
+    expect(api.endpointProvider.count()).toBe(0);
+    expect(api.project.workloads.w!.serviceIds).toEqual(["svc-2"]);
   });
 
   it("count is correct", () => {
@@ -83,10 +85,15 @@ describe("ServiceProvider", () => {
     expect(Object.keys(result)).toHaveLength(0);
   });
 
-  it("findByService returns empty because processes belong to the same service", () => {
-    api.processProvider.add("proc-1", mkProcess("handle", SVC));
-    const result = api.serviceProvider.findByService(SVC);
-    expect(Object.keys(result)).toHaveLength(0);
+  it("findByService returns the other services a service is connected to", () => {
+    api.serviceProvider.add("svc-2", mkService("Other"));
+    api.endpointProvider.add("ep-1", mkEndpoint("getUser", SVC));
+    api.functionProvider.add("fn-1", mkFunction("handle", SVC));
+    api.functionProvider.add("fn-2", mkFunction("call", "svc-2"));
+    api.connectionProvider.connect(fn("fn-1"), ep("ep-1"));
+    expect(Object.keys(api.serviceProvider.findByService(SVC))).toHaveLength(0);
+    api.connectionProvider.connect(fn("fn-2"), ep("ep-1"));
+    expect(Object.keys(api.serviceProvider.findByService(SVC))).toEqual(["svc-2"]);
   });
 
   it("findByDataType returns services that use a data type via endpoints", () => {
@@ -99,52 +106,22 @@ describe("ServiceProvider", () => {
     expect(Object.keys(result)).toContain(SVC);
   });
 
-  it("findByEvent returns services that handle an event via processes in a workflow", () => {
+  it("findByEvent returns the services that send or receive an event", () => {
     api.dataTypeProvider.add(mkDataType("Payload"), "dt-1");
     api.project.events["evt-1"] = mkEvent("UserCreated", "dt-1");
-    api.processProvider.add("proc-1", mkProcess("handleUser", SVC));
-    api.workflowProvider.add("wf-1", mkWorkflow("Flow"));
-    api.workflowElementProvider.add("wf-1", "el-evt", mkEvtEl("evt-1"));
-    api.workflowElementProvider.add("wf-1", "el-proc", mkProcEl("proc-1"));
-    api.workflowConnectorProvider.add(
-      "wf-1",
-      "c-1",
-      mkConn("el-evt", "el-proc"),
-    );
-    const result = api.serviceProvider.findByEvent("evt-1");
-    expect(Object.keys(result)).toContain(SVC);
+    api.functionProvider.add("fn-1", mkFunction("handleUser", SVC));
+    api.connectionProvider.connect(ev("evt-1"), fn("fn-1"));
+    expect(Object.keys(api.serviceProvider.findByEvent("evt-1"))).toEqual([SVC]);
   });
 
-  it("findAllowedServicesForEndpoint returns services granted access to an endpoint", () => {
+  it("findAllowedServicesForEndpoint returns the services a connection lets call, never an actor", () => {
     api.serviceProvider.add("svc-2", mkService("ClientService"));
     api.endpointProvider.add("ep-1", mkEndpoint("getUser", SVC));
-    api.accessControlEntryProvider.add(mkAccess("ep-1", "svc-2", true));
-    const result = api.serviceProvider.findAllowedServicesForEndpoint("ep-1");
-    expect(Object.keys(result)).toContain("svc-2");
-  });
-
-  it("findAllowedServicesForEndpoint excludes denied services", () => {
-    api.serviceProvider.add("svc-2", mkService("ClientService"));
-    api.endpointProvider.add("ep-1", mkEndpoint("getUser", SVC));
-    api.accessControlEntryProvider.add(mkAccess("ep-1", "svc-2", false));
-    const result = api.serviceProvider.findAllowedServicesForEndpoint("ep-1");
-    expect(Object.keys(result)).not.toContain("svc-2");
-  });
-
-  it("findAllowedServicesForEndpoint ignores ROLE entries", () => {
-    api.endpointProvider.add("ep-1", mkEndpoint("getUser", SVC));
-    api.accessControlEntryProvider.add(mkRoleAccess("ep-1", "admin", true));
-    expect(
-      Object.keys(api.serviceProvider.findAllowedServicesForEndpoint("ep-1")),
-    ).toHaveLength(0);
-  });
-
-  it("findAllowedServicesForEndpoint ignores NAMED_ACTOR entries (no Service to return)", () => {
-    api.endpointProvider.add("ep-1", mkEndpoint("getUser", SVC));
-    api.accessControlEntryProvider.add(
-      mkNamedActorAccess("ep-1", "World", true),
-    );
-    const result = api.serviceProvider.findAllowedServicesForEndpoint("ep-1");
-    expect(Object.keys(result)).toHaveLength(0);
+    api.functionProvider.add("fn-2", mkFunction("client", "svc-2"));
+    api.project.actors = { world: { name: "World", identity: { kind: "public" } } };
+    api.connectionProvider.connect(actorRef("world"), ep("ep-1"));
+    expect(api.serviceProvider.findAllowedServicesForEndpoint("ep-1")).toEqual({});
+    api.connectionProvider.connect(fn("fn-2"), ep("ep-1"));
+    expect(Object.keys(api.serviceProvider.findAllowedServicesForEndpoint("ep-1"))).toEqual(["svc-2"]);
   });
 });

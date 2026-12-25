@@ -5,9 +5,11 @@ export const searchResultTypeSchema = z.enum([
   "endpoint",
   "data-type",
   "variable",
-  "workflow",
+  "flow",
   "event",
-  "process",
+  "function",
+  "actor",
+  "workload",
 ]);
 
 export const searchResultSchema = z.object({

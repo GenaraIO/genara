@@ -224,7 +224,7 @@ export const restoreResourceVersion = async (
 
 export const restoreHistoryVersion = async (
   projectId: string,
-  entityType: "EVENT" | "PROCESS" | "CRON_JOB" | "WORKFLOW" | "COLLECTION" | "EXTERNAL_TOOL" | "ENUM",
+  entityType: "EVENT" | "FUNCTION" | "CRON_JOB" | "FLOW" | "CONNECTION" | "ACTOR" | "WORKLOAD" | "COLLECTION" | "EXTERNAL_TOOL" | "ENUM",
   id: string,
   version: number,
 ): Promise<RestoreResult> => {

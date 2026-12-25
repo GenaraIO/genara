@@ -3,10 +3,10 @@ import {
   COLLECTION_ISSUES, collectionIssues, type Collection, type CollectionField, type DatabaseEngine, type DatabaseKind, type EnumDefinition,
 } from '@genara-io/model';
 import { getDb } from '../../db';
-import { recordVersion } from '../../history';
+import { recordVersion, transact } from '../../history';
 import { dropCollectionReferences, hasCollectionReference } from '../../modeling/collections';
 import { buildCollectionView } from '../../modeling/views';
-import { Prisma } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+import { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { collectionBodySchema, createCollectionRequestSchema } from '../../schemas/collection';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { buildBlocked, buildCanDelete, checkDeletePlan, failure, isCascade, validateBody, type CanDelete, type ProjectRow } from './support';
@@ -57,9 +57,9 @@ async function createCollection(project: ProjectRow, request: ApiRequest): Promi
   const invalid = await checkCollectionShape(db, project.id, input as Shape, 'new');
   if (invalid) return invalid;
   const now = new Date();
-  const row = await db.$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const made = await tx.databaseCollection.create({ data: { id: randomUUID(), project_id: project.id, database_id: input.databaseId, ...readColumns(input), created_at: now, updated_at: now } });
-    await recordVersion(tx, { projectId: project.id, entityType: 'COLLECTION', entityId: made.id, entityName: made.name, action: 'CREATED', state: buildCollectionView(made) });
+    recordVersion(tx, { projectId: project.id, entityType: 'COLLECTION', entityId: made.id, entityName: made.name, action: 'CREATED', state: buildCollectionView(made) });
     return made;
   });
   return created(buildCollectionView(row));
@@ -76,9 +76,9 @@ async function replaceCollection(project: ProjectRow, id: string, request: ApiRe
   if (input.dataTypeId && !(await db.dataType.findFirst({ where: { id: input.dataTypeId, project_id: project.id }, select: { id: true } }))) return notFound('ERR_DATA_TYPE_NOT_FOUND');
   const invalid = await checkCollectionShape(db, project.id, { ...input, databaseId: current.database_id } as Shape, id);
   if (invalid) return invalid;
-  const row = await db.$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const updated = await tx.databaseCollection.update({ where: { id }, data: { ...readColumns(input), updated_at: new Date() } });
-    await recordVersion(tx, { projectId: project.id, entityType: 'COLLECTION', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildCollectionView(updated) });
+    recordVersion(tx, { projectId: project.id, entityType: 'COLLECTION', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildCollectionView(updated) });
     return updated;
   });
   return ok(buildCollectionView(row));
@@ -121,14 +121,14 @@ async function deleteCollection(project: ProjectRow, id: string, request: ApiReq
     if (refused) return refused;
   }
   const view = buildCollectionView(row);
-  await getDb().$transaction(async (tx) => {
+  await transact(async (tx) => {
     const others = await tx.databaseCollection.findMany({ where: { project_id: project.id, id: { not: id } } });
     for (const other of others.filter((each) => hasCollectionReference(each.fields as CollectionField[], id))) {
       const kept = dropCollectionReferences(other.fields as CollectionField[], new Set([id]));
       const updated = await tx.databaseCollection.update({ where: { id: other.id }, data: { fields: kept as Prisma.InputJsonValue, updated_at: new Date() } });
-      await recordVersion(tx, { projectId: project.id, entityType: 'COLLECTION', entityId: other.id, entityName: other.name, action: 'UPDATED', state: buildCollectionView(updated) });
+      recordVersion(tx, { projectId: project.id, entityType: 'COLLECTION', entityId: other.id, entityName: other.name, action: 'UPDATED', state: buildCollectionView(updated) });
     }
-    await recordVersion(tx, { projectId: project.id, entityType: 'COLLECTION', entityId: id, entityName: row.name, action: 'DELETED', state: null });
+    recordVersion(tx, { projectId: project.id, entityType: 'COLLECTION', entityId: id, entityName: row.name, action: 'DELETED', state: null });
     await tx.databaseCollection.delete({ where: { id } });
   });
   return ok(view);

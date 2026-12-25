@@ -72,7 +72,7 @@ export async function readStudioPlugins(extensions: Map<string, FoundExtension> 
   if (!studio) return none('local-workspace is not installed (genara extension install local-workspace)');
   const link = open(studio);
   try {
-    const answer = await link.call({ method: 'GET', segments: ['plugin', 'local'] });
+    const answer = await link.call({ method: 'GET', segments: ['local', 'plugins'] });
     if (answer.status !== 200 || !Array.isArray(answer.body)) return none(`the local plugin list answered ${answer.status}`);
     return collectLocalPlugins(answer.body as { id: string; path: string }[]);
   } catch (error) {

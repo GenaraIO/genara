@@ -6,7 +6,7 @@ import { call, print } from '../transport.js';
 
 export function register(program: Command): void {
   commandFor(program, ["model","services","duplicate"])
-    .description("copy a service with its endpoints and processes")
+    .description("copy a service with its endpoints and functions")
     .argument("<id>", "id of the service")
     .requiredOption("--project <project>", "id of the project")
     .option("--data <json>", "The request body as JSON, or @file with it.", parseJson)

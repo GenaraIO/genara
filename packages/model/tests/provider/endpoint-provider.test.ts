@@ -4,15 +4,13 @@ import {
   freshAPI,
   mkService,
   mkEndpoint,
-  mkWorkflow,
-  mkEpEl,
+  mkFlow,
   mkDataType,
   mkEvent,
-  mkEvtEl,
-  mkProcEl,
-  mkConn,
-  mkProcess,
-  mkAccess,
+  mkFunction,
+  ep,
+  ev,
+  fn,
 } from "./test-helpers.js";
 
 describe("EndpointProvider", () => {
@@ -61,26 +59,24 @@ describe("EndpointProvider", () => {
     expect(Object.keys(api.endpointProvider.findByName("get"))).toHaveLength(1);
   });
 
-  it("canDelete returns true when no workflow references exist", () => {
-    expect(api.endpointProvider.canDelete(EP).canDelete).toBe(true);
+  it("canDelete is true, and names the connections a delete takes with it", () => {
+    expect(api.endpointProvider.canDelete(EP)).toEqual({ canDelete: true, connectionRefs: {} });
+    api.project.services["svc-2"] = mkService("Other");
+    api.endpointProvider.add("ep-2", mkEndpoint("other", "svc-2"));
+    const id = api.connectionProvider.connect(ep("ep-2"), ep(EP));
+    expect(Object.keys(api.endpointProvider.canDelete(EP).connectionRefs)).toEqual([id]);
   });
 
-  it("canDelete returns false when a workflow references the endpoint", () => {
-    api.workflowProvider.add("wf-1", mkWorkflow("Flow"));
-    api.workflowProvider.get("wf-1");
-    api.workflowElementProvider.add("wf-1", "wfe-1", mkEpEl(EP));
-    expect(api.endpointProvider.canDelete(EP).canDelete).toBe(false);
-  });
-
-  it("delete removes the endpoint", () => {
+  it("delete removes the endpoint, its connections and its nodes and edges in every flow", () => {
+    api.endpointProvider.add("ep-2", mkEndpoint("other", SVC, "POST"));
+    const id = api.connectionProvider.connect(ep("ep-2"), ep(EP));
+    api.flowProvider.set("f-1", mkFlow("Flow"));
+    api.flowProvider.draw("f-1", id);
     api.endpointProvider.delete(EP);
     expect(() => api.endpointProvider.get(EP)).toThrow();
-  });
-
-  it("delete throws when workflow references exist", () => {
-    api.workflowProvider.add("wf-1", mkWorkflow("Flow"));
-    api.workflowProvider.get("wf-1").elements["el-1"] = mkEpEl(EP);
-    expect(() => api.endpointProvider.delete(EP)).toThrow();
+    expect(api.connectionProvider.list()).toEqual({});
+    expect(Object.values(api.flowProvider.get("f-1").nodes).map((node) => node.ref.id)).toEqual(["ep-2"]);
+    expect(api.flowProvider.get("f-1").edges).toEqual({});
   });
 
   it("count is correct", () => {
@@ -127,39 +123,23 @@ describe("EndpointProvider", () => {
     expect(Object.keys(result)).not.toContain(EP);
   });
 
-  it("findByEvent finds endpoints connected to an event via a workflow connector", () => {
+  it("findByEvent finds the endpoints that send an event", () => {
     api.project.events["evt-1"] = mkEvent("UserCreated", "dt-1");
-    api.workflowProvider.add("wf-1", mkWorkflow("Flow"));
-    api.workflowElementProvider.add("wf-1", "el-ep", mkEpEl(EP));
-    api.workflowElementProvider.add("wf-1", "el-evt", mkEvtEl("evt-1"));
-    api.workflowConnectorProvider.add("wf-1", "c-1", mkConn("el-ep", "el-evt"));
-    const result = api.endpointProvider.findByEvent("evt-1");
-    expect(Object.keys(result)).toContain(EP);
+    api.connectionProvider.connect(ep(EP), ev("evt-1"));
+    expect(Object.keys(api.endpointProvider.findByEvent("evt-1"))).toEqual([EP]);
   });
 
-  it("findAccessibleEndpointsForService returns endpoints the service is allowed to access", () => {
-    api.accessControlEntryProvider.add(mkAccess(EP, SVC, true));
-    const result = api.endpointProvider.findAccessibleEndpointsForService(SVC);
-    expect(Object.keys(result)).toContain(EP);
+  it("findAccessibleEndpointsForService returns the endpoints of other services the service may call", () => {
+    api.project.services["svc-2"] = mkService("Caller");
+    api.functionProvider.add("fn-1", mkFunction("call", "svc-2"));
+    expect(api.endpointProvider.findAccessibleEndpointsForService("svc-2")).toEqual({});
+    api.connectionProvider.connect(fn("fn-1"), ep(EP));
+    expect(Object.keys(api.endpointProvider.findAccessibleEndpointsForService("svc-2"))).toEqual([EP]);
   });
 
-  it("findAccessibleEndpointsForService excludes denied entries", () => {
-    api.accessControlEntryProvider.add(mkAccess(EP, SVC, false));
-    const result = api.endpointProvider.findAccessibleEndpointsForService(SVC);
-    expect(Object.keys(result)).toHaveLength(0);
-  });
-
-  it("findByProcess finds endpoints connected to a process via a workflow connector", () => {
-    api.processProvider.add("proc-1", mkProcess("handle", SVC));
-    api.workflowProvider.add("wf-1", mkWorkflow("Flow"));
-    api.workflowElementProvider.add("wf-1", "el-ep", mkEpEl(EP));
-    api.workflowElementProvider.add("wf-1", "el-proc", mkProcEl("proc-1"));
-    api.workflowConnectorProvider.add(
-      "wf-1",
-      "c-1",
-      mkConn("el-proc", "el-ep"),
-    );
-    const result = api.endpointProvider.findByProcess("proc-1");
-    expect(Object.keys(result)).toContain(EP);
+  it("findByFunction finds the endpoints connected to a function in either direction", () => {
+    api.functionProvider.add("fn-1", mkFunction("handle", SVC));
+    api.connectionProvider.connect(fn("fn-1"), ep(EP));
+    expect(Object.keys(api.endpointProvider.findByFunction("fn-1"))).toEqual([EP]);
   });
 });

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test';
+import { CommanderError } from 'commander';
+import { usageError } from '../src/commander';
 import { explainRefusal, resourceOf } from '../src/refusals';
 
 const path = '/project-service/p-1/services/s-1';
@@ -8,7 +10,7 @@ describe('explainRefusal', () => {
     expect(resourceOf(path)).toEqual({ resource: 'services', id: 's-1' });
     expect(resourceOf('/project-service/p-1/data-types')).toEqual({ resource: 'data-types', id: undefined });
     expect(resourceOf('/project-service/p-1/services/s-1/endpoints/e-1/can-delete')).toEqual({ resource: 'endpoints', id: 'e-1' });
-    expect(resourceOf('/project-service/p-1/services/s-1/processes')).toEqual({ resource: 'processes', id: undefined });
+    expect(resourceOf('/project-service/p-1/services/s-1/endpoints')).toEqual({ resource: 'endpoints', id: undefined });
     expect(resourceOf('/project-service/p-1/services/s-1/duplicate')).toEqual({ resource: 'services', id: 's-1' });
   });
 
@@ -49,9 +51,9 @@ describe('explainRefusal', () => {
     expect(explained?.hint).toContain('`genara model schema endpoints` shows its fields and allowed values.');
   });
 
-  it('says to create an endpoint before a service is linked (benchmark)', () => {
-    const explained = explainRefusal({ method: 'POST', path: '/project-service/p-1/databases/d-1/links', status: 422, body: { code: 'ERR_SERVICE_HAS_NO_ENDPOINT' }, sent: { serviceId: 'clinic', access: 'readwrite' } });
-    expect(explained?.message).toBe('service clinic has no endpoint yet, and a service is linked through its endpoints');
+  it('says to create an endpoint before everything of a service is connected (benchmark)', () => {
+    const explained = explainRefusal({ method: 'POST', path: '/project-service/p-1/connections/grant-all', status: 422, body: { code: 'ERR_SERVICE_HAS_NO_RECEIVER' }, sent: { from: { type: 'actor', id: 'a-1' }, serviceId: 'clinic' } });
+    expect(explained?.message).toBe('service clinic has no endpoint or function yet, and --all connects to those');
     expect(explained?.hint).toContain('genara model endpoints create --service clinic');
   });
 
@@ -68,5 +70,13 @@ describe('explainRefusal', () => {
 
   it('leaves an unknown refusal to the raw answer', () => {
     expect(explainRefusal({ method: 'GET', path, status: 500, body: { code: 'ERR_BOOM' } })).toBeNull();
+  });
+});
+
+describe('a word of an earlier version', () => {
+  it('is refused with the word it has now', () => {
+    const refused = (word: string) => usageError(new CommanderError(1, 'commander.unknownCommand', `error: unknown command '${word}'`), 'genara model').hint;
+    expect(refused('processes')).toBe('Now: `genara model functions`.');
+    expect(refused('tabels')).toBe('See `genara model --help`.');
   });
 });

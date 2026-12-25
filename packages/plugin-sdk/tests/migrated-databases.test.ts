@@ -16,9 +16,11 @@ const layered = [
   ['svc-mail', 'shared'],
   ['svc-api', 'idle'],
 ].reduce((spec, [service, name]) => withDatabase(spec, service!, name!), base as unknown as ProjectSpecification);
-const workflows = { ...(layered.workflows as Record<string, unknown>) };
-delete workflows['w-idle-svc-api'];
-const SPEC = withDatabase({ ...layered, workflows } as unknown as ProjectSpecification, 'svc-api', 'feeds', 'readwrite', 'mongodb');
+// idle keeps its tables but loses its connection: no service reaches it.
+const connections = Object.fromEntries(Object.entries(layered.connections).filter(([, connection]) => connection.to.id !== 'db-idle'));
+const flows = { ...layered.flows };
+delete flows['f-idle-svc-api'];
+const SPEC = withDatabase({ ...layered, connections, flows }, 'svc-api', 'feeds', 'readwrite', 'mongodb');
 
 const withPlugins = (prismaServices: string[] | undefined, alembicScope?: string[]): ProjectSpecification =>
   ({

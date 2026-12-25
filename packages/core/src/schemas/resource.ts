@@ -21,7 +21,7 @@ export const resourceResponseSchema = z.object({
     z.object({
       serviceId: z.string(),
       level: accessLevelSchema,
-      workflows: z.array(z.object({ id: z.string(), name: z.string() })),
+      flows: z.array(z.object({ id: z.string(), name: z.string() })),
     }),
   ),
   createdAt: z.string(),

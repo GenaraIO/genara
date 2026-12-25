@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Prisma } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+import type { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { getDb } from '../../db';
 import { buildArtifactId } from '../../plugins/pins';
 import { listPluginVersions, readCatalog, resolvePluginPath } from '../../plugins/sources';

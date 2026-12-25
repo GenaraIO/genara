@@ -1,48 +1,35 @@
 import type {
-  Process,
-  Service,
-  Workflow,
   Event,
   ProjectSpecification,
+  Service,
+  SpecFunction,
 } from "@/types/index.js";
-import { AccessControlEntryProvider } from "./access-control-entry-provider.js";
+import { effectiveAccess, ownerServiceOf } from "@/types/index.js";
 import { EndpointProvider } from "./endpoint-provider.js";
 import { EventProvider } from "./event-provider.js";
-import { ProcessProvider } from "./process-provider.js";
-import { WorkflowProvider } from "./workflow-provider.js";
-
-// 1. findByVariables yes
-// 2. findByDataTypes yes
-// 3. findByEndpoints not needed
-// 4. findByEvents yes
-// 4. findByProcesses not needed
-// 5. findByServices yes
+import { FunctionProvider } from "./function-provider.js";
+import type { ConnectionProvider } from "./connection-provider.js";
 
 // Service provider for managing services within projects
 export class ServiceProvider {
-  // List all services for a project
   project!: ProjectSpecification;
-  accessControlEntryProvider!: AccessControlEntryProvider;
-  workflowProvider!: WorkflowProvider;
+  connectionProvider!: ConnectionProvider;
   endpointProvider!: EndpointProvider;
   eventProvider!: EventProvider;
-  processProvider!: ProcessProvider;
+  functionProvider!: FunctionProvider;
   constructor(
     project: ProjectSpecification,
-    accessControlEntryProvider: AccessControlEntryProvider,
-    workflowProvider: WorkflowProvider,
+    connectionProvider: ConnectionProvider,
     endpointProvider: EndpointProvider,
     eventProvider: EventProvider,
-    processProvider: ProcessProvider,
+    functionProvider: FunctionProvider,
   ) {
     this.project = project;
-    this.accessControlEntryProvider = accessControlEntryProvider;
-    this.workflowProvider = workflowProvider;
+    this.connectionProvider = connectionProvider;
     this.endpointProvider = endpointProvider;
     this.eventProvider = eventProvider;
-    this.processProvider = processProvider;
+    this.functionProvider = functionProvider;
   }
-
   list(): Record<string, Service> {
     return this.project.services ?? {};
   }
@@ -70,53 +57,29 @@ export class ServiceProvider {
     return serviceId;
   }
 
-  // Delete a service
+  // Delete a service: its endpoints (and their connections) go with it, and it leaves its workload.
   delete(serviceId: string): void {
-    if (this.canDelete(serviceId).canDelete === false) {
-      throw new Error(
-        `Cannot delete service ${serviceId} in project: it is referenced by other entities.`,
-      );
+    const check = this.canDelete(serviceId);
+    if (!check.canDelete)
+      throw new Error(check.message ?? `Cannot delete service ${serviceId} in project: it is referenced by other entities.`);
+    this.endpointProvider.deleteByService(serviceId);
+    for (const [id, workload] of Object.entries(this.project.workloads ?? {})) {
+      workload.serviceIds = workload.serviceIds.filter((each) => each !== serviceId);
+      if (workload.serviceIds.length === 0) delete this.project.workloads![id];
     }
     delete this.project.services[serviceId];
-    this.endpointProvider.deleteByService(serviceId);
-    this.accessControlEntryProvider.deleteServiceEntries(serviceId);
   }
+  /** A service that still has functions cannot be deleted: they belong to it. */
   canDelete(serviceId: string): {
     canDelete: boolean;
-    workflowRefs: Record<string, Workflow>;
-    eventRefs: Record<string, Event>;
-    processRefs: Record<string, Process>;
+    functionRefs: Record<string, SpecFunction>;
     message?: string;
   } {
-    const workflows = this.workflowProvider.findByName(serviceId);
-    const events = this.eventProvider.findByService(serviceId);
-    const processes = this.processProvider.findByService(serviceId);
-
-    if (
-      Object.keys(workflows).length +
-        Object.keys(events).length +
-        Object.keys(processes).length >
-      0
-    ) {
-      return {
-        canDelete: false,
-        workflowRefs: workflows,
-        eventRefs: events,
-        processRefs: processes,
-        message: `Service is referenced by ${
-          Object.keys(workflows).length
-        } workflows and ${Object.keys(events).length} events and ${
-          Object.keys(processes).length
-        } processes.`,
-      };
-    }
-
-    return {
-      canDelete: true,
-      workflowRefs: {},
-      eventRefs: {},
-      processRefs: {},
-    };
+    const functions = this.functionProvider.findByService(serviceId);
+    const count = Object.keys(functions).length;
+    return count > 0
+      ? { canDelete: false, functionRefs: functions, message: `Service has ${count} function(s).` }
+      : { canDelete: true, functionRefs: {} };
   }
   // Check if service exists
   exists(name: string): boolean {
@@ -157,67 +120,45 @@ export class ServiceProvider {
 
     return filtered;
   }
-  // Get services that have variables with specific name
+  /** The other services a service is connected to, in either direction, through its endpoints and functions. */
   findByService(serviceId: string): Record<string, Service> {
     const filtered: Record<string, Service> = {};
-    const processes = this.processProvider.findByService(serviceId);
-    const endpoints = this.endpointProvider.findByService(serviceId);
-    for (const process of Object.values(processes)) {
-      // A job's process belongs to no service.
-      if (process.serviceId)
-        filtered[process.serviceId] = this.get(process.serviceId);
+    for (const { from, to } of Object.values(this.connectionProvider.list())) {
+      const ends = [ownerServiceOf(from, this.project), ownerServiceOf(to, this.project)];
+      if (!ends.includes(serviceId)) continue;
+      for (const other of ends) if (other && other !== serviceId && other in this.list()) filtered[other] = this.get(other);
     }
-    for (const endpoint of Object.values(endpoints)) {
-      const service = this.get(endpoint.serviceId);
-      filtered[endpoint.serviceId] = service;
-    }
-    delete filtered[serviceId];
     return filtered;
   }
-  // Get service ID for a data type
+  // Get the services whose endpoints or functions use a data type
   findByDataType(dataTypeId: string): Record<string, Service> {
     const filtered: Record<string, Service> = {};
-    const endpoints = this.endpointProvider.findByDataType(dataTypeId);
-    for (const endpoint of Object.values(endpoints)) {
-      const service = this.get(endpoint.serviceId);
-      filtered[endpoint.serviceId] = service;
-    }
-    const processes = this.processProvider.findByDataType(dataTypeId);
-    for (const process of Object.values(processes)) {
-      // A job's process belongs to no service.
-      if (process.serviceId)
-        filtered[process.serviceId] = this.get(process.serviceId);
-    }
-
+    for (const endpoint of Object.values(this.endpointProvider.findByDataType(dataTypeId)))
+      filtered[endpoint.serviceId] = this.get(endpoint.serviceId);
+    for (const fn of Object.values(this.functionProvider.findByDataType(dataTypeId)))
+      if (fn.serviceId in this.list()) filtered[fn.serviceId] = this.get(fn.serviceId);
     return filtered;
   }
-  // Get services that are associated with an event
+  // Get the services that send or receive an event
   findByEvent(eventId: string): Record<string, Service> {
     const services: Record<string, Service> = {};
-    const processes = this.processProvider.findByEvent(eventId);
-    for (const process of Object.values(processes)) {
-      if (process.serviceId)
-        services[process.serviceId] = this.get(process.serviceId);
-    }
-    const endpoints = this.endpointProvider.findByEvent(eventId);
-    for (const endpoint of Object.values(endpoints)) {
-      const service = this.get(endpoint.serviceId);
-      services[endpoint.serviceId] = service;
-    }
+    for (const fn of Object.values(this.functionProvider.findByEvent(eventId)))
+      if (fn.serviceId in this.list()) services[fn.serviceId] = this.get(fn.serviceId);
+    for (const { from, to } of Object.values(this.connectionProvider.findByElement({ type: "event", id: eventId })))
+      for (const end of [from, to])
+        if (end.type === "endpoint") {
+          const owner = ownerServiceOf(end, this.project);
+          if (owner && owner in this.list()) services[owner] = this.get(owner);
+        }
     return services;
   }
 
-  // Get all services allowed to access an endpoint — named-actor entries (e.g. "World") are
-  // deliberately excluded here, since they have no Service to return; see
-  // AccessControlEntryProvider.findByActor for the actor-agnostic form.
+  /** The services allowed to call an endpoint; actors have no service and are left out. */
   findAllowedServicesForEndpoint(endpointId: string): Record<string, Service> {
-    const entries = this.accessControlEntryProvider.findByEndpoint(endpointId);
-    let filtered: Record<string, Service> = {};
-    for (const entry of Object.values(entries)) {
-      if (entry.allowed && entry.actorType === "SERVICE") {
-        filtered[entry.actorRef] = this.get(entry.actorRef);
-      }
-    }
+    const filtered: Record<string, Service> = {};
+    for (const call of effectiveAccess(this.project).calls)
+      if (call.endpointId === endpointId && call.actorType === "SERVICE" && call.actorRef in this.list())
+        filtered[call.actorRef] = this.get(call.actorRef);
     return filtered;
   }
 }

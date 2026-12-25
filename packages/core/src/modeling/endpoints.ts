@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../db';
-import { recordVersion } from '../history';
+import { recordVersion, transact } from '../history';
 import { ModelingError } from './errors';
 import { buildEndpointView } from './views';
 
@@ -69,25 +69,25 @@ export async function createEndpoint(projectId: string, serviceId: string, input
     description: input.description?.trim() || null,
     path_param_datatype_id: resolve(input.pathParam), query_param_datatype_id: resolve(input.queryParam),
     body_datatype_id: resolve(input.body), header_datatype_id: resolve(input.header), form_datatype_id: resolve(input.form),
-    allowed_roles: [], created_at: now, updated_at: now,
+    created_at: now, updated_at: now,
   };
   const responses = (input.responses ?? []).map((response) => ({
     id: randomUUID(), project_id: projectId, endpoint_id: endpointId, http_status_code: response.status,
     data_type_id: resolve(response.typeName)!, is_array: response.isArray, created_at: now, updated_at: now,
   }));
-  return db.$transaction(async (tx) => {
+  return transact(async (tx) => {
     const created = await tx.endpoint.create({ data: row });
     if (responses.length > 0) await tx.endpointResponseAssociation.createMany({ data: responses });
     const saved = await tx.endpoint.findUniqueOrThrow({ where: { id: endpointId }, include: { endpoint_response_association: true } });
-    await recordVersion(tx, { projectId, entityType: 'ENDPOINT', entityId: endpointId, entityName: name, action: 'CREATED', state: buildEndpointView(saved) });
+    recordVersion(tx, { projectId, entityType: 'ENDPOINT', entityId: endpointId, entityName: name, action: 'CREATED', state: buildEndpointView(saved) });
     return created;
   });
 }
 
-// The workflows that draw the endpoint block its deletion, as in the SaaS reference check.
+// The connections of the endpoint block its deletion, as in the SaaS reference check.
 export async function findEndpointReferences(projectId: string, id: string): Promise<string[]> {
-  const workflows = await getDb().workflow.findMany({ where: { project_id: projectId }, select: { name: true, elements: true } });
-  return workflows.filter((workflow) => JSON.stringify(workflow.elements ?? {}).includes(id)).map((workflow) => `workflow ${workflow.name}`);
+  const connections = await getDb().connection.findMany({ where: { project_id: projectId, OR: [{ from_id: id }, { to_id: id }] }, select: { id: true } });
+  return connections.map((row) => `connection ${row.id}`);
 }
 
 export async function deleteEndpoint(projectId: string, id: string) {
@@ -95,9 +95,9 @@ export async function deleteEndpoint(projectId: string, id: string) {
   const endpoint = await db.endpoint.findFirst({ where: { id, project_id: projectId }, include: { endpoint_response_association: true } });
   if (!endpoint) throw new ModelingError('Endpoint not found.');
   const references = await findEndpointReferences(projectId, id);
-  if (references.length > 0) throw new ModelingError(`Still drawn in ${references.join(', ')}.`);
-  await db.$transaction(async (tx) => {
-    await recordVersion(tx, { projectId, entityType: 'ENDPOINT', entityId: id, entityName: endpoint.name, action: 'DELETED', state: null });
+  if (references.length > 0) throw new ModelingError(`Still has ${references.join(', ')}.`);
+  await transact(async (tx) => {
+    recordVersion(tx, { projectId, entityType: 'ENDPOINT', entityId: id, entityName: endpoint.name, action: 'DELETED', state: null });
     await tx.endpoint.delete({ where: { id } });
   });
   return endpoint;

@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import type { ProjectSpecification } from '@genara-io/model';
 import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { assertDeterministic, runStack, stubSpec, withDatabase, type StackInput } from '@genara-io/plugin-testing';
+import { assertDeterministic, connectionsOf, ep, runStack, type StackInput, stubSpec, withDatabase, workloadsOf } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module, { COMPOSE_ROOT } from '../src/apply';
@@ -82,7 +82,8 @@ const buildStack = (specData: ProjectSpecification, persistence: Persistence[] =
     spec: stubSpec(),
     specData: {
       ...specData,
-      plugins: [...((specData as { plugins?: unknown[] }).plugins ?? []), { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: { groups: [{ name: 'app', serviceIds: Object.keys(specData.services ?? {}) }] }, rules: {} }, serviceIds: [] }],
+      workloads: workloadsOf([{ name: 'app', serviceIds: Object.keys(specData.services ?? {}) }]),
+      plugins: [...((specData as { plugins?: unknown[] }).plugins ?? []), { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] }],
     } as ProjectSpecification,
   };
 };
@@ -292,9 +293,7 @@ describe('genara/docker-compose with a group of every service', () => {
   it('has no internal edge to refuse: the calls between the services of the one app are one process', async () => {
     const spec = addService(buildSpec(), 'warn');
     spec.endpoints['e-web'] = { createdAt: now, updatedAt: now, id: 'e-web', name: 'index', method: 'GET', path: '/', serviceId: 'svc-web' } as unknown as ProjectSpecification['endpoints'][string];
-    spec.accessControlAllowList = {
-      'acl-1': { createdAt: now, updatedAt: now, endpointId: 'e-2', actorType: 'SERVICE', actorRef: 'svc-web', allowed: true },
-    } as unknown as ProjectSpecification['accessControlAllowList'];
+    spec.connections = { ...spec.connections, ...connectionsOf([ep('e-web'), ep('e-2')]) };
     spec.variableServiceAssociations['vsa-3'] = { ...spec.variableServiceAssociations['vsa-3']!, overrideValue: 'in$fo' };
 
     const store = new MemoryStore();
@@ -361,7 +360,7 @@ describe('genara/docker-compose without genara/nestjs-monolith', () => {
   const GOLDEN: Record<string, string> = {
     'docker-compose.yaml': 'f5d9ad0582c274616a861918ff663f07fc28c4d535649aadce6b1840bba441b4',
     '.env.example': '03c7b058600b7737a5752b48b8b36f493669d03f4e444357901e1876b8324ab2',
-    'README.md': '434f40e8748ef37cd0b174ff3813c83e51fd96820c1589269cb74104321379fe',
+    'README.md': 'bccf7f07fc0467f66711ec50e52d5b5dd326a471ad590d3fcd8bf9282fd98b7a',
   };
 
   it('writes the microservice output byte for byte as before', async () => {

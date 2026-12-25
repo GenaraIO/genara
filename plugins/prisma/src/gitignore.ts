@@ -1,5 +1,4 @@
-import type { PluginContext } from '@genara-io/plugin-sdk';
-import { inUnit, type Unit } from './units';
+import { type AppUnit, inUnit, type PluginContext } from '@genara-io/plugin-sdk';
 
 // The generated client next to each schema: prisma/generated/ or prisma/<name>/generated/.
 const CLIENT = '/prisma/**/generated/';
@@ -7,7 +6,7 @@ const CLIENT = '/prisma/**/generated/';
 const SQLITE_FILES = '/data/*.db*';
 
 /** What Prisma leaves in an app stays out of Git; the .gitignore of the framework keeps its lines. */
-export async function addIgnored(ctx: PluginContext, unit: Unit, sqlite: boolean): Promise<void> {
+export async function addIgnored(ctx: PluginContext, unit: AppUnit, sqlite: boolean): Promise<void> {
   const path = inUnit(unit, '.gitignore');
   const ignored = (await ctx.workspace.read(path)) ?? '';
   const missing = [CLIENT, ...(sqlite ? [SQLITE_FILES] : [])].filter((line) => !ignored.split('\n').includes(line));

@@ -1,0 +1,34 @@
+generator client {
+  provider = "prisma-client"
+  output   = "./generated/prisma"
+  moduleFormat    = "cjs"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "sqlite"
+}
+/// Location of a local plugin on disk (directory or archive). local-service remembers here where they are.
+model LocalPlugin {
+  id String @id
+  /// Directory or .genara-plugin.json
+  path String
+  /// directory or archive
+  kind String
+  plugin_id String?
+  created_at DateTime
+
+  @@map("local_plugin")
+}
+
+/// The folder of a project in the file system, the one with .genara/project.json. One row per project of project-db.
+model ProjectFolder {
+  /// The project of project-db this folder belongs to
+  project_id String @id
+  /// Absolute path of the project folder
+  path String
+
+  @@map("project_folder")
+}
+
+//User Defined Code Section, You can edit this

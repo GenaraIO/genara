@@ -43,7 +43,7 @@ export const updateService = async (
   return assertSaveApplied(payload, parseResponse(serviceResponseSchema, data, "PATCH /services/:id"), "PATCH /services/:id");
 };
 
-// The server picks the copy's free "-copy" name and copies endpoints, processes and variable links.
+// The server picks the copy's free "-copy" name and copies endpoints, functions and variable links.
 export const duplicateService = async (projectId: string, id: string): Promise<ServiceResponse> => {
   const { data } = await projectAxios.post(API_ENDPOINTS.SERVICES.DUPLICATE(projectId, id), {});
   return parseResponse(serviceResponseSchema, data, "POST /services/:id/duplicate");

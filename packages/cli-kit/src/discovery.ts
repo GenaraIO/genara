@@ -101,7 +101,8 @@ function describeHandWritten(serviceDir: string, word: string): string {
   const pattern = new RegExp(`commandFor\\(program, \\[['"]${word}['"]\\]\\)\\s*\\.description\\((['"])((?:(?!\\1)[^\\\\]|\\\\.)*)\\1\\)`);
   for (const file of existsSync(src) ? readdirSync(src).filter((name) => name.endsWith('.ts')) : []) {
     const match = pattern.exec(readFileSync(path.join(src, file), 'utf8'));
-    if (match) return match[2]!;
+    // The rendered program gives a word an empty one.
+    if (match?.[2]) return match[2];
   }
   return '';
 }

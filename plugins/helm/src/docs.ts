@@ -15,13 +15,13 @@ this table.
 
 | Guarantee | Where it comes from | How this chart delivers it |
 | --- | --- | --- |
-| Service-to-service call | \`accessControlAllowList\` | \`workloads[].callers\` -> both halves of the network edge, plus the derived \`*_URL\` env |
+| Service-to-service call | \`connections\` between endpoints and functions of two services | \`workloads[].callers\` -> both halves of the network edge, plus the derived \`*_URL\` env |
 | Caller identity | the same entry | SPIFFE SVID per workload (\`templates/identity.yaml\`); the certificate CN is the identity |
-| Caller role | \`accessControlAllowList\` entries of type \`ROLE\` | nothing in the chart: a role is a claim in the caller's token, not a network peer. No catalog plugin checks it in the service |
+| Caller role | \`connections\` from a role actor | nothing in the chart: a role is a claim in the caller's token, not a network peer. No catalog plugin checks it in the service |
 | Mutual TLS | implied by every internal edge | not delivered: no catalog plugin writes the policies that would require it |
 | Default deny | platform baseline | the namespace carries \`genara.io/managed\`, which is what the cluster-wide deny policy selects on |
 | Pod Security Standards | platform baseline | \`pod-security.kubernetes.io/enforce: restricted\` on the namespace, plus per-container \`drop: ["ALL"]\` |
-| Relational database | \`capability:database\` (a workflow arrow into a database) | one CNPG \`Database\` per spec database (a group of genara/postgresql is one), owned by its migrator; a role per service with grants from the arrow's access level; certificate auth, CN = database user |
+| Relational database | \`capability:database\` (a connection into a database) | one CNPG \`Database\` per spec database (a group of genara/postgresql is one), owned by its migrator; a role per service with grants from the arrow's access level; certificate auth, CN = database user |
 | Public route | graph root (nothing may call it) | \`HTTPRoute\` on the platform gateway, identity headers stripped at the edge; with \`genara/envoy\` one route for the project host lands on its Envoy (\`edge.frontDoor\`), which fans out by \`/<workload>\` |
 | Plaintext variable | \`variables\` (kind plaintext) + \`variableServiceAssociations\` | \`workloadEnv.<workload>\`: the service's own value, else the project default; a values file per environment overrides single keys (a map merges, a list would be replaced) |
 | Secret delivery | \`variables\` (kind secret) + \`variableServiceAssociations\` | \`workloads[].secrets\` names the keys; \`genara/openbao\` delivers them (ExternalSecret, then env or \`/run/secrets/<KEY>\` per \`secretDelivery\`). Without it the generation warns |
@@ -64,9 +64,9 @@ ${
 ${rows.join('\n')}
 `
 }
-## What happens when a database disappears or a service loses its arrow
+## What happens when a database disappears or a service loses its connection
 
-A service whose last workflow arrow into a database is gone loses its grants on the next
+A service whose last connection into a database is gone loses its grants on the next
 migration run; the data stays. A database removed from the specification is handled like this:
 
 Nothing, automatically — and that is the point. The objects carry

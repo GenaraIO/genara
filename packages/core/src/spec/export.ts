@@ -1,6 +1,7 @@
 import type { ProjectSpecification } from '@genara-io/model';
 import { findSpecIssues, formatSpecIssues } from './check';
 import { getDb } from '../db';
+import { readTextList } from '../utils/text-list';
 import { buildProjectSpecification, type RawProjectGraph } from './build';
 
 export class SpecExportError extends Error {
@@ -13,9 +14,6 @@ export class SpecExportError extends Error {
   }
 }
 
-// A JSON list column of strings; anything else reads as the empty list.
-const readList = (raw: unknown): string[] => (Array.isArray(raw) ? raw.filter((entry): entry is string => typeof entry === 'string') : []);
-
 /** Reads every table of the project into the raw graph the builder takes. */
 export async function readProjectGraph(projectId: string): Promise<RawProjectGraph> {
   const db = getDb();
@@ -23,7 +21,7 @@ export async function readProjectGraph(projectId: string): Promise<RawProjectGra
   if (!project) throw new SpecExportError('ERR_PROJECT_NOT_FOUND', 'Project not found.');
   const where = { project_id: projectId };
   const order = { orderBy: { created_at: 'asc' as const } };
-  const [variables, associations, dataTypes, derivations, fields, ruleSets, services, endpoints, events, tables, enums, processes, cronJobs, workflows, collections, databases, tools, responses, installations] = await Promise.all([
+  const [variables, associations, dataTypes, derivations, fields, ruleSets, services, endpoints, events, tables, enums, functions, cronJobs, flows, connections, actors, workloads, collections, databases, tools, responses, installations, relations] = await Promise.all([
     db.environmentVariables.findMany({ where, ...order }),
     db.variableServiceAssociation.findMany({ where, ...order }),
     db.dataType.findMany({ where, ...order }),
@@ -35,14 +33,18 @@ export async function readProjectGraph(projectId: string): Promise<RawProjectGra
     db.event.findMany({ where, ...order }),
     db.databaseTable.findMany({ where, ...order }),
     db.enumDefinition.findMany({ where, ...order }),
-    db.process.findMany({ where, ...order }),
+    db.serviceFunction.findMany({ where, ...order }),
     db.cronJob.findMany({ where, ...order }),
-    db.workflow.findMany({ where, ...order }),
+    db.flow.findMany({ where, ...order }),
+    db.connection.findMany({ where, ...order }),
+    db.actor.findMany({ where, ...order }),
+    db.workload.findMany({ where, ...order }),
     db.databaseCollection.findMany({ where, ...order }),
     db.database.findMany({ where, ...order }),
     db.externalTool.findMany({ where, ...order }),
     db.endpointResponseAssociation.findMany({ where, ...order }),
     db.pluginInstallation.findMany({ where, ...order }),
+    db.relation.findMany({ where, ...order }),
   ]);
   const base = (row: { id: string; project_id: string; created_at: Date; updated_at: Date }) => ({ id: row.id, projectId: row.project_id, createdAt: row.created_at, updatedAt: row.updated_at });
   const asKind = (kind: string): 'plaintext' | 'secret' | 'file' => (kind === 'secret' || kind === 'file' ? kind : 'plaintext');
@@ -73,7 +75,7 @@ export async function readProjectGraph(projectId: string): Promise<RawProjectGra
       enumValues: row.enum_values,
       ruleSetId: row.rule_set_id,
     })),
-    ruleSets: ruleSets.map((row) => ({ ...base(row), name: row.name, fieldType: row.field_type, description: row.description, constraints: row.constraints, suggestFor: readList(row.suggest_for) })),
+    ruleSets: ruleSets.map((row) => ({ ...base(row), name: row.name, fieldType: row.field_type, description: row.description, constraints: row.constraints, suggestFor: readTextList(row.suggest_for) })),
     services: services.map((row) => ({ ...base(row), name: row.name, description: row.description, baseUrl: row.base_url })),
     endpoints: endpoints.map((row) => ({
       ...base(row),
@@ -87,15 +89,21 @@ export async function readProjectGraph(projectId: string): Promise<RawProjectGra
       bodyDatatypeId: row.body_datatype_id,
       headerDatatypeId: row.header_datatype_id,
       formDatatypeId: row.form_datatype_id,
-      allowedRoles: readList(row.allowed_roles),
-      authenticatedAccess: row.authenticated_access,
     })),
     events: events.map((row) => ({ ...base(row), name: row.name, description: row.description, payloadDataTypeId: row.payload_data_type_id })),
     tables: tables.map((row) => ({ ...base(row), databaseId: row.database_id, name: row.name, description: row.description, columns: row.columns, foreignKeys: row.foreign_keys, indexes: row.indexes })),
     enums: enums.map((row) => ({ ...base(row), name: row.name, description: row.description, kind: row.kind, members: row.members })),
-    processes: processes.map((row) => ({ ...base(row), name: row.name, description: row.description, serviceId: row.service_id })),
+    functions: functions.map((row) => ({ ...base(row), name: row.name, description: row.description, serviceId: row.service_id, inputDataTypeId: row.input_data_type_id, outputDataTypeId: row.output_data_type_id })),
     cronJobs: cronJobs.map((row) => ({ ...base(row), name: row.name, description: row.description, schedule: row.schedule, timezone: row.timezone })),
-    workflows: workflows.map((row) => ({ ...base(row), name: row.name, description: row.description, elements: row.elements, connectors: row.connectors })),
+    flows: flows.map((row) => ({ ...base(row), name: row.name, description: row.description, nodes: row.nodes, edges: row.edges })),
+    connections: connections.map((row) => ({
+      ...base(row),
+      from: { type: row.from_type, id: row.from_id, endpointKey: row.from_endpoint_key },
+      to: { type: row.to_type, id: row.to_id, endpointKey: row.to_endpoint_key },
+      access: row.access,
+    })),
+    actors: actors.map((row) => ({ ...base(row), name: row.name, description: row.description, identityKind: row.identity_kind, role: row.role })),
+    workloads: workloads.map((row) => ({ ...base(row), name: row.name, description: row.description, serviceIds: readTextList(row.service_ids) })),
     collections: collections.map((row) => ({ ...base(row), databaseId: row.database_id, name: row.name, description: row.description, dataTypeId: row.data_type_id, timestamps: row.timestamps, fields: row.fields, indexes: row.indexes })),
     databases: databases.map((row) => ({ ...base(row), name: row.name, description: row.description, engine: row.engine, kind: row.kind, validation: row.validation })),
     externalTools: tools.map((row) => ({ ...base(row), name: row.name, description: row.description })),
@@ -104,15 +112,24 @@ export async function readProjectGraph(projectId: string): Promise<RawProjectGra
       httpStatusCode: row.http_status_code,
       endpointId: row.endpoint_id,
       dataTypeId: row.data_type_id,
-      isPredefinedDataType: row.data_type_id !== null && ['STRING', 'INTEGER', 'DOUBLE', 'BOOLEAN', 'DATE', 'UNKNOWN'].includes(row.data_type_id),
+      isPredefinedDataType: row.is_predefined_data_type,
       isArray: row.is_array,
+    })),
+    relations: relations.map((row) => ({
+      ...base(row),
+      serviceId: row.service_id,
+      description: row.description,
+      from: { dataTypeId: row.from_data_type_id, fieldName: row.from_field_name, optional: row.from_optional },
+      to: { dataTypeId: row.to_data_type_id, fieldName: row.to_field_name, optional: row.to_optional },
+      cardinality: row.cardinality,
+      onDelete: row.on_delete,
     })),
     pluginInstallations: installations.map((row) => ({
       pluginId: row.plugin_id,
       version: row.version,
       enabled: row.enabled,
       config: row.config,
-      serviceIds: readList(row.service_ids),
+      serviceIds: readTextList(row.service_ids),
       serviceConfig: row.service_config,
       refinements: row.refinements,
       cronJobIds: row.cron_job_ids,

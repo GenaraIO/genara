@@ -17,12 +17,15 @@ import { askYesNo } from '../../../packages/cli-kit/src/flags';
 import { hasTerminal } from '../../../packages/cli-kit/src/prompt';
 import { runSchema } from './schema.js';
 import { registerPluginCommands } from './install.js';
+import { registerConnectionCommands } from './connections.js';
 
 const OLD_SPELLINGS = [
   ['--service-id', '--service'],
   ['--service-ids', '--services'],
   ['--database-id', '--database'],
   ['--database-ids', '--databases'],
+  ['--input', '--input-data-type-id'],
+  ['--output', '--output-data-type-id'],
 ] as const;
 
 /**
@@ -33,7 +36,9 @@ const OLD_SPELLINGS = [
  */
 export function setup(program: Command): void {
   registerApply(program);
+  registerConnectionCommands(program);
   registerPluginCommands(program);
+  showApplyFirst(program);
   addGlobalOptions(program, { silence: false, details: true });
   program.option('--backend <name>', 'local or cloud: where the model is edited; defaults to the backend of the project folder');
   const root = findProjectRoot(process.cwd());
@@ -91,7 +96,7 @@ export function setup(program: Command): void {
   setDefaultTransport(async (request) => sendWithNames(await expandShortForms(request, list), list, cascade));
 }
 
-const DONE = { create: 'created', update: 'updated', link: 'linked', unchanged: 'unchanged' } as const;
+const DONE = { create: 'created', update: 'updated', connect: 'connected', unchanged: 'unchanged' } as const;
 
 /** What an apply did as lines: one per entry, or for many one per kind with all their names. */
 export function formatChanges(changes: ApplyChange[], isPlan = false): string[] {
@@ -99,6 +104,12 @@ export function formatChanges(changes: ApplyChange[], isPlan = false): string[] 
   const removed = changes.flatMap((change) => (change.removed ?? []).map((part) => `  ${'removed'.padEnd(14)} ${change.name}: ${part}, which the file does not list`));
   if (changes.length <= SINGLE_LINES) return [...changes.map((change) => `  ${wordOf(change)} ${change.resource} ${change.name}`), ...removed];
   return [...[...groupBy(changes, (change) => `  ${wordOf(change)} ${change.resource}`)].map(([head, group]) => `${head} ${group.map((change) => change.name).join(', ')}`), ...removed];
+}
+
+/** A whole model in one file is the shortest way, so its command leads the list of `genara model --help`. */
+function showApplyFirst(program: Command): void {
+  const model = commandFor(program, ['model']).description('read and change the model of this project: apply takes a whole file, the others one part each');
+  (model.commands as Command[]).sort((left, right) => Number(right.name() === 'apply') - Number(left.name() === 'apply'));
 }
 
 /** `genara model apply -f shop.yaml`: the model of a file, created or changed entry by entry (apply.ts). */
@@ -121,10 +132,17 @@ endpoints to create, list, get, update and delete it:
         - authorId:STRING ref=authors filter
         - state:STRING default=draft readonly
 
+An endpoint is closed until something may call it. callers says who: World is anyone, Signed in anyone signed in, else an
+actor or another element. On a service it holds for its endpoints, on a resource or endpoint for that one. The services of
+a database get a connection from each of their endpoints and functions. flow names the flow all these are drawn on; a
+resource has one of its own name.
+
 Example shop.yaml, with every part by itself:
   services:
     - name: orders
       baseUrl: /
+      callers: [World]
+      flow: ordering
   databases:
     - name: shop
       kind: relational

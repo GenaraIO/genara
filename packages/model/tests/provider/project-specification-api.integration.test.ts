@@ -5,17 +5,15 @@ import { freshAPI } from "./test-helpers";
 describe("ProjectSpecificationAPI", () => {
   it("initializes with all providers defined", () => {
     const api = freshAPI();
-    expect(api.accessControlEntryProvider).toBeDefined();
+    expect(api.connectionProvider).toBeDefined();
     expect(api.dataTypeProvider).toBeDefined();
     expect(api.endpointProvider).toBeDefined();
     expect(api.eventProvider).toBeDefined();
     expect(api.fieldProvider).toBeDefined();
-    expect(api.processProvider).toBeDefined();
+    expect(api.flowProvider).toBeDefined();
+    expect(api.functionProvider).toBeDefined();
     expect(api.serviceProvider).toBeDefined();
     expect(api.variableProvider).toBeDefined();
-    expect(api.workflowProvider).toBeDefined();
-    expect(api.workflowElementProvider).toBeDefined();
-    expect(api.workflowConnectorProvider).toBeDefined();
   });
 
   it("shares the same project store across all providers", () => {
@@ -33,33 +31,16 @@ describe("ProjectSpecificationAPI", () => {
     expect(api.endpointProvider.dataTypeProvider).toBe(api.dataTypeProvider);
   });
 
-  it("circular dependency: endpointProvider.workflowElementProvider is wired", () => {
+  it("circular dependency: functionProvider.eventProvider is wired", () => {
     const api = freshAPI();
-    expect(api.endpointProvider.workflowElementProvider).toBe(
-      api.workflowElementProvider,
-    );
+    expect(api.functionProvider.eventProvider).toBe(api.eventProvider);
   });
 
-  it("circular dependency: processProvider.eventProvider is wired", () => {
+  it("one connection provider serves the flows, endpoints and functions", () => {
     const api = freshAPI();
-    expect(api.processProvider.eventProvider).toBe(api.eventProvider);
-  });
-
-  it("circular dependency: processProvider.workflowElementProvider is wired", () => {
-    const api = freshAPI();
-    expect(api.processProvider.workflowElementProvider).toBe(
-      api.workflowElementProvider,
-    );
-  });
-
-  it("circular dependency: workflowProvider.endpointProvider is wired", () => {
-    const api = freshAPI();
-    expect(api.workflowProvider.endpointProvider).toBe(api.endpointProvider);
-  });
-
-  it("circular dependency: workflowProvider.processProvider is wired", () => {
-    const api = freshAPI();
-    expect(api.workflowProvider.processProvider).toBe(api.processProvider);
+    expect(api.flowProvider.connectionProvider).toBe(api.connectionProvider);
+    expect(api.endpointProvider.connectionProvider).toBe(api.connectionProvider);
+    expect(api.functionProvider.connectionProvider).toBe(api.connectionProvider);
   });
 
   it("accepts a pre-populated project map", () => {
@@ -74,9 +55,9 @@ describe("ProjectSpecificationAPI", () => {
       services: {},
       events: {},
       endpoints: {},
-      workflows: {},
-      processes: {},
-      accessControlAllowList: {},
+      functions: {},
+      connections: {},
+      flows: {},
       variableServiceAssociations: {},
       endpointResponseDataTypeAssociations: {},
     };

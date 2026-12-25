@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { assertDeterministic, runStack, stubSpec, withDatabase, type StackInput } from '@genara-io/plugin-testing';
+import { assertDeterministic, connectionsOf, db, fn, runStack, type StackInput, stubSpec, withDatabase, workloadsOf } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
@@ -34,7 +34,7 @@ const withPlugins = (specData: Spec, extra: unknown[]): Spec => ({ ...specData, 
 const sqliteRef = (groups: unknown[] = []) => ({ id: 'genara/sqlite', version: '0.1.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] });
 // The option migrations off, for genara/prisma and for genara/sqlite, which reads it from the spec.
 const scriptRef = { id: 'genara/prisma', version: '4.18.0', enabled: true, configuration: { options: { migrations: false }, rules: {} }, serviceIds: [] };
-const nestRef = (groups: unknown[]) => ({ id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] });
+const nestRef = { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] };
 
 const withTable = withDatabase(MINI_SPEC, 'svc-api', 'billing-api');
 
@@ -74,17 +74,14 @@ describe('genara/prisma with genara/sqlite', () => {
     expect(store.read('services/billing-api/src/prisma-error.filter.ts')).toContain('this.log.warn(`${request?.method} ${request?.route?.path} answers ${answer.getStatus()}');
   });
 
-  it('takes an arrow from the whole service into the database like one from its endpoint', async () => {
-    const workflow = Object.entries(withTable.workflows).find(([id]) => id.startsWith('w-billing-api'))!;
-    const fromService = {
+  it('takes a connection from a function of the service into the database like one from its endpoint', async () => {
+    const fromFunction = {
       ...withTable,
-      workflows: {
-        ...withTable.workflows,
-        [workflow[0]]: { ...workflow[1], elements: { ...workflow[1].elements, origin: { type: 'service', serviceId: 'svc-api', position: { x: 0, y: 0 } } } },
-      },
+      functions: { 'f-close': { id: 'f-close', name: 'closeMonth', description: '', serviceId: 'svc-api' } },
+      connections: connectionsOf([fn('f-close'), db('db-billing-api')]),
     } as Spec;
     const store = new MemoryStore();
-    const result = await runStack(store, stack(withPlugins(fromService, [sqliteRef()])));
+    const result = await runStack(store, stack(withPlugins(fromFunction, [sqliteRef()])));
     expect(result.errors).toEqual([]);
     expect(store.read('services/billing-api/src/billing-api.prisma.service.ts')).toContain('export class BillingApiPrismaService extends PrismaClient');
   });
@@ -120,7 +117,7 @@ describe('genara/prisma with genara/sqlite', () => {
   });
 
   it('writes the whole project as one app with a client in the module-free reach of every service', async () => {
-    const specData = withPlugins(withTable, [sqliteRef(), scriptRef, nestRef([{ name: 'app', serviceIds: Object.keys(MINI_SPEC.services) }])]);
+    const specData = withPlugins({ ...withTable, workloads: workloadsOf([{ name: 'app', serviceIds: Object.keys(MINI_SPEC.services) }]) }, [sqliteRef(), scriptRef, nestRef]);
     const store = new MemoryStore();
     const result = await runStack(store, stack(specData));
     expect(result.errors).toEqual([]);

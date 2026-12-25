@@ -39,7 +39,7 @@ const stack = (options: { ci?: boolean; prisma?: boolean; specData?: typeof MINI
 };
 
 describe('genara/prisma', () => {
-  it('gives no Prisma client for a MongoDB database the workflows connect the service to', async () => {
+  it('gives no Prisma client for a MongoDB database the connections of the service reach', async () => {
     const store = new MemoryStore();
     const result = await runStack(store, stack({ specData: withDatabase(withTable, 'svc-api', 'feeds', 'readwrite', 'mongodb') }));
     expect(result.errors).toEqual([]);
@@ -121,7 +121,7 @@ describe('genara/prisma', () => {
     expect(store.read('services/billing-api/prisma.config.ts')).not.toContain('migrations');
   });
 
-  it('generates one client per database for a service the workflows connect to two', async () => {
+  it('generates one client per database for a service whose connections reach two', async () => {
     const store = new MemoryStore();
     const result = await runStack(store, stack({ specData: withDatabase(withTable, 'svc-api', 'archive') }));
     expect(result.errors).toEqual([]);

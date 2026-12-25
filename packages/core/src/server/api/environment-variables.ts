@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { getDb } from '../../db';
-import { recordVersion } from '../../history';
+import { recordVersion, transact } from '../../history';
 import { buildEnvironmentVariableSnapshot, buildEnvironmentVariableView } from '../../modeling/views';
 import { keepsValue, mergeServiceIds, resolveStoredKind, type VariableKind } from '../../modeling/variables';
-import type { Prisma } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+import type { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { envFileNameSchema, envKeySchema, envKindSchema, envValueSchema } from '../../schemas/environment-variable';
 import { created, notFound, ok, refused, type ApiRequest, type ApiResponse } from './respond';
 import { failure, validateBody, type ProjectRow } from './support';
@@ -108,7 +108,7 @@ async function createVariable(project: ProjectRow, request: ApiRequest): Promise
   const stored = resolveStoredKind(input)!;
   const keeps = keepsValue(stored);
   const now = new Date();
-  const row = await db.$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const id = randomUUID();
     await tx.environmentVariables.create({
       data: {
@@ -118,7 +118,7 @@ async function createVariable(project: ProjectRow, request: ApiRequest): Promise
     });
     await tx.variableServiceAssociation.createMany({ data: buildLinks(project.id, id, mergeServiceIds(input.serviceIds, input.overrides), input.overrides, keeps, now) });
     const saved = await readSaved(tx, id);
-    await recordVersion(tx, { projectId: project.id, entityType: 'ENVIRONMENT_VARIABLE', entityId: id, entityName: input.key, action: 'CREATED', state: buildEnvironmentVariableSnapshot(saved) });
+    recordVersion(tx, { projectId: project.id, entityType: 'ENVIRONMENT_VARIABLE', entityId: id, entityName: input.key, action: 'CREATED', state: buildEnvironmentVariableSnapshot(saved) });
     return saved;
   });
   return created(buildEnvironmentVariableView(row));
@@ -157,7 +157,7 @@ async function updateVariable(project: ProjectRow, id: string, request: ApiReque
     if (problem) return problem;
   }
   const now = new Date();
-  const saved = await db.$transaction(async (tx) => {
+  const saved = await transact(async (tx) => {
     if (serviceIds !== undefined) {
       await tx.variableServiceAssociation.deleteMany({ where: { variable_id: id } });
       await tx.variableServiceAssociation.createMany({ data: buildLinks(project.id, id, serviceIds, overrides, keeps, now) });
@@ -174,7 +174,7 @@ async function updateVariable(project: ProjectRow, id: string, request: ApiReque
       },
     });
     const next = await readSaved(tx, id);
-    await recordVersion(tx, { projectId: project.id, entityType: 'ENVIRONMENT_VARIABLE', entityId: id, entityName: next.key, action: 'UPDATED', state: buildEnvironmentVariableSnapshot(next) });
+    recordVersion(tx, { projectId: project.id, entityType: 'ENVIRONMENT_VARIABLE', entityId: id, entityName: next.key, action: 'UPDATED', state: buildEnvironmentVariableSnapshot(next) });
     return next;
   });
   return ok(buildEnvironmentVariableView(saved));
@@ -183,8 +183,8 @@ async function updateVariable(project: ProjectRow, id: string, request: ApiReque
 async function deleteVariable(project: ProjectRow, id: string): Promise<ApiResponse> {
   const row = await findVariable(project.id, id);
   if (!row) return notFound(NOT_FOUND);
-  await getDb().$transaction(async (tx) => {
-    await recordVersion(tx, { projectId: project.id, entityType: 'ENVIRONMENT_VARIABLE', entityId: id, entityName: row.key, action: 'DELETED', state: null });
+  await transact(async (tx) => {
+    recordVersion(tx, { projectId: project.id, entityType: 'ENVIRONMENT_VARIABLE', entityId: id, entityName: row.key, action: 'DELETED', state: null });
     await tx.variableServiceAssociation.deleteMany({ where: { variable_id: id } });
     await tx.environmentVariables.delete({ where: { id } });
   });
@@ -199,7 +199,7 @@ async function importVariables(project: ProjectRow, request: ApiRequest): Promis
   const problem = await findServiceProblem(project.id, entries.flatMap((entry) => mergeServiceIds(entry.serviceIds, entry.overrides)));
   if (problem) return problem;
   const now = new Date();
-  const results = await getDb().$transaction(async (tx) => {
+  const results = await transact(async (tx) => {
     const outcomes: { id: string; isNew: boolean }[] = [];
     for (const entry of entries) {
       const stored = resolveStoredKind(entry)!;
@@ -215,7 +215,7 @@ async function importVariables(project: ProjectRow, request: ApiRequest): Promis
       }
       await tx.variableServiceAssociation.createMany({ data: buildLinks(project.id, id, mergeServiceIds(entry.serviceIds, entry.overrides), entry.overrides, keeps, now) });
       const saved = await readSaved(tx, id);
-      await recordVersion(tx, { projectId: project.id, entityType: 'ENVIRONMENT_VARIABLE', entityId: id, entityName: entry.key, action: existing ? 'UPDATED' : 'CREATED', state: buildEnvironmentVariableSnapshot(saved) });
+      recordVersion(tx, { projectId: project.id, entityType: 'ENVIRONMENT_VARIABLE', entityId: id, entityName: entry.key, action: existing ? 'UPDATED' : 'CREATED', state: buildEnvironmentVariableSnapshot(saved) });
       outcomes.push({ id, isNew: !existing });
     }
     const rows = await tx.environmentVariables.findMany({ where: { id: { in: outcomes.map((outcome) => outcome.id) } }, include });

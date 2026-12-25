@@ -33,7 +33,7 @@ const stack = (): StackInput => ({
 const SERVICE = 'services/audit-api';
 
 describe('genara/kafka', () => {
-  it('writes the service with the topics of its arrows, registers it, adds the client and documents the env', async () => {
+  it('writes the service with the topics of its connections, registers it, adds the client and documents the env', async () => {
     const store = new MemoryStore();
     const result = await runStack(store, stack());
     expect(result.errors).toEqual([]);
@@ -61,7 +61,7 @@ describe('genara/kafka', () => {
     const store = new MemoryStore();
     const input = stack();
     input.services = [{ id: 'svc-api' }];
-    input.specData = { ...withEvents(), events: {}, workflows: {} } as never;
+    input.specData = { ...withEvents(), events: {}, connections: {} } as never;
     const result = await runStack(store, input);
     expect(result.errors).toEqual([]);
 

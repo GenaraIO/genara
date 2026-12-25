@@ -2,16 +2,16 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { useDataDir } from '../use-data-dir';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-oss-api-plugin-initial-'));
-process.env.GENARA_DATA_DIR = dir;
-process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
+useDataDir(dir);
 process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 process.env.GENARA_HOME = join(dir, 'home');
 process.env.GENARA_REGISTRY_URL = 'https://registry.test';
 
 const { prepareData } = await import('../../src/server/data');
-const { getDb } = await import('../../src/db');
+const { getDb, getLocalDb } = await import('../../src/db');
 const { setRegistryFetch } = await import('../../src/plugins/registry');
 const { call, createTestProject, bodyOf } = await import('./api-call');
 
@@ -26,8 +26,8 @@ const optionsOf = async (slug: string, body: Record<string, unknown>) => {
 
 beforeAll(async () => {
   setRegistryFetch(async () => new Response(JSON.stringify([{ version: '0.1.0', publishedAt: '2026-01-01T00:00:00.000Z', yanked: false, deprecationNote: null }]), { status: 200 }));
-  await prepareData(['genara-db']);
-  await getDb().localPlugin.create({ data: { id: 'local-nestjs', path: join(import.meta.dir, '../../../../plugins/nestjs'), kind: 'directory', plugin_id: PLUGIN, created_at: new Date() } });
+  await prepareData();
+  await getLocalDb().localPlugin.create({ data: { id: 'local-nestjs', path: join(import.meta.dir, '../../../../plugins/nestjs'), kind: 'directory', plugin_id: PLUGIN, created_at: new Date() } });
 });
 
 describe('the initial value of a plugin option', () => {

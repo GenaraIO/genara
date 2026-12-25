@@ -1,12 +1,13 @@
 "use client";
 
+import { useConnections } from "@/features/graph/hooks";
 import { useCallback, useMemo } from "react";
 import { useDataTypeReferences, useDataTypes } from "@/features/data-type";
 import { useResources, type AccessLevel, type ResourceResponse } from "@/features/database";
 import { useServiceEndpoints } from "@/features/endpoint";
 import { useEnvironmentVariables } from "@/features/environment-variable";
 import { useEvents } from "@/features/event";
-import { useServiceProcesses, type ProcessResponse } from "@/features/process";
+import { useServiceFunctions, type FunctionResponse } from "@/features/function";
 import {
   covers,
   hasUpdate,
@@ -17,7 +18,7 @@ import {
 } from "@/features/plugin";
 import { useProjectActivity, type ActivityFeedEntry } from "@/features/project";
 import { useService, useServices, type ServiceResponse } from "@/features/service";
-import { useServiceDependencies, useWorkflowPalette, useWorkflows } from "@/features/workflow";
+import { useServiceDependencies } from "@/features/connection";
 import { translate } from "@/i18n";
 import {
   attentionItems,
@@ -35,15 +36,15 @@ import {
 
 const ACTIVITY_FETCH_LIMIT = 50;
 
-export type WorkflowRef = { id: string; name: string };
+export type FlowRef = { id: string; name: string };
 
-export type Connection = { service: ServiceResponse; workflows: WorkflowRef[] };
+export type Connection = { service: ServiceResponse; flows: FlowRef[] };
 
 export type DatabaseLink = {
   id: string;
   name: string;
   level: AccessLevel;
-  workflows: WorkflowRef[];
+  flows: FlowRef[];
 };
 
 export type ServicePluginRow = ServiceScopePlugin & {
@@ -58,7 +59,7 @@ export type ServiceView = {
   endpoints: EndpointRow[];
   types: TypeRow[];
   events: EventRow[];
-  processes: ProcessResponse[];
+  functions: FunctionResponse[];
   variables: VariableRow[];
   plugins: ServicePluginRow[];
   uses: Connection[];
@@ -74,7 +75,7 @@ export type ServiceView = {
 function linksOf(list: ResourceResponse[], serviceId: string): DatabaseLink[] {
   return list.flatMap((resource): DatabaseLink[] => {
     const access = resource.access.find((entry) => entry.serviceId === serviceId);
-    return access ? [{ id: resource.id, name: resource.name, level: access.level, workflows: access.workflows }] : [];
+    return access ? [{ id: resource.id, name: resource.name, level: access.level, flows: access.flows }] : [];
   });
 }
 
@@ -85,9 +86,8 @@ export function useServiceView(projectId: string, serviceId: string) {
   const { data: dataTypes = [] } = useDataTypes(projectId);
   const { data: references = {} } = useDataTypeReferences(projectId);
   const { data: events = [] } = useEvents(projectId);
-  const { data: processList = [] } = useServiceProcesses(projectId, serviceId);
-  const { data: workflows = [] } = useWorkflows(projectId);
-  const { data: palette } = useWorkflowPalette(projectId);
+  const { data: functionList = [] } = useServiceFunctions(projectId, serviceId);
+  const { data: connections = [] } = useConnections(projectId);
   const { data: variables = [] } = useEnvironmentVariables(projectId);
   const { data: plugins = [] } = usePlugins(projectId);
   const { data: dependencies = [] } = useServiceDependencies(projectId);
@@ -108,12 +108,12 @@ export function useServiceView(projectId: string, serviceId: string) {
     [dataTypes, endpoints, references, serviceName],
   );
   const eventView = useMemo(
-    () => serviceEvents({ serviceId, events, workflows, palette, typeNames }),
-    [serviceId, events, workflows, palette, typeNames],
+    () => serviceEvents({ serviceId, events, connections, typeNames }),
+    [serviceId, events, connections, typeNames],
   );
-  const processView = useMemo(
-    () => [...processList].sort((a, b) => a.name.localeCompare(b.name)),
-    [processList],
+  const functionView = useMemo(
+    () => [...functionList].sort((a, b) => a.name.localeCompare(b.name)),
+    [functionList],
   );
   const variableView = useMemo(
     () => serviceVariables(variables, serviceId),
@@ -144,7 +144,7 @@ export function useServiceView(projectId: string, serviceId: string) {
     ) =>
       edges.flatMap((edge): Connection[] => {
         const found = byId.get(other(edge));
-        return found ? [{ service: found, workflows: edge.workflows }] : [];
+        return found ? [{ service: found, flows: edge.flows }] : [];
       });
     return {
       uses: collect(
@@ -192,7 +192,7 @@ export function useServiceView(projectId: string, serviceId: string) {
         endpoints: endpointView,
         types: typeView,
         events: eventView,
-        processes: processView,
+        functions: functionView,
         variables: variableView,
         plugins: pluginView,
         uses,

@@ -3,6 +3,7 @@ import type { ProjectSpecification } from '@genara-io/model';
 
 import type { PluginContext } from '../src/context.js';
 import { buildGraph, callersOf, portOf, targetsOf } from '../src/graph.js';
+import { actor, ACTORS, connectionsOf, ep, ev, fn, tool } from './fixtures/spec-helpers.js';
 
 // The graph is what every deployment plugin renders from: ports, databases, secrets, and who
 // may call whom. A wrong fact here becomes a manifest that deploys, runs, and cannot talk.
@@ -46,7 +47,10 @@ const twoServices = {
     'svc-web': service('svc-web', 'web-frontend'),
   },
   endpoints: { 'e-api': endpoint('e-api', 'svc-api'), 'e-web': endpoint('e-web', 'svc-web') },
-  accessControlAllowList: {},
+  functions: {},
+  actors: ACTORS,
+  connections: {},
+  flows: {},
   variables: {},
   variableServiceAssociations: {},
 } as unknown as Partial<ProjectSpecification>;
@@ -139,16 +143,7 @@ describe('callersOf and targetsOf', () => {
       ctxWith({
         specData: {
           ...twoServices,
-          accessControlAllowList: {
-            'acl-1': {
-              endpointId: 'e-api',
-              actorType: 'SERVICE',
-              actorRef: 'svc-web',
-              allowed: true,
-              createdAt: now,
-              updatedAt: now,
-            },
-          },
+          connections: connectionsOf([ep('e-web'), ep('e-api')]),
         } as never,
       }),
     );
@@ -198,23 +193,11 @@ describe('findings', () => {
         'svc-lonely': service('svc-lonely', 'model-gateway'),
       },
       events: { 'ev-1': { id: 'ev-1', name: 'plugin.job.export' } },
-      processes: {
+      functions: {
         'p-send': { id: 'p-send', serviceId: 'svc-api' },
         'p-run': { id: 'p-run', serviceId: 'svc-runner' },
       },
-      workflows: {
-        'wf-1': {
-          elements: {
-            'el-send': { type: 'process', processId: 'p-send' },
-            'el-event': { type: 'event', eventId: 'ev-1' },
-            'el-run': { type: 'process', processId: 'p-run' },
-          },
-          connectors: {
-            'c-1': { originId: 'el-send', destinationId: 'el-event' },
-            'c-2': { originId: 'el-event', destinationId: 'el-run' },
-          },
-        },
-      },
+      connections: connectionsOf([fn('p-send'), ev('ev-1')], [ev('ev-1'), fn('p-run')]),
     } as never;
 
     const graph = buildGraph(ctxWith({ specData }));
@@ -231,63 +214,30 @@ describe('findings', () => {
       ...twoServices,
       services: { ...twoServices.services, 'svc-runner': service('svc-runner', 'plugin-runner') },
       events: { 'ev-1': { id: 'ev-1', name: 'a' }, 'ev-2': { id: 'ev-2', name: 'b' } },
-      processes: {
+      functions: {
         'p-send': { id: 'p-send', serviceId: 'svc-api' },
         'p-run': { id: 'p-run', serviceId: 'svc-runner' },
       },
-      workflows: {
-        'wf-1': {
-          elements: {
-            'el-send': { type: 'process', processId: 'p-send' },
-            'el-out': { type: 'event', eventId: 'ev-1' },
-            'el-in': { type: 'event', eventId: 'ev-2' },
-            'el-run': { type: 'process', processId: 'p-run' },
-            'el-end': { type: 'endpoint', endpointId: 'e-web' },
-            'el-actor': { type: 'actor', name: 'World' },
-          },
-          connectors: {
-            'c-1': { originId: 'el-send', destinationId: 'el-out' },
-            'c-2': { originId: 'el-in', destinationId: 'el-run' },
-            'c-3': { originId: 'el-in', destinationId: 'el-end' },
-            'c-4': { originId: 'el-actor', destinationId: 'el-out' },
-          },
-        },
-      },
+      connections: connectionsOf([fn('p-send'), ev('ev-1')], [ev('ev-2'), fn('p-run')], [ev('ev-2'), ep('e-web')]),
     } as never;
 
     expect(buildGraph(ctxWith({ specData })).unreachable).toEqual(['plugin-runner']);
   });
 
-  // web-frontend has no endpoint: an actor's arrow into the whole service is what makes it public.
-  it('treats a service an actor reaches as a whole as an entry point, and a service it calls as reachable', () => {
+  // helix-docs-web has no endpoint: an actor calling its function is what makes it a way in.
+  it('treats a service whose function an actor calls as an entry point, and a service it calls as reachable', () => {
     const specData = {
       services: {
         'svc-web': service('svc-web', 'helix-docs-web'),
         'svc-api': service('svc-api', 'helix-docs-api'),
         'svc-lonely': service('svc-lonely', 'model-gateway'),
       },
-      endpoints: {},
-      accessControlAllowList: {},
+      endpoints: { 'e-api': endpoint('e-api', 'svc-api') },
+      actors: ACTORS,
       variables: {},
       variableServiceAssociations: {},
-      processes: { 'p-web': { id: 'p-web', serviceId: 'svc-web' } },
-      workflows: {
-        'wf-1': {
-          name: 'Docs',
-          elements: {
-            'el-world': { type: 'actor', name: 'World' },
-            'el-web': { type: 'service', serviceId: 'svc-web' },
-            'el-proc': { type: 'process', processId: 'p-web' },
-            'el-api': { type: 'service', serviceId: 'svc-api' },
-            'el-ghost': { type: 'service', serviceId: 'svc-deleted' },
-          },
-          connectors: {
-            'c-1': { originId: 'el-world', destinationId: 'el-web' },
-            'c-2': { originId: 'el-proc', destinationId: 'el-api' },
-            'c-3': { originId: 'el-world', destinationId: 'el-ghost' },
-          },
-        },
-      },
+      functions: { 'p-web': { id: 'p-web', serviceId: 'svc-web' } },
+      connections: connectionsOf([actor('world'), fn('p-web')], [fn('p-web'), ep('e-api')], [actor('world'), fn('p-deleted')]),
     } as never;
 
     const graph = buildGraph(ctxWith({ specData }));
@@ -297,10 +247,7 @@ describe('findings', () => {
       ['helix-docs-web', true],
       ['model-gateway', false],
     ]);
-    expect(graph.edges).toEqual([
-      { from: 'helix-docs-web', to: 'helix-docs-api', path: '*', kind: 'token' },
-      { from: 'World', to: 'helix-docs-web', path: '*', kind: 'token', external: true },
-    ]);
+    expect(graph.edges).toEqual([{ from: 'helix-docs-web', to: 'helix-docs-api', path: '/', kind: 'token' }]);
     expect(graph.unreachable).toEqual(['model-gateway']);
   });
 
@@ -314,31 +261,17 @@ describe('findings', () => {
         { id: 'io.ex.git', enabled: true, toolIds: ['t-git'] },
         { id: 'io.ex.off', enabled: false, toolIds: ['t-git'] },
       ],
-      accessControlAllowList: {},
+      actors: ACTORS,
       variables: {},
       variableServiceAssociations: {},
-      processes: { 'p-api': { id: 'p-api', serviceId: 'svc-api' } },
-      workflows: {
-        'wf-1': {
-          name: 'Git',
-          elements: {
-            'el-world': { type: 'actor', name: 'World' },
-            'el-git-api': { type: 'externalTool', toolId: 't-git', endpointKey: 'api' },
-            'el-git': { type: 'externalTool', toolId: 't-git' },
-            'el-hook': { type: 'endpoint', endpointId: 'e-hook' },
-            'el-proc': { type: 'process', processId: 'p-api' },
-            'el-run': { type: 'externalTool', toolId: 't-run' },
-            'el-svc': { type: 'service', serviceId: 'svc-hook' },
-          },
-          connectors: {
-            'c-1': { originId: 'el-world', destinationId: 'el-git-api' },
-            'c-2': { originId: 'el-git', destinationId: 'el-hook' },
-            'c-3': { originId: 'el-proc', destinationId: 'el-git' },
-            'c-4': { originId: 'el-git', destinationId: 'el-run' },
-            'c-5': { originId: 'el-run', destinationId: 'el-svc' },
-          },
-        },
-      },
+      functions: { 'p-api': { id: 'p-api', serviceId: 'svc-api' }, 'p-hook': { id: 'p-hook', serviceId: 'svc-hook' } },
+      connections: connectionsOf(
+        [actor('world'), tool('t-git', 'api')],
+        [tool('t-git'), ep('e-hook')],
+        [fn('p-api'), tool('t-git')],
+        [tool('t-git'), tool('t-run')],
+        [tool('t-run'), fn('p-hook')],
+      ),
     } as never;
 
     const graph = buildGraph(ctxWith({ specData }));
@@ -367,23 +300,15 @@ describe('findings', () => {
     expect(graph.toolEdges).toEqual([]);
   });
 
-  // A SERVICE entry whose actorRef names no service: the rule looks like a grant and grants
-  // nothing, because no workload will ever carry that identity. An error, not a warning.
+  // A caller whose service is gone: the rule looks like a grant and grants nothing, because no
+  // workload will ever carry that identity. An error, not a warning.
   it('errors on a service caller that is not a service', () => {
     const graph = buildGraph(
       ctxWith({
         specData: {
           ...twoServices,
-          accessControlAllowList: {
-            'acl-1': {
-              endpointId: 'e-api',
-              actorType: 'SERVICE',
-              actorRef: 'svc-deleted',
-              allowed: true,
-              createdAt: now,
-              updatedAt: now,
-            },
-          },
+          endpoints: { ...twoServices.endpoints, 'e-ghost': endpoint('e-ghost', 'svc-deleted') },
+          connections: connectionsOf([ep('e-ghost'), ep('e-api')]),
         } as never,
       }),
     );
@@ -395,23 +320,14 @@ describe('findings', () => {
     });
   });
 
-  // A NAMED_ACTOR is external by definition -- "World" is not a workload, and demanding that it
+  // An actor is external by definition -- "World" is not a workload, and demanding that it
   // be one would flag every public entry point.
-  it('does not demand that a named actor be a service', () => {
+  it('does not demand that an actor be a service', () => {
     const graph = buildGraph(
       ctxWith({
         specData: {
           ...twoServices,
-          accessControlAllowList: {
-            'acl-1': {
-              endpointId: 'e-api',
-              actorType: 'NAMED_ACTOR',
-              actorRef: 'World',
-              allowed: true,
-              createdAt: now,
-              updatedAt: now,
-            },
-          },
+          connections: connectionsOf([actor('world'), ep('e-api')]),
         } as never,
       }),
     );

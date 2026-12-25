@@ -1,10 +1,10 @@
-import type { PluginContext } from '@genara-io/plugin-sdk';
+import { effectiveAccess, type PluginContext } from '@genara-io/plugin-sdk';
 
 type Spec = PluginContext['specData'];
 
-/** What the workflows say about who calls whom; everything the monolith wires is read off this. */
+/** What the connections say about who calls whom; everything the monolith wires is read off this. */
 export type CallGraph = {
-  /** Endpoints an actor calls: the only ones that get a controller route. */
+  /** Endpoints an actor or a tool calls: the only ones that get a controller route. */
   external: Set<string>;
   /** Service id → ids of the other services it calls. */
   calls: Map<string, Set<string>>;
@@ -12,43 +12,27 @@ export type CallGraph = {
   callers: Map<string, Set<string>>;
 };
 
-// An arrow from a service, or its endpoint or process, into an endpoint or a whole other service is a call,
-// the same rule effectiveAccess uses. Only an actor counts as outside.
-export function callGraphOf(spec: Pick<Spec, 'endpoints' | 'processes' | 'workflows'>): CallGraph {
+// The calls effectiveAccess derives: one from an endpoint or function of another service is a call between services;
+// one from an actor or a tool comes from outside.
+export function callGraphOf(spec: Spec): CallGraph {
+  const { calls: derived, toolCalls } = effectiveAccess(spec);
   const endpoints = spec.endpoints ?? {};
-  const processes = spec.processes ?? {};
   const external = new Set<string>();
   const calls = new Map<string, Set<string>>();
   const callers = new Map<string, Set<string>>();
 
-  const endpointsOfService = (serviceId: string): string[] =>
-    Object.entries(endpoints).filter(([, endpoint]) => endpoint.serviceId === serviceId).map(([id]) => id);
-
-  for (const workflow of Object.values(spec.workflows ?? {})) {
-    const elements = workflow.elements ?? {};
-    for (const connector of Object.values(workflow.connectors ?? {})) {
-      const origin = elements[connector.originId];
-      const target = elements[connector.destinationId];
-      if (!origin || (target?.type !== 'endpoint' && target?.type !== 'service')) continue;
-      // An arrow into a whole service reaches every endpoint of it.
-      const reached = target.type === 'endpoint' ? (endpoints[target.endpointId] ? [target.endpointId] : []) : endpointsOfService(target.serviceId);
-      const callee = target.type === 'endpoint' ? endpoints[target.endpointId]?.serviceId : target.serviceId;
-      if (!callee) continue;
-
-      if (origin.type === 'actor') {
-        for (const endpointId of reached) external.add(endpointId);
-        continue;
-      }
-      const from =
-        origin.type === 'service' ? origin.serviceId
-          : origin.type === 'endpoint' ? endpoints[origin.endpointId]?.serviceId
-            : origin.type === 'process' ? processes[origin.processId]?.serviceId
-              : undefined;
-      if (!from || from === callee) continue;
-      calls.set(from, (calls.get(from) ?? new Set()).add(callee));
-      for (const endpointId of reached) callers.set(endpointId, (callers.get(endpointId) ?? new Set()).add(from));
+  for (const call of derived) {
+    const callee = endpoints[call.endpointId]?.serviceId;
+    if (!callee) continue;
+    if (call.actorType !== 'SERVICE') {
+      external.add(call.endpointId);
+      continue;
     }
+    if (call.actorRef === callee) continue;
+    calls.set(call.actorRef, (calls.get(call.actorRef) ?? new Set()).add(callee));
+    callers.set(call.endpointId, (callers.get(call.endpointId) ?? new Set()).add(call.actorRef));
   }
+  for (const call of toolCalls) if (call.endpointId && endpoints[call.endpointId]) external.add(call.endpointId);
   return { external, calls, callers };
 }
 

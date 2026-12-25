@@ -4,6 +4,7 @@ import { use, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import styles from "./page.module.scss";
 import {
+  DeleteServiceDialog,
   useServices,
   useServiceSelection,
   useBulkDuplicate,
@@ -19,7 +20,6 @@ import {
   type ServiceResponse,
   type ServiceSort,
 } from "@/features/service";
-import { DeleteServiceDialog } from "@/features/service-detail";
 import { useProjectAddress, useProjectId } from "@/features/project";
 import { useAppRouter } from "@/utils/routes";
 import { PageHeader } from "@/components/layout";
@@ -96,7 +96,6 @@ export default function ServicesPage({ params }: PageProps) {
       {deletingService && (
         <DeleteServiceDialog
           projectId={projectId}
-          projectRef={ref}
           service={deletingService}
           onClose={() => setDeletingService(null)}
         />

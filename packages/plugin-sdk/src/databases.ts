@@ -13,11 +13,11 @@ export const BUCKETS_PLUGIN = 'genara/buckets';
 
 export type ResourceMember = { serviceId: string; name: string; level: AccessLevel };
 
-/** A database of the spec, or an external tool the buckets plugin is installed on, with the services the workflows connect to it, at their effective level; a database also names its kind and engine. */
+/** A database of the spec, or an external tool the buckets plugin is installed on, with the services whose connections reach it, at their effective level; a database also names its kind and engine. */
 export type PhysicalResource = { id: string; name: string; kind?: DatabaseKind; engine?: DatabaseEngine; services: ResourceMember[] };
 export type PhysicalDatabase = PhysicalResource;
 
-/** A workload's view of one resource: its name, its engine when it is a database, and what the workflows let the service do with it. */
+/** A workload's view of one resource: its name, its engine when it is a database, and what its connections let the service do with it. */
 export type ResourceUse = { name: string; level: AccessLevel; engine?: DatabaseEngine };
 
 function layoutOf(specData: ProjectSpecification): PhysicalResource[] {
@@ -38,7 +38,7 @@ function layoutOf(specData: ProjectSpecification): PhysicalResource[] {
 }
 
 /**
- * Every database of the spec, each with the services the workflows give access to it. Sorted, so a render is stable.
+ * Every database of the spec, each with the services its connections give access to. Sorted, so a render is stable.
  * With a plugin id, an installation scoped by `databaseIds` narrows the list to those databases; no scope means all.
  */
 export function databaseLayout(specData: ProjectSpecification, pluginId?: string): PhysicalResource[] {
@@ -48,8 +48,8 @@ export function databaseLayout(specData: ProjectSpecification, pluginId?: string
 }
 
 /**
- * Every external tool the buckets plugin is installed on is a bucket, named like the tool. An arrow from a service into the tool
- * reaches it; the arrow carries no level, so every such service gets readwrite (a narrower right is the plugin's configuration).
+ * Every external tool the buckets plugin is installed on is a bucket, named like the tool. A connection from a service into the tool
+ * reaches it; the connection carries no level, so every such service gets readwrite (a narrower right is the plugin's configuration).
  */
 export function bucketLayout(specData: ProjectSpecification): PhysicalResource[] {
   const installed = specData.plugins?.find((entry) => entry.id === BUCKETS_PLUGIN && entry.enabled)?.toolIds ?? [];

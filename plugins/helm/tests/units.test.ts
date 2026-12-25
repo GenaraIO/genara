@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { runStack, stubSpec } from '@genara-io/plugin-testing';
+import { connectionsOf, ep, runStack, stubSpec, workloadsOf } from '@genara-io/plugin-testing';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
 import nestManifestJson from '@genara/nestjs/plugin.json';
@@ -19,16 +19,14 @@ const manifest = load(manifestJson);
 // MONEY field wanted by genara/extended-types is out of scope here: the apps are what counts.
 const withGroups = (groups: { name: string; serviceIds: string[] }[], scope: string[] = []) => {
   const spec = structuredClone(threeServiceSpec());
-  const stamp = { createdAt: new Date('2026-01-01T00:00:00.000Z'), updatedAt: new Date('2026-01-01T00:00:00.000Z') };
-  // web-frontend may call billing-api's createInvoice (e-1); the others are reached by an actor.
-  (spec as unknown as { accessControlAllowList: Record<string, unknown> }).accessControlAllowList = {
-    'acl-1': { ...stamp, id: 'acl-1', endpointId: 'e-1', actorType: 'SERVICE', actorRef: 'svc-web', allowed: true },
-  };
+  // web-frontend may call billing-api's createInvoice (e-1); nothing else calls between services.
+  spec.connections = connectionsOf([ep('e-web'), ep('e-1')]);
   delete (spec.endpointResponseDataTypeAssociations as Record<string, unknown>)['era-4'];
   return {
     ...spec,
+    workloads: workloadsOf(groups),
     plugins: [
-      { id: 'genara/nestjs', version: '0.2.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] },
+      { id: 'genara/nestjs', version: '0.2.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
       { id: manifest.id, version: manifest.version, enabled: true, configuration: { options: {}, rules: {} }, serviceIds: scope },
     ],
   } as never;

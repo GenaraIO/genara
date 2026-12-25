@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../db';
-import { recordVersion } from '../history';
+import { recordVersion, transact } from '../history';
 import { ModelingError } from './errors';
 import { buildDataTypeView } from './views';
 import { isPredefinedType, PREDEFINED_TYPES } from './predefined';
@@ -59,11 +59,11 @@ export async function createDataType(projectId: string, input: NewDataType) {
     };
   });
   const row = { id: typeId, project_id: projectId, name, description: input.description?.trim() || null, created_at: now, updated_at: now };
-  return db.$transaction(async (tx) => {
+  return transact(async (tx) => {
     const created = await tx.dataType.create({ data: row });
     if (fields.length > 0) await tx.field.createMany({ data: fields });
     const saved = await tx.dataType.findUniqueOrThrow({ where: { id: typeId }, include: { field: true, derivation: true } });
-    await recordVersion(tx, { projectId, entityType: 'DATA_TYPE', entityId: typeId, entityName: name, action: 'CREATED', state: buildDataTypeView(saved) });
+    recordVersion(tx, { projectId, entityType: 'DATA_TYPE', entityId: typeId, entityName: name, action: 'CREATED', state: buildDataTypeView(saved) });
     return created;
   });
 }
@@ -94,8 +94,8 @@ export async function deleteDataType(projectId: string, id: string) {
   if (!type) throw new ModelingError('Data type not found.');
   const references = await findDataTypeReferences(projectId, id);
   if (references.length > 0) throw new ModelingError(`Still in use by ${references.join(', ')}.`);
-  await db.$transaction(async (tx) => {
-    await recordVersion(tx, { projectId, entityType: 'DATA_TYPE', entityId: id, entityName: type.name, action: 'DELETED', state: null });
+  await transact(async (tx) => {
+    recordVersion(tx, { projectId, entityType: 'DATA_TYPE', entityId: id, entityName: type.name, action: 'DELETED', state: null });
     await tx.dataType.delete({ where: { id } });
   });
   return type;

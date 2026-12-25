@@ -1,7 +1,6 @@
-import { resolveDataType, resolveServiceEndpoints, type DatabaseFile, type PluginContext, type ResolvedEndpoint } from '@genara-io/plugin-sdk';
+import { type AppUnit, type DatabaseFile, inUnit, optionsFor, type PluginContext, referenceOf, resolveDataType, type ResolvedEndpoint, resolveServiceEndpoints } from '@genara-io/plugin-sdk';
 import { TYPESCRIPT } from '@genara-io/plugin-sdk/declaration';
 import { listServiceFiles } from '../service-files.js';
-import { inUnit, optionsFor, referenceOf, type Unit } from '../units.js';
 import { planMethod } from './plan.js';
 import { writeStandardMethods, type Client, type Outcome } from './render.js';
 
@@ -11,7 +10,7 @@ export type StandardSource = { file: DatabaseFile; client: Client };
 const TITLE = '## Written methods';
 
 /** Whether this app gets its standard methods; its schema then makes ids that sort by creation, the order of a list. */
-export const readStandardMethods = (ctx: PluginContext, unit: Unit): boolean => optionsFor(ctx, referenceOf(ctx, 'genara/prisma'), unit).standardMethods === true;
+export const readStandardMethods = (ctx: PluginContext, unit: AppUnit): boolean => optionsFor(ctx, referenceOf(ctx, 'genara/prisma'), unit).standardMethods === true;
 
 /** Prisma's uuid() is random; version 7 starts with the time and counts within a millisecond. */
 export const sortIds = (schema: string): string => schema.replaceAll(' @id @default(uuid())', ' @id @default(uuid(7))');
@@ -54,7 +53,7 @@ export function shortenEndpoints(section: string, outcomes: FileOutcome[]): stri
 }
 
 /** Writes the methods of the service classes that only do to a table what method and path of their endpoint say. */
-export async function applyStandardMethods(ctx: PluginContext, unit: Unit, sources: StandardSource[]): Promise<void> {
+export async function applyStandardMethods(ctx: PluginContext, unit: AppUnit, sources: StandardSource[]): Promise<void> {
   if (!readStandardMethods(ctx, unit) || unit.grouped) return;
   const spec = ctx.specData;
   const serviceId = unit.serviceIds[0]!;

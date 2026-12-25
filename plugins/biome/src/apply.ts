@@ -1,5 +1,4 @@
-import { definePlugin } from '@genara-io/plugin-sdk';
-import { inScope, inUnit, optionsFor, referenceOf, unitsOf } from './units';
+import { buildAppUnits, definePlugin, inScope, inUnit, optionsFor, referenceOf } from '@genara-io/plugin-sdk';
 
 // Pinned exactly: the CLI formats synced files with this binary, so a newer one must not reformat them on its own.
 const BIOME_VERSION = '2.6.11';
@@ -7,7 +6,7 @@ const BIOME_VERSION = '2.6.11';
 export default definePlugin({
   async apply(ctx) {
     const own = referenceOf(ctx, 'genara/biome');
-    for (const unit of unitsOf(ctx)) {
+    for (const unit of buildAppUnits(ctx)) {
       if (!inScope(unit, own?.serviceIds)) continue;
       const { semicolons, singleQuote, indentWidth, trailingCommas } = optionsFor(ctx, own, unit);
       const config = {

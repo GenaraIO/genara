@@ -1,10 +1,10 @@
 "use client";
 
+import { useConnections } from "@/features/graph/hooks";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { GitBranch, Search } from "lucide-react";
 import { Tabs, Textbox } from "@/components/ui";
-import { useWorkflowPalette, useWorkflows } from "@/features/workflow";
 import type { ResourceKind, ResourceResponse } from "@core/schemas/resource";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import { serviceUsages, usageCounts, type ServiceUsage, type UsageCard } from "../../model";
@@ -29,9 +29,8 @@ const accessKey = (level: ServiceUsage["level"]) =>
 
 export default function UsedBy({ projectId, projectRef, kind, resource, services }: Props) {
   const t = useT("database");
-  const { data: workflows = [] } = useWorkflows(projectId);
-  const { data: palette } = useWorkflowPalette(projectId);
-  const usages = serviceUsages({ kind, resource, services, workflows, palette });
+  const { data: connections = [] } = useConnections(projectId, { of: resource.id });
+  const usages = serviceUsages({ resource, services, connections });
 
   if (usages.length === 0) {
     return (
@@ -40,7 +39,7 @@ export default function UsedBy({ projectId, projectRef, kind, resource, services
           <p className={styles.nobodyTitle}>{t("nobody.title")}</p>
           <p className={styles.hint}>{t("nobody.database")}</p>
         </div>
-        <Link className="secondary-button medium-button" href={ROUTES.projectWorkflows(projectRef)}>
+        <Link className="secondary-button medium-button" href={ROUTES.projectConnections(projectRef)}>
           {t("nobody.open")}
         </Link>
       </div>
@@ -76,14 +75,14 @@ export function UsageCards({ usages, projectRef, renderAction }: UsageCardsProps
           </header>
           <ul className={styles.steps}>
             {usage.steps.map((step) => (
-              <li key={`${step.workflowId}-${step.step ?? ""}`} className={styles.step}>
+              <li key={`${step.flowId ?? "none"}-${step.step ?? ""}`} className={styles.step}>
                 <GitBranch size={14} className={styles.stepIcon} />
                 <Link
                   className={styles.stepText}
-                  href={ROUTES.projectWorkflow(projectRef, step.workflowId)}
-                  title={step.step ? `${step.workflowName} › ${step.step}` : step.workflowName}
+                  href={step.flowId ? ROUTES.projectFlow(projectRef, step.flowId) : ROUTES.projectConnections(projectRef)}
+                  title={[step.flowName ?? t("usedBy.noFlow"), step.step].filter(Boolean).join(" › ")}
                 >
-                  {step.workflowName}
+                  {step.flowName ?? t("usedBy.noFlow")}
                   {step.step && (
                     <>
                       <span className={styles.chevron} aria-hidden>
@@ -113,7 +112,7 @@ function UsageTable({ usages, projectRef }: { usages: ServiceUsage[]; projectRef
     .filter(
       (usage) =>
         !needle ||
-        [usage.serviceName, ...usage.steps.flatMap((step) => [step.workflowName, step.step ?? ""])].some((text) => text.toLowerCase().includes(needle)),
+        [usage.serviceName, ...usage.steps.flatMap((step) => [step.flowName ?? "", step.step ?? ""])].some((text) => text.toLowerCase().includes(needle)),
     );
   const filters: { value: Filter; label: string; count: number }[] = [
     { value: "all", label: t("usedBy.all"), count: usages.length },
@@ -149,12 +148,12 @@ function UsageTable({ usages, projectRef }: { usages: ServiceUsage[]; projectRef
           <span role="columnheader">{t("usedBy.grantedBy")}</span>
         </div>
         {visible.map((usage) => {
-          const workflowIds = [...new Set(usage.steps.map((step) => step.workflowId))];
+          const flowIds = [...new Set(usage.steps.flatMap((step) => (step.flowId ? [step.flowId] : [])))];
           return (
             <div key={usage.serviceId} className={styles.row} role="row">
               <span role="cell" className={styles.service} title={usage.serviceName}>
-                {workflowIds[0] ? (
-                  <Link className={styles.rowLink} href={ROUTES.projectWorkflow(projectRef, workflowIds[0])}>
+                {flowIds[0] ? (
+                  <Link className={styles.rowLink} href={ROUTES.projectFlow(projectRef, flowIds[0])}>
                     {usage.serviceName}
                   </Link>
                 ) : (
@@ -166,8 +165,8 @@ function UsageTable({ usages, projectRef }: { usages: ServiceUsage[]; projectRef
                   {t(accessKey(usage.level))}
                 </span>
               </span>
-              <span role="cell" className={styles.granted} title={[...new Set(usage.steps.map((step) => step.workflowName))].join(", ")}>
-                {t("usedBy.workflows", { count: workflowIds.length })}
+              <span role="cell" className={styles.granted} title={[...new Set(usage.steps.flatMap((step) => (step.flowName ? [step.flowName] : [])))].join(", ")}>
+                {t("usedBy.flows", { count: flowIds.length })}
               </span>
             </div>
           );

@@ -3,16 +3,16 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/kafka',
-  version: '0.17.0',
+  version: '0.18.0',
   displayName: 'Kafka',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
   description:
-    'A Kafka client for a NestJS service, installed per service: KafkaService on the Confluent client, one topic per event of the spec, producing the events this service sends and consuming the ones it receives, as its workflow arrows draw them.',
+    'A Kafka client for a NestJS service, installed per service: KafkaService on the Confluent client, one topic per event of the spec, producing the events this service sends and consuming the ones it receives, as its connections draw them.',
   vendor: 'Genara',
   category: 'messaging',
   docsUrl: 'https://github.com/confluentinc/confluent-kafka-javascript',
-  engines: { genara: '^2.6.0', spec: '^12.0.0' },
+  engines: { genara: '^2.7.0', spec: '^13.0.0' },
   main: 'src/apply.ts',
   ownedPaths: [
     'services/*/src/kafka.service.ts',
@@ -20,7 +20,7 @@ export const manifestSource = defineManifest({
     'services/*/package.json',
     'services/*/src/app.module.ts',
   ],
-  dependencies: { 'genara/nestjs': '>=0.7.0 <0.14.0' },
+  dependencies: { 'genara/nestjs': '>=0.7.0 <0.15.0' },
   extends: {},
   compatibleWith: {},
   conflictsWith: [],

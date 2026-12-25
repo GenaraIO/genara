@@ -22,12 +22,26 @@ describe('a resource of a model file', () => {
       { name: 'ArticleFilter', fields: ['limit:INTEGER? min=1 max=100', 'offset:INTEGER? min=0', 'authorId:STRING? min=1', 'state:ArticleState?'] },
       { name: 'ArticlePage', fields: ['items:Article[]', 'total:INTEGER'] },
     ]);
-    expect(parts.endpoints).toEqual([
+    expect(parts.endpoints.every((endpoint) => endpoint.flow === 'articles')).toBe(true);
+    expect(parts.endpoints.map(({ flow: _flow, ...endpoint }) => endpoint)).toEqual([
       { name: 'create article', method: 'POST', path: '/articles', body: 'ArticleInput', response: '201 Article' },
       { name: 'list articles', method: 'GET', path: '/articles', query: 'ArticleFilter', response: '200 ArticlePage' },
       { name: 'get article', method: 'GET', path: '/articles/:id', response: '200 Article' },
       { name: 'update article', method: 'PATCH', path: '/articles/:id', body: 'ArticleUpdate', response: '200 Article' },
       { name: 'delete article', method: 'DELETE', path: '/articles/:id', response: 204 },
+    ]);
+  });
+
+  it('gives its callers and flow to its endpoints and to those of the file below its path, unless they name their own', () => {
+    const { endpoints } = expandResources('x.yaml', {
+      resources: [{ name: 'article', callers: ['editor'], without: ['update', 'delete', 'create', 'get'], fields: ['title:STRING'] }],
+      endpoints: [{ name: 'publish', method: 'POST', path: '/articles/:id/publish' }, { name: 'feed', path: '/articles/feed', callers: ['World'], flow: 'reading' }, { name: 'other', path: '/articles-old' }],
+    });
+    expect((endpoints as Record<string, unknown>[]).map(({ name, callers, flow }) => ({ name, callers, flow }))).toEqual([
+      { name: 'list articles', callers: ['editor'], flow: 'articles' },
+      { name: 'publish', callers: ['editor'], flow: 'articles' },
+      { name: 'feed', callers: ['World'], flow: 'reading' },
+      { name: 'other', callers: undefined, flow: undefined },
     ]);
   });
 

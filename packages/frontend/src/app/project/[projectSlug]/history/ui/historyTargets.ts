@@ -35,11 +35,17 @@ export function entityHref(
       return ROUTES.projectOverview(ref);
     case "EVENT":
       return ROUTES.projectEvents(ref);
-    case "PROCESS":
+    case "FUNCTION":
     case "CRON_JOB":
-      return ROUTES.projectProcesses(ref);
-    case "WORKFLOW":
-      return ROUTES.projectWorkflow(ref, latest.entityId);
+      return ROUTES.projectFunctions(ref);
+    case "FLOW":
+      return ROUTES.projectFlow(ref, latest.entityId);
+    case "CONNECTION":
+      return ROUTES.projectConnections(ref);
+    case "ACTOR":
+      return ROUTES.projectActors(ref);
+    case "WORKLOAD":
+      return ROUTES.projectWorkloads(ref);
     case "PLUGIN":
       return ROUTES.projectPlugins(ref);
   }

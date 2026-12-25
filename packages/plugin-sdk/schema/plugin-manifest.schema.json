@@ -1925,18 +1925,17 @@
         },
         "enforcesAccess": {
           "minItems": 1,
-          "maxItems": 4,
+          "maxItems": 3,
           "type": "array",
           "items": {
             "type": "string",
             "enum": [
               "SERVICE",
-              "NAMED_ACTOR",
               "ROLE",
               "AUTHENTICATED"
             ]
           },
-          "description": "Access actor types (SERVICE, NAMED_ACTOR, ROLE, AUTHENTICATED) whose accessControlAllowList entries this plugin enforces at runtime. An export refuses a service with ROLE or AUTHENTICATED entries unless an installed plugin on it lists them here."
+          "description": "Caller types (SERVICE, ROLE, AUTHENTICATED) whose connections this plugin enforces at runtime. An export refuses a service with a role or signed-in caller unless an installed plugin on it lists them here."
         },
         "databaseLayout": {
           "type": "object",

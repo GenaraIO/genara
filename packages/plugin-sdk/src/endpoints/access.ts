@@ -1,14 +1,13 @@
-/** The NAMED_ACTOR ref the spec offers for every caller: an endpoint World may call is public. */
-export const WORLD_ACTOR_REF = 'World';
+import { effectiveAccess, ownerServiceOf, WORLD_ACTOR_NAME, type CallAccess } from '@genara-io/model';
+
+/** The name of the actor every project has that makes an endpoint public. */
+export const WORLD_ACTOR_REF: string = WORLD_ACTOR_NAME;
 
 /** Structural, so `ctx.specData` and a plugin's narrowed spec both fit. */
-export type AccessSource = {
+export type AccessSource = Parameters<typeof effectiveAccess>[0] & {
   services?: Readonly<Record<string, { name: string }>>;
-  endpoints?: Readonly<Record<string, { method: string; path: string; serviceId: string }>>;
-  accessControlAllowList?: Readonly<Record<string, AccessRule>>;
+  endpoints: Readonly<Record<string, { method: string; path: string; serviceId: string }>>;
 };
-
-export type AccessRule = { endpointId: string; actorType: string; actorRef: string; allowed: boolean };
 
 /** One endpoint a runtime guard must close: who may call it, by token identity, role or any valid token. */
 export type ProtectedEndpoint = {
@@ -17,53 +16,57 @@ export type ProtectedEndpoint = {
   method: string;
   /** As in the spec, e.g. `/invoices/:id`. */
   path: string;
-  /** SERVICE entries as the service's name, NAMED_ACTOR entries as written; sorted, unique. */
+  /** The services that may call it, by name, its own too when one of its endpoints or functions does; sorted, unique. */
   actors: string[];
-  /** ROLE entries; sorted, unique. */
+  /** The roles that may call it; sorted, unique. */
   roles: string[];
-  /** An allowed AUTHENTICATED entry: any valid token may call. */
+  /** Any valid token may call. */
   authenticated: boolean;
 };
 
-const isWorld = (rule: AccessRule): boolean => rule.actorType === 'NAMED_ACTOR' && rule.actorRef === WORLD_ACTOR_REF;
-// project-specification-ts isDenyAllEntry, on the structural rule.
-const isDenyAll = (rule: AccessRule): boolean => rule.actorType === 'AUTHENTICATED' && !rule.allowed;
-
-function buildProtectedEndpoint(endpointId: string, method: string, path: string, rules: AccessRule[], spec: AccessSource): ProtectedEndpoint | undefined {
-  const allowed = rules.filter((rule) => rule.allowed);
-  if (allowed.some(isWorld)) return undefined;
-  // Any other allowed entry protects, even one naming a service that no longer exists: it then grants nobody.
-  if (allowed.length === 0 && !rules.some(isDenyAll)) return undefined;
-  const actors = allowed.flatMap((rule) => {
-    if (rule.actorType === 'NAMED_ACTOR') return [rule.actorRef];
-    if (rule.actorType !== 'SERVICE') return [];
-    const name = spec.services?.[rule.actorRef]?.name;
+function buildProtectedEndpoint(
+  endpointId: string,
+  endpoint: AccessSource['endpoints'][string],
+  calls: CallAccess[],
+  callsItself: boolean,
+  spec: AccessSource,
+): ProtectedEndpoint | undefined {
+  // Only World opens an endpoint. Without a caller, or with a tool alone (no guard can name one), nobody is let in.
+  if (calls.some((call) => call.actorType === 'PUBLIC')) return undefined;
+  const callers = calls.flatMap((call) => (call.actorType === 'SERVICE' ? [call.actorRef] : []));
+  const actors = (callsItself ? [...callers, endpoint.serviceId] : callers).flatMap((serviceId) => {
+    const name = spec.services?.[serviceId]?.name;
     return name === undefined ? [] : [name];
   });
-  const roles = allowed.filter((rule) => rule.actorType === 'ROLE').map((rule) => rule.actorRef);
+  const roles = calls.filter((call) => call.actorType === 'ROLE').map((call) => call.actorRef);
   return {
     endpointId,
-    method,
-    path,
+    method: endpoint.method,
+    path: endpoint.path,
     actors: [...new Set(actors)].sort(),
     roles: [...new Set(roles)].sort(),
-    authenticated: allowed.some((rule) => rule.actorType === 'AUTHENTICATED'),
+    authenticated: calls.some((call) => call.actorType === 'AUTHENTICATED'),
   };
 }
 
 /**
  * The endpoints of a service a runtime guard must close, sorted by path, then method.
- * An endpoint without entries, or one World may call, is public and left out.
- * An allowed entry protects the endpoint and grants its actor; a not-allowed entry neither grants nor protects,
- * except the deny-all marker (AUTHENTICATED, not allowed), which protects and grants nobody.
+ * Every endpoint is closed but for its connections; one World may call is public and left out.
  */
 export function collectProtectedEndpoints(spec: AccessSource, serviceId: string): ProtectedEndpoint[] {
-  const rules = Object.values(spec.accessControlAllowList ?? {});
+  const { calls } = effectiveAccess(spec);
+  // effectiveAccess leaves a call within one service out, yet over HTTP the guard meets it as any other.
+  const ownCalls = new Set(Object.values(spec.connections ?? {}).flatMap(({ from, to }) => (to.type === 'endpoint' && ownerServiceOf(from, spec) === serviceId ? [to.id] : [])));
   const result: ProtectedEndpoint[] = [];
   for (const [endpointId, endpoint] of Object.entries(spec.endpoints ?? {})) {
     if (endpoint.serviceId !== serviceId) continue;
-    const own = rules.filter((rule) => rule.endpointId === endpointId);
-    const found = buildProtectedEndpoint(endpointId, endpoint.method, endpoint.path, own, spec);
+    const found = buildProtectedEndpoint(
+      endpointId,
+      endpoint,
+      calls.filter((call) => call.endpointId === endpointId),
+      ownCalls.has(endpointId),
+      spec,
+    );
     if (found !== undefined) result.push(found);
   }
   // Sorted so generated guards land in the same order on every run.

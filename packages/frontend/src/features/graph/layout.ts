@@ -1,0 +1,224 @@
+import { assignLayers, turnBackward, turnFewest, type Span } from "./layers";
+import { crossingsOf, orderColumns } from "./order";
+import type { Point, Route } from "./route";
+
+/** Places the cards of the graph by itself: callers left of what they call, few crossings, every line around the cards. */
+
+export type LayoutNode = { id: string; w: number; h: number };
+/** `label`: the width of the sign on the line; the columns around it move apart until it fits. */
+export type LayoutEdge = { id: string; a: string; b: string; label?: number };
+export type Layout = { positions: Map<string, Point>; routes: Map<string, Route>; width: number; height: number };
+
+/** What stays free between the columns and between the cards of one. */
+export type Gaps = { column: number; row: number };
+const GAPS: Gaps = { column: 112, row: 34 };
+const PART_GAP = 56;
+/** What a line keeps free where it passes a column. */
+const LANE = 14;
+const PORT_GAP = 18;
+const LABEL_GAP = 28;
+/** What stays free on each side of a sign. */
+const LABEL_MARGIN = 14;
+/** The card of one element. */
+export const ELEMENT_SIZE = { w: 236, h: 56 };
+const SHELF_WIDTH = 1400;
+const SWEEPS = 12;
+
+type Slot = { key: string; layer: number; w: number; h: number; y: number; node?: LayoutNode };
+
+const group = <T,>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> => {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const key = keyOf(item);
+    const list = groups.get(key);
+    if (list) list.push(item);
+    else groups.set(key, [item]);
+  }
+  return groups;
+};
+
+/** The connected parts, each with its nodes in the order given. */
+function splitParts(nodes: LayoutNode[], edges: LayoutEdge[]): { nodes: LayoutNode[]; edges: LayoutEdge[] }[] {
+  const parent = new Map(nodes.map((node) => [node.id, node.id]));
+  const find = (id: string): string => {
+    let root = id;
+    while (parent.get(root) !== root) root = parent.get(root)!;
+    parent.set(id, root);
+    return root;
+  };
+  for (const edge of edges) parent.set(find(edge.a), find(edge.b));
+  const edgesOf = group(edges, (edge) => find(edge.a));
+  return [...group(nodes, (node) => find(node.id))].map(([root, members]) => ({ nodes: members, edges: edgesOf.get(root) ?? [] }));
+}
+
+/** The nearest places to `wanted` that keep the order and the distances (least squares, pooled). */
+export function spread(wanted: number[], distances: number[]): number[] {
+  const offsets: number[] = [];
+  wanted.forEach((_, i) => offsets.push(i === 0 ? 0 : offsets[i - 1]! + distances[i - 1]!));
+  const blocks: { sum: number; count: number }[] = [];
+  wanted.forEach((value, i) => {
+    blocks.push({ sum: value - offsets[i]!, count: 1 });
+    while (blocks.length > 1) {
+      const last = blocks[blocks.length - 1]!;
+      const before = blocks[blocks.length - 2]!;
+      if (before.sum / before.count <= last.sum / last.count) break;
+      blocks.splice(-2, 2, { sum: before.sum + last.sum, count: before.count + last.count });
+    }
+  });
+  return blocks.flatMap((block) => Array<number>(block.count).fill(block.sum / block.count)).map((base, i) => base + offsets[i]!);
+}
+
+const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+/** The cards and lanes by column in the order in which the lines cross least. */
+type Plan = { slots: Map<string, Slot>; chains: Map<string, string[]>; layers: Slot[][]; crossings: number };
+
+function planPart(nodes: LayoutNode[], spans: Map<string, Span>): Plan {
+  const layerOf = assignLayers(nodes.map((node) => node.id), [...spans.values()]);
+  const slots = new Map<string, Slot>(nodes.map((node) => [node.id, { key: node.id, layer: layerOf.get(node.id)!, w: node.w, h: node.h, y: 0, node }]));
+  // An edge over several columns gets a lane in each, so it runs between the cards and not under them.
+  const chains = new Map<string, string[]>();
+  for (const [id, span] of spans) {
+    const chain = [span.from];
+    for (let layer = slots.get(span.from)!.layer + 1; layer < slots.get(span.to)!.layer; layer += 1) {
+      const key = `lane ${id} ${layer}`;
+      slots.set(key, { key, layer, w: 0, h: LANE, y: 0 });
+      chain.push(key);
+    }
+    chains.set(id, [...chain, span.to]);
+  }
+  const columnsOf: string[][] = [];
+  for (const slot of slots.values()) (columnsOf[slot.layer] ??= []).push(slot.key);
+  const lines = [...chains.values()].flatMap((chain) => chain.slice(1).map((key, i) => [chain[i]!, key] as const));
+  const ordered = orderColumns(columnsOf.map((column) => [column]), lines);
+  return { slots, chains, layers: ordered.map((column) => column.flat().map((key) => slots.get(key)!)), crossings: crossingsOf(ordered, lines) };
+}
+
+function layoutPart(nodes: LayoutNode[], edges: LayoutEdge[], gap: Gaps): Layout {
+  const ids = nodes.map((node) => node.id);
+  // Which lines of a circle are turned decides the columns; the picture with fewer crossings wins, then the one with fewer lanes.
+  const [first, second] = [turnBackward(ids, edges), turnFewest(ids, edges)];
+  const same = [...first].every(([id, span]) => second.get(id)!.from === span.from);
+  const plans = (same ? [first] : [first, second]).map((spans) => planPart(nodes, spans));
+  const { slots, chains, layers } = plans.reduce((best, plan) => (plan.crossings - best.crossings || plan.slots.size - best.slots.size) < 0 ? plan : best);
+  const beside = new Map<string, string[]>();
+  const add = (key: string, value: string) => beside.set(key, [...(beside.get(key) ?? []), value]);
+  for (const chain of chains.values()) {
+    for (let i = 0; i + 1 < chain.length; i += 1) {
+      add(chain[i]!, chain[i + 1]!);
+      add(chain[i + 1]!, chain[i]!);
+    }
+  }
+
+  // Height: every card as near as it gets to the cards it talks to.
+  const distances = layers.map((layer) => layer.slice(1).map((slot, i) => (layer[i]!.h + slot.h) / 2 + gap.row));
+  const settle = (wantedOf: (slot: Slot) => number, i: number) => {
+    const placed = spread(layers[i]!.map(wantedOf), distances[i]!);
+    layers[i]!.forEach((slot, at) => (slot.y = placed[at]!));
+  };
+  layers.forEach((_, i) => settle(() => 0, i));
+  for (let sweep = 0; sweep < SWEEPS; sweep += 1) {
+    const indexes = layers.map((_, i) => i);
+    for (const i of sweep % 2 === 0 ? indexes : indexes.reverse()) {
+      settle((slot) => {
+        const others = beside.get(slot.key) ?? [];
+        return others.length > 0 ? mean(others.map((key) => slots.get(key)!.y)) : slot.y;
+      }, i);
+    }
+  }
+
+  // The label sits in the gap in the middle of the way, half way between two columns.
+  const labelGapOf = (id: string) => {
+    const chain = chains.get(id)!;
+    return slots.get(chain[0]!)!.layer + Math.floor((chain.length - 1) / 2);
+  };
+  const widths = layers.map((layer) => Math.max(...layer.map((slot) => slot.w)));
+  const gaps = widths.map(() => gap.column);
+  for (const edge of edges) {
+    const gap = labelGapOf(edge.id);
+    gaps[gap] = Math.max(gaps[gap]!, (edge.label ?? 0) + 2 * LABEL_MARGIN);
+  }
+  const columns = widths.map((_, i) => widths.slice(0, i).reduce((sum, width, at) => sum + width + gaps[at]!, 0));
+  const top = Math.min(...[...slots.values()].map((slot) => slot.y - slot.h / 2));
+  const bottom = Math.max(...[...slots.values()].map((slot) => slot.y + slot.h / 2));
+  for (const slot of slots.values()) slot.y -= top;
+  const leftOf = (slot: Slot) => columns[slot.layer]! + (widths[slot.layer]! - slot.w) / 2;
+
+  // The ends of the lines spread along the side of a card, in the order of where they go.
+  const ports = new Map<string, number>();
+  const place = (side: "from" | "to") => {
+    const ends = [...chains].map(([id, chain]) => (side === "from" ? { id, own: chain[0]!, other: chain[1]! } : { id, own: chain[chain.length - 1]!, other: chain[chain.length - 2]! }));
+    for (const [own, list] of group(ends, (end) => end.own)) {
+      const slot = slots.get(own)!;
+      const gap = Math.min(PORT_GAP, (slot.h - 18) / Math.max(1, list.length - 1));
+      list
+        .sort((a, b) => slots.get(a.other)!.y - slots.get(b.other)!.y)
+        .forEach((end, i) => ports.set(`${side} ${end.id}`, slot.y + (i - (list.length - 1) / 2) * gap));
+    }
+  };
+  place("from");
+  place("to");
+
+  const routes = new Map<string, Route>();
+  const labels: { id: string; gap: number; x: number; y: number }[] = [];
+  for (const [id, chain] of chains) {
+    const from = slots.get(chain[0]!)!;
+    const to = slots.get(chain[chain.length - 1]!)!;
+    const points: Point[] = [{ x: leftOf(from) + from.w, y: ports.get(`from ${id}`)! }];
+    for (const key of chain.slice(1, -1)) {
+      const lane = slots.get(key)!;
+      points.push({ x: columns[lane.layer]!, y: lane.y }, { x: columns[lane.layer]! + widths[lane.layer]!, y: lane.y });
+    }
+    points.push({ x: leftOf(to), y: ports.get(`to ${id}`)! });
+    let path = `M${points[0]!.x},${points[0]!.y}`;
+    for (let i = 1; i < points.length; i += 2) {
+      const a = points[i - 1]!;
+      const b = points[i]!;
+      const bend = (b.x - a.x) / 2;
+      path += ` C${a.x + bend},${a.y} ${b.x - bend},${b.y} ${b.x},${b.y}`;
+      if (points[i + 1]) path += ` L${points[i + 1]!.x},${points[i + 1]!.y}`;
+    }
+    const middle = Math.floor((chain.length - 1) / 2) * 2;
+    const a = points[middle]!;
+    const b = points[middle + 1]!;
+    routes.set(id, { path, label: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } });
+    labels.push({ id, gap: labelGapOf(id), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  }
+  for (const list of group(labels, (label) => String(label.gap)).values()) {
+    list.sort((a, b) => a.y - b.y);
+    const placed = spread(list.map((label) => label.y), list.slice(1).map(() => LABEL_GAP));
+    list.forEach((label, i) => routes.set(label.id, { ...routes.get(label.id)!, label: { x: label.x, y: placed[i]! } }));
+  }
+
+  const positions = new Map(nodes.map((node) => [node.id, { x: leftOf(slots.get(node.id)!), y: slots.get(node.id)!.y - node.h / 2 }]));
+  return { positions, routes, width: columns[columns.length - 1]! + widths[widths.length - 1]!, height: bottom - top };
+}
+
+const shiftPath = (path: string, dx: number, dy: number): string => path.replace(/(-?[\d.e-]+),(-?[\d.e-]+)/g, (_, x: string, y: string) => `${Number(x) + dx},${Number(y) + dy}`);
+
+/** The whole graph: the connected parts beside and below each other, the largest first. */
+export function layoutGraph(nodes: LayoutNode[], edges: LayoutEdge[], gap: Gaps = GAPS): Layout {
+  const known = new Set(nodes.map((node) => node.id));
+  const parts = splitParts(nodes, edges.filter((edge) => known.has(edge.a) && known.has(edge.b) && edge.a !== edge.b))
+    .map(({ nodes: members, edges: own }) => layoutPart(members, own, gap))
+    .sort((a, b) => b.positions.size - a.positions.size);
+  const layout: Layout = { positions: new Map(), routes: new Map(), width: 0, height: 0 };
+  const limit = Math.max(SHELF_WIDTH, ...parts.map((part) => part.width));
+  let x = 0;
+  let y = 0;
+  let shelf = 0;
+  for (const part of parts) {
+    if (x > 0 && x + part.width > limit) {
+      y += shelf + PART_GAP;
+      x = 0;
+      shelf = 0;
+    }
+    for (const [id, at] of part.positions) layout.positions.set(id, { x: at.x + x, y: at.y + y });
+    for (const [id, route] of part.routes) layout.routes.set(id, { path: shiftPath(route.path, x, y), label: { x: route.label.x + x, y: route.label.y + y } });
+    layout.width = Math.max(layout.width, x + part.width);
+    layout.height = Math.max(layout.height, y + part.height);
+    x += part.width + PART_GAP;
+    shelf = Math.max(shelf, part.height);
+  }
+  return layout;
+}

@@ -20,7 +20,7 @@ export default function DeleteEventDialog({ projectId, event, onClose, onDeleted
   const { remove, removeWithContents } = useEventMutations(projectId);
   const { data: canDelete, isLoading } = useEventCanDelete(projectId, event.id, true);
   const [typedName, setTypedName] = useState("");
-  // A workflow still draws it: a plain delete is refused, so the dialog offers to take those elements out of the workflows.
+  // A flow or connection still holds it: a plain delete is refused, so the dialog offers to take it along.
   const cascade = canDelete?.canDelete === false;
   const mutation = cascade ? removeWithContents : remove;
   const plan = canDelete?.planHash;

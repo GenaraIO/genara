@@ -144,7 +144,7 @@ test('suggests a next step for the failures a user can fix', async () => {
   const { pickErrorHint } = await import('../src/platform');
   expect(pickErrorHint('sync', 429, null)).toContain('Wait a few minutes');
   expect(pickErrorHint('sync', 404, 'ERR_PROJECT_NOT_FOUND')).toContain('genara link --list');
-  expect(pickErrorHint('sync', 422, 'ERR_EXPORT_ACCESS_UNENFORCED')).toContain('auth guard plugin');
+  expect(pickErrorHint('sync', 422, 'ERR_EXPORT_ACCESS_UNENFORCED')).toContain('a plugin that enforces access rules');
   expect(pickErrorHint('sync', 400, 'ERR_VALIDATION')).toContain('Delete that file');
   expect(pickErrorHint('project list', 400, 'ERR_VALIDATION')).toBeNull();
   expect(pickErrorHint('sync', 500, null)).toBeNull();

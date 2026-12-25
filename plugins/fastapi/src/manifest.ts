@@ -4,7 +4,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/fastapi',
-  version: '1.20.0',
+  version: '1.21.0',
   displayName: 'FastAPI',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -13,7 +13,7 @@ export const manifestSource = defineManifest({
   vendor: 'Genara',
   category: 'framework',
   docsUrl: 'https://fastapi.tiangolo.com/',
-  engines: { genara: '^2.6.0', spec: '^12.0.0' },
+  engines: { genara: '^2.7.0', spec: '^13.0.0' },
   main: 'src/apply.ts',
   ownedPaths: [
     'services/*/requirements.txt',

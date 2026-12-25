@@ -16,6 +16,11 @@ describe('the short form of an answer', () => {
     ]);
   });
 
+  it('keeps both ends of a connection, however long they are', () => {
+    const rows = ['GET /a', 'GET /the/path/of/an/endpoint/that/is/longer/than/a/cell'].map((label, index) => ({ id: `cn_${index}`, from: { type: 'endpoint', id: 'e', label }, to: { type: 'database', id: 'd', label: 'shop' } }));
+    expect(formatResult(rows, 'table')).toContain('longer/than/a/cell');
+  });
+
   it('reads a page, says how much is left out, and says so when the list is empty', () => {
     expect(formatResult({ data: tables.slice(0, 1), total: 5 }, 'table', { now: NOW })).toEndWith('\n1 of 5');
     expect(formatResult([], 'table')).toBe('nothing found');

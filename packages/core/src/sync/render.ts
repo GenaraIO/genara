@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import path from 'node:path';
 import { diffRenders, isPinnedAs, matchesOwnedPath, MemoryStore, renderProject, SPEC_SNAPSHOT_PATH, transitionProject, type FileStore, type FileTree, type LoadedPlugin } from '@genara-io/engine';
 import { linkNodeModules, loadPluginsFrom } from '@genara-io/engine/runtime';
-import type { ProjectSpecification } from '@genara-io/model';
+import { migrateSpec12To13, type ProjectSpecification } from '@genara-io/model';
 import { collectPluginWarnings, type PluginWarning } from '../plugins/plugin-warnings';
 import { matchPin, pinLocalPlugins } from '../plugins/pins';
 import { findNodeModules, loadDirectorySource, loadPluginSet, readLocalPlugins, scanLocalPath, type LocalPlugins, type LocalSource, type WantedPlugin } from '../plugins/sources';
@@ -116,6 +116,8 @@ export function readSpecFile(file: string): { spec: ProjectSpecification } | { e
   } catch (error) {
     return { errors: [`${file} is no readable JSON: ${error instanceof Error ? error.message : String(error)}`] };
   }
+  // A spec 12 file (workflows, processes) reads as its spec 13 migration; a spec 13 file stays as it is.
+  value = migrateSpec12To13(value).spec;
   const issues = findSpecIssues(value);
   if (issues.length === 0) return { spec: value as ProjectSpecification };
   return { errors: formatSpecIssues(issues).map((line) => `${file}: ${line}`) };

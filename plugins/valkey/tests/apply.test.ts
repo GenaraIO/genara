@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { parseManifestV2, type PluginContext, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { runStack, stubSpec, type StackInput } from '@genara-io/plugin-testing';
+import { actor, connect, connectionsOf, ep, runStack, type StackInput, stubSpec, tool } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module, { CHART_ROOT, DEFAULT_IMAGE, DEFAULT_MEMORY, DEFAULT_STORAGE, RUN_AS, TOOLS_TEMPLATE, settingsOf } from '../src/apply';
@@ -21,7 +21,6 @@ const load = (raw: unknown): PluginManifestV2 => {
 
 const manifest = load(manifestJson);
 type ProjectSpecification = PluginContext['specData'];
-const at = { x: 0, y: 0 };
 const stamps = { createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
 
 const stack = (specData: ProjectSpecification): StackInput => ({
@@ -35,7 +34,7 @@ const stack = (specData: ProjectSpecification): StackInput => ({
   specData,
 });
 
-/** The mini spec with one tool, the plugin installed on it, and the arrows a project would draw around it. */
+/** The mini spec with one tool, the plugin installed on it, and the connections a project would draw around it. */
 const withTool = (arrows: boolean, configuration: Record<string, unknown> = {}, chosen = true): ProjectSpecification => {
   const specData = structuredClone(MINI_SPEC) as unknown as Record<string, unknown>;
   specData.externalTools = { 't-kv': { ...stamps, id: 't-kv', name: 'cache', description: 'Key-value store' } };
@@ -43,23 +42,7 @@ const withTool = (arrows: boolean, configuration: Record<string, unknown> = {}, 
     { id: manifest.id, version: manifest.version, enabled: true, configuration: { options: configuration }, serviceIds: [], ...(chosen ? { toolIds: ['t-kv'] } : {}) },
   ];
   if (arrows) {
-    specData.workflows = {
-      'wf-kv': {
-        ...stamps,
-        id: 'wf-kv',
-        name: 'Cache',
-        elements: {
-          world: { type: 'actor', name: 'World', position: at },
-          resp: { type: 'externalTool', toolId: 't-kv', endpointKey: 'resp', position: at },
-          whole: { type: 'externalTool', toolId: 't-kv', position: at },
-          caller: { type: 'endpoint', endpointId: 'e-1', position: at },
-        },
-        connectors: {
-          c1: { originId: 'world', destinationId: 'resp' },
-          c2: { originId: 'caller', destinationId: 'whole' },
-        },
-      },
-    };
+    specData.connections = connectionsOf([actor('world'), tool('t-kv', 'resp')], [ep('e-1'), tool('t-kv')]);
   }
   return specData as unknown as ProjectSpecification;
 };
@@ -200,8 +183,7 @@ describe('genara/valkey', () => {
   });
 
   it('refuses an endpoint key Valkey does not have', async () => {
-    const specData = withTool(true) as unknown as { workflows: Record<string, { elements: Record<string, Record<string, unknown>> }> };
-    specData.workflows['wf-kv']!.elements.resp!.endpointKey = 'grpc';
+    const specData = connect(withTool(false), [ep('e-1'), tool('t-kv', 'grpc')]);
     const result = await runStack(new MemoryStore(), stack(specData as unknown as ProjectSpecification));
     expect(result.errors.join('\n')).toContain('no endpoint "grpc"');
   });

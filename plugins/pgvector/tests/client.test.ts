@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { parseManifestV2, type PluginContext, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
 import { loadPluginFromBundle, type ProgramBundle } from '@genara-io/engine/runtime';
-import { assertDeterministic, runStack, stubSpec, type StackInput } from '@genara-io/plugin-testing';
+import { assertDeterministic, connectionsOf, ep, type Pair, runStack, type StackInput, stubSpec, tool } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
@@ -23,7 +23,6 @@ const load = (raw: unknown): PluginManifestV2 => {
 
 type ProjectSpecification = PluginContext['specData'];
 const stamps = { createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
-const at = { x: 0, y: 0 };
 
 const stack = (specData: ProjectSpecification): StackInput => ({
   plugins: [
@@ -48,19 +47,7 @@ const withTool = (options: { arrow?: boolean; second?: boolean; endpointKey?: st
     { id: 'genara/pgvector', version: '0.1.0', enabled: true, configuration: { options: options.pgvector ?? { dimension: 768, metric: 'l2' } }, serviceIds: [], toolIds: second ? ['t-vec', 't-two'] : ['t-vec'] },
   ];
   if (arrow) {
-    specData.workflows = {
-      'wf-vec': {
-        ...stamps,
-        id: 'wf-vec',
-        name: 'Search',
-        elements: {
-          caller: { type: 'endpoint', endpointId: 'e-1', position: at },
-          tool: { type: 'externalTool', toolId: 't-vec', ...(endpointKey ? { endpointKey } : {}), position: at },
-          ...(second ? { other: { type: 'externalTool', toolId: 't-two', position: at } } : {}),
-        },
-        connectors: { c1: { originId: 'caller', destinationId: 'tool' }, ...(second ? { c2: { originId: 'caller', destinationId: 'other' } } : {}) },
-      },
-    };
+    specData.connections = connectionsOf([ep('e-1'), tool('t-vec', endpointKey)], ...(second ? [[ep('e-1'), tool('t-two')] as Pair] : []));
   }
   return specData as unknown as ProjectSpecification;
 };

@@ -45,6 +45,7 @@ interface Params {
   endpoint?: EndpointResponse;
   initialServiceId: string;
   onClose: () => void;
+  onCreated?: (endpoint: EndpointResponse) => void;
 }
 
 // Seeded from the legacy single-type responseBody, so an old endpoint keeps its response.
@@ -55,7 +56,7 @@ function initialResponseDataTypes(endpoint: EndpointResponse | undefined): Respo
     : [];
 }
 
-export function useEndpointForm({ projectId, endpoint, initialServiceId, onClose }: Params) {
+export function useEndpointForm({ projectId, endpoint, initialServiceId, onClose, onCreated }: Params) {
   const isEdit = !!endpoint;
   const { data: services = [] } = useServices(projectId);
   const { data: dataTypes = [] } = useDataTypes(projectId);
@@ -76,6 +77,7 @@ export function useEndpointForm({ projectId, endpoint, initialServiceId, onClose
   const [name, setName] = draft.field("name", endpoint?.name ?? "");
   const [description, setDescription] = draft.field("description", endpoint?.description ?? "");
   const [method, setMethod] = draft.field<string>("method", endpoint?.method ?? "GET");
+  // No connection reaches an endpoint that denies all: nobody may call it, whatever the graph says.
   const [path, setPath] = draft.field("path", endpoint?.path ?? "");
   const [serviceId, setServiceId] = draft.field(
     "serviceId",
@@ -255,7 +257,7 @@ export function useEndpointForm({ projectId, endpoint, initialServiceId, onClose
           },
         });
       } else {
-        await createEndpoint.mutateAsync({
+        const created = await createEndpoint.mutateAsync({
           serviceId,
           data: {
             ...data,
@@ -264,6 +266,7 @@ export function useEndpointForm({ projectId, endpoint, initialServiceId, onClose
             responseDataTypes: responses.length > 0 ? responses : undefined,
           },
         });
+        onCreated?.(created);
       }
       toast.success(translate("endpoint", isEdit ? "toast.saved" : "toast.created", { name: data.name }), {
         detail: `${data.method} ${data.path}`,

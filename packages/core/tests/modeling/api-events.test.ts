@@ -2,10 +2,10 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { useDataDir } from '../use-data-dir';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-oss-api-events-'));
-process.env.GENARA_DATA_DIR = dir;
-process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
+useDataDir(dir);
 process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 
 const { prepareData } = await import('../../src/server/data');
@@ -23,7 +23,7 @@ const base = () => `project/${slug}/events`;
 const restore = (id: string, version: number) => call('POST', `history/${projectId}/history/EVENT/${id}/restore`, { version });
 
 beforeAll(async () => {
-  await prepareData(['genara-db']);
+  await prepareData();
   const project = await createTestProject('Events');
   projectId = project.id;
   slug = project.slug;
@@ -56,10 +56,11 @@ describe('event routes', () => {
     expect((await call('PATCH', `${base()}/missing`, { name: 'x' })).status).toBe(404);
   });
 
-  it('blocks a delete while a workflow draws the event, and a data type delete takes its events with history', async () => {
+  it('blocks a delete while a connection holds the event, and a data type delete takes its events with history', async () => {
     const event = bodyOf<Event>(await call('POST', base(), { name: 'Drawn', payloadDataTypeId: typeId }));
-    const now = new Date();
-    await getDb().workflow.create({ data: { id: crypto.randomUUID(), project_id: projectId, name: 'EventFlow', description: '', elements: { e1: { type: 'event', eventId: event.id } }, connectors: {}, created_at: now, updated_at: now } });
+    const service = bodyOf<{ id: string }>(await call('POST', `project/${slug}/services`, { name: 'listener' }));
+    const handler = bodyOf<{ id: string }>(await call('POST', `project/${slug}/functions`, { name: 'OnDrawn', serviceId: service.id }));
+    expect((await call('POST', `project/${slug}/connections`, { from: { type: 'event', id: event.id }, to: { type: 'function', id: handler.id } })).status).toBe(201);
     expect((await call('DELETE', `${base()}/${event.id}`)).body).toMatchObject({ code: 'ERR_EVENT_IN_USE' });
     const own = bodyOf<{ id: string }>(await call('POST', `project/${slug}/data-types`, { name: 'Own' }));
     const held = bodyOf<Event>(await call('POST', base(), { name: 'Held', payloadDataTypeId: own.id }));

@@ -6,7 +6,7 @@
   "description": "Test fixture: renders the service names and appends one step file per sync that changes them.",
   "vendor": "Genara",
   "category": "foundation",
-  "engines": { "genara": "^2.0.0", "spec": "^12.0.0" },
+  "engines": { "genara": "^2.0.0", "spec": "^13.0.0" },
   "main": "src/apply.ts",
   "ownedPaths": ["services.txt"],
   "appendPaths": ["log/*/step.txt"],

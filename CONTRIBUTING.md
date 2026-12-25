@@ -25,7 +25,7 @@ bun run serve    # the same, then the web app at http://127.0.0.1:3000
 - Every regular expression gets a one-line comment above it: what it accepts and what it rejects.
 - Name a function with a verb: `parseSlug`, `buildPlan`, `findProject`.
 - Do not edit generated files by hand when the model can say it. Change the model and render again.
-- Change the database only with a migration under `databases/genara-db/prisma/migrations/`.
+- Change the database only with a migration under `databases/<database>/prisma/migrations/`.
 
 ## Writing a plugin
 

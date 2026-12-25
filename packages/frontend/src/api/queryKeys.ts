@@ -35,12 +35,19 @@ export const qk = {
   pluginVersions: (pluginId: string) => ["plugins", "versions", pluginId] as const,
   pluginMaintainer: (pluginId: string) => ["plugins", "maintainer", pluginId] as const,
   pluginVersionManifest: (pluginId: string, version: string) => ["plugins", "manifest", pluginId, version] as const,
-  workflows: (projectId: ProjectId) => ["workflows", projectId] as const,
-  workflowState: (projectId: ProjectId, id: string) =>
-    ["workflows", projectId, id, "state"] as const,
-  // Outside the "workflows" prefix: invalidating these must not refetch an open canvas state.
-  workflowPalette: (projectId: ProjectId) => ["workflowPalette", projectId] as const,
+  flows: (projectId: ProjectId) => ["flows", projectId] as const,
+  flowState: (projectId: ProjectId, id: string) => ["flows", projectId, id, "state"] as const,
+  // Outside the "flows" prefix: invalidating these must not refetch an open canvas state.
+  flowPalette: (projectId: ProjectId) => ["flowPalette", projectId] as const,
+  // Every connection list (all, of an element, of a flow) sits under this prefix.
+  connections: (projectId: ProjectId) => ["connections", projectId] as const,
+  connectionList: (projectId: ProjectId, filter: { of?: string; flow?: string; unflowed?: boolean }) =>
+    ["connections", projectId, filter.of ?? null, filter.flow ?? null, filter.unflowed ?? false] as const,
+  connectionCanDelete: (projectId: ProjectId, id: string) => ["connectionCanDelete", projectId, id] as const,
   serviceDependencies: (projectId: ProjectId) => ["serviceDependencies", projectId] as const,
+  actors: (projectId: ProjectId) => ["actors", projectId] as const,
+  actorCanDelete: (projectId: ProjectId, id: string) => ["actorCanDelete", projectId, id] as const,
+  workloads: (projectId: ProjectId) => ["workloads", projectId] as const,
   projectActivityPrefix: (projectId: string) =>
     ["projectActivity", projectId] as const,
   projectActivity: (projectId: string, filters: Record<string, unknown>) =>
@@ -70,7 +77,6 @@ export const qk = {
   endpointCanDeletePrefix: (projectId: ProjectId) => ["endpointCanDelete", projectId] as const,
   endpointCanDelete: (projectId: ProjectId, serviceId: string, id: string) =>
     ["endpointCanDelete", projectId, serviceId, id] as const,
-  accessMatrix: (projectId: ProjectId) => ["accessMatrix", projectId] as const,
   endpointLineage: (projectId: ProjectId, serviceId: string, id: string) =>
     ["endpointLineage", projectId, serviceId, id] as const,
   externalTools: (projectId: ProjectId) => ["external-tools", projectId] as const,
@@ -78,13 +84,11 @@ export const qk = {
   events: (projectId: ProjectId) => ["events", projectId] as const,
   eventCanDeletePrefix: (projectId: ProjectId) => ["eventCanDelete", projectId] as const,
   eventCanDelete: (projectId: ProjectId, id: string) => ["eventCanDelete", projectId, id] as const,
-  // Prefix of `processes`: invalidating it refreshes the project list and every service's list.
-  projectProcesses: (projectId: ProjectId) => ["processes", projectId] as const,
-  processes: (projectId: ProjectId, serviceId: string) =>
-    ["processes", projectId, serviceId] as const,
-  processCanDeletePrefix: (projectId: ProjectId) => ["processCanDelete", projectId] as const,
-  processCanDelete: (projectId: ProjectId, owner: string, id: string) =>
-    ["processCanDelete", projectId, owner, id] as const,
+  // Prefix of every function list: the project's and each service's.
+  functions: (projectId: ProjectId) => ["functions", projectId] as const,
+  serviceFunctions: (projectId: ProjectId, serviceId: string) => ["functions", projectId, serviceId] as const,
+  functionCanDeletePrefix: (projectId: ProjectId) => ["functionCanDelete", projectId] as const,
+  functionCanDelete: (projectId: ProjectId, id: string) => ["functionCanDelete", projectId, id] as const,
   cronJobs: (projectId: ProjectId) => ["cronJobs", projectId] as const,
   cronJobCanDeletePrefix: (projectId: ProjectId) => ["cronJobCanDelete", projectId] as const,
   cronJobCanDelete: (projectId: ProjectId, id: string) => ["cronJobCanDelete", projectId, id] as const,

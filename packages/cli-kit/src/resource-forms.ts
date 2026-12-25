@@ -9,7 +9,7 @@ type Entry = Record<string, unknown>;
 /** The parts of the model a resource stands for, as a file would list them. */
 export type ResourceParts = { tables: Entry[]; 'data-types': Entry[]; endpoints: Entry[] };
 
-const RESOURCE_KEYS = ['name', 'path', 'description', 'service', 'database', 'fields', 'unique', 'list', 'without'];
+const RESOURCE_KEYS = ['name', 'path', 'description', 'service', 'database', 'fields', 'unique', 'list', 'without', 'callers', 'flow'];
 const ENDPOINTS = ['create', 'list', 'get', 'update', 'delete'];
 
 export const RESOURCE_HINT =
@@ -109,6 +109,11 @@ function readUnique(given: unknown, fields: Field[]): string[][] {
   });
 }
 
+const readPath = (entry: Entry): string => (entry.path === undefined ? `/${buildPlural(kebab(String(entry.name)))}` : String(entry.path));
+
+/** What the endpoints of a resource share: who may call them, and the flow they are drawn on, the resource's own unless it names one. */
+const readShared = (entry: Entry, name: string): Entry => ({ flow: entry.flow ?? name, ...(entry.callers === undefined ? {} : { callers: entry.callers }) });
+
 /** The table, the data types and the endpoints one resource stands for. */
 export function expandResource(entry: Entry): ResourceParts {
   const unknown = Object.keys(entry).filter((key) => !RESOURCE_KEYS.includes(key));
@@ -116,7 +121,7 @@ export function expandResource(entry: Entry): ResourceParts {
   const singular = kebab(String(entry.name));
   // One s at the end, not the ss, us or is of address, bonus and analysis; the suggestion turns ies into y and drops the s.
   if (entry.path === undefined && /[^siu]s$/.test(singular)) throw refuse(`write the name in the singular, such as ${singular.replace(/ies$/, 'y').replace(/s$/, '')}`, `The path and the table get the plural. When ${singular} is the singular, give the path as well: path: /${singular}.`);
-  const path = entry.path === undefined ? `/${buildPlural(singular)}` : String(entry.path);
+  const path = readPath(entry);
   const last = path.split('/').filter(Boolean).at(-1);
   if (!last || last.startsWith(':')) throw refuse(`the path ${path} must end with the name of the resource`, 'Such as /articles.');
   const without = entry.without === undefined ? [] : [entry.without].flat().map(String);
@@ -163,8 +168,15 @@ export function expandResource(entry: Entry): ResourceParts {
     ...(has('get') ? [{ name: `get ${words}`, method: 'GET', path: one, response: `200 ${type}` }] : []),
     ...(canUpdate ? [{ name: `update ${words}`, method: 'PATCH', path: one, body: `${type}Update`, response: `200 ${type}` }] : []),
     ...(has('delete') ? [{ name: `delete ${words}`, method: 'DELETE', path: one, response: 204 }] : []),
-  ].map((endpoint) => ({ ...owner, ...endpoint }));
+  ].map((endpoint) => ({ ...owner, ...readShared(entry, last), ...endpoint }));
   return { tables: [table], 'data-types': dataTypes, endpoints };
+}
+
+/** An endpoint of the file below the path of a resource (/articles/:id/publish) has its callers and flow, unless it names its own. */
+function inheritShared(endpoint: Entry, resources: Entry[]): Entry {
+  const path = String(endpoint.path);
+  const owner = resources.filter((each) => path === readPath(each) || path.startsWith(`${readPath(each)}/`)).sort((left, right) => readPath(right).length - readPath(left).length)[0];
+  return owner ? { ...readShared(owner, readPath(owner).split('/').at(-1)!), ...endpoint } : endpoint;
 }
 
 /** Whether two endpoints answer the same requests; one without a service belongs to the only one there is. */
@@ -198,7 +210,7 @@ export function expandResources(file: string, model: Entry): Entry {
     if (!Array.isArray(own)) continue;
     const entries = own.filter((entry): entry is Entry => typeof entry === 'object' && entry !== null);
     const names = new Set(entries.map((entry) => entry.name));
-    next[key] = [...parts.flatMap((each) => each[part]).filter((entry) => !names.has(entry.name) && !(part === 'endpoints' && entries.some((each) => isSameRoute(each, entry)))), ...own];
+    next[key] = [...parts.flatMap((each) => each[part]).filter((entry) => !names.has(entry.name) && !(part === 'endpoints' && entries.some((each) => isSameRoute(each, entry)))), ...(part === 'endpoints' ? entries.map((entry) => inheritShared(entry, resources as Entry[])) : own)];
   }
   return next;
 }

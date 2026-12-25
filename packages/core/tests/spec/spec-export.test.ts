@@ -2,11 +2,11 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ProjectSpecificationSchema } from '@genara-io/model';
+import { effectiveAccess, ProjectSpecificationSchema } from '@genara-io/model';
+import { useDataDir } from '../use-data-dir';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-oss-spec-export-'));
-process.env.GENARA_DATA_DIR = dir;
-process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
+useDataDir(dir);
 process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 
 const { prepareData } = await import('../../src/server/data');
@@ -18,7 +18,7 @@ let slug = '';
 const path = (area: string) => `project/${slug}/${area}`;
 
 beforeAll(async () => {
-  await prepareData(['genara-db']);
+  await prepareData();
   const project = await createTestProject('Spec Export');
   projectId = project.id;
   slug = project.slug;
@@ -65,12 +65,15 @@ describe('spec export from the tables', () => {
     expect(spec.plugins).toEqual([{ id: 'genara/monorepo-base', version: '1.9.0', enabled: true, configuration: {}, serviceIds: [] }]);
   });
 
-  it('exports a workflow whose actor World calls an endpoint, with the platform allow-list key', async () => {
+  it('exports a connection from World to an endpoint, drawn on a flow, as a public call', async () => {
     const service = bodyOf<{ id: string }>(await call('POST', path('services'), { name: 'shop', baseUrl: '/shop' }));
     const endpoint = bodyOf<{ id: string }>(await call('POST', path(`services/${service.id}/endpoints`), { name: 'List items', method: 'GET', path: '/items' }));
-    await call('PUT', path('access-control/entries'), { endpointId: endpoint.id, actorType: 'NAMED_ACTOR', actorRef: 'World', allowed: true });
+    const world = bodyOf<{ id: string; name: string }[]>(await call('GET', path('actors'))).find((actor) => actor.name === 'World')!;
+    const flow = bodyOf<{ id: string }>(await call('POST', path('flows'), { name: 'Browse' }));
+    await call('POST', path('connections'), { from: { type: 'actor', id: world.id }, to: { type: 'endpoint', id: endpoint.id }, flowId: flow.id });
     const spec = await buildProjectSpecification(projectId);
-    expect(spec.accessControlAllowList[`${endpoint.id}~NAMED_ACTOR~World`]).toMatchObject({ endpointId: endpoint.id, actorType: 'NAMED_ACTOR', actorRef: 'World', allowed: true });
+    expect(spec.actors?.[world.id]).toMatchObject({ name: 'World', identity: { kind: 'public' } });
+    expect(effectiveAccess(spec).calls).toContainEqual({ endpointId: endpoint.id, actorType: 'PUBLIC', actorRef: '*', actorId: world.id, flowIds: [flow.id] });
   });
 
   it('refuses an unknown project', async () => {

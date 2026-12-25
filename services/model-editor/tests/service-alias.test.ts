@@ -22,14 +22,14 @@ const record = async (argvs: string[][]): Promise<ApiRequest[]> => {
 
 test('service and database are --service and --database on every command (benchmark: the agent guessed --service)', async () => {
   const seen = await record([
-    ['model', 'databases', 'link', 'db', '--project', 'p', '--service', 'app', '--access', 'readwrite'],
-    ['model', 'external-tools', 'link', 'tool', '--project', 'p', '--service=app'],
+    ['model', 'functions', 'create', '--project', 'p', '--name', 'charge', '--service', 'app'],
+    ['model', 'workloads', 'create', '--project', 'p', '--name', 'shop', '--services=app'],
     ['model', 'collections', 'create', '--project', 'p', '--database', 'docs', '--name', 'notes', '--fields', '[]', '--indexes', '[]'],
     ['model', 'variables', 'create', '--project', 'p', '--key', 'PORT', '--services', 'app', 'web'],
   ]);
   expect(seen.map((request) => request.body)).toEqual([
-    { serviceId: 'app', access: 'readwrite' },
-    { serviceId: 'app', endpointKey: undefined },
+    expect.objectContaining({ name: 'charge', serviceId: 'app' }),
+    expect.objectContaining({ name: 'shop', serviceIds: ['app'] }),
     expect.objectContaining({ databaseId: 'docs', name: 'notes' }),
     expect.objectContaining({ key: 'PORT', serviceIds: ['app', 'web'] }),
   ]);
@@ -37,12 +37,12 @@ test('service and database are --service and --database on every command (benchm
 
 test('the spellings before commander 0.15.0 still work, unlisted in help', async () => {
   const seen = await record([
-    ['model', 'databases', 'link', 'db', '--project', 'p', '--service-id', 'app'],
+    ['model', 'functions', 'create', '--project', 'p', '--name', 'charge', '--service-id', 'app'],
     ['model', 'tables', 'create', '--project', 'p', '--database-id=lib', '--name', 'books', '--columns', '{"id":"c1","name":"id","type":"uuid","primaryKey":true}'],
     ['install', 'genara/prisma', '--project', 'p', '--service-ids', 'app', '--database-ids', 'lib'],
   ]);
   expect(seen.map((request) => request.body)).toEqual([
-    { serviceId: 'app', access: undefined },
+    expect.objectContaining({ name: 'charge', serviceId: 'app' }),
     expect.objectContaining({ databaseId: 'lib', name: 'books' }),
     expect.objectContaining({ serviceIds: ['app'], databaseIds: ['lib'] }),
   ]);

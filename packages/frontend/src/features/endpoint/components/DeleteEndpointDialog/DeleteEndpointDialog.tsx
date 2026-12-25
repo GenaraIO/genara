@@ -20,7 +20,7 @@ export default function DeleteEndpointDialog({ projectId, endpoint, onClose, onD
   const { remove, removeWithContents } = useEndpointMutations(projectId);
   const { data: canDelete, isLoading } = useEndpointCanDelete(projectId, endpoint.serviceId, endpoint.id, true);
   const [typedName, setTypedName] = useState("");
-  // A workflow still draws it: a plain delete is refused, so the dialog offers to take those elements out of the workflows.
+  // A flow still shows it: a plain delete is refused, so the dialog offers to take it out of those flows.
   const cascade = canDelete?.canDelete === false;
   const mutation = cascade ? removeWithContents : remove;
   const plan = canDelete?.planHash;

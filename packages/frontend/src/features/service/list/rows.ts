@@ -1,9 +1,8 @@
-import { isWorld } from "@/features/access-control";
 import type { ActivityFeedEntry } from "@/features/project";
 import type { FrameworkOption } from "@/features/plugin";
-import type { AccessMatrixResponse } from "@core/schemas/access-control";
+import type { ActorResponse, ConnectionResponse } from "@core/schemas/connection";
 import type { ResourceResponse } from "@core/schemas/resource";
-import type { ServiceDependency } from "@core/schemas/workflow";
+import type { ServiceDependency } from "@core/schemas/flow";
 import type { ServiceResponse } from "../types";
 
 export type ServiceListDatabase = Pick<ResourceResponse, "id" | "name" | "kind">;
@@ -13,7 +12,7 @@ export type ServiceRow = {
   framework: FrameworkOption | undefined;
   endpointCount: number;
   typeCount: number;
-  /** Endpoints the built-in "World" actor may call. */
+  /** Endpoints the built-in World actor has a connection to. */
   publicCount: number;
   databases: ServiceListDatabase[];
   calls: string[];
@@ -44,12 +43,14 @@ export const EMPTY_FILTERS: ServiceListFilters = { query: "", framework: [], acc
 export const isAccessFilter = (value: string): value is AccessFilter => ACCESS_FILTERS.includes(value as AccessFilter);
 export const isServiceSort = (value: string): value is ServiceSort => SERVICE_SORTS.includes(value as ServiceSort);
 
-const collectPublicEndpoints = (matrix: AccessMatrixResponse | undefined): Set<string> =>
-  new Set(
-    (matrix?.entries ?? [])
-      .filter((entry) => entry.allowed && isWorld({ type: entry.actorType, ref: entry.actorRef }))
-      .map((entry) => entry.endpointId),
+const collectPublicEndpoints = (connections: ConnectionResponse[], actors: ActorResponse[]): Set<string> => {
+  const world = new Set(actors.filter((actor) => actor.identity.kind === "public").map((actor) => actor.id));
+  return new Set(
+    connections
+      .filter((connection) => connection.from.type === "actor" && world.has(connection.from.id) && connection.to.type === "endpoint")
+      .map((connection) => connection.to.id),
   );
+};
 
 const isNewer = (a: string, b: string) => new Date(a).getTime() > new Date(b).getTime();
 
@@ -70,12 +71,13 @@ export function buildServiceRows(input: {
   endpointIdsByService: Record<string, string[]>;
   typeCountByService: Record<string, number>;
   frameworkByService: Map<string, FrameworkOption | undefined>;
-  accessMatrix: AccessMatrixResponse | undefined;
+  connections: ConnectionResponse[];
+  actors: ActorResponse[];
   databases: ResourceResponse[];
   dependencies: ServiceDependency[];
   feed: ActivityFeedEntry[];
 }): ServiceRow[] {
-  const publicIds = collectPublicEndpoints(input.accessMatrix);
+  const publicIds = collectPublicEndpoints(input.connections, input.actors);
   const names = new Map(input.services.map((service) => [service.id, service.name]));
   const pickNames = (ids: string[]) =>
     [...new Set(ids)].flatMap((id) => {

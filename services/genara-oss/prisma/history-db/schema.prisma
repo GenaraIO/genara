@@ -1,0 +1,36 @@
+generator client {
+  provider = "prisma-client"
+  output   = "./generated/prisma"
+  moduleFormat    = "cjs"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "sqlite"
+}
+/// History of the specification: one row per change of an element, with state or delta. history-service writes it.
+model EntityVersion {
+  id String @id
+  project_id String
+  entity_type String
+  entity_id String
+  version Int
+  kind String @default(dbgenerated("'CHECKPOINT'"))
+  state Json?
+  delta Json?
+  action String
+  actor_id String?
+  personal_access_token String?
+  entity_name String?
+  reverted_to_version Int?
+  correlation_id String?
+  event_id String?
+  diff Json?
+  created_at DateTime
+
+  @@unique([project_id, entity_type, entity_id, version])
+  @@unique([event_id])
+  @@map("entity_version")
+}
+
+//User Defined Code Section, You can edit this

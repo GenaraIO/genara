@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { runStack, stubSpec } from '@genara-io/plugin-testing';
+import { runStack, stubSpec, workloadsOf } from '@genara-io/plugin-testing';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
 import nestManifestJson from '@genara/nestjs/plugin.json';
@@ -22,8 +22,9 @@ const withGroups = (groups: { name: string; serviceIds: string[] }[], scope: str
   delete (spec.endpointResponseDataTypeAssociations as Record<string, unknown>)['era-4'];
   return {
     ...spec,
+    workloads: workloadsOf(groups),
     plugins: [
-      { id: 'genara/nestjs', version: '0.2.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] },
+      { id: 'genara/nestjs', version: '0.2.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
       { id: manifest.id, version: manifest.version, enabled: true, configuration: { options: {}, rules: {} }, serviceIds: scope },
     ],
   } as never;

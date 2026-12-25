@@ -1,5 +1,5 @@
 import type { AccessLevel, ResourceKind, ResourceResponse } from "@core/schemas/resource";
-import type { WorkflowPalette, WorkflowResponse } from "@core/schemas/workflow";
+import type { ConnectionResponse } from "@core/schemas/connection";
 
 export const PREFIX_GROUPING_FROM = 9;
 
@@ -37,7 +37,8 @@ export function groupByPrefix<T extends { name: string }>(tables: T[]): TableGro
   ];
 }
 
-export type AccessStep = { workflowId: string; workflowName: string; step: string | null };
+/** One caller that grants a service its access: the endpoint or function, and the flow that draws it (none when no flow does). */
+export type AccessStep = { flowId: string | null; flowName: string | null; step: string | null };
 
 export type ServiceUsage = {
   serviceId: string;
@@ -48,48 +49,29 @@ export type ServiceUsage = {
 
 export type UsageCard = Omit<ServiceUsage, "level"> & { level?: AccessLevel };
 
-const ELEMENT_TYPE: Record<ResourceKind, "database"> = { databases: "database" };
-
-function ownerOf(palette: WorkflowPalette | undefined): Map<string, string> {
-  const owners = new Map<string, string>();
-  for (const entry of [...(palette?.endpoints ?? []), ...(palette?.processes ?? [])]) {
-    if (entry.serviceId) owners.set(entry.id, entry.serviceId);
-  }
-  return owners;
-}
-
-// The endpoint or process of this service that has the arrow into the resource; null when none is drawn by name.
-function stepsIn(workflow: WorkflowResponse, kind: ResourceKind, resourceId: string, serviceId: string, owners: Map<string, string>): string[] {
-  const elements = new Map(workflow.elements.map((element) => [element.id, element]));
-  return workflow.connectors.flatMap((connector) => {
-    const target = elements.get(connector.destinationId);
-    const origin = elements.get(connector.originId);
-    if (target?.type !== ELEMENT_TYPE[kind] || target.refId !== resourceId) return [];
-    if (!origin?.refId || owners.get(origin.refId) !== serviceId || !origin.label) return [];
-    return [origin.label];
-  });
-}
-
-/** Every service on the resource with the workflow steps that grant its access, writers first. */
+/** Every service whose endpoints or functions are connected to the resource, with those callers, writers first. */
 export function serviceUsages(input: {
-  kind: ResourceKind;
-  resource: Pick<ResourceResponse, "id" | "access">;
+  resource: Pick<ResourceResponse, "id">;
   services: { id: string; name: string }[];
-  workflows: WorkflowResponse[];
-  palette: WorkflowPalette | undefined;
+  connections: ConnectionResponse[];
 }): ServiceUsage[] {
-  const owners = ownerOf(input.palette);
-  return input.resource.access
-    .map((entry) => ({
-      serviceId: entry.serviceId,
-      serviceName: input.services.find((service) => service.id === entry.serviceId)?.name ?? entry.serviceId,
-      level: entry.level,
-      steps: entry.workflows.flatMap((granted): AccessStep[] => {
-        const workflow = input.workflows.find((each) => each.id === granted.id);
-        const steps = workflow ? stepsIn(workflow, input.kind, input.resource.id, entry.serviceId, owners) : [];
-        if (steps.length === 0) return [{ workflowId: granted.id, workflowName: granted.name, step: null }];
-        return [...new Set(steps)].map((step) => ({ workflowId: granted.id, workflowName: granted.name, step }));
-      }),
-    }))
-    .sort((a, b) => Number(a.level === "read") - Number(b.level === "read") || a.serviceName.localeCompare(b.serviceName));
+  const byService = new Map<string, ServiceUsage>();
+  for (const connection of input.connections) {
+    if (connection.to.id !== input.resource.id || !connection.from.serviceId) continue;
+    const serviceId = connection.from.serviceId;
+    const usage = byService.get(serviceId) ?? {
+      serviceId,
+      serviceName: input.services.find((service) => service.id === serviceId)?.name ?? serviceId,
+      level: "read" as AccessLevel,
+      steps: [],
+    };
+    if ((connection.access ?? "readwrite") === "readwrite") usage.level = "readwrite";
+    const step = connection.from.label || null;
+    if (connection.flows.length === 0) usage.steps.push({ flowId: null, flowName: null, step });
+    for (const flow of connection.flows) usage.steps.push({ flowId: flow.id, flowName: flow.name, step });
+    byService.set(serviceId, usage);
+  }
+  return [...byService.values()].sort(
+    (a, b) => Number(a.level === "read") - Number(b.level === "read") || a.serviceName.localeCompare(b.serviceName),
+  );
 }

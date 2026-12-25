@@ -33,14 +33,18 @@ async function findType(type: SearchResultType, projectId: string, find: Find): 
       return (await db.dataType.findMany({ where: { project_id: projectId, ...named }, select: { id: true, name: true }, take, orderBy })).map((row) => ({ type, id: row.id, title: row.name }));
     case 'variable':
       return (await db.environmentVariables.findMany({ where: { project_id: projectId, ...(contains ? { key: contains } : {}) }, select: { id: true, key: true }, take, orderBy })).map((row) => ({ type, id: row.id, title: row.key }));
-    case 'workflow':
-      return (await db.workflow.findMany({ where: { project_id: projectId, ...named }, select: { id: true, name: true }, take, orderBy })).map((row) => ({ type, id: row.id, title: row.name }));
+    case 'flow':
+      return (await db.flow.findMany({ where: { project_id: projectId, ...named }, select: { id: true, name: true }, take, orderBy })).map((row) => ({ type, id: row.id, title: row.name }));
     case 'event':
       return (await db.event.findMany({ where: { project_id: projectId, ...named }, select: { id: true, name: true }, take, orderBy })).map((row) => ({ type, id: row.id, title: row.name }));
-    case 'process':
+    case 'function':
       return (
-        await db.process.findMany({ where: { project_id: projectId, ...named }, select: { id: true, name: true, service_id: true, service: { select: { name: true } } }, take, orderBy })
+        await db.serviceFunction.findMany({ where: { project_id: projectId, ...named }, select: { id: true, name: true, service_id: true, service: { select: { name: true } } }, take, orderBy })
       ).map((row) => ({ type, id: row.id, title: row.name, subtitle: row.service.name, serviceId: row.service_id }));
+    case 'actor':
+      return (await db.actor.findMany({ where: { project_id: projectId, ...named }, select: { id: true, name: true }, take, orderBy })).map((row) => ({ type, id: row.id, title: row.name }));
+    case 'workload':
+      return (await db.workload.findMany({ where: { project_id: projectId, ...named }, select: { id: true, name: true }, take, orderBy })).map((row) => ({ type, id: row.id, title: row.name }));
   }
 }
 

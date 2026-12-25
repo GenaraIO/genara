@@ -1,0 +1,116 @@
+.list {
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.row {
+  align-items: center;
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border-default);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto auto;
+  padding: 10px 14px;
+
+  &:first-child {
+    border-top: none;
+  }
+}
+
+.rowUnflowed {
+  background: var(--color-amber-bg);
+}
+
+.ref {
+  align-items: center;
+  color: var(--text-primary);
+  display: inline-flex;
+  font-size: 13px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.refMissing {
+  color: var(--color-danger, var(--text-muted));
+}
+
+.refLabel {
+  font-family: var(--font-geist-mono), monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.refDetail {
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.arrow {
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.meta {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.flow {
+  background: var(--bg-inset);
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  padding: 2px 8px;
+  text-decoration: none;
+
+  &:hover {
+    border-color: var(--border-hover);
+    color: var(--text-primary);
+  }
+}
+
+.warning {
+  align-items: center;
+  color: var(--color-amber);
+  display: inline-flex;
+  font-size: 11px;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.access {
+  background: var(--badge-ref-bg);
+  border-radius: 4px;
+  color: var(--badge-ref-text);
+  font-size: 11px;
+  padding: 1px 6px;
+}
+
+.remove {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  padding: 4px;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+.empty {
+  color: var(--text-muted);
+  font-size: 13px;
+  padding: 18px 14px;
+}

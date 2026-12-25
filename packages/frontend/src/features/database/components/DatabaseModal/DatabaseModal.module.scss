@@ -1,0 +1,9 @@
+.page {
+  color: var(--accent-primary);
+  font-size: 13px;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}

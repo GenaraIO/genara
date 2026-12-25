@@ -2,20 +2,21 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { useDataDir } from '../use-data-dir';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-oss-api-'));
-process.env.GENARA_DATA_DIR = dir;
-process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
+useDataDir(dir);
 process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 
 const { prepareData } = await import('../../src/server/data');
 const { handleApiRequest } = await import('../../src/server/api/router');
+const { getDb } = await import('../../src/db');
 
 const call = (method: string, path: string, body: Record<string, unknown> = {}, query = '') =>
   handleApiRequest({ method, segments: path.split('/').filter(Boolean), query: new URLSearchParams(query), body });
 
 beforeAll(async () => {
-  await prepareData(['genara-db']);
+  await prepareData();
 });
 
 describe('project routes', () => {
@@ -35,6 +36,70 @@ describe('project routes', () => {
 
     const renamed = await call('PATCH', `project/${project.id}`, { name: 'Shop', slug: 'shop' });
     expect((renamed.body as { slug: string }).slug).toBe('shop');
+  });
+
+  it('says in the list how many services and endpoints each project has', async () => {
+    const { id } = (await call('POST', 'project', { name: 'Counted' })).body as { id: string };
+    const service = (await call('POST', `project/${id}/services`, { name: 'api' })).body as { id: string };
+    await call('POST', `project/${id}/services`, { name: 'web' });
+    await call('POST', `project/${id}/services/${service.id}/endpoints`, { name: 'getOrders', method: 'GET', path: '/orders' });
+    await call('POST', 'project', { name: 'Bare' });
+
+    const { data } = (await call('GET', 'project')).body as { data: { slug: string; serviceCount: number; endpointCount: number }[] };
+    const counts = (slug: string) => data.filter((project) => project.slug === slug).map((project) => [project.serviceCount, project.endpointCount]);
+    expect(counts('counted')).toEqual([[2, 1]]);
+    expect(counts('bare')).toEqual([[0, 0]]);
+  });
+
+  it('searches, sorts, filters by plugin and pages the list, and names the plugins to filter by', async () => {
+    const make = async (name: string) => ((await call('POST', 'project', { name })).body as { id: string }).id;
+    const zebra = await make('List zebra');
+    const apple = await make('LIST Apple');
+    await make('list Öl');
+    await call('POST', `project/${zebra}/services`, { name: 'api' });
+    const now = new Date();
+    const install = (id: string, project_id: string, plugin_id: string, enabled: boolean) => getDb().pluginInstallation.create({ data: { id, project_id, plugin_id, version: '1.0.0', enabled, config: {}, service_ids: [], cron_job_ids: [], database_ids: [], tool_ids: [], created_at: now, updated_at: now } });
+    await install('p1', apple, 'genara/nestjs', true);
+    await install('p2', zebra, 'genara/fastapi', false);
+
+    const list = async (query: string) => (await call('GET', 'project', {}, query)).body as { data: { name: string; pluginIds: string[] }[]; total: number; facets: { pluginIds: string[] } };
+    const names = async (query: string) => (await list(query)).data.map((project) => project.name);
+    expect(await names('search=list&sort=name')).toEqual(['LIST Apple', 'list Öl', 'List zebra']);
+    expect(await names('search=ÖL')).toEqual(['list Öl']);
+    expect(await names('search=list&sort=services')).toEqual(['List zebra', 'LIST Apple', 'list Öl']);
+    expect(await names('search=list&sort=name&limit=2&page=2')).toEqual(['List zebra']);
+    expect((await list('search=list&limit=2')).total).toBe(3);
+    // A plugin that is switched off counts for nothing.
+    expect(await names('plugins=genara/nestjs,genara/fastapi')).toEqual(['LIST Apple']);
+    // A pin of the platform names the namespace by its id.
+    await install('p3', zebra, '027bd348-7ed2-4d31-8ab2-e85d5cf965a9/nestjs', true);
+    expect(await names('plugins=genara/nestjs&sort=name')).toEqual(['LIST Apple', 'List zebra']);
+    expect((await list('search=apple')).data[0]!.pluginIds).toEqual(['genara/nestjs']);
+    expect((await list('search=zebra')).facets.pluginIds).toEqual(['027bd348-7ed2-4d31-8ab2-e85d5cf965a9/nestjs', 'genara/nestjs']);
+  });
+
+  it('keeps the tags of a project, each once and lowercase, and filters the list by them', async () => {
+    const make = async (name: string) => ((await call('POST', 'project', { name })).body as { id: string }).id;
+    const billing = await make('Tagged billing');
+    const web = await make('Tagged web');
+    const tag = (id: string, tags: unknown) => call('PATCH', `project/${id}`, { tags });
+    expect(((await tag(billing, ['Payments', 'payments', 'core'])).body as { tags: string[] }).tags).toEqual(['payments', 'core']);
+    await tag(web, ['core']);
+    // Another change leaves them alone.
+    await call('PATCH', `project/${web}`, { description: 'the page' });
+    expect(((await call('GET', `project/${web}`)).body as { tags: string[] }).tags).toEqual(['core']);
+
+    const list = async (query: string) => (await call('GET', 'project', {}, query)).body as { data: { name: string }[]; facets: { tags: string[] } };
+    expect((await list('tags=payments')).data.map((project) => project.name)).toEqual(['Tagged billing']);
+    expect((await list('tags=payments,core&sort=name')).data.map((project) => project.name)).toEqual(['Tagged billing', 'Tagged web']);
+    expect((await list('tags=none')).data).toEqual([]);
+    expect((await list('search=none')).facets.tags).toEqual(['core', 'payments']);
+
+    const refusal = async (tags: unknown) => JSON.stringify((await tag(web, tags)).body);
+    expect(await refusal(['not a tag'])).toContain('ERR_CLIENT_PROJECT_TAG_INVALID');
+    expect(await refusal(['x'.repeat(31)])).toContain('ERR_TAG_TOO_LONG');
+    expect(await refusal(Array.from({ length: 11 }, (_, i) => `t${i}`))).toContain('ERR_MAX_TAGS_EXCEEDED');
+    expect(((await tag(web, [])).body as { tags: string[] }).tags).toEqual([]);
   });
 
   it('finds a project by a name only it has, case ignored, never by a name two share', async () => {

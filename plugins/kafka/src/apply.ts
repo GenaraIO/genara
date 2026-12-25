@@ -1,13 +1,12 @@
-import { applyModuleRegistration, definePlugin } from '@genara-io/plugin-sdk';
+import { applyModuleRegistration, buildAppUnits, definePlugin, inScope, inUnit, referenceOf } from '@genara-io/plugin-sdk';
 import { envBlock, ENV_MARKER, kafkaService } from './files.js';
 import { topicsOf } from './flows.js';
-import { inScope, inUnit, referenceOf, unitsOf } from './units.js';
 import { CONFLUENT_KAFKA_VERSION } from './versions.js';
 
 export default definePlugin({
   async apply(ctx) {
     const own = referenceOf(ctx, 'genara/kafka');
-    for (const unit of unitsOf(ctx)) {
+    for (const unit of buildAppUnits(ctx)) {
       if (!inScope(unit, own?.serviceIds)) continue;
 
       // An app takes the topics of every service in it: a group publishes and consumes what its services do.

@@ -102,6 +102,7 @@ export default function EnvironmentVariablesPage({ params }: PageProps) {
     <div className={styles.container}>
       {modal && (
         <EnvironmentVariableModal
+          projectId={projectId}
           draftKey={`env:${projectId}:${modal.variable?.id ?? "new"}`}
           projectName={projectName}
           services={services}

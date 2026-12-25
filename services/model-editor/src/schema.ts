@@ -25,28 +25,15 @@ function dropDatePatterns(value: unknown): unknown {
 /** The part name of the whole specification file. */
 export const WHOLE = 'spec';
 
-// Allow-list keys and ids are `<endpoint>~<actorType>~<actorRef>`, as the platform writes them; the id rule of the library has no '~'.
-function openAllowListKeys(schema: JsonSchema): JsonSchema {
-  const properties = schema.properties as Record<string, JsonSchema> | undefined;
-  const allowList = properties?.accessControlAllowList;
-  if (!allowList) return schema;
-  const { propertyNames: _names, ...open } = allowList;
-  const entry = open.additionalProperties as { properties?: Record<string, JsonSchema> } | undefined;
-  const { pattern: _pattern, ...id } = entry?.properties?.id ?? {};
-  const openEntry = entry?.properties ? { ...entry, properties: { ...entry.properties, id } } : entry;
-  return { ...schema, properties: { ...properties, accessControlAllowList: { ...open, additionalProperties: openEntry } } };
-}
-
 /**
  * The JSON Schema of one part of the specification, from the spec library's own zod schema. A part keyed by id (services,
  * tables …) answers the schema of one entry, which is what one create command makes.
  */
 export function buildPartSchema(part: string): JsonSchema {
-  if (part === WHOLE) return { title: 'the specification', ...openAllowListKeys(dropDatePatterns(z.toJSONSchema(ProjectSpecificationSchema, { unrepresentable: 'any', io: 'input' })) as JsonSchema) };
+  if (part === WHOLE) return { title: 'the specification', ...(dropDatePatterns(z.toJSONSchema(ProjectSpecificationSchema, { unrepresentable: 'any', io: 'input' })) as JsonSchema) };
   const key = Object.keys(SHAPE).find((name) => name === part || toNoun(name) === part);
   if (!key) throw new CliError('usage', `the specification has no part ${part}`, `Name one of: ${[WHOLE, ...listSpecParts()].join(', ')}.`);
-  const raw = dropDatePatterns(z.toJSONSchema(SHAPE[key]!, { unrepresentable: 'any', io: 'input' })) as JsonSchema;
-  const schema = key === 'accessControlAllowList' ? (openAllowListKeys({ properties: { accessControlAllowList: raw } }).properties as JsonSchema).accessControlAllowList as JsonSchema : raw;
+  const schema = dropDatePatterns(z.toJSONSchema(SHAPE[key]!, { unrepresentable: 'any', io: 'input' })) as JsonSchema;
   const entry = typeof schema.additionalProperties === 'object' ? (schema.additionalProperties as JsonSchema) : null;
   return { title: entry ? `one entry of ${toNoun(key)}` : toNoun(key), ...(entry ?? schema) };
 }

@@ -1,3 +1,4 @@
+import { matchPin } from "@core/plugins/pins";
 import { readLanguage } from "./frameworks";
 import { appliesToServices } from "./presentation";
 import type { PluginManifest } from "./types";
@@ -17,7 +18,10 @@ const readIds = (manifest: PluginManifest): string[] =>
 /** Languages first, then frameworks, each once: what a project's enabled plugins say it is built with. */
 export const readStack = (pluginIds: readonly string[], catalog: readonly PluginManifest[]): StackEntry[] => {
   const byId = new Map(catalog.flatMap((manifest) => readIds(manifest).map((id) => [id, manifest] as const)));
-  const installed = [...new Set(pluginIds.map((id) => byId.get(id)).filter((manifest) => manifest !== undefined))];
+  // A project copied from the platform pins by the id of the namespace, which a local catalog does not carry.
+  const paths = catalog.map((manifest) => manifest.id);
+  const find = (id: string) => byId.get(id) ?? byId.get(matchPin(id, paths) ?? "");
+  const installed = [...new Set(pluginIds.map(find).filter((manifest) => manifest !== undefined))];
   const languages = [...new Set(installed.map(readManifestLanguage).filter((id) => id !== undefined))];
   const frameworks = installed.filter(isServiceFramework);
   return [

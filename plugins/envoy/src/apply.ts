@@ -63,7 +63,7 @@ export default definePlugin({
     const prefixes = publicPrefixesOf(ctx);
     for (const root of roots) {
       if ((prefixes.get(root.name) ?? []).length === 0) {
-        ctx.log('info', `${root.name}: no actor reaches an endpoint in a workflow — every path needs authorization`);
+        ctx.log('info', `${root.name}: World may call none of its endpoints — every path needs authorization`);
       }
     }
 

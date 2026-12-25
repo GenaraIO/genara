@@ -2,15 +2,15 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { useDataDir } from '../use-data-dir';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-oss-api-database-engines-'));
-process.env.GENARA_DATA_DIR = dir;
-process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
+useDataDir(dir);
 process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 process.env.GENARA_HOME = join(dir, 'home');
 
 const { prepareData } = await import('../../src/server/data');
-const { getDb } = await import('../../src/db');
+const { getDb, getLocalDb } = await import('../../src/db');
 const { pickEngine } = await import('../../src/modeling/database-engines');
 const { call, createTestProject, bodyOf } = await import('./api-call');
 
@@ -27,7 +27,7 @@ const install = (pluginId: string, version: string, enabled: boolean, databaseId
 };
 
 beforeAll(async () => {
-  await prepareData(['genara-db']);
+  await prepareData();
   const project = await createTestProject('Engines');
   projectId = project.id;
   slug = project.slug;
@@ -42,7 +42,7 @@ describe('the engine a database list shows', () => {
   });
 
   it('is sqlite once genara/sqlite, a local plugin, is enabled (benchmark: engine postgresql, provider sqlite)', async () => {
-    await getDb().localPlugin.create({ data: { id: 'local-sqlite', path: join(import.meta.dir, '../../../../plugins/sqlite'), kind: 'directory', plugin_id: 'genara/sqlite', created_at: new Date() } });
+    await getLocalDb().localPlugin.create({ data: { id: 'local-sqlite', path: join(import.meta.dir, '../../../../plugins/sqlite'), kind: 'directory', plugin_id: 'genara/sqlite', created_at: new Date() } });
     await getDb().pluginInstallation.update({ where: { id: `genara/sqlite-${projectId}` }, data: { enabled: true } });
     const list = bodyOf<Database[]>(await call('GET', path()));
     expect(list.find((row) => row.name === 'main')).toMatchObject({ kind: 'relational', engine: 'sqlite' });

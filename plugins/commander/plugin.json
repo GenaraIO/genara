@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/commander",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "displayName": "Commander CLI",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -9,8 +9,8 @@
   "vendor": "Genara",
   "category": "framework",
   "engines": {
-    "genara": "^2.6.0",
-    "spec": "^12.0.0"
+    "genara": "^2.7.0",
+    "spec": "^13.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [
@@ -36,14 +36,6 @@
   ],
   "contributes": {
     "options": [
-      {
-        "key": "groups",
-        "label": "App groups",
-        "description": "Each group of command line services in scope is one app in services/<name> with the commands of all of them: one package, one program. A service outside every group is an app of its own.",
-        "kind": "serviceGroups",
-        "default": [],
-        "maxGroups": 20
-      },
       {
         "key": "clients",
         "label": "REST clients",

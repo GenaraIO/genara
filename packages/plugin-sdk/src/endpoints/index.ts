@@ -19,7 +19,6 @@ export {
 export {
   collectProtectedEndpoints,
   WORLD_ACTOR_REF,
-  type AccessRule,
   type AccessSource,
   type ProtectedEndpoint,
 } from './access.js';

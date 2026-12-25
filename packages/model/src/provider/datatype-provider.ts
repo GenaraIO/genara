@@ -1,9 +1,3 @@
-// 1. findByVariables no not needed
-// 2. findByDataTypes yes
-// 3. findByEndpoints yes
-// 4. findByEvents no not needed
-// 4. findByProcesses yes
-// 5. findByServices yes
 
 import {
   ParameterLocation,
@@ -13,24 +7,25 @@ import {
   type Event,
   type ParameterDataTypeField,
   type ProjectSpecification,
+  type SpecFunction,
 } from "@/types/index.js";
 import { EndpointProvider } from "./endpoint-provider.js";
 import { EventProvider } from "./event-provider.js";
-import { ProcessProvider } from "./process-provider.js";
+import { FunctionProvider } from "./function-provider.js";
 
 // DataType provider for managing data types within projects
 export class DataTypeProvider {
   project!: ProjectSpecification;
   endpointProvider!: EndpointProvider;
-  processProvider!: ProcessProvider;
+  functionProvider!: FunctionProvider;
   eventProvider!: EventProvider;
   constructor(
     project: ProjectSpecification,
     endpointProvider: EndpointProvider,
-    processProvider: ProcessProvider,
+    functionProvider: FunctionProvider,
     eventProvider: EventProvider,
   ) {
-    this.processProvider = processProvider;
+    this.functionProvider = functionProvider;
     this.project = project;
     this.endpointProvider = endpointProvider;
     this.eventProvider = eventProvider;
@@ -79,44 +74,26 @@ export class DataTypeProvider {
   canDelete(dataTypeId: string): {
     canDelete: boolean;
     dataTypeRefs: Record<string, DataType>;
-    endpointRefs: Record<string, Endpoint>; // endpointId -> endpointName
-    eventRefs: Record<string, Event>; // eventId -> eventName
+    endpointRefs: Record<string, Endpoint>;
+    eventRefs: Record<string, Event>;
+    functionRefs: Record<string, SpecFunction>;
     message?: string;
   } {
+    const none = { dataTypeRefs: {}, endpointRefs: {}, eventRefs: {}, functionRefs: {} };
     const dataType = this.get(dataTypeId);
     if (dataType.isPredefined)
-      return {
-        canDelete: false,
-        dataTypeRefs: {},
-        endpointRefs: {},
-        eventRefs: {},
-        message: "You cannot delete predefined data types.",
-      };
+      return { canDelete: false, ...none, message: "You cannot delete predefined data types." };
 
-    const dtReferences = this.findDataTypeByDataType(dataTypeId);
-    const eventReferences = this.eventProvider.findByDatatype(dataTypeId);
-
-    const endpointReferences = this.endpointProvider.findByDataType(dataTypeId);
-    const reference_count =
-      Object.keys(dtReferences).length +
-      Object.keys(eventReferences).length +
-      Object.keys(endpointReferences).length;
-    if (reference_count > 0) {
-      return {
-        canDelete: false,
-        dataTypeRefs: dtReferences,
-        eventRefs: eventReferences,
-        endpointRefs: endpointReferences,
-        message: `Referenced by ${reference_count} other data type(s).`,
-      };
-    }
-
-    return {
-      canDelete: true,
-      dataTypeRefs: {},
-      eventRefs: {},
-      endpointRefs: {},
-    };
+    const dataTypeRefs = this.findDataTypeByDataType(dataTypeId);
+    const eventRefs = this.eventProvider.findByDatatype(dataTypeId);
+    const endpointRefs = this.endpointProvider.findByDataType(dataTypeId);
+    const functionRefs: Record<string, SpecFunction> = {};
+    for (const [id, fn] of Object.entries(this.functionProvider.list()))
+      if (fn.inputDataTypeId === dataTypeId || fn.outputDataTypeId === dataTypeId) functionRefs[id] = fn;
+    const count = [dataTypeRefs, eventRefs, endpointRefs, functionRefs].reduce((sum, refs) => sum + Object.keys(refs).length, 0);
+    if (count > 0)
+      return { canDelete: false, dataTypeRefs, eventRefs, endpointRefs, functionRefs, message: `Referenced by ${count} other element(s).` };
+    return { canDelete: true, ...none };
   }
 
   // Find data types by name (partial match)
@@ -386,10 +363,13 @@ export class DataTypeProvider {
     return filtered;
   }
 
-  findByProcess(processId: string): Record<string, DataType> {
-    const process = this.processProvider.get(processId);
-    // A job's process has no service whose data types it would share.
-    return process.serviceId ? this.findByService(process.serviceId) : {};
+  /** The data types a function takes and returns. */
+  findByFunction(functionId: string): Record<string, DataType> {
+    const fn = this.functionProvider.get(functionId);
+    const filtered: Record<string, DataType> = {};
+    for (const id of [fn.inputDataTypeId, fn.outputDataTypeId])
+      if (id && id in this.list()) filtered[id] = this.get(id);
+    return filtered;
   }
 }
 

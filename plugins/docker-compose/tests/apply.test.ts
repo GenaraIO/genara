@@ -5,13 +5,7 @@ import { dirname, join } from 'node:path';
 import type { ProjectSpecification } from '@genara-io/model';
 import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import {
-  assertDeterministic,
-  runStack,
-  stubSpec,
-  type StackInput,
-  withDatabase,
-} from '@genara-io/plugin-testing';
+import { assertDeterministic, connectionsOf, ep, runStack, type StackInput, stubSpec, withDatabase, workloadsOf } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module, { COMPOSE_ROOT } from '../src/apply';
@@ -71,16 +65,7 @@ function edgeSpec(): ProjectSpecification {
     path: '/',
     serviceId: 'svc-web',
   } as unknown as ProjectSpecification['endpoints'][string];
-  specData.accessControlAllowList = {
-    'acl-1': {
-      createdAt: now,
-      updatedAt: now,
-      endpointId: 'e-2',
-      actorType: 'SERVICE',
-      actorRef: 'svc-web',
-      allowed: true,
-    },
-  } as unknown as ProjectSpecification['accessControlAllowList'];
+  specData.connections = connectionsOf([ep('e-web'), ep('e-2')]);
   return specData;
 }
 
@@ -402,9 +387,10 @@ describe('genara/docker-compose', () => {
 
   it('gives a group of genara/nestjs the named URL even for one database, as genara/prisma reads it', async () => {
     const base = withTable(edgeSpec());
-    const nest = { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: { groups: [{ name: 'core', serviceIds: ['svc-api'] }] }, rules: {} }, serviceIds: [] };
+    const nest = { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] };
+    const workloads = workloadsOf([{ name: 'core', serviceIds: ['svc-api'] }]);
     const store = new MemoryStore();
-    const input = stack({ prisma: true, acknowledge: true, services: [{ id: 'svc-api' }, { id: 'svc-web' }], specData: { ...base, plugins: [...(base.plugins ?? []), nest] } as ProjectSpecification });
+    const input = stack({ prisma: true, acknowledge: true, services: [{ id: 'svc-api' }, { id: 'svc-web' }], specData: { ...base, workloads, plugins: [...(base.plugins ?? []), nest] } as ProjectSpecification });
     expect((await runStack(store, input)).errors).toEqual([]);
     const compose = store.read(`${COMPOSE_ROOT}/docker-compose.yaml`)!;
     expect(compose).toContain('  core:\n');
@@ -437,7 +423,7 @@ describe('genara/docker-compose', () => {
     expect(store.read(`${COMPOSE_ROOT}/README.md`)).toContain('Enforced by nothing');
   });
 
-  it('gives a shared database one container and says that a read-only arrow is not enforced', async () => {
+  it('gives a shared database one container and says that a read-only connection is not enforced', async () => {
     const specData = withDatabase(withDatabase(edgeSpec(), 'svc-api', 'shop'), 'svc-web', 'shop', 'read');
     const store = new MemoryStore();
     const result = await runStack(store, stack({ prisma: true, acknowledge: true, specData, services: [{ id: 'svc-api' }, { id: 'svc-web' }] }));
@@ -445,7 +431,7 @@ describe('genara/docker-compose', () => {
     const compose = store.read(`${COMPOSE_ROOT}/docker-compose.yaml`)!;
     expect(compose.split('  shop-db:\n    image: postgres:16').length - 1).toBe(1);
     expect(compose.split('DATABASE_URL: "postgresql://shop:${SHOP_DB_PASSWORD:?set it in .env}@shop-db:5432/shop"').length - 1).toBe(3);
-    expect(store.read(`${COMPOSE_ROOT}/README.md`)).toContain('a read-only arrow is not enforced here');
+    expect(store.read(`${COMPOSE_ROOT}/README.md`)).toContain('a read-only connection is not enforced here');
     expect(store.read(`${COMPOSE_ROOT}/.env.example`)).toContain('SHOP_DB_PASSWORD=');
   });
 
@@ -469,9 +455,10 @@ describe('genara/docker-compose', () => {
 
   it('mounts the SQLite file of a grouped service in its app when the group is not the whole project', async () => {
     const base = withTable(edgeSpec());
-    const nest = { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: { groups: [{ name: 'core', serviceIds: ['svc-api'] }] }, rules: {} }, serviceIds: [] };
+    const nest = { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] };
+    const workloads = workloadsOf([{ name: 'core', serviceIds: ['svc-api'] }]);
     const store = new MemoryStore();
-    const input = stack({ sqlite: true, acknowledge: true, services: [{ id: 'svc-api' }, { id: 'svc-web' }], specData: { ...base, plugins: [...(base.plugins ?? []), nest] } as ProjectSpecification });
+    const input = stack({ sqlite: true, acknowledge: true, services: [{ id: 'svc-api' }, { id: 'svc-web' }], specData: { ...base, workloads, plugins: [...(base.plugins ?? []), nest] } as ProjectSpecification });
     expect((await runStack(store, input)).errors).toEqual([]);
     const compose = store.read(`${COMPOSE_ROOT}/docker-compose.yaml`)!;
     const core = compose.slice(compose.indexOf('  core:\n'), compose.indexOf('\n  web-frontend:'));
@@ -517,7 +504,7 @@ describe('genara/docker-compose', () => {
     await assertDeterministic(stack({ prisma: true, migrations: true }));
   });
 
-  it('rewrites README.md when accessControlAllowList adds an internal edge', async () => {
+  it('rewrites README.md when a connection adds an internal edge', async () => {
     const store = new MemoryStore();
     await runStack(store, stack({ acknowledge: true }));
     expect(store.read(`${COMPOSE_ROOT}/README.md`)).not.toContain('EXPORTED ANYWAY');

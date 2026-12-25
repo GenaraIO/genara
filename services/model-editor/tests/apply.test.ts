@@ -10,11 +10,20 @@ import type { ApiRequest } from '../src/transport';
 function fakeApi(lists: Record<string, { id: string; name: string }[]>) {
   const writes: ApiRequest[] = [];
   let next = 0;
+  // Every end of a connection, as the server lists them; an endpoint is listed below its service, named or by id.
+  const readPalette = () => {
+    const services = lists[`${P}/services`] ?? [];
+    const endpoints = services.flatMap((service) => [service.id, service.name].flatMap((key) => lists[`${P}/services/${key}/endpoints`] ?? []).map((row: any) => ({ id: row.id, label: `${row.method ?? 'GET'} ${row.path}`, detail: service.name, serviceId: service.id })));
+    const functions = (lists[`${P}/functions`] ?? []).map((row: any) => ({ id: row.id, label: row.name, serviceId: services.find((service) => [service.id, service.name].includes(row.serviceId))?.id }));
+    const named = (list: string) => (lists[`${P}/${list}`] ?? []).map((row) => ({ id: row.id, label: row.name }));
+    return { services, endpoints, functions, databases: named('databases'), actors: [{ id: 'world', label: 'World' }, ...named('actors')] };
+  };
   const send = async (request: ApiRequest): Promise<unknown> => {
+    if (request.method === 'GET' && request.path === `${P}/flows/palette`) return readPalette();
     if (request.method === 'GET') return lists[request.path] ?? [];
     writes.push(request);
     if (request.method === 'POST') {
-      const row = { id: `id-${++next}`, name: (request.body as { name: string }).name };
+      const row = { ...(request.body as { name: string }), id: `id-${++next}` };
       (lists[request.path] ??= []).push(row);
       return row;
     }
@@ -82,6 +91,8 @@ describe('genara model apply', () => {
       [`${P}/services`]: [{ id: 's1', name: 'shop', baseUrl: '/', updatedAt: 1 }],
       [`${P}/data-types`]: [{ id: 'd1', name: 'Order', fields: [{ id: 'f1', name: 'id' }], updatedAt: 1 }, { id: 'd2', name: 'Basket', fields: [{ id: 'f2', name: 'id' }] }],
       [`${P}/databases`]: [{ id: 'b1', name: 'main', access: [{ serviceId: 's1' }], tables: 1 }, { id: 'b2', name: 'logs', access: [] }],
+      [`${P}/connections`]: [{ id: 'cn_1', from: { type: 'endpoint', id: 'e1' }, to: { type: 'database', id: 'b1' }, flows: [] }],
+      [`${P}/flows/palette`]: { services: [{ id: 's1', name: 'shop' }], endpoints: [{ id: 'e1', label: 'GET /a', detail: 'shop', serviceId: 's1' }], databases: [{ id: 'b1', label: 'main' }, { id: 'b2', label: 'logs' }] } as never,
       // This list does not show the values, so nothing can be said about them.
       [`${P}/enums`]: [{ id: 'e1', name: 'Color' }],
     };
@@ -94,7 +105,7 @@ describe('genara model apply', () => {
     };
     const model = readModelFile('shop.yaml', "services:\n  - {name: shop, baseUrl: /}\nenums:\n  - {name: Color, values: [red]}\ndata-types:\n  - {name: Order, fields: [id:STRING]}\n  - {name: Basket, fields: [id:STRING, note:STRING]}\ndatabases:\n  - {name: main, services: [shop]}\n  - {name: logs, services: [shop]}\n");
     const changes = await applyModel(model, 'shop', send);
-    expect(changes.map((change) => `${change.action} ${change.name}`)).toEqual(['unchanged shop', 'update Color', 'unchanged Order', 'update Basket', 'unchanged main', 'unchanged logs', 'unchanged main to shop', 'link logs to shop']);
+    expect(changes.map((change) => `${change.action} ${change.name}`)).toEqual(['unchanged shop', 'update Color', 'unchanged Order', 'update Basket', 'unchanged main', 'unchanged logs', 'unchanged 1 endpoint or function of shop to main', 'connect 1 endpoint or function of shop to logs']);
   });
 
   it('removes the index and the reference a table no longer lists, and says so (benchmark)', async () => {
@@ -151,13 +162,13 @@ describe('genara model apply', () => {
     await expect(applyModel(readModelFile('x.yaml', 'endpoints:\n  - {name: List, path: /a}\n'), 'shop', two.send)).rejects.toThrow('endpoints List names no service');
   });
 
-  it('says what a service is and lets the links wait when endpoints name none of several', async () => {
+  it('says what a service is and lets the connections wait when endpoints name none of several', async () => {
     const api = fakeApi({});
     const file = 'services:\n  - {name: a}\n  - {name: b}\ndatabases:\n  - {name: shop, services: [a, b]}\nendpoints:\n  - {name: List, path: /a}\n  - {name: Get, path: /b, service: b}\n';
     const refused = await applyModel(readModelFile('x.yaml', file), 'shop', api.send).catch((error: CliError) => error);
     expect(refused).toMatchObject({ code: 'usage', hint: expect.stringContaining('A service is one program with a port of its own, for any number of resources.') });
     expect((refused as CliError).message).toBe('1 entry was refused, 5 applied:\n  - endpoints List names no service\n  waiting for what was refused above: databases shop to a');
-    expect(api.writes.filter((write) => write.path.endsWith('/links')).map((write) => (write.body as { serviceId: string }).serviceId)).toEqual(['b']);
+    expect(api.writes.filter((write) => write.path.endsWith('/connections'))).toHaveLength(1);
   });
 
   it('writes a resource out as its table, data types and endpoints, also below its service', async () => {
@@ -177,13 +188,13 @@ describe('genara model apply', () => {
     expect(api.writes.map((write) => `${write.method} ${write.path}`)).toEqual([`PATCH ${path}/e1`]);
   });
 
-  it('creates a table after those it refers to, tables that refer to each other in two steps, and links the database last', async () => {
+  it('creates a table after those it refers to, tables that refer to each other in two steps, and connects the database last', async () => {
     const api = fakeApi({});
     const file = 'tables:\n  - {name: loans, columns: [id:uuid pk, book_id:uuid ref=books]}\n  - {name: books, columns: [id:uuid pk]}\n  - {name: people, columns: [id:uuid pk, boss_id:uuid? ref=people]}\ndatabases:\n  - {name: library, services: [api]}\nservices:\n  - {name: api}\nendpoints:\n  - {name: List, path: /a}\n';
     const changes = await applyModel(readModelFile('x.yaml', file), 'shop', api.send);
-    expect(changes.map((change) => `${change.action} ${change.name}`)).toEqual(['create api', 'create library', 'create books', 'create loans', 'create people', 'update people', 'create List', 'link library to api']);
+    expect(changes.map((change) => `${change.action} ${change.name}`)).toEqual(['create api', 'create library', 'create books', 'create loans', 'create people', 'update people', 'create List', 'connect 1 endpoint or function of api to library']);
     expect(api.writes.find((write) => (write.body as { name?: string }).name === 'people')!.body).toEqual({ name: 'people', databaseId: 'library', columns: ['id:uuid pk', 'boss_id:uuid?'] });
-    expect(api.writes.at(-1)).toEqual({ method: 'POST', path: `${P}/databases/library/links`, body: { serviceId: 'api', access: 'readwrite' } });
+    expect(api.writes.at(-1)).toEqual({ method: 'POST', path: `${P}/connections`, body: { from: { type: 'endpoint', id: 'id-6' }, to: { type: 'database', id: 'id-2' }, access: 'readwrite' } });
   });
 
   it('applies what it can and names every refused entry at the end', async () => {
@@ -207,11 +218,10 @@ describe('genara model apply', () => {
     await expect(refused).rejects.toThrow('1 entry was refused, 0 applied:\n  - data-types Book: bad field\n  waiting for what was refused above: endpoints List');
   });
 
-  it('counts the link of a refused database as waiting, not as a second refusal (benchmark)', async () => {
+  it('counts the connections of a refused database as waiting, not as a second refusal (benchmark)', async () => {
     const send = async (request: ApiRequest): Promise<unknown> => {
       if (request.method === 'GET') return [];
       if (request.path.endsWith('/databases')) throw new CliError('usage', 'bad name');
-      if (request.path.endsWith('/links')) throw new CliError('not_found', 'no database shop_db');
       return { id: 'x' };
     };
     const refused = applyModel(readModelFile('x.yaml', 'services:\n  - {name: shop}\ndatabases:\n  - {name: shop_db, services: [shop]}\n'), 'shop', send);
@@ -244,7 +254,7 @@ describe('genara model apply', () => {
     const tables = ['authors', 'articles'].map((name) => ({ id: `t-${name}`, name, columns: [{ id: 'id', name: 'id', primaryKey: true }] }));
     const api = fakeApi({});
     const changes = await applyModel(readModelFile('model.yaml', yaml), 'shop', async (request) => api.send(await expandShortForms(request, async () => tables)));
-    expect(changes).toHaveLength(28);
+    expect(changes).toHaveLength(31);
     expect(api.writes.find((write) => (write.body as { name?: string }).name === 'articles')!.body).toMatchObject({ foreignKeys: [{ columnIds: ['author_id'], targetTableId: 't-authors', targetColumnIds: ['id'] }] });
     const written = JSON.stringify(api.writes);
     expect(written).toContain('"unique":true');
@@ -259,5 +269,69 @@ describe('formatChanges', () => {
     expect(formatChanges([change('services', 'shop')], true)).toEqual(['  would create   services shop']);
     const names = Array.from({ length: 10 }, (_, index) => `T${index}`);
     expect(formatChanges([change('services', 'shop'), ...names.map((name) => change('data-types', name))])).toEqual(['  created        services shop', `  created        data-types ${names.join(', ')}`]);
+  });
+});
+
+describe('the connections of a model file', () => {
+  const FILE = `services:
+  - {name: shop, callers: [World], flow: shop}
+databases:
+  - {name: main, services: [shop]}
+endpoints:
+  - {name: list, path: /a}
+  - {name: add, method: POST, path: /a, callers: ['GET /b'], flow: adding}
+  - {name: hidden, path: /b, callers: []}
+functions:
+  - {name: charge, input: Card, callers: ['POST /a']}
+connections:
+  - {from: charge, to: main, access: read}
+`;
+  const bodiesOf = (writes: ApiRequest[], list: string) => writes.filter((write) => write.path === `${P}/${list}`).map((write) => write.body as any);
+
+  it('lets the callers in, connects what a service has with its database, and draws each on its flow', async () => {
+    const api = fakeApi({});
+    const changes = await applyModel(readModelFile('x.yaml', FILE), 'shop', api.send);
+    expect(changes.filter((change) => change.resource === 'connections').map((change) => change.name)).toEqual(['World to 1 endpoint of shop', 'GET /b to 1 endpoint of shop', 'POST /a to charge', '4 endpoints and functions of shop to main', 'charge to main']);
+    expect(bodiesOf(api.writes, 'flows')).toEqual([{ name: 'shop' }, { name: 'adding' }]);
+    expect(bodiesOf(api.writes, 'connections').filter((body) => body.from.type === 'actor')).toHaveLength(1);
+    expect(bodiesOf(api.writes, 'functions')[0]).toEqual({ name: 'charge', serviceId: 'shop', inputDataTypeId: 'Card' });
+    expect(JSON.stringify(api.writes.filter((write) => !write.path.endsWith('/connections')))).not.toContain('callers');
+  });
+
+  it('writes no connection a second time', async () => {
+    const lists = {};
+    await applyModel(readModelFile('x.yaml', FILE), 'shop', fakeApi(lists).send);
+    // The server lists the flows of a connection by name.
+    for (const row of (lists as any)[`${P}/connections`]) row.flows = (lists as any)[`${P}/flows`].filter((flow: any) => flow.id === row.flowId);
+    const again = fakeApi(lists);
+    const changes = await applyModel(readModelFile('x.yaml', FILE), 'shop', again.send);
+    expect(changes.filter((change) => change.resource === 'connections').every((change) => change.action === 'unchanged')).toBe(true);
+    expect(bodiesOf(again.writes, 'connections')).toEqual([]);
+  });
+
+  it('writes none with --plan, and refuses a caller nobody knows and a connection without two ends', async () => {
+    const api = fakeApi({});
+    const changes = await applyModel(readModelFile('x.yaml', FILE), 'shop', api.send, { plan: true });
+    expect(changes.some((change) => change.action === 'connect')).toBe(true);
+    expect(api.writes).toEqual([]);
+    const file = 'services:\n  - {name: shop, callers: [editr]}\nactors:\n  - {name: editor}\nendpoints:\n  - {name: list, path: /a}\n';
+    await expect(applyModel(readModelFile('x.yaml', file), 'shop', fakeApi({}).send)).rejects.toMatchObject({ message: 'callers editr of shop: nothing called "editr"', hint: expect.stringContaining('actor editor') });
+    expect(() => readModelFile('x.yaml', 'connections:\n  - {from: a}\n')).toThrow('x.yaml: entry 1 of connections has no from and to');
+  });
+});
+
+describe('functions and workloads', () => {
+  it('writes functions flat with their service in the body, and a workload with its services', async () => {
+    const api = fakeApi({
+      [`${P}/services`]: [{ id: 's1', name: 'billing' }, { id: 's2', name: 'orders' }],
+      [`${P}/functions`]: [{ id: 'f1', name: 'charge', serviceId: 's2' } as { id: string; name: string }, { id: 'f2', name: 'refund', serviceId: 's1' } as { id: string; name: string }],
+    });
+    const model = readModelFile('shop.yaml', 'functions:\n  - {service: billing, name: charge, outputDataTypeId: Invoice}\n  - {service: billing, name: refund}\nworkloads:\n  - {name: shop, services: [billing, orders]}\n');
+    const changes = await applyModel(model, 'shop', api.send);
+    // orders has a charge of its own: billing's is new.
+    expect(changes.map((change) => `${change.action} ${change.resource} ${change.name}`)).toEqual(['create workloads shop', 'create functions charge', 'update functions refund']);
+    expect(api.writes.map((write) => `${write.method} ${write.path}`)).toEqual([`POST ${P}/workloads`, `POST ${P}/functions`, `PATCH ${P}/functions/f2`]);
+    expect(api.writes[0]!.body).toEqual({ name: 'shop', serviceIds: ['billing', 'orders'] });
+    expect(api.writes[1]!.body).toEqual({ name: 'charge', outputDataTypeId: 'Invoice', serviceId: 'billing' });
   });
 });

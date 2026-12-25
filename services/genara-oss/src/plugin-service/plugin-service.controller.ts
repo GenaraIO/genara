@@ -32,9 +32,4 @@ export class PluginServiceController {
   publish(@Body() body: PublishArtifact): Promise<PublishedVersion> {
     return this.service.publish(body);
   }
-
-  @Post('/local')
-  registerLocalPlugin(): Promise<void> {
-    return this.service.registerLocalPlugin();
-  }
 }

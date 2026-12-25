@@ -50,8 +50,8 @@ export function collectLocalPlugins(rows: { id: string | null; path: string }[])
 /** Everything the local_plugin table points at, with its folders. */
 export async function readLocalPlugins(): Promise<LocalPlugins> {
   // Loaded here, not at the top: the command line renders from a spec file without the SQLite driver.
-  const { getDb } = await import('../db');
-  return collectLocalPlugins(await getDb().localPlugin.findMany({ orderBy: { created_at: 'asc' } }));
+  const { getLocalDb } = await import('../db');
+  return collectLocalPlugins(await getLocalDb().localPlugin.findMany({ orderBy: { created_at: 'asc' } }));
 }
 
 /** Everything the local_plugin table points at; later rows overlay earlier ones of the same id. */
