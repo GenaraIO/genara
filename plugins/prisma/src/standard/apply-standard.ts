@@ -3,7 +3,7 @@ import { TYPESCRIPT } from '@genara-io/plugin-sdk/declaration';
 import { listServiceFiles } from '../service-files.js';
 import { inUnit, optionsFor, referenceOf, type Unit } from '../units.js';
 import { planMethod } from './plan.js';
-import { writeStandardMethods, type Client } from './render.js';
+import { writeStandardMethods, type Client, type Outcome } from './render.js';
 
 /** The database files an app reaches, each with the client its services hold for it. */
 export type StandardSource = { file: DatabaseFile; client: Client };
@@ -20,20 +20,37 @@ export const sortIds = (schema: string): string => schema.replaceAll(' @id @defa
 const buildPlaceholder = (endpoint: ResolvedEndpoint): string =>
   `throw new Error(${TYPESCRIPT.stringLiteral(`${endpoint.method} /${endpoint.path.map((segment) => ('text' in segment ? segment.text : `:${segment.param}`)).join('/')} is not implemented`)});`;
 
-type FileOutcome = { path: string; written: string[]; open: string[] };
+type FileOutcome = { path: string; written: Outcome['written']; open: string[] };
 
-const listOpen = (outcomes: FileOutcome[]): string =>
-  outcomes.filter(({ open }) => open.length > 0).map(({ path, open }) => `- \`${path}\`: ${open.map((name) => `\`${name}\``).join(', ')}`).join('\n');
+const NOTE = `${TITLE}
 
-function buildNote(outcomes: FileOutcome[]): string {
-  const open = listOpen(outcomes);
-  return `${TITLE}
-
-The methods that only create, list, get, update or delete the rows of a table are written${open ? ': every one that is not in the list below' : ''}.
+The methods that only create, list, get, update or delete the rows of a table are written; the list of endpoints says where.
 An unknown id, in the path or in the body, answers 404. A list is sorted by \`created_at\` where the table has it, then by
 the id, which is by creation too; a page has 20 entries without a \`limit\`. They know what the model says and no other
-rule: put yours into them, a pull keeps your edits.
-${open ? `\nYours to write, each says \`is not implemented\` until then:\n\n${open}\n` : ''}`;
+rule: put yours into them, a pull keeps your edits. What is listed one by one below is yours to write and says
+\`is not implemented\` until then.
+`;
+
+/** The endpoints of genara/nestjs, one by one only where there is something to write: a long README is not read. */
+export function shortenEndpoints(section: string, outcomes: FileOutcome[]): string {
+  const complete: string[] = [];
+  let next = section;
+  for (const { path, written, open } of outcomes) {
+    const title = `\`${path}\``;
+    const start = next.split('\n').indexOf(title);
+    if (written.length === 0 || start === -1) continue;
+    const lines = next.split('\n');
+    const found = lines.findIndex((line, index) => index > start && line.startsWith('`src/'));
+    const end = found === -1 ? lines.length : found;
+    const left = lines.slice(start + 1, end).filter((line) => line.startsWith('- ') && !written.some(({ name }) => line.includes(`\`${name}(`)));
+    const values = open.filter((name) => !left.some((line) => line.includes(`\`${name}(`))).map((name) => `- \`${name}(row)\`: what the answer holds and the row does not`);
+    const own = [...left, ...values];
+    if (own.length === 0) complete.push(path);
+    const block = own.length === 0 ? [] : [`${title}: ${written.map(({ kind }) => kind).join(', ')} ${written.length === 1 ? 'is' : 'are'} written`, '', ...own, ''];
+    next = [...lines.slice(0, start), ...block, ...lines.slice(end)].join('\n');
+  }
+  if (complete.length === 0) return next;
+  return `${next.trimEnd()}\n\nComplete, every endpoint is written: ${complete.map((path) => `\`${path}\``).join(', ')}\n`;
 }
 
 /** Writes the methods of the service classes that only do to a table what method and path of their endpoint say. */
@@ -73,6 +90,5 @@ export async function applyStandardMethods(ctx: PluginContext, unit: Unit, sourc
   const readme = await ctx.workspace.read(readmePath);
   if (readme === null || readme.includes(TITLE)) return;
   const at = readme.indexOf('## Endpoints');
-  const note = buildNote(outcomes);
-  await ctx.workspace.write(readmePath, at === -1 ? `${readme.trimEnd()}\n\n${note}` : `${readme.slice(0, at)}${note}\n${readme.slice(at)}`);
+  await ctx.workspace.write(readmePath, at === -1 ? `${readme.trimEnd()}\n\n${NOTE}` : `${readme.slice(0, at)}${NOTE}\n${shortenEndpoints(readme.slice(at), outcomes)}`);
 }

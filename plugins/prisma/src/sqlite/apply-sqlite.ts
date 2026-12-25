@@ -120,8 +120,16 @@ const README_TITLE = '## Database';
 
 const isOptional = (link: Link): boolean => link.columns.some((name) => link.ownerTable.columns.find((column) => column.name === name)?.nullable);
 
+// More tables or references than this are told by their rule instead of one by one: a long README is not read.
+const LISTED = 12;
+
 /** What a delete does to the rows that refer to the deleted one: a line per effect with the columns that have it. */
 function describeDeletes(links: Link[]): string {
+  if (links.length > LISTED) {
+    return `The delete of a row others refer to answers 409. \`on-delete=\` at the column in the model changes it: \`cascade\` deletes those
+rows too, \`set-null\` empties the column, which an optional one does without it.
+`;
+  }
   const list = (wanted: string[]): string =>
     links
       // Without an action a required reference refuses the delete and an optional one is cleared, as genara/sqlite writes it.
@@ -148,13 +156,14 @@ function addDatabaseNote(readme: string, files: DatabaseFile[], tables: NonNulla
       .filter((table) => file.databaseIds.includes(table.databaseId))
       .map((table) => `\`${clientModel(table.name)}\``)
       .sort();
-    return `- ${file.name}: the class \`${className(file.name)}\` in \`src/${file.name}.prisma.service.ts\`, address in \`${envKey(file.name)}\`${single ? ' or `DATABASE_URL`' : ''}. In a service \`this.${fieldName(file.name)}.<model>\`, with the models ${models.join(', ')}`;
+    return `- ${file.name}: the class \`${className(file.name)}\` in \`src/${file.name}.prisma.service.ts\`, address in \`${envKey(file.name)}\`${single ? ' or `DATABASE_URL`' : ''}. In a service \`this.${fieldName(file.name)}.<model>\`, with the models ${models.length > LISTED ? `named like the tables in camelCase, such as ${models.slice(0, 3).join(', ')}` : models.join(', ')}`;
   });
   const links = files.flatMap((file) => planGroup(file.databaseIds, tables).links);
   const section = `${README_TITLE}
 
 The service holds a Prisma client per database file, one model per table with the usual methods (\`findMany\`,
-\`findUnique\`, \`create\`, \`update\`, \`delete\`, \`count\`) and types. Fields are named like the columns. Each client is
+\`findUnique\`, \`create\`, \`update\`, \`delete\`, \`count\`) and types. Fields are named like the columns, relations like the
+table they lead to: \`include: { <table>: true }\`, a second one to the same table \`<table>_by_<column>\`. Each client is
 a class of this project that reads its address when it is created; the package \`@prisma/client\` holds no client here.
 A query that breaks a \`unique\` column or a reference answers 409, an update or delete of a missing row 404;
 the log of the server then names the query and the reason.

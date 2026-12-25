@@ -1,12 +1,12 @@
 import { HELPERS, mergeImports, readElements, readImports, withImports } from '@genara-io/plugin-sdk';
 import { buildModelName } from '../sqlite/plan.js';
-import type { Answer, Pair, Reference, StandardMethod } from './plan.js';
+import type { Answer, Reference, StandardMethod } from './plan.js';
 
 /** The client of a service: the property that holds it and the module of its model types, seen from the folder of a resource. */
 export type Client = { field: string; models: string };
 
-/** What was written into one service class, and what is still to do there. */
-export type Outcome = { source: string; written: string[]; open: string[] };
+/** What was written into one service class, a handler each with what it does, and the names of what is still to do there. */
+export type Outcome = { source: string; written: { name: string; kind: StandardMethod['kind'] }[]; open: string[] };
 
 const NEST = '@nestjs/common';
 // A list answers this many rows when the caller names no limit.
@@ -26,7 +26,20 @@ const indent = (lines: string[], by = '  '): string[] => lines.map((line) => (li
 /** Takes a row to its answer: a function, or a method when something has to be computed. */
 const buildAnswer = (answer: Answer, row: string): string => (answer.computed.length > 0 ? `this.to${typeOf(answer.type)}(${row})` : `to${typeOf(answer.type)}(${row})`);
 
-const buildData = (body: Pair[]): string[] => ['data: {', ...indent(body.map((pair) => `${pair.column}: ${pair.write},`)), '},'];
+type Change = Extract<StandardMethod, { kind: 'create' | 'update' }>;
+
+const isChange = (method: StandardMethod): method is Change => method.kind === 'create' || method.kind === 'update';
+
+const inputOf = (method: Change): string => typeOf((method.endpoint.inputs.body ?? method.endpoint.inputs.form)!.name);
+
+/** The columns a body fills. Apart from the method, so a new field merges where rules of one's own stand around the query. */
+const buildReader = (method: Change): string[] => [
+  `function from${inputOf(method)}(body: ${inputOf(method)}) {`,
+  '  return {',
+  ...indent(method.body.map((pair) => `${pair.column}: ${pair.write},`), '    '),
+  '  };',
+  '}',
+];
 
 const checkName = (method: StandardMethod & { answer: Answer }): string => `check${typeOf(method.answer.type)}References`;
 
@@ -37,12 +50,10 @@ function buildBody(method: StandardMethod, client: Client, id: string): string[]
   if (method.kind === 'get') {
     return [`const row = await ${model}.findUnique({ ${where} });`, 'if (!row) throw new NotFoundException();', `return ${buildAnswer(method.answer, 'row')};`];
   }
-  if (method.kind === 'create' || method.kind === 'update') {
+  if (isChange(method)) {
     return [
       ...(method.references.length > 0 ? [`await this.${checkName(method)}(body);`] : []),
-      `const row = await ${model}.${method.kind}({`,
-      ...indent([...(method.kind === 'update' ? [`${where},`] : []), ...buildData(method.body)]),
-      '});',
+      `const row = await ${model}.${method.kind}({ ${method.kind === 'update' ? `${where}, ` : ''}data: from${inputOf(method)}(body) });`,
       `return ${buildAnswer(method.answer, 'row')};`,
     ];
   }
@@ -105,11 +116,12 @@ const uniqueBy = <T>(items: T[], key: (item: T) => string): T[] => [...new Map(i
 export function writeStandardMethods(source: string, methods: StandardMethod[], client: Client, placeholderOf: (method: StandardMethod) => string): Outcome {
   let next = source;
   const done: StandardMethod[] = [];
-  const written: string[] = [];
+  const written: Outcome['written'] = [];
   for (const method of methods) {
     const owner = readElements(next).flatMap((element) => element.members).find((member) => member.text.includes(placeholderOf(method)));
     // One type is taken from one table only.
-    const isTaken = method.kind !== 'delete' && done.some((other) => other.kind !== 'delete' && other.answer.type === method.answer.type && other.table.name !== method.table.name);
+    const others = done.filter((other) => other.table.name !== method.table.name);
+    const isTaken = method.kind !== 'delete' && others.some((other) => (other.kind !== 'delete' && other.answer.type === method.answer.type) || (isChange(other) && isChange(method) && inputOf(other) === inputOf(method)));
     if (!owner || isTaken) continue;
     // The first parameter, which is the one of the path.
     const id = /\(\s*(\w+)\s*:/.exec(owner.text)?.[1] ?? 'id';
@@ -117,19 +129,19 @@ export function writeStandardMethods(source: string, methods: StandardMethod[], 
     const text = owner.text.replace(`    ${placeholderOf(method)}`, () => indent(buildBody(method, client, id), '    ').join('\n'));
     next = next.slice(0, owner.start) + text + next.slice(owner.end);
     done.push(method);
-    written.push(owner.name);
+    written.push({ name: owner.name, kind: method.kind });
   }
   if (done.length === 0) return { source, written, open: listOpen(source) };
 
   const answers = uniqueBy(done.flatMap((method) => (method.kind === 'delete' ? [] : [{ answer: method.answer, table: method.table.name }])), ({ answer }) => answer.type);
   const checks = new Map<string, Reference[]>();
   for (const method of done) {
-    if ((method.kind !== 'create' && method.kind !== 'update') || method.references.length === 0) continue;
+    if (!isChange(method) || method.references.length === 0) continue;
     checks.set(checkName(method), uniqueBy([...(checks.get(checkName(method)) ?? []), ...method.references], (reference) => reference.field));
   }
   const mappers = answers.map(({ answer, table }) => ({ answer, lines: buildMapper(answer, table) }));
   const members = [...[...checks].map(([name, references]) => buildCheck(name, references, client)), ...mappers.filter(({ answer }) => answer.computed.length > 0).map(({ lines }) => lines)];
-  const functions = mappers.filter(({ answer }) => answer.computed.length === 0).map(({ lines }) => lines);
+  const functions = [...uniqueBy(done.filter(isChange), inputOf).map(buildReader), ...mappers.filter(({ answer }) => answer.computed.length === 0).map(({ lines }) => lines)];
 
   const brace = readElements(next).find((element) => element.kind === 'class')!.end - 1;
   const inside = members.map((lines) => `\n${indent(lines).join('\n')}\n`).join('');

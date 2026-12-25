@@ -10,6 +10,7 @@ import sqliteModule from '@genara/sqlite/src/apply';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
 import { planMethod, type StandardMethod } from '../src/standard/plan';
+import { shortenEndpoints } from '../src/standard/apply-standard';
 import { writeStandardMethods } from '../src/standard/render';
 import { sortIds } from '../src/standard/apply-standard';
 
@@ -132,11 +133,13 @@ describe('the code of the standard methods', () => {
 
   it('fills the methods it knows and names the others', () => {
     const { source, written, open } = write(CLASS, spec);
-    expect(written).toEqual(['createArticle', 'getArticle']);
+    expect(written).toEqual([{ name: 'createArticle', kind: 'create' }, { name: 'getArticle', kind: 'get' }]);
     expect(open).toEqual(['publishArticle']);
     expect(source).toContain("import { Injectable, NotFoundException } from '@nestjs/common';");
     expect(source).toContain("import type { ArticlesModel } from '../../prisma/models';");
-    expect(source).toContain('    await this.checkArticleReferences(body);\n    const row = await this.db.articles.create({\n      data: {\n        title: body.title,\n        author_id: body.authorId,\n        due: body.due && new Date(body.due),\n      },\n    });\n    return toArticle(row);');
+    expect(source).toContain('    await this.checkArticleReferences(body);\n    const row = await this.db.articles.create({ data: fromInput(body) });\n    return toArticle(row);');
+    // The columns stand apart from the query, so a new field merges into a create that was edited.
+    expect(source).toContain('function fromInput(body: Input) {\n  return {\n    title: body.title,\n    author_id: body.authorId,\n    due: body.due && new Date(body.due),\n  };\n}');
     // The name of the parameter is the one of the class.
     expect(source).toContain('findUnique({ where: { id: articleId } })');
     expect(source).toContain('    due: row.due?.toISOString().slice(0, 10) ?? null,\n');
@@ -158,6 +161,21 @@ describe('the code of the standard methods', () => {
 
   it('makes ids that sort by creation, and leaves other keys alone', () => {
     expect(sortIds('  id String @id @default(uuid()) @db.Uuid\n  ref String @default(uuid())')).toBe('  id String @id @default(uuid(7)) @db.Uuid\n  ref String @default(uuid())');
+  });
+});
+
+describe('the endpoints in the README', () => {
+  const section = '## Endpoints\n\n`src/a/a.service.ts`\n\n- `POST /a`: `createA(body: A)` answers 201\n- `POST /a/:id/go`: `goA(id: string)` answers 200\n\n`src/b/b.service.ts`\n\n- `GET /b`: `listBs()` answers 200\n\n`src/c/c.service.ts`\n\n- `GET /c`: `reportC()` answers 200\n';
+
+  it('names one by one only what is still to be written', () => {
+    const outcomes = [
+      { path: 'src/a/a.service.ts', written: [{ name: 'createA', kind: 'create' as const }], open: ['goA', 'computeA'] },
+      { path: 'src/b/b.service.ts', written: [{ name: 'listBs', kind: 'list' as const }], open: [] },
+      { path: 'src/c/c.service.ts', written: [], open: ['reportC'] },
+    ];
+    expect(shortenEndpoints(section, outcomes)).toBe(
+      '## Endpoints\n\n`src/a/a.service.ts`: create is written\n\n- `POST /a/:id/go`: `goA(id: string)` answers 200\n- `computeA(row)`: what the answer holds and the row does not\n\n`src/c/c.service.ts`\n\n- `GET /c`: `reportC()` answers 200\n\nComplete, every endpoint is written: `src/b/b.service.ts`\n',
+    );
   });
 });
 
@@ -199,12 +217,13 @@ describe('genara/prisma with the option standardMethods', () => {
     const result = await runStack(store, buildInput(true));
     expect(result.errors).toEqual([]);
     const source = store.read(SERVICE)!;
-    expect(source).toContain('const row = await this.billingApiPrisma.customers.create({\n      data: {\n        display_name: body.displayName,\n        active: body.active,\n      },\n    });\n    return toCustomerAnswer(row);');
+    expect(source).toContain('const row = await this.billingApiPrisma.customers.create({ data: fromCustomer(body) });\n    return toCustomerAnswer(row);');
     expect(source).toContain('await this.billingApiPrisma.customers.delete({ where: { id } });');
     expect(source).toContain("throw new Error('POST /customers/:id/ban is not implemented');");
     const readme = store.read('services/billing-api/README.md')!;
-    expect(readme).toContain('are written: every one that is not in the list below.\n');
-    expect(readme).toMatch(/Yours to write[^\n]+\n\n- `src\/customers\/customers\.service\.ts`: [^\n]*`banCustomer`/);
+    expect(readme).toContain('`src/customers/customers.service.ts`: create, delete are written\n\n- `GET /customers/:id`: `getCustomer(');
+    expect(readme).not.toContain('`createCustomer(');
+    expect(readme).toContain(': `banCustomer(id: string)` answers 201');
     expect(readme.indexOf('## Written methods')).toBeLessThan(readme.indexOf('## Endpoints'));
     expect(Object.values(result.reports).flatMap((report) => report.log).some((line) => line.includes('services/billing-api/src: 2 standard methods are written'))).toBe(true);
     expect(store.read('services/billing-api/prisma/billing-api/schema.prisma')).toContain('@id @default(uuid(7))');
