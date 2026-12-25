@@ -8,6 +8,8 @@ import { translate, useT } from "@/i18n";
 import type { ResourceResponse } from "@core/schemas/resource";
 import { projectRef, ROUTES } from "@/utils/routes";
 import { useResourceMutations } from "../../hooks";
+import { DELETE_HINT, kindOf } from "../../kinds";
+import DeleteDatabaseDialog from "../DeleteDatabaseDialog/DeleteDatabaseDialog";
 import styles from "./DatabaseModal.module.scss";
 
 type Props = { projectId: string; database: ResourceResponse; onClose: () => void };
@@ -35,6 +37,9 @@ export default function DatabaseModal({ projectId, database, onClose }: Props) {
           <Modal.Close />
         </Modal.Header>
         <Modal.Body>
+          <Link className={styles.page} href={ROUTES.projectDatabase(projectRef(projectSlug), database.id)}>
+            {t("edit.open")}
+          </Link>
           <Textbox.Root label={t("settings.name")} errorText={form.fieldErrors.name}>
             <Textbox.InputWrapper className="input-secondary" hasError={!!form.fieldErrors.name}>
               <Textbox.Input value={name} onChange={(event) => setName(event.target.value)} aria-invalid={!!form.fieldErrors.name} autoFocus />
@@ -46,7 +51,11 @@ export default function DatabaseModal({ projectId, database, onClose }: Props) {
           </Textbox.Root>
         </Modal.Body>
         <Modal.Footer>
-          <Link className={styles.page} href={ROUTES.projectDatabase(projectRef(projectSlug), database.id)}>{t("edit.open")}</Link>
+          <Modal.Delete disabled={form.isSubmitting}>
+            {(close) => (
+              <DeleteDatabaseDialog projectId={projectId} kind="databases" resource={database} message={t(DELETE_HINT[kindOf(database)])} onClose={close} onDeleted={form.close} />
+            )}
+          </Modal.Delete>
           <Modal.Actions>
             <button type="button" className="secondary-button medium-button" onClick={form.close}>
               {tCommon("action.cancel")}

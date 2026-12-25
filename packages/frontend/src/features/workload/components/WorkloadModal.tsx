@@ -6,6 +6,7 @@ import { useServices } from "@/features/service";
 import { translate, useT } from "@/i18n";
 import type { WorkloadResponse } from "@core/schemas/connection";
 import { useWorkloadMutations } from "../hooks";
+import DeleteWorkloadDialog from "./DeleteWorkloadDialog";
 
 type Props = { projectId: string; workload?: WorkloadResponse; workloads: WorkloadResponse[]; onClose: () => void };
 
@@ -63,6 +64,11 @@ export default function WorkloadModal({ projectId, workload, workloads, onClose 
           </Textbox.Root>
         </Modal.Body>
         <Modal.Footer>
+          {workload && (
+            <Modal.Delete disabled={form.isSubmitting}>
+              {(close) => <DeleteWorkloadDialog projectId={projectId} workload={workload} onClose={close} onDeleted={form.close} />}
+            </Modal.Delete>
+          )}
           <Modal.Actions>
             <button className="secondary-button medium-button" onClick={form.close}>
               {t("cancel")}

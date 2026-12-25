@@ -8,9 +8,9 @@ import { apiErrorMessage } from "@/utils/apiError";
 import type { ActorResponse } from "@core/schemas/connection";
 import { useActorCanDelete, useActorMutations } from "../hooks";
 
-type Props = { projectId: string; actor: ActorResponse; onClose: () => void };
+type Props = { projectId: string; actor: ActorResponse; onClose: () => void; onDeleted?: () => void };
 
-export default function DeleteActorDialog({ projectId, actor, onClose }: Props) {
+export default function DeleteActorDialog({ projectId, actor, onClose, onDeleted }: Props) {
   const t = useT("connection");
   const tCommon = useT("common");
   const { remove } = useActorMutations(projectId);
@@ -25,6 +25,7 @@ export default function DeleteActorDialog({ projectId, actor, onClose }: Props) 
       await remove.mutateAsync({ id: actor.id, ...(cascade && plan ? { plan } : {}) });
       toast.success(translate("connection", "actors.deleted", { name: actor.name }));
       onClose();
+      onDeleted?.();
     } catch (e) {
       toast.error(apiErrorMessage(e, "ERR_CLIENT_ACTOR_SAVE_FAILED"));
     }

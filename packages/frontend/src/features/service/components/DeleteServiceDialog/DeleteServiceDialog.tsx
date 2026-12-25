@@ -2,23 +2,22 @@
 
 import { useState } from "react";
 import { ConfirmDialog, ReferencesPanel, TypeToConfirm } from "@/components/ui";
-import { useServiceCanDelete, useServiceMutations, type ServiceResponse } from "@/features/service";
 import { translate, useT } from "@/i18n";
 import { toast } from "@/store/toastStore";
 import { apiErrorMessage } from "@/utils/apiError";
-import { useAppRouter, type ProjectRef } from "@/utils/routes";
+import { useServiceCanDelete, useServiceMutations } from "../../hooks";
+import type { ServiceResponse } from "../../types";
 import styles from "./DeleteServiceDialog.module.scss";
 
 type Props = {
   projectId: string;
-  projectRef: ProjectRef;
   service: ServiceResponse;
   onClose: () => void;
+  onDeleted?: () => void;
 };
 
-export default function DeleteServiceDialog({ projectId, projectRef, service, onClose }: Props) {
+export default function DeleteServiceDialog({ projectId, service, onClose, onDeleted }: Props) {
   const t = useT("serviceDetail");
-  const router = useAppRouter();
   const { remove, removeWithContents } = useServiceMutations(projectId);
   const { data: canDelete, isLoading } = useServiceCanDelete(projectId, service.id, true);
   const [typedName, setTypedName] = useState("");
@@ -36,7 +35,7 @@ export default function DeleteServiceDialog({ projectId, projectRef, service, on
         await remove.mutateAsync(service.id);
       }
       onClose();
-      router.toProjectServices(projectRef);
+      onDeleted?.();
       toast.success(translate("serviceDetail", "delete.done", { name: service.name }));
     } catch (e) {
       toast.error(apiErrorMessage(e, "ERR_CLIENT_SERVICE_DELETE_FAILED"));

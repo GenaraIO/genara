@@ -78,7 +78,6 @@ export function useEndpointForm({ projectId, endpoint, initialServiceId, onClose
   const [description, setDescription] = draft.field("description", endpoint?.description ?? "");
   const [method, setMethod] = draft.field<string>("method", endpoint?.method ?? "GET");
   // No connection reaches an endpoint that denies all: nobody may call it, whatever the graph says.
-  const [denyAll, setDenyAll] = draft.field("denyAll", endpoint?.denyAll ?? false);
   const [path, setPath] = draft.field("path", endpoint?.path ?? "");
   const [serviceId, setServiceId] = draft.field(
     "serviceId",
@@ -253,7 +252,6 @@ export function useEndpointForm({ projectId, endpoint, initialServiceId, onClose
           data: {
             ...data,
             description: description.trim(),
-            denyAll,
             ...buildParameterDataTypeUpdate(parameterDataTypeIds),
             responseDataTypes: responses,
           },
@@ -264,7 +262,6 @@ export function useEndpointForm({ projectId, endpoint, initialServiceId, onClose
           data: {
             ...data,
             description: description.trim() || undefined,
-            ...(denyAll ? { denyAll } : {}),
             ...toParameterDataTypeFields(parameterDataTypeIds),
             responseDataTypes: responses.length > 0 ? responses : undefined,
           },
@@ -316,8 +313,6 @@ export function useEndpointForm({ projectId, endpoint, initialServiceId, onClose
     setName,
     description,
     setDescription,
-    denyAll,
-    setDenyAll,
     method,
     handleMethodChange,
     path,

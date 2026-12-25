@@ -5,6 +5,7 @@ import { useEntityForm } from "@/features/drafts";
 import { translate, useT } from "@/i18n";
 import type { ActorResponse } from "@core/schemas/connection";
 import { useActorMutations } from "../hooks";
+import DeleteActorDialog from "./DeleteActorDialog";
 
 type Props = { projectId: string; actor?: ActorResponse; onClose: () => void; onCreated?: (actor: ActorResponse) => void };
 
@@ -50,6 +51,11 @@ export default function ActorModal({ projectId, actor, onClose, onCreated }: Pro
           </Textbox.Root>
         </Modal.Body>
         <Modal.Footer>
+          {actor && (
+            <Modal.Delete disabled={form.isSubmitting}>
+              {(close) => <DeleteActorDialog projectId={projectId} actor={actor} onClose={close} onDeleted={form.close} />}
+            </Modal.Delete>
+          )}
           <Modal.Actions>
             <button className="secondary-button medium-button" onClick={form.close}>
               {t("cancel")}

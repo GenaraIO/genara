@@ -45,15 +45,17 @@ export default function ToolDetail({ projectId, projectRef, id }: Props) {
   // Not router.replace: the address may already show the name while the route segment holds the id.
   const selectTab = (next: string) => window.history.replaceState(null, "", `?tab=${next}`);
 
+  const leave = () => router.push(ROUTES.projectTools(projectRef));
+
   return (
     <div className={styles.page}>
-      {editing && <ToolModal projectId={projectId} tool={editing} onClose={() => setEditing(null)} />}
+      {editing && <ToolModal projectId={projectId} tool={editing} onClose={() => setEditing(null)} onDeleted={leave} />}
       {confirmDelete && (
         <DeleteToolDialog
           projectId={projectId}
           tool={tool}
           onClose={() => setConfirmDelete(false)}
-          onDeleted={() => router.push(ROUTES.projectTools(projectRef))}
+          onDeleted={leave}
         />
       )}
       <header className={styles.header}>

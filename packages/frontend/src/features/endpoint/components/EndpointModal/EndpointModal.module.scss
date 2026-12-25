@@ -789,12 +789,6 @@
   padding: 0;
 }
 
-.footerStart {
-  align-items: center;
-  display: flex;
-  gap: 12px;
-}
-
 @media (max-width: 1023px) {
   .modal {
     --m-ctrl: 44px;
@@ -873,11 +867,6 @@
     min-height: 40px;
   }
 
-  .footerStart {
-    flex-wrap: wrap;
-    width: 100%;
-  }
-
   .pathPreview:empty {
     display: none;
   }
@@ -892,15 +881,4 @@
     flex: 1 1 100%;
     white-space: normal;
   }
-}
-
-.denyAll {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.denyAllHint {
-  font-size: 12px;
-  color: var(--text-secondary);
 }

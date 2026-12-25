@@ -1,8 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { Trash2 } from "lucide-react";
-import { Modal, Switch, Textbox } from "@/components/ui";
+import { Modal, Textbox } from "@/components/ui";
 import { useT } from "@/i18n";
 import { ParameterLocation } from "@genara-io/model";
 import styles from "./EndpointModal.module.scss";
@@ -32,7 +30,6 @@ interface Props {
 export default function EndpointModal({ projectId, endpoint, initialServiceId = "", onClose, onCreated }: Props) {
   const t = useT("endpoint");
   const form = useEndpointForm({ projectId, endpoint, initialServiceId, onClose, onCreated });
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const submitLabel = form.isSubmitting
     ? form.isEdit
@@ -49,14 +46,6 @@ export default function EndpointModal({ projectId, endpoint, initialServiceId = 
       <Modal open onOpenChange={(open) => !open && onClose()}>
         <Modal.Content variant="entity" className={styles.modal} label={title}>
           <div className={styles.frame}>
-            {confirmDelete && (
-              <DeleteEndpointDialog
-                projectId={projectId}
-                endpoint={endpoint!}
-                onClose={() => setConfirmDelete(false)}
-                onDeleted={form.discard}
-              />
-            )}
             <Modal.Header>
               <Modal.Heading eyebrow={form.isEdit ? t("eyebrow.edit") : t("eyebrow.new")}>{title}</Modal.Heading>
               <Modal.Close />
@@ -101,14 +90,6 @@ export default function EndpointModal({ projectId, endpoint, initialServiceId = 
                     onServiceChange={form.setServiceId}
                     onCreateService={form.openCreateService}
                   />
-                  <div className={styles.denyAll}>
-                    <Switch
-                      label={t("denyAll.label")}
-                      checked={form.denyAll}
-                      onChange={(event) => form.setDenyAll(event.target.checked)}
-                    />
-                    <span className={styles.denyAllHint}>{t("denyAll.hint")}</span>
-                  </div>
                   {endpoint && (
                     <EndpointLineagePanel
                       projectId={projectId}
@@ -162,16 +143,10 @@ export default function EndpointModal({ projectId, endpoint, initialServiceId = 
             </fieldset>
 
             <Modal.Footer>
-              {form.isEdit ? (
-                <div className={styles.footerStart}>
-                  <button
-                    className="danger-outline-button medium-button"
-                    onClick={() => setConfirmDelete(true)}
-                    disabled={form.isSubmitting}>
-                    <Trash2 size={14} />
-                    {t("deleteEndpoint")}
-                  </button>
-                </div>
+              {endpoint ? (
+                <Modal.Delete disabled={form.isSubmitting}>
+                  {(close) => <DeleteEndpointDialog projectId={projectId} endpoint={endpoint} onClose={close} onDeleted={form.discard} />}
+                </Modal.Delete>
               ) : (
                 <span className={styles.pathPreview}>
                   {form.path.trim() && `${form.method} ${form.path.trim()}`}

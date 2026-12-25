@@ -11,6 +11,7 @@ import { createFunctionSchema } from "@core/schemas/function";
 import { fieldLimits } from "@/utils/validation";
 import { useFunctionMutations } from "../../hooks";
 import type { FunctionResponse } from "../../types";
+import DeleteFunctionDialog from "../DeleteFunctionDialog/DeleteFunctionDialog";
 
 const LIMITS = fieldLimits(createFunctionSchema.shape);
 // The select's value for "no type": a function may take or return nothing.
@@ -129,6 +130,11 @@ export default function FunctionModal({ projectId, serviceId, fn, onClose, onCre
           </Modal.Body>
 
           <Modal.Footer>
+            {fn && (
+              <Modal.Delete disabled={form.isSubmitting}>
+                {(close) => <DeleteFunctionDialog projectId={projectId} fn={fn} onClose={close} onDeleted={form.close} />}
+              </Modal.Delete>
+            )}
             <Modal.Actions>
               <button className="secondary-button medium-button" onClick={form.close}>
                 {t("cancel")}

@@ -8,6 +8,7 @@ import { createCronJobSchema } from "@core/schemas/cron-job";
 import { fieldLimits } from "@/utils/validation";
 import { useCronJobMutations } from "../../hooks";
 import type { CronJobResponse } from "../../types";
+import DeleteCronJobDialog from "../DeleteCronJobDialog/DeleteCronJobDialog";
 
 const LIMITS = fieldLimits(createCronJobSchema.shape);
 const TIME_ZONES = ["UTC", ...Intl.supportedValuesOf("timeZone").filter((zone) => zone !== "UTC")];
@@ -97,6 +98,11 @@ export default function CronJobModal({ projectId, cronJob, onClose, onCreated }:
         </Modal.Body>
 
         <Modal.Footer>
+          {cronJob && (
+            <Modal.Delete disabled={form.isSubmitting}>
+              {(close) => <DeleteCronJobDialog projectId={projectId} cronJob={cronJob} onClose={close} onDeleted={form.close} />}
+            </Modal.Delete>
+          )}
           <Modal.Actions>
             <button className="secondary-button medium-button" onClick={form.close}>
               {t("cancel")}

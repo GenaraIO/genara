@@ -10,6 +10,7 @@ import { createEventSchema } from "@core/schemas/event";
 import { fieldLimits } from "@/utils/validation";
 import { useEventMutations } from "../../hooks";
 import type { EventResponse } from "../../types";
+import DeleteEventDialog from "../DeleteEventDialog/DeleteEventDialog";
 
 const LIMITS = fieldLimits(createEventSchema.shape);
 
@@ -93,6 +94,11 @@ export default function EventModal({ projectId, event, onClose, onCreated }: Pro
           </Modal.Body>
 
           <Modal.Footer>
+            {event && (
+              <Modal.Delete disabled={form.isSubmitting}>
+                {(close) => <DeleteEventDialog projectId={projectId} event={event} onClose={close} onDeleted={form.close} />}
+              </Modal.Delete>
+            )}
             <Modal.Actions>
               <button className="secondary-button medium-button" onClick={form.close}>
                 {t("cancel")}

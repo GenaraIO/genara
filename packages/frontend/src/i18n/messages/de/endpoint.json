@@ -44,7 +44,6 @@
   "description": "Beschreibung",
   "optional": "(optional)",
   "descriptionPlaceholder": "Beschreibe, was dieser Endpoint macht …",
-  "deleteEndpoint": "Endpoint löschen",
   "cancel": "Abbrechen",
   "status.title": "Response hinzufügen",
   "status.placeholder": "Statuscodes suchen – „not found“, „429“, „conflict“",
@@ -114,7 +113,5 @@
   "bulk.deletedRow": "Gelöscht",
   "bulk.deleted_one": "Endpunkt gelöscht",
   "bulk.deleted_other": "{count} Endpunkte gelöscht",
-  "bulk.listLabel": "Zu löschende Endpunkte",
-  "denyAll.label": "Alle sperren",
-  "denyAll.hint": "Niemand darf diesen Endpoint aufrufen, egal was seine Connections sagen."
+  "bulk.listLabel": "Zu löschende Endpunkte"
 }

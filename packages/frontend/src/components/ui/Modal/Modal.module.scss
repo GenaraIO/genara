@@ -193,6 +193,13 @@
   }
 }
 
+.modalDelete {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
 .fullscreenBelow {
   @media (max-width: 1023px) {
     &,

@@ -44,7 +44,6 @@
   "description": "Description",
   "optional": "(Optional)",
   "descriptionPlaceholder": "Describe what this endpoint does…",
-  "deleteEndpoint": "Delete endpoint",
   "cancel": "Cancel",
   "status.title": "Add a response",
   "status.placeholder": "Search status codes — \"not found\", \"429\", \"conflict\"",
@@ -114,7 +113,5 @@
   "bulk.deletedRow": "Deleted",
   "bulk.deleted_one": "Endpoint deleted",
   "bulk.deleted_other": "{count} endpoints deleted",
-  "bulk.listLabel": "Endpoints to delete",
-  "denyAll.label": "Deny all",
-  "denyAll.hint": "Nobody may call this endpoint, whatever its connections say."
+  "bulk.listLabel": "Endpoints to delete"
 }

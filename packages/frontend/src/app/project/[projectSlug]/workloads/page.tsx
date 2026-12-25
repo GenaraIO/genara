@@ -4,12 +4,10 @@ import { useState } from "react";
 import { Boxes, Pencil, Plus, Server, Trash2 } from "lucide-react";
 import { useProjectId } from "@/features/project";
 import { useServices } from "@/features/service";
-import { useWorkloadMutations, useWorkloads, WorkloadModal, type WorkloadResponse } from "@/features/workload";
+import { DeleteWorkloadDialog, useWorkloads, WorkloadModal, type WorkloadResponse } from "@/features/workload";
 import { PageHeader } from "@/components/layout";
-import { ConfirmDialog, ContextMenu, EntityList, Textbox } from "@/components/ui";
-import { errorText, translate, useT } from "@/i18n";
-import { toast } from "@/store/toastStore";
-import { apiErrorMessage } from "@/utils/apiError";
+import { ContextMenu, EntityList, Textbox } from "@/components/ui";
+import { errorText, useT } from "@/i18n";
 import styles from "./page.module.scss";
 
 /** Services grouped into the apps they run in; a service in no workload runs on its own. */
@@ -19,37 +17,16 @@ export default function WorkloadsPage() {
   const projectId = useProjectId();
   const { data: workloads = [], isLoading, isError } = useWorkloads(projectId);
   const { data: services = [] } = useServices(projectId);
-  const { remove } = useWorkloadMutations(projectId);
   const [editing, setEditing] = useState<WorkloadResponse | "new" | null>(null);
   const [deleting, setDeleting] = useState<WorkloadResponse | null>(null);
   const nameOf = (id: string) => services.find((service) => service.id === id)?.name ?? id;
   const grouped = new Set(workloads.flatMap((workload) => workload.serviceIds));
   const alone = services.filter((service) => !grouped.has(service.id));
 
-  const confirmDelete = async () => {
-    if (!deleting) return;
-    try {
-      await remove.mutateAsync(deleting.id);
-      toast.success(translate("workload", "toast.deleted", { name: deleting.name }));
-      setDeleting(null);
-    } catch (e) {
-      toast.error(apiErrorMessage(e, "ERR_CLIENT_WORKLOAD_SAVE_FAILED"));
-    }
-  };
-
   return (
     <div className={styles.container}>
       {editing && <WorkloadModal projectId={projectId} workload={editing === "new" ? undefined : editing} workloads={workloads} onClose={() => setEditing(null)} />}
-      {deleting && (
-        <ConfirmDialog
-          title={t("delete.title", { name: deleting.name })}
-          message={t("delete.message")}
-          confirmLabel={remove.isPending ? tCommon("action.deleting") : tCommon("action.delete")}
-          isBusy={remove.isPending}
-          onCancel={() => setDeleting(null)}
-          onConfirm={confirmDelete}
-        />
-      )}
+      {deleting && <DeleteWorkloadDialog projectId={projectId} workload={deleting} onClose={() => setDeleting(null)} />}
       <PageHeader
         title={t("title")}
         subtitle={t("subtitle")}

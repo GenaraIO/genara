@@ -9,6 +9,7 @@ import { errorText, useT } from '@/i18n';
 import { fieldLimits, validate } from '@/utils/validation';
 import { z } from 'zod';
 import { looksSensitive } from '../../parseEnv';
+import DeleteVariableDialog from '../DeleteVariableDialog/DeleteVariableDialog';
 import type {
   EnvironmentVariable,
   EnvironmentVariableDraft,
@@ -26,6 +27,7 @@ const draftSchema = z.object({ key: envKeySchema, value: envValueSchema });
 const fileDraftSchema = z.object({ key: envKeySchema, value: envValueSchema, fileName: envFileNameSchema });
 
 interface EnvironmentVariableModalProps {
+  projectId: string;
   draftKey: string;
   projectName: string;
   services: ServiceResponse[];
@@ -36,6 +38,7 @@ interface EnvironmentVariableModalProps {
 }
 
 export default function EnvironmentVariableModal({
+  projectId,
   draftKey,
   projectName,
   services,
@@ -310,18 +313,33 @@ export default function EnvironmentVariableModal({
                 {t('modal.writes', { count: selectedIds.length })}
               </span>
             </p>
-            <Modal.Actions className={styles.footerActions}>
-              <button className="secondary-button small-button" onClick={form.close}>
-                {t('cancel')}
-              </button>
-              <button
-                className="cta-button small-button"
-                disabled={!canSave}
-                onClick={handleSave}
-              >
-                {variable ? t('saveChanges') : t('modal.addTo', { count: selectedIds.length })}
-              </button>
-            </Modal.Actions>
+            <div className={styles.footerActions}>
+              {variable && (
+                <Modal.Delete disabled={form.isSubmitting}>
+                  {(close) => (
+                    <DeleteVariableDialog
+                      projectId={projectId}
+                      variable={variable}
+                      serviceNameOf={(id) => services.find((service) => service.id === id)?.name ?? t('thisService')}
+                      onClose={close}
+                      onDeleted={form.close}
+                    />
+                  )}
+                </Modal.Delete>
+              )}
+              <Modal.Actions>
+                <button className="secondary-button medium-button" onClick={form.close}>
+                  {t('cancel')}
+                </button>
+                <button
+                  className="cta-button medium-button"
+                  disabled={!canSave}
+                  onClick={handleSave}
+                >
+                  {variable ? t('saveChanges') : t('modal.addTo', { count: selectedIds.length })}
+                </button>
+              </Modal.Actions>
+            </div>
           </div>
         </Modal.Footer>
       </Modal.Content>
