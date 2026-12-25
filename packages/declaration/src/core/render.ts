@@ -34,6 +34,10 @@ export type ModelDeclarationSpec = {
   /** Annotations added per field rather than per type. */
   arrayAnnotation?: string;
   optionalAnnotation?: string;
+  /** The argument of `optionalAnnotation`, e.g. `(_object, value) => value !== undefined`. Absent means none. */
+  optionalAnnotationArgument?: string;
+  /** Replaces `optionalAnnotation` for a field that may be absent and null, e.g. `IsOptional`, which lets both pass. */
+  nullishAnnotation?: string;
   /** Added to a field whose type is a project enum, with the enum as its argument, e.g. `IsEnum`. */
   enumAnnotation?: string;
   /** What the style declares; `enum` makes a field of this type validate with the referencing style's `enumAnnotation`. */
@@ -64,7 +68,7 @@ export type ModelDeclarationSpec = {
   nullableTemplate?: string;
   /** Replaces both for a field that may be absent and null; needs `{type}`, e.g. `{type}.nullish()`. */
   nullishTemplate?: string;
-  /** Added to a required field that may be null, e.g. `ValidateIf`; an optional one relies on `optionalAnnotation`. */
+  /** Added to a required field that may be null, e.g. `ValidateIf`; an optional one gets `nullishAnnotation`, else `optionalAnnotation`. */
   nullableAnnotation?: string;
   /** The argument of `nullableAnnotation`, e.g. `(_object, value) => value !== null`. Absent means none. */
   nullableAnnotationArgument?: string;
@@ -158,7 +162,8 @@ export function fieldAnnotations(
 
   if (field.resolved.isEnum && spec.enumAnnotation) annotations.push(spec.enumAnnotation);
   if (field.isArray && spec.arrayAnnotation) annotations.push(spec.arrayAnnotation);
-  if (!field.isRequired && spec.optionalAnnotation) annotations.push(spec.optionalAnnotation);
+  const absent = isNullableField(spec, field) ? (spec.nullishAnnotation ?? spec.optionalAnnotation) : spec.optionalAnnotation;
+  if (!field.isRequired && absent) annotations.push(absent);
   if (field.isRequired && isNullableField(spec, field) && spec.nullableAnnotation) annotations.push(spec.nullableAnnotation);
 
   return annotations;
@@ -199,7 +204,7 @@ export function declarationImports(
 // Each backslash and single quote gets a backslash: `{value}` sits inside single quotes in every built-in line.
 const escapeQuoted = (value: string): string => value.replace(/[\\']/g, (character) => `\\${character}`);
 
-// The enum annotation names the enum it checks against, the nullable one takes its own argument; the rest take none.
+// The enum annotation names the enum it checks against, the optional and the nullable one take their own argument; the rest take none.
 function formatAnnotation(
   spec: ModelDeclarationSpec,
   field: DeclarationField,
@@ -208,7 +213,12 @@ function formatAnnotation(
 ): string {
   const call = (argument: string) => profile.annotationCallLine.replaceAll('{name}', annotation).replaceAll('{argument}', argument);
   if (field.resolved.isEnum && annotation === spec.enumAnnotation) return call(field.resolved.type);
-  if (annotation === spec.nullableAnnotation && spec.nullableAnnotationArgument !== undefined) return call(spec.nullableAnnotationArgument);
+  // One name may serve both, such as ValidateIf: the field says which it is.
+  const isNullish = isNullableField(spec, field) && spec.nullishAnnotation !== undefined;
+  const argument = field.isRequired
+    ? annotation === spec.nullableAnnotation ? spec.nullableAnnotationArgument : undefined
+    : annotation === spec.optionalAnnotation && !isNullish ? spec.optionalAnnotationArgument : undefined;
+  if (argument !== undefined) return call(argument);
   return profile.annotationLine.replaceAll('{name}', annotation);
 }
 

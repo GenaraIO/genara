@@ -549,6 +549,8 @@ const modelDeclarationSchema: z.ZodObject<
     optionalTemplate: z.ZodOptional<z.ZodString>;
     arrayAnnotation: z.ZodOptional<z.ZodString>;
     optionalAnnotation: z.ZodOptional<z.ZodString>;
+    optionalAnnotationArgument: z.ZodOptional<z.ZodString>;
+    nullishAnnotation: z.ZodOptional<z.ZodString>;
     enumAnnotation: z.ZodOptional<z.ZodString>;
     kind: z.ZodOptional<z.ZodLiteral<"enum">>;
     nameCase: z.ZodOptional<z.ZodEnum<{ constant: "constant"; pascal: "pascal"; snake: "snake" }>>;
@@ -585,6 +587,8 @@ const modelDeclarationSchema: z.ZodObject<
     optionalTemplate: z.string().optional(),
     arrayAnnotation: z.string().optional(),
     optionalAnnotation: z.string().optional(),
+    optionalAnnotationArgument: z.string().optional(),
+    nullishAnnotation: z.string().optional(),
     enumAnnotation: z.string().optional(),
     kind: z.literal("enum").optional(),
     nameCase: z.enum(["constant", "pascal", "snake"]).optional(),

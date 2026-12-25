@@ -67,7 +67,7 @@ const render = async (chosen: Record<string, unknown> = {}, withZod = false) => 
 describe('the template parts inside genara/nestjs', () => {
   it('renders nested types, arrays and dates into the DTOs exactly as the shared template did', async () => {
     const read = await render();
-    expect(read('src/dto/invoice.dto.ts')).toBe("import { IsString, IsNumber, IsArray, IsOptional, IsDate } from 'class-validator';\nimport { Customer } from './customer.dto';\nimport { OrderLine } from './order-line.dto';\nimport { Type } from 'class-transformer';\n\n\nexport class Invoice {\n  @IsString()\n  invoiceNumber: string;\n  @IsNumber()\n  amount: number;\n  @IsString()\n  @IsArray()\n  @IsOptional()\n  tags?: string[];\n  customer: Customer;\n  @IsArray()\n  @IsOptional()\n  lines?: OrderLine[];\n  @Type(() => Date)\n  @IsDate()\n  @IsOptional()\n  issuedOn?: Date;\n}");
+    expect(read('src/dto/invoice.dto.ts')).toBe("import { IsString, IsNumber, IsArray, ValidateIf, IsDate } from 'class-validator';\nimport { Customer } from './customer.dto';\nimport { OrderLine } from './order-line.dto';\nimport { Type } from 'class-transformer';\n\n\nexport class Invoice {\n  @IsString()\n  invoiceNumber: string;\n  @IsNumber()\n  amount: number;\n  @IsString()\n  @IsArray()\n  @ValidateIf((_object, value) => value !== undefined)\n  tags?: string[];\n  customer: Customer;\n  @IsArray()\n  @ValidateIf((_object, value) => value !== undefined)\n  lines?: OrderLine[];\n  @Type(() => Date)\n  @IsDate()\n  @ValidateIf((_object, value) => value !== undefined)\n  issuedOn?: Date;\n}");
     expect(read('src/dto/order-line.dto.ts')).toBe("import { IsString } from 'class-validator';\n\n\nexport class OrderLine {\n  @IsString()\n  sku: string;\n}");
   });
 
