@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight } from "lucide-react";
 import { ELEMENT_TYPES, refKey } from "@genara-io/model";
@@ -11,10 +11,13 @@ import type { Edge, End, Graph } from "@/features/graph/model";
 import { partnerGroups, partnerTypes, type Anchor, type PartnerGroup } from "@/features/graph/partners";
 import type { Point } from "@/features/graph/route";
 import { useT } from "@/i18n";
+import { usePickerSizeStore } from "@/store/pickerSizeStore";
 import NewElementMenu from "./NewElementMenu";
+import { GRIPS, resized, type Frame, type Grip } from "./resize";
 import styles from "./ElementPicker.module.scss";
 
 const SIZE = { w: 372, h: 460 };
+const SMALLEST = { w: 300, h: 240 };
 const EDGE = 12;
 /** Up to so many elements, every group stands open. */
 const FEW = 24;
@@ -100,13 +103,37 @@ export default function ElementPicker({ projectId, graph, edges, title, anchor, 
     }
   };
 
-  const left = anchor?.way === "in" ? at.x - SIZE.w : at.x;
-  const place = {
-    left: Math.max(EDGE, Math.min(left, window.innerWidth - SIZE.w - EDGE)),
-    top: Math.max(EDGE, Math.min(at.y, window.innerHeight - SIZE.h - EDGE)),
-    width: `min(${SIZE.w}px, calc(100vw - ${EDGE * 2}px))`,
-    maxHeight: `min(${SIZE.h}px, calc(100vh - ${EDGE * 2}px))`,
+  // As large as it was pulled the last time, and from the first pull on exactly what is pulled now.
+  const { size: usual = SIZE, setSize } = usePickerSizeStore();
+  const [size] = useState(usual);
+  const [pulled, setPulled] = useState<Frame>();
+  const pull = (grip: Grip) => (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || !frame.current) return;
+    event.preventDefault();
+    const handle = event.currentTarget;
+    const { left, top, width, height } = frame.current.getBoundingClientRect();
+    const start = { x: event.clientX, y: event.clientY };
+    let now: Frame | undefined;
+    handle.setPointerCapture(event.pointerId);
+    handle.onpointermove = (move) => {
+      now = resized({ left, top, w: width, h: height }, grip, move.clientX - start.x, move.clientY - start.y, { min: SMALLEST, within: { w: window.innerWidth, h: window.innerHeight }, margin: EDGE });
+      setPulled(now);
+    };
+    handle.onlostpointercapture = () => {
+      handle.onpointermove = null;
+      if (now) setSize({ w: now.w, h: now.h });
+    };
   };
+
+  const left = anchor?.way === "in" ? at.x - size.w : at.x;
+  const place = pulled
+    ? { left: pulled.left, top: pulled.top, width: pulled.w, height: pulled.h }
+    : {
+        left: Math.max(EDGE, Math.min(left, window.innerWidth - size.w - EDGE)),
+        top: Math.max(EDGE, Math.min(at.y, window.innerHeight - size.h - EDGE)),
+        width: `min(${size.w}px, calc(100vw - ${EDGE * 2}px))`,
+        maxHeight: `min(${size.h}px, calc(100vh - ${EDGE * 2}px))`,
+      };
 
   return createPortal(
     <div ref={frame} className={styles.picker} style={place} role="dialog" aria-label={title} onKeyDown={onKeyDown}>
@@ -165,6 +192,9 @@ export default function ElementPicker({ projectId, graph, edges, title, anchor, 
           {submitLabel(picked.size)}
         </button>
       </div>
+      {GRIPS.map((grip) => (
+        <div key={grip} className={styles.grip} data-grip={grip} onPointerDown={pull(grip)} aria-hidden />
+      ))}
     </div>,
     document.body,
   );
