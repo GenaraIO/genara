@@ -155,7 +155,7 @@ describe('may be null and a date without a time (spec 9.27.0)', () => {
     expect(errors).toEqual([]);
     expect(dto).toContain("import { IsString, IsNumber, IsArray, IsOptional, ValidateIf, Matches } from 'class-validator';");
     expect(dto).toContain(
-      '  @IsString()\n  @ValidateIf((_object, value) => value !== null)\n  @Matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/u)\n  due: string | null;',
+      '  @IsString()\n  @ValidateIf((_object, value) => value !== null)\n  @Matches(/^([0-9]{4}-(02-(0[1-9]|1[0-9]|2[0-8])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|(0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01]))|([0-9]{2}(0[48]|[2468][048]|[13579][26])|([02468][048]|[13579][26])00)-02-29)$/u)\n  due: string | null;',
     );
     expect(dto).toContain('  @IsString()\n  @IsOptional()\n  memo?: string | null;');
   });
