@@ -52,12 +52,6 @@ export const deleteFlow = async (projectId: string, id: string): Promise<void> =
   await projectAxios.delete(API_ENDPOINTS.FLOWS.ITEM(projectId, id));
 };
 
-/** Places every node anew, caller left of callee. */
-export const layoutFlow = async (projectId: string, id: string): Promise<FlowResponse> => {
-  const { data } = await projectAxios.post(API_ENDPOINTS.FLOWS.LAYOUT(projectId, id));
-  return parseResponse(flowResponseSchema, data, "POST /flows/:id/layout");
-};
-
 export const getFlowPalette = async (projectId: string): Promise<FlowPalette> => {
   const { data } = await projectAxios.get(API_ENDPOINTS.FLOWS.PALETTE(projectId));
   return parseResponse(flowPaletteSchema, data, "GET /flows/palette");

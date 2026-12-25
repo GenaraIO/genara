@@ -84,6 +84,26 @@
   }
 }
 
+.cardOpen {
+  display: flex;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--accent-light);
+    outline: none;
+    text-decoration: underline;
+  }
+}
+
 .cardCounts {
   display: flex;
   gap: 12px;

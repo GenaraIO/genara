@@ -4,110 +4,83 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 import {
   applyEdgeChanges,
   applyNodeChanges,
-  Background,
-  BackgroundVariant,
-  Controls,
-  MarkerType,
-  Panel,
+  getViewportForBounds,
   ReactFlow,
   SelectionMode,
   type Connection,
   type EdgeChange,
-  type EdgeMarker,
+  type EdgeTypes,
   type NodeChange,
   type NodeTypes,
+  type ReactFlowInstance,
   type ReactFlowProps,
 } from "@xyflow/react";
+import canvasStyles from "@/features/connection/components/ConnectionCanvas/ConnectionCanvas.module.scss";
+import { LegendKind } from "@/features/connection/components/ConnectionCanvas/ConnectionCanvas";
+import { CLICK_DISTANCE, PADDING, ZOOM } from "@/features/connection/components/ConnectionCanvas/canvas";
+import { PANEL_ASIDE } from "@/features/connection/components/ConnectionCanvas/Panel";
+import Zoom from "@/features/connection/components/ConnectionCanvas/Zoom";
+import { ArrowHeads } from "@/features/connection/components/KindMark";
+import { ELEMENT_SIZE } from "@/features/connection/graph/layout";
+import { LINK_KINDS, type End } from "@/features/connection/graph/model";
+import { boundsOf, cardRoutes, type Box, type Point } from "@/features/connection/graph/route";
+import type { ConnectionGraph } from "@/features/connection/useConnectionGraph";
 import { hasMessage, useT, type MessageKey } from "@/i18n";
+import type { ProjectRef } from "@/utils/routes";
 import { refKey } from "@genara-io/model";
-import type { FlowPalette, FlowPosition } from "@core/schemas/flow";
+import type { FlowPosition } from "@core/schemas/flow";
+import { arrangeFlow } from "../../arrange";
+import { mergeEdges, mergeNodes, orientNodes, toFlow, type FlowEdge, type FlowNode as FlowNodeType, type LineLook } from "../../canvas";
 import type { FlowGraph } from "../../doc";
-import {
-  FLOW_NODE_TYPE,
-  mergeEdges,
-  mergeNodes,
-  orientNodes,
-  toFlow,
-  type AccessLevel,
-  type FlowEdge,
-  type FlowNode as FlowNodeType,
-} from "../../canvas";
 import CanvasMenu, { type CanvasMenuTarget } from "./CanvasMenu";
 import CanvasToolbar, { type CanvasHistory, type CanvasTool } from "./CanvasToolbar";
+import EdgePanel from "./EdgePanel";
+import FlowLine, { LINE_COLORS, LINE_HEADS } from "./FlowLine";
 import FlowNode from "./FlowNode";
 import { NodeOpenContext } from "./nodeOpen";
-import EdgeInspector from "./EdgeInspector";
 import styles from "./FlowCanvas.module.scss";
 
-const nodeTypes: NodeTypes = { [FLOW_NODE_TYPE]: FlowNode };
+const nodeTypes: NodeTypes = { card: FlowNode };
+const edgeTypes: EdgeTypes = { line: FlowLine };
 
 const DELETE_KEYS = ["Backspace", "Delete"];
 
-const FIT_VIEW = { maxZoom: 1 };
+const FIT_VIEW = { maxZoom: 1, padding: PADDING };
 
-// Peers see a drag live, but the document takes at most one write per interval instead of one per frame.
+const DRAWN_LINE = { stroke: "var(--accent-primary)", strokeWidth: 1.6 };
+
+// A drag shows at once, but the document takes at most one write per interval instead of one per frame.
 const DRAG_COMMIT_MS = 50;
-
-const edgeLook = (color: string, strokeWidth = 1.5, strokeDasharray?: string) => ({
-  style: { stroke: color, strokeWidth, strokeDasharray },
-  labelStyle: { fill: "var(--text-secondary)", fontSize: 10, fontFamily: "var(--font-geist-mono), monospace" },
-  labelBgStyle: { fill: "var(--bg-inset)", stroke: "var(--border-default)", strokeWidth: 1 },
-  labelBgPadding: [6, 3] as [number, number],
-  labelBgBorderRadius: 4,
-  markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 } satisfies EdgeMarker,
-});
-
-const EDGE_LOOKS = {
-  call: edgeLook("var(--border-hover)"),
-  trigger: edgeLook("var(--color-amber-border)", 1.5, "5 4"),
-  // Its connection does not exist yet: saving creates it.
-  fresh: edgeLook("var(--color-success)", 1.5, "2 3"),
-  access: edgeLook("var(--badge-ref-text)", 1.75),
-  highlighted: edgeLook("var(--accent-primary)", 2),
-};
 
 const MULTI_SELECT_KEYS = ["Shift", "Meta", "Control"];
 
 // Select: a drag on empty canvas draws a selection box, the middle button still pans. Hand: every drag pans.
-const TOOL_PROPS: Record<
-  CanvasTool,
-  Pick<ReactFlowProps, "panOnDrag" | "selectionOnDrag" | "nodesDraggable" | "elementsSelectable">
-> = {
+const TOOL_PROPS: Record<CanvasTool, Pick<ReactFlowProps, "panOnDrag" | "selectionOnDrag" | "nodesDraggable" | "elementsSelectable">> = {
   select: { panOnDrag: [1], selectionOnDrag: true, nodesDraggable: true, elementsSelectable: true },
-  hand: {
-    panOnDrag: true,
-    selectionOnDrag: false,
-    nodesDraggable: false,
-    elementsSelectable: false,
-  },
+  hand: { panOnDrag: true, selectionOnDrag: false, nodesDraggable: false, elementsSelectable: false },
 };
+
+const boxAt = ({ x, y }: Point): Box => ({ x, y, ...ELEMENT_SIZE });
+const isAt = (place: Point | undefined, { x, y }: Point) => place !== undefined && Math.round(place.x) === x && Math.round(place.y) === y;
 
 interface FlowCanvasProps {
   graph: FlowGraph;
-  palette: FlowPalette;
-  /** The connections of the project by id, with their access: an edge whose connection is missing shows as new. */
-  known: ReadonlyMap<string, AccessLevel | undefined>;
+  flowId: string;
+  projectRef: ProjectRef;
+  /** The project's elements and connections: what the boxes stand for, and which arrows are new. */
+  connections: ConnectionGraph;
   onMove: (key: string, position: FlowPosition) => void;
+  onArrange: () => void;
   onConnect: (fromNode: string, toNode: string) => void;
   onRemove: (keys: { nodes: string[]; edges: string[] }) => void;
   onMerge: (keys: string[]) => void;
   onSplit: (key: string) => void;
-  onOpenNode?: (node: FlowNodeType["data"]) => void;
+  onOpenNode?: (end: End) => void;
   history: CanvasHistory;
 }
 
-export default function FlowCanvas({
-  graph,
-  palette,
-  known,
-  onMove,
-  onConnect,
-  onRemove,
-  onMerge,
-  onSplit,
-  onOpenNode,
-  history,
-}: FlowCanvasProps) {
+/** One flow in the picture of the connections graph, and the place to edit it. */
+export default function FlowCanvas({ graph, flowId, projectRef, connections, onMove, onArrange, onConnect, onRemove, onMerge, onSplit, onOpenNode, history }: FlowCanvasProps) {
   const t = useT("flow");
   // React Flow's own screen-reader and control labels, in the language of the page.
   const ariaLabelConfig = useMemo(
@@ -141,9 +114,16 @@ export default function FlowCanvas({
     }),
     [t],
   );
-  const flow = useMemo(() => toFlow(graph, palette, known), [graph, palette, known]);
+  const flow = useMemo(() => toFlow(graph, connections), [graph, connections]);
   const [nodes, setNodes] = useState<FlowNodeType[]>(flow.nodes);
   const [edges, setEdges] = useState<FlowEdge[]>(flow.edges);
+  const [tool, setTool] = useState<CanvasTool>("select");
+  const [query, setQuery] = useState("");
+  const [hot, setHot] = useState<string | null>(null);
+  /** Something is held: a card, a line or a selection box. Nothing lights up under it. */
+  const [held, setHeld] = useState<"line" | "other" | null>(null);
+  const canvas = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<ReactFlowInstance<FlowNodeType, FlowEdge> | null>(null);
   const dragging = useRef(new Set<string>());
   const pending = useRef(new Map<string, FlowPosition>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -211,7 +191,6 @@ export default function FlowCanvas({
     [onRemove],
   );
 
-  const [tool, setTool] = useState<CanvasTool>("select");
   const [menuTarget, setMenuTarget] = useState<CanvasMenuTarget | null>(null);
   const latest = useRef({ nodes, edges });
   useEffect(() => {
@@ -272,73 +251,166 @@ export default function FlowCanvas({
     [graph, onConnect],
   );
 
-  // A string, not the node list: it stays equal for the whole drag, so the edges are not rebuilt per frame.
-  const selectedKey = nodes
-    .filter((node) => node.selected)
-    .map((node) => node.id)
-    .join(" ");
+  // Only what is drawn decides the places, not where the cards stand: a card on the move asks for no new layout.
+  const structure = JSON.stringify([graph.nodes.map(({ key, ref }) => [key, ref.type]), graph.edges.map(({ key, fromNode, toNode }) => [key, fromNode, toNode])]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const layout = useMemo(() => arrangeFlow(graph), [structure]);
+  const isArranged = nodes.every((node) => isAt(layout.positions.get(node.id), node.position));
 
-  // One selected edge opens its inspector; anything else leaves it closed.
+  // A line between two cards in their places keeps clear of the others; one of a moved card goes straight there.
+  const routes = useMemo(() => {
+    const boxes = new Map(nodes.map((node) => [node.id, boxAt(node.position)]));
+    const placed = new Set(nodes.filter((node) => isAt(layout.positions.get(node.id), node.position)).map((node) => node.id));
+    const lines = edges.filter((edge) => boxes.has(edge.source) && boxes.has(edge.target));
+    const straight = cardRoutes(
+      boxes,
+      lines.filter((edge) => !layout.routes.has(edge.id) || !placed.has(edge.source) || !placed.has(edge.target)).map((edge) => ({ id: edge.id, a: edge.source, b: edge.target })),
+    );
+    return new Map(
+      lines.map((edge) => {
+        const direct = straight.get(edge.id);
+        // The layout may draw a line against its direction: a circle, or a callee left of its caller.
+        return [edge.id, direct ? { route: direct, flipped: false } : { route: layout.routes.get(edge.id)!, flipped: layout.positions.get(edge.source)!.x > layout.positions.get(edge.target)!.x }];
+      }),
+    );
+  }, [nodes, edges, layout]);
+
+  // One selected edge opens its panel; anything else leaves it closed.
   const selectedEdges = edges.filter((edge) => edge.selected);
-  const inspected = selectedEdges.length === 1 ? selectedEdges[0] : undefined;
-  const labelOf = (id: string) => nodes.find((node) => node.id === id)?.data.label || t("element");
+  const chosen = selectedEdges.length === 1 && !nodes.some((node) => node.selected) ? selectedEdges[0] : undefined;
+  const endOf = (id: string) => nodes.find((node) => node.id === id)?.data.end;
+  const [from, to] = chosen ? [endOf(chosen.source), endOf(chosen.target)] : [];
 
-  const styledEdges = useMemo(() => {
-    const selected = new Set(selectedKey.split(" "));
-    return edges.map((edge) => {
-      const kind = edge.data?.isNew ? "fresh" : (edge.data?.kind ?? "call");
-      const highlighted = edge.selected || selected.has(edge.source) || selected.has(edge.target);
-      return { ...edge, ...EDGE_LOOKS[highlighted ? "highlighted" : kind] };
-    });
-  }, [edges, selectedKey]);
+  const needle = query.trim().toLowerCase();
+  const chosenId = chosen?.id;
+  const lit = useMemo(() => {
+    const light = (lines: FlowEdge[], cards: string[] = []) => ({ lines: new Set(lines.map((edge) => edge.id)), cards: new Set([...cards, ...lines.flatMap((edge) => [edge.source, edge.target])]) });
+    if (chosenId) return light(edges.filter((edge) => edge.id === chosenId));
+    if (needle) {
+      const found = nodes.filter(({ data }) => `${data.end.label} ${data.home ?? ""}`.toLowerCase().includes(needle)).map((node) => node.id);
+      return { ...light(edges.filter((edge) => found.includes(edge.source) || found.includes(edge.target))), cards: new Set(found) };
+    }
+    return hot && !held ? light(edges.filter((edge) => [edge.id, edge.source, edge.target].includes(hot)), nodes.some((node) => node.id === hot) ? [hot] : []) : undefined;
+  }, [nodes, edges, chosenId, needle, hot, held]);
+
+  const shownNodes = useMemo(() => (lit ? nodes.map((node) => (lit.cards.has(node.id) ? node : { ...node, className: styles.dimmed })) : nodes), [nodes, lit]);
+  const shownEdges = useMemo(
+    () =>
+      edges.map((edge): FlowEdge => {
+        const look: LineLook | undefined = lit && !lit.lines.has(edge.id) ? "dimmed" : lit && edge.id === hot ? "lit" : undefined;
+        return { ...edge, data: { ...edge.data!, ...routes.get(edge.id), look } };
+      }),
+    [edges, routes, lit, hot],
+  );
+
+  const show = useCallback(
+    (positions: Iterable<Point>) => {
+      const box = canvas.current;
+      const all = [...positions].map(boxAt);
+      if (!view || !box || all.length === 0) return;
+      void view.setViewport(getViewportForBounds(boundsOf(all), box.clientWidth, box.clientHeight, ZOOM.min, 1, PADDING), { duration: 220 });
+    },
+    [view],
+  );
+  const arrange = () => {
+    onArrange();
+    show(layout.positions.values());
+  };
+
+  // A card that was just added comes into view when it stands outside.
+  const seen = useRef(new Set(graph.nodes.map((node) => node.key)));
+  useEffect(() => {
+    const added = graph.nodes.filter((node) => !seen.current.has(node.key));
+    seen.current = new Set(graph.nodes.map((node) => node.key));
+    const box = canvas.current;
+    if (!view || !box || added.length === 0) return;
+    const { x, y, zoom } = view.getViewport();
+    const isOutside = ({ position }: { position: Point }) => {
+      const [left, top] = [position.x * zoom + x, position.y * zoom + y];
+      return left < 0 || top < 0 || left + ELEMENT_SIZE.w * zoom > box.clientWidth || top + ELEMENT_SIZE.h * zoom > box.clientHeight;
+    };
+    if (added.some(isOutside)) show(graph.nodes.map((node) => node.position));
+  }, [graph, view, show]);
+
+  // The two cards of the chosen line move out from under its panel.
+  const [source, target] = [chosen?.source, chosen?.target];
+  useEffect(() => {
+    const box = canvas.current;
+    const ends = latest.current.nodes.filter((node) => node.id === source || node.id === target);
+    if (!view || !box || ends.length === 0) return;
+    const { x, y, zoom } = view.getViewport();
+    const right = Math.max(...ends.map((node) => node.position.x + ELEMENT_SIZE.w)) * zoom + x;
+    const over = right - (box.clientWidth - PANEL_ASIDE - 12);
+    if (over > 0) void view.setViewport({ x: x - over, y, zoom }, { duration: 220 });
+  }, [view, source, target]);
+
+  const kinds = LINK_KINDS.filter((kind) => edges.some((edge) => edge.data?.kind === kind));
+  const release = () => setHeld(null);
+  const hover = (id: string) => setHot(id);
+  const leave = () => setHot(null);
+  const deselect = () => setEdges((current) => current.map((edge) => (edge.selected ? { ...edge, selected: false } : edge)));
 
   return (
-    <div className={`${styles.canvas} ${tool === "hand" ? styles.canvasHand : ""}`}>
-      <NodeOpenContext.Provider value={onOpenNode}>
-        <ReactFlow
-          {...TOOL_PROPS[tool]}
-          selectionMode={SelectionMode.Partial}
-          multiSelectionKeyCode={MULTI_SELECT_KEYS}
-          nodes={nodes}
-          edges={styledEdges}
-          nodeTypes={nodeTypes}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={handleConnect}
-          isValidConnection={isValidConnection}
-          onNodeContextMenu={onNodeContextMenu}
-          onEdgeContextMenu={onEdgeContextMenu}
-          onSelectionContextMenu={onSelectionContextMenu}
-          deleteKeyCode={DELETE_KEYS}
-          fitView
-          fitViewOptions={FIT_VIEW}
-          ariaLabelConfig={ariaLabelConfig}>
-          <Panel position="top-left">
-            <CanvasToolbar tool={tool} onChange={setTool} history={history} />
-          </Panel>
-          {inspected?.data ? (
-            <Panel position="top-right">
-              <EdgeInspector
-                origin={labelOf(inspected.source)}
-                target={labelOf(inspected.target)}
-                connectionId={inspected.data.connectionId}
-                isNew={inspected.data.isNew}
-                access={inspected.data.access}
-              />
-            </Panel>
-          ) : null}
-          <Background variant={BackgroundVariant.Dots} gap={24} size={1} />
-          <Controls position="bottom-right" showInteractive={false} />
-        </ReactFlow>
-      </NodeOpenContext.Provider>
-      <CanvasMenu
-        target={menuTarget}
-        canMerge={canMerge}
-        canSplit={canSplit}
-        onDelete={deleteTarget}
-        onMerge={onMerge}
-        onSplit={onSplit}
-      />
+    <div className={`${canvasStyles.frame} ${styles.frame}`}>
+      <div className={[canvasStyles.canvas, tool === "hand" ? styles.hand : "", held === "line" ? styles.connecting : ""].join(" ")} ref={canvas} role="region" aria-label={t("canvas")}>
+        <NodeOpenContext.Provider value={onOpenNode}>
+          <ReactFlow<FlowNodeType, FlowEdge>
+            {...TOOL_PROPS[tool]}
+            selectionMode={SelectionMode.Partial}
+            multiSelectionKeyCode={MULTI_SELECT_KEYS}
+            nodes={shownNodes}
+            edges={shownEdges}
+            nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
+            onInit={setView}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={handleConnect}
+            isValidConnection={isValidConnection}
+            onConnectStart={() => setHeld("line")}
+            onConnectEnd={release}
+            onNodeDragStart={() => setHeld("other")}
+            onNodeDragStop={release}
+            onSelectionStart={() => setHeld("other")}
+            onSelectionEnd={release}
+            onNodeMouseEnter={(_, node) => hover(node.id)}
+            onNodeMouseLeave={leave}
+            onEdgeMouseEnter={(_, edge) => hover(edge.id)}
+            onEdgeMouseLeave={leave}
+            onNodeContextMenu={onNodeContextMenu}
+            onEdgeContextMenu={onEdgeContextMenu}
+            onSelectionContextMenu={onSelectionContextMenu}
+            deleteKeyCode={DELETE_KEYS}
+            nodeDragThreshold={CLICK_DISTANCE}
+            connectionLineStyle={DRAWN_LINE}
+            panOnScroll
+            minZoom={ZOOM.min}
+            maxZoom={ZOOM.max}
+            fitView
+            fitViewOptions={FIT_VIEW}
+            ariaLabelConfig={ariaLabelConfig}>
+            <svg width={0} height={0} aria-hidden>
+              <ArrowHeads id={LINE_HEADS} colors={LINE_COLORS} />
+            </svg>
+            <Zoom flow={view} onFit={() => show(nodes.map((node) => node.position))} onArrange={isArranged ? undefined : arrange} />
+          </ReactFlow>
+        </NodeOpenContext.Provider>
+        {nodes.length === 0 && <p className={styles.empty}>{t("empty.canvas")}</p>}
+        <div className={canvasStyles.tools}>
+          <input type="search" className={canvasStyles.search} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} />
+          <CanvasToolbar tool={tool} onChange={setTool} history={history} />
+        </div>
+        <p className={canvasStyles.legend} style={chosen ? { right: PANEL_ASIDE } : undefined}>
+          {kinds.map((kind) => (
+            <LegendKind key={kind} kind={kind} />
+          ))}
+          {edges.some((edge) => !edge.data?.connection) && <span className={canvasStyles.legendDotted}>{t("legend.new")}</span>}
+        </p>
+        {chosen?.data && from && to && (
+          <EdgePanel projectRef={projectRef} flowId={flowId} from={from} to={to} data={chosen.data} onRemove={() => onRemove({ nodes: [], edges: [chosen.id] })} onClose={deselect} />
+        )}
+      </div>
+      <CanvasMenu target={menuTarget} canMerge={canMerge} canSplit={canSplit} onDelete={deleteTarget} onMerge={onMerge} onSplit={onSplit} />
     </div>
   );
 }

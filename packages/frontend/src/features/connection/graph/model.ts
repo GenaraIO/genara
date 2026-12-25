@@ -55,6 +55,25 @@ const toEnd = (type: ElementTypeName, entry: PaletteEntry): End => {
   return { key: refKey(ref), ref, type, label: entry.label, ...(entry.detail ? { detail: entry.detail } : {}), ...(entry.serviceId ? { serviceId: entry.serviceId } : {}) };
 };
 
+/** The element a reference means. A tool operation no connection names yet is known by its tool; what is gone gives nothing. */
+export function endOf(graph: Graph, ref: ElementRef): End | undefined {
+  const end = graph.ends.get(refKey(ref));
+  if (end || ref.type !== "externalTool" || !ref.endpointKey) return end;
+  const tool = graph.ends.get(refKey({ type: ref.type, id: ref.id }));
+  return tool && operationOf(tool, ref.id, ref.endpointKey);
+}
+
+const operationOf = (tool: End, id: string, endpointKey: string): End => {
+  const ref: ElementRef = { type: "externalTool", id, endpointKey };
+  return { key: refKey(ref), ref, type: "externalTool", label: `${tool.label} · ${endpointKey}` };
+};
+
+/** What an element belongs to: its service, or the tool of an operation. */
+export function homeLookup(graph: Graph): (end: End) => string | undefined {
+  const homes = new Map([...graph.services, ...graph.tools].map((entry) => [entry.id, entry.name]));
+  return (end) => homes.get(end.serviceId ?? (end.ref.type === "externalTool" && end.ref.endpointKey ? end.ref.id : ""));
+}
+
 export function buildGraph(palette: FlowPalette, workloads: Pick<WorkloadResponse, "id" | "name" | "serviceIds">[], connections: ConnectionResponse[]): Graph {
   const elements = [...palette.endpoints.map((entry) => toEnd("endpoint", entry)), ...palette.functions.map((entry) => toEnd("function", entry))].sort(byElement);
   const elementsOf = new Map<string, End[]>();
@@ -82,9 +101,9 @@ export function buildGraph(palette: FlowPalette, workloads: Pick<WorkloadRespons
     for (const { type, id, endpointKey } of [from, to]) {
       if (!endpointKey) continue;
       const tool = ends.get(refKey({ type, id }));
-      const ref: ElementRef = { type: "externalTool", id, endpointKey };
-      if (!tool || ends.has(refKey(ref))) continue;
-      const end: End = { key: refKey(ref), ref, type: "externalTool", label: `${tool.label} · ${endpointKey}` };
+      if (!tool) continue;
+      const end = operationOf(tool, id, endpointKey);
+      if (ends.has(end.key)) continue;
       ends.set(end.key, end);
       toolOperations.push(end);
     }

@@ -63,6 +63,13 @@ export function moveNode(doc: Y.Doc, key: string, position: FlowPosition): boole
   return true;
 }
 
+/** Moves many boxes in one step, so one undo takes it back. */
+export function placeNodes(doc: Y.Doc, positions: ReadonlyMap<string, FlowPosition>): void {
+  doc.transact(() => {
+    for (const [key, position] of positions) moveNode(doc, key, position);
+  });
+}
+
 export function addNode(doc: Y.Doc, ref: ElementRef, position: FlowPosition): string {
   const key = crypto.randomUUID();
   const map = new Y.Map<unknown>();

@@ -1,4 +1,4 @@
 import { createContext } from "react";
-import type { FlowNodeData } from "../../canvas";
+import type { End } from "@/features/connection/graph/model";
 
-export const NodeOpenContext = createContext<((node: FlowNodeData) => void) | undefined>(undefined);
+export const NodeOpenContext = createContext<((end: End) => void) | undefined>(undefined);

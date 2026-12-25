@@ -5,13 +5,14 @@ import Link from "next/link";
 import type { Node, NodeProps } from "@xyflow/react";
 import { TriangleAlert } from "lucide-react";
 import { useT } from "@/i18n";
+import { ELEMENT_SIZE } from "../../graph/layout";
 import type { MapNode } from "../../graph/map";
-import { EndMark, EndName, KindMark } from "../KindMark";
+import { KindMark } from "../KindMark";
+import ElementFace from "./ElementFace";
 import styles from "./CardGraph.module.scss";
 
 const CARD_WIDTH = 190;
 const SATELLITE_SIZE = { w: 150, h: 34 };
-const ELEMENT_SIZE = { w: 236, h: 56 };
 const MAX_SERVICES = 6;
 const OPEN = { workload: "map.open", service: "map.openService", tool: "map.openTool" } as const;
 
@@ -42,14 +43,7 @@ function MapCard({ id, data: { node, dimmed, active, href, onHover } }: NodeProp
   if (node.kind === "element") {
     return (
       <Link href={href} draggable={false} aria-current={node.own ? "page" : undefined} className={`${styles.card} ${state} ${node.own ? styles.cardOwn : ""}`} aria-label={t("map.openElement", { name: node.end.label })} {...hover}>
-        <span className={styles.cardName}>
-          <EndMark end={node.end} size={14} />
-          <EndName end={node.end} own />
-        </span>
-        <span className={styles.cardCounts}>
-          <span className={styles.name}>{[t(`kind.${node.end.type}`), node.home].filter(Boolean).join(" · ")}</span>
-          {node.access && <span>{t(`level.${node.access}`)}</span>}
-        </span>
+        <ElementFace end={node.end} home={node.home} access={node.access} />
       </Link>
     );
   }

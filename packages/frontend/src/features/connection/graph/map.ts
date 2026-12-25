@@ -1,4 +1,4 @@
-import { linksOf, nodeLookup, splitEvents, type Edge, type End, type Graph, type Link, type Scope, type ServiceNode } from "./model";
+import { homeLookup, linksOf, nodeLookup, splitEvents, type Edge, type End, type Graph, type Link, type Scope, type ServiceNode } from "./model";
 
 export type Layer = "outside" | "events" | "databases";
 
@@ -71,10 +71,9 @@ function pairUp(links: Link[], nodeOf: (end: End) => string | undefined, isMain:
 
 /** An element with what calls it and what it calls; through an event also who sends or receives it. */
 function buildElementMap(graph: Graph, links: Link[], open: Scope & { kind: "element" }): GraphMap {
-  const homes = new Map([...graph.services, ...graph.tools].map((entry) => [entry.id, entry.name]));
   const drawn = splitEvents(linksOf(graph, links, open));
   const ends = new Map([open.element, ...drawn.flatMap((link) => [link.from, link.to])].map((end) => [end.key, end]));
-  const homeOf = (end: End) => homes.get(end.serviceId ?? (end.ref.type === "externalTool" && end.ref.endpointKey ? end.ref.id : ""));
+  const homeOf = homeLookup(graph);
   const accessOf = new Map(drawn.flatMap((link) => link.edges.flatMap((edge) => (edge.access ? [[(edge.from.key === open.id ? edge.to : edge.from).key, edge.access] as const] : []))));
   const nodes = [...ends.values()].map((end) => ({ id: end.key, kind: "element" as const, end, home: homeOf(end), own: end.key === open.id, access: accessOf.get(end.key) }));
   return {

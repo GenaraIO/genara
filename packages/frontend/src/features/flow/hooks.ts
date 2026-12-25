@@ -9,7 +9,8 @@ import { toast } from "@/store/toastStore";
 import { apiErrorMessage } from "@/utils/apiError";
 import { invalidateGraph } from "@/features/connection/hooks";
 import type { CreateFlowRequest, FlowPosition, UpdateFlowRequest } from "@core/schemas/flow";
-import { createFlow, deleteFlow, getFlowPalette, getFlowState, getFlows, layoutFlow, saveFlowCanvas, updateFlow } from "./api";
+import { createFlow, deleteFlow, getFlowPalette, getFlowState, getFlows, saveFlowCanvas, updateFlow } from "./api";
+import { arrangeFlow, isUntouched } from "./arrange";
 import { nextPosition } from "./canvas";
 import {
   addEdge,
@@ -19,6 +20,7 @@ import {
   graphOf,
   mergeNodes,
   moveNode,
+  placeNodes,
   readCanvas,
   removeEdges,
   removeNodes,
@@ -86,7 +88,6 @@ export function useFlowDoc(projectId: string, flowId: string | undefined) {
   const [isUnsaved, setIsUnsaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isDiscarding, setIsDiscarding] = useState(false);
-  const [isLayingOut, setIsLayingOut] = useState(false);
   const undoRef = useRef<Y.UndoManager | null>(null);
   const [history, setHistory] = useState({ canUndo: false, canRedo: false });
 
@@ -96,6 +97,9 @@ export function useFlowDoc(projectId: string, flowId: string | undefined) {
     if (!local) return;
 
     const doc = docFromState(local);
+    // A flow nobody has arranged opens as the connections graph would draw it. That is no edit: nothing is unsaved by it.
+    const saved = graphOf(doc);
+    if (isUntouched(saved)) placeNodes(doc, arrangeFlow(saved).positions);
     docRef.current = doc;
     setGraph(graphOf(doc));
     setIsUnsaved(false);
@@ -159,21 +163,6 @@ export function useFlowDoc(projectId: string, flowId: string | undefined) {
     }
   }, [projectId, flowId, queryClient]);
 
-  // Places the saved flow anew on the server, then loads it; edits not saved yet would be lost, so the page asks first.
-  const layout = useCallback(async () => {
-    if (!flowId) return;
-    setIsLayingOut(true);
-    try {
-      await layoutFlow(projectId, flowId);
-      await queryClient.resetQueries({ queryKey: qk.flowState(projectId, flowId) });
-      void queryClient.invalidateQueries({ queryKey: qk.flows(projectId), exact: true });
-    } catch (e) {
-      toast.error(apiErrorMessage(e, "ERR_CLIENT_FLOW_SAVE_FAILED"));
-    } finally {
-      setIsLayingOut(false);
-    }
-  }, [projectId, flowId, queryClient]);
-
   const withDoc = <T,>(act: (doc: Y.Doc) => T, fallback: T) => {
     const doc = docRef.current;
     return doc ? act(doc) : fallback;
@@ -192,6 +181,14 @@ export function useFlowDoc(projectId: string, flowId: string | undefined) {
     if (keys.nodes.length > 0) removeNodes(doc, keys.nodes);
   }, []);
 
+  const arrange = useCallback(() => {
+    const doc = docRef.current;
+    if (!doc) return;
+    // Its own step to undo, not a part of the drag before it.
+    undoRef.current?.stopCapturing();
+    placeNodes(doc, arrangeFlow(graphOf(doc)).positions);
+  }, []);
+
   const undo = useCallback(() => void undoRef.current?.undo(), []);
   const redo = useCallback(() => void undoRef.current?.redo(), []);
 
@@ -202,6 +199,7 @@ export function useFlowDoc(projectId: string, flowId: string | undefined) {
     canUndo: history.canUndo,
     canRedo: history.canRedo,
     move,
+    arrange,
     add,
     connect,
     merge,
@@ -209,11 +207,9 @@ export function useFlowDoc(projectId: string, flowId: string | undefined) {
     remove,
     save,
     discard,
-    layout,
     isUnsaved,
     isSaving,
     isDiscarding,
-    isLayingOut,
     isPending: query.isPending,
     error: query.error,
   };

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { Hand, MousePointer2, Redo2, Undo2 } from "lucide-react";
 import { useT } from "@/i18n";
-import styles from "./FlowCanvas.module.scss";
+import canvas from "@/features/connection/components/ConnectionCanvas/ConnectionCanvas.module.scss";
 
 export type CanvasTool = "select" | "hand";
 
@@ -59,37 +59,18 @@ export default function CanvasToolbar({ tool, onChange, history }: CanvasToolbar
   }, [onChange]);
 
   return (
-    <div className={styles.toolbar} role="toolbar" aria-label={t("tools")}>
+    <div className={canvas.toolGroup} role="toolbar" aria-label={t("tools")}>
       {TOOLS.map(({ tool: value, key, Icon }) => (
-        <button
-          key={value}
-          type="button"
-          className={`${styles.toolButton} ${tool === value ? styles.toolButtonActive : ""}`}
-          aria-pressed={tool === value}
-          aria-label={t(`tool.${value}`)}
-          title={t("tool.shortcut", { label: t(`tool.${value}`), key: key.toUpperCase() })}
-          onClick={() => onChange(value)}>
-          <Icon size={15} strokeWidth={1.8} />
+        <button key={value} type="button" className={tool === value ? canvas.toolActive : undefined} aria-pressed={tool === value} title={t("tool.shortcut", { label: t(`tool.${value}`), key: key.toUpperCase() })} onClick={() => onChange(value)}>
+          <Icon size={13} aria-hidden />
+          {t(`tool.${value}`)}
         </button>
       ))}
-      <span className={styles.toolDivider} aria-hidden />
-      <button
-        type="button"
-        className={styles.toolButton}
-        aria-label={t("undo")}
-        title={t("undoHint")}
-        disabled={!history.canUndo}
-        onClick={onUndo}>
-        <Undo2 size={15} strokeWidth={1.8} />
+      <button type="button" aria-label={t("undo")} title={t("undoHint")} disabled={!history.canUndo} onClick={onUndo}>
+        <Undo2 size={13} aria-hidden />
       </button>
-      <button
-        type="button"
-        className={styles.toolButton}
-        aria-label={t("redo")}
-        title={t("redoHint")}
-        disabled={!history.canRedo}
-        onClick={onRedo}>
-        <Redo2 size={15} strokeWidth={1.8} />
+      <button type="button" aria-label={t("redo")} title={t("redoHint")} disabled={!history.canRedo} onClick={onRedo}>
+        <Redo2 size={13} aria-hidden />
       </button>
     </div>
   );

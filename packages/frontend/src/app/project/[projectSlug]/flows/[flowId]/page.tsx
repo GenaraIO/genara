@@ -2,13 +2,14 @@
 
 import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
-import { ArrowLeft, GitBranch, LayoutGrid, Pencil, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, GitBranch, Pencil, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { refKey } from "@genara-io/model";
 import type { ElementTypeName } from "@core/schemas/flow";
 import { EndpointModal, useServiceEndpoints } from "@/features/endpoint";
 import { EventModal, useEvents } from "@/features/event";
 import { FunctionModal, useProjectFunctions } from "@/features/function";
-import { useConnections } from "@/features/connection";
+import type { End } from "@/features/connection/graph/model";
+import { useConnectionGraph } from "@/features/connection/useConnectionGraph";
 import { NewElementDialog } from "@/features/new-element";
 import { useProjectAddress, useProjectId } from "@/features/project";
 import {
@@ -22,7 +23,6 @@ import {
   flowServices,
   FlowCanvas,
   FlowModal,
-  type FlowNodeData,
 } from "@/features/flow";
 import { PageHeader } from "@/components/layout";
 import { ConfirmDialog, ErrorState, LoadingScreen } from "@/components/ui";
@@ -32,7 +32,7 @@ import { ROUTES } from "@/utils/routes";
 import { useNamedEntity } from "@/utils/useNamedEntity";
 import styles from "./page.module.scss";
 
-type Dialog = "edit" | "delete" | "add" | "discard" | "layout" | null;
+type Dialog = "edit" | "delete" | "add" | "discard" | null;
 
 export default function FlowDetailPage() {
   const { projectSlug, flowId } = useParams<{ projectSlug: string; flowId: string }>();
@@ -42,7 +42,7 @@ export default function FlowDetailPage() {
   const { ref } = useProjectAddress(projectSlug);
   const { data: flows, isPending, error } = useFlows(projectId);
   const palette = useFlowPalette(projectId);
-  const { data: connections = [] } = useConnections(projectId);
+  const connections = useConnectionGraph(projectId);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [creating, setCreating] = useState<ElementTypeName | null>(null);
   const { data: functions = [] } = useProjectFunctions(projectId);
@@ -56,14 +56,11 @@ export default function FlowDetailPage() {
   const openedEvent = opened?.kind === "event" ? events.find((each) => each.id === opened.id) : undefined;
   const closeOpened = () => setOpened(null);
 
-  // The connections that exist, with their access: an edge whose connection is missing shows as new.
-  const known = useMemo(() => new Map(connections.map((connection) => [connection.id, connection.access])), [connections]);
-
   // Functions, endpoints and events open their dialog here; databases and tools are pages of their own.
-  const openNode = (node: FlowNodeData) => {
-    if (node.kind === "function" || node.kind === "endpoint" || node.kind === "event") setOpened({ kind: node.kind, id: node.refId });
-    else if (node.kind === "database") router.push(ROUTES.projectDatabase(ref, node.refId));
-    else if (node.kind === "externalTool") router.push(ROUTES.projectTool(ref, node.refId));
+  const openNode = ({ type, ref: { id } }: End) => {
+    if (type === "function" || type === "endpoint" || type === "event") setOpened({ kind: type, id });
+    else if (type === "database") router.push(ROUTES.projectDatabase(ref, id));
+    else if (type === "externalTool") router.push(ROUTES.projectTool(ref, id));
   };
 
   const flow = useNamedEntity(flows, flowId, (name) => ROUTES.projectFlow(ref, name)) ?? null;
@@ -135,30 +132,26 @@ export default function FlowDetailPage() {
               </button>
             </>
           ) : null}
-          <button
-            className="secondary-button small-button"
-            onClick={() => (doc.isUnsaved ? setDialog("layout") : void doc.layout())}
-            disabled={doc.isPending || doc.isLayingOut || doc.graph.nodes.length === 0}>
-            <LayoutGrid size={14} /> {t("flow.layout")}
-          </button>
           <button className="secondary-button small-button" onClick={() => setDialog("add")} disabled={!palette.data || doc.isPending}>
             <Plus size={14} /> {t("flow.addElement")}
           </button>
         </div>
       </div>
 
-      {doc.isPending || palette.isPending ? (
+      {doc.isPending || palette.isPending || (!connections.data && !connections.isError) ? (
         <LoadingScreen />
-      ) : palette.error || !palette.data ? (
+      ) : !connections.data ? (
         <ErrorState icon={<GitBranch size={22} />} title={flow.name} description={errorText("ERR_CLIENT_FLOW_LOAD_FAILED")} tone="danger" />
       ) : (
         <>
           <FlowCanvas
             key={flow.id}
             graph={doc.graph}
-            palette={palette.data}
-            known={known}
+            flowId={flow.id}
+            projectRef={ref}
+            connections={connections.data}
             onMove={doc.move}
+            onArrange={doc.arrange}
             onConnect={doc.connect}
             onRemove={doc.remove}
             onMerge={doc.merge}
@@ -186,19 +179,6 @@ export default function FlowDetailPage() {
           onCancel={close}
           onConfirm={async () => {
             await doc.discard();
-            close();
-          }}
-        />
-      ) : null}
-      {dialog === "layout" ? (
-        <ConfirmDialog
-          title={t("flow.layoutTitle")}
-          message={t("flow.layoutMessage")}
-          confirmLabel={t("flow.layout")}
-          isBusy={doc.isLayingOut}
-          onCancel={close}
-          onConfirm={async () => {
-            await doc.layout();
             close();
           }}
         />

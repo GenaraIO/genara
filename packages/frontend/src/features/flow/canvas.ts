@@ -1,29 +1,37 @@
 import type { Edge, Node } from "@xyflow/react";
-import type { ElementTypeName, FlowPalette, FlowResponse, PaletteEntry } from "@core/schemas/flow";
-import { connectionIdOf } from "@genara-io/model";
-import { translate } from "@/i18n";
+import type { ElementTypeName, FlowPalette, PaletteEntry } from "@core/schemas/flow";
+import { connectionIdOf, refKey, type ElementRef as ModelRef } from "@genara-io/model";
+import { ELEMENT_SIZE } from "@/features/connection/graph/layout";
+import { endOf, homeLookup, kindOf, workloadLookup, type End, type Edge as ConnectionEdge, type LinkKind } from "@/features/connection/graph/model";
+import type { Route } from "@/features/connection/graph/route";
 import { orientPair } from "@/features/connection/pairs";
+import type { ConnectionGraph } from "@/features/connection/useConnectionGraph";
 import type { ElementRef, FlowGraph } from "./doc";
 
-export type FlowNodeData = {
-  label: string;
-  detail?: string;
-  kind: ElementTypeName;
-  refId: string;
-  endpointKey?: string;
-  missing: boolean;
-};
+/** `home`: the service or tool the element belongs to. An element that is gone keeps its box, without a name. */
+export type FlowNodeData = { end: End; home?: string; missing: boolean };
 
-export type FlowNode = Node<FlowNodeData, "flowElement">;
-
-/** A call is drawn solid; an edge leaving an event or a cron job is a trigger and drawn dashed; access goes into a database. */
-export type FlowEdgeKind = "call" | "trigger" | "access";
+export type FlowNode = Node<FlowNodeData, "card">;
 
 export type AccessLevel = "read" | "readwrite";
 
-export type FlowEdge = Edge<{ kind: FlowEdgeKind; access?: AccessLevel; connectionId: string; isNew: boolean }>;
+/** How a line looks right now: beside what is lit, or lit itself. */
+export type LineLook = "lit" | "dimmed";
 
-export const FLOW_NODE_TYPE = "flowElement";
+export type FlowEdgeData = {
+  kind: LinkKind;
+  connectionId: string;
+  /** The connection it draws; without one, saving creates it. */
+  connection?: ConnectionEdge;
+  /** On a line into a database: what it may do there. */
+  access?: AccessLevel;
+  route?: Route;
+  /** The way is drawn from the target to the source. */
+  flipped?: boolean;
+  look?: LineLook;
+};
+
+export type FlowEdge = Edge<FlowEdgeData, "line">;
 
 /** Where the palette lists each kind. */
 export const PALETTE_KEY = {
@@ -36,10 +44,6 @@ export const PALETTE_KEY = {
   actor: "actors",
 } as const satisfies Record<ElementTypeName, keyof Omit<FlowPalette, "services">>;
 
-const TRIGGERS = new Set<ElementTypeName>(["event", "cronJob"]);
-
-const accessLabel = (access: AccessLevel): string => translate("flow", `edge.${access}`);
-
 export function paletteLookup(palette: FlowPalette): (ref: Pick<ElementRef, "type" | "id">) => PaletteEntry | undefined {
   const maps = Object.fromEntries(
     Object.entries(PALETTE_KEY).map(([type, key]) => [type, new Map(palette[key].map((entry) => [entry.id, entry]))]),
@@ -47,58 +51,36 @@ export function paletteLookup(palette: FlowPalette): (ref: Pick<ElementRef, "typ
   return (ref) => maps[ref.type].get(ref.id);
 }
 
-/** The edge kind by its two ends. */
-export const edgeKind = (from: ElementTypeName, to: ElementTypeName): FlowEdgeKind =>
-  to === "database" ? "access" : TRIGGERS.has(from) ? "trigger" : "call";
-
-/**
- * The document as a canvas. An edge's connection is derived from the refs of its nodes; `known` are the connection ids
- * that exist with their access, so an edge whose connection saving would create shows as new.
- */
-export function toFlow(
-  graph: FlowGraph,
-  palette: FlowPalette,
-  known: ReadonlyMap<string, AccessLevel | undefined>,
-): { nodes: FlowNode[]; edges: FlowEdge[] } {
-  const lookup = paletteLookup(palette);
-  const nodes: FlowNode[] = graph.nodes.map((node) => {
-    const entry = lookup(node.ref);
-    return {
-      id: node.key,
-      type: FLOW_NODE_TYPE,
-      position: node.position,
-      data: {
-        label: entry?.label ?? "",
-        detail: node.ref.endpointKey ?? entry?.detail,
-        kind: node.ref.type,
-        refId: node.ref.id,
-        endpointKey: node.ref.endpointKey,
-        missing: entry === undefined,
-      },
-    };
+/** The document as a canvas: every box as the card of its element, every arrow in the way its connection travels. */
+export function toFlow(flow: FlowGraph, { graph, edges: connections }: Pick<ConnectionGraph, "graph" | "edges">): { nodes: FlowNode[]; edges: FlowEdge[] } {
+  const homeOf = homeLookup(graph);
+  const workloadOf = workloadLookup(graph);
+  const known = new Map(connections.map((connection) => [connection.id, connection]));
+  const nodes = flow.nodes.map(({ key, ref, position }): FlowNode => {
+    const found = endOf(graph, ref as ModelRef);
+    const end = found ?? { key: refKey(ref), ref: ref as ModelRef, type: ref.type, label: "" };
+    return { id: key, type: "card", position, width: ELEMENT_SIZE.w, height: ELEMENT_SIZE.h, data: { end, home: homeOf(end), missing: !found } };
   });
 
-  const refs = new Map(graph.nodes.map((node) => [node.key, node.ref]));
-  const edges: FlowEdge[] = graph.edges.flatMap((edge): FlowEdge[] => {
-    const from = refs.get(edge.fromNode);
-    const to = refs.get(edge.toNode);
-    if (!from || !to) return [];
-    const connectionId = connectionIdOf(from, to);
-    const kind = edgeKind(from.type, to.type);
-    const isNew = !known.has(connectionId);
+  const ends = new Map(nodes.map((node) => [node.id, node.data.end]));
+  const edges = flow.edges.flatMap((edge): FlowEdge[] => {
+    const from = ends.get(edge.fromNode);
+    const to = ends.get(edge.toNode);
+    if (!from || !to || edge.fromNode === edge.toNode) return [];
+    const connectionId = connectionIdOf(from.ref, to.ref);
+    const connection = known.get(connectionId);
     // A new arrow into a database is created read and write, as the server does.
-    const access = kind === "access" ? (known.get(connectionId) ?? "readwrite") : undefined;
+    const access = to.type === "database" ? (connection?.access ?? "readwrite") : undefined;
     return [
       {
         id: edge.key,
+        type: "line",
         source: edge.fromNode,
         target: edge.toNode,
-        ...(access ? { label: accessLabel(access) } : {}),
-        data: { kind, connectionId, isNew, ...(access ? { access } : {}) },
+        data: { kind: kindOf(from, to, workloadOf), connectionId, ...(connection ? { connection } : {}), ...(access ? { access } : {}) },
       },
     ];
   });
-
   return { nodes, edges };
 }
 
@@ -116,8 +98,7 @@ export function orientNodes(
   return pair ? { fromNode: pair.from.node, toNode: pair.to.node } : undefined;
 }
 
-const sameData = (a: FlowNodeData, b: FlowNodeData) =>
-  a.label === b.label && a.detail === b.detail && a.kind === b.kind && a.refId === b.refId && a.missing === b.missing;
+const sameData = (a: FlowNodeData, b: FlowNodeData) => a.end.key === b.end.key && a.end.label === b.end.label && a.home === b.home && a.missing === b.missing;
 
 /** Takes the document's nodes but keeps what React Flow owns: measured size, selection, a drag in progress. */
 export function mergeNodes(current: FlowNode[], next: FlowNode[], dragging: ReadonlySet<string>): FlowNode[] {
@@ -132,48 +113,14 @@ export function mergeNodes(current: FlowNode[], next: FlowNode[], dragging: Read
   });
 }
 
+/** The document's edges with the selection React Flow owns. */
 export function mergeEdges(current: FlowEdge[], next: FlowEdge[]): FlowEdge[] {
-  const byId = new Map(current.map((edge) => [edge.id, edge]));
-  return next.map((edge) => {
-    const previous = byId.get(edge.id);
-    if (!previous) return edge;
-    const same =
-      previous.source === edge.source &&
-      previous.target === edge.target &&
-      previous.data?.kind === edge.data?.kind &&
-      previous.data?.access === edge.data?.access &&
-      previous.data?.isNew === edge.data?.isNew &&
-      previous.data?.connectionId === edge.data?.connectionId;
-    return same ? previous : { ...edge, selected: previous.selected };
-  });
+  const selected = new Set(current.filter((edge) => edge.selected).map((edge) => edge.id));
+  return next.map((edge) => (selected.has(edge.id) ? { ...edge, selected: true } : edge));
 }
 
 export function nextPosition(graph: FlowGraph): { x: number; y: number } {
   if (graph.nodes.length === 0) return { x: 80, y: 120 };
   const rightmost = graph.nodes.reduce((max, node) => (node.position.x > max.position.x ? node : max));
-  return { x: rightmost.position.x + 260, y: rightmost.position.y };
-}
-
-/** The REST view as a canvas: labels are already resolved, nothing here is editable. */
-export function fromView(flow: FlowResponse): { nodes: FlowNode[]; edges: Edge[] } {
-  const nodes: FlowNode[] = flow.nodes.map((node) => ({
-    id: node.key,
-    type: FLOW_NODE_TYPE,
-    position: node.position,
-    data: {
-      label: node.ref.label,
-      detail: node.ref.detail,
-      kind: node.ref.type,
-      refId: node.ref.id,
-      endpointKey: node.ref.endpointKey,
-      missing: node.ref.missing === true,
-    },
-  }));
-  const edges: Edge[] = flow.edges.map((edge) => ({
-    id: edge.key,
-    source: edge.fromNode,
-    target: edge.toNode,
-    ...(edge.access ? { label: accessLabel(edge.access) } : {}),
-  }));
-  return { nodes, edges };
+  return { x: rightmost.position.x + ELEMENT_SIZE.w + 74, y: rightmost.position.y };
 }

@@ -212,6 +212,10 @@
     border-top-style: dashed;
   }
 
+  .legendDotted::before {
+    border-top-style: dotted;
+  }
+
   .legendOwn::before {
     width: 14px;
     height: 10px;

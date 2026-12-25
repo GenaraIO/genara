@@ -19,6 +19,8 @@ const PORT_GAP = 18;
 const LABEL_GAP = 28;
 /** What stays free on each side of a sign. */
 const LABEL_MARGIN = 14;
+/** The card of one element. */
+export const ELEMENT_SIZE = { w: 236, h: 56 };
 const SHELF_WIDTH = 1400;
 const SWEEPS = 12;
 

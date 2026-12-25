@@ -2,24 +2,22 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { getViewportForBounds, ReactFlow, useViewport, ViewportPortal, type Node, type NodeTypes, type ReactFlowInstance } from "@xyflow/react";
+import { getViewportForBounds, ReactFlow, ViewportPortal, type Node, type NodeTypes, type ReactFlowInstance } from "@xyflow/react";
 import { ArrowLeft, ChevronRight, Route, X } from "lucide-react";
 import { useT } from "@/i18n";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import type { LinkKind, Scope } from "../../graph/model";
 import { kindClass } from "../KindMark";
+import { CLICK_DISTANCE, PADDING, ZOOM } from "./canvas";
 import styles from "./ConnectionCanvas.module.scss";
 import type { Places } from "./usePlaces";
 import type { Trail } from "./useTrail";
+import Zoom from "./Zoom";
 
-const PADDING = { x: "32px", y: "60px" } as const;
 /** Free above a list for the tools. */
 const LIST_TOP = 60;
-const ZOOM = { min: 0.15, max: 1.6 };
 /** Smaller than this, nobody reads a card; a long column starts at up to the larger one. */
 const READABLE = { min: 0.6, max: 0.85 };
-/** What moves less was a click. */
-const CLICK_DISTANCE = 4;
 
 export type Bounds = { x: number; y: number; width: number; height: number };
 
@@ -209,29 +207,5 @@ export function ToolButton({ on, onClick, children }: { on: boolean; onClick: ()
     <button type="button" className={on ? styles.toolActive : undefined} aria-pressed={on} onClick={onClick}>
       {children}
     </button>
-  );
-}
-
-function Zoom<N extends Node>({ flow, onFit, onArrange }: { flow: ReactFlowInstance<N> | null; onFit: () => void; onArrange?: () => void }) {
-  const t = useT("connection");
-  const { zoom } = useViewport();
-  return (
-    <div className={`${styles.zoom} nopan`}>
-      <button type="button" aria-label={t("map.zoomOut")} onClick={() => void flow?.zoomOut({ duration: 120 })}>
-        −
-      </button>
-      <span>{Math.round(zoom * 100)}%</span>
-      <button type="button" aria-label={t("map.zoomIn")} onClick={() => void flow?.zoomIn({ duration: 120 })}>
-        +
-      </button>
-      <button type="button" onClick={onFit}>
-        {t("map.fit")}
-      </button>
-      {onArrange && (
-        <button type="button" title={t("map.arrangeHint")} onClick={onArrange}>
-          {t("map.arrange")}
-        </button>
-      )}
-    </div>
   );
 }
