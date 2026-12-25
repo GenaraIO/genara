@@ -176,12 +176,17 @@ function writeDefault(column: Entry): Entry {
   return { ...column, default: text ? `'${value}'` : value };
 }
 
+// More tables than this are not listed in a hint.
+const MANY_TABLES = 12;
+
 /** The table a name or an id means, with its columns. */
 function findTable(tables: TableRow[], key: string): TableRow {
   const table = tables.find((row) => row.id === key) ?? tables.find((row) => row.name === key);
   if (table) return table;
-  const names = tables.map((row) => row.name).filter(Boolean);
-  throw refuse(`no table ${key} to refer to`, names.length > 0 ? `The tables: ${names.join(', ')}. Create ${key} first.` : `Create the table ${key} first, then the one that refers to it.`);
+  const names = tables.flatMap((row) => row.name ?? []);
+  const alike = names.filter((name) => name.slice(0, 4) === key.slice(0, 4));
+  const known = names.length <= MANY_TABLES ? `The tables: ${names.join(', ')}.` : alike.length > 0 ? `Alike: ${alike.join(', ')}.` : `None of the ${names.length} tables is named like it.`;
+  throw refuse(`no table ${key} to refer to`, names.length > 0 ? `${known} Create ${key} first.` : `Create the table ${key} first, then the one that refers to it.`);
 }
 
 const idIn = (columns: { id?: unknown; name?: unknown }[], key: unknown): unknown => (columns.some((column) => column.id === key) ? key : (columns.find((column) => column.name === key)?.id ?? key));

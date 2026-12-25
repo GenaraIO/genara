@@ -105,6 +105,18 @@ describe('a table in short', () => {
     expect(() => expandTable({ columns: ['a:text index'] }, [])).toThrow('"index" is no rule of a column');
     expect(() => expandTable({ columns: [{ name: 'a', type: 'text', notNull: true }] }, [])).toThrow('notNull is no field of a column');
     expect(() => expandTable({ columns: ['a:uuid ref=nope'] }, [books])).toThrow('no table nope to refer to');
+    // Of many tables the hint names only the ones that look like the wanted one.
+    const many = Array.from({ length: 20 }, (_, index) => ({ ...books, id: `t${index}`, name: index === 0 ? 'equipment' : `other${index}` }));
+    const readHint = (key: string): string | undefined => {
+      try {
+        expandTable({ columns: [`a:uuid ref=${key}`] }, many);
+        return undefined;
+      } catch (error) {
+        return (error as { hint?: string }).hint;
+      }
+    };
+    expect(readHint('equipments')).toBe('Alike: equipment. Create equipments first.');
+    expect(readHint('nope')).toBe('None of the 20 tables is named like it. Create nope first.');
   });
 });
 
