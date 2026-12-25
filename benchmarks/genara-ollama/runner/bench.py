@@ -36,7 +36,7 @@ CAPS = {'hello': 10_000_000, 'notes': 15_000_000, 'library': 30_000_000, 'clinic
 SHORT_STEPS = ('build', 'fix')
 KEY_ENV = 'BENCH_TRIAL_KEY'
 GENARA_SKILLS = '/opt/genara/skills'
-GENARA_NOTE = 'Use Genara for this task. Run `genara guide`: it shows how to model, render and change the project.\n'
+GENARA_NOTE = 'Use Genara for this task. The skill `genara` shows how to model, render and change the project; `genara guide` prints the same text, so one of them is enough.\n'
 
 
 # A memory would carry notes from step to step beside the project; every arm works from its files and its session only (2026-12-24).

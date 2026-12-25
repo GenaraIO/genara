@@ -9,7 +9,8 @@ import { setDefaultTransport, setPrinter, type ApiRequest } from './transport.js
 import { sendWithNames } from '../../../packages/cli-kit/src/names';
 import { expandShortForms } from '../../../packages/cli-kit/src/short-forms';
 import { deleteAskingFirst } from '../../../packages/cli-kit/src/cascade';
-import { applyModel, readModelFile } from './apply.js';
+import { applyModel, readModelFile, type ApplyChange } from './apply.js';
+import { groupBy, SINGLE_LINES } from '../../../packages/cli-kit/src/group-lines';
 import { commandFor } from './program.js';
 import { call, print } from './transport.js';
 import { askYesNo } from '../../../packages/cli-kit/src/flags';
@@ -92,6 +93,13 @@ export function setup(program: Command): void {
 
 const DONE = { create: 'created', update: 'updated', link: 'linked', unchanged: 'unchanged' } as const;
 
+/** What an apply did as lines: one per entry, or for many one per kind with all their names. */
+export function formatChanges(changes: ApplyChange[], isPlan = false): string[] {
+  const wordOf = ({ action }: ApplyChange): string => (isPlan ? `would ${action}` : DONE[action]).padEnd(14);
+  if (changes.length <= SINGLE_LINES) return changes.map((change) => `  ${wordOf(change)} ${change.resource} ${change.name}`);
+  return [...groupBy(changes, (change) => `  ${wordOf(change)} ${change.resource}`)].map(([head, group]) => `${head} ${group.map((change) => change.name).join(', ')}`);
+}
+
 /** `genara model apply -f shop.yaml`: the model of a file, created or changed entry by entry (apply.ts). */
 function registerApply(program: Command): void {
   commandFor(program, ['model', 'apply'])
@@ -157,7 +165,7 @@ Examples:
       if (currentFlags().json) return print({ plan: options.plan === true, changes });
       const written = changes.filter((change) => change.action !== 'unchanged');
       const same = changes.length - written.length;
-      for (const change of written) process.stdout.write(`  ${(options.plan ? `would ${change.action}` : DONE[change.action]).padEnd(14)} ${change.resource} ${change.name}\n`);
+      for (const line of formatChanges(written, options.plan)) process.stdout.write(`${line}\n`);
       process.stdout.write(`${written.length || 'nothing'} ${options.plan ? 'would change; nothing written (--plan)' : 'applied'}${same > 0 ? `, ${same} unchanged` : ''}\n`);
       if (!options.plan && written.length > 0) process.stdout.write('next: genara pull writes the code\n');
     });

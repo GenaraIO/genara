@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'bun:test';
 import { CliError } from '../../../packages/core/src/errors';
 import { expandShortForms } from '../../../packages/cli-kit/src/short-forms';
-import { applyModel, readModelFile } from '../src/apply';
+import { applyModel, readModelFile, type ApplyChange } from '../src/apply';
+import { formatChanges } from '../src/setup';
 import type { ApiRequest } from '../src/transport';
 
 // A project in memory: one list per path, POST adds, PATCH changes; every write is recorded.
@@ -206,5 +207,15 @@ describe('genara model apply', () => {
     const written = JSON.stringify(api.writes);
     expect(written).toContain('"unique":true');
     expect(written).toContain('"queryParamDatatypeId":');
+  });
+});
+
+describe('formatChanges', () => {
+  const change = (resource: string, name: string): ApplyChange => ({ action: 'create', resource, name });
+
+  it('gives few entries a line each, and many a line per kind with every name', () => {
+    expect(formatChanges([change('services', 'shop')], true)).toEqual(['  would create   services shop']);
+    const names = Array.from({ length: 10 }, (_, index) => `T${index}`);
+    expect(formatChanges([change('services', 'shop'), ...names.map((name) => change('data-types', name))])).toEqual(['  created        services shop', `  created        data-types ${names.join(', ')}`]);
   });
 });

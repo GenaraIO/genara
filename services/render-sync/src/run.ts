@@ -5,6 +5,7 @@ import { backendOf, findProjectRoot, requireCredentials, requirePlatformProject,
 import { formatWarnings, putWarningsFirst } from '../../../packages/core/src/sync/render';
 import type { PluginWarning } from '../../../packages/core/src/plugins/plugin-warnings';
 import { runStudioJson } from '../../../packages/cli-kit/src/studio-link';
+import { formatPaths } from '../../../packages/cli-kit/src/group-lines';
 import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
 import { allowFormatCommands, formatHints, readFormatSetup, type FormatCommand } from '../../../packages/core/src/sync/formatter';
 
@@ -29,10 +30,10 @@ export function listNextSteps(written: string[]): string[] {
   });
 }
 
-/** The lines of a pull: each file once (a merged file is written too, and listed as merged), then the count. */
+/** The lines of a pull: each file once (a merged file is written too, and listed as merged; many share a line per folder), then the count. */
 export function printOutcome(result: Applied, hints: string[] = []): RunOutcome {
-  for (const path of result.written.filter((written) => !result.merged.includes(written))) console.log(`  written   ${path}`);
-  for (const path of result.deleted) console.log(`  deleted   ${path}`);
+  for (const line of formatPaths(result.written.filter((written) => !result.merged.includes(written)))) console.log(`  written   ${line}`);
+  for (const path of formatPaths(result.deleted)) console.log(`  deleted   ${path}`);
   for (const path of result.merged) console.log(`  merged    ${path} (your edits kept)`);
   // An earlier run's .rej still counts: the clash is open until genara resolve, or a person, removes it.
   for (const path of result.conflicts) console.log(`  conflict  ${path} (see ${path}.rej)`);

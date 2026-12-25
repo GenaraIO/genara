@@ -95,4 +95,5 @@ MODEL=claude-opus-5-6 python bench.py festival claude-code 1 --arm genara --budg
 The agent reaches Genara only through the shell command `genara`. No harness gets an MCP server, so all three see the
 same surface. The how-to is the OSS Agent Skill `skills/genara` of the image: the Genara arm sets `skills_dir` in
 `task.toml`, and Harbor copies the skill into the agent's skills. `genara guide` prints the same text. `USE-GENARA.md`
-only says to use Genara. Task-specific GENARA.md files are gone since 2026-12-23.
+only says to use Genara and that the two are the same (since 2026-12-25; before, it named `genara guide` alone and Opus
+read both). Task-specific GENARA.md files are gone since 2026-12-23.
