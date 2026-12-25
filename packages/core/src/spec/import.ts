@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { connectionIdOf, migrateSpec12To13, type ProjectSpecification } from '@genara-io/model';
 import { linkFolderToLocalProject, readProjectState, writeProjectState } from '../config';
 import { getDb } from '../db';
+import { saveProjectFolder } from '../project-folder-db';
 import { pickFreeSlug } from '../projects';
 import { assertFolderFree } from '../project-folder';
 
@@ -106,8 +107,9 @@ export async function importProjectSpecification(given: Spec, options: ImportOpt
   // An inherited field is the export's copy of a base type's field; the derivation brings it back.
   const fields = values(spec.fields).filter((field) => !field.inheritedFrom && own.has(field.parentDataTypeId));
 
+  await saveProjectFolder(id, folder);
   await db.$transaction(async (tx) => {
-    await tx.project.create({ data: { id, name, slug, description: spec.description || null, folder_path: folder, created_at: now, updated_at: now } });
+    await tx.project.create({ data: { id, name, slug, description: spec.description || null, created_at: now, updated_at: now } });
     if (dataTypes.length) await tx.dataType.createMany({ data: dataTypes.map((row) => ({ ...stamp(row), name: row.name, description: row.description || null, declaration_style: row.declarationStyle ?? null, declaration_style_plugin: row.declarationStylePlugin ?? null })) });
     const derivations = values(spec.derivations);
     if (derivations.length) await tx.derivation.createMany({ data: derivations.map((row) => ({ ...stamp(row), data_type_id: row.dataTypeId, base_data_type_id: row.baseDataTypeId, position: row.position ?? 0 })) });

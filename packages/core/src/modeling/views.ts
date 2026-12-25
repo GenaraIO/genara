@@ -1,11 +1,11 @@
 import type {
   CronJob, DataType, Database, DatabaseCollection, DatabaseTable, Derivation, Endpoint, EndpointResponseAssociation, EnumDefinition, Event, Field, Service, ServiceFunction,
-} from '../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
-import type { EnvironmentVariables, ExternalTool, RuleSet, VariableServiceAssociation } from '../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+} from '../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
+import type { EnvironmentVariables, ExternalTool, RuleSet, VariableServiceAssociation } from '../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import type { CollectionResponse } from '../schemas/collection';
 import type { EnumResponse } from '../schemas/enum';
 import type { TableResponse } from '../schemas/table';
-import type { Actor, Flow, Workload } from '../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+import type { Actor, Flow, Workload } from '../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { buildFlowContent, readFlowGraph, type ConnectionRow, type RefLabels } from './flow-graph';
 
 // The shapes the UI reads (camelCase, ISO dates); they are also the snapshots the history keeps.

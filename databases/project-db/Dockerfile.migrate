@@ -1,0 +1,13 @@
+# syntax=docker/dockerfile:1
+# Applies the migrations of the SQLite file project-db: prisma migrate deploy over databases/project-db/prisma/migrations.
+# Build it from the project root: docker build -f databases/project-db/Dockerfile.migrate .
+FROM node:24-bookworm-slim
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN npm install --no-audit --no-fund prisma@^7.8.0 && mkdir -p /data && chown 65532:65532 /data
+COPY databases/project-db/prisma.config.ts ./
+COPY databases/project-db/prisma ./prisma
+USER 65532
+ENV HOME=/tmp
+ENV PROJECT_DB_DATABASE_URL=file:/data/project-db.db
+CMD ["node_modules/.bin/prisma", "migrate", "deploy"]

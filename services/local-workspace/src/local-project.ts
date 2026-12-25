@@ -28,7 +28,7 @@ export async function initLocalProject(name: string, folder: string | undefined)
   await openLocalDb();
   const { createProject } = await import('../../../packages/core/src/projects');
   const project = await createProject({ name, folder: path.resolve(folder ?? name) });
-  return { id: project.id, name: project.name, slug: project.slug, folder: project.folder_path };
+  return { id: project.id, name: project.name, slug: project.slug, folder: project.folder };
 }
 
 // Paths on the command line are relative to where the user stands.

@@ -3,7 +3,8 @@ import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { ensureStateDir } from './config';
 import { assertFolderFree, resolveProjectFolder } from './project-folder';
-import { getDb } from './db';
+import { getDb, getHistoryDb } from './db';
+import { listProjectFolders, readProjectFolder, saveProjectFolder } from './project-folder-db';
 
 export type NewProject = { name: string; slug?: string; description?: string; architecture?: string; folder?: string };
 
@@ -37,9 +38,11 @@ export async function createProject(input: NewProject) {
   const now = new Date();
   const id = randomUUID();
   await writeFile(resolve(ensureStateDir(folder), 'project.json'), `${JSON.stringify({ projectId: id, backend: 'local' }, null, 2)}\n`);
-  return getDb().project.create({
-    data: { id, name: input.name, slug: input.slug ?? (await pickFreeSlug(input.name)), description: input.description || null, ...(input.architecture ? { architecture: input.architecture } : {}), folder_path: folder, created_at: now, updated_at: now },
+  await saveProjectFolder(id, folder);
+  const project = await getDb().project.create({
+    data: { id, name: input.name, slug: input.slug ?? (await pickFreeSlug(input.name)), description: input.description || null, ...(input.architecture ? { architecture: input.architecture } : {}), created_at: now, updated_at: now },
   });
+  return { ...project, folder };
 }
 
 export async function listProjectRows() {
@@ -48,10 +51,11 @@ export async function listProjectRows() {
     orderBy: { created_at: 'desc' },
     include: { _count: { select: { service: true, endpoint: true, data_type: true, database_table: true, flow: true } } },
   });
+  const folders = await listProjectFolders();
   return projects.map((project) => ({
     name: project.name,
     href: `/projects/${project.id}`,
-    folder: project.folder_path,
+    folder: folders.get(project.id),
     services: project._count.service,
     endpoints: project._count.endpoint,
     dataTypes: project._count.data_type,
@@ -69,7 +73,7 @@ export async function readProjectSummary(projectId: string) {
   return {
     name: project.name,
     description: project.description,
-    folder: project.folder_path,
+    folder: await readProjectFolder(project.id),
     services: project._count.service,
     endpoints: project._count.endpoint,
     dataTypes: project._count.data_type,
@@ -111,6 +115,6 @@ export async function listFlowRows(projectId: string) {
 }
 
 export async function listVersionRows(projectId: string) {
-  const rows = await getDb().entityVersion.findMany({ where: { project_id: projectId }, orderBy: { created_at: 'desc' }, take: 100 });
+  const rows = await getHistoryDb().entityVersion.findMany({ where: { project_id: projectId }, orderBy: { created_at: 'desc' }, take: 100 });
   return rows.map((row) => ({ entity: row.entity_type, entityId: row.entity_id, version: row.version, at: row.created_at }));
 }

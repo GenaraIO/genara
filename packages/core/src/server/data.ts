@@ -3,12 +3,12 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@libsql/client';
+import { databaseUrlKey } from '../db';
+import { copyGenaraDb, moveOutOfProjectDb } from './split-db';
 import { readLegacyProjects, writeSpec13 } from './spec-13';
 
-// Database env key of the SQLite plugin: the name in capitals, dashes as underscores, then _DATABASE_URL.
-const buildEnvKey = (name: string): string => `${name.toUpperCase().replace(/-/g, '_')}_DATABASE_URL`;
-
-export const DATABASES: string[] = ['genara-db'];
+// project-db comes last: what it held before the split moves into the other two before its migrations drop it.
+const DATABASES: string[] = ['history-db', 'local-db', 'project-db'];
 
 const dataDir = (): string => process.env.GENARA_DATA_DIR ?? join(homedir(), '.genara', 'data');
 
@@ -28,11 +28,13 @@ function findMigrationsRoot(): string {
 }
 
 // Every database file lives in the data folder; each migration runs once and is remembered in the file.
-export async function prepareData(databases: string[]): Promise<void> {
+export async function prepareData(): Promise<void> {
   mkdirSync(dataDir(), { recursive: true });
-  for (const name of databases) {
-    const key = buildEnvKey(name);
-    process.env[key] ??= `file:${join(dataDir(), `${name}.db`)}`;
+  for (const name of DATABASES) process.env[databaseUrlKey(name)] ??= `file:${join(dataDir(), `${name}.db`)}`;
+  const old = await copyGenaraDb(process.env[databaseUrlKey('project-db')]!);
+  if (old) console.error(`genara: ${old} is now project-db, history-db and local-db next to it; the old file stays as a backup`);
+  for (const name of DATABASES) {
+    const key = databaseUrlKey(name);
     const folder = join(findMigrationsRoot(), name, 'prisma', 'migrations');
     if (!existsSync(folder)) continue;
     const client = createClient({ url: process.env[key]! });
@@ -43,6 +45,9 @@ export async function prepareData(databases: string[]): Promise<void> {
         .filter((entry) => entry.isDirectory() && !done.has(entry.name))
         .map((entry) => entry.name)
         .sort();
+      if (name === 'project-db' && pending.length > 0) {
+        await moveOutOfProjectDb(client, { history: process.env[databaseUrlKey('history-db')]!, local: process.env[databaseUrlKey('local-db')]! });
+      }
       // A database still on spec 12 is read before the migration that drops its workflows and converted after it.
       const legacy = pending.length > 0 ? await readLegacyProjects(client) : undefined;
       for (const migration of pending) {
@@ -50,7 +55,7 @@ export async function prepareData(databases: string[]): Promise<void> {
         await client.execute({ sql: 'INSERT INTO _genara_migrations (name, applied_at) VALUES (?, ?)', args: [migration, new Date().toISOString()] });
       }
       if (legacy && (await readLegacyProjects(client)) === undefined) {
-        for (const line of await writeSpec13(client, legacy)) console.log(`spec 13: ${line}`);
+        for (const line of await writeSpec13(client, legacy)) console.error(`spec 13: ${line}`);
       }
     } finally {
       client.close();

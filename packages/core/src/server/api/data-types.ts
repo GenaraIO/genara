@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { collectEnumFieldIssues, detectInheritanceCycle, type EnumDefinition } from '@genara-io/model';
 import { getDb } from '../../db';
-import { recordVersion } from '../../history';
+import { recordVersion, transact } from '../../history';
 import { isPredefinedType, PREDEFINED_TYPES } from '../../modeling/predefined';
 import { buildDataTypeView, buildEndpointView } from '../../modeling/views';
-import { Prisma } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+import { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { createDataTypeRequestSchema, updateDataTypeSchema, type DataTypeField } from '../../schemas/data-type';
 import { created, notFound, ok, refused, type ApiRequest, type ApiResponse } from './respond';
 import { cutElements } from './graph-support';
@@ -180,13 +180,13 @@ async function createDataType(project: ProjectRow, request: ApiRequest): Promise
   if (problem) return problem;
   const id = randomUUID();
   const now = new Date();
-  const outcome = await getDb().$transaction(async (tx) => {
+  const outcome = await transact(async (tx) => {
     await tx.dataType.create({ data: { id, project_id: project.id, name: input.name, description: input.description || null, ...readDeclarationColumns(input), created_at: now, updated_at: now } });
     const refusal = await syncFields(tx, project.id, id, input.fields ?? []);
     if (refusal) throw new Refusal(refusal);
     if (input.baseTypeIds?.length) await syncBases(tx, project.id, id, input.baseTypeIds);
     const saved = await tx.dataType.findUniqueOrThrow({ where: { id }, include: includeAll });
-    await recordVersion(tx, { projectId: project.id, entityType: 'DATA_TYPE', entityId: id, entityName: saved.name, action: 'CREATED', state: buildDataTypeView(saved) });
+    recordVersion(tx, { projectId: project.id, entityType: 'DATA_TYPE', entityId: id, entityName: saved.name, action: 'CREATED', state: buildDataTypeView(saved) });
     return saved;
   }).catch((error: unknown) => (error instanceof Refusal ? error.response : Promise.reject(error)));
   return 'status' in outcome ? outcome : created(buildDataTypeView(outcome));
@@ -209,7 +209,7 @@ async function updateDataType(project: ProjectRow, id: string, request: ApiReque
     (await findBrokenEnumFields(project.id, input.fields ?? [])) ??
     (input.baseTypeIds !== undefined ? await findBaseProblem(project.id, id, input.baseTypeIds) : null);
   if (problem) return problem;
-  const outcome = await getDb().$transaction(async (tx) => {
+  const outcome = await transact(async (tx) => {
     await tx.dataType.update({
       where: { id },
       data: {
@@ -225,7 +225,7 @@ async function updateDataType(project: ProjectRow, id: string, request: ApiReque
     }
     if (input.baseTypeIds !== undefined) await syncBases(tx, project.id, id, input.baseTypeIds);
     const saved = await tx.dataType.findUniqueOrThrow({ where: { id }, include: includeAll });
-    await recordVersion(tx, { projectId: project.id, entityType: 'DATA_TYPE', entityId: id, entityName: saved.name, action: 'UPDATED', state: buildDataTypeView(saved) });
+    recordVersion(tx, { projectId: project.id, entityType: 'DATA_TYPE', entityId: id, entityName: saved.name, action: 'UPDATED', state: buildDataTypeView(saved) });
     return saved;
   }).catch((error: unknown) => (error instanceof Refusal ? error.response : Promise.reject(error)));
   return 'status' in outcome ? outcome : ok(buildDataTypeView(outcome));
@@ -257,10 +257,10 @@ async function readCanDelete(project: ProjectRow, id: string): Promise<CanDelete
 
 // Cuts every reference, then deletes the type: events with this payload go, fields of other types and endpoint links are cut, each change written to the history.
 async function deleteCuttingReferences(projectId: string, id: string, name: string): Promise<void> {
-  await getDb().$transaction(async (tx) => {
+  await transact(async (tx) => {
     const events = await tx.event.findMany({ where: { project_id: projectId, payload_data_type_id: id }, select: { id: true, name: true } });
     await cutElements(tx, projectId, events.map((event) => event.id));
-    for (const event of events) await recordVersion(tx, { projectId, entityType: 'EVENT', entityId: event.id, entityName: event.name, action: 'DELETED', state: null });
+    for (const event of events) recordVersion(tx, { projectId, entityType: 'EVENT', entityId: event.id, entityName: event.name, action: 'DELETED', state: null });
     await tx.event.deleteMany({ where: { project_id: projectId, payload_data_type_id: id } });
 
     const cutFields = await tx.field.findMany({ where: { project_id: projectId, data_type_id: id, parent_data_type_id: { not: id } }, select: { parent_data_type_id: true } });
@@ -273,13 +273,13 @@ async function deleteCuttingReferences(projectId: string, id: string, name: stri
 
     for (const endpointId of new Set([...pointing.map((row) => row.id), ...answering.map((row) => row.endpoint_id)])) {
       const saved = await tx.endpoint.findUniqueOrThrow({ where: { id: endpointId }, include: { endpoint_response_association: true } });
-      await recordVersion(tx, { projectId, entityType: 'ENDPOINT', entityId: endpointId, entityName: saved.name, action: 'UPDATED', state: buildEndpointView(saved) });
+      recordVersion(tx, { projectId, entityType: 'ENDPOINT', entityId: endpointId, entityName: saved.name, action: 'UPDATED', state: buildEndpointView(saved) });
     }
     for (const parentId of new Set(cutFields.map((row) => row.parent_data_type_id))) {
       const saved = await tx.dataType.findUniqueOrThrow({ where: { id: parentId }, include: includeAll });
-      await recordVersion(tx, { projectId, entityType: 'DATA_TYPE', entityId: parentId, entityName: saved.name, action: 'UPDATED', state: buildDataTypeView(saved) });
+      recordVersion(tx, { projectId, entityType: 'DATA_TYPE', entityId: parentId, entityName: saved.name, action: 'UPDATED', state: buildDataTypeView(saved) });
     }
-    await recordVersion(tx, { projectId, entityType: 'DATA_TYPE', entityId: id, entityName: name, action: 'DELETED', state: null });
+    recordVersion(tx, { projectId, entityType: 'DATA_TYPE', entityId: id, entityName: name, action: 'DELETED', state: null });
     await tx.dataType.delete({ where: { id } });
   });
 }

@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as Y from 'yjs';
 import { connectionIdOf } from '@genara-io/model';
+import { useDataDir } from '../use-data-dir';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-oss-api-connections-'));
-process.env.GENARA_DATA_DIR = dir;
-process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
+useDataDir(dir);
 process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 
 const { prepareData } = await import('../../src/server/data');
@@ -40,7 +40,7 @@ const readFlow = async (id: string) => bodyOf<Flow>(await call('GET', `project/$
 const restore = (type: string, id: string, version: number) => call('POST', `history/${projectId}/history/${type}/${id}/restore`, { version });
 
 beforeAll(async () => {
-  await prepareData(['genara-db']);
+  await prepareData();
   const project = await createTestProject('Graph');
   projectId = project.id;
   slug = project.slug;

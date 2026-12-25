@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { PrismaClient } from '../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
-
-// A client or the client of an open transaction: both offer the entity version table.
-type Db = Pick<PrismaClient, 'entityVersion'>;
+import type { Prisma as HistoryPrisma } from '../../../services/genara-oss/prisma/history-db/generated/prisma/client';
+import type { Prisma } from '../../../services/genara-oss/prisma/project-db/generated/prisma/client';
+import { getDb, getHistoryDb } from './db';
 
 export type VersionAction = 'CREATED' | 'UPDATED' | 'DELETED' | 'REVERTED' | 'DUPLICATED';
 export type Snapshot = Record<string, unknown>;
@@ -53,25 +52,57 @@ export function computeDiff(before: Snapshot | null, after: Snapshot | null): Fi
 // A snapshot goes through JSON, so dates and undefined leave as the UI reads them.
 export const toSnapshot = (value: unknown): Snapshot => JSON.parse(JSON.stringify(value)) as Snapshot;
 
-/** One checkpoint per change, numbered per entity like the SaaS history; returns the new version number. */
-export async function recordVersion(db: Db, entry: VersionEntry): Promise<number> {
-  const last = await db.entityVersion.findFirst({
+// What the open transactions want to have recorded, kept until they are committed.
+const pending = new WeakMap<object, VersionEntry[]>();
+
+/**
+ * A transaction on the model whose changes go into the history. The history is a database of its own, so it cannot commit
+ * together with the model: the entries are written right after. A program that ends in between loses an entry of the
+ * history, never a change, and a transaction that rolls back leaves no entry.
+ */
+export async function transact<T>(work: (tx: Prisma.TransactionClient) => Promise<T>, options?: { timeout: number }): Promise<T> {
+  const entries: VersionEntry[] = [];
+  const result = await getDb().$transaction((tx) => {
+    pending.set(tx, entries);
+    return work(tx);
+  }, options);
+  if (entries.length === 0) return result;
+  try {
+    await getHistoryDb().$transaction(async (history) => {
+      for (const entry of entries) await writeVersion(history, entry);
+    });
+  } catch (error) {
+    // The change is saved: answering with a failure would make the person save it a second time.
+    console.error(`history: ${entries.length} change(s) of project ${entries[0]!.projectId} were saved without a history entry:`, error);
+  }
+  return result;
+}
+
+/** Notes a change made in the transaction `tx` of `transact`, for the history. */
+export function recordVersion(tx: Prisma.TransactionClient, entry: VersionEntry): void {
+  const entries = pending.get(tx);
+  if (!entries) throw new Error('recordVersion needs the transaction of transact()');
+  entries.push(entry);
+}
+
+/** One checkpoint per change, numbered per entity like the SaaS history. */
+async function writeVersion(history: HistoryPrisma.TransactionClient, entry: VersionEntry): Promise<void> {
+  const last = await history.entityVersion.findFirst({
     where: { project_id: entry.projectId, entity_type: entry.entityType, entity_id: entry.entityId },
     orderBy: { version: 'desc' },
     select: { version: true, state: true },
   });
-  const version = (last?.version ?? 0) + 1;
   const diff = entry.action === 'UPDATED' ? computeDiff((last?.state ?? null) as Snapshot | null, entry.state) : null;
   // A save that changed nothing writes no entry.
-  if (entry.action === 'UPDATED' && last?.state && entry.state && !diff) return last.version;
-  await db.entityVersion.create({
+  if (entry.action === 'UPDATED' && last?.state && entry.state && !diff) return;
+  await history.entityVersion.create({
     data: {
       id: randomUUID(),
       project_id: entry.projectId,
       entity_type: entry.entityType,
       entity_id: entry.entityId,
       entity_name: entry.entityName,
-      version,
+      version: (last?.version ?? 0) + 1,
       kind: 'CHECKPOINT',
       action: entry.action,
       actor_id: LOCAL_ACTOR,
@@ -81,5 +112,4 @@ export async function recordVersion(db: Db, entry: VersionEntry): Promise<number
       created_at: new Date(),
     },
   });
-  return version;
 }

@@ -117,7 +117,7 @@ module, and modules call each other as plain functions. There is no network betw
 
 | What | Where | Override |
 | --- | --- | --- |
-| Model database | `~/.genara/data/genara-db.db` | `GENARA_DATA_DIR` |
+| Databases: the model, its history, what only this computer knows | `project-db.db`, `history-db.db`, `local-db.db` in `~/.genara/data/` | `GENARA_DATA_DIR` |
 | Projects made in the UI | `~/Genara/<project>/` with a `.genara/` folder | `GENARA_PROJECTS_DIR` |
 | Projects made with `genara init` | `./<project>/` in the current directory | `--folder` |
 | Plugin cache, platform login | `~/.genara/` | `GENARA_HOME` |
@@ -316,9 +316,9 @@ bun run build        # the frontend's Next.js app, then every command line packa
 | `packages/core/` | The business logic the local app and the platform share: data access, the modeling API (`src/server/api/`, one module per part of the model), history, spec import and export, render, sync, plugin loading |
 | `packages/frontend/` | The web app (Next.js): the UI routes and the `/api/*` entrance, which runs `packages/core` and the Nest services in the same process |
 | `packages/cli-kit/` | What the command line programs share: discovery of the extensions, output, errors, the platform client, the commander setup |
-| `services/genara-oss/` | The Nest services (project-service, history-service, plugin-service, ui-service), rendered by genara/nestjs, with the Prisma schema and client |
+| `services/genara-oss/` | The Nest services (project-service, history-service, plugin-service, local-service, ui-service), rendered by genara/nestjs, with the Prisma schemas and clients |
 | `services/extension-manager*/` | The command line, rendered by genara/commander from the model: `cli` (`genara`, the dispatcher), the extensions `render-sync`, `local-workspace`, `plugin-authoring`, and the REST client `model-editor` (`genara model`, local or on the platform). Your code is in `src/handlers/`, `src/setup.ts` and the files beside them |
-| `databases/genara-db/` | SQLite migrations, applied at startup |
+| `databases/` | One folder each for `project-db`, `history-db` and `local-db`: SQLite migrations, applied at startup. A `genara-db.db` from before the split is taken over once and stays as a backup |
 | `genara/CONTRACT.md` | The model as one Markdown file. Do not edit it by hand. |
 | `.genara/spec.json` | The specification this tree was rendered from |
 | `.genara/render/` | The rendered files before formatting: the base the next sync formats and diffs against. A cache, git-ignored by `.genara/.gitignore` |

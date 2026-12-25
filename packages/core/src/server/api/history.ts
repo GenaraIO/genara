@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { detectInheritanceCycle } from '@genara-io/model';
-import { getDb } from '../../db';
-import { recordVersion, toSnapshot, type Snapshot } from '../../history';
+import { getHistoryDb } from '../../db';
+import { recordVersion, toSnapshot, transact, type Snapshot } from '../../history';
 import { buildDataTypeView, buildEndpointView, buildServiceView } from '../../modeling/views';
-import { Prisma, type EntityVersion } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+import type { EntityVersion } from '../../../../../services/genara-oss/prisma/history-db/generated/prisma/client';
+import { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { restoreVersionSchema } from '../../schemas/common';
 import { modelingRestorers, readModelingSnapshot } from './history-modeling';
 import { conflict, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
@@ -75,7 +76,7 @@ async function readFeed(project: ProjectRow, query: URLSearchParams): Promise<Ap
   const limitText = query.get('limit');
   const limit = limitText === null ? FEED_DEFAULT : Number(limitText);
   if (!Number.isInteger(limit) || limit < 1 || limit > FEED_MAX) return failure(400, 'ERR_HISTORY_FEED_LIMIT_INVALID');
-  const rows = await getDb().entityVersion.findMany({
+  const rows = await getHistoryDb().entityVersion.findMany({
     where: {
       project_id: project.id,
       ...(query.get('entityType') ? { entity_type: query.get('entityType')! } : {}),
@@ -93,13 +94,13 @@ async function readVersions(project: ProjectRow, query: URLSearchParams): Promis
   const entityType = query.get('entityType');
   const entityId = query.get('entityId');
   if (!entityType || !entityId) return failure(400, 'ERR_VALIDATION');
-  const rows = await getDb().entityVersion.findMany({ where: { project_id: project.id, entity_type: entityType, entity_id: entityId }, orderBy: { version: 'desc' } });
+  const rows = await getHistoryDb().entityVersion.findMany({ where: { project_id: project.id, entity_type: entityType, entity_id: entityId }, orderBy: { version: 'desc' } });
   return ok(rows.map(buildVersionView));
 }
 
 async function readVersion(project: ProjectRow, query: URLSearchParams): Promise<ApiResponse> {
   const version = Number(query.get('version'));
-  const row = await getDb().entityVersion.findFirst({
+  const row = await getHistoryDb().entityVersion.findFirst({
     where: { project_id: project.id, entity_type: query.get('entityType') ?? '', entity_id: query.get('entityId') ?? '', version },
   });
   return row ? ok(buildVersionView(row)) : notFound('ERR_HISTORY_VERSION_NOT_FOUND');
@@ -252,23 +253,25 @@ async function restoreVersion(project: ProjectRow, entityType: string, entityId:
   const parsed = validateBody(restoreVersionSchema, request.body);
   if ('response' in parsed) return parsed.response;
   const target = parsed.value.version;
-  const db = getDb();
   const where = { project_id: project.id, entity_type: entityType, entity_id: entityId };
-  const latest = await db.entityVersion.findFirst({ where, orderBy: { version: 'desc' }, select: { version: true } });
+  const latest = await getHistoryDb().entityVersion.findFirst({ where, orderBy: { version: 'desc' }, select: { version: true } });
   // Restoring the newest version would only append a pointless entry.
   if (latest && latest.version === target) return failure(400, 'ERR_HISTORY_RESTORE_TARGET_IS_CURRENT');
-  const row = await db.entityVersion.findFirst({ where: { ...where, version: target } });
+  const row = await getHistoryDb().entityVersion.findFirst({ where: { ...where, version: target } });
   if (!row) return notFound('ERR_HISTORY_VERSION_NOT_FOUND');
   const state = (row.state ?? null) as Snapshot | null;
-  const outcome = await db.$transaction(async (tx) => {
+  const refusal = await transact(async (tx) => {
     const refused = await restorer(tx, project, entityId, state);
     if (refused) return refused;
     const now = await readSnapshot(tx, entityType, entityId);
     const name = readText(now?.name) ?? readText(state?.name) ?? row.entity_name ?? entityType.toLowerCase();
-    const newVersion = await recordVersion(tx, { projectId: project.id, entityType, entityId, entityName: name, action: 'REVERTED', state: now, revertedToVersion: target });
-    return ok({ entityType, entityId, restoredFromVersion: target, newVersion, state });
+    recordVersion(tx, { projectId: project.id, entityType, entityId, entityName: name, action: 'REVERTED', state: now, revertedToVersion: target });
+    return null;
   });
-  return outcome;
+  if (refusal) return refusal;
+  // The entry is written after the commit, so its number is known only now.
+  const written = await getHistoryDb().entityVersion.findFirst({ where, orderBy: { version: 'desc' }, select: { version: true } });
+  return ok({ entityType, entityId, restoredFromVersion: target, newVersion: written?.version ?? target, state });
 }
 
 /** Answers what history-service answers: feed, versions, version and restore; null when no module owns the path. */

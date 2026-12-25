@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../../db';
-import { recordVersion } from '../../history';
+import { recordVersion, transact } from '../../history';
 import { buildCronJobView } from '../../modeling/views';
 import { createCronJobSchema, updateCronJobSchema } from '../../schemas/cron-job';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
@@ -21,9 +21,9 @@ async function createCronJob(project: ProjectRow, request: ApiRequest): Promise<
   const { name, description, schedule, timezone } = parsed.value;
   if (await findNameClash(project.id, name)) return failure(409, NAME_EXISTS);
   const now = new Date();
-  const row = await getDb().$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const cronJob = await tx.cronJob.create({ data: { id: randomUUID(), project_id: project.id, name, description: description || null, schedule, timezone, created_at: now, updated_at: now } });
-    await recordVersion(tx, { projectId: project.id, entityType: 'CRON_JOB', entityId: cronJob.id, entityName: name, action: 'CREATED', state: buildCronJobView(cronJob) });
+    recordVersion(tx, { projectId: project.id, entityType: 'CRON_JOB', entityId: cronJob.id, entityName: name, action: 'CREATED', state: buildCronJobView(cronJob) });
     return cronJob;
   });
   return created(buildCronJobView(row));
@@ -35,7 +35,7 @@ async function updateCronJob(project: ProjectRow, id: string, request: ApiReques
   const { name, description, schedule, timezone } = parsed.value;
   if (!(await findCronJob(project.id, id))) return notFound(NOT_FOUND);
   if (name !== undefined && (await findNameClash(project.id, name, id))) return failure(409, NAME_EXISTS);
-  const row = await getDb().$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const updated = await tx.cronJob.update({
       where: { id },
       data: {
@@ -46,7 +46,7 @@ async function updateCronJob(project: ProjectRow, id: string, request: ApiReques
         updated_at: new Date(),
       },
     });
-    await recordVersion(tx, { projectId: project.id, entityType: 'CRON_JOB', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildCronJobView(updated) });
+    recordVersion(tx, { projectId: project.id, entityType: 'CRON_JOB', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildCronJobView(updated) });
     return updated;
   });
   return ok(buildCronJobView(row));
@@ -57,9 +57,9 @@ async function deleteCronJob(project: ProjectRow, id: string, request: ApiReques
   if (!cronJob) return notFound(NOT_FOUND);
   const refused = refuseConnectedDelete(request, await readConnectedCanDelete(project.id, id), 'ERR_CRON_JOB_IN_USE');
   if (refused) return refused;
-  await getDb().$transaction(async (tx) => {
+  await transact(async (tx) => {
     await cutElements(tx, project.id, [id]);
-    await recordVersion(tx, { projectId: project.id, entityType: 'CRON_JOB', entityId: id, entityName: cronJob.name, action: 'DELETED', state: null });
+    recordVersion(tx, { projectId: project.id, entityType: 'CRON_JOB', entityId: id, entityName: cronJob.name, action: 'DELETED', state: null });
     await tx.cronJob.delete({ where: { id } });
   });
   return ok({ success: true });

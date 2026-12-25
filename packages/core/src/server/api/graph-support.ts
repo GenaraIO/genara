@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { SIGNED_IN_ACTOR_NAME, WORLD_ACTOR_NAME, connectionIdOf, effectiveAccess, pairAllowed, ONE_WAY_TYPES, type AccessLevel, type EffectiveAccess, type ElementRef } from '@genara-io/model';
-import { recordVersion } from '../../history';
+import { recordVersion, transact } from '../../history';
 import { cutGraph, fromRef, readAccess, readFlowGraph, toRef, viewRef, type ConnectionRow, type FlowGraph, type Labelled, type RefLabels } from '../../modeling/flow-graph';
 import { buildFlowSnapshot } from '../../modeling/views';
-import type { Prisma, PrismaClient } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+import type { Prisma, PrismaClient } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 
 export type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -70,7 +70,7 @@ async function writeFlowGraph(tx: Prisma.TransactionClient, projectId: string, f
     where: { id: flowId },
     data: { nodes: graph.nodes as Prisma.InputJsonValue, edges: graph.edges as Prisma.InputJsonValue, canvas_version: { increment: 1 }, updated_at: new Date() },
   });
-  await recordVersion(tx, { projectId, entityType: 'FLOW', entityId: flowId, entityName: updated.name, action: 'UPDATED', state: buildFlowSnapshot(updated) });
+  recordVersion(tx, { projectId, entityType: 'FLOW', entityId: flowId, entityName: updated.name, action: 'UPDATED', state: buildFlowSnapshot(updated) });
   return updated;
 }
 
@@ -96,7 +96,7 @@ export async function cutElements(tx: Prisma.TransactionClient, projectId: strin
   if (ids.length === 0) return;
   const connections = await findConnectionsOf(tx, projectId, ids);
   await cutFromFlows(tx, projectId, new Set(ids), new Set(connections.map((row) => row.id)));
-  for (const row of connections) await recordVersion(tx, { projectId, entityType: 'CONNECTION', entityId: row.id, entityName: row.id, action: 'DELETED', state: null });
+  for (const row of connections) recordVersion(tx, { projectId, entityType: 'CONNECTION', entityId: row.id, entityName: row.id, action: 'DELETED', state: null });
   await tx.connection.deleteMany({ where: { id: { in: connections.map((row) => row.id) } } });
 }
 
@@ -122,7 +122,7 @@ export async function upsertConnection(tx: Prisma.TransactionClient, projectId: 
     const current = existing.access === 'read' ? 'read' : 'readwrite';
     if (!level || level === current || (!exact && ACCESS_RANK[level] < ACCESS_RANK[current])) return { row: existing, created: false, changed: false };
     const row = await tx.connection.update({ where: { id }, data: { access: level === 'readwrite' ? null : level, updated_at: new Date() } });
-    await recordVersion(tx, { projectId, entityType: 'CONNECTION', entityId: id, entityName: id, action: 'UPDATED', state: connectionSnapshot(row) });
+    recordVersion(tx, { projectId, entityType: 'CONNECTION', entityId: id, entityName: id, action: 'UPDATED', state: connectionSnapshot(row) });
     return { row, created: false, changed: true };
   }
   const now = new Date();
@@ -136,7 +136,7 @@ export async function upsertConnection(tx: Prisma.TransactionClient, projectId: 
       created_at: now, updated_at: now,
     },
   });
-  await recordVersion(tx, { projectId, entityType: 'CONNECTION', entityId: id, entityName: id, action: 'CREATED', state: connectionSnapshot(row) });
+  recordVersion(tx, { projectId, entityType: 'CONNECTION', entityId: id, entityName: id, action: 'CREATED', state: connectionSnapshot(row) });
   return { row, created: true, changed: false };
 }
 

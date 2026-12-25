@@ -6,7 +6,7 @@ import {
   buildActorView, buildCollectionView, buildCronJobView, buildDatabaseSnapshot, buildEnumView, buildEventView, buildFunctionView, buildTableView, buildWorkloadView,
 } from '../../modeling/views';
 import { buildExternalToolSnapshot, buildRuleSetSnapshot } from '../../modeling/views';
-import { Prisma } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+import { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { readToolCanDelete } from './external-tools';
 import { releaseRuleSetFollowers } from './rule-sets';
 import { checkCollectionShape } from './collections';

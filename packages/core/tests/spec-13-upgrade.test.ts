@@ -4,20 +4,21 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createClient } from '@libsql/client';
 import { connectionIdOf } from '@genara-io/model';
+import { useDataDir } from './use-data-dir';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-spec-13-upgrade-'));
-process.env.GENARA_DATA_DIR = dir;
-process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
+useDataDir(dir);
 
 const { prepareData } = await import('../src/server/data');
 
 // The migration that takes the workflows away; the database below stands where the one before it left it.
-const FOLDER = resolve(import.meta.dir, '../../../databases/genara-db/prisma/migrations');
+const FOLDER = resolve(import.meta.dir, '../../../databases/project-db/prisma/migrations');
 const SPEC_13 = readdirSync(FOLDER).filter((name) => name.endsWith('_genara_817c26dc'))[0]!;
 const at = '2026-12-01T00:00:00.000Z';
 
 test('a database on spec 12 becomes spec 13 on start: connections, actors, workloads, flows and plugin options', async () => {
-  const client = createClient({ url: process.env.GENARA_DB_DATABASE_URL! });
+  // The one file every installation had before the split; the start makes project-db of it.
+  const client = createClient({ url: `file:${join(dir, 'genara-db.db')}` });
   await client.execute('CREATE TABLE _genara_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
   for (const name of readdirSync(FOLDER).filter((entry) => entry < SPEC_13).sort()) {
     await client.executeMultiple(readFileSync(join(FOLDER, name, 'migration.sql'), 'utf8'));
@@ -47,9 +48,9 @@ test('a database on spec 12 becomes spec 13 on start: connections, actors, workl
   for (const [sql, args] of rows) await client.execute({ sql, args: args as never });
   client.close();
 
-  await prepareData(['genara-db']);
+  await prepareData();
 
-  const after = createClient({ url: process.env.GENARA_DB_DATABASE_URL! });
+  const after = createClient({ url: process.env.PROJECT_DB_DATABASE_URL! });
   const all = async (sql: string) => (await after.execute(sql)).rows as unknown as Record<string, unknown>[];
   expect((await all("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('workflow', 'process')"))).toEqual([]);
   expect((await all('SELECT id, name FROM service_function')).map((row) => [row.id, row.name])).toEqual([['p-sync', 'Sync']]);
@@ -68,5 +69,5 @@ test('a database on spec 12 becomes spec 13 on start: connections, actors, workl
   after.close();
 
   // A second start finds nothing to do.
-  await prepareData(['genara-db']);
+  await prepareData();
 });

@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { layeredLayout, ONE_WAY_TYPES, placeMissingPositions, type ElementRef } from '@genara-io/model';
 import { getDb } from '../../db';
-import { recordVersion } from '../../history';
+import { recordVersion, transact } from '../../history';
 import { addConnectionToGraph, buildCanvasState, edgeConnectionId, fromRef, readFlowGraph, toRef, type FlowGraph } from '../../modeling/flow-graph';
 import { buildFlowSnapshot, buildFlowView } from '../../modeling/views';
 import { createFlowSchema, flowAddSchema, flowCanvasSchema, updateFlowSchema } from '../../schemas/flow';
-import type { Prisma } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+import type { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { readRefLabels, refExists, orientPair, upsertConnection } from './graph-support';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { failure, validateBody, type ProjectRow } from './support';
@@ -48,7 +48,7 @@ async function readFlowView(projectId: string, id: string) {
 export async function createFlowRow(tx: Prisma.TransactionClient, projectId: string, name: string, description: string) {
   const now = new Date();
   const row = await tx.flow.create({ data: { id: randomUUID(), project_id: projectId, name, description, nodes: {}, edges: {}, created_at: now, updated_at: now } });
-  await recordVersion(tx, { projectId, entityType: 'FLOW', entityId: row.id, entityName: name, action: 'CREATED', state: buildFlowSnapshot(row) });
+  recordVersion(tx, { projectId, entityType: 'FLOW', entityId: row.id, entityName: name, action: 'CREATED', state: buildFlowSnapshot(row) });
   return row;
 }
 
@@ -61,7 +61,7 @@ export async function writeFlow(tx: Prisma.TransactionClient, projectId: string,
   });
   if (count === 0) return null;
   const updated = await tx.flow.findUniqueOrThrow({ where: { id: flowId } });
-  await recordVersion(tx, { projectId, entityType: 'FLOW', entityId: flowId, entityName: updated.name, action: 'UPDATED', state: buildFlowSnapshot(updated) });
+  recordVersion(tx, { projectId, entityType: 'FLOW', entityId: flowId, entityName: updated.name, action: 'UPDATED', state: buildFlowSnapshot(updated) });
   return updated;
 }
 
@@ -99,7 +99,7 @@ async function createFlow(project: ProjectRow, request: ApiRequest): Promise<Api
   if ('response' in parsed) return parsed.response;
   const { name, description } = parsed.value;
   if (await findNameClash(project.id, name)) return failure(409, NAME_EXISTS);
-  const row = await getDb().$transaction((tx) => createFlowRow(tx, project.id, name, description ?? ''));
+  const row = await transact((tx) => createFlowRow(tx, project.id, name, description ?? ''));
   return created(await readFlowView(project.id, row.id));
 }
 
@@ -110,9 +110,9 @@ async function updateFlow(project: ProjectRow, id: string, request: ApiRequest):
   const { name, description } = parsed.value;
   if (!(await findFlow(project.id, id))) return notFound(NOT_FOUND);
   if (name !== undefined && (await findNameClash(project.id, name, id))) return failure(409, NAME_EXISTS);
-  await getDb().$transaction(async (tx) => {
+  await transact(async (tx) => {
     const updated = await tx.flow.update({ where: { id }, data: { ...(name !== undefined ? { name } : {}), ...(description !== undefined ? { description } : {}), updated_at: new Date() } });
-    await recordVersion(tx, { projectId: project.id, entityType: 'FLOW', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildFlowSnapshot(updated) });
+    recordVersion(tx, { projectId: project.id, entityType: 'FLOW', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildFlowSnapshot(updated) });
   });
   return ok(await readFlowView(project.id, id));
 }
@@ -121,8 +121,8 @@ async function updateFlow(project: ProjectRow, id: string, request: ApiRequest):
 async function deleteFlow(project: ProjectRow, id: string): Promise<ApiResponse> {
   const row = await findFlow(project.id, id);
   if (!row) return notFound(NOT_FOUND);
-  await getDb().$transaction(async (tx) => {
-    await recordVersion(tx, { projectId: project.id, entityType: 'FLOW', entityId: id, entityName: row.name, action: 'DELETED', state: null });
+  await transact(async (tx) => {
+    recordVersion(tx, { projectId: project.id, entityType: 'FLOW', entityId: id, entityName: row.name, action: 'DELETED', state: null });
     await tx.flow.delete({ where: { id } });
   });
   return ok({ success: true });
@@ -148,7 +148,7 @@ async function saveCanvas(project: ProjectRow, id: string, request: ApiRequest):
     graph.edges[key] = { connectionId: edgeConnectionId(graph, edge)!, fromNode: edge.fromNode, toNode: edge.toNode };
   }
   return withRefusals(async () => {
-    const result = await getDb().$transaction(async (tx) => {
+    const result = await transact(async (tx) => {
       let createdConnections = 0;
       for (const edge of Object.values(graph.edges)) {
         const { created: isNew } = await upsertConnection(tx, project.id, graph.nodes[edge.fromNode]!.ref, graph.nodes[edge.toNode]!.ref);
@@ -173,7 +173,7 @@ async function addToFlow(project: ProjectRow, id: string, request: ApiRequest): 
   if (!row) return notFound('ERR_CONNECTION_NOT_FOUND');
   const connection = row;
   return withRefusals(async () => {
-    const added = await getDb().$transaction((tx) => drawOnFlow(tx, project.id, id, [{ id: connection.id, from: fromRef(connection), to: toRef(connection) }]));
+    const added = await transact((tx) => drawOnFlow(tx, project.id, id, [{ id: connection.id, from: fromRef(connection), to: toRef(connection) }]));
     return ok({ added, flow: await readFlowView(project.id, id) });
   });
 }
@@ -187,7 +187,7 @@ async function removeFromFlow(project: ProjectRow, id: string, connectionId: str
   if (Object.keys(kept).length === Object.keys(graph.edges).length) return notFound('ERR_CONNECTION_NOT_FOUND');
   const held = new Set(Object.values(kept).flatMap((edge) => [edge.fromNode, edge.toNode]));
   const nodes = Object.fromEntries(Object.entries(graph.nodes).filter(([key]) => held.has(key)));
-  await getDb().$transaction((tx) => writeFlow(tx, project.id, id, { nodes, edges: kept }));
+  await transact((tx) => writeFlow(tx, project.id, id, { nodes, edges: kept }));
   return ok(await readFlowView(project.id, id));
 }
 
@@ -198,7 +198,7 @@ async function layoutFlow(project: ProjectRow, id: string): Promise<ApiResponse>
   const graph = readFlowGraph(row);
   const positions = layeredLayout(Object.keys(graph.nodes), Object.values(graph.edges).map((edge) => [edge.fromNode, edge.toNode] as const));
   const nodes = Object.fromEntries(Object.entries(graph.nodes).map(([key, node]) => [key, { ...node, position: positions.get(key)! }]));
-  await getDb().$transaction((tx) => writeFlow(tx, project.id, id, { nodes, edges: graph.edges }));
+  await transact((tx) => writeFlow(tx, project.id, id, { nodes, edges: graph.edges }));
   return ok(await readFlowView(project.id, id));
 }
 

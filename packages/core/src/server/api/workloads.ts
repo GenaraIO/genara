@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../../db';
-import { recordVersion } from '../../history';
+import { recordVersion, transact } from '../../history';
 import { buildWorkloadView } from '../../modeling/views';
 import { createWorkloadSchema, updateWorkloadSchema } from '../../schemas/connection';
-import type { Prisma } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+import type { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { failure, validateBody, type ProjectRow } from './support';
 
@@ -30,9 +30,9 @@ async function createWorkload(project: ProjectRow, request: ApiRequest): Promise
   const invalid = await checkServices(project.id, serviceIds);
   if (invalid) return invalid;
   const now = new Date();
-  const row = await getDb().$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const workload = await tx.workload.create({ data: { id: randomUUID(), project_id: project.id, name, description: description ?? null, service_ids: [...new Set(serviceIds)], created_at: now, updated_at: now } });
-    await recordVersion(tx, { projectId: project.id, entityType: 'WORKLOAD', entityId: workload.id, entityName: name, action: 'CREATED', state: buildWorkloadView(workload) });
+    recordVersion(tx, { projectId: project.id, entityType: 'WORKLOAD', entityId: workload.id, entityName: name, action: 'CREATED', state: buildWorkloadView(workload) });
     return workload;
   });
   return created(buildWorkloadView(row));
@@ -48,7 +48,7 @@ async function updateWorkload(project: ProjectRow, id: string, request: ApiReque
     const invalid = await checkServices(project.id, serviceIds, id);
     if (invalid) return invalid;
   }
-  const row = await getDb().$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const updated = await tx.workload.update({
       where: { id },
       data: {
@@ -58,7 +58,7 @@ async function updateWorkload(project: ProjectRow, id: string, request: ApiReque
         updated_at: new Date(),
       },
     });
-    await recordVersion(tx, { projectId: project.id, entityType: 'WORKLOAD', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildWorkloadView(updated) });
+    recordVersion(tx, { projectId: project.id, entityType: 'WORKLOAD', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildWorkloadView(updated) });
     return updated;
   });
   return ok(buildWorkloadView(row));
@@ -68,8 +68,8 @@ async function updateWorkload(project: ProjectRow, id: string, request: ApiReque
 async function deleteWorkload(project: ProjectRow, id: string): Promise<ApiResponse> {
   const row = await findWorkload(project.id, id);
   if (!row) return notFound(NOT_FOUND);
-  await getDb().$transaction(async (tx) => {
-    await recordVersion(tx, { projectId: project.id, entityType: 'WORKLOAD', entityId: id, entityName: row.name, action: 'DELETED', state: null });
+  await transact(async (tx) => {
+    recordVersion(tx, { projectId: project.id, entityType: 'WORKLOAD', entityId: id, entityName: row.name, action: 'DELETED', state: null });
     await tx.workload.delete({ where: { id } });
   });
   return ok({ success: true });
@@ -82,12 +82,12 @@ export async function dropServiceFromWorkloads(tx: Prisma.TransactionClient, pro
     if (!ids.includes(serviceId)) continue;
     const kept = ids.filter((id) => id !== serviceId);
     if (kept.length === 0) {
-      await recordVersion(tx, { projectId, entityType: 'WORKLOAD', entityId: row.id, entityName: row.name, action: 'DELETED', state: null });
+      recordVersion(tx, { projectId, entityType: 'WORKLOAD', entityId: row.id, entityName: row.name, action: 'DELETED', state: null });
       await tx.workload.delete({ where: { id: row.id } });
       continue;
     }
     const updated = await tx.workload.update({ where: { id: row.id }, data: { service_ids: kept, updated_at: new Date() } });
-    await recordVersion(tx, { projectId, entityType: 'WORKLOAD', entityId: row.id, entityName: row.name, action: 'UPDATED', state: buildWorkloadView(updated) });
+    recordVersion(tx, { projectId, entityType: 'WORKLOAD', entityId: row.id, entityName: row.name, action: 'UPDATED', state: buildWorkloadView(updated) });
   }
 }
 

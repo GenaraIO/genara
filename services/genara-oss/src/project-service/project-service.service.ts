@@ -61,9 +61,10 @@ import { UpdateRuleSet } from '../dto/update-rule-set.dto';
 import { UpdateService } from '../dto/update-service.dto';
 import { UpdateVariable } from '../dto/update-variable.dto';
 import { UpdateWorkload } from '../dto/update-workload.dto';
-import { GenaraDbPrismaService } from '../genara-db.prisma.service';
 import { HistoryServiceService } from '../history-service/history-service.service';
+import { LocalDbPrismaService } from '../local-db.prisma.service';
 import { PluginServiceService } from '../plugin-service/plugin-service.service';
+import { ProjectDbPrismaService } from '../project-db.prisma.service';
 
 type Relation<T> = T;
 
@@ -72,7 +73,8 @@ export class ProjectServiceService {
   constructor(
     @Inject(forwardRef(() => HistoryServiceService)) private readonly historyService: Relation<HistoryServiceService>,
     @Inject(forwardRef(() => PluginServiceService)) private readonly pluginService: Relation<PluginServiceService>,
-    private readonly genaraDbPrisma: GenaraDbPrismaService,
+    private readonly localDbPrisma: LocalDbPrismaService,
+    private readonly projectDbPrisma: ProjectDbPrismaService,
   ) {}
 
   async addFlowConnection(body: FlowConnection): Promise<void> {

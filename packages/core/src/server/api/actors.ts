@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../../db';
-import { recordVersion } from '../../history';
+import { recordVersion, transact } from '../../history';
 import { BUILT_IN_ACTOR_KINDS, buildActorView } from '../../modeling/views';
 import { createActorSchema, updateActorSchema } from '../../schemas/connection';
 import { cutElements, ensureBuiltInActors } from './graph-support';
@@ -32,11 +32,11 @@ async function createActor(project: ProjectRow, request: ApiRequest): Promise<Ap
   const { name, description, role } = parsed.value;
   if (await findNameClash(project.id, name)) return failure(409, NAME_EXISTS);
   const now = new Date();
-  const row = await getDb().$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const actor = await tx.actor.create({
       data: { id: randomUUID(), project_id: project.id, name, description: description ?? null, identity_kind: 'role', role: role ?? name.trim(), created_at: now, updated_at: now },
     });
-    await recordVersion(tx, { projectId: project.id, entityType: 'ACTOR', entityId: actor.id, entityName: name, action: 'CREATED', state: buildActorView(actor) });
+    recordVersion(tx, { projectId: project.id, entityType: 'ACTOR', entityId: actor.id, entityName: name, action: 'CREATED', state: buildActorView(actor) });
     return actor;
   });
   return created(buildActorView(row));
@@ -50,12 +50,12 @@ async function updateActor(project: ProjectRow, id: string, request: ApiRequest)
   if (!actor) return notFound(NOT_FOUND);
   if (BUILT_IN_ACTOR_KINDS.includes(actor.identity_kind) && (name !== undefined || role !== undefined)) return failure(409, 'ERR_ACTOR_BUILT_IN');
   if (name !== undefined && (await findNameClash(project.id, name, id))) return failure(409, NAME_EXISTS);
-  const row = await getDb().$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const updated = await tx.actor.update({
       where: { id },
       data: { ...(name !== undefined ? { name } : {}), ...(description !== undefined ? { description } : {}), ...(role !== undefined ? { role } : {}), updated_at: new Date() },
     });
-    await recordVersion(tx, { projectId: project.id, entityType: 'ACTOR', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildActorView(updated) });
+    recordVersion(tx, { projectId: project.id, entityType: 'ACTOR', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildActorView(updated) });
     return updated;
   });
   return ok(buildActorView(row));
@@ -67,9 +67,9 @@ async function deleteActor(project: ProjectRow, id: string, request: ApiRequest)
   if (BUILT_IN_ACTOR_KINDS.includes(actor.identity_kind)) return failure(409, 'ERR_ACTOR_BUILT_IN');
   const refused = refuseConnectedDelete(request, await readConnectedCanDelete(project.id, id), 'ERR_ACTOR_IN_USE');
   if (refused) return refused;
-  await getDb().$transaction(async (tx) => {
+  await transact(async (tx) => {
     await cutElements(tx, project.id, [id]);
-    await recordVersion(tx, { projectId: project.id, entityType: 'ACTOR', entityId: id, entityName: actor.name, action: 'DELETED', state: null });
+    recordVersion(tx, { projectId: project.id, entityType: 'ACTOR', entityId: id, entityName: actor.name, action: 'DELETED', state: null });
     await tx.actor.delete({ where: { id } });
   });
   return ok({ success: true });

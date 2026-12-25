@@ -1,6 +1,6 @@
 # Contract: Genara OSS
 
-Genara OSS: the local Genara. ui-service is the web app, Genara Studio (genara studio). The command line is the core genara with extensions, one service each: extension-manager, render-sync, local-workspace, plugin-authoring, and the REST clients model-editor-local and model-editor-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry. Everything lives in one SQLite file (genara-db).
+Genara OSS: the local Genara. ui-service is the web app, Genara Studio (genara studio). The command line is the core genara with extensions, one service each: extension-manager, render-sync, local-workspace, plugin-authoring, and the REST clients model-editor-local and model-editor-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry, local-service knows what exists only on this computer. Three SQLite files hold the data: project-db, history-db and local-db.
 
 This file is written from the specification on every sync. It is the single source of truth.
 To change it, change the specification, not this file.
@@ -61,6 +61,20 @@ Change history/versions (:3004, historydb). Public under /api/history-service. C
 - NATS Kontoloeschung history-service: Fetches user.deleted from its own durable on USER and pseudonymizes the entries of the account in historydb.
 - NATS Projektaenderung aufzeichnen: Fetches project.change from its own durable on PROJECT, writes the entry to historydb and triggers the notification of the collaborators. The old stream HISTORY (history.record) still runs empty.
 
+### local-service (`/local-service`)
+
+What only this computer knows: the local plugins on disk and the folder of each project. It keeps both in local-db, apart from the model, so nothing of the installation travels with it.
+
+**Endpoints**
+
+- `GET /local-service/plugins` (listLocalPlugins) — Internal. The locations of the local plugins on disk, from local-db.
+- `POST /local-service/plugins` (registerLocalPlugin) — Internal. Remembers the location of a local plugin directory in local-db.
+- `DELETE /local-service/plugins/:id` (removeLocalPlugin) — Internal. Forgets the location of a local plugin.
+
+**Processes**
+
+—
+
 ### local-workspace (`/local-workspace`)
 
 The extension @genara-io/local-workspace: projects on this computer, in the local database, and the web app on localhost. genara studio opens the web app, genara init creates a project; the hidden studio api, studio render-project and studio changes let the other extensions use the database.
@@ -117,9 +131,6 @@ Proxy in front of the public plugin registry that genara.io operates. The genara
 - `GET /plugin-service/contributions` (contributions) — Auth: ext_authz (session or PAT). Proxy: the contributions of the plugins of a project (types a plugin supplies to others) from the public registry.
   - takes: query ProjectRef
   - answers: 200 ContributionsResult
-- `GET /plugin-service/local` (listLocalPlugins) — Internal. The locations of the local plugins on disk, from genara-db.
-- `POST /plugin-service/local` (registerLocalPlugin) — Internal. Remembers the location of a local plugin directory in genara-db.
-- `DELETE /plugin-service/local/:id` (removeLocalPlugin) — Internal. Forgets the location of a local plugin.
 - `POST /plugin-service/publish` (publish) — Auth: ext_authz (session or PAT). Proxy: publishes to the public registry (genara-registry), which checks the right on the namespace.
   - takes: body PublishArtifact
   - answers: 201 PublishedVersion
@@ -130,7 +141,7 @@ Proxy in front of the public plugin registry that genara.io operates. The genara
 
 ### project-service (`/project-service`)
 
-The specification of a project and its meta information: name, address, folder in the file system, search, plugin installations, import, and every element (services, endpoints, data types, enums, events, processes, tables, collections, variables, workflows, external tools, databases, cron jobs, access rules); writes to genara-db.
+The specification of a project and its meta information: name, address, search, plugin installations, import, and every element (services, endpoints, data types, enums, events, processes, tables, collections, variables, workflows, external tools, databases, cron jobs, access rules); writes to project-db.
 
 **Endpoints**
 
@@ -1303,7 +1314,12 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 
 ## Databases
 
-- **genara-db** — Die zentrale SQLite-Datei im AppData-Pfad der Installation. Hält das Modell aller Projekte (Wahrheit), Entwürfe, Verlauf und die Orte der lokalen Plugins. Es gibt keine andere Datenbank.
+- **history-db** — The history of the specification: one row per change of an element. history-service writes and reads it; no table elsewhere points at it.
+  - table `entity_version`: id, project_id, entity_type, entity_id, version, kind, state, delta, action, actor_id, personal_access_token, entity_name, reverted_to_version, correlation_id, event_id, diff, created_at
+- **local-db** — What only this computer knows: the folder of each project and the local plugins on disk. It never leaves the installation.
+  - table `local_plugin`: id, path, kind, plugin_id, created_at
+  - table `project_folder`: project_id, path
+- **project-db** — The model of every project on this installation: the elements of the specification, drafts and plugin installations. The truth of project-service.
   - table `actor`: id, project_id, name, description, identity_kind, role, created_at, updated_at
   - table `connection`: id, project_id, from_type, from_id, from_endpoint_key, to_type, to_id, to_endpoint_key, access, created_at, updated_at
   - table `cron_job`: id, project_id, name, description, schedule, timezone, created_at, updated_at
@@ -1314,18 +1330,15 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - table `derivation`: id, project_id, data_type_id, base_data_type_id, position, created_at, updated_at
   - table `endpoint`: id, project_id, service_id, name, method, path, description, query_param_datatype_id, path_param_datatype_id, body_datatype_id, header_datatype_id, form_datatype_id, created_at, updated_at
   - table `endpoint_response_association`: id, project_id, http_status_code, endpoint_id, data_type_id, is_predefined_data_type, is_array, created_at, updated_at
-  - table `entity_version`: id, project_id, entity_type, entity_id, version, kind, state, delta, action, actor_id, personal_access_token, entity_name, reverted_to_version, correlation_id, event_id, diff, created_at
   - table `enum_definition`: id, project_id, name, description, kind, members, created_at, updated_at
   - table `environment_variables`: id, project_id, key, value, kind, masked, file_name, applies_to_future_services, created_at, updated_at
   - table `event`: id, project_id, name, description, payload_data_type_id, created_at, updated_at
   - table `external_tool`: id, project_id, name, description, created_at, updated_at
   - table `field`: id, project_id, parent_data_type_id, data_type_id, is_predefined_data_type, data_type_plugin, name, description, is_required, is_nullable, is_array, constraints, enum_id, enum_values, rule_set_id, created_at, updated_at
   - table `flow`: id, project_id, name, description, nodes, edges, canvas_version, created_at, updated_at
-  - table `local_plugin`: id, path, kind, plugin_id, created_at
   - table `plugin_installation`: id, project_id, plugin_id, version, enabled, config, service_ids, service_config, refinements, cron_job_ids, database_ids, tool_ids, created_at, updated_at
   - table `predefined_data_type`: name, label, description, programming_language, sort_order, created_at, updated_at
-  - table `project`: id, name, slug, description, architecture, tags, folder_path, created_at, updated_at, deleted_at
-  - table `project_git_target`: project_id, host, repository, default_branch, branch_mode, updated_at
+  - table `project`: id, name, slug, description, architecture, tags, created_at, updated_at, deleted_at
   - table `relation`: id, project_id, service_id, description, from_data_type_id, from_field_name, from_optional, to_data_type_id, to_field_name, to_optional, cardinality, on_delete, created_at, updated_at
   - table `rule_set`: id, project_id, name, field_type, description, constraints, suggest_for, created_at, updated_at
   - table `service`: id, project_id, name, description, base_url, created_at, updated_at
@@ -1335,17 +1348,17 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 
 ## Workflows
 
-- Aenderungsverlauf ansehen und wiederherstellen: As a developer, I see what changed in the project and restore an earlier version. history-service reads the feed from genara-db and plays the old version back through the update endpoint of the specification service.
+- Aenderungsverlauf ansehen und wiederherstellen: As a developer, I see what changed in the project and restore an earlier version. history-service reads the feed from history-db and plays the old version back through the update endpoint of the specification service.
 - Mit der CLI anmelden: As a developer, I log in the genara-cli. It uses browser login with loopback redirect and PKCE, or PAT or password for headless use. The session then lives in ~/.genara/credentials.json.
-- Modell im Browser aendern: As a developer, I start the interface on localhost with genara studio and change a data type. The frontend calls project-service directly. It writes to genara-db and reports the change to history-service. The change stream keeps open pages up to date.
-- Per MCP das Modell aendern: As a developer, I let an AI client change the model through MCP. mcp-service (public, local only) calls the specification services. They write to genara-db and report to history-service. A canvas is written with its version; a mismatch returns 409.
+- Modell im Browser aendern: As a developer, I start the interface on localhost with genara studio and change a data type. The frontend calls project-service directly. It writes to project-db and reports the change to history-service. The change stream keeps open pages up to date.
+- Per MCP das Modell aendern: As a developer, I let an AI client change the model through MCP. mcp-service (public, local only) calls the specification services. They write to project-db and report to history-service. A canvas is written with its version; a mismatch returns 409.
 - Plugin lokal entwickeln: As a plugin author, I develop offline. plugin dev renders a specification with my plugin folders into ./out, again on every change, and shows a preview of declarative plugins; --once renders once for CI. Nothing leaves the machine.
 - Plugin-Katalog ueber die oeffentliche Registry: plugin-service is a proxy: catalog, artifacts and publishing go to the public registry that genara.io operates. genara plugin publish publishes through it.
-- Plugins im Projekt verwalten: As a developer, I see the catalog of the public registry. I install a plugin in the project and remember local plugins. project-service keeps the installations of a project in genara-db and reads the catalog through plugin-service; plugin-service also remembers the locations of local plugins.
-- Projekt anlegen: As a developer, I create a project by calling genara init in a folder. project-service creates .genara/project.json in the folder, registers the project in genara-db and reports the change to history-service.
+- Plugins im Projekt verwalten: As a developer, I see the catalog of the public registry. I install a plugin in the project and remember local plugins. project-service keeps the installations of a project in project-db and reads the catalog through plugin-service; local-service remembers the locations of local plugins in local-db.
+- Projekt anlegen: As a developer, I create a project by calling genara init in a folder. project-service creates .genara/project.json in the folder, registers the project in project-db, keeps its folder in local-db and reports the change to history-service.
 - Projekt mit der CLI abgleichen: As a developer, I keep my code in line with the specification. link binds the folder. run fetches the project graph from project-service and plugins through plugin-service. It renders locally and writes only the changes to the folder. watch calls run on every specification change.
-- Spec in genara-db halten: project-service writes every element of the specification to the central SQLite file genara-db. Elements: services, endpoints, data types, enums, events, processes, tables, collections, variables, workflows, tools, databases, buckets, jobs, access rules. history-service writes the history alongside.
-- Zugriff im Browser vergeben: As a developer, I see on the connections page which workloads talk to which, open one, and tick on the access tab who may call, read or start what. The frontend reads the graph from project-service and saves all changes in one call, which writes them to genara-db and reports them to history-service.
+- Spec in project-db halten: project-service writes every element of the specification to the central SQLite file project-db. Elements: services, endpoints, data types, enums, events, processes, tables, collections, variables, workflows, tools, databases, buckets, jobs, access rules. history-service writes the history alongside, into history-db.
+- Zugriff im Browser vergeben: As a developer, I see on the connections page which workloads talk to which, open one, and tick on the access tab who may call, read or start what. The frontend reads the graph from project-service and saves all changes in one call, which writes them to project-db and reports them to history-service.
 
 ## Scheduled jobs
 

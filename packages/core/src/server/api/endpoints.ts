@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../../db';
-import { recordVersion } from '../../history';
+import { recordVersion, transact } from '../../history';
 import { isPredefinedType } from '../../modeling/predefined';
 import { buildEndpointView } from '../../modeling/views';
 import { createEndpointSchema, updateEndpointSchema, type ResponseDataType } from '../../schemas/endpoint';
@@ -88,7 +88,7 @@ async function createEndpoint(project: ProjectRow, serviceId: string, request: A
   if (await db.endpoint.findFirst({ where: { service_id: serviceId, method, path: payload.path }, select: { id: true } })) return conflict('path', 'ERR_CONFLICT', { method, path: payload.path });
   const now = new Date();
   const id = randomUUID();
-  const row = await db.$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     await tx.endpoint.create({
       data: {
         id, project_id: project.id, service_id: serviceId, name: payload.name!, method, path: payload.path!, description: payload.description || null,
@@ -100,7 +100,7 @@ async function createEndpoint(project: ProjectRow, serviceId: string, request: A
     const responses = pickResponses(payload) ?? [];
     if (responses.length > 0) await tx.endpointResponseAssociation.createMany({ data: buildResponseRows(project.id, id, responses, now) });
     const saved = await tx.endpoint.findUniqueOrThrow({ where: { id }, include: includeResponses });
-    await recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: id, entityName: saved.name, action: 'CREATED', state: buildEndpointView(saved) });
+    recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: id, entityName: saved.name, action: 'CREATED', state: buildEndpointView(saved) });
     return saved;
   });
   return created(buildEndpointView(row));
@@ -127,7 +127,7 @@ async function updateEndpoint(project: ProjectRow, serviceId: string, id: string
     header_datatype_id: payload.headerDatatypeId,
     form_datatype_id: payload.formDatatypeId,
   };
-  const row = await db.$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const responses = pickResponses(payload);
     if (responses !== undefined) {
       await tx.endpointResponseAssociation.deleteMany({ where: { endpoint_id: id } });
@@ -145,7 +145,7 @@ async function updateEndpoint(project: ProjectRow, serviceId: string, id: string
       },
     });
     const saved = await tx.endpoint.findUniqueOrThrow({ where: { id }, include: includeResponses });
-    await recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: id, entityName: saved.name, action: 'UPDATED', state: buildEndpointView(saved) });
+    recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: id, entityName: saved.name, action: 'UPDATED', state: buildEndpointView(saved) });
     return saved;
   });
   return ok(buildEndpointView(row));
@@ -171,9 +171,9 @@ async function deleteEndpoint(project: ProjectRow, serviceId: string, id: string
     const planError = checkDeletePlan(check, request.query.get('plan'));
     if (planError) return planError;
   }
-  await getDb().$transaction(async (tx) => {
+  await transact(async (tx) => {
     await cutElements(tx, project.id, [id]);
-    await recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: id, entityName: endpoint.name, action: 'DELETED', state: null });
+    recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: id, entityName: endpoint.name, action: 'DELETED', state: null });
     await tx.endpoint.delete({ where: { id } });
   });
   return ok({ success: true });

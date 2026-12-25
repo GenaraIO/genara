@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../../db';
-import { recordVersion } from '../../history';
+import { recordVersion, transact } from '../../history';
 import { buildFunctionView } from '../../modeling/views';
 import { createFunctionSchema, updateFunctionSchema } from '../../schemas/function';
 import { cutElements } from './graph-support';
@@ -40,14 +40,14 @@ async function createFunction(project: ProjectRow, request: ApiRequest): Promise
   const invalid = await checkTypes(project.id, [inputDataTypeId, outputDataTypeId]);
   if (invalid) return invalid;
   const now = new Date();
-  const row = await getDb().$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const fn = await tx.serviceFunction.create({
       data: {
         id: randomUUID(), project_id: project.id, service_id: serviceId, name, description: description ?? '',
         input_data_type_id: inputDataTypeId ?? null, output_data_type_id: outputDataTypeId ?? null, created_at: now, updated_at: now,
       },
     });
-    await recordVersion(tx, { projectId: project.id, entityType: 'FUNCTION', entityId: fn.id, entityName: name, action: 'CREATED', state: buildFunctionView(fn) });
+    recordVersion(tx, { projectId: project.id, entityType: 'FUNCTION', entityId: fn.id, entityName: name, action: 'CREATED', state: buildFunctionView(fn) });
     return fn;
   });
   return created(buildFunctionView(row));
@@ -62,7 +62,7 @@ async function updateFunction(project: ProjectRow, id: string, request: ApiReque
   if (name !== undefined && (await findNameClash(project.id, name, id))) return failure(409, NAME_EXISTS);
   const invalid = await checkTypes(project.id, [inputDataTypeId, outputDataTypeId]);
   if (invalid) return invalid;
-  const row = await getDb().$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const updated = await tx.serviceFunction.update({
       where: { id },
       data: {
@@ -74,7 +74,7 @@ async function updateFunction(project: ProjectRow, id: string, request: ApiReque
         updated_at: new Date(),
       },
     });
-    await recordVersion(tx, { projectId: project.id, entityType: 'FUNCTION', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildFunctionView(updated) });
+    recordVersion(tx, { projectId: project.id, entityType: 'FUNCTION', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildFunctionView(updated) });
     return updated;
   });
   return ok(buildFunctionView(row));
@@ -85,9 +85,9 @@ async function deleteFunction(project: ProjectRow, id: string, request: ApiReque
   if (!fn) return notFound(NOT_FOUND);
   const refused = refuseConnectedDelete(request, await readConnectedCanDelete(project.id, id), 'ERR_FUNCTION_IN_USE');
   if (refused) return refused;
-  await getDb().$transaction(async (tx) => {
+  await transact(async (tx) => {
     await cutElements(tx, project.id, [id]);
-    await recordVersion(tx, { projectId: project.id, entityType: 'FUNCTION', entityId: id, entityName: fn.name, action: 'DELETED', state: null });
+    recordVersion(tx, { projectId: project.id, entityType: 'FUNCTION', entityId: id, entityName: fn.name, action: 'DELETED', state: null });
     await tx.serviceFunction.delete({ where: { id } });
   });
   return ok({ success: true });

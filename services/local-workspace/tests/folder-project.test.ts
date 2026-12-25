@@ -2,13 +2,13 @@ import { afterAll, describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { useDataDir } from '../../../packages/core/tests/use-data-dir';
 
 // A data folder and GENARA_HOME of their own, set before the database is opened.
 const dir = mkdtempSync(path.join(tmpdir(), 'genara-folder-project-'));
-const KEYS = ['GENARA_DATA_DIR', 'GENARA_DB_DATABASE_URL', 'GENARA_PROJECTS_DIR', 'GENARA_HOME'] as const;
+const KEYS = ['GENARA_DATA_DIR', 'PROJECT_DB_DATABASE_URL', 'HISTORY_DB_DATABASE_URL', 'LOCAL_DB_DATABASE_URL', 'GENARA_PROJECTS_DIR', 'GENARA_HOME'] as const;
 const before = Object.fromEntries(KEYS.map((key) => [key, process.env[key]]));
-process.env.GENARA_DATA_DIR = dir;
-process.env.GENARA_DB_DATABASE_URL = `file:${path.join(dir, 'genara-db.db')}`;
+useDataDir(dir);
 process.env.GENARA_PROJECTS_DIR = path.join(dir, 'projects');
 process.env.GENARA_HOME = path.join(dir, 'home');
 

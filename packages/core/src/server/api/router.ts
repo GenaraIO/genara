@@ -12,6 +12,7 @@ import { handleFlows } from './flows';
 import { handleFunctions } from './functions';
 import { handleGeneratorRoutes } from './generator-routes';
 import { handleHistory } from './history';
+import { handleLocalRoutes } from './local-routes';
 import { handlePluginRoutes } from './plugin-routes';
 import { handleProjectExport } from './project-export-routes';
 import { handleProjectPlugins } from './project-plugin-routes';
@@ -69,6 +70,7 @@ export async function handleApiRequest(request: ApiRequest): Promise<ApiResponse
   const scoped = { ...request, segments };
   if (service === 'project') return (await handleProjectRoot(scoped)) ?? (await handleProjectArea(scoped)) ?? notAvailable();
   if (service === 'history') return (await handleHistory(scoped)) ?? notAvailable();
+  if (service === 'local') return (await handleLocalRoutes(scoped)) ?? notAvailable();
   if (service === 'plugin') return (await handlePluginRoutes(scoped)) ?? notAvailable();
   if (service === 'generator') return (await handleGeneratorRoutes(scoped)) ?? notAvailable();
   return notAvailable();

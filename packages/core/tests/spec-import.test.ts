@@ -2,10 +2,10 @@ import { expect, test } from 'bun:test';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { useDataDir } from './use-data-dir';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-import-'));
-process.env.GENARA_DATA_DIR = dir;
-process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
+useDataDir(dir);
 
 const { prepareData } = await import('../src/server/data');
 const { importProjectSpecification, renewIds } = await import('../src/spec/import');
@@ -42,7 +42,7 @@ test('a copy has ids of its own, and every reference follows them', () => {
 });
 
 test('a specification comes back from the tables as it went in, under its new ids', async () => {
-  await prepareData(['genara-db']);
+  await prepareData();
   const folder = join(dir, 'project');
   const expected = renewIds(migrated, counting());
   const project = await importProjectSpecification(original, { folder, newId: counting() });

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../../db';
-import { recordVersion } from '../../history';
+import { recordVersion, transact } from '../../history';
 import { buildEndpointView, buildServiceView } from '../../modeling/views';
 import { createServiceSchema, updateServiceSchema } from '../../schemas/service';
 import { handleEndpoints } from './endpoints';
@@ -45,7 +45,7 @@ async function createService(project: ProjectRow, request: ApiRequest): Promise<
   if (await db.service.findFirst({ where: { project_id: project.id, name }, select: { id: true } })) return conflict('name', 'ERR_SERVICE_NAME_EXISTS');
   if (await findBaseUrlClash(project.id, baseUrl)) return conflict('baseUrl', 'ERR_SERVICE_BASE_URL_EXISTS');
   const now = new Date();
-  const row = await db.$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const service = await tx.service.create({
       data: { id: randomUUID(), project_id: project.id, name, description: description || null, base_url: baseUrl || null, created_at: now, updated_at: now },
     });
@@ -56,7 +56,7 @@ async function createService(project: ProjectRow, request: ApiRequest): Promise<
         data: variables.map((variable) => ({ id: randomUUID(), project_id: project.id, service_id: service.id, variable_id: variable.id, created_at: now, updated_at: now })),
       });
     }
-    await recordVersion(tx, { projectId: project.id, entityType: 'SERVICE', entityId: service.id, entityName: name, action: 'CREATED', state: buildServiceView(service) });
+    recordVersion(tx, { projectId: project.id, entityType: 'SERVICE', entityId: service.id, entityName: name, action: 'CREATED', state: buildServiceView(service) });
     return service;
   });
   return created(buildServiceView(row));
@@ -71,7 +71,7 @@ async function updateService(project: ProjectRow, id: string, request: ApiReques
   if (!current) return notFound(NOT_FOUND);
   if (name !== undefined && (await db.service.findFirst({ where: { project_id: project.id, name, id: { not: id } }, select: { id: true } }))) return conflict('name', 'ERR_SERVICE_NAME_EXISTS');
   if (await findBaseUrlClash(project.id, baseUrl, id)) return conflict('baseUrl', 'ERR_SERVICE_BASE_URL_EXISTS');
-  const row = await db.$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const updated = await tx.service.update({
       where: { id },
       data: {
@@ -81,7 +81,7 @@ async function updateService(project: ProjectRow, id: string, request: ApiReques
         updated_at: new Date(),
       },
     });
-    await recordVersion(tx, { projectId: project.id, entityType: 'SERVICE', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildServiceView(updated) });
+    recordVersion(tx, { projectId: project.id, entityType: 'SERVICE', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildServiceView(updated) });
     return updated;
   });
   return ok(buildServiceView(row));
@@ -114,18 +114,18 @@ async function deleteService(project: ProjectRow, id: string, request: ApiReques
     const refused = checkDeletePlan(check, request.query.get('plan'));
     if (refused) return refused;
   }
-  await db.$transaction(async (tx) => {
+  await transact(async (tx) => {
     const endpoints = await tx.endpoint.findMany({ where: { service_id: id }, select: { id: true, name: true } });
     const functions = await tx.serviceFunction.findMany({ where: { service_id: id }, select: { id: true, name: true } });
     await cutElements(tx, project.id, [...endpoints.map((endpoint) => endpoint.id), ...functions.map((fn) => fn.id)]);
     await dropServiceFromWorkloads(tx, project.id, id);
     for (const endpoint of endpoints) {
-      await recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: endpoint.id, entityName: endpoint.name, action: 'DELETED', state: null });
+      recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: endpoint.id, entityName: endpoint.name, action: 'DELETED', state: null });
     }
     for (const fn of functions) {
-      await recordVersion(tx, { projectId: project.id, entityType: 'FUNCTION', entityId: fn.id, entityName: fn.name, action: 'DELETED', state: null });
+      recordVersion(tx, { projectId: project.id, entityType: 'FUNCTION', entityId: fn.id, entityName: fn.name, action: 'DELETED', state: null });
     }
-    await recordVersion(tx, { projectId: project.id, entityType: 'SERVICE', entityId: id, entityName: service.name, action: 'DELETED', state: null });
+    recordVersion(tx, { projectId: project.id, entityType: 'SERVICE', entityId: id, entityName: service.name, action: 'DELETED', state: null });
     await tx.service.delete({ where: { id } });
   });
   return ok({ success: true });
@@ -149,11 +149,11 @@ async function duplicateService(project: ProjectRow, id: string): Promise<ApiRes
   const baseUrl = source.base_url ? pickCopyName(source.base_url, takenUrls, BASE_URL_MAX) : null;
   const functionNames = new Set(functions.map((row) => row.name));
   const now = new Date();
-  const copy = await db.$transaction(async (tx) => {
+  const copy = await transact(async (tx) => {
     const made = await tx.service.create({
       data: { id: randomUUID(), project_id: project.id, name, description: source.description, base_url: baseUrl, created_at: now, updated_at: now },
     });
-    await recordVersion(tx, { projectId: project.id, entityType: 'SERVICE', entityId: made.id, entityName: name, action: 'DUPLICATED', state: buildServiceView(made) });
+    recordVersion(tx, { projectId: project.id, entityType: 'SERVICE', entityId: made.id, entityName: name, action: 'DUPLICATED', state: buildServiceView(made) });
     for (const endpoint of source.endpoint) {
       const endpointId = randomUUID();
       await tx.endpoint.create({
@@ -173,7 +173,7 @@ async function duplicateService(project: ProjectRow, id: string): Promise<ApiRes
         });
       }
       const saved = await tx.endpoint.findUniqueOrThrow({ where: { id: endpointId }, include: { endpoint_response_association: true } });
-      await recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: endpointId, entityName: endpoint.name, action: 'CREATED', state: buildEndpointView(saved) });
+      recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: endpointId, entityName: endpoint.name, action: 'CREATED', state: buildEndpointView(saved) });
     }
     for (const fn of source.service_function) {
       const functionName = pickCopyName(fn.name, functionNames, FUNCTION_NAME_MAX);

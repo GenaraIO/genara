@@ -211,31 +211,6 @@ model EndpointResponseAssociation {
   @@map("endpoint_response_association")
 }
 
-/// History of the specification: one row per change of an element, with state or delta. history-service writes it.
-model EntityVersion {
-  id String @id
-  project_id String
-  entity_type String
-  entity_id String
-  version Int
-  kind String @default(dbgenerated("'CHECKPOINT'"))
-  state Json?
-  delta Json?
-  action String
-  actor_id String?
-  personal_access_token String?
-  entity_name String?
-  reverted_to_version Int?
-  correlation_id String?
-  event_id String?
-  diff Json?
-  created_at DateTime
-
-  @@unique([project_id, entity_type, entity_id, version])
-  @@unique([event_id])
-  @@map("entity_version")
-}
-
 /// Enums of the specification: named value sets.
 model EnumDefinition {
   id String @id
@@ -346,19 +321,6 @@ model Flow {
   @@map("flow")
 }
 
-/// Location of a local plugin on disk (directory or archive). plugin-service remembers here where they are.
-model LocalPlugin {
-  id String @id
-  /// Directory or .genara-plugin.json
-  path String
-  /// directory or archive
-  kind String
-  plugin_id String?
-  created_at DateTime
-
-  @@map("local_plugin")
-}
-
 /// Installation of a plugin in a project: version, options, selection of services, jobs, databases and tools.
 model PluginInstallation {
   id String @id
@@ -394,7 +356,7 @@ model PredefinedDataType {
   @@map("predefined_data_type")
 }
 
-/// One project of this installation. folder_path is the folder in the file system with .genara/project.json. The specification lives in the tables below.
+/// One project of this installation. The specification lives in the tables below.
 model Project {
   id String @id
   name String
@@ -404,8 +366,6 @@ model Project {
   architecture String @default(dbgenerated("'microservice'"))
   /// Free labels to find the project by in the list, lowercase; at most ten.
   tags Json @default(dbgenerated("'[]'"))
-  /// Absolute path of the project folder
-  folder_path String
   created_at DateTime
   updated_at DateTime
   deleted_at DateTime?
@@ -426,7 +386,6 @@ model Project {
   field Field[] @relation("field_project_id_fkey")
   flow Flow[] @relation("flow_project_id_fkey")
   plugin_installation PluginInstallation[] @relation("plugin_installation_project_id_fkey")
-  project_git_target ProjectGitTarget? @relation("project_git_target_project_id_fkey")
   relation Relation[] @relation("relation_project_id_fkey")
   rule_set RuleSet[] @relation("rule_set_project_id_fkey")
   service Service[] @relation("service_project_id_fkey")
@@ -436,19 +395,6 @@ model Project {
 
   @@unique([slug])
   @@map("project")
-}
-
-/// Git target of a project (repository and branch).
-model ProjectGitTarget {
-  project_id String @id
-  host String
-  repository String
-  default_branch String
-  branch_mode String @default(dbgenerated("'pull-request'"))
-  updated_at DateTime
-  project Project @relation("project_git_target_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
-
-  @@map("project_git_target")
 }
 
 /// Relations between two data types of a service: which side holds how many, and the name each side has for the other. From an imported specification.

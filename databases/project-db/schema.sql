@@ -151,27 +151,6 @@ CREATE TABLE "endpoint_response_association" (
 );
 
 -- CreateTable
-CREATE TABLE "entity_version" (
-    "id" TEXT NOT NULL PRIMARY KEY,
-    "project_id" TEXT NOT NULL,
-    "entity_type" TEXT NOT NULL,
-    "entity_id" TEXT NOT NULL,
-    "version" INTEGER NOT NULL,
-    "kind" TEXT NOT NULL DEFAULT 'CHECKPOINT',
-    "state" JSONB,
-    "delta" JSONB,
-    "action" TEXT NOT NULL,
-    "actor_id" TEXT,
-    "personal_access_token" TEXT,
-    "entity_name" TEXT,
-    "reverted_to_version" INTEGER,
-    "correlation_id" TEXT,
-    "event_id" TEXT,
-    "diff" JSONB,
-    "created_at" DATETIME NOT NULL
-);
-
--- CreateTable
 CREATE TABLE "enum_definition" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "project_id" TEXT NOT NULL,
@@ -261,15 +240,6 @@ CREATE TABLE "flow" (
 );
 
 -- CreateTable
-CREATE TABLE "local_plugin" (
-    "id" TEXT NOT NULL PRIMARY KEY,
-    "path" TEXT NOT NULL,
-    "kind" TEXT NOT NULL,
-    "plugin_id" TEXT,
-    "created_at" DATETIME NOT NULL
-);
-
--- CreateTable
 CREATE TABLE "plugin_installation" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "project_id" TEXT NOT NULL,
@@ -307,21 +277,9 @@ CREATE TABLE "project" (
     "description" TEXT,
     "architecture" TEXT NOT NULL DEFAULT 'microservice',
     "tags" JSONB NOT NULL DEFAULT '[]',
-    "folder_path" TEXT NOT NULL,
     "created_at" DATETIME NOT NULL,
     "updated_at" DATETIME NOT NULL,
     "deleted_at" DATETIME
-);
-
--- CreateTable
-CREATE TABLE "project_git_target" (
-    "project_id" TEXT NOT NULL PRIMARY KEY,
-    "host" TEXT NOT NULL,
-    "repository" TEXT NOT NULL,
-    "default_branch" TEXT NOT NULL,
-    "branch_mode" TEXT NOT NULL DEFAULT 'pull-request',
-    "updated_at" DATETIME NOT NULL,
-    CONSTRAINT "project_git_target_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "project" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
@@ -468,12 +426,6 @@ CREATE INDEX "endpoint_response_association_endpoint_id_idx" ON "endpoint_respon
 
 -- CreateIndex
 CREATE INDEX "endpoint_response_association_data_type_id_idx" ON "endpoint_response_association"("data_type_id");
-
--- CreateIndex
-CREATE UNIQUE INDEX "entity_version_project_id_entity_type_entity_id_version_key" ON "entity_version"("project_id", "entity_type", "entity_id", "version");
-
--- CreateIndex
-CREATE UNIQUE INDEX "entity_version_event_id_key" ON "entity_version"("event_id");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "enum_definition_project_id_name_key" ON "enum_definition"("project_id", "name");

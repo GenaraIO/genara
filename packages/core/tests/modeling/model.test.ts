@@ -2,10 +2,10 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { useDataDir } from '../use-data-dir';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-oss-model-'));
-process.env.GENARA_DATA_DIR = dir;
-process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
+useDataDir(dir);
 
 const { prepareData } = await import('../../src/server/data');
 const { buildSlug, createProject, listDataTypeRows, listVersionRows, pickFreeSlug } = await import('../../src/projects');
@@ -18,7 +18,7 @@ let projectId = '';
 let serviceId = '';
 
 beforeAll(async () => {
-  await prepareData(['genara-db']);
+  await prepareData();
   projectId = (await createProject({ name: 'Demo', folder: join(dir, 'demo') })).id;
   serviceId = (await createService(projectId, { name: 'api' })).id;
 });

@@ -1,6 +1,6 @@
 # Genara OSS — architecture
 
-Genara OSS: the local Genara. ui-service is the web app, Genara Studio (genara studio). The command line is the core genara with extensions, one service each: extension-manager, render-sync, local-workspace, plugin-authoring, and the REST clients model-editor-local and model-editor-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry. Everything lives in one SQLite file (genara-db).
+Genara OSS: the local Genara. ui-service is the web app, Genara Studio (genara studio). The command line is the core genara with extensions, one service each: extension-manager, render-sync, local-workspace, plugin-authoring, and the REST clients model-editor-local and model-editor-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry, local-service knows what exists only on this computer. Three SQLite files hold the data: project-db, history-db and local-db.
 
 _Generated from the specification; edits here are overwritten on the next export._
 
@@ -31,6 +31,16 @@ Change history/versions (:3004, historydb). Public under /api/history-service. C
 | POST | `/record` | RecordHistory | 201 RecordHistoryResult |
 | GET | `/version` | — | 200 HistoryListVersionsResponse |
 | GET | `/versions` | — | 200 HistoryListVersionsResponse[] |
+
+### local-service
+
+What only this computer knows: the local plugins on disk and the folder of each project. It keeps both in local-db, apart from the model, so nothing of the installation travels with it.
+
+| Method | Path | Body | Responds with |
+| --- | --- | --- | --- |
+| GET | `/plugins` | — | — |
+| POST | `/plugins` | — | — |
+| DELETE | `/plugins/:id` | — | — |
 
 ### local-workspace
 
@@ -67,14 +77,11 @@ Proxy in front of the public plugin registry that genara.io operates. The genara
 | GET | `/artifacts/:namespaceId/:name/maintainer` | — | — |
 | GET | `/catalog` | — | 200 PluginManifest[] |
 | GET | `/contributions` | — | 200 ContributionsResult |
-| GET | `/local` | — | — |
-| POST | `/local` | — | — |
-| DELETE | `/local/:id` | — | — |
 | POST | `/publish` | PublishArtifact | 201 PublishedVersion |
 
 ### project-service
 
-The specification of a project and its meta information: name, address, folder in the file system, search, plugin installations, import, and every element (services, endpoints, data types, enums, events, processes, tables, collections, variables, workflows, external tools, databases, cron jobs, access rules); writes to genara-db.
+The specification of a project and its meta information: name, address, search, plugin installations, import, and every element (services, endpoints, data types, enums, events, processes, tables, collections, variables, workflows, external tools, databases, cron jobs, access rules); writes to project-db.
 
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |

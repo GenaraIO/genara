@@ -2,10 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { useDataDir } from '../use-data-dir';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-oss-plugin-routes-'));
-process.env.GENARA_DATA_DIR = dir;
-process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
+useDataDir(dir);
 process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 process.env.GENARA_HOME = join(dir, 'home');
 process.env.GENARA_REGISTRY_URL = 'https://registry.test';
@@ -36,7 +36,7 @@ let slug = '';
 const project = (area: string) => `project/${slug}/${area}`;
 
 beforeAll(async () => {
-  await prepareData(['genara-db']);
+  await prepareData();
   slug = (await createTestProject('Plugins')).slug;
   setRegistryFetch(fakeRegistry);
 });
@@ -66,25 +66,25 @@ describe('plugin catalog', () => {
   });
 
   it('adds a local directory, lays it over the catalog and removes it again', async () => {
-    const added = await call('POST', 'plugin/local', { path: PLUGINS });
+    const added = await call('POST', 'local/plugins', { path: PLUGINS });
     expect(added.status).toBe(201);
     const rows = bodyOf<Row[]>(await call('GET', 'plugin/catalog'));
     expect(rows.find((row) => row.id === 'genara/monorepo-base')).toMatchObject({ local: true, artifactId: 'genara/monorepo-base' });
     expect(rows.some((row) => row.id === 'acme/remote-only')).toBe(true);
-    expect((await call('POST', 'plugin/local', { path: PLUGINS })).status).toBe(409);
-    expect((await call('POST', 'plugin/local', { path: join(dir, 'missing') })).body).toMatchObject({ code: 'ERR_LOCAL_PLUGIN_PATH_MISSING' });
-    const local = bodyOf<{ id: string }[]>(await call('GET', 'plugin/local'));
+    expect((await call('POST', 'local/plugins', { path: PLUGINS })).status).toBe(409);
+    expect((await call('POST', 'local/plugins', { path: join(dir, 'missing') })).body).toMatchObject({ code: 'ERR_LOCAL_PLUGIN_PATH_MISSING' });
+    const local = bodyOf<{ id: string }[]>(await call('GET', 'local/plugins'));
     expect(local).toHaveLength(1);
     registryDown = true;
     expect((await call('GET', 'plugin/catalog')).status).toBe(200);
     registryDown = false;
-    expect((await call('DELETE', `plugin/local/${local[0]!.id}`)).status).toBe(204);
+    expect((await call('DELETE', `local/plugins/${local[0]!.id}`)).status).toBe(204);
   });
 });
 
 describe('project plugin installation', () => {
   it('installs with its dependencies, configures, pins a version and refuses to drop a base', async () => {
-    await call('POST', 'plugin/local', { path: PLUGINS });
+    await call('POST', 'local/plugins', { path: PLUGINS });
     const typescript = bodyOf<Row[]>(await call('GET', 'plugin/catalog')).find((row) => row.id === 'genara/typescript');
     expect(typescript).toBeDefined();
     const on = await call('PATCH', project('plugins/genara/typescript'), { enabled: true });

@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { getDb } from '../../db';
-import { recordVersion } from '../../history';
+import { recordVersion, transact } from '../../history';
 import { buildExternalToolSnapshot, buildExternalToolView, type ToolAccessView } from '../../modeling/views';
-import type { ExternalTool } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+import type { ExternalTool } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { freeTextSchema } from '../../utils/sanitize-helper';
 import { cutElements, readProjectAccess } from './graph-support';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
@@ -62,9 +62,9 @@ async function createTool(project: ProjectRow, request: ApiRequest): Promise<Api
   const { name, description } = parsed.value;
   if (await findNameClash(project.id, name)) return buildNameTaken();
   const now = new Date();
-  const row = await getDb().$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const tool = await tx.externalTool.create({ data: { id: randomUUID(), project_id: project.id, name, description: description ?? null, created_at: now, updated_at: now } });
-    await recordVersion(tx, { projectId: project.id, entityType: 'EXTERNAL_TOOL', entityId: tool.id, entityName: name, action: 'CREATED', state: buildExternalToolSnapshot(tool) });
+    recordVersion(tx, { projectId: project.id, entityType: 'EXTERNAL_TOOL', entityId: tool.id, entityName: name, action: 'CREATED', state: buildExternalToolSnapshot(tool) });
     return tool;
   });
   return created(buildExternalToolView(row));
@@ -76,12 +76,12 @@ async function updateTool(project: ProjectRow, id: string, request: ApiRequest):
   const { name, description } = parsed.value;
   if (!(await findTool(project.id, id))) return notFound(NOT_FOUND);
   if (name !== undefined && (await findNameClash(project.id, name, id))) return buildNameTaken();
-  const row = await getDb().$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const tool = await tx.externalTool.update({
       where: { id },
       data: { ...(name !== undefined ? { name } : {}), ...(description !== undefined ? { description } : {}), updated_at: new Date() },
     });
-    await recordVersion(tx, { projectId: project.id, entityType: 'EXTERNAL_TOOL', entityId: id, entityName: tool.name, action: 'UPDATED', state: buildExternalToolSnapshot(tool) });
+    recordVersion(tx, { projectId: project.id, entityType: 'EXTERNAL_TOOL', entityId: id, entityName: tool.name, action: 'UPDATED', state: buildExternalToolSnapshot(tool) });
     return tool;
   });
   return ok(await buildToolResponse(project.id, row));
@@ -113,9 +113,9 @@ async function deleteTool(project: ProjectRow, id: string, request: ApiRequest):
     const refused = checkDeletePlan(check, request.query.get('plan'));
     if (refused) return refused;
   }
-  await getDb().$transaction(async (tx) => {
+  await transact(async (tx) => {
     await cutElements(tx, project.id, [id]);
-    await recordVersion(tx, { projectId: project.id, entityType: 'EXTERNAL_TOOL', entityId: id, entityName: tool.name, action: 'DELETED', state: null });
+    recordVersion(tx, { projectId: project.id, entityType: 'EXTERNAL_TOOL', entityId: id, entityName: tool.name, action: 'DELETED', state: null });
     await tx.externalTool.delete({ where: { id } });
   });
   return ok(response);

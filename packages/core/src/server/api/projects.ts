@@ -1,5 +1,6 @@
 import { getDb } from '../../db';
 import { buildSlug, createProject, pickFreeSlug } from '../../projects';
+import { forgetProjectFolder, listProjectFolders, readProjectFolder } from '../../project-folder-db';
 import { pickFreeFolder, ProjectFolderError, projectsRoot, resolveProjectFolder } from '../../project-folder';
 import { matchPin } from '../../plugins/pins';
 import { PREDEFINED_TYPES } from '../../modeling/predefined';
@@ -16,15 +17,15 @@ const DESCRIPTION_TOO_LONG = refused('description', 'ERR_PROJECT_DESCRIPTION_TOO
 const TRASH_DAYS = 21;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-type ProjectRow = { id: string; name: string; slug: string; description: string | null; architecture: string; tags: unknown; folder_path: string; created_at: Date; updated_at: Date; deleted_at: Date | null };
+type ProjectRow = { id: string; name: string; slug: string; description: string | null; architecture: string; tags: unknown; created_at: Date; updated_at: Date; deleted_at: Date | null };
 
-const buildProjectResponse = (row: ProjectRow) => ({
+const buildProjectResponse = (row: ProjectRow, folder: string | undefined) => ({
   id: row.id,
   name: row.name,
   slug: row.slug,
   description: row.description ?? undefined,
   architecture: row.architecture,
-  folder: row.folder_path,
+  folder,
   tags: readTextList(row.tags),
   createdAt: row.created_at.toISOString(),
   updatedAt: row.updated_at.toISOString(),
@@ -77,7 +78,8 @@ async function listProjects(request: ApiRequest): Promise<ApiResponse> {
   );
   const order = SORTS[request.query.get('sort') ?? ''];
   if (order) rows.sort(order);
-  const data = rows.slice((page - 1) * limit, page * limit).map((row) => ({ ...buildProjectResponse(row), serviceCount: row._count.service, endpointCount: row._count.endpoint, pluginIds: pluginIdsOf([row]) }));
+  const folders = await listProjectFolders();
+  const data = rows.slice((page - 1) * limit, page * limit).map((row) => ({ ...buildProjectResponse(row, folders.get(row.id)), serviceCount: row._count.service, endpointCount: row._count.endpoint, pluginIds: pluginIdsOf([row]) }));
   return ok({ data, facets: { tags: tagsOf(all), pluginIds: pluginIdsOf(all) }, total: rows.length, page, limit });
 }
 
@@ -98,7 +100,7 @@ async function createProjectFromRequest(request: ApiRequest): Promise<ApiRespons
       architecture: readString(request.body.architecture) || undefined,
       folder: asked === '' ? pickFreeFolder(slug) : resolveProjectFolder(asked),
     });
-    return created(buildProjectResponse(row));
+    return created(buildProjectResponse(row, row.folder));
   } catch (error) {
     if (error instanceof ProjectFolderError) return folderRefusal(error);
     throw error;
@@ -124,7 +126,7 @@ async function updateProject(row: ProjectRow, body: ApiRequest['body']): Promise
       updated_at: new Date(),
     },
   });
-  return ok(buildProjectResponse(updated));
+  return ok(buildProjectResponse(updated, await readProjectFolder(row.id)));
 }
 
 async function listTrash(): Promise<ApiResponse> {
@@ -153,13 +155,14 @@ async function restoreProject(key: string): Promise<ApiResponse> {
   if (!row) return notFound(NOT_FOUND);
   const slug = await pickFreeSlug(row.slug.split('~')[0] ?? row.name);
   const restored = await getDb().project.update({ where: { id: row.id }, data: { deleted_at: null, slug, updated_at: new Date() } });
-  return ok(buildProjectResponse(restored));
+  return ok(buildProjectResponse(restored, await readProjectFolder(row.id)));
 }
 
 async function purgeProject(key: string): Promise<ApiResponse> {
   const row = await getDb().project.findFirst({ where: { id: key, deleted_at: { not: null } }, select: { id: true } });
   if (!row) return notFound(NOT_FOUND);
   await getDb().project.delete({ where: { id: row.id } });
+  await forgetProjectFolder(row.id);
   return ok();
 }
 
@@ -185,7 +188,7 @@ export async function handleProjectRoot(request: ApiRequest): Promise<ApiRespons
   if (!area) {
     const row = await findProject(key);
     if (!row) return notFound(NOT_FOUND);
-    if (method === 'GET') return ok(buildProjectResponse(row));
+    if (method === 'GET') return ok(buildProjectResponse(row, await readProjectFolder(row.id)));
     if (method === 'PATCH') return updateProject(row, request.body);
     if (method === 'DELETE') return trashProject(row);
     return null;

@@ -3,10 +3,10 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import type { ProjectSpecification } from '@genara-io/model';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { useDataDir } from '../use-data-dir';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-oss-render-'));
-process.env.GENARA_DATA_DIR = dir;
-process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
+useDataDir(dir);
 process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 process.env.GENARA_HOME = join(dir, 'home');
 
@@ -15,6 +15,7 @@ const { prepareData } = await import('../../src/server/data');
 const { call, createTestProject, bodyOf } = await import('../modeling/api-call');
 const { renderProjectToFolder } = await import('../../src/spec/render');
 const { getDb } = await import('../../src/db');
+const { readProjectFolder } = await import('../../src/project-folder-db');
 const { buildReadRoute, setRegistryFetch } = await import('../../src/plugins/registry');
 const { buildProgramBundle } = await import('../../src/plugins/bundle');
 const { formatSyncResult, renderCommand, syncRenderCommand, PREVIOUS_PLUGINS_HINT } = await import('../../src/sync/render');
@@ -31,10 +32,10 @@ async function install(pluginPath: string, version: string, project = projectId)
 beforeAll(async () => {
   // No test reaches the real registry: it has none of the fixture plugins, and the answers would depend on the network.
   setRegistryFetch(async () => new Response('{}', { status: 404 }));
-  await prepareData(['genara-db']);
+  await prepareData();
   const project = await createTestProject('Render Me');
   projectId = project.id;
-  folder = (await getDb().project.findUniqueOrThrow({ where: { id: projectId } })).folder_path;
+  folder = await readProjectFolder(projectId);
   await install('genara/monorepo-base', '1.9.0');
 });
 
@@ -132,7 +133,7 @@ describe('render after a pin change', () => {
     await prepareNextVersion();
     const project = await createTestProject('Pin Change');
     pinnedId = project.id;
-    pinnedFolder = (await getDb().project.findUniqueOrThrow({ where: { id: pinnedId } })).folder_path;
+    pinnedFolder = await readProjectFolder(pinnedId);
     await install(BASE, '1.9.0', pinnedId);
   });
 
@@ -240,7 +241,7 @@ describe('a spec file render without --plugins', () => {
 
   beforeAll(async () => {
     cpSync(PLUGINS, LOCAL, { recursive: true });
-    rowId = bodyOf<{ id: string }>(await call('POST', 'plugin/local', { path: LOCAL })).id;
+    rowId = bodyOf<{ id: string }>(await call('POST', 'local/plugins', { path: LOCAL })).id;
     // The same plugin and version, rendering one more line: a render with it shows that --plugins was taken.
     cpSync(PLUGINS, OWN, { recursive: true });
     const apply = join(OWN, 'monorepo-base', 'src/apply.ts');
@@ -251,7 +252,7 @@ describe('a spec file render without --plugins', () => {
   });
 
   afterAll(async () => {
-    await call('DELETE', `plugin/local/${rowId}`);
+    await call('DELETE', `local/plugins/${rowId}`);
     delete process.env.GENARA_REGISTRY_URL;
     setRegistryFetch(null);
   });
@@ -307,7 +308,7 @@ describe('the summary of a render', () => {
   it('counts created, updated and unchanged files, per plugin, in the result and as the closing lines', async () => {
     const project = await createTestProject('Summed Up');
     await install(BASE, '1.9.0', project.id);
-    const root = (await getDb().project.findUniqueOrThrow({ where: { id: project.id } })).folder_path;
+    const root = await readProjectFolder(project.id);
     const first = await renderProjectToFolder(project.id, { pluginsDir: PLUGINS });
     expect(first.summary).toEqual({ created: 2, updated: 0, deleted: 0, merged: 0, conflicts: 0, unchanged: 0, plugins: { [BASE]: { files: 2, changed: 2 } } });
     expect(formatSyncResult(first).slice(-2)).toEqual(['summary: 2 created, 0 updated, 0 deleted, 0 merged, 0 conflict(s), 0 unchanged', `plugins: ${BASE} 2 file(s), 2 changed`]);

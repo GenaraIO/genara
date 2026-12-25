@@ -1,7 +1,7 @@
 import { connectionIdOf, type AccessLevel, type ElementRef } from '@genara-io/model';
-import type { Prisma } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+import type { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { getDb } from '../../db';
-import { recordVersion } from '../../history';
+import { recordVersion, transact } from '../../history';
 import { buildConnectionView, buildServiceDependencies, flowsByConnection, fromRef, toRef, type ConnectionRow, type RefLabels } from '../../modeling/flow-graph';
 import { bulkConnectionSchema, connectionQuerySchema, createConnectionSchema, setManyConnectionsSchema } from '../../schemas/connection';
 import { drawOnFlow, withRefusals } from './flows';
@@ -48,7 +48,7 @@ async function createConnection(project: ProjectRow, request: ApiRequest): Promi
   const pair = checkPair(await readRefLabels(getDb(), project.id), parsed.value.from, parsed.value.to, access);
   if ('status' in pair) return pair;
   return withRefusals(async () => {
-    const result = await getDb().$transaction(async (tx) => {
+    const result = await transact(async (tx) => {
       const upserted = await upsertConnection(tx, project.id, pair.from, pair.to, access);
       if (flowId) await drawOnFlow(tx, project.id, flowId, [{ id: upserted.row.id, ...pair }]);
       return upserted;
@@ -81,7 +81,7 @@ async function grantAll(project: ProjectRow, request: ApiRequest): Promise<ApiRe
   const receivers = await readReceivers(project.id, serviceId, from);
   if (!Array.isArray(receivers)) return receivers;
   return withRefusals(async () => {
-    const results = await getDb().$transaction(async (tx) => {
+    const results = await transact(async (tx) => {
       const upserted = [];
       for (const to of receivers) upserted.push(await upsertConnection(tx, project.id, from, to));
       if (flowId) await drawOnFlow(tx, project.id, flowId, upserted.map(({ row }) => ({ id: row.id, from: fromRef(row), to: toRef(row) })));
@@ -105,7 +105,7 @@ const refuseInFlows = (request: ApiRequest, check: CanDelete): ApiResponse | nul
 
 async function deleteConnections(tx: Prisma.TransactionClient, projectId: string, rows: ConnectionRow[]): Promise<void> {
   await cutConnectionsFromFlows(tx, projectId, rows.map((row) => row.id));
-  for (const row of rows) await recordVersion(tx, { projectId, entityType: 'CONNECTION', entityId: row.id, entityName: row.id, action: 'DELETED', state: null });
+  for (const row of rows) recordVersion(tx, { projectId, entityType: 'CONNECTION', entityId: row.id, entityName: row.id, action: 'DELETED', state: null });
   await tx.connection.deleteMany({ where: { project_id: projectId, id: { in: rows.map((row) => row.id) } } });
 }
 
@@ -129,7 +129,7 @@ async function revokeAll(project: ProjectRow, request: ApiRequest): Promise<ApiR
   const refused = refuseInFlows(request, await readConnectionsCanDelete(project.id, rows.map((row) => row.id)));
   if (refused) return refused;
   const views = await readViews(project.id, rows);
-  await getDb().$transaction((tx) => deleteConnections(tx, project.id, rows));
+  await transact((tx) => deleteConnections(tx, project.id, rows));
   return ok({ created: 0, existing: 0, removed: rows.length, connections: views });
 }
 
@@ -151,7 +151,7 @@ async function setMany(project: ProjectRow, request: ApiRequest): Promise<ApiRes
   const refused = refuseInFlows(request, await readConnectionsCanDelete(project.id, rows.map((row) => row.id)));
   if (refused) return refused;
   return ok(
-    await getDb().$transaction(async (tx) => {
+    await transact(async (tx) => {
       const result = { created: 0, changed: 0, removed: rows.length };
       if (rows.length > 0) await deleteConnections(tx, project.id, rows);
       for (const { from, to, access } of pairs) {
@@ -169,7 +169,7 @@ async function deleteConnection(project: ProjectRow, id: string, request: ApiReq
   if (!row) return notFound(NOT_FOUND);
   const refused = refuseInFlows(request, await readConnectionsCanDelete(project.id, [id]));
   if (refused) return refused;
-  await getDb().$transaction((tx) => deleteConnections(tx, project.id, [row]));
+  await transact((tx) => deleteConnections(tx, project.id, [row]));
   return ok({ success: true });
 }
 

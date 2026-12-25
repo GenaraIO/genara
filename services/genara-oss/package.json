@@ -1,7 +1,7 @@
 {
   "name": "genara-oss",
   "version": "1.0.0",
-  "description": "Genara OSS: the local Genara. ui-service is the web app, Genara Studio (genara studio). The command line is the core genara with extensions, one service each: extension-manager, render-sync, local-workspace, plugin-authoring, and the REST clients model-editor-local and model-editor-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry. Everything lives in one SQLite file (genara-db).",
+  "description": "Genara OSS: the local Genara. ui-service is the web app, Genara Studio (genara studio). The command line is the core genara with extensions, one service each: extension-manager, render-sync, local-workspace, plugin-authoring, and the REST clients model-editor-local and model-editor-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry, local-service knows what exists only on this computer. Three SQLite files hold the data: project-db, history-db and local-db.",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
@@ -10,10 +10,10 @@
     "start:dev": "nest start --watch",
     "start:prod": "node dist/src/main",
     "test": "bun test src",
-    "prisma:generate": "prisma generate --schema prisma/genara-db/schema.prisma",
+    "prisma:generate": "prisma generate --schema prisma/history-db/schema.prisma && prisma generate --schema prisma/local-db/schema.prisma && prisma generate --schema prisma/project-db/schema.prisma",
     "prebuild": "bun run prisma:generate",
     "pretest": "bun run prisma:generate",
-    "db:migrate": "mkdir -p data && GENARA_DB_DATABASE_URL=\"${GENARA_DB_DATABASE_URL:-file:./data/genara-db.db}\" prisma migrate deploy --config prisma.genara-db.migrate.config.ts"
+    "db:migrate": "mkdir -p data && HISTORY_DB_DATABASE_URL=\"${HISTORY_DB_DATABASE_URL:-file:./data/history-db.db}\" prisma migrate deploy --config prisma.history-db.migrate.config.ts && mkdir -p data && LOCAL_DB_DATABASE_URL=\"${LOCAL_DB_DATABASE_URL:-file:./data/local-db.db}\" prisma migrate deploy --config prisma.local-db.migrate.config.ts && mkdir -p data && PROJECT_DB_DATABASE_URL=\"${PROJECT_DB_DATABASE_URL:-file:./data/project-db.db}\" prisma migrate deploy --config prisma.project-db.migrate.config.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
