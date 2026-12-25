@@ -48,6 +48,21 @@ describe('endpoint routes', () => {
     expect(bodyOf<Endpoint[]>(await call('GET', base())).map((row) => row.name)).toContain('Create user');
   });
 
+  it('answers with a predefined type, keeps it through a restore, and refuses one nobody knows', async () => {
+    const made = await call('POST', base(), { name: 'Token', method: 'GET', path: '/token', responseDataTypes: [{ dataTypeId: 'string', isPredefinedDataType: true, httpStatusCode: 200, isArray: true }] });
+    expect(made.status).toBe(201);
+    const { id } = bodyOf<Endpoint>(made);
+    const answer = { httpStatusCode: 200, dataTypeId: 'STRING', isPredefinedDataType: true, isArray: true };
+    expect(bodyOf<Endpoint>(made).responseDataTypes).toEqual([expect.objectContaining(answer)]);
+    expect(endpointListResponseSchema.safeParse((await call('GET', base())).body).success).toBe(true);
+    await call('PATCH', `${base()}/${id}`, { responseDataTypes: [] });
+    await call('POST', `history/${projectId}/history/ENDPOINT/${id}/restore`, { version: 1 });
+    expect(bodyOf<Endpoint>(await call('GET', `${base()}/${id}`)).responseDataTypes).toEqual([expect.objectContaining(answer)]);
+    for (const wrong of [{ dataTypeId: 'NOPE', isPredefinedDataType: true }, { dataTypeId: 'STRING' }]) {
+      expect(JSON.stringify((await call('PATCH', `${base()}/${id}`, { responseDataTypes: [{ ...wrong, httpStatusCode: 200 }] })).body)).toContain('ERR_DATA_TYPE_NOT_FOUND');
+    }
+  });
+
   it('keeps a response without a data type, such as 204', async () => {
     const made = await call('POST', base(), { name: 'Remove user', method: 'DELETE', path: '/users/:id', responseDataTypes: [{ httpStatusCode: 204 }] });
     expect(made.status).toBe(201);
@@ -67,7 +82,7 @@ describe('endpoint routes', () => {
     expect(cleared.responseDataTypes).toHaveLength(0);
   });
 
-  it('refuses a clash of method and path, a body on GET, a repeated status, a foreign type and a predefined response', async () => {
+  it('refuses a clash of method and path, a body on GET, a repeated status and a foreign type', async () => {
     await call('POST', base(), { name: 'One', method: 'GET', path: '/one' });
     expect((await call('POST', base(), { name: 'Two', method: 'GET', path: '/one' })).status).toBe(409);
     expect((await call('POST', base(), { name: 'Two', method: 'POST', path: '/one' })).status).toBe(201);
@@ -75,7 +90,6 @@ describe('endpoint routes', () => {
     const twice = await call('POST', base(), { name: 'Twice', method: 'GET', path: '/twice', responseDataTypes: [{ dataTypeId: userTypeId, httpStatusCode: 200 }, { dataTypeId: errorTypeId, httpStatusCode: 200 }] });
     expect(twice.body).toMatchObject({ details: [{ field: 'responseDataTypes.1.httpStatusCode', code: 'ERR_ENDPOINT_RESPONSE_STATUS_DUPLICATE' }] });
     expect((await call('POST', base(), { name: 'Foreign', method: 'GET', path: '/foreign', queryParamDatatypeId: 'not-mine' })).body).toEqual({ code: 'ERR_DATA_TYPE_NOT_FOUND' });
-    expect((await call('POST', base(), { name: 'Pre', method: 'GET', path: '/pre', responseDataTypes: [{ dataTypeId: 'STRING', isPredefinedDataType: true, httpStatusCode: 200 }] })).status).toBe(400);
     expect((await call('POST', base(), { name: 'Slash', method: 'GET', path: 'nope' })).status).toBe(400);
     expect((await call('GET', `${base()}/missing`)).body).toEqual({ code: 'ERR_ENDPOINT_NOT_FOUND' });
     expect((await call('POST', `project/${slug}/services/missing/endpoints`, { name: 'x', path: '/x' })).body).toEqual({ code: 'ERR_SERVICE_NOT_FOUND' });

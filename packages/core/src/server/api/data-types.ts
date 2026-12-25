@@ -6,7 +6,7 @@ import { isPredefinedType, PREDEFINED_TYPES } from '../../modeling/predefined';
 import { buildDataTypeView, buildEndpointView } from '../../modeling/views';
 import { Prisma } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
 import { createDataTypeRequestSchema, updateDataTypeSchema, type DataTypeField } from '../../schemas/data-type';
-import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
+import { created, notFound, ok, refused, type ApiRequest, type ApiResponse } from './respond';
 import { cutElements } from './graph-support';
 import { buildBlocked, buildCanDelete, checkDeletePlan, failure, findConnectionGroups, isCascade, validateBody, type CanDelete, type ProjectRow } from './support';
 
@@ -88,6 +88,11 @@ async function syncFields(tx: Tx, projectId: string, parentId: string, fields: D
   }
   const ruleSetIds = [...new Set(fields.flatMap((field) => (field.ruleSetId ? [field.ruleSetId] : [])))];
   if (ruleSetIds.length > 0 && (await tx.ruleSet.count({ where: { project_id: projectId, id: { in: ruleSetIds } } })) !== ruleSetIds.length) return failure(400, 'ERR_RULE_SET_NOT_FOUND');
+  // A relation gives each side a name for the other; a field of that name would make the specification invalid.
+  const relations = await tx.relation.findMany({ where: { project_id: projectId, OR: [{ from_data_type_id: parentId }, { to_data_type_id: parentId }] } });
+  const taken = new Set(relations.flatMap((row) => [...(row.from_data_type_id === parentId ? [row.from_field_name] : []), ...(row.to_data_type_id === parentId ? [row.to_field_name] : [])]));
+  const clash = fields.findIndex((field) => taken.has(field.name));
+  if (clash >= 0) return refused(`fields.${clash}.name`, 'ERR_FIELD_NAME_DUPLICATE');
   await tx.field.deleteMany({ where: { parent_data_type_id: parentId, name: { notIn: fields.map((field) => field.name) } } });
   const base = Date.now();
   for (const [index, { field, type }] of resolved.entries()) {
@@ -177,8 +182,8 @@ async function createDataType(project: ProjectRow, request: ApiRequest): Promise
   const now = new Date();
   const outcome = await getDb().$transaction(async (tx) => {
     await tx.dataType.create({ data: { id, project_id: project.id, name: input.name, description: input.description || null, ...readDeclarationColumns(input), created_at: now, updated_at: now } });
-    const refused = await syncFields(tx, project.id, id, input.fields ?? []);
-    if (refused) throw new Refusal(refused);
+    const refusal = await syncFields(tx, project.id, id, input.fields ?? []);
+    if (refusal) throw new Refusal(refusal);
     if (input.baseTypeIds?.length) await syncBases(tx, project.id, id, input.baseTypeIds);
     const saved = await tx.dataType.findUniqueOrThrow({ where: { id }, include: includeAll });
     await recordVersion(tx, { projectId: project.id, entityType: 'DATA_TYPE', entityId: id, entityName: saved.name, action: 'CREATED', state: buildDataTypeView(saved) });
@@ -215,8 +220,8 @@ async function updateDataType(project: ProjectRow, id: string, request: ApiReque
       },
     });
     if (input.fields !== undefined) {
-      const refused = await syncFields(tx, project.id, id, input.fields);
-      if (refused) throw new Refusal(refused);
+      const refusal = await syncFields(tx, project.id, id, input.fields);
+      if (refusal) throw new Refusal(refusal);
     }
     if (input.baseTypeIds !== undefined) await syncBases(tx, project.id, id, input.baseTypeIds);
     const saved = await tx.dataType.findUniqueOrThrow({ where: { id }, include: includeAll });
@@ -229,12 +234,13 @@ async function updateDataType(project: ProjectRow, id: string, request: ApiReque
 // Covers every key that can point at a data type; a type's own bases do not block it, its derivation rows go with it.
 async function readCanDelete(project: ProjectRow, id: string): Promise<CanDelete> {
   const db = getDb();
-  const [fields, endpoints, events, responses, derived] = await Promise.all([
+  const [fields, endpoints, events, responses, derived, relations] = await Promise.all([
     db.field.findMany({ where: { project_id: project.id, data_type_id: id, is_predefined_data_type: false, parent_data_type_id: { not: id } }, select: { id: true, name: true, data_type: { select: { name: true } } } }),
     db.endpoint.findMany({ where: { project_id: project.id, OR: ENDPOINT_COLUMNS.map((column) => ({ [column]: id })) }, select: { id: true, name: true, method: true, path: true } }),
     db.event.findMany({ where: { project_id: project.id, payload_data_type_id: id }, select: { id: true, name: true } }),
     db.endpointResponseAssociation.findMany({ where: { project_id: project.id, data_type_id: id }, select: { endpoint: { select: { id: true, name: true, method: true, path: true } } } }),
     db.derivation.findMany({ where: { project_id: project.id, base_data_type_id: id }, select: { data_type: { select: { id: true, name: true } } } }),
+    db.relation.findMany({ where: { project_id: project.id, OR: [{ from_data_type_id: id }, { to_data_type_id: id }] }, include: { data_type: { select: { name: true } }, data_type_by_to_data_type_id: { select: { name: true } } } }),
   ]);
   const connected = await findConnectionGroups(project.id, events.map((event) => event.id));
   const describeEndpoint = (row: { name: string; method: string; path: string }) => `${row.method} ${row.path} (${row.name})`;
@@ -244,6 +250,7 @@ async function readCanDelete(project: ProjectRow, id: string): Promise<CanDelete
     { type: 'event', label: 'Events', items: events.map((row) => ({ id: row.id, label: row.name })) },
     { type: 'endpoint-response', label: 'Endpoint responses', items: responses.map((row) => ({ id: row.endpoint.id, label: describeEndpoint(row.endpoint) })) },
     { type: 'derived-data-type', label: 'Data types derived from this one', items: derived.map((row) => ({ id: row.data_type.id, label: row.data_type.name })) },
+    { type: 'relation', label: 'Relations', items: relations.map((row) => ({ id: row.id, label: `${row.data_type.name}.${row.from_field_name} → ${row.data_type_by_to_data_type_id.name}.${row.to_field_name}` })) },
     ...connected,
   ]);
 }

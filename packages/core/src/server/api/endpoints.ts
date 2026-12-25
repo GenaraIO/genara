@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../../db';
 import { recordVersion } from '../../history';
+import { isPredefinedType } from '../../modeling/predefined';
 import { buildEndpointView } from '../../modeling/views';
 import { createEndpointSchema, updateEndpointSchema, type ResponseDataType } from '../../schemas/endpoint';
 import { conflict, created, notFound, ok, refused, type ApiRequest, type ApiResponse } from './respond';
@@ -28,14 +29,18 @@ const findService = (projectId: string, serviceId: string) => getDb().service.fi
 const findEndpoint = (projectId: string, serviceId: string, id: string) =>
   getDb().endpoint.findFirst({ where: { id, project_id: projectId, service_id: serviceId }, include: includeResponses });
 
+// A predefined type is stored in its own spelling, capitals.
+const spellPredefined = (response: ResponseDataType): ResponseDataType =>
+  response.isPredefinedDataType && response.dataTypeId ? { ...response, dataTypeId: response.dataTypeId.trim().toUpperCase() } : response;
+
 // The list wins over the legacy single response body; undefined keeps what is stored.
 const pickResponses = (payload: Payload): ResponseDataType[] | undefined => {
-  if (payload.responseDataTypes !== undefined) return payload.responseDataTypes;
+  if (payload.responseDataTypes !== undefined) return payload.responseDataTypes.map(spellPredefined);
   if (payload.responseBody === undefined) return undefined;
   return payload.responseBody.dataTypeId ? [{ dataTypeId: payload.responseBody.dataTypeId, httpStatusCode: 200 }] : [];
 };
 
-/** The refusals the UI schema cannot see: a body on a method without one, a status answered twice, a predefined response. */
+/** The refusals the UI schema cannot see: a body on a method without one, a status answered twice, a predefined type nobody knows. */
 function checkPayload(payload: Payload): ApiResponse | null {
   if (payload.method && !BODY_METHODS.has(payload.method)) {
     for (const field of ['bodyDatatypeId', 'formDatatypeId'] as const) {
@@ -47,15 +52,14 @@ function checkPayload(payload: Payload): ApiResponse | null {
   for (const [index, response] of responses.entries()) {
     if (seen.has(response.httpStatusCode)) return refused(`responseDataTypes.${index}.httpStatusCode`, 'ERR_ENDPOINT_RESPONSE_STATUS_DUPLICATE');
     seen.add(response.httpStatusCode);
-    // The response table points at a data type row, so a predefined type has no place there yet.
-    if (response.isPredefinedDataType) return refused(`responseDataTypes.${index}.dataTypeId`, 'ERR_DATA_TYPE_NOT_FOUND');
+    if (response.isPredefinedDataType && response.dataTypeId && !isPredefinedType(response.dataTypeId)) return refused(`responseDataTypes.${index}.dataTypeId`, 'ERR_DATA_TYPE_NOT_FOUND');
   }
   return null;
 }
 
-// Every referenced data type must belong to this project.
+// Every referenced data type must belong to this project; a predefined answer names none of them.
 async function assertTypesInProject(projectId: string, payload: Payload): Promise<ApiResponse | null> {
-  const wanted = [...new Set([...PARAMETER_FIELDS.map((field) => payload[field]), ...(pickResponses(payload) ?? []).map((response) => response.dataTypeId)].filter((id): id is string => !!id))];
+  const wanted = [...new Set([...PARAMETER_FIELDS.map((field) => payload[field]), ...(pickResponses(payload) ?? []).filter((response) => !response.isPredefinedDataType).map((response) => response.dataTypeId)].filter((id): id is string => !!id))];
   if (wanted.length === 0) return null;
   const found = await getDb().dataType.count({ where: { project_id: projectId, id: { in: wanted } } });
   return found === wanted.length ? null : notFound('ERR_DATA_TYPE_NOT_FOUND');
@@ -64,7 +68,7 @@ async function assertTypesInProject(projectId: string, payload: Payload): Promis
 const buildResponseRows = (projectId: string, endpointId: string, responses: ResponseDataType[], now: Date) =>
   responses.map((response) => ({
     id: randomUUID(), project_id: projectId, endpoint_id: endpointId, http_status_code: response.httpStatusCode,
-    data_type_id: response.dataTypeId ?? null, is_array: response.dataTypeId ? (response.isArray ?? false) : false, created_at: now, updated_at: now,
+    data_type_id: response.dataTypeId ?? null, is_predefined_data_type: response.isPredefinedDataType === true && !!response.dataTypeId, is_array: response.dataTypeId ? (response.isArray ?? false) : false, created_at: now, updated_at: now,
   }));
 
 async function listEndpoints(project: ProjectRow, serviceId: string): Promise<ApiResponse> {

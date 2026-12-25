@@ -1,5 +1,5 @@
 // Pure builder: the raw rows of one project in, the specification the render kernel reads out (same rules as code-generator-service).
-import { resolveInheritedFields, type Collection, type FieldConstraints, type DatabaseEngine, type DatabaseKind, type DocumentValidation, type EnumDefinition, type ProjectSpecification, type Table } from '@genara-io/model';
+import { resolveInheritedFields, type Collection, type FieldConstraints, type DatabaseEngine, type DatabaseKind, type DocumentValidation, type EnumDefinition, type ProjectSpecification, type Relation, type Table } from '@genara-io/model';
 
 export interface RawProjectGraph {
   id: string;
@@ -218,6 +218,7 @@ export interface RawProjectGraph {
     isPredefinedDataType?: boolean;
     isArray: boolean;
   }[];
+  relations?: RawRelation[];
   pluginInstallations?: {
     pluginId: string;
     version: string;
@@ -332,6 +333,36 @@ function toRecord<T extends { id: string }, R>(
   }
   return record;
 }
+
+type RawRelationEnd = { dataTypeId: string; fieldName: string; optional: boolean };
+
+type RawRelation = {
+  id: string;
+  projectId: string;
+  createdAt: Date;
+  updatedAt: Date;
+  serviceId: string;
+  description: string | null;
+  from: RawRelationEnd;
+  to: RawRelationEnd;
+  cardinality: string;
+  onDelete: string | null;
+};
+
+const toRelationEnd = ({ dataTypeId, fieldName, optional }: RawRelationEnd): Relation['from'] => ({ dataTypeId, fieldName, ...(optional ? { optional } : {}) });
+
+const toSpecRelation = (r: RawRelation): Relation => ({
+  id: r.id,
+  projectId: r.projectId,
+  createdAt: r.createdAt,
+  updatedAt: r.updatedAt,
+  serviceId: r.serviceId,
+  ...(r.description ? { description: r.description } : {}),
+  from: toRelationEnd(r.from),
+  to: toRelationEnd(r.to),
+  cardinality: r.cardinality as Relation['cardinality'],
+  ...(r.onDelete ? { onDelete: r.onDelete as Relation['onDelete'] } : {}),
+});
 
 type RawResource = {
   id: string;
@@ -564,6 +595,7 @@ export function buildProjectSpecification(
     ...(project.databases?.length ? { databases: toRecord(project.databases, toSpecResource) } : {}),
     ...(project.externalTools?.length ? { externalTools: toRecord(project.externalTools, toSpecResource) } : {}),
     ...(project.ruleSets?.length ? { ruleSets: toRecord(project.ruleSets, toSpecRuleSet) } : {}),
+    ...(project.relations?.length ? { relations: toRecord(project.relations, toSpecRelation) } : {}),
 
     functions: toRecord(project.functions, (f) => ({
       id: f.id,

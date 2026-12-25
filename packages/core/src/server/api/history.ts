@@ -139,7 +139,7 @@ async function restoreEndpoint(tx: Tx, project: ProjectRow, id: string, state: S
   const path = readText(state.path) ?? '/';
   if (await tx.endpoint.findFirst({ where: { service_id: serviceId, method, path, id: { not: id } }, select: { id: true } })) return conflict('path', 'ERR_CONFLICT', { method, path });
   const responses = (Array.isArray(state.responseDataTypes) ? state.responseDataTypes : []) as Snapshot[];
-  const wanted = [...ENDPOINT_COLUMNS.map(([key]) => readText(state[key])), ...responses.map((row) => readText(row.dataTypeId))].filter((typeId): typeId is string => !!typeId);
+  const wanted = [...ENDPOINT_COLUMNS.map(([key]) => readText(state[key])), ...responses.filter((row) => !readFlag(row.isPredefinedDataType)).map((row) => readText(row.dataTypeId))].filter((typeId): typeId is string => !!typeId);
   const alive = new Set((await tx.dataType.findMany({ where: { project_id: project.id, id: { in: wanted } }, select: { id: true } })).map((row) => row.id));
   // A type deleted since the snapshot leaves its link out.
   const link = (key: string): string | null => {
@@ -156,13 +156,13 @@ async function restoreEndpoint(tx: Tx, project: ProjectRow, id: string, state: S
   };
   await tx.endpoint.upsert({ where: { id }, update: data, create: { id, project_id: project.id, ...data, created_at: now } });
   await tx.endpointResponseAssociation.deleteMany({ where: { project_id: project.id, endpoint_id: id } });
-  // A response without a data type answers without a body and has nothing to lose.
-  const kept = responses.filter((row) => !readText(row.dataTypeId) || alive.has(readText(row.dataTypeId)!));
+  // A response without a data type answers without a body and has nothing to lose; a predefined type is always there.
+  const kept = responses.filter((row) => !readText(row.dataTypeId) || readFlag(row.isPredefinedDataType) || alive.has(readText(row.dataTypeId)!));
   if (kept.length > 0) {
     await tx.endpointResponseAssociation.createMany({
       data: kept.map((row) => ({
         id: randomUUID(), project_id: project.id, endpoint_id: id, http_status_code: Number(row.httpStatusCode),
-        data_type_id: readText(row.dataTypeId) ?? null, is_array: readText(row.dataTypeId) ? readFlag(row.isArray) : false, created_at: now, updated_at: now,
+        data_type_id: readText(row.dataTypeId) ?? null, is_predefined_data_type: readFlag(row.isPredefinedDataType), is_array: readText(row.dataTypeId) ? readFlag(row.isArray) : false, created_at: now, updated_at: now,
       })),
     });
   }
@@ -211,6 +211,8 @@ async function restoreBases(tx: Tx, project: ProjectRow, id: string, baseTypeIds
 
 async function restoreDataType(tx: Tx, project: ProjectRow, id: string, state: Snapshot | null): Promise<ApiResponse | null> {
   if (state === null) {
+    // No foreign key holds an answer to its type (it may name a predefined one), so the answers go here.
+    await tx.endpointResponseAssociation.deleteMany({ where: { project_id: project.id, data_type_id: id } });
     await tx.dataType.deleteMany({ where: { id, project_id: project.id } });
     return null;
   }

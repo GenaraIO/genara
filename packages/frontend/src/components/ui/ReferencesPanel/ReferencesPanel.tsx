@@ -21,6 +21,7 @@ const GROUP_TYPES = new Set([
   "event",
   "derived-data-type",
   "base-data-type",
+  "relation",
   "function",
   "service",
   "table",

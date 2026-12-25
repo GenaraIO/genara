@@ -26,7 +26,7 @@ export const buildResponseView = (row: EndpointResponseAssociation) => ({
   httpStatusCode: row.http_status_code,
   // An answer without a body, such as 204, has none: absent, as the schema of the list asks, not null.
   ...(row.data_type_id === null ? {} : { dataTypeId: row.data_type_id }),
-  isPredefinedDataType: false,
+  isPredefinedDataType: row.is_predefined_data_type,
   isArray: row.is_array,
   createdAt: row.created_at.toISOString(),
   updatedAt: row.updated_at.toISOString(),

@@ -154,7 +154,20 @@ export async function importProjectSpecification(given: Spec, options: ImportOpt
         })),
       });
     const responses = values(spec.endpointResponseDataTypeAssociations);
-    if (responses.length) await tx.endpointResponseAssociation.createMany({ data: responses.map((row) => ({ ...stamp(row), http_status_code: row.httpStatusCode, endpoint_id: row.endpointId, data_type_id: row.dataTypeId ?? null, is_array: row.isArray === true })) });
+    if (responses.length) await tx.endpointResponseAssociation.createMany({ data: responses.map((row) => ({ ...stamp(row), http_status_code: row.httpStatusCode, endpoint_id: row.endpointId, data_type_id: row.dataTypeId ?? null, is_predefined_data_type: row.dataTypeId !== undefined && !own.has(row.dataTypeId), is_array: row.isArray === true })) });
+    const relations = Object.entries(spec.relations ?? {});
+    if (relations.length)
+      await tx.relation.createMany({
+        data: relations.map(([relationId, row]) => ({
+          ...stamp({ ...row, id: relationId }),
+          service_id: row.serviceId,
+          description: row.description || null,
+          from_data_type_id: row.from.dataTypeId, from_field_name: row.from.fieldName, from_optional: row.from.optional === true,
+          to_data_type_id: row.to.dataTypeId, to_field_name: row.to.fieldName, to_optional: row.to.optional === true,
+          cardinality: row.cardinality,
+          on_delete: row.onDelete ?? null,
+        })),
+      });
     const events = values(spec.events);
     if (events.length) await tx.event.createMany({ data: events.map((row) => ({ ...stamp(row), name: row.name, description: row.description || null, payload_data_type_id: row.payloadDataTypeId })) });
     const databases = values(spec.databases);

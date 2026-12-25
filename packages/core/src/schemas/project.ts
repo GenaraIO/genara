@@ -66,9 +66,13 @@ export const projectTagSchema = z
   .max(PROJECT_TAG_MAX_LENGTH, "ERR_TAG_TOO_LONG")
   .regex(TAG_PATTERN, "ERR_CLIENT_PROJECT_TAG_INVALID");
 
+export const projectTagsSchema = z.object({
+  tags: z.array(projectTagSchema).max(PROJECT_TAGS_MAX, "ERR_MAX_TAGS_EXCEEDED"),
+});
+
 export const projectUpdateSchema = importIdentitySchema
   .omit({ slug: true })
-  .extend({ tags: z.array(projectTagSchema).max(PROJECT_TAGS_MAX, "ERR_MAX_TAGS_EXCEEDED") })
+  .extend(projectTagsSchema.shape)
   .partial();
 
 export type ProjectUpdateInput = z.infer<typeof projectUpdateSchema>;

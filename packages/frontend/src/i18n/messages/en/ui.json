@@ -55,6 +55,7 @@
   "references.event": "Events",
   "references.derived-data-type": "Data types derived from this one",
   "references.base-data-type": "Data types this one derives from",
+  "references.relation": "Relations",
   "references.service": "Services",
   "references.table": "Tables",
   "references.collection": "Collections",

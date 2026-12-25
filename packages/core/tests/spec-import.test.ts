@@ -75,3 +75,53 @@ test('a second import is a second copy, in a folder of its own', async () => {
   expect(existsSync(join(dir, 'again', '.genara', 'project.json'))).toBe(true);
   await expect(importProjectSpecification(original, { folder: join(dir, 'again') })).rejects.toThrow('belongs to project');
 });
+
+test('relations and answers with a predefined type come back as they went in, and the model around them stays valid', async () => {
+  const at = '2026-12-01T00:00:00.000Z';
+  const id = (n: number) => `11111111-1111-4111-8111-${String(n).padStart(12, '0')}`;
+  const base = (n: number) => ({ id: id(n), projectId: id(0), createdAt: at, updatedAt: at });
+  const text = { id: 'STRING', projectId: id(0), name: 'STRING', isPredefined: true, createdAt: at, updatedAt: at };
+  const spec = {
+    ...original,
+    id: id(0), name: 'Shop', slug: 'relation-shop',
+    ...Object.fromEntries(['variables', 'variableServiceAssociations', 'derivations', 'fields', 'events', 'tables', 'enums', 'functions', 'cronJobs', 'flows', 'connections', 'actors', 'workloads', 'collections', 'databases', 'externalTools', 'ruleSets'].map((kind) => [kind, {}])),
+    plugins: [],
+    services: { [id(1)]: { ...base(1), name: 'orders', description: 'orders' } },
+    dataTypes: { STRING: text, [id(2)]: { ...base(2), name: 'Customer', description: '', isPredefined: false }, [id(3)]: { ...base(3), name: 'Order', description: '', isPredefined: false } },
+    endpoints: { [id(4)]: { ...base(4), name: 'getToken', description: '', method: 'GET', path: '/token', serviceId: id(1) } },
+    endpointResponseDataTypeAssociations: { [id(5)]: { ...base(5), endpointId: id(4), httpStatusCode: 200, dataTypeId: 'STRING', isArray: false }, [id(6)]: { ...base(6), endpointId: id(4), httpStatusCode: 404, dataTypeId: id(3), isArray: false } },
+    relations: { [id(7)]: { ...base(7), serviceId: id(1), description: 'who ordered', from: { dataTypeId: id(2), fieldName: 'orders' }, to: { dataTypeId: id(3), fieldName: 'customer', optional: true }, cardinality: 'one-to-many', onDelete: 'SetNull' } },
+  };
+  const expected = renewIds(spec, counting()) as typeof spec;
+  // Ids of their own: the ones that count are taken by the project above.
+  let next = 500;
+  const fresh = () => `00000000-0000-4000-8000-${String(++next).padStart(12, '0')}`;
+  const project = await importProjectSpecification(spec as never, { folder: join(dir, 'relations'), newId: fresh });
+  const back = async () => JSON.parse(JSON.stringify(await buildProjectSpecificationFromDb(project.id)));
+  const shift = (value: unknown) => JSON.parse(JSON.stringify(value).replace(/00000000-0000-4000-8000-(\d{12})/g, (_, n: string) => `00000000-0000-4000-8000-${String(Number(n) + 500).padStart(12, '0')}`));
+  const first = await back();
+  expect(first.relations).toEqual(shift(expected.relations));
+  expect(first.endpointResponseDataTypeAssociations).toEqual(shift(expected.endpointResponseDataTypeAssociations));
+  expect(first.dataTypes.STRING.isPredefined).toBe(true);
+
+  const { handleApiRequest } = await import('../src/server/api/router');
+  const call = (method: string, path: string, body: Record<string, unknown> = {}, query = '') => handleApiRequest({ method, segments: ['project', project.id, ...path.split('/')], query: new URLSearchParams(query), body });
+  const [customer, order] = Object.values(first.dataTypes as Record<string, { id: string; name: string }>).filter((type) => type.name !== 'STRING').sort((a, b) => a.name.localeCompare(b.name));
+  // A field named like the relation's side would make the whole specification invalid.
+  const field = (name: string) => ({ fields: [{ name, type: 'STRING', isRequired: true, isArray: false }] });
+  expect(JSON.stringify((await call('PATCH', `data-types/${customer!.id}`, field('orders'))).body)).toContain('ERR_FIELD_NAME_DUPLICATE');
+  expect((await call('PATCH', `data-types/${customer!.id}`, field('email'))).status).toBe(200);
+  // A copy of the service has the relation and the answers too.
+  const [service] = Object.keys(first.services);
+  expect((await call('POST', `services/${service}/duplicate`)).status).toBe(201);
+  const doubled = await back();
+  expect(Object.values(doubled.relations)).toHaveLength(2);
+  expect(Object.values(doubled.endpointResponseDataTypeAssociations as Record<string, { dataTypeId: string }>).filter((row) => row.dataTypeId === 'STRING')).toHaveLength(2);
+  // Deleting a type names the relations it takes along.
+  const check = (await call('GET', `data-types/${order!.id}/can-delete`)).body as { planHash: string; references: { type: string; items: { label: string }[] }[] };
+  expect(check.references.find((group) => group.type === 'relation')?.items.map((item) => item.label)).toEqual(['Customer.orders → Order.customer', 'Customer.orders → Order.customer']);
+  expect((await call('DELETE', `data-types/${order!.id}`, {}, `cascade=true&plan=${check.planHash}`)).status).toBe(200);
+  const after = await back();
+  expect(after.relations).toBeUndefined();
+  expect(Object.values(after.endpointResponseDataTypeAssociations as Record<string, { dataTypeId: string }>).map((row) => row.dataTypeId)).toEqual(['STRING', 'STRING']);
+});
