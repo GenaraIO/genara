@@ -56,7 +56,8 @@ export default function FunctionModal({ projectId, serviceId, fn, onClose, onCre
       const data = { ...base, serviceId: owner, inputDataTypeId: input || null, outputDataTypeId: output || null };
       await update.mutateAsync({ id: fn.id, data });
     } else {
-      onCreated?.(await create.mutateAsync({ ...base, serviceId: owner, ...(input ? { inputDataTypeId: input } : {}), ...(output ? { outputDataTypeId: output } : {}) }));
+      const created = await create.mutateAsync({ ...base, serviceId: owner, ...(input ? { inputDataTypeId: input } : {}), ...(output ? { outputDataTypeId: output } : {}) });
+      onCreated?.(created);
     }
     return translate("function", isEdit ? "toast.saved" : "toast.created", { name: base.name });
   };

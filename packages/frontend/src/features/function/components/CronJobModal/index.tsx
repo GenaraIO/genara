@@ -38,8 +38,12 @@ export default function CronJobModal({ projectId, cronJob, onClose, onCreated }:
 
   const save = async () => {
     const data = { name: name.trim(), description: description.trim(), schedule: schedule.trim(), timezone };
-    if (cronJob) await update.mutateAsync({ id: cronJob.id, data });
-    else onCreated?.(await create.mutateAsync(data));
+    if (cronJob) {
+      await update.mutateAsync({ id: cronJob.id, data });
+    } else {
+      const created = await create.mutateAsync(data);
+      onCreated?.(created);
+    }
     return translate("function", isEdit ? "cronJob.toast.saved" : "cronJob.toast.created", { name: data.name });
   };
   const canSave = name.trim() !== "" && scheduleValid && !form.isSubmitting;
