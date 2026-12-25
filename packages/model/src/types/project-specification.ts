@@ -170,7 +170,6 @@ export const ProjectSpecificationSchema: z.ZodObject<{
         bodyDatatypeId: z.ZodOptional<z.ZodString>;
         headerDatatypeId: z.ZodOptional<z.ZodString>;
         formDatatypeId: z.ZodOptional<z.ZodString>;
-        denyAll: z.ZodOptional<z.ZodBoolean>;
       },
       z.core.$strip
     >

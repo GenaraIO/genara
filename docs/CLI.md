@@ -471,6 +471,7 @@ genara model workloads create --name shop --services orders billing
 - A service is no end. `--all` connects the caller to every endpoint and function the service has now; `delete … --all`
   takes them all away.
 - `--access read|readwrite` goes with a database; a connection that exists is only raised.
+- An endpoint is closed until a connection lets a caller in; one from `World` makes it public.
 - `World` (anyone) and `Signed in` (anyone signed in) come with every project; other actors are roles.
 
 #### model apply

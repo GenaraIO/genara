@@ -16,7 +16,7 @@ const FOLDER = resolve(import.meta.dir, '../../../databases/genara-db/prisma/mig
 const SPEC_13 = readdirSync(FOLDER).filter((name) => name.endsWith('_genara_817c26dc'))[0]!;
 const at = '2026-12-01T00:00:00.000Z';
 
-test('a database on spec 12 becomes spec 13 on start: connections, actors, workloads, flows, deny-all and plugin options', async () => {
+test('a database on spec 12 becomes spec 13 on start: connections, actors, workloads, flows and plugin options', async () => {
   const client = createClient({ url: process.env.GENARA_DB_DATABASE_URL! });
   await client.execute('CREATE TABLE _genara_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
   for (const name of readdirSync(FOLDER).filter((entry) => entry < SPEC_13).sort()) {
@@ -62,7 +62,7 @@ test('a database on spec 12 becomes spec 13 on start: connections, actors, workl
   const [flow] = await all("SELECT nodes, edges FROM flow WHERE id = 'w1'");
   expect(Object.keys(JSON.parse(String(flow!.edges))).sort()).toEqual(['k1', 'k2']);
   expect(Object.values(JSON.parse(String(flow!.nodes)) as { ref: { type: string } }[]).map((node) => node.ref.type).sort()).toEqual(['actor', 'endpoint', 'endpoint']);
-  expect((await all("SELECT deny_all FROM endpoint WHERE id = 'e-me'"))[0]!.deny_all).toBe(1);
+  expect((await all("SELECT name FROM pragma_table_info('endpoint') WHERE name IN ('deny_all', 'authenticated_access')"))).toEqual([]);
   expect((await all('SELECT name, service_ids FROM workload')).map((row) => [row.name, JSON.parse(String(row.service_ids))])).toEqual([['core', ['s-user', 's-web']]]);
   expect(JSON.parse(String((await all("SELECT config FROM plugin_installation WHERE id = 'i1'"))[0]!.config))).toEqual({ rules: {}, options: { health: true } });
   after.close();

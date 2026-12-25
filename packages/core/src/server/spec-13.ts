@@ -96,7 +96,6 @@ type Spec13Parts = {
   actors?: Record<string, { name: string; description?: string; identity: { kind: string; role?: string } }>;
   workloads?: Record<string, { name: string; description?: string; serviceIds: string[] }>;
   flows?: Record<string, { nodes: unknown; edges: unknown }>;
-  endpoints?: Record<string, { denyAll?: boolean }>;
   plugins?: { configuration?: unknown }[];
 };
 
@@ -130,9 +129,6 @@ export async function writeSpec13(client: Client, projects: LegacyProject[]): Pr
     }
     for (const [id, flow] of Object.entries(parts.flows ?? {})) {
       statements.push({ sql: 'UPDATE flow SET nodes = ?, edges = ? WHERE id = ? AND project_id = ?', args: [JSON.stringify(flow.nodes), JSON.stringify(flow.edges), id, project.id] });
-    }
-    for (const [id, endpoint] of Object.entries(parts.endpoints ?? {})) {
-      if (endpoint.denyAll) statements.push({ sql: 'UPDATE endpoint SET deny_all = 1 WHERE id = ? AND project_id = ?', args: [id, project.id] });
     }
     // The groups option left the configuration of genara/nestjs and genara/commander: the installations follow in order.
     project.installations.forEach((installation, index) => {

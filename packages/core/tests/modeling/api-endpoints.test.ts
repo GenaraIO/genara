@@ -13,7 +13,7 @@ const { call, createTestProject, bodyOf } = await import('./api-call');
 const { getDb } = await import('../../src/db');
 const { endpointListResponseSchema } = await import('../../src/schemas/endpoint');
 
-type Endpoint = { id: string; name: string; method: string; path: string; bodyDatatypeId: string | null; denyAll?: boolean; responseDataTypes: { httpStatusCode: number; dataTypeId: string; isArray: boolean }[] };
+type Endpoint = { id: string; name: string; method: string; path: string; bodyDatatypeId: string | null; responseDataTypes: { httpStatusCode: number; dataTypeId: string; isArray: boolean }[] };
 
 let projectId = '';
 let slug = '';
@@ -115,8 +115,7 @@ describe('endpoint routes', () => {
   });
 
   it('blocks the delete of an endpoint with connections, lists the flows that show it as its lineage and cuts it out on a cascade', async () => {
-    const endpoint = bodyOf<Endpoint>(await call('POST', base(), { name: 'Drawn', method: 'GET', path: '/drawn', denyAll: true }));
-    expect(endpoint).toMatchObject({ denyAll: true });
+    const endpoint = bodyOf<Endpoint>(await call('POST', base(), { name: 'Drawn', method: 'GET', path: '/drawn' }));
     const admin = bodyOf<{ id: string }>(await call('POST', `project/${slug}/actors`, { name: 'Ann' }));
     const flow = bodyOf<{ id: string }>(await call('POST', `project/${slug}/flows`, { name: 'Flow' }));
     await call('POST', `project/${slug}/connections`, { from: { type: 'actor', id: admin.id }, to: { type: 'endpoint', id: endpoint.id }, flowId: flow.id });

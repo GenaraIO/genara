@@ -89,7 +89,6 @@ export async function readProjectGraph(projectId: string): Promise<RawProjectGra
       bodyDatatypeId: row.body_datatype_id,
       headerDatatypeId: row.header_datatype_id,
       formDatatypeId: row.form_datatype_id,
-      denyAll: row.deny_all,
     })),
     events: events.map((row) => ({ ...base(row), name: row.name, description: row.description, payloadDataTypeId: row.payload_data_type_id })),
     tables: tables.map((row) => ({ ...base(row), databaseId: row.database_id, name: row.name, description: row.description, columns: row.columns, foreignKeys: row.foreign_keys, indexes: row.indexes })),

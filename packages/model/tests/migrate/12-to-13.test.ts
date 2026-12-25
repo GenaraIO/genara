@@ -230,7 +230,7 @@ describe("migrateSpec12To13", () => {
     expect(migrate(spec12({ id: "p-one", ...groups })).spec.actors).toEqual(one.actors);
   });
 
-  it("keeps stored access no arrow draws, and moves the deny-all marker to its endpoint", () => {
+  it("keeps stored access no arrow draws, and names the endpoints that were public without a caller", () => {
     const { spec, log } = migrate(
       spec12({
         workflows: { w1: ownerLookup },
@@ -253,7 +253,9 @@ describe("migrateSpec12To13", () => {
     ]);
     // The service already reached e-signup through an arrow, so its entry adds nothing; e-me it reaches from every endpoint and function.
     expect(Object.values(spec.connections).filter((c) => c.to.id === "e-me" && c.from.type !== "actor").map((c) => c.from.id).sort()).toEqual(["e-owner", "p-sync"]);
-    expect(spec.endpoints["e-owner"]!.denyAll).toBe(true);
+    // e-owner was denied to everyone already, so nothing changes for it.
+    expect(log.filter((line) => line.includes("are closed now"))).toEqual([]);
+    expect(migrate(spec12({ workflows: { w1: ownerLookup } })).log.filter((line) => line.includes("are closed now"))).toEqual(["3 endpoints without a caller were public and are closed now; a connection from World opens one: GET /, GET /me, GET /owner"]);
     expect(log).toContain("4 connections came from the stored allow list, where no arrow drew them; no flow draws them");
   });
 

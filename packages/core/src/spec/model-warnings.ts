@@ -72,7 +72,7 @@ const UNUSED: Record<Exclude<UnfinishedReason, 'service' | 'database'>, Unused> 
   unsent: { type: 'event', one: 'event is received but nobody sends it', many: 'events are received but nobody sends them', example: (name) => `<endpoint or function> ${name}` },
   externalTool: { type: 'externalTool', one: 'external tool is used by nothing', many: 'external tools are used by nothing', example: (name) => `<endpoint or function> ${name}` },
   function: { type: 'function', one: 'function is called by nobody', many: 'functions are called by nobody', example: (name) => `<endpoint or function> ${name}` },
-  endpoint: { type: 'endpoint', one: 'endpoint is called by nobody', many: 'endpoints are called by nobody', example: (name) => `<caller> ${name}` },
+  endpoint: { type: 'endpoint', one: 'endpoint is called by nobody and stays closed', many: 'endpoints are called by nobody and stay closed', example: (name) => `<caller> ${name}` },
 };
 
 const quoted = (name: string): string => (/^[\w.-]+$/.test(name) ? name : `"${name}"`);

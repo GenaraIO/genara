@@ -177,7 +177,6 @@ model Endpoint {
   body_datatype_id String?
   header_datatype_id String?
   form_datatype_id String?
-  deny_all Boolean @default(false)
   created_at DateTime
   updated_at DateTime
   project Project @relation("endpoint_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)

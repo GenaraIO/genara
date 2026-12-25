@@ -45,7 +45,7 @@ Genara turns a model of the system into code. You change the model with `genara 
       An end is an endpoint (`POST /books`, or `orders:POST /books` when two services share the path), a function, an
       event, a cron job, a database, an external tool or an actor, by name or id. A service is never an end:
       `genara model connections <caller> <service> --all` connects the caller to each endpoint and function of the service.
-      `World` makes an endpoint public: `genara model connections World 'GET /books' --flow 'browse books'`.
+      An endpoint nobody is connected to is closed. `World` makes one public: `genara model connections World 'GET /books' --flow 'browse books'`.
       `Signed in` lets any signed-in caller in; `genara model actors create --name admin` adds a role.
       Name a flow with `--flow`: a flow is the readable view of one data flow, made on first use. A connection that no
       flow draws is a warning. Without a database connection the service gets no database client and no models.

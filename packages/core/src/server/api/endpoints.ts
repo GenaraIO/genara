@@ -20,7 +20,6 @@ type Payload = {
   description?: string;
   responseBody?: { dataTypeId?: string };
   responseDataTypes?: ResponseDataType[];
-  denyAll?: boolean;
 } & Partial<Record<(typeof PARAMETER_FIELDS)[number], string | null>>;
 
 const includeResponses = { endpoint_response_association: true } as const;
@@ -95,7 +94,7 @@ async function createEndpoint(project: ProjectRow, serviceId: string, request: A
         id, project_id: project.id, service_id: serviceId, name: payload.name!, method, path: payload.path!, description: payload.description || null,
         query_param_datatype_id: payload.queryParamDatatypeId || null, path_param_datatype_id: payload.pathParamDatatypeId || null,
         body_datatype_id: payload.bodyDatatypeId || null, header_datatype_id: payload.headerDatatypeId || null, form_datatype_id: payload.formDatatypeId || null,
-        deny_all: payload.denyAll ?? false, created_at: now, updated_at: now,
+        created_at: now, updated_at: now,
       },
     });
     const responses = pickResponses(payload) ?? [];
@@ -141,7 +140,6 @@ async function updateEndpoint(project: ProjectRow, serviceId: string, id: string
         ...(payload.method !== undefined ? { method } : {}),
         ...(payload.path !== undefined ? { path } : {}),
         ...(payload.description !== undefined ? { description: payload.description || null } : {}),
-        ...(payload.denyAll !== undefined ? { deny_all: payload.denyAll } : {}),
         ...Object.fromEntries(Object.entries(columns).filter(([, value]) => value !== undefined).map(([key, value]) => [key, value || null])),
         updated_at: now,
       },

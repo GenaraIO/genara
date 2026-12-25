@@ -67,7 +67,7 @@ describe('spec export from the tables', () => {
 
   it('exports a connection from World to an endpoint, drawn on a flow, as a public call', async () => {
     const service = bodyOf<{ id: string }>(await call('POST', path('services'), { name: 'shop', baseUrl: '/shop' }));
-    const endpoint = bodyOf<{ id: string }>(await call('POST', path(`services/${service.id}/endpoints`), { name: 'List items', method: 'GET', path: '/items', denyAll: false }));
+    const endpoint = bodyOf<{ id: string }>(await call('POST', path(`services/${service.id}/endpoints`), { name: 'List items', method: 'GET', path: '/items' }));
     const world = bodyOf<{ id: string; name: string }[]>(await call('GET', path('actors'))).find((actor) => actor.name === 'World')!;
     const flow = bodyOf<{ id: string }>(await call('POST', path('flows'), { name: 'Browse' }));
     await call('POST', path('connections'), { from: { type: 'actor', id: world.id }, to: { type: 'endpoint', id: endpoint.id }, flowId: flow.id });

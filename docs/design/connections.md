@@ -113,9 +113,9 @@ A caller proves who it is with a claim in its token either way: a workload with 
 role. So roles are actors like `World`, and a connection says which identity may call, workload or actor alike (Raphael,
 2026-12-23). The access tab and the endpoint fields `allowedRoles` and `authenticatedAccess` go away. Network plugins
 draw network rules between workloads, from the connections whose ends sit in different workloads; an actor connection is a
-token rule at the callee and, for `public`, an exposure at the edge of the cluster. The deny-all marker stays on the
-endpoint as `endpoints[].denyAll`: protected, and only its connections let a caller in. An endpoint without the marker and
-without a caller connection is public, as one without entries was before.
+token rule at the callee and, for `public`, an exposure at the edge of the cluster. There is no
+deny-all marker: an endpoint is closed until a connection lets a caller in, and only one from `World` makes it public
+(2026-12-25; before, an endpoint without entries was public). The migration logs which endpoints that closes.
 
 ### Stable ids
 

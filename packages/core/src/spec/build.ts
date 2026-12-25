@@ -100,7 +100,6 @@ export interface RawProjectGraph {
     bodyDatatypeId: string | null;
     headerDatatypeId: string | null;
     formDatatypeId: string | null;
-    denyAll?: boolean;
   }[];
   events: {
     id: string;
@@ -575,7 +574,6 @@ export function buildProjectSpecification(
       for (const field of ENDPOINT_PARAMETER_FIELDS) {
         if (e[field]) endpoint[field] = e[field];
       }
-      if (e.denyAll) endpoint.denyAll = true;
       return endpoint;
     }),
 

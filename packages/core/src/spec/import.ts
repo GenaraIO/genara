@@ -150,7 +150,6 @@ export async function importProjectSpecification(given: Spec, options: ImportOpt
           body_datatype_id: row.bodyDatatypeId ?? null,
           header_datatype_id: row.headerDatatypeId ?? null,
           form_datatype_id: row.formDatatypeId ?? null,
-          deny_all: row.denyAll === true,
         })),
       });
     const responses = values(spec.endpointResponseDataTypeAssociations);

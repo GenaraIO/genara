@@ -128,7 +128,6 @@ CREATE TABLE "endpoint" (
     "body_datatype_id" TEXT,
     "header_datatype_id" TEXT,
     "form_datatype_id" TEXT,
-    "deny_all" BOOLEAN NOT NULL DEFAULT false,
     "created_at" DATETIME NOT NULL,
     "updated_at" DATETIME NOT NULL,
     CONSTRAINT "endpoint_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "project" ("id") ON DELETE CASCADE ON UPDATE CASCADE,

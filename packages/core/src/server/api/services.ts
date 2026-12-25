@@ -161,7 +161,7 @@ async function duplicateService(project: ProjectRow, id: string): Promise<ApiRes
           id: endpointId, project_id: project.id, service_id: made.id, name: endpoint.name, method: endpoint.method, path: endpoint.path,
           description: endpoint.description, query_param_datatype_id: endpoint.query_param_datatype_id, path_param_datatype_id: endpoint.path_param_datatype_id,
           body_datatype_id: endpoint.body_datatype_id, header_datatype_id: endpoint.header_datatype_id, form_datatype_id: endpoint.form_datatype_id,
-          deny_all: endpoint.deny_all, created_at: now, updated_at: now,
+          created_at: now, updated_at: now,
         },
       });
       if (endpoint.endpoint_response_association.length > 0) {

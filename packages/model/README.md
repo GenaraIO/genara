@@ -30,8 +30,7 @@ The design is `docs/design/connections.md` in this repository; this package is i
   `{ kind: "role", role }` (a token whose role claim holds it, `rolePattern`).
 - **`workloads`**: `{ name, serviceIds }`, the services that run as one process (were the `groups` option of genara/nestjs
   and genara/commander). A service is in at most one; one in none is a workload of its own (`workloadOf`).
-- `endpoints[].denyAll` is the deny-all marker: the endpoint is protected and only its connections let a caller in. An
-  endpoint without the marker and without a caller connection is public.
+- An endpoint is closed until a connection lets a caller in; one from `World` makes it public.
 - **`effectiveAccess(spec)`** derives the rest: `resources` (a service's highest level on a database), `calls` (who may call
   an endpoint: `SERVICE` by id, `PUBLIC`, `AUTHENTICATED`, `ROLE` by role), `functionCalls` (with `kind` `in-process` within a
   workload, `rpc` across), `toolTargets` and `toolCalls`. Each carries the `flowIds` that draw it.

@@ -511,7 +511,6 @@ Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
 | Field | Type | Required |
 | --- | --- | --- |
 | bodyDatatypeId | STRING | no |
-| denyAll | BOOLEAN | no |
 | description | STRING | no |
 | formDatatypeId | STRING | no |
 | headerDatatypeId | STRING | no |
@@ -1770,7 +1769,6 @@ Source: services/project-service/src/endpoints/dto/update-endpoint.dto.ts
 | Field | Type | Required |
 | --- | --- | --- |
 | bodyDatatypeId | STRING | no |
-| denyAll | BOOLEAN | no |
 | description | STRING | no |
 | formDatatypeId | STRING | no |
 | headerDatatypeId | STRING | no |

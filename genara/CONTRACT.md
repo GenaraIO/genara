@@ -541,7 +541,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `typePlugin`: STRING?
 - **CreateEndpoint** — Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
   - `bodyDatatypeId`: STRING? — id of the data type of the request body
-  - `denyAll`: BOOLEAN? — refuse every caller, whatever its connections say
   - `description`: STRING? — what the endpoint is for, in a sentence or two
   - `formDatatypeId`: STRING? — id of the data type of the form fields
   - `headerDatatypeId`: STRING? — id of the data type of the headers
@@ -1170,7 +1169,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `typePlugin`: STRING?
 - **UpdateEndpoint** — Source: services/project-service/src/endpoints/dto/update-endpoint.dto.ts
   - `bodyDatatypeId`: STRING? — id of the data type of the request body
-  - `denyAll`: BOOLEAN? — refuse every caller, whatever its connections say
   - `description`: STRING? — what the endpoint is for, in a sentence or two
   - `formDatatypeId`: STRING? — id of the data type of the form fields
   - `headerDatatypeId`: STRING? — id of the data type of the headers
@@ -1314,7 +1312,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - table `database_collection`: id, project_id, database_id, name, description, data_type_id, timestamps, fields, indexes, created_at, updated_at
   - table `database_table`: id, project_id, database_id, name, description, columns, foreign_keys, indexes, created_at, updated_at
   - table `derivation`: id, project_id, data_type_id, base_data_type_id, position, created_at, updated_at
-  - table `endpoint`: id, project_id, service_id, name, method, path, description, query_param_datatype_id, path_param_datatype_id, body_datatype_id, header_datatype_id, form_datatype_id, deny_all, created_at, updated_at
+  - table `endpoint`: id, project_id, service_id, name, method, path, description, query_param_datatype_id, path_param_datatype_id, body_datatype_id, header_datatype_id, form_datatype_id, created_at, updated_at
   - table `endpoint_response_association`: id, project_id, http_status_code, endpoint_id, data_type_id, is_predefined_data_type, is_array, created_at, updated_at
   - table `entity_version`: id, project_id, entity_type, entity_id, version, kind, state, delta, action, actor_id, personal_access_token, entity_name, reverted_to_version, correlation_id, event_id, diff, created_at
   - table `enum_definition`: id, project_id, name, description, kind, members, created_at, updated_at

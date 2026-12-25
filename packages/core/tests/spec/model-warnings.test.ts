@@ -76,7 +76,7 @@ describe('findUnusedElements', () => {
     expect(findUnusedElements(unused).map((warning) => warning.message)).toEqual([
       '1 actor calls nothing: Back office. Connect what is missing, or delete what is not needed:\n  genara model connections "Back office" "GET /<path>" --flow <flow>',
       '2 events are neither sent nor received: order.paid, order.placed. Connect what is missing, or delete what is not needed:\n  genara model connections <endpoint or function> order.paid --flow <flow>',
-      '1 endpoint is called by nobody: GET /books. Connect what is missing, or delete what is not needed:\n  genara model connections <caller> "GET /books" --flow <flow>',
+      '1 endpoint is called by nobody and stays closed: GET /books. Connect what is missing, or delete what is not needed:\n  genara model connections <caller> "GET /books" --flow <flow>',
     ]);
   });
 });

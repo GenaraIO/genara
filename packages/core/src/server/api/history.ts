@@ -151,7 +151,6 @@ async function restoreEndpoint(tx: Tx, project: ProjectRow, id: string, state: S
     service_id: serviceId, name: readText(state.name) ?? 'endpoint', method, path, description: readText(state.description),
     query_param_datatype_id: link('queryParamDatatypeId'), path_param_datatype_id: link('pathParamDatatypeId'), body_datatype_id: link('bodyDatatypeId'),
     header_datatype_id: link('headerDatatypeId'), form_datatype_id: link('formDatatypeId'),
-    ...(typeof state.denyAll === 'boolean' ? { deny_all: state.denyAll } : {}),
     updated_at: now,
   };
   await tx.endpoint.upsert({ where: { id }, update: data, create: { id, project_id: project.id, ...data, created_at: now } });

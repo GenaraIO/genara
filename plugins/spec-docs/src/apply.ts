@@ -86,18 +86,17 @@ function renderAccess(ctx: PluginContext): string[] {
   return ['## Who calls whom', '', '```mermaid', 'flowchart LR', ...[...edges].sort(), '```', ''];
 }
 
-// Which token roles may call an endpoint, from the connections of role actors and of the signed-in actor.
-// The deny-all marker on an endpoint closes it for everyone its connections do not name.
+// Who may call an endpoint from outside, from the connections of actors. One nobody at all is connected to is closed.
 function renderRoles(ctx: PluginContext): string[] {
   const services = ctx.specData.services ?? {};
   const endpoints = ctx.specData.endpoints ?? {};
-  const rows = new Map<string, { roles: Set<string>; anyToken: boolean; closed: boolean }>();
+  const rows = new Map<string, { roles: Set<string>; anyToken: boolean; isPublic: boolean }>();
   const rowOf = (endpointId: string) => {
     const endpoint = endpoints[endpointId];
     if (!endpoint) return undefined;
     const service = services[endpoint.serviceId]?.name ?? endpoint.serviceId;
     const key = `| ${cell(service)} | ${endpoint.method} | \`${endpoint.path}\``;
-    const row = rows.get(key) ?? { roles: new Set<string>(), anyToken: false, closed: false };
+    const row = rows.get(key) ?? { roles: new Set<string>(), anyToken: false, isPublic: false };
     rows.set(key, row);
     return row;
   };
@@ -106,15 +105,16 @@ function renderRoles(ctx: PluginContext): string[] {
     else if (call.actorType === 'AUTHENTICATED') {
       const row = rowOf(call.endpointId);
       if (row) row.anyToken = true;
+    } else if (call.actorType === 'PUBLIC') {
+      const row = rowOf(call.endpointId);
+      if (row) row.isPublic = true;
     }
   }
-  for (const [endpointId, endpoint] of Object.entries(endpoints)) {
-    if (!endpoint.denyAll) continue;
-    const row = rowOf(endpointId);
-    if (row) row.closed = true;
-  }
+  const called = new Set(Object.values(ctx.specData.connections ?? {}).flatMap(({ from, to }) => (to.type === 'endpoint' && from.type !== 'event' ? [to.id] : [])));
+  for (const endpointId of Object.keys(endpoints)) if (!called.has(endpointId)) rowOf(endpointId);
   if (rows.size === 0) return [];
-  const describe = (row: { roles: Set<string>; anyToken: boolean; closed: boolean }): string => {
+  const describe = (row: { roles: Set<string>; anyToken: boolean; isPublic: boolean }): string => {
+    if (row.isPublic) return 'anyone (public)';
     const allowed = [...[...row.roles].sort().map((name) => `\`${name}\``), ...(row.anyToken ? ['any valid token'] : [])];
     return allowed.length > 0 ? allowed.join(', ') : 'nobody (closed)';
   };
@@ -122,7 +122,7 @@ function renderRoles(ctx: PluginContext): string[] {
   return [
     '## Roles',
     '',
-    'A caller whose token carries one of these roles may call the endpoint. "any valid token" lets every signed-in caller in; "nobody (closed)" marks an endpoint closed until someone allows callers.',
+    'A caller whose token carries one of these roles may call the endpoint. "any valid token" lets every signed-in caller in, "anyone (public)" needs no token; "nobody (closed)" marks an endpoint closed until a connection lets a caller in.',
     '',
     '| Service | Method | Path | Roles |',
     '| --- | --- | --- | --- |',

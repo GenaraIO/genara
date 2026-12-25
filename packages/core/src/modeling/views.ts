@@ -45,7 +45,6 @@ export const buildEndpointView = (row: Endpoint & { endpoint_response_associatio
   bodyDatatypeId: row.body_datatype_id,
   headerDatatypeId: row.header_datatype_id,
   formDatatypeId: row.form_datatype_id,
-  denyAll: row.deny_all,
   responseDataTypes: [...row.endpoint_response_association].sort((a, b) => a.created_at.getTime() - b.created_at.getTime()).map(buildResponseView),
   createdAt: row.created_at.toISOString(),
   updatedAt: row.updated_at.toISOString(),

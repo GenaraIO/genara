@@ -986,8 +986,6 @@ export interface ModelEndpointsCreateArgs {
   responseBody?: unknown;
   /** the answers per status code, as JSON: {"httpStatusCode": 201, "dataTypeId": "<id>", "isArray": false} */
   responseDataTypes?: unknown[];
-  /** refuse every caller, whatever its connections say */
-  denyAll?: boolean;
 }
 
 /** The input of `model endpoints delete`. */
@@ -1044,8 +1042,6 @@ export interface ModelEndpointsUpdateArgs {
   responseBody?: unknown;
   /** the answers per status code, as JSON: {"httpStatusCode": 201, "dataTypeId": "<id>", "isArray": false} */
   responseDataTypes?: unknown[];
-  /** refuse every caller, whatever its connections say */
-  denyAll?: boolean;
 }
 
 /** The input of `model endpoints can-delete`. */

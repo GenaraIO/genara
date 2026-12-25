@@ -1,4 +1,4 @@
-import { effectiveAccess, WORLD_ACTOR_NAME, type CallAccess } from '@genara-io/model';
+import { effectiveAccess, ownerServiceOf, WORLD_ACTOR_NAME, type CallAccess } from '@genara-io/model';
 
 /** The name of the actor every project has that makes an endpoint public. */
 export const WORLD_ACTOR_REF = WORLD_ACTOR_NAME;
@@ -6,7 +6,7 @@ export const WORLD_ACTOR_REF = WORLD_ACTOR_NAME;
 /** Structural, so `ctx.specData` and a plugin's narrowed spec both fit. */
 export type AccessSource = Parameters<typeof effectiveAccess>[0] & {
   services?: Readonly<Record<string, { name: string }>>;
-  endpoints: Readonly<Record<string, { method: string; path: string; serviceId: string; denyAll?: boolean }>>;
+  endpoints: Readonly<Record<string, { method: string; path: string; serviceId: string }>>;
 };
 
 /** One endpoint a runtime guard must close: who may call it, by token identity, role or any valid token. */
@@ -16,7 +16,7 @@ export type ProtectedEndpoint = {
   method: string;
   /** As in the spec, e.g. `/invoices/:id`. */
   path: string;
-  /** The services that may call it, by name; sorted, unique. */
+  /** The services that may call it, by name, its own too when one of its endpoints or functions does; sorted, unique. */
   actors: string[];
   /** The roles that may call it; sorted, unique. */
   roles: string[];
@@ -28,15 +28,14 @@ function buildProtectedEndpoint(
   endpointId: string,
   endpoint: AccessSource['endpoints'][string],
   calls: CallAccess[],
-  calledByTool: boolean,
+  callsItself: boolean,
   spec: AccessSource,
 ): ProtectedEndpoint | undefined {
+  // Only World opens an endpoint. Without a caller, or with a tool alone (no guard can name one), nobody is let in.
   if (calls.some((call) => call.actorType === 'PUBLIC')) return undefined;
-  // Any caller protects the endpoint, a tool too (it grants nobody a guard can name). So does the deny-all marker.
-  if (calls.length === 0 && !calledByTool && endpoint.denyAll !== true) return undefined;
-  const actors = calls.flatMap((call) => {
-    if (call.actorType !== 'SERVICE') return [];
-    const name = spec.services?.[call.actorRef]?.name;
+  const callers = calls.flatMap((call) => (call.actorType === 'SERVICE' ? [call.actorRef] : []));
+  const actors = (callsItself ? [...callers, endpoint.serviceId] : callers).flatMap((serviceId) => {
+    const name = spec.services?.[serviceId]?.name;
     return name === undefined ? [] : [name];
   });
   const roles = calls.filter((call) => call.actorType === 'ROLE').map((call) => call.actorRef);
@@ -52,11 +51,12 @@ function buildProtectedEndpoint(
 
 /**
  * The endpoints of a service a runtime guard must close, sorted by path, then method.
- * An endpoint no caller is connected to, or one World may call, is public and left out, unless it carries the deny-all
- * marker (`denyAll`), which protects it and grants nobody but its connections.
+ * Every endpoint is closed but for its connections; one World may call is public and left out.
  */
 export function collectProtectedEndpoints(spec: AccessSource, serviceId: string): ProtectedEndpoint[] {
-  const { calls, toolCalls } = effectiveAccess(spec);
+  const { calls } = effectiveAccess(spec);
+  // effectiveAccess leaves a call within one service out, yet over HTTP the guard meets it as any other.
+  const ownCalls = new Set(Object.values(spec.connections ?? {}).flatMap(({ from, to }) => (to.type === 'endpoint' && ownerServiceOf(from, spec) === serviceId ? [to.id] : [])));
   const result: ProtectedEndpoint[] = [];
   for (const [endpointId, endpoint] of Object.entries(spec.endpoints ?? {})) {
     if (endpoint.serviceId !== serviceId) continue;
@@ -64,7 +64,7 @@ export function collectProtectedEndpoints(spec: AccessSource, serviceId: string)
       endpointId,
       endpoint,
       calls.filter((call) => call.endpointId === endpointId),
-      toolCalls.some((call) => call.endpointId === endpointId),
+      ownCalls.has(endpointId),
       spec,
     );
     if (found !== undefined) result.push(found);

@@ -21,7 +21,6 @@ const rich = {
   endpointResponseDataTypeAssociations: {
     'r-1': { id: 'r-1', createdAt: at, updatedAt: at, httpStatusCode: 200, endpointId: 'e-1', dataTypeId: 'dt-invoice', isArray: true },
   },
-  endpoints: { ...MINI_SPEC.endpoints, 'e-3': { ...MINI_SPEC.endpoints['e-3']!, denyAll: true } },
   functions: { 'f-web': { id: 'f-web', createdAt: at, updatedAt: at, name: 'checkout', description: '', serviceId: 'svc-web' } },
   actors: {
     ...MINI_SPEC.actors,
@@ -92,6 +91,8 @@ describe('genara/spec-docs', () => {
     expect(doc).not.toContain('`viewer`');
     expect(doc).toContain('| billing-api | GET | `/invoices` | any valid token |');
     expect(doc).toContain('| billing-api | GET | `/customers/:id` | nobody (closed) |');
+    await runStack(store, stack({ ...(rich as unknown as object), connections: connectionsOf([actor('world'), ep('e-3')]) }));
+    expect(store.read(DOC)).toContain('| billing-api | GET | `/customers/:id` | anyone (public) |');
     expect(doc).not.toContain('admin[');
   });
 
@@ -101,7 +102,7 @@ describe('genara/spec-docs', () => {
     const doc = store.read(DOC)!;
     expect(doc).not.toContain('## Events');
     expect(doc).not.toContain('## Who calls whom');
-    expect(doc).not.toContain('## Roles');
+    expect(doc).not.toContain('any valid token |');
   });
 
   it('is deterministic (mandatory)', async () => {

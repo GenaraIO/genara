@@ -301,8 +301,9 @@ export function migrateSpec12To13(input: unknown): MigrationResult {
   for (const [serviceId, count] of writtenOut)
     log.push(`Service ${serviceName(serviceId)} written out to its endpoints and functions: ${count} connections`);
 
-  // 5. Allowed entries of the stored allow list whose pair no connection has yet; the deny-all marker moves to its endpoint.
+  // 5. Allowed entries of the stored allow list whose pair no connection has yet. The deny-all marker goes: every endpoint is closed but for its connections.
   const fromStore: Connection[] = [];
+  const denied = new Set<string>();
   const reaches = (serviceId: string, endpointId: string): boolean =>
     Object.values(connections).some(
       (connection) =>
@@ -315,11 +316,10 @@ export function migrateSpec12To13(input: unknown): MigrationResult {
     const endpoint = endpoints[entry.endpointId];
     if (!endpoint) continue;
     const to: Ref = { type: "endpoint", id: entry.endpointId };
-    if (entry.actorType === "AUTHENTICATED" && !entry.allowed) {
-      endpoint.denyAll = true;
+    if (!entry.allowed) {
+      if (entry.actorType === "AUTHENTICATED") denied.add(entry.endpointId);
       continue;
     }
-    if (!entry.allowed) continue;
     const add = (from: Ref) => {
       const id = connectionIdOf(from, to);
       if (!connections[id]) fromStore.push(connections[id] = { id, from, to });
@@ -334,6 +334,16 @@ export function migrateSpec12To13(input: unknown): MigrationResult {
   }
   if (fromStore.length > 0)
     log.push(`${fromStore.length} connections came from the stored allow list, where no arrow drew them; no flow draws them`);
+
+  // Without a caller an endpoint was public unless it was denied; from 13 on it is closed.
+  const called = new Set(Object.values(connections).flatMap(({ from, to }) => (to.type === "endpoint" && from.type !== "event" ? [to.id] : [])));
+  const closed = Object.entries(endpoints).filter(([id]) => !called.has(id) && !denied.has(id));
+  if (closed.length > 0) {
+    const names = closed.slice(0, 10).map(([, endpoint]) => `${endpoint.method} ${endpoint.path}`).sort();
+    log.push(
+      `${closed.length} endpoints without a caller were public and are closed now; a connection from ${WORLD_ACTOR_NAME} opens one: ${names.join(", ")}${closed.length > names.length ? ", …" : ""}`,
+    );
+  }
 
   // Canonical access: absent means readwrite, so a level stays only where it is read or was written as readwrite.
   for (const connection of Object.values(connections)) {

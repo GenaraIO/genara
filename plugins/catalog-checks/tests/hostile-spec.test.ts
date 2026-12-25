@@ -42,7 +42,7 @@ const HOSTILE_SPEC = {
       constraints: { pattern: '^[a-z]*"); pwned_pattern(); ("$' },
     },
   },
-  endpoints: { ...withText(base.endpoints!, ['description']), 'e-8': { ...base.endpoints!['e-8']!, denyAll: true } },
+  endpoints: withText(base.endpoints!, ['description']),
   variables: withText(base.variables!, ['description', 'value']),
   // Callers with the edgiest role name the spec allows, so each guard writes its code into the checked files. No service
   // and no World caller: each is a network edge, which genara/docker-compose refuses without acknowledgeDowngrade.
