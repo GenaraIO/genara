@@ -2,10 +2,10 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { useDataDir } from '../use-data-dir';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-oss-api-rule-sets-'));
-process.env.GENARA_DATA_DIR = dir;
-process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
+useDataDir(dir);
 process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 
 const { prepareData } = await import('../../src/server/data');
@@ -25,7 +25,7 @@ const field = (name: string, type: string, extra: Record<string, unknown> = {}) 
 const makeType = async (name: string, fields: ReturnType<typeof field>[]) => bodyOf<DataType>(await call('POST', `project/${slug}/data-types`, { name, fields }));
 
 beforeAll(async () => {
-  await prepareData(['genara-db']);
+  await prepareData();
   const project = await createTestProject('Rules');
   projectId = project.id;
   slug = project.slug;

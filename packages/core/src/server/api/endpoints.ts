@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../../db';
-import { recordVersion } from '../../history';
-import { buildEndpointView, buildWorkflowView } from '../../modeling/views';
+import { recordVersion, transact } from '../../history';
+import { isPredefinedType } from '../../modeling/predefined';
+import { buildEndpointView } from '../../modeling/views';
 import { createEndpointSchema, updateEndpointSchema, type ResponseDataType } from '../../schemas/endpoint';
 import { conflict, created, notFound, ok, refused, type ApiRequest, type ApiResponse } from './respond';
-import { cutDrawnElements, readWorkflowLabels } from './workflow-support';
-import { buildBlocked, buildCanDelete, checkDeletePlan, failure, findDrawingWorkflows, isCascade, validateBody, type CanDelete, type ProjectRow } from './support';
+import { readFlowViews } from './flows';
+import { cutElements } from './graph-support';
+import { buildBlocked, buildCanDelete, checkDeletePlan, failure, findConnectionGroups, isCascade, validateBody, type CanDelete, type ProjectRow } from './support';
 
 const NOT_FOUND = 'ERR_ENDPOINT_NOT_FOUND';
 const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH']);
@@ -26,14 +28,18 @@ const findService = (projectId: string, serviceId: string) => getDb().service.fi
 const findEndpoint = (projectId: string, serviceId: string, id: string) =>
   getDb().endpoint.findFirst({ where: { id, project_id: projectId, service_id: serviceId }, include: includeResponses });
 
+// A predefined type is stored in its own spelling, capitals.
+const spellPredefined = (response: ResponseDataType): ResponseDataType =>
+  response.isPredefinedDataType && response.dataTypeId ? { ...response, dataTypeId: response.dataTypeId.trim().toUpperCase() } : response;
+
 // The list wins over the legacy single response body; undefined keeps what is stored.
 const pickResponses = (payload: Payload): ResponseDataType[] | undefined => {
-  if (payload.responseDataTypes !== undefined) return payload.responseDataTypes;
+  if (payload.responseDataTypes !== undefined) return payload.responseDataTypes.map(spellPredefined);
   if (payload.responseBody === undefined) return undefined;
   return payload.responseBody.dataTypeId ? [{ dataTypeId: payload.responseBody.dataTypeId, httpStatusCode: 200 }] : [];
 };
 
-/** The refusals the UI schema cannot see: a body on a method without one, a status answered twice, a predefined response. */
+/** The refusals the UI schema cannot see: a body on a method without one, a status answered twice, a predefined type nobody knows. */
 function checkPayload(payload: Payload): ApiResponse | null {
   if (payload.method && !BODY_METHODS.has(payload.method)) {
     for (const field of ['bodyDatatypeId', 'formDatatypeId'] as const) {
@@ -45,15 +51,14 @@ function checkPayload(payload: Payload): ApiResponse | null {
   for (const [index, response] of responses.entries()) {
     if (seen.has(response.httpStatusCode)) return refused(`responseDataTypes.${index}.httpStatusCode`, 'ERR_ENDPOINT_RESPONSE_STATUS_DUPLICATE');
     seen.add(response.httpStatusCode);
-    // The response table points at a data type row, so a predefined type has no place there yet.
-    if (response.isPredefinedDataType) return refused(`responseDataTypes.${index}.dataTypeId`, 'ERR_DATA_TYPE_NOT_FOUND');
+    if (response.isPredefinedDataType && response.dataTypeId && !isPredefinedType(response.dataTypeId)) return refused(`responseDataTypes.${index}.dataTypeId`, 'ERR_DATA_TYPE_NOT_FOUND');
   }
   return null;
 }
 
-// Every referenced data type must belong to this project.
+// Every referenced data type must belong to this project; a predefined answer names none of them.
 async function assertTypesInProject(projectId: string, payload: Payload): Promise<ApiResponse | null> {
-  const wanted = [...new Set([...PARAMETER_FIELDS.map((field) => payload[field]), ...(pickResponses(payload) ?? []).map((response) => response.dataTypeId)].filter((id): id is string => !!id))];
+  const wanted = [...new Set([...PARAMETER_FIELDS.map((field) => payload[field]), ...(pickResponses(payload) ?? []).filter((response) => !response.isPredefinedDataType).map((response) => response.dataTypeId)].filter((id): id is string => !!id))];
   if (wanted.length === 0) return null;
   const found = await getDb().dataType.count({ where: { project_id: projectId, id: { in: wanted } } });
   return found === wanted.length ? null : notFound('ERR_DATA_TYPE_NOT_FOUND');
@@ -62,7 +67,7 @@ async function assertTypesInProject(projectId: string, payload: Payload): Promis
 const buildResponseRows = (projectId: string, endpointId: string, responses: ResponseDataType[], now: Date) =>
   responses.map((response) => ({
     id: randomUUID(), project_id: projectId, endpoint_id: endpointId, http_status_code: response.httpStatusCode,
-    data_type_id: response.dataTypeId ?? null, is_array: response.dataTypeId ? (response.isArray ?? false) : false, created_at: now, updated_at: now,
+    data_type_id: response.dataTypeId ?? null, is_predefined_data_type: response.isPredefinedDataType === true && !!response.dataTypeId, is_array: response.dataTypeId ? (response.isArray ?? false) : false, created_at: now, updated_at: now,
   }));
 
 async function listEndpoints(project: ProjectRow, serviceId: string): Promise<ApiResponse> {
@@ -83,19 +88,19 @@ async function createEndpoint(project: ProjectRow, serviceId: string, request: A
   if (await db.endpoint.findFirst({ where: { service_id: serviceId, method, path: payload.path }, select: { id: true } })) return conflict('path', 'ERR_CONFLICT', { method, path: payload.path });
   const now = new Date();
   const id = randomUUID();
-  const row = await db.$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     await tx.endpoint.create({
       data: {
         id, project_id: project.id, service_id: serviceId, name: payload.name!, method, path: payload.path!, description: payload.description || null,
         query_param_datatype_id: payload.queryParamDatatypeId || null, path_param_datatype_id: payload.pathParamDatatypeId || null,
         body_datatype_id: payload.bodyDatatypeId || null, header_datatype_id: payload.headerDatatypeId || null, form_datatype_id: payload.formDatatypeId || null,
-        allowed_roles: [], created_at: now, updated_at: now,
+        created_at: now, updated_at: now,
       },
     });
     const responses = pickResponses(payload) ?? [];
     if (responses.length > 0) await tx.endpointResponseAssociation.createMany({ data: buildResponseRows(project.id, id, responses, now) });
     const saved = await tx.endpoint.findUniqueOrThrow({ where: { id }, include: includeResponses });
-    await recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: id, entityName: saved.name, action: 'CREATED', state: buildEndpointView(saved) });
+    recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: id, entityName: saved.name, action: 'CREATED', state: buildEndpointView(saved) });
     return saved;
   });
   return created(buildEndpointView(row));
@@ -122,7 +127,7 @@ async function updateEndpoint(project: ProjectRow, serviceId: string, id: string
     header_datatype_id: payload.headerDatatypeId,
     form_datatype_id: payload.formDatatypeId,
   };
-  const row = await db.$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const responses = pickResponses(payload);
     if (responses !== undefined) {
       await tx.endpointResponseAssociation.deleteMany({ where: { endpoint_id: id } });
@@ -140,7 +145,7 @@ async function updateEndpoint(project: ProjectRow, serviceId: string, id: string
       },
     });
     const saved = await tx.endpoint.findUniqueOrThrow({ where: { id }, include: includeResponses });
-    await recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: id, entityName: saved.name, action: 'UPDATED', state: buildEndpointView(saved) });
+    recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: id, entityName: saved.name, action: 'UPDATED', state: buildEndpointView(saved) });
     return saved;
   });
   return ok(buildEndpointView(row));
@@ -148,11 +153,11 @@ async function updateEndpoint(project: ProjectRow, serviceId: string, id: string
 
 // Only what draws the endpoint blocks it; the data types it answers with stay and lose just the link.
 async function readCanDelete(project: ProjectRow, endpoint: NonNullable<Awaited<ReturnType<typeof findEndpoint>>>): Promise<CanDelete> {
-  const workflows = await findDrawingWorkflows(project.id, [endpoint.id]);
+  const connected = await findConnectionGroups(project.id, [endpoint.id]);
   const types = await getDb().dataType.findMany({ where: { project_id: project.id, id: { in: endpoint.endpoint_response_association.flatMap((row) => row.data_type_id ?? []) } }, select: { id: true, name: true } });
   const names = new Map(types.map((type) => [type.id, type.name]));
   return buildCanDelete(
-    [{ type: 'workflow', label: 'Workflows', items: workflows.map((row) => ({ id: row.id, label: row.name })) }],
+    connected,
     [{ type: 'endpoint-response', label: 'Response data types', items: endpoint.endpoint_response_association.map((row) => ({ id: row.id, label: row.data_type_id ? `${row.http_status_code} ${names.get(row.data_type_id) ?? row.data_type_id}` : `${row.http_status_code} no body` })) }],
   );
 }
@@ -166,20 +171,17 @@ async function deleteEndpoint(project: ProjectRow, serviceId: string, id: string
     const planError = checkDeletePlan(check, request.query.get('plan'));
     if (planError) return planError;
   }
-  await getDb().$transaction(async (tx) => {
-    await cutDrawnElements(tx, project.id, [id]);
-    await recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: id, entityName: endpoint.name, action: 'DELETED', state: null });
+  await transact(async (tx) => {
+    await cutElements(tx, project.id, [id]);
+    recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: id, entityName: endpoint.name, action: 'DELETED', state: null });
     await tx.endpoint.delete({ where: { id } });
   });
   return ok({ success: true });
 }
 
-// The workflows that draw the endpoint, as the canvas list reads them.
+// The flows that show the endpoint, as the flow list reads them.
 async function readLineage(project: ProjectRow, id: string): Promise<ApiResponse> {
-  const drawing = new Set((await findDrawingWorkflows(project.id, [id])).map((row) => row.id));
-  if (drawing.size === 0) return ok([]);
-  const [rows, labels] = await Promise.all([getDb().workflow.findMany({ where: { id: { in: [...drawing] } }, orderBy: { created_at: 'asc' } }), readWorkflowLabels(getDb(), project.id)]);
-  return ok(rows.map((row) => buildWorkflowView(row, labels)));
+  return ok(await readFlowViews(project.id, (graph) => Object.values(graph.nodes).some((node) => node.ref.id === id)));
 }
 
 /** Answers `services/:serviceId/endpoints/...`; null when the path is one no module answers yet. */

@@ -1,3 +1,4 @@
+import { readProjectFolder } from '../../project-folder-db';
 import { buildSpecPlanFiles } from './export-support';
 import { previewPlugin, PreviewError } from '../../plugins/preview';
 import { resolvePluginPath } from '../../plugins/sources';
@@ -75,7 +76,7 @@ export async function runInstantExport(project: ProjectRow): Promise<ApiResponse
   await done;
   const finished = findRun(run.id) ?? run;
   if (finished.status === 'failed') return failure(400, finished.errorCode ?? 'ERR_EXPORT_FAILED', { errors: finished.errors });
-  return ok({ outputDir: finished.folder ?? project.folder_path, fileCount: finished.fileCount ?? 0 });
+  return ok({ outputDir: finished.folder ?? (await readProjectFolder(project.id)), fileCount: finished.fileCount ?? 0 });
 }
 
 /** What a render would change in the folder, computed without writing. */

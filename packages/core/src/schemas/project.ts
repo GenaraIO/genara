@@ -66,9 +66,13 @@ export const projectTagSchema = z
   .max(PROJECT_TAG_MAX_LENGTH, "ERR_TAG_TOO_LONG")
   .regex(TAG_PATTERN, "ERR_CLIENT_PROJECT_TAG_INVALID");
 
+export const projectTagsSchema = z.object({
+  tags: z.array(projectTagSchema).max(PROJECT_TAGS_MAX, "ERR_MAX_TAGS_EXCEEDED"),
+});
+
 export const projectUpdateSchema = importIdentitySchema
   .omit({ slug: true })
-  .extend({ tags: z.array(projectTagSchema).max(PROJECT_TAGS_MAX, "ERR_MAX_TAGS_EXCEEDED") })
+  .extend(projectTagsSchema.shape)
   .partial();
 
 export type ProjectUpdateInput = z.infer<typeof projectUpdateSchema>;
@@ -108,11 +112,11 @@ export const projectBySlugSchema = z.looseObject({
 
 export const DUPLICATE_VARIABLE_MODES = ["none", "keys", "values"] as const;
 
-// The specification always comes along; these are the parts a copy may leave behind.
+// The specification always comes along, connections included; these are the parts a copy may leave behind.
 export const duplicateProjectSchema = projectSchema
   .pick({ name: true, slug: true, description: true })
   .extend({
-    workflows: z.boolean(),
+    flows: z.boolean(),
     variables: z.enum(DUPLICATE_VARIABLE_MODES),
     repository: z.boolean(),
   })

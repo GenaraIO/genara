@@ -1,7 +1,7 @@
 "use client";
 
 import type { Connection, DatabaseLink } from "../../useServiceView";
-import { WorkflowLinks, type ServiceActions } from "../shared";
+import { FlowLinks, type ServiceActions } from "../shared";
 import { matchesConnection, matchesDatabase } from "./search";
 import { useT } from "@/i18n";
 import styles from "./ViewAllModal.module.scss";
@@ -15,7 +15,7 @@ function Section({ label, arrow, items, actions }: SectionProps) {
       <div className={shared.modalSectionLabel}>
         {label} · {items.length}
       </div>
-      {items.map(({ service, workflows }) => (
+      {items.map(({ service, flows }) => (
         <div
           key={service.id}
           className={`${styles.modalRow} ${styles.modalStaticRow} ${styles.modalDepGrid}`}>
@@ -28,7 +28,7 @@ function Section({ label, arrow, items, actions }: SectionProps) {
             <span className={shared.connectionName}>{service.name}</span>
           </button>
           <span className={shared.cellMuted}>
-            <WorkflowLinks workflows={workflows} actions={actions} />
+            <FlowLinks flows={flows} actions={actions} />
           </span>
         </div>
       ))}
@@ -52,7 +52,7 @@ function ResourceSection({
       <div className={shared.modalSectionLabel}>
         {label} · {items.length}
       </div>
-      {items.map(({ id, name, level, workflows }) => (
+      {items.map(({ id, name, level, flows }) => (
         <div
           key={id}
           className={`${styles.modalRow} ${styles.modalStaticRow} ${styles.modalDepGrid}`}>
@@ -65,7 +65,7 @@ function ResourceSection({
             <span className={shared.connectionName}>{name}</span>
           </button>
           <span className={shared.cellMuted}>
-            <WorkflowLinks workflows={workflows} actions={actions} />
+            <FlowLinks flows={flows} actions={actions} />
           </span>
         </div>
       ))}

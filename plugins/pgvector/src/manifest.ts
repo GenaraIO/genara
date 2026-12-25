@@ -3,16 +3,16 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/pgvector',
-  version: '0.13.0',
+  version: '0.14.0',
   displayName: 'pgvector',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
   description:
-    'Runs PostgreSQL with the pgvector extension as an external tool: a StatefulSet with the upstream image and a volume, an identity, a Service for the SQL port and the network rules its workflow arrows draw. Dimension, vector type, metric and index are configured here and become an items table in the init script. With genara/nestjs, every NestJS app with an arrow to the tool gets a typed client in its app module.',
+    'Runs PostgreSQL with the pgvector extension as an external tool: a StatefulSet with the upstream image and a volume, an identity, a Service for the SQL port and the network rules its connections draw. Dimension, vector type, metric and index are configured here and become an items table in the init script. With genara/nestjs, every NestJS app with an arrow to the tool gets a typed client in its app module.',
   vendor: 'Genara',
   category: 'infrastructure',
   docsUrl: 'https://github.com/pgvector/pgvector',
-  engines: { genara: '^2.6.0', spec: '^12.0.0' },
+  engines: { genara: '^2.7.0', spec: '^13.0.0' },
   main: 'src/apply.ts',
   ownedPaths: [
     'deployment-config/app/templates/tools-pgvector.yaml',
@@ -27,7 +27,7 @@ export const manifestSource = defineManifest({
     'genara/helm': '^1.30.0',
   },
   // Soft: the clients go into the NestJS apps; a project without NestJS still gets the tool.
-  extends: { 'genara/nestjs': '>=0.7.0 <0.14.0' },
+  extends: { 'genara/nestjs': '>=0.7.0 <0.15.0' },
   compatibleWith: {},
   conflictsWith: ['genara/pgvector-nestjs'],
   target: 'project',

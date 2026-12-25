@@ -143,6 +143,14 @@ $accent-primary: shade($accent-solid, 11%, 23%);
 
   --color-cyan: #06b6d4;
 
+  --link-http: #8b8ff7;
+  --link-rpc: #6fbf95;
+  --link-event: #e59bc4;
+  --link-local: #a8a8b4;
+  --link-database: #6cc4d9;
+  --link-tool: #d9a06c;
+  --link-schedule: #c8c8d2;
+
   --color-green: rgb(34, 197, 94);
   --color-green-overlay-light: rgba(34, 197, 94, 0.1);
   --color-success: rgb(34, 197, 94);

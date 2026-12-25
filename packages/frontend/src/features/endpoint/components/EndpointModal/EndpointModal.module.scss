@@ -789,12 +789,6 @@
   padding: 0;
 }
 
-.footerStart {
-  align-items: center;
-  display: flex;
-  gap: 12px;
-}
-
 @media (max-width: 1023px) {
   .modal {
     --m-ctrl: 44px;
@@ -871,11 +865,6 @@
   .methodTab {
     justify-content: center;
     min-height: 40px;
-  }
-
-  .footerStart {
-    flex-wrap: wrap;
-    width: 100%;
   }
 
   .pathPreview:empty {

@@ -28,11 +28,4 @@ describe('PluginServiceController', () => {
     await controller.publish({} as never);
     expect(service.publish).toHaveBeenCalledTimes(1);
   });
-
-  it('registerLocalPlugin hands the request to the service', async () => {
-    const service = { registerLocalPlugin: jest.fn().mockResolvedValue(undefined) };
-    const controller = new PluginServiceController(service as never);
-    await controller.registerLocalPlugin();
-    expect(service.registerLocalPlugin).toHaveBeenCalledTimes(1);
-  });
 });

@@ -201,7 +201,7 @@
   }
 }
 
-.workflowLinks {
+.flowLinks {
   align-items: center;
   display: flex;
   gap: 4px 10px;
@@ -210,7 +210,7 @@
   overflow: hidden;
 }
 
-.workflowLink {
+.flowLink {
   @include plain-button;
   @include ellipsis;
   @include mono;

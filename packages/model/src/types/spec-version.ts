@@ -39,4 +39,11 @@
 // `targetColumnIds`, an index column by `columnId`: a rename of a column is one field and changes no reference. Locks out every plugin's
 // engines.spec ^11 and every existing export (decision 2026-11-25).
 // 12.1.0: `endpointResponseDataTypeAssociations[].dataTypeId` is optional: a response without it answers without a body (204, a redirect).
-export const SPEC_VERSION = "12.1.0";
+// 13.0.0: a major, on purpose and breaking. One graph of connections holds all access: `connections` (an id derived from the two
+// ends, connectionIdOf), `flows` (were `workflows`) only reference them, nodes and edges instead of elements and connectors.
+// A service is never the end of a connection: endpoints and functions are. `functions` (were `processes`, same ids) carry an
+// optional input and output type. `actors` (public, authenticated, role) and `workloads` (were the `groups` option of
+// genara/nestjs and genara/commander) are part of the model. `accessControlAllowList` is gone, derived from the connections;
+// its deny-all marker is the default now: only a connection lets a caller in, World makes an endpoint public. migrateSpec12To13 reads a spec 12. Locks out every plugin's engines.spec ^12
+// and every existing export (docs/design/connections.md, decision 2026-12-24).
+export const SPEC_VERSION = "13.0.0";

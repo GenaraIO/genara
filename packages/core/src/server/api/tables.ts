@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { tableIssues, type DatabaseEngine, type DatabaseKind, type EnumDefinition, type Table } from '@genara-io/model';
 import { getDb } from '../../db';
-import { recordVersion } from '../../history';
+import { recordVersion, transact } from '../../history';
 import { listDesignHints } from '../../modeling/design-hints';
 import { hasTableReference } from '../../modeling/collections';
 import { buildTableView } from '../../modeling/views';
-import { Prisma } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+import { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { columnSchema, foreignKeySchema, indexSchema, tableDesignDraftSchema } from '../../schemas/table';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { buildBlocked, buildCanDelete, checkDeletePlan, failure, isCascade, validateBody, type CanDelete, type ProjectRow } from './support';
@@ -83,7 +83,7 @@ async function createTable(project: ProjectRow, request: ApiRequest): Promise<Ap
   const invalid = await checkTableShape(db, project.id, { databaseId: input.databaseId, name: input.name, columns, foreignKeys: input.foreignKeys as Table['foreignKeys'], indexes: input.indexes as Table['indexes'] }, 'new');
   if (invalid) return invalid;
   const now = new Date();
-  const row = await db.$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const made = await tx.databaseTable.create({
       data: {
         id: randomUUID(), project_id: project.id, database_id: input.databaseId, name: input.name, description: input.description || null,
@@ -91,7 +91,7 @@ async function createTable(project: ProjectRow, request: ApiRequest): Promise<Ap
         created_at: now, updated_at: now,
       },
     });
-    await recordVersion(tx, { projectId: project.id, entityType: 'TABLE', entityId: made.id, entityName: made.name, action: 'CREATED', state: buildTableView(made) });
+    recordVersion(tx, { projectId: project.id, entityType: 'TABLE', entityId: made.id, entityName: made.name, action: 'CREATED', state: buildTableView(made) });
     return made;
   });
   return created(buildTableView(row));
@@ -116,7 +116,7 @@ async function replaceTable(project: ProjectRow, id: string, request: ApiRequest
   // Checked even when the body leaves them out: dropping a column an index names must fail here.
   const invalid = await checkTableShape(db, project.id, { ...next, databaseId: current.databaseId }, id);
   if (invalid) return invalid;
-  const saved = await db.$transaction(async (tx) => {
+  const saved = await transact(async (tx) => {
     const updated = await tx.databaseTable.update({
       where: { id },
       data: {
@@ -124,7 +124,7 @@ async function replaceTable(project: ProjectRow, id: string, request: ApiRequest
         foreign_keys: next.foreignKeys as Prisma.InputJsonValue, indexes: next.indexes as Prisma.InputJsonValue, updated_at: new Date(),
       },
     });
-    await recordVersion(tx, { projectId: project.id, entityType: 'TABLE', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildTableView(updated) });
+    recordVersion(tx, { projectId: project.id, entityType: 'TABLE', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildTableView(updated) });
     return updated;
   });
   return ok(buildTableView(saved));
@@ -168,14 +168,14 @@ async function deleteTable(project: ProjectRow, id: string, request: ApiRequest)
     if (refused) return refused;
   }
   const view = buildTableView(row);
-  await getDb().$transaction(async (tx) => {
+  await transact(async (tx) => {
     const others = await tx.databaseTable.findMany({ where: { project_id: project.id, id: { not: id } } });
     for (const other of others.filter((each) => hasTableReference(each.foreign_keys as Table['foreignKeys'], new Set([id])))) {
       const kept = (other.foreign_keys as Table['foreignKeys']).filter((key) => key.targetTableId !== id);
       const updated = await tx.databaseTable.update({ where: { id: other.id }, data: { foreign_keys: kept as Prisma.InputJsonValue, updated_at: new Date() } });
-      await recordVersion(tx, { projectId: project.id, entityType: 'TABLE', entityId: other.id, entityName: other.name, action: 'UPDATED', state: buildTableView(updated) });
+      recordVersion(tx, { projectId: project.id, entityType: 'TABLE', entityId: other.id, entityName: other.name, action: 'UPDATED', state: buildTableView(updated) });
     }
-    await recordVersion(tx, { projectId: project.id, entityType: 'TABLE', entityId: id, entityName: row.name, action: 'DELETED', state: null });
+    recordVersion(tx, { projectId: project.id, entityType: 'TABLE', entityId: id, entityName: row.name, action: 'DELETED', state: null });
     await tx.databaseTable.delete({ where: { id } });
   });
   return ok(view);

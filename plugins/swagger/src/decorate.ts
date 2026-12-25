@@ -1,7 +1,6 @@
-import { applyDecorators, readElements, resolveServiceEndpoints, type EndpointSource, type PluginContext, type ResolvedEndpoint, type ResolvedResponse } from '@genara-io/plugin-sdk';
+import { applyDecorators, type AppUnit, type EndpointSource, inUnit, type PluginContext, readElements, type ResolvedEndpoint, type ResolvedResponse, resolveServiceEndpoints } from '@genara-io/plugin-sdk';
 import { kebabCase, pascalCase } from '@genara-io/genarajs';
 import { addImport } from './add-import.js';
-import { inUnit, type Unit } from './units.js';
 
 type Scope = Record<string, string | boolean>;
 
@@ -43,13 +42,13 @@ export function indexRoutes(source: string): Map<string, string[]> {
 const buildPath = (ep: ResolvedEndpoint): string => ep.path.map((segment) => ('text' in segment ? segment.text : `:${segment.param}`)).join('/');
 
 /** `../dto` from src/orders/orders.controller.ts, `./dto` from src/x.controller.ts. */
-export function buildDtoImportPath(controllerPath: string, unit: Unit): string {
+export function buildDtoImportPath(controllerPath: string, unit: AppUnit): string {
   const depth = controllerPath.slice(inUnit(unit, 'src/').length).split('/').length - 1;
   return depth === 0 ? './dto' : `${'../'.repeat(depth)}dto`;
 }
 
 /** `@ApiOperation` with the spec name and one `@ApiResponse` per status on every route of a standalone app's controllers. */
-export async function decorateControllers(ctx: PluginContext, unit: Unit): Promise<void> {
+export async function decorateControllers(ctx: PluginContext, unit: AppUnit): Promise<void> {
   const endpoints = unit.serviceIds.flatMap((serviceId) => resolveServiceEndpoints(ctx.specData as EndpointSource, serviceId));
   if (endpoints.length === 0) return;
 

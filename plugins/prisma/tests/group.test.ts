@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { parseManifestV2, type PluginContext, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { assertDeterministic, runStack, stubSpec, type StackInput } from '@genara-io/plugin-testing';
+import { assertDeterministic, runStack, type StackInput, stubSpec, workloadsOf } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
@@ -12,13 +12,14 @@ import postgresqlModule from '@genara/postgresql/src/apply';
 
 type ProjectSpecification = PluginContext['specData'];
 
-// The whole project as one app: genara/nestjs with a group that holds every service, so the app lives at the root.
+// The whole project as one app: a workload that holds every service, in services/app.
 const rootApp = (specData: ProjectSpecification): ProjectSpecification =>
   ({
     ...specData,
+    workloads: workloadsOf([{ name: 'app', serviceIds: Object.keys(specData.services ?? {}) }]),
     plugins: [
       ...((specData as { plugins?: unknown[] }).plugins ?? []),
-      { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: { groups: [{ name: 'app', serviceIds: Object.keys(specData.services ?? {}) }] }, rules: {} }, serviceIds: [] },
+      { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
     ],
   }) as ProjectSpecification;
 

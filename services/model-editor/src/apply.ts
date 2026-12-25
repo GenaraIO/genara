@@ -9,10 +9,13 @@ import type { ApiRequest } from './transport.js';
 // written in short (`tags:STRING[]?`). One process for the whole file, instead of a command per entry.
 
 /** The resources a file may hold, in the order they are applied: what is referred to before what refers to it. */
-export const APPLY_ORDER = ['services', 'enums', 'rule-sets', 'variables', 'data-types', 'databases', 'tables', 'collections', 'events', 'external-tools', 'endpoints', 'processes', 'cron-jobs', 'workflows'] as const;
+export const APPLY_ORDER = ['services', 'workloads', 'actors', 'enums', 'rule-sets', 'variables', 'data-types', 'databases', 'tables', 'collections', 'events', 'external-tools', 'endpoints', 'functions', 'cron-jobs', 'flows'] as const;
 
 /** Resources that belong to a service: their entries name it under `service`. */
-const OF_A_SERVICE = new Set(['endpoints', 'processes']);
+const OF_A_SERVICE = new Set(['endpoints', 'functions']);
+
+/** Resources whose route is the service's own: the others take the service in the body. */
+const UNDER_A_SERVICE = new Set(['endpoints']);
 
 export type ModelFile = Record<string, Record<string, unknown>[]>;
 
@@ -57,7 +60,7 @@ function expandFields(entry: Record<string, unknown>): Record<string, unknown> {
   return { ...entry, fields };
 }
 
-type Row = { id: string; name?: string };
+type Row = { id: string; name?: string; serviceId?: string };
 
 const rowsOf = (answer: unknown): Row[] => {
   const rows = Array.isArray(answer) ? answer : ((answer as { data?: unknown } | null)?.data ?? []);
@@ -78,11 +81,13 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
     if (!rows) lists.set(path, (rows = send({ method: 'GET', path }).then(rowsOf)));
     return rows;
   };
-  const write = async (resource: string, base: string, entry: Record<string, unknown>): Promise<void> => {
+  const write = async (resource: string, base: string, entry: Record<string, unknown>, matches: (row: Row) => boolean = () => true): Promise<void> => {
     const name = String(entry.name);
-    const found = (await existing(base)).find((row) => row.name === name);
+    const found = (await existing(base)).find((row) => row.name === name && matches(row));
     changes.push({ action: found ? 'update' : 'create', resource, name });
-    const { service: _service, ...body } = entry;
+    const { service, services, ...rest } = entry;
+    // A function names its service in the body; a workload its services, as the command spells them (--services).
+    const body = { ...rest, ...(resource === 'functions' ? { serviceId: service } : {}), ...(services !== undefined ? { serviceIds: services } : {}) };
     // A refused write names the entry of the file it came from, before the API's path and fields.
     const sendNamed = (request: ApiRequest): Promise<unknown> =>
       send(request).catch((error: unknown) => {
@@ -95,7 +100,7 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
     }
     const made = options.plan ? null : ((await sendNamed({ method: 'POST', path: base, body })) as { id?: unknown } | null);
     // What was created is found by the next entry of that name: a data type that gets its fields in a second step.
-    (await existing(base)).push({ id: typeof made?.id === 'string' ? made.id : name, name });
+    (await existing(base)).push({ id: typeof made?.id === 'string' ? made.id : name, name, ...(resource === 'functions' ? { serviceId: String(service) } : {}) });
   };
 
   for (const resource of APPLY_ORDER) {
@@ -106,11 +111,18 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
       continue;
     }
     for (const entry of entries) {
-      const base = OF_A_SERVICE.has(resource) ? `${projectPath}/services/${encodeURIComponent(String(entry.service))}/${resource}` : `${projectPath}/${resource}`;
+      const base = UNDER_A_SERVICE.has(resource) ? `${projectPath}/services/${encodeURIComponent(String(entry.service))}/${resource}` : `${projectPath}/${resource}`;
       // A plan does not create the services of the file: theirs is an empty list, not a refusal.
-      const planned = options.plan && OF_A_SERVICE.has(resource) && changes.some((change) => change.resource === 'services' && change.action === 'create' && change.name === entry.service);
+      const planned = options.plan && UNDER_A_SERVICE.has(resource) && changes.some((change) => change.resource === 'services' && change.action === 'create' && change.name === entry.service);
       if (planned && !lists.has(base)) lists.set(base, Promise.resolve([]));
-      await write(resource, base, entry);
+      if (resource !== 'functions') {
+        await write(resource, base, entry);
+        continue;
+      }
+      // Functions of every service share one list: the one of this name on the entry's service, named or by id.
+      const service = String(entry.service);
+      const serviceIds = new Set([service, ...(await existing(`${projectPath}/services`)).filter((row) => row.name === service).map((row) => row.id)]);
+      await write(resource, base, entry, (row) => row.serviceId !== undefined && serviceIds.has(row.serviceId));
     }
   }
   return changes;

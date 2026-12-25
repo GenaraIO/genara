@@ -1,8 +1,7 @@
-import { applyModuleRegistration, buildDatabaseFiles, databaseLayout, definePlugin, type PluginContext } from '@genara-io/plugin-sdk';
+import { applyModuleRegistration, type AppUnit, buildAppUnits, buildDatabaseFiles, databaseLayout, definePlugin, inScope, inUnit, type PluginContext, referenceOf } from '@genara-io/plugin-sdk';
 import type { Collection } from '@genara-io/model';
 import type { Enums } from './enums.js';
 import { moduleFile, pascal, schemaFile, type ModelNames } from './schema.js';
-import { inScope, inUnit, referenceOf, unitsOf, type Unit } from './units.js';
 
 // Versions checked against npm on 2026-11-13: @nestjs/mongoose 12 supports Nest 12 and mongoose 7-9.
 const PACKAGE_PATCH = { dependencies: { '@nestjs/mongoose': '^12.0.1', mongoose: '^9.12.1' } };
@@ -16,7 +15,7 @@ const envKey = (database: string, several: boolean): string =>
 /** One MongoDB database of genara/mongodb (a group of spec databases, or one alone) and the spec databases of it this app gets models for. */
 type Connection = { name: string; databaseIds: string[] };
 
-async function writeDatabase(ctx: PluginContext, unit: Unit, database: Connection, several: boolean): Promise<void> {
+async function writeDatabase(ctx: PluginContext, unit: AppUnit, database: Connection, several: boolean): Promise<void> {
   const members = new Set(database.databaseIds);
   const collections = Object.entries(ctx.specData.collections ?? {})
     .filter(([, collection]) => members.has(collection.databaseId))
@@ -30,7 +29,7 @@ async function writeDatabase(ctx: PluginContext, unit: Unit, database: Connectio
   await ctx.workspace.write(`${dir}/${database.name}.mongo.module.ts`, moduleFile(database.name, list, envKey(database.name, several), several ? database.name : null));
 }
 
-async function registerModules(ctx: PluginContext, unit: Unit, databases: string[]): Promise<void> {
+async function registerModules(ctx: PluginContext, unit: AppUnit, databases: string[]): Promise<void> {
   const modulePath = inUnit(unit, 'src/app.module.ts');
   const source = await ctx.workspace.read(modulePath);
   if (source === null) return;
@@ -43,7 +42,7 @@ async function registerModules(ctx: PluginContext, unit: Unit, databases: string
 }
 
 // An app of one service has the .env-example of genara/nestjs; a group gets its own .env.example.
-async function addEnvKeys(ctx: PluginContext, unit: Unit, keys: string[]): Promise<void> {
+async function addEnvKeys(ctx: PluginContext, unit: AppUnit, keys: string[]): Promise<void> {
   const envPath = inUnit(unit, unit.grouped ? '.env.example' : '.env-example');
   const env = (await ctx.workspace.read(envPath)) ?? (unit.grouped ? '' : null);
   if (env === null) return;
@@ -59,7 +58,7 @@ export default definePlugin({
     const scoped = new Set(layout.map((database) => database.id));
     // A group of genara/mongodb is one MongoDB database, so one connection.
     const groups = buildDatabaseFiles(ctx, MONGODB, 'collection');
-    const units = unitsOf(ctx);
+    const units = buildAppUnits(ctx);
     for (const unit of units) {
       if (!inScope(unit, own?.serviceIds)) continue;
       if (!(await ctx.workspace.exists(inUnit(unit, 'package.json')))) throw new Error(`genara/nestjs left no ${inUnit(unit, 'package.json')}`);

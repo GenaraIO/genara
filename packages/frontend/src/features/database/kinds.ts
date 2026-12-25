@@ -47,8 +47,8 @@ export const kindOf = (resource: { kind?: DatabaseKind; engine?: string }): Data
 export const DELETE_HINT: Record<DatabaseKind, Key> = {
   relational: "settings.deleteHintTables",
   collection: "settings.deleteHintCollections",
-  keyvalue: "settings.deleteHintWorkflow",
-  vector: "settings.deleteHintWorkflow",
+  keyvalue: "settings.deleteHintFlow",
+  vector: "settings.deleteHintFlow",
 };
 
 export const KIND_HINT: Record<DatabaseKind, Key> = {

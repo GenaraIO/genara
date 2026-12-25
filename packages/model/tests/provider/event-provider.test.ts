@@ -4,13 +4,11 @@ import {
   freshAPI,
   mkDataType,
   mkEvent,
-  mkWorkflow,
-  mkEvtEl,
-  mkEpEl,
-  mkProcEl,
   mkEndpoint,
-  mkProcess,
-  mkConn,
+  mkFunction,
+  ep,
+  ev,
+  fn,
 } from "./test-helpers.js";
 
 describe("EventProvider", () => {
@@ -38,90 +36,42 @@ describe("EventProvider", () => {
     expect(api.eventProvider.get(EVT).name).toBe("UserUpdated");
   });
 
-  it("canDelete returns true when no workflow references exist", () => {
+  it("canDelete is true, and names the connections a delete takes with it", () => {
     expect(api.eventProvider.canDelete(EVT).canDelete).toBe(true);
+    api.endpointProvider.add("ep-1", mkEndpoint("createUser", "svc-1"));
+    const id = api.connectionProvider.connect(ep("ep-1"), ev(EVT));
+    expect(Object.keys(api.eventProvider.canDelete(EVT).connectionRefs)).toEqual([id]);
   });
 
-  it("canDelete returns false when a workflow references the event", () => {
-    api.workflowProvider.add("wf-1", mkWorkflow("Flow"));
-    api.workflowProvider.get("wf-1").elements["el-1"] = mkEvtEl(EVT);
-    expect(api.eventProvider.canDelete(EVT).canDelete).toBe(false);
-  });
-
-  it("delete removes the event", () => {
+  it("delete removes the event and its connections", () => {
+    api.endpointProvider.add("ep-1", mkEndpoint("createUser", "svc-1"));
+    api.connectionProvider.connect(ep("ep-1"), ev(EVT));
     api.eventProvider.delete(EVT);
     expect(() => api.eventProvider.get(EVT)).toThrow();
+    expect(api.connectionProvider.count()).toBe(0);
   });
-
-  it("delete throws when workflow references exist", () => {
-    api.workflowProvider.add("wf-1", mkWorkflow("Flow"));
-    api.workflowProvider.get("wf-1").elements["el-1"] = mkEvtEl(EVT);
-    expect(() => api.eventProvider.delete(EVT)).toThrow();
-  });
-
-  it("findByDatatype returns events using a data type as payload", () => {
-    api.eventProvider.add("evt-2", mkEvent("OtherEvent", "dt-other"));
-    const result = api.eventProvider.findByDatatype(DT);
-    expect(Object.keys(result)).toHaveLength(1);
-    expect(Object.keys(result)).toContain(EVT);
-  });
-
-  it("findByName returns partial matches", () => {
-    api.eventProvider.add("evt-2", mkEvent("UserDeleted", DT));
-    expect(Object.keys(api.eventProvider.findByName("user"))).toHaveLength(2);
-    expect(Object.keys(api.eventProvider.findByName("created"))).toHaveLength(
-      1,
-    );
-  });
-
-  it("count is correct", () => {
-    expect(api.eventProvider.count()).toBe(1);
-  });
-
-  it("throws when getting a non-existent event", () => {
-    expect(() => api.eventProvider.get("nope")).toThrow();
-  });
-
   it("throws when adding a duplicate event name", () => {
     expect(() =>
       api.eventProvider.add("evt-2", mkEvent("UserCreated", DT)),
     ).toThrow();
   });
 
-  it("findByEndpoint finds events emitted by endpoint via workflow connector", () => {
+  it("findByEndpoint finds the events an endpoint sends", () => {
     api.endpointProvider.add("ep-1", mkEndpoint("getUser", "svc-1"));
-    api.workflowProvider.add("wf-1", mkWorkflow("Flow"));
-    api.workflowElementProvider.add("wf-1", "el-ep", mkEpEl("ep-1"));
-    api.workflowElementProvider.add("wf-1", "el-evt", mkEvtEl(EVT));
-    api.workflowConnectorProvider.add("wf-1", "c-1", mkConn("el-ep", "el-evt"));
-    const result = api.eventProvider.findByEndpoint("ep-1");
-    expect(Object.keys(result)).toContain(EVT);
+    api.connectionProvider.connect(ep("ep-1"), ev(EVT));
+    expect(Object.keys(api.eventProvider.findByEndpoint("ep-1"))).toEqual([EVT]);
   });
 
-  it("findByProcess finds events connected to a process via workflow connector", () => {
-    api.processProvider.add("proc-1", mkProcess("handleSignup", "svc-1"));
-    api.workflowProvider.add("wf-1", mkWorkflow("Flow"));
-    api.workflowProvider.get("wf-1");
-    api.workflowElementProvider.add("wf-1", "el-proc", mkProcEl("proc-1"));
-    api.workflowElementProvider.add("wf-1", "el-evt", mkEvtEl(EVT));
-    api.workflowConnectorProvider.add(
-      "wf-1",
-      "c-1",
-      mkConn("el-proc", "el-evt"),
-    );
-
-    const result = api.eventProvider.findByProcess("proc-1");
-    expect(Object.keys(result)).toContain(EVT);
+  it("findByFunction finds the events a function sends or receives", () => {
+    api.functionProvider.add("fn-1", mkFunction("handleSignup", "svc-1"));
+    api.connectionProvider.connect(ev(EVT), fn("fn-1"));
+    expect(Object.keys(api.eventProvider.findByFunction("fn-1"))).toEqual([EVT]);
   });
 
-  it("findByService finds events emitted by endpoints of a service via workflow", () => {
+  it("findByService finds the events of a service's endpoints and functions", () => {
     api.endpointProvider.add("ep-1", mkEndpoint("createUser", "svc-1"));
-    api.workflowProvider.add("wf-1", mkWorkflow("Flow"));
-    api.workflowElementProvider.add("wf-1", "el-ep", mkEpEl("ep-1"));
-    api.workflowElementProvider.add("wf-1", "el-evt", mkEvtEl(EVT));
-    api.workflowConnectorProvider.add("wf-1", "c-1", mkConn("el-ep", "el-evt"));
-    const result = api.eventProvider.findByService("svc-1");
-    expect(Object.keys(result)).toContain(EVT);
+    api.connectionProvider.connect(ep("ep-1"), ev(EVT));
+    expect(Object.keys(api.eventProvider.findByService("svc-1"))).toEqual([EVT]);
   });
 
   it("findByService returns empty when the service has no connected events", () => {

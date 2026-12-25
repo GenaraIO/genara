@@ -32,7 +32,8 @@ export default definePlugin({
     const prefix = String(ctx.config.options.binPrefix ?? '');
     const dispatcher = String(ctx.config.options.dispatcher ?? '');
     const variants = parseVariants((ctx.config.options.variants ?? []) as string[]);
-    const groups = (ctx.config.options.groups ?? []) as ServiceGroup[];
+    // The workloads of the spec: each one in scope is one app with the commands of its services.
+    const groups = Object.values(ctx.specData.workloads ?? {}).map((workload) => ({ name: workload.name, serviceIds: workload.serviceIds }));
     const shape = parseShape((ctx.config.options.exclude ?? []) as string[], (ctx.config.options.commands ?? []) as string[]);
     for (const app of buildApps(ctx.specData, scope, clients, variants, groups, shape)) {
       const at = (path: string): string => `${app.dir}/${path}`;

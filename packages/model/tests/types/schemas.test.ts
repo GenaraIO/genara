@@ -1,8 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import {
-  AccessEntrySchema,
-  AUTHENTICATED_ACTOR_REF,
-  isDenyAllEntry,
+  ActorSchema,
   DataTypeSchema,
   DerivationSchema,
   EndpointSchema,
@@ -10,22 +8,15 @@ import {
   FieldConstraintsSchema,
   FieldSchema,
   PluginReferenceSchema,
-  ProcessSchema,
+  FlowSchema,
+  FunctionSchema,
   CronJobSchema,
-  processIssues,
+  functionIssues,
   ServiceSchema,
   VariableSchema,
-  WorkflowActorElementSchema,
-  WorkflowConnectorSchema,
-  WorkflowElementSchema,
-  WorkflowEndpointElementSchema,
-  WorkflowEventElementSchema,
-  EventTypeSchema,
-  WorkflowPatternSchema,
-  WorkflowInteractionTypeSchema,
-  WorkflowPositionSchema,
-  WorkflowProcessElementSchema,
-  WorkflowSchema,
+  WorkloadSchema,
+  workloadIssues,
+  workloadOf,
   VariableServiceAssociationValue,
   EndpointResponseAssociation,
   ProjectSpecificationSchema,
@@ -34,159 +25,6 @@ import {
 } from "@/types/index.js";
 
 const pos = { x: 10, y: 20 };
-
-describe("WorkflowPositionSchema", () => {
-  it("parses valid position", () => {
-    expect(WorkflowPositionSchema.parse(pos)).toEqual(pos);
-  });
-
-  it("rejects missing x", () => {
-    expect(() => WorkflowPositionSchema.parse({ y: 5 })).toThrow();
-  });
-});
-
-describe("AccessEntrySchema", () => {
-  it("parses a valid SERVICE entry", () => {
-    const data = {
-      endpointId: "ep-1",
-      actorType: "SERVICE" as const,
-      actorRef: "svc-1",
-      serviceId: "svc-1",
-      description: "test",
-      allowed: true,
-    };
-    expect(AccessEntrySchema.parse(data)).toEqual(data);
-  });
-
-  it("parses a valid NAMED_ACTOR entry without a serviceId", () => {
-    const data = {
-      endpointId: "ep-1",
-      actorType: "NAMED_ACTOR" as const,
-      actorRef: "World",
-      description: "public access",
-      allowed: true,
-    };
-    expect(AccessEntrySchema.parse(data)).toEqual(data);
-  });
-
-  it("parses a ROLE entry such as admin or order-manager without a serviceId", () => {
-    for (const actorRef of [
-      "admin",
-      "order-manager",
-      "billing.reader",
-      "ops_2",
-    ]) {
-      const data = {
-        endpointId: "ep-1",
-        actorType: "ROLE" as const,
-        actorRef,
-        allowed: true,
-      };
-      expect(AccessEntrySchema.parse(data)).toEqual(data);
-    }
-  });
-
-  it("rejects a ROLE name with whitespace, a leading dash or a quote", () => {
-    for (const actorRef of ["order manager", "-admin", "admin'", ".admin"]) {
-      const result = AccessEntrySchema.safeParse({
-        endpointId: "ep-1",
-        actorType: "ROLE",
-        actorRef,
-        allowed: true,
-      });
-      expect(result.success).toBe(false);
-      expect(result.error?.issues[0]?.path).toEqual(["actorRef"]);
-    }
-  });
-
-  it("rejects a ROLE entry that carries a serviceId", () => {
-    const result = AccessEntrySchema.safeParse({
-      endpointId: "ep-1",
-      actorType: "ROLE",
-      actorRef: "admin",
-      serviceId: "svc-1",
-      allowed: true,
-    });
-    expect(result.success).toBe(false);
-    expect(result.error?.issues.map((issue) => issue.path)).toEqual([
-      ["serviceId"],
-    ]);
-  });
-
-  it("parses an AUTHENTICATED entry with the fixed actorRef, allowed or as the deny-all marker", () => {
-    for (const allowed of [true, false]) {
-      const data = {
-        endpointId: "ep-1",
-        actorType: "AUTHENTICATED" as const,
-        actorRef: AUTHENTICATED_ACTOR_REF,
-        allowed,
-      };
-      expect(AccessEntrySchema.parse(data)).toEqual(data);
-      expect(isDenyAllEntry(data)).toBe(!allowed);
-    }
-    expect(isDenyAllEntry({ actorType: "ROLE", allowed: false })).toBe(false);
-  });
-
-  it("rejects an AUTHENTICATED entry with another actorRef or a serviceId", () => {
-    for (const actorRef of ["admin", "World", "**"]) {
-      const result = AccessEntrySchema.safeParse({
-        endpointId: "ep-1",
-        actorType: "AUTHENTICATED",
-        actorRef,
-        allowed: true,
-      });
-      expect(result.error?.issues.map((issue) => issue.path)).toEqual([
-        ["actorRef"],
-      ]);
-    }
-    const withService = AccessEntrySchema.safeParse({
-      endpointId: "ep-1",
-      actorType: "AUTHENTICATED",
-      actorRef: "*",
-      serviceId: "svc-1",
-      allowed: true,
-    });
-    expect(withService.error?.issues.map((issue) => issue.path)).toEqual([
-      ["serviceId"],
-    ]);
-  });
-
-  it("rejects a SERVICE or NAMED_ACTOR ref outside the name pattern, such as the AUTHENTICATED ref", () => {
-    for (const actorType of ["SERVICE", "NAMED_ACTOR"]) {
-      const result = AccessEntrySchema.safeParse({
-        endpointId: "ep-1",
-        actorType,
-        actorRef: "*",
-        allowed: true,
-      });
-      expect(result.error?.issues.map((issue) => issue.path)).toEqual([
-        ["actorRef"],
-      ]);
-    }
-  });
-
-  it("rejects missing allowed field", () => {
-    expect(() =>
-      AccessEntrySchema.parse({
-        endpointId: "ep-1",
-        actorType: "SERVICE",
-        actorRef: "svc-1",
-        description: "",
-      }),
-    ).toThrow();
-  });
-
-  it("rejects an unknown actorType", () => {
-    expect(() =>
-      AccessEntrySchema.parse({
-        endpointId: "ep-1",
-        actorType: "ROBOT",
-        actorRef: "svc-1",
-        allowed: true,
-      }),
-    ).toThrow();
-  });
-});
 
 describe("DataTypeSchema", () => {
   it("parses a complex type", () => {
@@ -561,30 +399,68 @@ describe("VariableSchema", () => {
   });
 });
 
-describe("ProcessSchema", () => {
-  it("parses a valid process", () => {
-    const data = {
-      name: "handleSignup",
-      description: "handles user signup",
-      serviceId: "svc-1",
-    };
-    expect(ProcessSchema.parse(data)).toEqual(data);
+describe("FunctionSchema", () => {
+  it("parses a function with and without its types", () => {
+    const data = { name: "handleSignup", description: "handles user signup", serviceId: "svc-1" };
+    expect(FunctionSchema.parse(data)).toEqual(data);
+    const typed = { ...data, inputDataTypeId: "dt-in", outputDataTypeId: "dt-out" };
+    expect(FunctionSchema.parse(typed)).toEqual(typed);
   });
 
-  it("leaves the existence of the service to the specification", () => {
-    expect(() => ProcessSchema.parse({ name: "x", description: "" })).toThrow();
-    const processes: Record<
-      string,
-      { serviceId?: string; name: string; description: string }
-    > = {
-      none: { name: "a", description: "" },
-      lost: { name: "c", description: "", serviceId: "svc-gone" },
-      fine: { name: "e", description: "", serviceId: "svc-1" },
+  it("leaves the existence of the service and the types to the specification", () => {
+    expect(() => FunctionSchema.parse({ name: "x", description: "" })).toThrow();
+    const functions: Record<string, { serviceId?: string; inputDataTypeId?: string; outputDataTypeId?: string }> = {
+      none: {},
+      lost: { serviceId: "svc-gone" },
+      fine: { serviceId: "svc-1", inputDataTypeId: "dt", outputDataTypeId: "dt-gone" },
     };
-    expect(processIssues({ processes, services: { "svc-1": {} } })).toEqual([
-      [["none", "serviceId"], "Process names a service that does not exist"],
-      [["lost", "serviceId"], "Process names a service that does not exist"],
+    expect(functionIssues({ functions, services: { "svc-1": {} }, dataTypes: { dt: {} } })).toEqual([
+      [["none", "serviceId"], "Function names a service that does not exist"],
+      [["lost", "serviceId"], "Function names a service that does not exist"],
+      [["fine", "outputDataTypeId"], "Function names an output data type that does not exist"],
     ]);
+  });
+});
+
+describe("ActorSchema", () => {
+  it("parses the three identities and refuses a named one", () => {
+    expect(ActorSchema.safeParse({ name: "World", identity: { kind: "public" } }).success).toBe(true);
+    expect(ActorSchema.safeParse({ name: "Signed in", identity: { kind: "authenticated" } }).success).toBe(true);
+    expect(ActorSchema.safeParse({ name: "Admin", identity: { kind: "role", role: "admin" } }).success).toBe(true);
+    expect(ActorSchema.safeParse({ name: "Admin", identity: { kind: "role", role: "no spaces" } }).success).toBe(false);
+    expect(ActorSchema.safeParse({ name: "Admin", identity: { kind: "named" } }).success).toBe(false);
+  });
+});
+
+describe("WorkloadSchema", () => {
+  it("takes a folder name and at least one service; a service is in at most one workload", () => {
+    expect(WorkloadSchema.safeParse({ name: "shop", serviceIds: ["a"] }).success).toBe(true);
+    expect(WorkloadSchema.safeParse({ name: "Shop", serviceIds: ["a"] }).success).toBe(false);
+    expect(WorkloadSchema.safeParse({ name: "shop", serviceIds: [] }).success).toBe(false);
+    expect(
+      workloadIssues({
+        services: { a: {}, b: {} },
+        workloads: { w1: { name: "one", serviceIds: ["a"] }, w2: { name: "one", serviceIds: ["a", "c"] } },
+      }),
+    ).toEqual([
+      [["w2", "name"], "Two workloads have the same name"],
+      [["w2", "serviceIds", "0"], "A service is in at most one workload"],
+      [["w2", "serviceIds", "1"], "Workload names a service that does not exist"],
+    ]);
+    expect(workloadOf({ workloads: { w1: { name: "one", serviceIds: ["a"] } } }, "a")).toBe("w1");
+    expect(workloadOf({ workloads: {} }, "b")).toBe("b");
+  });
+});
+
+describe("FlowSchema", () => {
+  it("parses nodes and edges and refuses a node without a position", () => {
+    const flow = {
+      name: "Checkout",
+      nodes: { a: { ref: { type: "endpoint" as const, id: "e-1" }, position: pos } },
+      edges: { x: { connectionId: "cn_abc", fromNode: "a", toNode: "a" } },
+    };
+    expect(FlowSchema.parse(flow)).toEqual(flow);
+    expect(FlowSchema.safeParse({ ...flow, nodes: { a: { ref: { type: "endpoint", id: "e-1" } } } }).success).toBe(false);
   });
 });
 
@@ -760,9 +636,9 @@ describe("PluginReferenceSchema", () => {
       services: {},
       events: {},
       endpoints: {},
-      workflows: {},
-      processes: {},
-      accessControlAllowList: {},
+      functions: {},
+      connections: {},
+      flows: {},
       variableServiceAssociations: {},
       endpointResponseDataTypeAssociations: {},
     };
@@ -783,9 +659,9 @@ describe("PluginReferenceSchema", () => {
       services: {},
       events: {},
       endpoints: {},
-      workflows: {},
-      processes: {},
-      accessControlAllowList: {},
+      functions: {},
+      connections: {},
+      flows: {},
       variableServiceAssociations: {},
       endpointResponseDataTypeAssociations: {},
       plugins: [reference],
@@ -794,210 +670,6 @@ describe("PluginReferenceSchema", () => {
     expect(ProjectSpecificationSchema.parse(withPlugins).plugins).toEqual([
       reference,
     ]);
-  });
-});
-
-describe("WorkflowConnectorSchema", () => {
-  it("parses a valid connector", () => {
-    const data = { originId: "el-1", destinationId: "el-2" };
-    expect(WorkflowConnectorSchema.parse(data)).toEqual(data);
-  });
-});
-
-describe("WorkflowEndpointElementSchema", () => {
-  it("parses a valid endpoint element", () => {
-    const data = {
-      type: "endpoint" as const,
-      endpointId: "ep-1",
-      position: pos,
-    };
-    expect(WorkflowEndpointElementSchema.parse(data).endpointId).toBe("ep-1");
-  });
-
-  it("rejects wrong type literal", () => {
-    expect(() =>
-      WorkflowEndpointElementSchema.parse({
-        type: "event",
-        endpointId: "ep-1",
-        position: pos,
-      }),
-    ).toThrow();
-  });
-});
-
-describe("WorkflowEventElementSchema", () => {
-  it("parses a valid event element", () => {
-    const data = {
-      type: "event" as const,
-      eventId: "evt-1",
-      eventType: "start" as const,
-      position: pos,
-    };
-    expect(WorkflowEventElementSchema.parse(data).eventId).toBe("evt-1");
-  });
-
-  it("rejects invalid eventType", () => {
-    expect(() =>
-      WorkflowEventElementSchema.parse({
-        type: "event",
-        eventId: "evt-1",
-        eventType: "unknown",
-        position: pos,
-      }),
-    ).toThrow();
-  });
-});
-
-describe("WorkflowActorElementSchema", () => {
-  it("parses a valid actor element", () => {
-    const data = {
-      type: "actor" as const,
-      name: "Customer",
-      description: "",
-      position: pos,
-    };
-    expect(WorkflowActorElementSchema.parse(data).name).toBe("Customer");
-  });
-
-  it("rejects wrong type literal", () => {
-    expect(() =>
-      WorkflowActorElementSchema.parse({
-        type: "endpoint",
-        name: "x",
-        description: "",
-        position: pos,
-      }),
-    ).toThrow();
-  });
-});
-
-describe("WorkflowProcessElementSchema", () => {
-  it("parses a valid process element", () => {
-    const data = {
-      type: "process" as const,
-      processId: "proc-1",
-      position: pos,
-    };
-    expect(WorkflowProcessElementSchema.parse(data).processId).toBe("proc-1");
-  });
-
-  it("rejects missing processId", () => {
-    expect(() =>
-      WorkflowProcessElementSchema.parse({ type: "process", position: pos }),
-    ).toThrow();
-  });
-});
-
-describe("WorkflowElementSchema (union)", () => {
-  it("parses an endpoint element", () => {
-    const data = {
-      type: "endpoint" as const,
-      endpointId: "ep-1",
-      position: pos,
-    };
-    expect(WorkflowElementSchema.parse(data)).toMatchObject({
-      type: "endpoint",
-    });
-  });
-
-  it("parses an event element", () => {
-    const data = {
-      type: "event" as const,
-      eventId: "evt-1",
-      eventType: "end" as const,
-      position: pos,
-    };
-    expect(WorkflowElementSchema.parse(data)).toMatchObject({ type: "event" });
-  });
-
-  it("parses a process element", () => {
-    const data = {
-      type: "process" as const,
-      processId: "proc-1",
-      position: pos,
-    };
-    expect(WorkflowElementSchema.parse(data)).toMatchObject({
-      type: "process",
-    });
-  });
-
-  it("parses an actor element", () => {
-    const data = {
-      type: "actor" as const,
-      name: "Admin",
-      description: "",
-      position: pos,
-    };
-    expect(WorkflowElementSchema.parse(data)).toMatchObject({ type: "actor" });
-  });
-
-  it("rejects unknown type", () => {
-    expect(() =>
-      WorkflowElementSchema.parse({ type: "unknown", position: pos }),
-    ).toThrow();
-  });
-});
-
-describe("EventTypeSchema", () => {
-  it("accepts start", () => {
-    expect(EventTypeSchema.parse("start")).toBe("start");
-  });
-
-  it("accepts end", () => {
-    expect(EventTypeSchema.parse("end")).toBe("end");
-  });
-
-  it("accepts intermediate", () => {
-    expect(EventTypeSchema.parse("intermediate")).toBe("intermediate");
-  });
-
-  it("rejects invalid value", () => {
-    expect(() => EventTypeSchema.parse("begin")).toThrow();
-  });
-});
-
-describe("WorkflowPatternSchema", () => {
-  it("accepts valid patterns", () => {
-    expect(WorkflowPatternSchema.parse("actor-endpoint-service")).toBe(
-      "actor-endpoint-service",
-    );
-    expect(WorkflowPatternSchema.parse("service-triggers-event")).toBe(
-      "service-triggers-event",
-    );
-  });
-
-  it("rejects invalid pattern", () => {
-    expect(() => WorkflowPatternSchema.parse("unknown-pattern")).toThrow();
-  });
-});
-
-describe("WorkflowInteractionTypeSchema", () => {
-  it("accepts calls, triggers, starts", () => {
-    expect(WorkflowInteractionTypeSchema.parse("calls")).toBe("calls");
-    expect(WorkflowInteractionTypeSchema.parse("triggers")).toBe("triggers");
-    expect(WorkflowInteractionTypeSchema.parse("starts")).toBe("starts");
-  });
-
-  it("rejects invalid value", () => {
-    expect(() => WorkflowInteractionTypeSchema.parse("fires")).toThrow();
-  });
-});
-
-describe("WorkflowSchema", () => {
-  it("parses a minimal workflow", () => {
-    const data = {
-      name: "Flow",
-      description: "",
-      elements: {},
-      connectors: {},
-    };
-    expect(WorkflowSchema.parse(data).name).toBe("Flow");
-  });
-
-  it("rejects missing connectors", () => {
-    expect(() =>
-      WorkflowSchema.parse({ name: "Flow", description: "", elements: {} }),
-    ).toThrow();
   });
 });
 
@@ -1052,9 +724,9 @@ describe("ProjectSpecificationSchema", () => {
     services: {},
     events: {},
     endpoints: {},
-    workflows: {},
-    processes: {},
-    accessControlAllowList: {},
+    functions: {},
+    connections: {},
+    flows: {},
     variableServiceAssociations: {},
     endpointResponseDataTypeAssociations: {},
     slug: "my-project",

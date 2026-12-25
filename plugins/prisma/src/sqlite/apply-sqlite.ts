@@ -1,5 +1,4 @@
-import { HELPERS, applyModuleRegistration, mergeImports, readImports, withImports, type DatabaseFile, type PluginContext } from '@genara-io/plugin-sdk';
-import { inUnit, type Unit } from '../units';
+import { applyModuleRegistration, type AppUnit, type DatabaseFile, HELPERS, inUnit, mergeImports, type PluginContext, readImports, withImports } from '@genara-io/plugin-sdk';
 import type { Enums } from './enums';
 import { renderSchema } from './schema';
 
@@ -132,9 +131,9 @@ export function injectClients(source: string, clients: { field: string; type: st
 
 /**
  * The SQLite files an app reaches: for each a Prisma schema and a client service, one global module that provides them all, the clients
- * in the constructor of the services whose workflows reach the file, and the scripts to generate the client and migrate the files.
+ * in the constructor of the services whose connections reach the file, and the scripts to generate the client and migrate the files.
  */
-export async function applySqlite(ctx: PluginContext, unit: Unit, files: DatabaseFile[], total: number, nest: boolean, viaPrisma: boolean): Promise<void> {
+export async function applySqlite(ctx: PluginContext, unit: AppUnit, files: DatabaseFile[], total: number, nest: boolean, viaPrisma: boolean): Promise<void> {
   const at = (path: string) => inUnit(unit, path);
   const names = files.map((file) => file.name);
   const enums = (ctx.specData as { enums?: Enums }).enums ?? {};

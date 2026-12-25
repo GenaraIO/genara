@@ -5,8 +5,9 @@ import type { EnvironmentVariable } from "@/features/environment-variable";
 import type { PluginInstallation } from "@/features/plugin";
 import type { DataTypeResponse, DataTypeResponseField } from "@core/schemas/data-type";
 import type { EventResponse } from "@/features/event";
-import type { CronJobResponse, ProcessResponse } from "@/features/process";
-import type { AccessEntry } from "@core/schemas/access-control";
+import type { CronJobResponse, FunctionResponse } from "@/features/function";
+import type { ActorResponse, WorkloadResponse } from "@core/schemas/connection";
+import type { ElementRefRequest } from "@core/schemas/flow";
 import { MOCK_PROJECTS } from "@/mock/data/projects";
 import { MOCK_SERVICES } from "@/mock/data/services";
 import { MOCK_DATA_TYPES } from "@/mock/data/data-types";
@@ -15,8 +16,29 @@ import { MOCK_ENDPOINTS } from "@/mock/data/endpoints";
 import { MOCK_ENVIRONMENT_VARIABLES } from "@/mock/data/environment-variables";
 import { MOCK_INSTALLATIONS } from "@/mock/data/plugins";
 import { MOCK_PROJECT_ACTIVITY } from "@/mock/data/activity";
-import { MOCK_WORKFLOWS } from "@/mock/data/workflows";
-import type { MockWorkflow } from "@/mock/server/workflows";
+import { MOCK_CONNECTIONS, MOCK_FLOWS } from "@/mock/data/flows";
+
+/** A connection as the graph stores it; its id is derived from its two ends. */
+export type MockConnection = {
+  id: string;
+  from: ElementRefRequest;
+  to: ElementRefRequest;
+  access?: "read" | "readwrite";
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** A flow as stored: nodes and edges, each edge drawing one connection. */
+export type MockFlow = {
+  id: string;
+  name: string;
+  description: string;
+  nodes: { key: string; ref: ElementRefRequest; position: { x: number; y: number } }[];
+  edges: { key: string; connectionId: string; fromNode: string; toNode: string }[];
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+};
 
 export type MockState = {
   projects: ProjectResponse[];
@@ -26,14 +48,16 @@ export type MockState = {
   ruleSets: Record<string, MockRuleSet[]>;
   endpoints: Record<string, EndpointResponse[]>;
   events: Record<string, EventResponse[]>;
-  processes: Record<string, ProcessResponse[]>;
   // Per project slug.
+  functions: Record<string, FunctionResponse[]>;
   cronJobs: Record<string, CronJobResponse[]>;
-  accessEntries: Record<string, AccessEntry[]>;
+  connections: Record<string, MockConnection[]>;
+  actors: Record<string, ActorResponse[]>;
+  workloads: Record<string, WorkloadResponse[]>;
   environmentVariables: Record<string, EnvironmentVariable[]>;
   plugins: Record<string, PluginInstallation[]>;
   activity: Record<string, ActivityFeedEntry[]>;
-  workflows: Record<string, MockWorkflow[]>;
+  flows: Record<string, MockFlow[]>;
   nextId: number;
 };
 
@@ -67,10 +91,12 @@ function createState(): MockState {
     ruleSets: {},
     endpoints: clone(MOCK_ENDPOINTS),
     events: {},
-    processes: {},
+    functions: {},
     cronJobs: {},
-    accessEntries: {},
-    workflows: clone(MOCK_WORKFLOWS),
+    connections: clone(MOCK_CONNECTIONS),
+    actors: {},
+    workloads: {},
+    flows: clone(MOCK_FLOWS),
     environmentVariables: clone(MOCK_ENVIRONMENT_VARIABLES),
     plugins: clone(MOCK_INSTALLATIONS),
     activity: clone(MOCK_PROJECT_ACTIVITY),
@@ -90,8 +116,11 @@ state.deletedProjects ??= [];
 state.environmentVariables ??= clone(MOCK_ENVIRONMENT_VARIABLES);
 state.events ??= {};
 state.cronJobs ??= {};
-state.processes ??= {};
-state.accessEntries ??= {};
+state.functions ??= {};
+state.connections ??= clone(MOCK_CONNECTIONS);
+state.actors ??= {};
+state.workloads ??= {};
+state.flows ??= clone(MOCK_FLOWS);
 state.ruleSets ??= seedRuleSets(state.dataTypes);
 
 export const nextId = (prefix: string): string =>

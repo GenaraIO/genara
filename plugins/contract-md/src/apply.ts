@@ -17,7 +17,7 @@ type EndpointRow = Named & {
   headerDatatypeId?: string;
   formDatatypeId?: string;
 };
-type ProcessRow = Named & { serviceId?: string };
+type FunctionRow = Named & { serviceId?: string; inputDataTypeId?: string; outputDataTypeId?: string };
 type DataTypeRow = Named & { isPredefined?: boolean };
 type FieldRow = Named & { parentDataTypeId?: string; dataTypeId?: string; isRequired?: boolean; isArray?: boolean };
 type EnumRow = Named & { members?: { name: string; value: string | number }[] };
@@ -40,6 +40,12 @@ function typeName(spec: PluginContext['specData'], id: string | undefined): stri
   if (!id) return '';
   const found = (spec.dataTypes as Dict<DataTypeRow>)?.[id];
   return found?.name ?? id;
+}
+
+/** ` (Input) → Output` when the function has types; nothing for one without. */
+function signatureOf(spec: PluginContext['specData'], fn: FunctionRow): string {
+  if (!fn.inputDataTypeId && !fn.outputDataTypeId) return '';
+  return ` (${typeName(spec, fn.inputDataTypeId)}) → ${fn.outputDataTypeId ? typeName(spec, fn.outputDataTypeId) : 'nothing'}`;
 }
 
 function fieldLines(spec: PluginContext['specData'], type: DataTypeRow): string[] {
@@ -82,17 +88,17 @@ function endpointLines(spec: PluginContext['specData'], service: ServiceRow): st
 function contract(ctx: PluginContext): string {
   const spec = ctx.specData;
   const services = rows(spec.services as Dict<ServiceRow>);
-  const processes = Object.values((spec.processes as Dict<ProcessRow>) ?? {});
+  const functions = Object.values((spec.functions as Dict<FunctionRow>) ?? {});
   const types = rows(spec.dataTypes as Dict<DataTypeRow>).filter((type) => !type.isPredefined);
   const enums = rows(spec.enums as Dict<EnumRow>);
   const databases = rows(spec.databases as Dict<Named>);
   const tables = Object.values((spec.tables as Dict<TableRow>) ?? {});
-  const workflows = rows(spec.workflows as Dict<Named>);
+  const flows = rows(spec.flows as Dict<Named>);
   const crons = rows(spec.cronJobs as Dict<CronRow>);
   const tools = rows(spec.externalTools as Dict<Named>);
 
   const serviceBlocks = services.flatMap((service) => {
-    const own = processes.filter((process) => process.serviceId === service.id).sort(byName);
+    const own = functions.filter((fn) => fn.serviceId === service.id).sort(byName);
     return [
       `### ${service.name}${service.baseUrl ? ` (\`${service.baseUrl}\`)` : ''}`,
       '',
@@ -101,9 +107,9 @@ function contract(ctx: PluginContext): string {
       '',
       ...(endpointLines(spec, service).length ? endpointLines(spec, service) : ['—']),
       '',
-      '**Processes**',
+      '**Functions**',
       '',
-      ...(own.length ? own.map((process) => `- ${withText(process.name ?? '', process.description)}`) : ['—']),
+      ...(own.length ? own.map((fn) => `- ${withText(`${fn.name ?? ''}${signatureOf(spec, fn)}`, fn.description)}`) : ['—']),
       '',
     ];
   });
@@ -143,9 +149,9 @@ function contract(ctx: PluginContext): string {
     '',
     ...(databaseBlocks.length ? databaseBlocks : ['—']),
     '',
-    '## Workflows',
+    '## Flows',
     '',
-    ...(workflows.length ? workflows.map((workflow) => `- ${withText(workflow.name ?? '', workflow.description)}`) : ['—']),
+    ...(flows.length ? flows.map((flow) => `- ${withText(flow.name ?? '', flow.description)}`) : ['—']),
     '',
     '## Scheduled jobs',
     '',
@@ -169,7 +175,7 @@ function verifyTask(): string {
     '1. Read `genara/CONTRACT.md` top to bottom.',
     '2. For every endpoint, find its route and handler in the code. Check method, path, request and response shape.',
     '3. For every data type, enum and table, find its class, schema or migration. Check the fields.',
-    '4. For every process, workflow and scheduled job, find the code that does what the line says.',
+    '4. For every function, flow and scheduled job, find the code that does what the line says.',
     '5. Look the other way: list routes, tables and jobs in the code that the contract does not name.',
     '',
     '## Report',

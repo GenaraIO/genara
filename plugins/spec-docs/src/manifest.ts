@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/spec-docs',
-  version: '0.15.0',
+  version: '0.16.0',
   displayName: 'Architecture document',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -12,7 +12,7 @@ export const manifestSource = defineManifest({
   vendor: 'Genara',
   category: 'foundation',
   docsUrl: 'https://mermaid.js.org/syntax/flowchart.html',
-  engines: { genara: '^2.6.0', spec: '^12.0.0' },
+  engines: { genara: '^2.7.0', spec: '^13.0.0' },
   main: 'src/apply.ts',
   ownedPaths: ['docs/ARCHITECTURE.md'],
   dependencies: {},

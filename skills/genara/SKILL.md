@@ -1,6 +1,6 @@
 ---
 name: genara
-description: Build a backend with Genara. Model services, data types, databases, tables and endpoints with the genara command line, render the code, then write the logic in the generated files. Use when a task says to use Genara, or when the folder holds .genara/project.json.
+description: Build a backend with Genara. Model services, data types, databases, tables, endpoints, functions and their connections with the genara command line, render the code, then write the logic in the generated files. Use when a task says to use Genara, or when the folder holds .genara/project.json.
 compatibility: Needs the genara command line (npm @genara-io/cli, installed globally; never `npx genara`), node and bun on the PATH.
 ---
 
@@ -38,13 +38,23 @@ Genara turns a model of the system into code. You change the model with `genara 
    5. Endpoints, every one the task needs: `genara model endpoints create --service <service> --name 'create book' --method POST --path /books --body-datatype-id BookInput --response-data-types '{"httpStatusCode":201,"dataTypeId":"Book"}'`.
       A path parameter needs its own data type: `--path-param-datatype-id BookId`.
       Do not skip this step. A service without endpoints renders as an empty app with no routes and no database client.
-   6. Give the service access to the database: `genara model databases link shop --service <service> --access readwrite`.
-      This works only after step 5: a service without an endpoint is refused. Without the link the service gets no database
-      client and no models.
+   6. Functions, when an endpoint hands work to a unit of its own: `genara model functions create --service <service> --name 'charge card' --input-data-type-id ChargeInput --output-data-type-id Receipt`.
+      Give the input and output types: a function called from another workload is a remote call and needs them.
+   7. Connections say who may call or access what. They hold all access. Connect each endpoint or function to what it uses:
+      `genara model connections 'POST /books' shop --access readwrite --flow 'create book'`.
+      An end is an endpoint (`POST /books`, or `orders:POST /books` when two services share the path), a function, an
+      event, a cron job, a database, an external tool or an actor, by name or id. A service is never an end:
+      `genara model connections <caller> <service> --all` connects the caller to each endpoint and function of the service.
+      An endpoint nobody is connected to is closed. `World` makes one public: `genara model connections World 'GET /books' --flow 'browse books'`.
+      `Signed in` lets any signed-in caller in; `genara model actors create --name admin` adds a role.
+      Name a flow with `--flow`: a flow is the readable view of one data flow, made on first use. A connection that no
+      flow draws is a warning. Without a database connection the service gets no database client and no models.
+   8. Workloads, only when several services run as one process: `genara model workloads create --name shop --services orders billing`.
+      A service in no workload runs on its own.
 4. Run `genara pull` in the project folder. It lists every file it wrote. `genara watch` pulls again on every model change.
    The service lands in `services/<service>/`, the database in `databases/<database>/`. The render writes no business logic.
    When the pull prints a `warning:`, the model lacks a part. Run the command the warning names, pull again, and only then
-   write code. An empty controller or a schema with only a datasource means a missing endpoint or link, not a broken render.
+   write code. An empty controller or a schema with only a datasource means a missing endpoint or connection, not a broken render.
 5. Write the logic in the generated files.
 
 ## Change a project

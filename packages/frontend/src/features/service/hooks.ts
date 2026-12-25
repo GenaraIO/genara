@@ -2,6 +2,7 @@
 
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { qk } from "@/api/queryKeys";
+import { refreshElements } from "@/api/refreshElements";
 import {
   createService,
   deleteService,
@@ -56,12 +57,7 @@ export function useServiceVersions(projectId: string, serviceId: string) {
 
 export function useServiceMutations(projectId: string) {
   const queryClient = useQueryClient();
-  // Invalidating the list prefix also covers the per-service detail queries.
-  const invalidate = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: qk.services(projectId) }),
-      queryClient.invalidateQueries({ queryKey: qk.serviceCanDeletePrefix(projectId) }),
-    ]);
+  const invalidate = () => refreshElements(queryClient, projectId);
 
   const create = useMutation({
     mutationFn: (data: CreateServiceRequest) => createService(projectId, data),
@@ -80,28 +76,18 @@ export function useServiceMutations(projectId: string) {
     onSuccess: invalidate,
   });
 
-  // The service goes with its endpoints and processes and leaves the workflows, so those lists refresh too.
+  // The service goes with its endpoints, functions and connections and leaves the flows.
   const removeWithContents = useMutation({
     mutationFn: (vars: { id: string; plan: string }) => deleteService(projectId, vars.id, vars.plan),
-    onError: () => queryClient.invalidateQueries({ queryKey: qk.serviceCanDeletePrefix(projectId) }),
-    onSuccess: () => {
-      invalidate();
-      queryClient.invalidateQueries({ queryKey: qk.workflows(projectId) });
-      queryClient.invalidateQueries({ queryKey: qk.endpointsPrefix(projectId) });
-      queryClient.invalidateQueries({ queryKey: qk.projectProcesses(projectId) });
-      queryClient.invalidateQueries({ queryKey: qk.accessMatrix(projectId) });
-    },
+    onSettled: invalidate,
   });
 
-  // A copy brings endpoints, processes and variable links along, so those lists refresh too.
+  // A copy brings variable links along.
   const duplicate = useMutation({
     mutationFn: (id: string) => duplicateService(projectId, id),
     onSuccess: () => {
       invalidate();
-      queryClient.invalidateQueries({ queryKey: qk.endpointsPrefix(projectId) });
-      queryClient.invalidateQueries({ queryKey: qk.projectProcesses(projectId) });
       queryClient.invalidateQueries({ queryKey: qk.environmentVariables(projectId) });
-      queryClient.invalidateQueries({ queryKey: qk.accessMatrix(projectId) });
     },
   });
 

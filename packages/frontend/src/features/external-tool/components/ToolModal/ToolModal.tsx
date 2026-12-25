@@ -5,15 +5,17 @@ import { useEntityForm } from "@/features/drafts";
 import { translate, useT } from "@/i18n";
 import type { ExternalToolResponse } from "@core/schemas/external-tool";
 import { useExternalToolMutations } from "../../hooks";
+import DeleteToolDialog from "../DeleteToolDialog/DeleteToolDialog";
 
 type Props = {
   projectId: string;
   tool?: ExternalToolResponse;
   onClose: () => void;
   onCreated?: (tool: ExternalToolResponse) => void;
+  onDeleted?: () => void;
 };
 
-export default function ToolModal({ projectId, tool, onClose, onCreated }: Props) {
+export default function ToolModal({ projectId, tool, onClose, onCreated, onDeleted }: Props) {
   const t = useT("pages");
   const tCommon = useT("common");
   const isEdit = Boolean(tool);
@@ -69,6 +71,21 @@ export default function ToolModal({ projectId, tool, onClose, onCreated }: Props
           </Textbox.Root>
         </Modal.Body>
         <Modal.Footer>
+          {tool && (
+            <Modal.Delete disabled={form.isSubmitting}>
+              {(close) => (
+              <DeleteToolDialog
+                projectId={projectId}
+                tool={tool}
+                onClose={close}
+                onDeleted={() => {
+                  form.close();
+                  onDeleted?.();
+                }}
+              />
+            )}
+            </Modal.Delete>
+          )}
           <Modal.Actions>
             <button type="button" className="secondary-button medium-button" onClick={form.close}>
               {tCommon("action.cancel")}

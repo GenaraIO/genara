@@ -1,6 +1,7 @@
 import type { ProjectSpecification } from '@genara-io/model';
 import type { TransitionContext } from '@genara-io/plugin-sdk';
 import { AppliedPluginsView, configFor, type ApplyStackInput, type PluginRunReport } from './apply.js';
+import { matchIds } from './match-ids.js';
 import { orderPlugins, validateStack } from './order.js';
 import { matchesOwnedPath } from './owned-paths.js';
 import { normalizePath } from './workspace.js';
@@ -20,7 +21,8 @@ export type TransitionStackResult = {
 
 /**
  * The step from `before` to `specData`, root to leaf like a render. Only plugins with a
- * transition() take part; each may only create files under its own appendPaths, once.
+ * transition() take part; each may only create files under its own appendPaths, once. A table that only got a new id is the
+ * same table to them (matchIds).
  */
 export async function transitionStack(input: TransitionStackInput): Promise<TransitionStackResult> {
   const manifests = input.plugins.map((plugin) => plugin.manifest);
@@ -29,6 +31,7 @@ export async function transitionStack(input: TransitionStackInput): Promise<Tran
   errors.push(...orderErrors);
   if (errors.length > 0) return { ordered: [], files: [], reports: {}, errors };
 
+  const before = input.before && matchIds(input.before, input.specData);
   const applied = new AppliedPluginsView(input.plugins);
   const byId = new Map(input.plugins.map((plugin) => [plugin.manifest.id, plugin]));
   const files = new Map<string, { content: string; pluginId: string }>();
@@ -52,7 +55,7 @@ export async function transitionStack(input: TransitionStackInput): Promise<Tran
 
     for (const run of runs) {
       const ctx: TransitionContext = {
-        before: input.before,
+        before,
         spec: input.spec,
         specData: input.specData,
         ...(run.serviceId === undefined ? {} : { serviceId: run.serviceId }),

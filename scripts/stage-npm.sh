@@ -2,7 +2,7 @@
 # Stages every package folder whose version npm lacks (npm stage publish); a maintainer makes it public with 2FA:
 # npm stage approve <stage-id>, or Approve under Staged Packages on npmjs.com. npm-publish.yml runs this.
 #
-#   bash scripts/stage-npm.sh <title> <folder>...    DRY_RUN=true stages nothing
+#   bash scripts/stage-npm.sh <title> <folder>...    DRY_RUN=true stages nothing; NPM_TAG is the dist-tag (latest)
 #
 # Versions already on npm or already staged are skipped, so running it again is safe. A package npm does not know
 # yet is refused: trusted publishing is set up per package on npmjs.com, which needs a first version by hand.
@@ -14,6 +14,7 @@ shift
 staged=""
 skipped=""
 failed=""
+tag=${NPM_TAG:-latest}
 summary=${GITHUB_STEP_SUMMARY:-/dev/stdout}
 
 for dir in "$@"; do
@@ -36,9 +37,9 @@ for dir in "$@"; do
     failed="$failed $name@$version"
     continue
   fi
-  flags=(--access public --provenance)
+  flags=(--access public --provenance --tag "$tag")
   [ "${DRY_RUN:-false}" = "true" ] && flags+=(--dry-run)
-  echo "::group::npm stage publish $name@$version"
+  echo "::group::npm stage publish $name@$version --tag $tag"
   # bun packs it: a workspace:^ dependency becomes ^<version of that package>, which npm would publish verbatim.
   packed=$(mktemp -d)
   tarball="$packed/$(cd "$dir" && bun pm pack --destination "$packed" --quiet | tail -1 | xargs basename)"
@@ -62,7 +63,7 @@ done
   echo "## $title"
   [ "${DRY_RUN:-false}" = "true" ] && echo "_dry run: nothing was staged_"
   echo
-  echo "Staged:${staged:- nothing}"
+  echo "Staged under the dist-tag $tag:${staged:- nothing}"
   if [ -n "$staged" ] && [ "${DRY_RUN:-false}" != "true" ]; then
     echo
     echo "Make them public with 2FA, in this order: Staged Packages on npmjs.com, or \`npm stage list <name>\` and \`npm stage approve <stage-id>\`."

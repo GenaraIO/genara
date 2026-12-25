@@ -5,7 +5,7 @@ import { useDataTypes } from "@/features/data-type";
 // The leaf, not the barrel: the barrel pulls the table editor, which imports this feature back (import cycle).
 import { useResources } from "@/features/database/hooks";
 import { useExternalTools } from "@/features/external-tool";
-import { useCronJobs } from "@/features/process";
+import { useCronJobs } from "@/features/function";
 import { useServices } from "@/features/service";
 import { dataTypesUsingPluginStyles } from "../../contributions";
 import { enabledDependentsOf } from "../../dependents";

@@ -2,10 +2,10 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { useDataDir } from '../use-data-dir';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-oss-export-routes-'));
-process.env.GENARA_DATA_DIR = dir;
-process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
+useDataDir(dir);
 process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 process.env.GENARA_HOME = join(dir, 'home');
 process.env.GENARA_REGISTRY_URL = '';
@@ -13,7 +13,7 @@ process.env.GENARA_REGISTRY_URL = '';
 const PLUGINS = resolve(import.meta.dir, 'fixtures/plugins');
 const { prepareData } = await import('../../src/server/data');
 const { call, createTestProject, bodyOf } = await import('../modeling/api-call');
-const { getDb } = await import('../../src/db');
+const { readProjectFolder } = await import('../../src/project-folder-db');
 
 type Run = { id: string; status: string; errorCode?: string };
 type Page = { runs: { status: string; fileCount?: number; log: { kind: string }[] }[]; counts: { all: number; succeeded: number }; total: number };
@@ -31,11 +31,11 @@ async function waitForRun(id: string): Promise<Run> {
 }
 
 beforeAll(async () => {
-  await prepareData(['genara-db']);
+  await prepareData();
   const project = await createTestProject('Exports');
   projectId = project.id;
-  folder = (await getDb().project.findUniqueOrThrow({ where: { id: projectId } })).folder_path;
-  await call('POST', 'plugin/local', { path: PLUGINS });
+  folder = await readProjectFolder(projectId);
+  await call('POST', 'local/plugins', { path: PLUGINS });
   expect((await call('PATCH', `project/${project.slug}/plugins/genara/monorepo-base`, { enabled: true })).status).toBe(200);
 });
 

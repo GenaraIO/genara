@@ -1,13 +1,13 @@
 import { describe, expect, it } from "bun:test";
-import { CronJobSchema, ProcessSchema, WorkflowSchema, displayNameType } from "@/types/index.js";
+import { CronJobSchema, FlowSchema, FunctionSchema, displayNameType } from "@/types/index.js";
 
 const entries = {
-  workflow: (name: string) => WorkflowSchema.safeParse({ name, elements: {}, connectors: {} }),
-  process: (name: string) => ProcessSchema.safeParse({ name, description: "", serviceId: "svc-1" }),
+  flow: (name: string) => FlowSchema.safeParse({ name, nodes: {}, edges: {} }),
+  function: (name: string) => FunctionSchema.safeParse({ name, description: "", serviceId: "svc-1" }),
   "cron job": (name: string) => CronJobSchema.safeParse({ name, schedule: "0 3 * * *" }),
 };
 
-describe("the name of a workflow, process and cron job takes what the platform takes", () => {
+describe("the name of a flow, function and cron job takes what the platform takes", () => {
   it.each(["Datentyp ändern", "Bestellung prüfen", "Größe", "Café crème", "注文", "order-sync", "a+b", "_draft", "Ship 🚀"])("accepts %p", (name) => {
     expect(displayNameType.safeParse(name).success).toBe(true);
     for (const parse of Object.values(entries)) expect(parse(name).success).toBe(true);

@@ -74,27 +74,6 @@
   padding-top: 16px;
 }
 
-.grant {
-  align-items: flex-end;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.grantSelect {
-  flex: 0 1 320px;
-  min-width: 200px;
-}
-
-.grantKey {
-  flex: 0 1 260px;
-  min-width: 180px;
-}
-
-.cardAction {
-  margin-left: auto;
-}
-
 .error {
   color: var(--destructive);
   font-size: 13px;

@@ -25,7 +25,7 @@ describe("ServiceSchema baseUrl", () => {
     ).toThrow();
   });
 
-  it("is spec 12.1.0", () => {
-    expect(SPEC_VERSION).toBe("12.1.0");
+  it("is spec 13.0.0", () => {
+    expect(SPEC_VERSION).toBe("13.0.0");
   });
 });

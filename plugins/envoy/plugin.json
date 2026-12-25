@@ -1,17 +1,17 @@
 {
   "manifestVersion": 2,
   "id": "genara/envoy",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "displayName": "Front door (Envoy)",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
-  "description": "One stock Envoy as the single origin in front of every exposed service: it routes /<workload>/… to each one and strips identity headers. An endpoint an actor reaches in a workflow is public; every other path gets 403 until an authorization plugin wires ext_authz in. Per service: one workload may be served at / (catchAll), session-keyed paths may keep the cookie (cookiePrefixes). Additional hosts reach the same origin. Spans go to the collector globalEnv.OTEL_EXPORTER_OTLP_ENDPOINT names.",
+  "description": "One stock Envoy as the single origin in front of every exposed service: it routes /<workload>/… to each one and strips identity headers. An endpoint World (the public actor) may call is public; every other path gets 403 until an authorization plugin wires ext_authz in. Per service: one workload may be served at / (catchAll), session-keyed paths may keep the cookie (cookiePrefixes). Additional hosts reach the same origin. Spans go to the collector globalEnv.OTEL_EXPORTER_OTLP_ENDPOINT names.",
   "vendor": "Genara",
   "category": "networking",
   "docsUrl": "https://www.envoyproxy.io/docs/envoy/v1.39.0/",
   "engines": {
-    "genara": "^2.6.0",
-    "spec": "^12.0.0"
+    "genara": "^2.7.0",
+    "spec": "^13.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [

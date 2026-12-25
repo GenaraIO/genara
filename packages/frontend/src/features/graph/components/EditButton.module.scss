@@ -1,0 +1,41 @@
+.labelled {
+  flex-shrink: 0;
+}
+
+// Doubled, so the buttons of a panel around it do not restyle it.
+.pencil.pencil {
+  position: absolute;
+  top: var(--pencil-top, 6px);
+  right: 6px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border-hover);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: all;
+
+  &:hover {
+    border-color: var(--accent-primary);
+    color: var(--text-primary);
+  }
+
+  &:focus-visible {
+    opacity: 1;
+    outline: 2px solid var(--accent-primary);
+  }
+
+  @media (hover: none) {
+    opacity: 1;
+  }
+}
+
+:hover > .pencil.pencil {
+  opacity: 1;
+}

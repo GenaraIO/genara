@@ -82,7 +82,7 @@ const isEmptyList = (segments: string[]) => {
   return Array.isArray(body) && body.length === 0;
 };
 
-// The shared mock data has no events, processes, jobs or tools; one each lets their lists and edit dialogs show.
+// The shared mock data has no events, functions, jobs or tools; one each lets their lists and edit dialogs show.
 function seedSamples() {
   if (samplesSeeded) return;
   samplesSeeded = true;
@@ -95,10 +95,11 @@ function seedSamples() {
       payloadDataTypeId: dataTypes[0].id,
     });
   }
-  if (isEmptyList(["processes"]) && services?.[0]) {
-    callMock("POST", ["services", services[0].id, "processes"], {
+  if (isEmptyList(["functions"]) && services?.[0]) {
+    callMock("POST", ["functions"], {
       name: "Send welcome mail",
       description: "Runs right after sign-up",
+      serviceId: services[0].id,
     });
   }
   if (isEmptyList(["cron-jobs"])) {
@@ -120,7 +121,7 @@ const IN_USE_CODES: Record<string, string> = {
   endpoints: "ERR_ENDPOINT_IN_USE",
   "data-types": "ERR_DATA_TYPE_IN_USE",
   events: "ERR_EVENT_IN_USE",
-  processes: "ERR_PROCESS_IN_USE",
+  functions: "ERR_FUNCTION_IN_USE",
   "cron-jobs": "ERR_CRON_JOB_IN_USE",
   "external-tools": "ERR_EXTERNAL_TOOL_IN_USE",
   databases: "ERR_DATABASE_IN_USE",
@@ -143,14 +144,14 @@ const IN_USE_REFERENCES = {
       ],
     },
     {
-      type: "process",
-      label: "Processes",
+      type: "function",
+      label: "Functions",
       items: [
         { id: "ref-6", label: "Send welcome mail" },
         { id: "ref-7", label: "NATS order.placed" },
       ],
     },
-    { type: "workflow", label: "Workflows", items: [{ id: "ref-8", label: "Checkout" }] },
+    { type: "flow", label: "Flows", items: [{ id: "ref-8", label: "Checkout" }] },
   ],
 };
 

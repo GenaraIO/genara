@@ -105,7 +105,7 @@ export function requireBeforeAction(program: Command, long: string, explain: (co
 /** An option's line in the help: commander's text, with "required" for an option the command cannot run without. */
 export const describeOption = (option: Option): string => {
   // Names are looked up where an id is asked for (names.ts), so the help says so.
-  const text = defaultHelp.optionDescription(option).replace(/^(ids?) of the (services?|data types?|databases?|enums?|events?|rule sets?)\b/, (_match, ids: string, what: string) => `${ids} or ${ids === 'ids' ? 'names' : 'name'} of the ${what}`);
+  const text = defaultHelp.optionDescription(option).replace(/^(ids?) of the (services?|data types?|databases?|enums?|events?|rule sets?|flows?|functions?|actors?|workloads?)\b/, (_match, ids: string, what: string) => `${ids} or ${ids === 'ids' ? 'names' : 'name'} of the ${what}`);
   // --fields takes a field in short too (acceptShortFields).
   if (option.long === '--fields') return `${text}; or in short: item:STRING, 'tags:STRING[]?' (a list, optional), --field once per field`;
   // --project falls back to the project of the folder; its own text says so.
@@ -287,8 +287,8 @@ export function refusal(request: ApiRequest, answer: { status: number; body: unk
   const reason = [body.code, body.message ?? body.error, details].filter(Boolean).join(': ') || JSON.stringify(answer.body).slice(0, 300);
   const explained = explainRefusal({ method: request.method, path: request.path, status: answer.status, body, sent: request.body });
   // A sentence and the next step where the code is known; the API's answer stays in parentheses for scripts and a search.
-  if (explained) return new CliError(CODES[answer.status] ?? 'error', `${explained.message} (${answer.status} ${reason})`, explained.hint);
-  return new CliError(CODES[answer.status] ?? 'error', `${request.method} ${request.path} answered ${answer.status}: ${reason}`);
+  if (explained) return new CliError(CODES[answer.status] ?? 'error', `${explained.message} (${answer.status} ${reason})`, explained.hint, { body: answer.body });
+  return new CliError(CODES[answer.status] ?? 'error', `${request.method} ${request.path} answered ${answer.status}: ${reason}`, undefined, { body: answer.body });
 }
 
 type Page = { data: unknown[]; total: number; page: number; limit: number };

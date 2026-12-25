@@ -1,17 +1,17 @@
 {
   "manifestVersion": 2,
   "id": "genara/nats",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "displayName": "NATS accounts",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
-  "description": "One NATS account per service identity: every stream lives in one STREAMS account, and each service imports only what its workflow arrows draw — publishing an event it emits, pulling and acking its own durable for an event it consumes.",
+  "description": "One NATS account per service identity: every stream lives in one STREAMS account, and each service imports only what its connections draw — publishing an event it emits, pulling and acking its own durable for an event it consumes.",
   "vendor": "Genara",
   "category": "infrastructure",
   "docsUrl": "https://docs.nats.io/learn/security/cross-account",
   "engines": {
-    "genara": "^2.6.0",
-    "spec": "^12.0.0"
+    "genara": "^2.7.0",
+    "spec": "^13.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [

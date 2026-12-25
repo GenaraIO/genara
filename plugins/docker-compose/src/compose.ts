@@ -43,7 +43,7 @@ export function guarantees(graph: Graph, acknowledged: boolean, sqlite: SqliteFi
   const checks: GuaranteeCheck[] = [
     {
       guarantee: 'Service-to-service call',
-      source: 'accessControlAllowList',
+      source: 'connections',
       verdict: hasEdges ? 'met' : 'met',
       note: 'One compose network per edge, so only the pairs the specification allows can reach each other.',
     },
@@ -52,9 +52,9 @@ export function guarantees(graph: Graph, acknowledged: boolean, sqlite: SqliteFi
       source: 'capability:database',
       verdict: unenforced ? 'degraded' : 'met',
       note: volumeOnly
-        ? `A named volume per SQLite file, no database server.${unenforced ? ' Every service that reaches a file can write it, so a read-only arrow is not enforced here.' : ''}`
+        ? `A named volume per SQLite file, no database server.${unenforced ? ' Every service that reaches a file can write it, so a read-only connection is not enforced here.' : ''}`
         : unenforced
-          ? 'A container plus a named volume per database. Every service connected to one logs in as the same user, so a read-only arrow is not enforced here.'
+          ? 'A container plus a named volume per database. Every service connected to one logs in as the same user, so a read-only connection is not enforced here.'
           : 'A container plus a named volume per database.',
     },
     {
@@ -73,11 +73,11 @@ export function guarantees(graph: Graph, acknowledged: boolean, sqlite: SqliteFi
     },
     {
       guarantee: 'Object storage',
-      source: 'buckets + workflow arrows',
+      source: 'buckets + connections',
       verdict: 'met',
       note:
         graph.buckets.length > 0
-          ? 'SeaweedFS with one access key per service; an arrow from a service into a bucket tool gives that service Read, Write and List on it. Single node, no replication, unlike the platform\'s Rook store.'
+          ? 'SeaweedFS with one access key per service; a connection from a service into a bucket tool gives that service Read, Write and List on it. Single node, no replication, unlike the platform\'s Rook store.'
           : 'No buckets.',
     },
     {

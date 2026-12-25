@@ -81,4 +81,17 @@ describe('genara model apply', () => {
     await expect(refused).rejects.toThrow('data-types Order: the input was refused: fields.0.isArray (400 ERR_VALIDATION: fields.0.isArray: Invalid input: expected boolean, received undefined)');
     await expect(refused).rejects.toMatchObject({ code: 'usage', hint: 'See --help.' });
   });
+  it('writes functions flat with their service in the body, and a workload with its services', async () => {
+    const api = fakeApi({
+      [`${P}/services`]: [{ id: 's1', name: 'billing' }, { id: 's2', name: 'orders' }],
+      [`${P}/functions`]: [{ id: 'f1', name: 'charge', serviceId: 's2' } as { id: string; name: string }, { id: 'f2', name: 'refund', serviceId: 's1' } as { id: string; name: string }],
+    });
+    const model = readModelFile('shop.yaml', 'functions:\n  - {service: billing, name: charge, outputDataTypeId: Invoice}\n  - {service: billing, name: refund}\nworkloads:\n  - {name: shop, services: [billing, orders]}\n');
+    const changes = await applyModel(model, 'shop', api.send);
+    // orders has a charge of its own: billing's is new.
+    expect(changes.map((change) => `${change.action} ${change.resource} ${change.name}`)).toEqual(['create workloads shop', 'create functions charge', 'update functions refund']);
+    expect(api.writes.map((write) => `${write.method} ${write.path}`)).toEqual([`POST ${P}/workloads`, `POST ${P}/functions`, `PATCH ${P}/functions/f2`]);
+    expect(api.writes[0]!.body).toEqual({ name: 'shop', serviceIds: ['billing', 'orders'] });
+    expect(api.writes[1]!.body).toEqual({ name: 'charge', outputDataTypeId: 'Invoice', serviceId: 'billing' });
+  });
 });

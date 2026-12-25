@@ -11,7 +11,7 @@ import { PurgeProjectParams } from '../dto/purge-project-params.dto';
 import { PurgeProjectResult } from '../dto/purge-project-result.dto';
 import { RecordHistoryResult } from '../dto/record-history-result.dto';
 import { RecordHistory } from '../dto/record-history.dto';
-import { GenaraDbPrismaService } from '../genara-db.prisma.service';
+import { HistoryDbPrismaService } from '../history-db.prisma.service';
 import { ProjectServiceService } from '../project-service/project-service.service';
 
 type Relation<T> = T;
@@ -20,7 +20,7 @@ type Relation<T> = T;
 export class HistoryServiceService {
   constructor(
     @Inject(forwardRef(() => ProjectServiceService)) private readonly projectService: Relation<ProjectServiceService>,
-    private readonly genaraDbPrisma: GenaraDbPrismaService,
+    private readonly historyDbPrisma: HistoryDbPrismaService,
   ) {}
 
   async changesStream(): Promise<void> {

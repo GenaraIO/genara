@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/agent-tasks',
-  version: '0.12.0',
+  version: '0.13.0',
   displayName: 'Agent tasks',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -12,7 +12,7 @@ export const manifestSource = defineManifest({
   vendor: 'Genara',
   category: 'foundation',
   docsUrl: 'https://www.prisma.io/docs/orm/prisma-migrate/workflows/development-and-production',
-  engines: { genara: '^2.6.0', spec: '^12.0.0' },
+  engines: { genara: '^2.7.0', spec: '^13.0.0' },
   main: 'src/apply.ts',
   ownedPaths: ['genara/tasks/*.md'],
   dependencies: {},

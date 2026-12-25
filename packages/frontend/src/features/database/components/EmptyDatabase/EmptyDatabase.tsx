@@ -149,7 +149,7 @@ export default function EmptyDatabase({ projectId, projectRef, database, tables,
             <p className={styles.nobodyTitle}>{t("nobody.title")}</p>
             <p className={styles.cardText}>{t("nobody.database")}</p>
           </div>
-          <Link className="secondary-button medium-button" href={ROUTES.projectWorkflows(projectRef)}>
+          <Link className="secondary-button medium-button" href={ROUTES.projectFlows(projectRef)}>
             {t("nobody.open")}
           </Link>
         </div>

@@ -2,10 +2,10 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { useDataDir } from '../use-data-dir';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-oss-api-'));
-process.env.GENARA_DATA_DIR = dir;
-process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
+useDataDir(dir);
 process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 
 const { prepareData } = await import('../../src/server/data');
@@ -16,7 +16,7 @@ const call = (method: string, path: string, body: Record<string, unknown> = {}, 
   handleApiRequest({ method, segments: path.split('/').filter(Boolean), query: new URLSearchParams(query), body });
 
 beforeAll(async () => {
-  await prepareData(['genara-db']);
+  await prepareData();
 });
 
 describe('project routes', () => {
@@ -76,6 +76,30 @@ describe('project routes', () => {
     expect(await names('plugins=genara/nestjs&sort=name')).toEqual(['LIST Apple', 'List zebra']);
     expect((await list('search=apple')).data[0]!.pluginIds).toEqual(['genara/nestjs']);
     expect((await list('search=zebra')).facets.pluginIds).toEqual(['027bd348-7ed2-4d31-8ab2-e85d5cf965a9/nestjs', 'genara/nestjs']);
+  });
+
+  it('keeps the tags of a project, each once and lowercase, and filters the list by them', async () => {
+    const make = async (name: string) => ((await call('POST', 'project', { name })).body as { id: string }).id;
+    const billing = await make('Tagged billing');
+    const web = await make('Tagged web');
+    const tag = (id: string, tags: unknown) => call('PATCH', `project/${id}`, { tags });
+    expect(((await tag(billing, ['Payments', 'payments', 'core'])).body as { tags: string[] }).tags).toEqual(['payments', 'core']);
+    await tag(web, ['core']);
+    // Another change leaves them alone.
+    await call('PATCH', `project/${web}`, { description: 'the page' });
+    expect(((await call('GET', `project/${web}`)).body as { tags: string[] }).tags).toEqual(['core']);
+
+    const list = async (query: string) => (await call('GET', 'project', {}, query)).body as { data: { name: string }[]; facets: { tags: string[] } };
+    expect((await list('tags=payments')).data.map((project) => project.name)).toEqual(['Tagged billing']);
+    expect((await list('tags=payments,core&sort=name')).data.map((project) => project.name)).toEqual(['Tagged billing', 'Tagged web']);
+    expect((await list('tags=none')).data).toEqual([]);
+    expect((await list('search=none')).facets.tags).toEqual(['core', 'payments']);
+
+    const refusal = async (tags: unknown) => JSON.stringify((await tag(web, tags)).body);
+    expect(await refusal(['not a tag'])).toContain('ERR_CLIENT_PROJECT_TAG_INVALID');
+    expect(await refusal(['x'.repeat(31)])).toContain('ERR_TAG_TOO_LONG');
+    expect(await refusal(Array.from({ length: 11 }, (_, i) => `t${i}`))).toContain('ERR_MAX_TAGS_EXCEEDED');
+    expect(((await tag(web, [])).body as { tags: string[] }).tags).toEqual([]);
   });
 
   it('finds a project by a name only it has, case ignored, never by a name two share', async () => {

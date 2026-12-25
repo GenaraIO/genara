@@ -4,10 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Download, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { ContextMenu } from "@/components/ui";
-import type { ServiceResponse } from "@/features/service";
+import { DeleteServiceDialog, type ServiceResponse } from "@/features/service";
 import { useT } from "@/i18n";
-import { ROUTES, type ProjectRef } from "@/utils/routes";
-import DeleteServiceDialog from "../DeleteServiceDialog/DeleteServiceDialog";
+import { ROUTES, useAppRouter, type ProjectRef } from "@/utils/routes";
 import type { ServiceActions } from "../shared";
 import styles from "./ServiceHeader.module.scss";
 import shared from "../shared/shared.module.scss";
@@ -67,6 +66,7 @@ function MoreMenu({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => vo
 
 export default function HeaderActions({ projectId, projectRef, service, actions }: Props) {
   const t = useT("serviceDetail");
+  const router = useAppRouter();
   const [deleting, setDeleting] = useState(false);
 
   return (
@@ -74,9 +74,9 @@ export default function HeaderActions({ projectId, projectRef, service, actions 
       {deleting && (
         <DeleteServiceDialog
           projectId={projectId}
-          projectRef={projectRef}
           service={service}
           onClose={() => setDeleting(false)}
+          onDeleted={() => router.toProjectServices(projectRef)}
         />
       )}
       <Link href={ROUTES.projectExport(projectRef)} className={shared.button}>

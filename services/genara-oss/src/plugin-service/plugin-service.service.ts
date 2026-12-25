@@ -33,20 +33,8 @@ export class PluginServiceService {
     throw new NotImplementedException('GET /contributions');
   }
 
-  async listLocalPlugins(): Promise<void> {
-    throw new NotImplementedException('GET /local');
-  }
-
   async publish(body: PublishArtifact): Promise<PublishedVersion> {
     throw new NotImplementedException('POST /publish');
-  }
-
-  async registerLocalPlugin(): Promise<void> {
-    throw new NotImplementedException('POST /local');
-  }
-
-  async removeLocalPlugin(): Promise<void> {
-    throw new NotImplementedException('DELETE /local/:id');
   }
 
   async updateArtifactVersion(): Promise<void> {

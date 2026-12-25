@@ -2,10 +2,10 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { useDataDir } from '../use-data-dir';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-oss-dev-render-'));
-process.env.GENARA_DATA_DIR = dir;
-process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
+useDataDir(dir);
 process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 process.env.GENARA_HOME = join(dir, 'home');
 
@@ -26,7 +26,7 @@ const none = async () => ({ sources: [], folders: [] });
 
 beforeAll(async () => {
   setRegistryFetch(async () => new Response('{}', { status: 404 }));
-  await prepareData(['genara-db']);
+  await prepareData();
   const project = await createTestProject('Dev Render');
   const now = new Date();
   await getDb().pluginInstallation.create({ data: { id: 'pi-dev', project_id: project.id, plugin_id: 'genara/monorepo-base', version: '1.9.0', enabled: true, config: {}, service_ids: [], cron_job_ids: [], database_ids: [], tool_ids: [], created_at: now, updated_at: now } });

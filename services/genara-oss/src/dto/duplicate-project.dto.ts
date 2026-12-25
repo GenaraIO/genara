@@ -1,7 +1,10 @@
-import { IsString, IsOptional, IsBoolean } from 'class-validator';
+import { IsBoolean, IsOptional, IsString } from 'class-validator';
 
 
 export class DuplicateProject {
+  @IsBoolean()
+  @IsOptional()
+  flows?: boolean;
   @IsString()
   @IsOptional()
   name?: string;
@@ -11,9 +14,6 @@ export class DuplicateProject {
   @IsString()
   @IsOptional()
   description?: string;
-  @IsBoolean()
-  @IsOptional()
-  workflows?: boolean;
   @IsString()
   @IsOptional()
   variables?: string;

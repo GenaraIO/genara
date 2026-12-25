@@ -2,16 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { DATABASE_ENGINES, DatabaseSchema, resolveKind, type CollectionField, type DatabaseEngine, type DatabaseKind, type Table } from '@genara-io/model';
 import { getDb } from '../../db';
-import { recordVersion } from '../../history';
+import { recordVersion, transact } from '../../history';
 import { dropCollectionReferences } from '../../modeling/collections';
 import { buildCollectionView, buildDatabaseSnapshot, buildTableView } from '../../modeling/views';
-import { Prisma, type Database } from '../../../../../services/genara-oss/prisma/genara-db/generated/prisma/client';
+import { Prisma, type Database } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { accessLevelSchema, resourceBodySchema, type AccessLevel } from '../../schemas/resource';
 import { pickEngine, readPersistencePlugins } from '../../modeling/database-engines';
-import { drawArrow, readProjectAccess, withdrawArrow, type ArrowTarget } from './access-control';
+import { readProjectAccess } from './graph-support';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
-import { cutDrawnElements } from './workflow-support';
-import { buildBlocked, buildCanDelete, checkDeletePlan, failure, findDrawingWorkflows, isCascade, validateBody, type CanDelete, type ProjectRow } from './support';
+import { cutElements } from './graph-support';
+import { buildBlocked, buildCanDelete, checkDeletePlan, failure, findConnectionGroups, isCascade, validateBody, type CanDelete, type ProjectRow } from './support';
 
 const NOT_FOUND = 'ERR_DATABASE_NOT_FOUND';
 const DEFAULT_VALIDATION = 'strict';
@@ -29,22 +29,22 @@ async function readCounts(db: Db, projectId: string) {
   return { tables: new Map(tables.map((group) => [group.database_id, group._count._all])), collections: new Map(collections.map((group) => [group.database_id, group._count._all])), installed };
 }
 
-type AccessView = { serviceId: string; level: AccessLevel; workflows: { id: string; name: string }[] };
+type AccessView = { serviceId: string; level: AccessLevel; flows: { id: string; name: string }[] };
 
-// What the workflow arrows grant on each database, per database id: the same access the plugins read at render.
+// What the connections grant on each database, per database id: the same access the plugins read at render.
 async function readDatabaseAccess(projectId: string): Promise<Map<string, AccessView[]>> {
   const access = await readProjectAccess(getDb(), projectId);
   const byDatabase = new Map<string, AccessView[]>();
   for (const entry of access.resources) {
     if (entry.kind !== 'database') continue;
-    const view = { serviceId: entry.serviceId, level: entry.level, workflows: entry.workflowIds.map((id) => ({ id, name: access.workflowNames[id] ?? id })) };
+    const view = { serviceId: entry.serviceId, level: entry.level, flows: entry.flowIds.map((id) => ({ id, name: access.flowNames[id] ?? id })) };
     byDatabase.set(entry.resourceId, [...(byDatabase.get(entry.resourceId) ?? []), view]);
   }
   for (const list of byDatabase.values()) list.sort((a, b) => a.serviceId.localeCompare(b.serviceId));
   return byDatabase;
 }
 
-// What the UI lists: the engine of the enabled plugin that serves it (else the legacy one of the kind), the content counts and the access the workflow arrows grant.
+// What the UI lists: the engine of the enabled plugin that serves it (else the legacy one of the kind), the content counts and the access the connections grant.
 function buildDatabaseView(row: Database, counts: Awaited<ReturnType<typeof readCounts>>, access: AccessView[] = []) {
   const kind = resolveKind({ kind: row.kind as DatabaseKind, engine: row.engine as DatabaseEngine });
   const base = { id: row.id, name: row.name, description: row.description, createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(), access };
@@ -95,11 +95,11 @@ async function createDatabase(project: ProjectRow, request: ApiRequest): Promise
   if (validation !== undefined && kind !== 'collection') return failure(400, 'ERR_DATABASE_OPTION_INVALID');
   if (await findNameClash(project.id, name)) return failure(409, 'ERR_DATABASE_NAME_TAKEN');
   const now = new Date();
-  const row = await getDb().$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const made = await tx.database.create({
       data: { id: randomUUID(), project_id: project.id, name, description: description ?? null, ...readKindColumns(kind, validation), created_at: now, updated_at: now },
     });
-    await recordVersion(tx, { projectId: project.id, entityType: 'DATABASE', entityId: made.id, entityName: name, action: 'CREATED', state: buildDatabaseSnapshot(made) });
+    recordVersion(tx, { projectId: project.id, entityType: 'DATABASE', entityId: made.id, entityName: name, action: 'CREATED', state: buildDatabaseSnapshot(made) });
     return made;
   });
   return created(buildDatabaseView(row, { tables: new Map(), collections: new Map(), installed: await readPersistencePlugins(project.id) }));
@@ -116,12 +116,12 @@ async function updateDatabase(project: ProjectRow, id: string, request: ApiReque
     if (!isValidName(name)) return failure(400, 'ERR_RESOURCE_NAME_INVALID');
     if (await findNameClash(project.id, name, id)) return failure(409, 'ERR_DATABASE_NAME_TAKEN');
   }
-  const row = await getDb().$transaction(async (tx) => {
+  const row = await transact(async (tx) => {
     const updated = await tx.database.update({
       where: { id },
       data: { ...(name !== undefined ? { name } : {}), ...(description !== undefined ? { description } : {}), ...(validation !== undefined ? { validation } : {}), updated_at: new Date() },
     });
-    await recordVersion(tx, { projectId: project.id, entityType: 'DATABASE', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildDatabaseSnapshot(updated) });
+    recordVersion(tx, { projectId: project.id, entityType: 'DATABASE', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildDatabaseSnapshot(updated) });
     return updated;
   });
   return ok(await readView(row));
@@ -147,14 +147,14 @@ async function readOutsideLinks(db: Db, projectId: string, id: string) {
 
 async function readCanDelete(project: ProjectRow, id: string, db: Db = getDb()): Promise<CanDelete> {
   const links = await readOutsideLinks(db, project.id, id);
-  const drawing = await findDrawingWorkflows(project.id, [id]);
+  const connected = await findConnectionGroups(project.id, [id]);
   const items = (rows: { id: string; name: string }[]) => rows.map((row) => ({ id: row.id, label: row.name }));
   return buildCanDelete([
     { type: 'table', label: 'Tables', items: items(links.inside) },
     { type: 'collection', label: 'Collections', items: items(links.insideCollections) },
     { type: 'collection-reference', label: 'Collections of other databases with a reference into it', items: items(links.cutCollections) },
     { type: 'foreign-key', label: 'Tables of other databases with a foreign key into it', items: items(links.cutTables) },
-    { type: 'workflow', label: 'Workflows', items: drawing.map((row) => ({ id: row.id, label: row.name })) },
+    ...connected,
   ]);
 }
 
@@ -168,57 +168,32 @@ async function deleteDatabase(project: ProjectRow, id: string, request: ApiReque
     if (refused) return refused;
   }
   const view = await readView(database);
-  await getDb().$transaction(async (tx) => {
-    await cutDrawnElements(tx, project.id, [id]);
+  await transact(async (tx) => {
+    await cutElements(tx, project.id, [id]);
     const links = await readOutsideLinks(tx, project.id, id);
     for (const other of links.cutTables) {
       const kept = (other.foreign_keys as Table['foreignKeys']).filter((key) => !links.tableIds.has(key.targetTableId));
       const updated = await tx.databaseTable.update({ where: { id: other.id }, data: { foreign_keys: kept as Prisma.InputJsonValue, updated_at: new Date() } });
-      await recordVersion(tx, { projectId: project.id, entityType: 'TABLE', entityId: other.id, entityName: other.name, action: 'UPDATED', state: buildTableView(updated) });
+      recordVersion(tx, { projectId: project.id, entityType: 'TABLE', entityId: other.id, entityName: other.name, action: 'UPDATED', state: buildTableView(updated) });
     }
     for (const other of links.cutCollections) {
       const kept = dropCollectionReferences(other.fields as CollectionField[], links.collectionIds);
       const updated = await tx.databaseCollection.update({ where: { id: other.id }, data: { fields: kept as Prisma.InputJsonValue, updated_at: new Date() } });
-      await recordVersion(tx, { projectId: project.id, entityType: 'COLLECTION', entityId: other.id, entityName: other.name, action: 'UPDATED', state: buildCollectionView(updated) });
+      recordVersion(tx, { projectId: project.id, entityType: 'COLLECTION', entityId: other.id, entityName: other.name, action: 'UPDATED', state: buildCollectionView(updated) });
     }
-    for (const table of links.inside) await recordVersion(tx, { projectId: project.id, entityType: 'TABLE', entityId: table.id, entityName: table.name, action: 'DELETED', state: null });
-    for (const collection of links.insideCollections) await recordVersion(tx, { projectId: project.id, entityType: 'COLLECTION', entityId: collection.id, entityName: collection.name, action: 'DELETED', state: null });
+    for (const table of links.inside) recordVersion(tx, { projectId: project.id, entityType: 'TABLE', entityId: table.id, entityName: table.name, action: 'DELETED', state: null });
+    for (const collection of links.insideCollections) recordVersion(tx, { projectId: project.id, entityType: 'COLLECTION', entityId: collection.id, entityName: collection.name, action: 'DELETED', state: null });
     await tx.databaseTable.deleteMany({ where: { project_id: project.id, database_id: id } });
     await tx.databaseCollection.deleteMany({ where: { project_id: project.id, database_id: id } });
-    await recordVersion(tx, { projectId: project.id, entityType: 'DATABASE', entityId: id, entityName: database.name, action: 'DELETED', state: null });
+    recordVersion(tx, { projectId: project.id, entityType: 'DATABASE', entityId: id, entityName: database.name, action: 'DELETED', state: null });
     await tx.database.delete({ where: { id } });
   });
   return ok(view);
 }
 
-const linkBodySchema = z.object({ serviceId: z.string(), access: accessLevelSchema.optional() }).strict();
-const buildTarget = (databaseId: string): ArrowTarget => ({ type: 'database', databaseId });
-const findService = (projectId: string, id: string) => getDb().service.findFirst({ where: { id, project_id: projectId }, select: { id: true } });
-
-// Draws service -> database in "Accesses of <service>", from the service's first endpoint or process; a second link sets the level.
-async function linkDatabase(project: ProjectRow, id: string, request: ApiRequest): Promise<ApiResponse> {
-  const parsed = validateBody(linkBodySchema, request.body);
-  if ('response' in parsed) return parsed.response;
-  const { serviceId, access } = parsed.value;
-  if (!(await findDatabase(project.id, id))) return notFound(NOT_FOUND);
-  if (!(await findService(project.id, serviceId))) return notFound('ERR_SERVICE_NOT_FOUND');
-  const db = getDb();
-  const [endpoints, processes] = await Promise.all([db.endpoint.count({ where: { service_id: serviceId } }), db.process.count({ where: { service_id: serviceId } })]);
-  if (endpoints + processes === 0) return failure(422, 'ERR_SERVICE_HAS_NO_ENDPOINT');
-  return created(await db.$transaction((tx) => drawArrow(tx, project.id, { kind: 'service', serviceId }, buildTarget(id), access ?? 'readwrite')));
-}
-
-// An access ends only with its last arrow: when other workflows still draw it, the access stands and they are named.
-async function unlinkDatabase(project: ProjectRow, id: string, serviceId: string): Promise<ApiResponse> {
-  if (!(await findDatabase(project.id, id))) return notFound(NOT_FOUND);
-  if (!(await findService(project.id, serviceId))) return notFound('ERR_SERVICE_NOT_FOUND');
-  const remaining = await getDb().$transaction((tx) => withdrawArrow(tx, project.id, { kind: 'service', serviceId }, buildTarget(id)));
-  return remaining.length > 0 ? failure(409, 'ERR_ACCESS_DRAWN_IN_WORKFLOWS', { workflows: remaining.join(', ') }) : ok();
-}
-
-/** Answers project/<key>/databases/...; a link is a workflow arrow in "Accesses of <service>", drawn and withdrawn here. */
+/** Answers project/<key>/databases/...; who may access a database is a connection (connections area). */
 export async function handleDatabases(request: ApiRequest, project: ProjectRow): Promise<ApiResponse | null> {
-  const [id, nested, serviceId] = request.segments;
+  const [id, nested] = request.segments;
   const { method } = request;
   if (!id) {
     if (method === 'GET') {
@@ -236,7 +211,5 @@ export async function handleDatabases(request: ApiRequest, project: ProjectRow):
     return method === 'DELETE' ? deleteDatabase(project, id, request) : null;
   }
   if (nested === 'can-delete' && method === 'GET') return (await findDatabase(project.id, id)) ? ok(await readCanDelete(project, id)) : notFound(NOT_FOUND);
-  if (nested === 'links' && !serviceId && method === 'POST') return linkDatabase(project, id, request);
-  if (nested === 'links' && serviceId && method === 'DELETE') return unlinkDatabase(project, id, serviceId);
   return null;
 }

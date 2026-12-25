@@ -145,6 +145,17 @@ describe('the plugin', () => {
     expect(result.files[0]!.content).toContain('CHECK ("kind" IN');
   });
 
+  it('appends nothing when a copy of the model only renewed its ids, and alters in place what changed besides', async () => {
+    const renewed = JSON.parse(JSON.stringify(specOf(before)).replaceAll(/"(d1|[tce]-[\w]+)"/g, '"new-$1"')) as ProjectSpecification;
+    expect(Object.keys(renewed.tables!)).toEqual(Object.keys(before).map((id) => `new-${id}`));
+    expect(await step(specOf(before), renewed)).toMatchObject({ errors: [], files: [] });
+    const users = Object.values(renewed.tables!).find((each) => each.name === 'users')!;
+    users.columns.push({ id: 'c-extra', name: 'extra', type: 'text', nullable: true });
+    const [migration] = (await step(specOf(before), renewed)).files;
+    expect(migration!.content).toContain('"extra"');
+    expect(migration!.content).not.toMatch(/DROP TABLE "(?!users")|CREATE TABLE "(?!new_users")/);
+  });
+
   it('appends one migration for a step, named after the time of the spec, and none when nothing changed', async () => {
     const stricter = table('activity', [column('kind', { enumId: 'e-kind' }), column('note')]);
     const later = new Date('2026-11-26T09:30:00.000Z');

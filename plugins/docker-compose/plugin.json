@@ -1,14 +1,14 @@
 {
   "manifestVersion": 2,
   "id": "genara/docker-compose",
-  "version": "1.41.0",
+  "version": "1.42.0",
   "displayName": "Docker Compose",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
   "description": "Alternative deployment backend: docker compose output that refuses loudly whenever a declared guarantee has no compose equivalent. One container per service, or, with one group of every service in genara/nestjs, one app container plus a container per database. Valkey and pgvector tools go into their own docker-compose.tools.yaml.",
   "vendor": "Genara",
   "category": "deployment",
-  "engines": { "genara": "^2.6.0", "spec": "^12.0.0" },
+  "engines": { "genara": "^2.7.0", "spec": "^13.0.0" },
   "main": "src/apply.ts",
   "ownedPaths": [
     "deployment-config/compose/docker-compose.yaml",
@@ -19,7 +19,7 @@
     "deployment-config/compose/README-tools.md"
   ],
   "dependencies": {},
-  "extends": { "genara/postgresql": "^2.17.0", "genara/mongodb": "^2.17.0", "genara/monolith-sqlite": ">=0.9.0 <0.15.0", "genara/sqlite": ">=0.1.0 <0.7.0", "genara/nestjs": ">=0.7.0 <0.14.0", "genara/prisma": ">=1.0.0 <5.0.0", "genara/alembic": ">=0.5.0 <0.14.0", "genara/goose": ">=0.2.0 <0.11.0", "genara/valkey": ">=0.3.0 <0.13.0", "genara/pgvector": ">=0.3.0 <0.14.0" },
+  "extends": { "genara/postgresql": "^2.17.0", "genara/mongodb": "^2.17.0", "genara/monolith-sqlite": ">=0.9.0 <0.15.0", "genara/sqlite": ">=0.1.0 <0.8.0", "genara/nestjs": ">=0.7.0 <0.15.0", "genara/prisma": ">=1.0.0 <5.0.0", "genara/alembic": ">=0.5.0 <0.14.0", "genara/goose": ">=0.2.0 <0.11.0", "genara/valkey": ">=0.3.0 <0.14.0", "genara/pgvector": ">=0.3.0 <0.15.0" },
   "compatibleWith": {},
   "conflictsWith": ["genara/compose-backend", "genara/compose-tools"],
   "target": "project",

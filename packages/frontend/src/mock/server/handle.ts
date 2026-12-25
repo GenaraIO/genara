@@ -1,5 +1,5 @@
 import { kindOf } from "@/features/database/kinds";
-import { z, type ZodType } from "zod";
+import type { ZodType } from "zod";
 import { flattenFields } from "@/features/collection/model/fields";
 import type { ActivityEntityType, EntityVersion, ProjectResponse } from "@/features/project";
 import {
@@ -10,9 +10,8 @@ import {
 import { createEndpointSchema, updateEndpointSchema } from "@core/schemas/endpoint";
 import { createEventSchema, updateEventSchema } from "@core/schemas/event";
 import type { EventResponse } from "@/features/event";
-import { createCronJobSchema, createProcessSchema, updateCronJobSchema, updateProcessSchema } from "@core/schemas/process";
-import type { CronJobResponse, ProcessResponse } from "@/features/process";
-import { roleNameSchema, type AccessEntry } from "@core/schemas/access-control";
+import { createCronJobSchema, updateCronJobSchema } from "@core/schemas/cron-job";
+import type { CronJobResponse } from "@/features/function";
 import type { SearchResult } from "@core/schemas/search";
 import {
   createEnvironmentVariableSchema,
@@ -23,13 +22,7 @@ import type { EnvironmentVariable } from "@/features/environment-variable";
 import { createServiceSchema, updateServiceSchema } from "@core/schemas/service";
 import { MOCK_DATA_TYPE_REFERENCES } from "@/mock/data/data-type-references";
 import { MOCK_CATALOG, mockPluginVersions } from "@/mock/data/plugins";
-import {
-  loadWorkflowState,
-  saveWorkflowCanvas,
-  storeWorkflowState,
-  workflowPalette,
-  workflowView,
-} from "@/mock/server/workflows";
+import { forgetElement, handleGraph, searchGraph } from "@/mock/server/graph";
 import { mockVersionsFor } from "@/mock/data/activity";
 import { MOCK_COLLECTIONS, MOCK_DATABASES } from "@/mock/data/databases";
 import { MOCK_TABLES } from "@/mock/data/tables";
@@ -87,9 +80,6 @@ const rejected = (schema: ZodType, body: unknown): MockResponse | null => {
 
 const asString = (value: unknown, fallback = ""): string =>
   typeof value === "string" ? value : fallback;
-
-const asRecord = (value: unknown): Record<string, Record<string, unknown>> =>
-  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, Record<string, unknown>>) : {};
 
 const slugify = (name: string): string =>
   name
@@ -243,13 +233,10 @@ function handleServices(
 ): MockResponse {
   const project = findProject(slug);
   const services = (state.services[slug] ??= []);
-  const [serviceId, nested, endpointId, ...processRest] = rest;
+  const [serviceId, nested, endpointId, ...endpointRest] = rest;
 
   if (nested === "endpoints")
-    return handleEndpoints({ method, body }, slug, serviceId, [endpointId, ...processRest]);
-
-  if (nested === "processes")
-    return handleProcesses({ method, body }, slug, { serviceId }, [endpointId, ...processRest]);
+    return handleEndpoints({ method, body }, slug, serviceId, [endpointId, ...endpointRest]);
 
   if (serviceId && nested === "can-delete") {
     if (method !== "GET") return notHandled();
@@ -305,6 +292,10 @@ function handleServices(
 
   if (method === "DELETE") {
     services.splice(index, 1);
+    for (const endpoint of state.endpoints[serviceId] ?? []) forgetElement(slug, endpoint.id);
+    for (const fn of (state.functions[slug] ?? []).filter((each) => each.serviceId === serviceId)) forgetElement(slug, fn.id);
+    state.functions[slug] = (state.functions[slug] ?? []).filter((each) => each.serviceId !== serviceId);
+    for (const workload of state.workloads[slug] ?? []) workload.serviceIds = workload.serviceIds.filter((id) => id !== serviceId);
     delete state.endpoints[serviceId];
     for (const variable of state.environmentVariables[slug] ?? []) {
       variable.serviceIds = variable.serviceIds.filter((id) => id !== serviceId);
@@ -332,10 +323,12 @@ function handleEndpoints(
       : notFound();
   }
 
-  // No CRDT workflow scan in mock mode, so an endpoint is never shown as used in a workflow.
+  // The flows that show the endpoint, as the flow list reads them.
   if (endpointId && action === "lineage") {
     if (method !== "GET") return notHandled();
-    return endpoints.some((endpoint) => endpoint.id === endpointId) ? ok([]) : notFound();
+    if (!endpoints.some((endpoint) => endpoint.id === endpointId)) return notFound();
+    const flows = handleMockRequest({ method: "GET", segments: ["project", slug, "flows"], query: new URLSearchParams(), body: {} }).body as { nodes: { ref: { id: string } }[] }[];
+    return ok(flows.filter((flow) => flow.nodes.some((node) => node.ref.id === endpointId)));
   }
 
   if (!endpointId) {
@@ -374,71 +367,8 @@ function handleEndpoints(
   }
 
   if (method === "DELETE") {
-    endpoints.splice(index, 1);
-    return ok();
-  }
-
-  return notHandled();
-}
-
-// Every process of a project; each runs on one service.
-function listProjectProcesses(slug: string): ProcessResponse[] {
-  return (state.services[slug] ?? []).flatMap((service) => state.processes[service.id] ?? []);
-}
-
-function handleProcesses(
-  { method, body }: Pick<MockRequest, "method" | "body">,
-  slug: string,
-  owner: { serviceId: string },
-  rest: string[],
-): MockResponse {
-  const project = findProject(slug);
-  const processes = (state.processes[owner.serviceId] ??= []);
-  const [id, action] = rest;
-
-  if (id && action === "can-delete") {
-    if (method !== "GET") return notHandled();
-    return processes.some((process) => process.id === id)
-      ? ok({ canDelete: true, references: [] })
-      : notFound();
-  }
-
-  if (!id) {
-    if (method === "GET") return ok(processes);
-    if (method === "POST") {
-      const invalid = rejected(createProcessSchema, body);
-      if (invalid) return invalid;
-
-      const process: ProcessResponse = {
-        id: nextId("proc"),
-        projectId: project?.id ?? slug,
-        serviceId: owner.serviceId,
-        name: asString(body.name, "NewProcess"),
-        description: asString(body.description),
-        createdAt: now(),
-        updatedAt: now(),
-      };
-      processes.push(process);
-      return created(process);
-    }
-    return notHandled();
-  }
-
-  const index = processes.findIndex((process) => process.id === id);
-  if (index === -1) return notFound();
-
-  if (method === "GET") return ok(processes[index]);
-
-  if (method === "PATCH") {
-    const invalid = rejected(updateProcessSchema, body);
-    if (invalid) return invalid;
-
-    processes[index] = { ...processes[index], ...body, updatedAt: now() };
-    return ok(processes[index]);
-  }
-
-  if (method === "DELETE") {
-    processes.splice(index, 1);
+    const [removed] = endpoints.splice(index, 1);
+    if (removed) forgetElement(slug, removed.id);
     return ok();
   }
 
@@ -480,7 +410,8 @@ function handleCronJobs(request: MockRequest, slug: string, rest: string[]): Moc
     return ok(cronJobs[index]);
   }
   if (method === "DELETE") {
-    cronJobs.splice(index, 1);
+    const [removed] = cronJobs.splice(index, 1);
+    if (removed) forgetElement(slug, removed.id);
     return ok();
   }
   return notHandled();
@@ -622,15 +553,15 @@ function handleEvents(
   }
 
   if (method === "DELETE") {
-    events.splice(index, 1);
+    const [removed] = events.splice(index, 1);
+    if (removed) forgetElement(slug, removed.id);
     return ok();
   }
 
   return notHandled();
 }
 
-// No CRDT workflow scan in mock mode: named actors are those on stored entries plus "World".
-// Databases without workflow access: the mock draws no arrows, so every list shows them unused.
+// Databases keep the access they were seeded with: the mock does not derive it from connections.
 const resources: Record<string, ResourceResponse[]> = JSON.parse(JSON.stringify(MOCK_DATABASES)) as Record<string, ResourceResponse[]>;
 const collections: Record<string, CollectionResponse[]> = JSON.parse(JSON.stringify(MOCK_COLLECTIONS)) as Record<string, CollectionResponse[]>;
 
@@ -714,6 +645,7 @@ function handleResources({ method, body, query }: MockRequest, key: string, rest
     tables[slug] = (tables[slug] ?? []).filter((entry) => entry.databaseId !== id);
     collections[slug] = (collections[slug] ?? []).filter((entry) => entry.databaseId !== id);
     const [removed] = list.splice(index, 1);
+    if (removed) forgetElement(slug, removed.id);
     return ok(removed);
   }
   return notHandled();
@@ -734,31 +666,16 @@ function handleExternalTools({ method, body }: MockRequest, slug: string, rest: 
   }
   const index = list.findIndex((entry) => entry.id === id);
   if (index < 0) return notFound();
-  if (rest[1] === "links") return handleToolLinks({ method, body }, list[index]!, rest[2]);
-  if (method === "DELETE") return ok(list.splice(index, 1)[0]);
+  if (method === "DELETE") {
+    const [removed] = list.splice(index, 1);
+    if (removed) forgetElement(slug, removed.id);
+    return ok(removed);
+  }
   if (method === "PATCH") {
     const name = body.name === undefined ? list[index]!.name : String(body.name);
     if (list.some((entry, at) => at !== index && entry.name === name)) return { status: 409, body: { code: "ERR_EXTERNAL_TOOL_NAME_TAKEN" } };
     list[index] = { ...list[index]!, ...body, name, updatedAt: now() };
     return ok(list[index]);
-  }
-  return notHandled();
-}
-
-// Mock mode keeps a tool's callers on the tool itself; the real service draws arrows into a workflow instead.
-function handleToolLinks({ method, body }: Pick<MockRequest, "method" | "body">, tool: ExternalToolResponse, serviceId: string | undefined): MockResponse {
-  const isSame = (entry: ExternalToolResponse["access"][number], ref: string) => entry.actorType === "SERVICE" && entry.actorRef === ref;
-  if (method === "POST") {
-    const ref = String(body.serviceId ?? "");
-    const endpointKey = typeof body.endpointKey === "string" ? body.endpointKey : null;
-    if (!tool.access.some((entry) => isSame(entry, ref) && (entry.endpointKey ?? null) === endpointKey)) {
-      tool.access.push({ actorType: "SERVICE", actorRef: ref, endpointKey, workflows: [] });
-    }
-    return created({ workflowId: "mock-workflow" });
-  }
-  if (method === "DELETE" && serviceId) {
-    tool.access = tool.access.filter((entry) => !isSame(entry, serviceId));
-    return ok();
   }
   return notHandled();
 }
@@ -886,95 +803,6 @@ function handleTables({ method, body, query }: MockRequest, slug: string, rest: 
   return notHandled();
 }
 
-function handleAccessControl(
-  { method, body }: MockRequest,
-  slug: string,
-  rest: string[],
-): MockResponse {
-  const services = state.services[slug] ?? [];
-  const entries = (state.accessEntries[slug] ??= []);
-  const [route, id] = rest;
-
-  if (route === "matrix") {
-    if (method !== "GET") return notHandled();
-
-    const endpoints = services.flatMap((service) =>
-      (state.endpoints[service.id] ?? []).map((endpoint) => ({
-        id: endpoint.id,
-        name: endpoint.name,
-        method: endpoint.method,
-        path: endpoint.path,
-        serviceId: service.id,
-      })),
-    );
-
-    const namedActorRefs = new Set(
-      entries
-        .filter((entry) => entry.actorType === "NAMED_ACTOR")
-        .map((entry) => entry.actorRef),
-    );
-    namedActorRefs.add("World");
-
-    const roleRefs = new Set(entries.filter((entry) => entry.actorType === "ROLE").map((entry) => entry.actorRef));
-
-    const actors = [
-      ...services.map((service) => ({
-        type: "SERVICE" as const,
-        ref: service.id,
-        label: service.name,
-      })),
-      ...[...namedActorRefs].map((ref) => ({
-        type: "NAMED_ACTOR" as const,
-        ref,
-        label: ref,
-      })),
-      { type: "AUTHENTICATED" as const, ref: "*", label: "Authenticated" },
-      ...[...roleRefs].sort().map((ref) => ({ type: "ROLE" as const, ref, label: ref })),
-    ];
-
-    return ok({ endpoints, actors, entries });
-  }
-
-  if (route === "entries") {
-    if (method === "PUT") {
-      const endpointId = asString(body.endpointId);
-      const actorType = asString(body.actorType) as AccessEntry["actorType"];
-      const actorRef = asString(body.actorRef);
-      const badRole = actorType === "ROLE" ? rejected(z.object({ actorRef: roleNameSchema }), body) : null;
-      if (badRole) return badRole;
-      const badToken = actorType === "AUTHENTICATED" ? rejected(z.object({ actorRef: z.literal("*") }), body) : null;
-      if (badToken) return badToken;
-
-      const index = entries.findIndex(
-        (entry) =>
-          entry.endpointId === endpointId &&
-          entry.actorType === actorType &&
-          entry.actorRef === actorRef,
-      );
-      const entry: AccessEntry = {
-        id: index === -1 ? nextId("ae") : entries[index].id,
-        endpointId,
-        actorType,
-        actorRef,
-        allowed: Boolean(body.allowed),
-        description: asString(body.description),
-      };
-      if (index === -1) entries.push(entry);
-      else entries[index] = entry;
-      return ok(entry);
-    }
-
-    if (method === "DELETE" && id) {
-      const index = entries.findIndex((entry) => entry.id === id);
-      if (index === -1) return notFound();
-      entries.splice(index, 1);
-      return ok();
-    }
-  }
-
-  return notHandled();
-}
-
 function handleSearch({ query }: MockRequest, slug: string): MockResponse {
   const q = asString(query.get("q")).toLowerCase().trim();
   if (!q) return ok([]);
@@ -998,15 +826,6 @@ function handleSearch({ query }: MockRequest, slug: string): MockResponse {
         });
     }
 
-    for (const process of state.processes[service.id] ?? []) {
-      if (process.name.toLowerCase().includes(q))
-        results.push({
-          type: "process",
-          id: process.id,
-          title: process.name,
-          serviceId: service.id,
-        });
-    }
   }
 
   for (const dataType of state.dataTypes[slug] ?? []) {
@@ -1019,10 +838,7 @@ function handleSearch({ query }: MockRequest, slug: string): MockResponse {
       results.push({ type: "variable", id: variable.id, title: variable.key });
   }
 
-  for (const workflow of state.workflows[slug] ?? []) {
-    if (workflow.name.toLowerCase().includes(q))
-      results.push({ type: "workflow", id: workflow.id, title: workflow.name });
-  }
+  results.push(...searchGraph(slug, q));
 
   for (const event of state.events[slug] ?? []) {
     if (event.name.toLowerCase().includes(q))
@@ -1146,13 +962,15 @@ const SLUG_KEYED = [
   "ruleSets",
   "endpoints",
   "events",
-  "processes",
+  "functions",
   "cronJobs",
-  "accessEntries",
+  "connections",
+  "actors",
+  "workloads",
   "environmentVariables",
   "plugins",
   "activity",
-  "workflows",
+  "flows",
 ] as const;
 
 const slugTaken = (slug: string, project: ProjectResponse) =>
@@ -1262,13 +1080,12 @@ function handleProject(request: MockRequest): MockResponse {
   if (area === "data-types") return handleDataTypes(request, slug, rest);
   if (area === "rule-sets") return handleMockRuleSets(request, slug, rest);
   if (area === "events") return handleEvents(request, slug, rest);
-  if (area === "processes" && request.method === "GET" && rest.length === 0) return ok(listProjectProcesses(slug));
   if (area === "cron-jobs") return handleCronJobs(request, slug, rest);
   if (area === "variables") return handleVariables(request, slug, rest);
   if (area === "history") return handleHistory(request, rest);
   if (area === "plugins") return handlePlugins(request, slug, rest);
-  if (area === "workflows") return handleWorkflows(request, slug, rest);
-  if (area === "access-control") return handleAccessControl(request, slug, rest);
+  const graph = handleGraph(request, slug, area, rest, () => ({ databases: resources[`${slug}:databases`] ?? [], tools: externalTools[slug] ?? [] }));
+  if (graph) return graph;
   if (area === "databases") return handleResources(request, `${slug}:${area}`, rest);
   if (area === "external-tools") return handleExternalTools(request, slug, rest);
   if (area === "enums") return handleEnums(request, slug, rest);
@@ -1310,85 +1127,6 @@ function variableTargetState(
       ),
     ),
   };
-}
-
-function handleWorkflows(
-  { method, body }: MockRequest,
-  slug: string,
-  rest: string[],
-): MockResponse {
-  const workflows = (state.workflows[slug] ??= []);
-  const [id, nested] = rest;
-
-  if (!id) {
-    if (method === "GET") return ok(workflows.map(workflowView));
-    if (method !== "POST") return notHandled();
-    const name = asString(body.name).trim();
-    if (!name) return { status: 400, body: { code: "ERR_WORKFLOW_NAME_REQUIRED" } };
-    if (workflows.some((entry) => entry.name === name))
-      return { status: 409, body: { code: "ERR_WORKFLOW_NAME_EXISTS" } };
-    const workflow = {
-      id: nextId("wf"),
-      name,
-      description: asString(body.description),
-      elements: [],
-      connectors: [],
-      createdAt: now(),
-      updatedAt: now(),
-    };
-    workflows.push(workflow);
-    return created(workflowView(workflow));
-  }
-
-  if (id === "palette" && method === "GET") {
-    const services = state.services[slug] ?? [];
-    return ok(
-      workflowPalette(workflows, {
-        services,
-        endpoints: services.flatMap((service) => state.endpoints[service.id] ?? []),
-        events: state.events[slug] ?? [],
-        processes: services.flatMap((service) => state.processes[service.id] ?? []),
-        cronJobs: state.cronJobs[slug] ?? [],
-      }),
-    );
-  }
-
-  // No CRDT scan in mock mode, like the "used in workflow" checks above.
-  if (id === "service-dependencies" && method === "GET") return ok([]);
-
-  const workflow = workflows.find((entry) => entry.id === id);
-  if (!workflow) return notFound();
-
-  if (nested === "state") {
-    if (method === "GET") return ok({ state: loadWorkflowState(workflow) });
-    if (method === "PUT") {
-      const incoming = asString(body.state);
-      if (!incoming) return { status: 400, body: { code: "ERR_WORKFLOW_STATE_INVALID" } };
-      return ok({ bytes: storeWorkflowState(workflow, incoming) });
-    }
-    return notHandled();
-  }
-
-  if (nested === "canvas" && method === "PUT") {
-    saveWorkflowCanvas(workflow, { elements: asRecord(body.elements), connectors: asRecord(body.connectors) });
-    return ok({ success: true });
-  }
-
-  if (method === "GET") return ok(workflowView(workflow));
-  if (method === "PATCH") {
-    const name = body.name === undefined ? workflow.name : asString(body.name).trim();
-    if (workflows.some((entry) => entry.id !== workflow.id && entry.name === name))
-      return { status: 409, body: { code: "ERR_WORKFLOW_NAME_EXISTS" } };
-    workflow.name = name;
-    if (body.description !== undefined) workflow.description = asString(body.description);
-    workflow.updatedAt = now();
-    return ok(workflowView(workflow));
-  }
-  if (method === "DELETE") {
-    workflows.splice(workflows.indexOf(workflow), 1);
-    return ok({ success: true });
-  }
-  return notHandled();
 }
 
 function handleVariables(

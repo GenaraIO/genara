@@ -5,7 +5,6 @@ import { API_ENDPOINTS } from "@core/utils/constants";
 import {
   externalToolBodySchema,
   externalToolResponseSchema,
-  toolGrantBodySchema,
   type ExternalToolBody,
   type ExternalToolResponse,
 } from "@core/schemas/external-tool";
@@ -29,12 +28,4 @@ export const updateExternalTool = async (projectId: string, id: string, input: P
   const payload = externalToolBodySchema.partial().parse(input);
   const { data } = await projectAxios.patch<unknown>(API_ENDPOINTS.EXTERNAL_TOOLS.ITEM(projectId, id), payload);
   return assertSaveApplied(payload, parseResponse(externalToolResponseSchema, data, "PATCH /external-tools/:id"), "PATCH /external-tools/:id");
-};
-
-export const grantToolAccess = async (projectId: string, id: string, serviceId: string, endpointKey?: string): Promise<void> => {
-  await projectAxios.post(API_ENDPOINTS.EXTERNAL_TOOLS.LINKS(projectId, id), toolGrantBodySchema.parse({ serviceId, endpointKey }));
-};
-
-export const withdrawToolAccess = async (projectId: string, id: string, serviceId: string, endpointKey?: string): Promise<void> => {
-  await projectAxios.delete(API_ENDPOINTS.EXTERNAL_TOOLS.LINK(projectId, id, serviceId), { params: endpointKey ? { endpointKey } : undefined });
 };

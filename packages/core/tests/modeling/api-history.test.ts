@@ -2,10 +2,10 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { useDataDir } from '../use-data-dir';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-oss-api-history-'));
-process.env.GENARA_DATA_DIR = dir;
-process.env.GENARA_DB_DATABASE_URL = `file:${join(dir, 'genara-db.db')}`;
+useDataDir(dir);
 process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 
 const { prepareData } = await import('../../src/server/data');
@@ -22,7 +22,7 @@ const restore = (type: string, id: string, version: number) => call('POST', `his
 const versions = async (type: string, id: string) => bodyOf<Version[]>(await call('GET', 'history/versions', {}, `projectId=${projectId}&entityType=${type}&entityId=${id}`));
 
 beforeAll(async () => {
-  await prepareData(['genara-db']);
+  await prepareData();
   const project = await createTestProject('History');
   projectId = project.id;
   slug = project.slug;
@@ -103,7 +103,7 @@ describe('history routes', () => {
     expect((await restore('ENDPOINT', endpoint.id, 1)).status).toBe(200);
     expect(bodyOf<{ bodyDatatypeId: string | null }>(await call('GET', `${endpointPath}/${endpoint.id}`)).bodyDatatypeId).toBeNull();
     expect((await restore('PROJECT', projectId, 1)).body).toMatchObject({ code: 'ERR_PROJECT_RESTORE_UNSUPPORTED' });
-    expect((await restore('WORKFLOW', 'x', 1)).status).toBe(404);
+    expect((await restore('FLOW', 'x', 1)).status).toBe(404);
     expect((await call('POST', `history/nope/history/SERVICE/x/restore`, { version: 1 })).status).toBe(404);
   });
 });

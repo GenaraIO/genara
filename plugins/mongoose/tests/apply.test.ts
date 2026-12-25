@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import type { Collection, ProjectSpecification } from '@genara-io/model';
 import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { assertDeterministic, runStack, stubSpec, withDatabase, type StackInput } from '@genara-io/plugin-testing';
+import { assertDeterministic, runStack, type StackInput, stubSpec, withDatabase, workloadsOf } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
@@ -234,9 +234,10 @@ describe('genara/mongoose', () => {
 
   it('gives the whole project as one app every MongoDB database and its own .env.example', async () => {
     const specData = withDatabase(withFeeds, 'svc-api', 'log-db', 'read', 'mongodb');
+    specData.workloads = workloadsOf([{ name: 'app', serviceIds: Object.keys(specData.services) }]);
     specData.plugins = [
       ...(specData.plugins ?? []),
-      { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: { groups: [{ name: 'app', serviceIds: Object.keys(specData.services) }] }, rules: {} }, serviceIds: [] },
+      { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
     ] as typeof specData.plugins;
     const store = new MemoryStore();
     expect((await runStack(store, stack(specData))).errors).toEqual([]);

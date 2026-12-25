@@ -3,16 +3,16 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/mongoose',
-  version: '0.18.0',
+  version: '0.19.0',
   displayName: 'Mongoose',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
   description:
-    'Mongoose for a NestJS app: one @Schema class per collection of every MongoDB database its workflows connect it to (the whole project as one app: every database), a module per MongoDB database of genara/mongodb (a group of databases shares one) with MongooseModule wiring, and the connection variable. The collections, validators and migrate script come from genara/mongodb.',
+    'Mongoose for a NestJS app: one @Schema class per collection of every MongoDB database its connections reach (the whole project as one app: every database), a module per MongoDB database of genara/mongodb (a group of databases shares one) with MongooseModule wiring, and the connection variable. The collections, validators and migrate script come from genara/mongodb.',
   vendor: 'Genara',
   category: 'persistence',
   docsUrl: 'https://docs.nestjs.com/techniques/mongodb',
-  engines: { genara: '^2.6.0', spec: '^12.0.0' },
+  engines: { genara: '^2.7.0', spec: '^13.0.0' },
   main: 'src/apply.ts',
   ownedPaths: [
     'services/*/src/*/*.schema.ts',
@@ -23,7 +23,7 @@ export const manifestSource = defineManifest({
     'services/*/.env.example',
   ],
   dependencies: {
-    'genara/nestjs': '>=0.7.0 <0.14.0',
+    'genara/nestjs': '>=0.7.0 <0.15.0',
     'genara/mongodb': '^2.17.0',
   },
   extends: {},

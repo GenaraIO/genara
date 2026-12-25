@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, ReactNode, type CSSProperties } from "react";
-import { X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { useT } from "@/i18n";
 import { useModalDialog } from "../useModalDialog";
 import styles from "./Modal.module.scss";
@@ -127,6 +127,25 @@ function ModalActions({ children, className }: { children: ReactNode; className?
   return <div className={`${className || ""} ${styles.modalActions}`}>{children}</div>;
 }
 
+/**
+ * The way to delete what the dialog edits, at the left of its footer. `children` is the question asked first; it gets the
+ * call that takes the question away again.
+ */
+function ModalDelete({ children, disabled }: { children: (close: () => void) => ReactNode; disabled?: boolean }) {
+  const t = useT("common");
+  const [asking, setAsking] = useState(false);
+
+  return (
+    <>
+      <button type="button" className={`danger-outline-button medium-button ${styles.modalDelete}`} onClick={() => setAsking(true)} disabled={disabled}>
+        <Trash2 size={14} />
+        {t("action.delete")}
+      </button>
+      {asking && children(() => setAsking(false))}
+    </>
+  );
+}
+
 function ModalBody({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={`${className || ""} ${styles.modalBody} `}>{children}</div>;
 }
@@ -186,6 +205,7 @@ const Modal = Object.assign(ModalRoot, {
   Body: ModalBody,
   Footer: ModalFooter,
   Actions: ModalActions,
+  Delete: ModalDelete,
   Close: ModalClose,
   Bar: ModalBar,
   BarTitle: ModalBarTitle,

@@ -1,0 +1,65 @@
+// A card a line may end on answers to the pointer that brings one.
+.connecting .card:hover {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--color-purple-light);
+}
+
+.hand .card {
+  cursor: grab;
+}
+
+.dimmed {
+  opacity: 0.22;
+}
+
+.card {
+  cursor: default;
+}
+
+// Stronger than the look every card has, whichever of the two sheets comes last.
+.card.cardMissing {
+  border-color: var(--destructive-border);
+  border-style: dashed;
+  color: var(--text-secondary);
+}
+
+.sign {
+  cursor: default;
+  pointer-events: none;
+}
+
+.empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: 14px;
+  place-content: center;
+  justify-items: center;
+  color: var(--text-muted);
+  font-size: 13px;
+  pointer-events: none;
+
+  button {
+    pointer-events: auto;
+  }
+}
+
+.panelHint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.otherFlow {
+  text-decoration: none;
+
+  &:hover {
+    border-color: var(--accent-primary);
+  }
+}
+
+// The frame around several chosen cards lies over them, and would keep the pointer from the plus of a card.
+.multi :global(.react-flow__nodesselection-rect) {
+  pointer-events: none;
+}

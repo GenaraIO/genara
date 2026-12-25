@@ -1,38 +1,24 @@
-import { EndpointProvider } from "./endpoint-provider.js";
-import { ProcessProvider } from "./process-provider.js";
-import {
-  isWorkflowEventElement,
-  type Event,
-  type ProjectSpecification,
-  type Workflow,
-} from "@/types/index.js";
-import { WorkflowProvider } from "./workflow-provider.js";
-import { WorkflowElementProvider } from "./workflow-element-provider.js";
-// 1. findByVariables no not needed
-// 2. findByDataTypes yes
-// 3. findByEndpoints yes
-// 4. findByEvents no not needed
-// 4. findByProcesses yes
-// 5. findByServices yes
+import type { EndpointProvider } from "./endpoint-provider.js";
+import type { FunctionProvider } from "./function-provider.js";
+import type { ConnectionProvider } from "./connection-provider.js";
+import type { Connection, Event, ProjectSpecification } from "@/types/index.js";
+
 // Event provider for managing events within projects
 export class EventProvider {
   project!: ProjectSpecification;
   endpointProvider!: EndpointProvider;
-  workflowProvider!: WorkflowProvider;
-  processProvider!: ProcessProvider;
-  workflowElementProvider!: WorkflowElementProvider;
+  functionProvider!: FunctionProvider;
+  connectionProvider!: ConnectionProvider;
   constructor(
     project: ProjectSpecification,
     endpointProvider: EndpointProvider,
-    workflowProvider: WorkflowProvider,
-    processProvider: ProcessProvider,
-    workflowElementProvider: WorkflowElementProvider,
+    functionProvider: FunctionProvider,
+    connectionProvider: ConnectionProvider,
   ) {
     this.project = project;
     this.endpointProvider = endpointProvider;
-    this.workflowProvider = workflowProvider;
-    this.processProvider = processProvider;
-    this.workflowElementProvider = workflowElementProvider;
+    this.functionProvider = functionProvider;
+    this.connectionProvider = connectionProvider;
   }
   // List all events for a project
   list(): Record<string, Event> {
@@ -66,110 +52,41 @@ export class EventProvider {
     return eventId;
   }
 
-  // Delete an event
+  // Delete an event and its connections
   delete(eventId: string): void {
-    const canDeleteResult = this.canDelete(eventId);
-    if (!canDeleteResult.canDelete) {
-      throw new Error(
-        canDeleteResult.message ||
-          `Cannot delete event ${eventId} in project: it is referenced by other entities.`,
-      );
-    }
+    this.connectionProvider.deleteByElement({ type: "event", id: eventId });
     delete this.project.events[eventId];
   }
-  // Check if event can be deleted
+  /** What deleting the event takes with it: its connections. Deleting is allowed; the connections go too. */
   canDelete(eventId: string): {
     canDelete: boolean;
-    workflowRefs: Record<string, Workflow>;
+    connectionRefs: Record<string, Connection>;
     message?: string;
   } {
-    const workflows = this.workflowProvider.findByEvent(eventId);
-    if (Object.keys(workflows).length > 0) {
-      return {
-        canDelete: false,
-        workflowRefs: workflows,
-        message: `Event is referenced by ${
-          Object.keys(workflows).length
-        } user stories.`,
-      };
-    }
-    return { canDelete: true, workflowRefs: {} };
+    const connections = this.connectionProvider.findByElement({ type: "event", id: eventId });
+    const count = Object.keys(connections).length;
+    return { canDelete: true, connectionRefs: connections, ...(count > 0 ? { message: `Deleting the event deletes its ${count} connection(s).` } : {}) };
   }
-  // List events for a specific service
+  /** The events a service sends or receives, through its endpoints and functions. */
   findByService(serviceId: string): Record<string, Event> {
-    // 1. serviceId emits events +
-    // 2. events that triggers as process where {process.service == serviceId}
-    // 3. events that are emitted by a process where {process.service == serviceId}
-
     const filtered: Record<string, Event> = {};
-    const processes = this.processProvider.findByService(serviceId);
-    for (const processId of Object.keys(processes)) {
-      const events = this.findByProcess(processId);
-      Object.assign(filtered, events);
-    }
-
-    const endpoints = this.endpointProvider.findByService(serviceId);
-    for (const endpointId of Object.keys(endpoints)) {
-      const events = this.findByEndpoint(endpointId);
-      Object.assign(filtered, events);
-    }
-
+    for (const functionId of Object.keys(this.functionProvider.findByService(serviceId))) Object.assign(filtered, this.findByFunction(functionId));
+    for (const endpointId of Object.keys(this.endpointProvider.findByService(serviceId))) Object.assign(filtered, this.findByEndpoint(endpointId));
     return filtered;
   }
+  /** The events an endpoint sends or receives. */
   findByEndpoint(endpointId: string): Record<string, Event> {
-    const workflows = this.workflowProvider.findByEndpoint(endpointId);
-
-    const filtered: Record<string, Event> = {};
-
-    for (const [workflowId, workflow] of Object.entries(workflows)) {
-      const endpointElements = this.workflowElementProvider.findByEndpoint(
-        workflowId,
-        endpointId,
-      );
-      // which events are triggered by the endpoints
-      for (const connector of Object.values(workflow.connectors)) {
-        if (connector.originId in endpointElements) {
-          // endpoint -> event
-          const element = workflow.elements[connector.destinationId]!;
-          if (isWorkflowEventElement(element)) {
-            const event = this.get(element.eventId);
-            filtered[element.eventId] = event;
-          }
-        }
-      }
-    }
-    return filtered;
+    return this.connectedTo({ type: "endpoint", id: endpointId });
   }
-  findByProcess(processId: string): Record<string, Event> {
-    const workflows = this.workflowProvider.findByProcess(processId);
-
+  /** The events a function sends or receives. */
+  findByFunction(functionId: string): Record<string, Event> {
+    return this.connectedTo({ type: "function", id: functionId });
+  }
+  private connectedTo(ref: { type: "endpoint" | "function"; id: string }): Record<string, Event> {
     const filtered: Record<string, Event> = {};
-
-    for (const [workflowId, workflow] of Object.entries(workflows)) {
-      const processElements = this.workflowElementProvider.findByProcess(
-        workflowId,
-        processId,
-      );
-
-      for (const connector of Object.values(workflow.connectors)) {
-        // which events are triggered by the process
-        if (connector.originId in processElements) {
-          // process -> event
-          const element = workflow.elements[connector.destinationId]!;
-          if (isWorkflowEventElement(element)) {
-            const event = this.get(element.eventId);
-            filtered[element.eventId] = event;
-          }
-        } else if (connector.destinationId in processElements) {
-          // event -> process
-          const element = workflow.elements[connector.originId]!;
-          if (isWorkflowEventElement(element)) {
-            const event = this.get(element.eventId);
-            filtered[element.eventId] = event;
-          }
-        }
-      }
-    }
+    for (const connection of Object.values(this.connectionProvider.findByElement(ref)))
+      for (const end of [connection.from, connection.to])
+        if (end.type === "event" && end.id in this.list()) filtered[end.id] = this.get(end.id);
     return filtered;
   }
   findByDatatype(dataTypeId: string): Record<string, Event> {

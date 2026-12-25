@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
-import type { ProjectSpecification } from '@genara-io/model';
+import { connectionIdOf, migrateSpec12To13, type ProjectSpecification } from '@genara-io/model';
 import { linkFolderToLocalProject, readProjectState, writeProjectState } from '../config';
 import { getDb } from '../db';
+import { saveProjectFolder } from '../project-folder-db';
 import { pickFreeSlug } from '../projects';
 import { assertFolderFree } from '../project-folder';
 
 // The way back from a specification to the tables: `genara init --from-spec`. The project is a copy with ids of its
 // own: a project lives on the platform or in the local database, never in both, so a copy shares no id with where its
 // specification came from. Every reference inside the copy follows its new ids. What the export derives is not stored:
-// predefined data types, inherited field copies, and access entries other than roles and AUTHENTICATED.
+// predefined data types and inherited field copies. A connection's id follows its two ends, so it is derived anew.
 
 export class SpecImportError extends Error {
   constructor(
@@ -43,7 +44,31 @@ export function renewIds<T extends Spec>(spec: T, newId: () => string = randomUU
     if (list === null || typeof list !== 'object' || Array.isArray(list)) continue;
     for (const row of Object.values(list)) if (row !== null && typeof row === 'object') take((row as Row).id);
   }
-  return JSON.parse(JSON.stringify(spec).replace(UUID, (id) => renewed.get(id.toLowerCase()) ?? id)) as T;
+  let text = JSON.stringify(spec).replace(UUID, (id) => renewed.get(id.toLowerCase()) ?? id);
+  // Actor and workload ids are derived from names (ac_…, wl_…), not UUIDs: they get new ones too, wherever they are named.
+  for (const list of [spec.actors, spec.workloads]) {
+    for (const key of Object.keys(list ?? {})) if (!renewed.has(key.toLowerCase())) text = text.split(JSON.stringify(key)).join(JSON.stringify(newId()));
+  }
+  return rederiveConnectionIds(JSON.parse(text) as T);
+}
+
+/** The connections keyed by the id their new ends derive, and every flow edge pointing at the new id. */
+function rederiveConnectionIds<T extends Spec>(spec: T): T {
+  const moved = new Map<string, string>();
+  const connections = Object.fromEntries(
+    Object.entries(spec.connections ?? {}).map(([old, connection]) => {
+      const id = connectionIdOf(connection.from, connection.to);
+      moved.set(old, id);
+      return [id, { ...connection, id }];
+    }),
+  );
+  const flows = Object.fromEntries(
+    Object.entries(spec.flows ?? {}).map(([key, flow]) => [
+      key,
+      { ...flow, edges: Object.fromEntries(Object.entries(flow.edges).map(([edgeKey, edge]) => [edgeKey, { ...edge, connectionId: moved.get(edge.connectionId) ?? edge.connectionId }])) },
+    ]),
+  );
+  return { ...spec, connections, flows };
 }
 
 export type ImportOptions = {
@@ -62,7 +87,8 @@ export async function importProjectSpecification(given: Spec, options: ImportOpt
   const db = getDb();
   const now = options.now ?? new Date();
   if (!given.id) throw new SpecImportError('ERR_SPEC_INVALID', 'the specification has no project id');
-  const spec = renewIds(given, options.newId);
+  // A specification from before 13.0.0 is migrated first: its workflows become connections and flows.
+  const spec = renewIds(migrateSpec12To13(given).spec as Spec, options.newId);
   const id = spec.id!;
   const folder = resolve(options.folder);
   // A folder belongs to one project: a new or empty one, or the folder of the project this copy replaces.
@@ -80,17 +106,10 @@ export async function importProjectSpecification(given: Spec, options: ImportOpt
   const own = new Set(dataTypes.map((dataType) => dataType.id));
   // An inherited field is the export's copy of a base type's field; the derivation brings it back.
   const fields = values(spec.fields).filter((field) => !field.inheritedFrom && own.has(field.parentDataTypeId));
-  // Per endpoint: the allowed roles, and the AUTHENTICATED entry if there is one.
-  const access = new Map<string, { roles: string[]; authenticated: boolean | null }>();
-  for (const entry of values(spec.accessControlAllowList)) {
-    const slot = access.get(entry.endpointId) ?? { roles: [], authenticated: null };
-    if (entry.actorType === 'ROLE' && entry.allowed) slot.roles.push(entry.actorRef);
-    else if (entry.actorType === 'AUTHENTICATED' && slot.authenticated === null) slot.authenticated = entry.allowed;
-    access.set(entry.endpointId, slot);
-  }
 
+  await saveProjectFolder(id, folder);
   await db.$transaction(async (tx) => {
-    await tx.project.create({ data: { id, name, slug, description: spec.description || null, folder_path: folder, created_at: now, updated_at: now } });
+    await tx.project.create({ data: { id, name, slug, description: spec.description || null, created_at: now, updated_at: now } });
     if (dataTypes.length) await tx.dataType.createMany({ data: dataTypes.map((row) => ({ ...stamp(row), name: row.name, description: row.description || null, declaration_style: row.declarationStyle ?? null, declaration_style_plugin: row.declarationStylePlugin ?? null })) });
     const derivations = values(spec.derivations);
     if (derivations.length) await tx.derivation.createMany({ data: derivations.map((row) => ({ ...stamp(row), data_type_id: row.dataTypeId, base_data_type_id: row.baseDataTypeId, position: row.position ?? 0 })) });
@@ -133,12 +152,23 @@ export async function importProjectSpecification(given: Spec, options: ImportOpt
           body_datatype_id: row.bodyDatatypeId ?? null,
           header_datatype_id: row.headerDatatypeId ?? null,
           form_datatype_id: row.formDatatypeId ?? null,
-          allowed_roles: json([...(access.get(row.id!)?.roles ?? [])].sort(), []),
-          authenticated_access: access.get(row.id!)?.authenticated ?? null,
         })),
       });
     const responses = values(spec.endpointResponseDataTypeAssociations);
-    if (responses.length) await tx.endpointResponseAssociation.createMany({ data: responses.map((row) => ({ ...stamp(row), http_status_code: row.httpStatusCode, endpoint_id: row.endpointId, data_type_id: row.dataTypeId ?? null, is_array: row.isArray === true })) });
+    if (responses.length) await tx.endpointResponseAssociation.createMany({ data: responses.map((row) => ({ ...stamp(row), http_status_code: row.httpStatusCode, endpoint_id: row.endpointId, data_type_id: row.dataTypeId ?? null, is_predefined_data_type: row.dataTypeId !== undefined && !own.has(row.dataTypeId), is_array: row.isArray === true })) });
+    const relations = Object.entries(spec.relations ?? {});
+    if (relations.length)
+      await tx.relation.createMany({
+        data: relations.map(([relationId, row]) => ({
+          ...stamp({ ...row, id: relationId }),
+          service_id: row.serviceId,
+          description: row.description || null,
+          from_data_type_id: row.from.dataTypeId, from_field_name: row.from.fieldName, from_optional: row.from.optional === true,
+          to_data_type_id: row.to.dataTypeId, to_field_name: row.to.fieldName, to_optional: row.to.optional === true,
+          cardinality: row.cardinality,
+          on_delete: row.onDelete ?? null,
+        })),
+      });
     const events = values(spec.events);
     if (events.length) await tx.event.createMany({ data: events.map((row) => ({ ...stamp(row), name: row.name, description: row.description || null, payload_data_type_id: row.payloadDataTypeId })) });
     const databases = values(spec.databases);
@@ -149,12 +179,35 @@ export async function importProjectSpecification(given: Spec, options: ImportOpt
     if (collections.length) await tx.databaseCollection.createMany({ data: collections.map((row) => ({ ...stamp(row), database_id: row.databaseId, name: row.name, description: row.description ?? null, data_type_id: row.dataTypeId ?? null, timestamps: row.timestamps ?? true, fields: json(row.fields, []), indexes: json(row.indexes, []) })) });
     const tools = values(spec.externalTools);
     if (tools.length) await tx.externalTool.createMany({ data: tools.map((row) => ({ ...stamp(row), name: row.name, description: row.description ?? null })) });
-    const processes = values(spec.processes);
-    if (processes.length) await tx.process.createMany({ data: processes.map((row) => ({ ...stamp(row), service_id: row.serviceId, name: row.name, description: row.description ?? '' })) });
+    const functions = values(spec.functions);
+    if (functions.length)
+      await tx.serviceFunction.createMany({
+        data: functions.map((row) => ({ ...stamp(row), service_id: row.serviceId, name: row.name, description: row.description ?? '', input_data_type_id: row.inputDataTypeId ?? null, output_data_type_id: row.outputDataTypeId ?? null })),
+      });
     const cronJobs = values(spec.cronJobs);
     if (cronJobs.length) await tx.cronJob.createMany({ data: cronJobs.map((row) => ({ ...stamp(row), name: row.name, description: row.description || null, schedule: row.schedule, timezone: row.timezone ?? 'UTC' })) });
-    const workflows = values(spec.workflows);
-    if (workflows.length) await tx.workflow.createMany({ data: workflows.map((row) => ({ ...stamp(row), name: row.name, description: row.description ?? '', elements: json(row.elements, {}), connectors: json(row.connectors, {}) })) });
+    const flows = values(spec.flows);
+    if (flows.length) await tx.flow.createMany({ data: flows.map((row) => ({ ...stamp(row), name: row.name, description: row.description ?? '', nodes: json(row.nodes, {}), edges: json(row.edges, {}) })) });
+    const connections = Object.entries(spec.connections ?? {});
+    if (connections.length)
+      await tx.connection.createMany({
+        data: connections.map(([connectionId, row]) => ({
+          ...stamp({ ...row, id: connectionId }),
+          from_type: row.from.type, from_id: row.from.id, from_endpoint_key: row.from.endpointKey ?? null,
+          to_type: row.to.type, to_id: row.to.id, to_endpoint_key: row.to.endpointKey ?? null,
+          access: row.access === 'read' ? 'read' : null,
+        })),
+      });
+    const actors = Object.entries(spec.actors ?? {});
+    if (actors.length)
+      await tx.actor.createMany({
+        data: actors.map(([actorId, row]) => ({
+          ...stamp({ ...row, id: actorId }),
+          name: row.name, description: row.description ?? null, identity_kind: row.identity.kind, role: row.identity.kind === 'role' ? row.identity.role : null,
+        })),
+      });
+    const workloads = Object.entries(spec.workloads ?? {});
+    if (workloads.length) await tx.workload.createMany({ data: workloads.map(([workloadId, row]) => ({ ...stamp({ ...row, id: workloadId }), name: row.name, description: row.description ?? null, service_ids: json(row.serviceIds, []) })) });
     const variables = values(spec.variables);
     if (variables.length) await tx.environmentVariables.createMany({ data: variables.map((row) => ({ ...stamp(row), key: row.name, value: row.value || null, kind: row.kind ?? 'plaintext', file_name: row.fileName ?? null, applies_to_future_services: true })) });
     const associations = values(spec.variableServiceAssociations);

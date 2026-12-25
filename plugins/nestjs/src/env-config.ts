@@ -1,13 +1,12 @@
-import { applyBootstrap, HELPERS, type PluginContext } from '@genara-io/plugin-sdk';
+import { applyBootstrap, type AppUnit, buildAppUnits, HELPERS, inUnit, type PluginContext } from '@genara-io/plugin-sdk';
 import { addImport } from './add-import.js';
-import { inUnit, unitsOf, type Unit } from './units.js';
 
 // The zod range genara/zod installs, so an app with both carries one major.
 const ZOD_VERSION = '^4.4.3';
 
 type EnvKey = { key: string; description?: string; secret: boolean; value?: string };
 
-function keysOf(ctx: PluginContext, unit: Unit): EnvKey[] {
+function keysOf(ctx: PluginContext, unit: AppUnit): EnvKey[] {
   const variables = ctx.specData.variables ?? {};
   const services = ctx.specData.services ?? {};
   const byKey = new Map<string, { entry: EnvKey; serviceId: string }>();
@@ -70,7 +69,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
 
 /** A validated environment in every app that has variables: src/config/env.ts, loaded in main.ts before the app listens. */
 export async function writeEnvConfig(ctx: PluginContext): Promise<void> {
-  for (const unit of unitsOf(ctx)) {
+  for (const unit of buildAppUnits(ctx)) {
     // An app without variables gets no schema: an empty one would only add a file to maintain.
     const keys = keysOf(ctx, unit);
     if (keys.length === 0) continue;

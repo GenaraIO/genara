@@ -62,7 +62,7 @@
   "deleteTitle": "Delete {name}?",
   "deleteMessage": "The data type is removed from the project. Deleting is refused while it is still in use.",
   "cascade": "Delete and cut references",
-  "cascadeMessage": "{name} is removed. Fields of other data types that use it are removed, endpoints lose it as body, parameter or response, and derived types lose it as a base. The events with this payload are deleted with it, together with their arrows in the workflows. Those data types and endpoints stay. This cannot be undone.",
+  "cascadeMessage": "{name} is removed. Fields of other data types that use it are removed, endpoints lose it as body, parameter or response, and derived types lose it as a base. The events with this payload are deleted with it, together with their connections and their boxes in flows. Those data types and endpoints stay. This cannot be undone.",
   "deleting": "Deleting…",
   "title.new": "New data type",
   "closeDialog": "Close dialog",

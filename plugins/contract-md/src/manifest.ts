@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/contract-md',
-  version: '0.7.0',
+  version: '0.8.0',
   displayName: 'Contract as Markdown',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -12,7 +12,7 @@ export const manifestSource = defineManifest({
   vendor: 'Genara',
   category: 'foundation',
   docsUrl: 'https://github.com/genara-io/genara-oss',
-  engines: { genara: '^2.6.0', spec: '^12.0.0' },
+  engines: { genara: '^2.7.0', spec: '^13.0.0' },
   main: 'src/apply.ts',
   ownedPaths: ['genara/CONTRACT.md', 'genara/tasks/verify-contract.md'],
   dependencies: {},

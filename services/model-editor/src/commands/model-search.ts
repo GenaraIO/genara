@@ -9,7 +9,7 @@ export function register(program: Command): void {
     .description("search the names of everything in a project")
     .requiredOption("--project <project>", "id of the project")
     .option("--q <q>", "text to look for in the names")
-    .option("--scope <scope>", "where to search: all, service, endpoint, data-type, variable, workflow, event or process")
+    .option("--scope <scope>", "where to search: all, service, endpoint, data-type, variable, flow, event, function, actor or workload")
     .option("--exclude-description", "leave the descriptions out of the answer")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;

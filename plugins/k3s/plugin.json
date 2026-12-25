@@ -1,14 +1,14 @@
 {
   "manifestVersion": 2,
   "id": "genara/k3s",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "displayName": "k3s",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
   "description": "Provisions machines and the k3s cluster as an OpenTofu root under operator-config/remote-server, plus the ordered genesis checklist GENESIS.md at the repository root.",
   "vendor": "Genara",
   "category": "infrastructure",
-  "engines": { "genara": "^2.6.0", "spec": "^12.0.0" },
+  "engines": { "genara": "^2.7.0", "spec": "^13.0.0" },
   "main": "src/apply.ts",
   "ownedPaths": [
     "operator-config/remote-server/versions.tf",

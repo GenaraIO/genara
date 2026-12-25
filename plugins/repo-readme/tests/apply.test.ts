@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import type { ProjectSpecification } from '@genara-io/model';
 import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { assertDeterministic, runStack, stubSpec, type StackInput } from '@genara-io/plugin-testing';
+import { assertDeterministic, runStack, type StackInput, stubSpec, workloadsOf } from '@genara-io/plugin-testing';
 import manifestJson from '../plugin.json';
 import nestManifestJson from '@genara/nestjs/plugin.json';
 import module from '../src/apply';
@@ -57,7 +57,7 @@ describe('genara/repo-readme', () => {
 
   it('lists a group of genara/nestjs once, linked to services/<group>, with its services', async () => {
     const store = new MemoryStore();
-    const grouped = { ...specData, plugins: [{ id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: { groups: [{ name: 'app', serviceIds: ['s1', 's2'] }] }, rules: {} }, serviceIds: [] }] } as Partial<ProjectSpecification>;
+    const grouped = { ...specData, workloads: workloadsOf([{ name: 'app', serviceIds: ['s1', 's2'] }]), plugins: [{ id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] }] } as Partial<ProjectSpecification>;
     const nestjs = { manifest: load(nestManifestJson), module: { apply: async () => {} } };
     expect((await runStack(store, stack({ plugins: [nestjs, { manifest, module }], specData: grouped }))).errors).toEqual([]);
     const readme = store.read('README.md')!;

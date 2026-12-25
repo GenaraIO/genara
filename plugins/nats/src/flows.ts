@@ -1,18 +1,12 @@
-import type { ProjectSpecification } from '@genara-io/model';
+import { eventSidesOf, type PluginContext } from '@genara-io/plugin-sdk';
+
+type ProjectSpecification = PluginContext['specData'];
 
 /** A consumer of an event: with a durable it resumes where it stopped; without one it only sees what arrives while it runs. */
 export type EventReceiver = { service: string; durable?: string };
 
-/** One event as the workflows draw it, in the shape of libraries/event-contract's EventDefinition. */
+/** One event as the connections draw it, in the shape of libraries/event-contract's EventDefinition. */
 export type EventFlow = { subject: string; stream: string; senders: string[]; receivers: EventReceiver[] };
-
-type Element = { type: string } & Record<string, unknown>;
-
-function serviceOf(element: Element | undefined, spec: ProjectSpecification): string | undefined {
-  if (element?.type === 'endpoint') return spec.endpoints[element.endpointId as string]?.serviceId;
-  if (element?.type === 'process') return spec.processes[element.processId as string]?.serviceId;
-  return undefined;
-}
 
 /** Default stream of an event: every subject token but the last, upper-cased (user.deleted -> USER, plugin.job.export -> PLUGIN_JOB). */
 export const streamOf = (subject: string): string => {
@@ -21,34 +15,20 @@ export const streamOf = (subject: string): string => {
 };
 
 /**
- * An arrow from a service's step into an event means it publishes the event; an arrow from the event
- * into a service's step means that service consumes it. Sorted, so a render is stable.
+ * A connection from a service's endpoint or function into an event means it publishes the event; one from the event into
+ * a service's endpoint or function means that service consumes it. Events of one subject are one flow. Sorted, so a
+ * render is stable.
  */
 export function eventFlows(spec: ProjectSpecification): EventFlow[] {
   const flows = new Map<string, { senders: Set<string>; receivers: Set<string> }>();
-  const nameOf = (serviceId: string) => spec.services[serviceId]?.name ?? serviceId;
-  const flowOf = (eventId: string) => {
-    const subject = spec.events[eventId]?.name;
-    if (!subject) return undefined;
-    if (!flows.has(subject)) flows.set(subject, { senders: new Set(), receivers: new Set() });
-    return flows.get(subject)!;
-  };
-
-  for (const workflow of Object.values(spec.workflows)) {
-    const elements = workflow.elements as Record<string, Element>;
-    for (const connector of Object.values(workflow.connectors)) {
-      const origin = elements[connector.originId];
-      const target = elements[connector.destinationId];
-      if (target?.type === 'event') {
-        const sender = serviceOf(origin, spec);
-        const flow = flowOf(target.eventId as string);
-        if (sender && flow) flow.senders.add(nameOf(sender));
-      } else if (origin?.type === 'event') {
-        const receiver = serviceOf(target, spec);
-        const flow = flowOf(origin.eventId as string);
-        if (receiver && flow) flow.receivers.add(nameOf(receiver));
-      }
-    }
+  const nameOf = (serviceId: string) => spec.services?.[serviceId]?.name ?? serviceId;
+  for (const [eventId, sides] of eventSidesOf(spec)) {
+    const subject = spec.events?.[eventId]?.name;
+    if (!subject) continue;
+    const flow = flows.get(subject) ?? { senders: new Set<string>(), receivers: new Set<string>() };
+    for (const sender of sides.senders) flow.senders.add(nameOf(sender));
+    for (const receiver of sides.receivers) flow.receivers.add(nameOf(receiver));
+    flows.set(subject, flow);
   }
 
   return [...flows.entries()]

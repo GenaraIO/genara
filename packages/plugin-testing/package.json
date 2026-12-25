@@ -1,6 +1,6 @@
 {
   "name": "@genara-io/plugin-testing",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Test harness for Genara plugins: run a stack in memory, assert determinism, seed specs with databases and buckets, the mini spec.",
   "homepage": "https://github.com/GenaraIO/genara/tree/main/packages/plugin-testing#readme",
   "repository": {

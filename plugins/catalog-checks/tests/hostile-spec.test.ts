@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { MemoryStore } from '@genara-io/engine';
-import { runStack, stubSpec } from '@genara-io/plugin-testing';
+import { actor, connectionsOf, ep, runStack, stubSpec } from '@genara-io/plugin-testing';
 import type { ProjectSpecification } from '@genara-io/model';
 import ts from 'typescript';
 import { listPluginIds, loadStack } from './catalog';
@@ -44,13 +44,13 @@ const HOSTILE_SPEC = {
   },
   endpoints: withText(base.endpoints!, ['description']),
   variables: withText(base.variables!, ['description', 'value']),
-  // Rules with the edgiest role name the spec allows, so each guard writes its code into the checked files. No SERVICE or
-  // NAMED_ACTOR entry: each is a network edge, which genara/docker-compose refuses without acknowledgeDowngrade.
-  accessControlAllowList: {
-    'r-role': { endpointId: 'e-1', actorType: 'ROLE', actorRef: 'billing.admin-2', allowed: true },
-    'r-any': { endpointId: 'e-3', actorType: 'AUTHENTICATED', actorRef: '*', allowed: true },
-    'r-none': { endpointId: 'e-8', actorType: 'AUTHENTICATED', actorRef: '*', allowed: false },
+  // Callers with the edgiest role name the spec allows, so each guard writes its code into the checked files. No service
+  // and no World caller: each is a network edge, which genara/docker-compose refuses without acknowledgeDowngrade.
+  actors: {
+    edgy: { name: 'Billing admin', identity: { kind: 'role', role: 'billing.admin-2' } },
+    signed: { name: 'Signed in', identity: { kind: 'authenticated' } },
   },
+  connections: connectionsOf([actor('edgy'), ep('e-1')], [actor('signed'), ep('e-3')]),
 } as unknown as ProjectSpecification;
 
 type RenderedFile = { path: string; text: string };

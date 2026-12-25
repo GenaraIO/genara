@@ -23,13 +23,13 @@ export default function EndpointLineagePanel({
   const t = useT("endpoint");
   const { projectSlug } = useParams<{ projectSlug: string }>();
   const { ref } = useProjectAddress(projectSlug);
-  const { data: workflows = [], isLoading } = useEndpointLineage(
+  const { data: flows = [], isLoading } = useEndpointLineage(
     projectId,
     serviceId,
     endpointId,
   );
 
-  if (isLoading || workflows.length === 0) return null;
+  if (isLoading || flows.length === 0) return null;
 
   return (
     <section className={styles.panel} aria-labelledby="endpoint-lineage-heading">
@@ -37,11 +37,11 @@ export default function EndpointLineagePanel({
         {t("lineage")}
       </span>
       <ul className={styles.list}>
-        {workflows.map((workflow) => (
-          <li key={workflow.id}>
-            <Link className={styles.item} href={ROUTES.projectWorkflow(ref, workflow.id)}>
+        {flows.map((flow) => (
+          <li key={flow.id}>
+            <Link className={styles.item} href={ROUTES.projectFlow(ref, flow.id)}>
               <GitBranch size={14} className={styles.icon} aria-hidden />
-              <span className={styles.name}>{workflow.name}</span>
+              <span className={styles.name}>{flow.name}</span>
               <ArrowUpRight size={14} className={styles.arrow} aria-hidden />
             </Link>
           </li>

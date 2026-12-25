@@ -3,9 +3,9 @@ import type { ProjectSpecification } from '@genara-io/model';
 import type { AppliedPluginInfo, PluginContext } from '../src/context.js';
 import { BUCKETS_PLUGIN, DATABASES_PLUGIN, bucketLayout, databaseLayout, usesOf } from '../src/databases.js';
 import { buildGraph } from '../src/graph.js';
+import { connectionsOf, db, ep, tool } from './fixtures/spec-helpers.js';
 
 const now = new Date('2026-01-01T00:00:00.000Z');
-const at = { x: 0, y: 0 };
 const service = (id: string, name: string) => ({ id, name, createdAt: now, updatedAt: now });
 
 const spec = () =>
@@ -21,33 +21,18 @@ const spec = () =>
       'e-order': { serviceId: 's-order', name: 'createOrder', method: 'POST', path: '/orders' },
       'e-user': { serviceId: 's-user', name: 'getUser', method: 'GET', path: '/users' },
     },
-    processes: {},
+    functions: {},
     databases: { 'db-shop': { name: 'shopdb' }, 'db-empty': { name: 'archive', engine: 'mongodb' } },
     externalTools: { 't-files': { name: 'files' }, 't-unused': { name: 'unused' } },
     plugins: [{ id: 'genara/buckets', version: '1.0.0', enabled: true, serviceIds: [], toolIds: ['t-files', 't-gone'] }],
-    workflows: {
-      w1: {
-        name: 'Order',
-        elements: {
-          order: { type: 'endpoint', endpointId: 'e-order', position: at },
-          user: { type: 'endpoint', endpointId: 'e-user', position: at },
-          shop: { type: 'database', databaseId: 'db-shop', position: at },
-          files: { type: 'externalTool', toolId: 't-files', position: at },
-        },
-        connectors: {
-          c1: { originId: 'order', destinationId: 'shop' },
-          c2: { originId: 'user', destinationId: 'shop', access: 'read' },
-          c3: { originId: 'order', destinationId: 'files' },
-        },
-      },
-    },
-    accessControlAllowList: {},
+    connections: connectionsOf([ep('e-order'), db('db-shop')], [ep('e-user'), db('db-shop'), 'read'], [ep('e-order'), tool('t-files')]),
+    flows: {},
     variables: {},
     variableServiceAssociations: {},
   }) as unknown as ProjectSpecification;
 
 describe('databaseLayout', () => {
-  it('lists every database of the spec with the services the workflows connect to it', () => {
+  it('lists every database of the spec with the services its connections reach it from', () => {
     expect(databaseLayout(spec())).toEqual([
       { id: 'db-empty', name: 'archive', kind: 'collection', engine: 'mongodb', services: [] },
       {
@@ -85,10 +70,7 @@ describe('databaseLayout', () => {
     const wide = spec() as ProjectSpecification & { externalTools: Record<string, { name: string }> };
     wide.externalTools['t-aaa'] = { name: 'aaa' };
     wide.plugins![0]!.toolIds!.push('t-aaa');
-    wide.workflows.w1!.elements.aaa = { type: 'externalTool', toolId: 't-aaa', position: at } as never;
-    wide.workflows.w1!.elements.other = { type: 'endpoint', endpointId: 'e-user', position: at } as never;
-    wide.workflows.w1!.connectors.c4 = { originId: 'user', destinationId: 'files' } as never;
-    wide.workflows.w1!.connectors.c5 = { originId: 'user', destinationId: 'aaa' } as never;
+    wide.connections = { ...wide.connections, ...connectionsOf([ep('e-user'), tool('t-files')], [ep('e-user'), tool('t-aaa')]) };
     const layout = bucketLayout(wide);
     expect(layout.map((bucket) => bucket.name)).toEqual(['aaa', 'files']);
     expect(layout[1]!.services.map((member) => member.name)).toEqual(['order-service', 'user-service']);

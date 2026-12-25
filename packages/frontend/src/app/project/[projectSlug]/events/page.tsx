@@ -1,12 +1,12 @@
 "use client";
 
+import { useConnections } from "@/features/graph/hooks";
 import { useMemo, useState } from "react";
 import { Plus, Zap, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import styles from "./page.module.scss";
 import { useEvents, DeleteEventDialog, EventModal } from "@/features/event";
 import { useDataTypes } from "@/features/data-type";
 import { useProjectId } from "@/features/project";
-import { useWorkflows } from "@/features/workflow";
 import { PageHeader } from "@/components/layout";
 import { ContextMenu, Select, Textbox } from "@/components/ui";
 import { errorText, useT, type MessageKey } from "@/i18n";
@@ -32,7 +32,7 @@ export default function EventsPage() {
   const projectId = useProjectId();
   const { data: events = [], isLoading, isError } = useEvents(projectId);
   const { data: dataTypes = [] } = useDataTypes(projectId);
-  const { data: workflows = [] } = useWorkflows(projectId);
+  const { data: connections = [] } = useConnections(projectId);
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<EventResponse | null>(null);
@@ -52,16 +52,10 @@ export default function EventsPage() {
       .map((dataType) => ({ value: dataType.id, label: dataType.name }));
   }, [events, dataTypes]);
 
-  const eventIdsInWorkflows = useMemo(
-    () =>
-      new Set(
-        workflows.flatMap((workflow) =>
-          workflow.elements.flatMap((element) =>
-            element.type === "event" && element.refId ? [element.refId] : [],
-          ),
-        ),
-      ),
-    [workflows],
+  // Used: something sends it or it starts something, by a connection.
+  const connectedEventIds = useMemo(
+    () => new Set(connections.flatMap((connection) => [connection.from, connection.to].filter((end) => end.type === "event").map((end) => end.id))),
+    [connections],
   );
 
   const filtered = useMemo(() => {
@@ -73,14 +67,14 @@ export default function EventsPage() {
         text.toLowerCase().includes(query),
       );
     const matchesUsage = (event: EventResponse) =>
-      usageFilter === "all" || (usageFilter === "used") === eventIdsInWorkflows.has(event.id);
+      usageFilter === "all" || (usageFilter === "used") === connectedEventIds.has(event.id);
     const matchesPayload = (event: EventResponse) =>
       payloadFilter === ALL_PAYLOADS || event.payloadDataTypeId === payloadFilter;
     return sortList(
       events.filter((event) => matchesPayload(event) && matchesUsage(event) && matchesSearch(event)),
       sort,
     );
-  }, [events, dataTypes, eventIdsInWorkflows, search, payloadFilter, usageFilter, sort]);
+  }, [events, dataTypes, connectedEventIds, search, payloadFilter, usageFilter, sort]);
 
 
   return (

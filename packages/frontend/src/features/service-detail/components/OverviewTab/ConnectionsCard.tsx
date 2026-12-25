@@ -1,7 +1,7 @@
 "use client";
 
 import type { Connection, DatabaseLink } from "../../useServiceView";
-import { WorkflowLinks, type ServiceActions } from "../shared";
+import { FlowLinks, type ServiceActions } from "../shared";
 import OverviewCard from "./OverviewCard";
 import { useT } from "@/i18n";
 import styles from "./OverviewTab.module.scss";
@@ -20,7 +20,7 @@ function ConnectionList({ label, arrow, items, limit, actions }: ListProps) {
       <div className={shared.connectionLabel}>
         {label} · {items.length}
       </div>
-      {items.slice(0, limit).map(({ service, workflows }) => (
+      {items.slice(0, limit).map(({ service, flows }) => (
         <div key={service.id} className={styles.connectionRow}>
           <button
             type="button"
@@ -31,7 +31,7 @@ function ConnectionList({ label, arrow, items, limit, actions }: ListProps) {
             <span className={shared.connectionName}>{service.name}</span>
           </button>
           <span className={styles.connectionWhat}>
-            <WorkflowLinks workflows={workflows} actions={actions} />
+            <FlowLinks flows={flows} actions={actions} />
           </span>
         </div>
       ))}
@@ -53,7 +53,7 @@ function ResourceRows({ label, items, open, actions }: ResourceProps) {
       <div className={shared.connectionLabel}>
         {label} · {items.length}
       </div>
-      {items.slice(0, DATABASES_PREVIEW).map(({ id, name, level, workflows }) => (
+      {items.slice(0, DATABASES_PREVIEW).map(({ id, name, level, flows }) => (
         <div key={id} className={styles.connectionRow}>
           <button
             type="button"
@@ -64,7 +64,7 @@ function ResourceRows({ label, items, open, actions }: ResourceProps) {
             <span className={shared.connectionName}>{name}</span>
           </button>
           <span className={styles.connectionWhat}>
-            <WorkflowLinks workflows={workflows} actions={actions} />
+            <FlowLinks flows={flows} actions={actions} />
           </span>
         </div>
       ))}

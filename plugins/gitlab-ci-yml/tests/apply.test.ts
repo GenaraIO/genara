@@ -212,7 +212,7 @@ variables:
   it('adds one trigger per physical database when genara/postgresql is in the stack', async () => {
     const databasesDouble = parseManifestV2({ ...nestManifest.manifest, id: 'genara/postgresql', target: 'project', contributes: {} });
     if (!databasesDouble.ok) throw new Error('test double invalid');
-    const withTables = { ...specData, workflows: {}, endpoints: {}, processes: {}, databases: { d1: { name: 'billingdb' } } } as never;
+    const withTables = { ...specData, connections: {}, endpoints: {}, functions: {}, databases: { d1: { name: 'billingdb' } } } as never;
     const store = new MemoryStore();
     const result = await runStack(store, {
       ...stack(true),
@@ -236,7 +236,7 @@ variables:
     };
     const databases = { d1: { name: 'billingdb' }, d2: { name: 'userdb' }, d3: { name: 'feeds', kind: 'collection' } };
     const group = { id: 'genara/postgresql', version: '2.17.0', enabled: true, configuration: { options: { groups: [{ name: 'main', databaseIds: ['d1', 'd2'] }] }, rules: {} }, serviceIds: [] };
-    const withTables = { ...specData, workflows: {}, endpoints: {}, processes: {}, databases, plugins: [group] } as never;
+    const withTables = { ...specData, connections: {}, endpoints: {}, functions: {}, databases, plugins: [group] } as never;
     const store = new MemoryStore();
     const result = await runStack(store, { ...stack(true), plugins: [...stack(true).plugins, double('genara/postgresql'), double('genara/mongodb')], specData: withTables });
     expect(result.errors).toEqual([]);
@@ -254,7 +254,7 @@ variables:
     };
     const databases = { d1: { name: 'billingdb' }, d2: { name: 'feeds', kind: 'collection' }, d3: { name: 'audit', kind: 'collection' } };
     const group = { id: 'genara/mongodb', version: '2.17.0', enabled: true, configuration: { options: { groups: [{ name: 'docs', databaseIds: ['d2', 'd3'] }] }, rules: {} }, serviceIds: [] };
-    const withTables = { ...specData, workflows: {}, endpoints: {}, processes: {}, databases, plugins: [group] } as never;
+    const withTables = { ...specData, connections: {}, endpoints: {}, functions: {}, databases, plugins: [group] } as never;
     const store = new MemoryStore();
     const result = await runStack(store, { ...stack(true), plugins: [...stack(true).plugins, double('genara/mongodb'), double('genara/alembic')], specData: withTables });
     expect(result.errors).toEqual([]);

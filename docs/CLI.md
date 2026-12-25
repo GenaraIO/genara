@@ -427,9 +427,10 @@ genara model services delete orders --project shop --yes    # the same without t
 
 - `--project <slug|id>` names the project; without it the command takes the project this folder is
   linked to (`.genara/project.json`). `projects` needs none.
-- `endpoints` and `processes` belong to a service: `--service <name or id>`.
-- Where an id is asked for, the name works too (services, data types, databases, enums, events, rule sets and the
-  other named entries); a name two entries share is refused with their ids.
+- `endpoints` belong to a service: `--service <name or id>`. A function names its service the same way
+  (`functions create --service billing`), and `functions list --service billing` lists only its own.
+- Where an id is asked for, the name works too (services, data types, databases, enums, events, flows, functions,
+  actors, workloads and the other named entries); a name two entries share is refused with their ids.
 - `model search order` looks for order in the names (the same as `--q order`).
 - `--fields` takes a field in short as well: `name:TYPE`, `[]` after the type for a list, `?` for an optional field
   (`tags:STRING[]?`); `--field` is the same option. The type is a built-in type or the name or id of a data type.
@@ -441,13 +442,46 @@ genara model services delete orders --project shop --yes    # the same without t
   a `planHash`, and `delete --cascade --plan <planHash>` deletes the record with exactly that list: when the project
   changed in between, the command stops again.
 
+#### model connections
+
+A connection is the only thing that grants access: a caller (an endpoint, function, event, cron job or actor) to what it
+calls, reads or writes. A flow is a view that draws connections; it grants nothing. A workload runs services together
+in one app, and a call between them stays in the process.
+
+```sh
+genara model functions create --service billing --name createInvoice --input-data-type-id Order --output-data-type-id Invoice
+genara model connections 'POST /orders' createInvoice --flow checkout      # a --flow no flow has is made: created flow "checkout"
+genara model connections createInvoice shop --access readwrite --flow checkout
+genara model connections World 'GET /books' --flow browse                  # public
+genara model connections 'Signed in' 'GET /orders'                         # anyone signed in
+genara model actors create --name admin                                    # a role
+genara model connections admin orders --all                                # every endpoint and function orders has now
+genara model connections list --unflowed                                   # what no flow draws yet
+genara model connections list --of createInvoice --flow checkout
+genara model connections delete 'POST /orders' createInvoice               # asks before it takes it off its flows
+genara model connections delete admin orders --all --yes
+genara model flows add checkout World 'POST /orders'                       # made when new, then drawn
+genara model flows remove checkout World 'POST /orders'                    # off the flow; the access stays
+genara model workloads create --name shop --services orders billing
+```
+
+- An end is an id, an endpoint as `'GET /books'` (or `'shop:GET /books'` where two services have it), or the name of a
+  function, event, cron job, database, tool or actor; `stripe#charges` is one endpoint of the tool stripe. A name two
+  elements share is refused with each kind, name and id.
+- A service is no end. `--all` connects the caller to every endpoint and function the service has now; `delete … --all`
+  takes them all away.
+- `--access read|readwrite` goes with a database; a connection that exists is only raised.
+- An endpoint is closed until a connection lets a caller in; one from `World` makes it public.
+- `World` (anyone) and `Signed in` (anyone signed in) come with every project; other actors are roles.
+
 #### model apply
 
 `genara model apply -f shop.yaml` creates or changes a whole model in one call. The file is YAML or JSON: each
 resource a key (`services`, `data-types` or `dataTypes`, `endpoints` …) with a list of entries. An entry that exists by
 its name is changed, the others are created; services and data types come before what refers to them, and data types
 that name each other are created first and get their fields right after. Names work where ids are asked for, fields may
-be short, and an endpoint names its service under `service`. `--plan` shows what would happen and writes nothing.
+be short, and an endpoint or a function names its service under `service`, a workload its services under `services`.
+`functions`, `actors`, `workloads` and `flows` are keys as well. `--plan` shows what would happen and writes nothing.
 
 ```yaml
 services:

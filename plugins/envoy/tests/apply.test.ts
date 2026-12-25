@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { parseManifestV2, type PluginContext, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { assertDeterministic, runStack, stubSpec, type StackInput } from '@genara-io/plugin-testing';
+import { actor, assertDeterministic, connectionsOf, ep, runStack, type StackInput, stubSpec } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module, { EDGE_TEMPLATE, EDGE_VALUES, cookiePrefixesOf, hostsOf, prefixOf, publicPrefixesOf } from '../src/apply';
@@ -20,34 +20,15 @@ const load = (raw: unknown): PluginManifestV2 => {
 };
 
 const manifest = load(manifestJson);
-const now = '2026-01-01T00:00:00.000Z';
 // Not resolvable as a package in this workspace; the context carries the same type.
 type ProjectSpecification = PluginContext['specData'];
 const CHART_ROOT = 'deployment-config/app';
 
-/** billing-api is a graph root (nothing calls it); a customer reaches two of its endpoints. */
+/** billing-api is a graph root (nothing calls it); World reaches two of its endpoints. */
 function spec(): ProjectSpecification {
   const specData = structuredClone(MINI_SPEC) as ProjectSpecification;
-  specData.workflows = {
-    'wf-1': {
-      createdAt: now,
-      updatedAt: now,
-      id: 'wf-1',
-      name: 'Invoicing',
-      elements: {
-        customer: { type: 'actor', name: 'Customer', description: 'A paying customer.', position: { x: 0, y: 0 } },
-        list: { type: 'endpoint', endpointId: 'e-1', position: { x: 1, y: 0 } },
-        detail: { type: 'endpoint', endpointId: 'e-3', position: { x: 2, y: 0 } },
-        create: { type: 'endpoint', endpointId: 'e-2', position: { x: 3, y: 0 } },
-      },
-      connectors: {
-        'c-1': { createdAt: now, updatedAt: now, originId: 'customer', destinationId: 'list' },
-        'c-2': { createdAt: now, updatedAt: now, originId: 'customer', destinationId: 'detail' },
-        // endpoint -> endpoint inside one service: not an actor, so not public.
-        'c-3': { createdAt: now, updatedAt: now, originId: 'list', destinationId: 'create' },
-      },
-    },
-  } as unknown as ProjectSpecification['workflows'];
+  // endpoint -> endpoint inside one service: not an actor, so not public.
+  specData.connections = connectionsOf([actor('world'), ep('e-1')], [actor('world'), ep('e-3')], [ep('e-1'), ep('e-2')]);
   return specData;
 }
 
@@ -115,7 +96,7 @@ const OTLP = (endpoint: string) => ['--set', `globalEnv.OTEL_EXPORTER_OTLP_ENDPO
 const BASE = ['template', 'billing', '--set', 'domain=example.test', '--set', 'trustDomain=example.internal', '--set', 'gateway.name=platform', '--set', 'gateway.namespace=gateway'];
 
 describe('genara/envoy', () => {
-  it('derives the public prefixes from actor arrows and writes them next to the front door', async () => {
+  it('derives the public prefixes from the connections of World and writes them next to the front door', async () => {
     const store = new MemoryStore();
     const result = await runStack(store, stack());
     expect(result.errors).toEqual([]);
@@ -123,7 +104,7 @@ describe('genara/envoy', () => {
     const values = store.read(EDGE_VALUES)!;
     expect(values).toContain('frontDoor: edge-proxy');
     expect(values).toContain('maxDownstreamConnections: 1024');
-    // /customers/:id is public under /customers; POST /invoices has no actor arrow, GET /invoices has.
+    // /customers/:id is public under /customers; POST /invoices has no connection from World, GET /invoices has.
     expect(values).toContain('    billing-api: ["/customers", "/invoices"]');
     expect(store.read(EDGE_TEMPLATE)).toContain('kind: ConfigMap');
     expect(store.read(`${CHART_ROOT}/GENESIS-CHECKLISTE.md`)).toContain('## Front door (genara/envoy)');
@@ -136,35 +117,23 @@ describe('genara/envoy', () => {
   });
 
   it('lists public prefixes per service, services by name', () => {
-    const arrow = (id: string, endpointId: string) => ({
-      elements: { actor: { type: 'actor' }, [id]: { type: 'endpoint', endpointId } },
-      connectors: { [`c-${id}`]: { originId: 'actor', destinationId: id } },
-    });
     const specData = {
       services: { a: { name: 'web' }, b: { name: 'api' } },
       endpoints: { e1: { serviceId: 'a', path: '/home' }, e2: { serviceId: 'b', path: '/orders/:id' } },
-      workflows: { w1: arrow('x', 'e1'), w2: arrow('y', 'e2') },
+      actors: MINI_SPEC.actors,
+      connections: connectionsOf([actor('world'), ep('e1')], [actor('world'), ep('e2')]),
     } as unknown as ProjectSpecification;
     expect([...publicPrefixesOf({ specData }).entries()]).toEqual([['api', ['/orders']], ['web', ['/home']]]);
   });
 
-  it('makes a whole service public under /, when an actor reaches it as a whole', () => {
+  it('keeps a path a role or any signed-in caller may call behind authorization: the token has to reach the service', () => {
     const specData = {
-      services: { a: { name: 'landing' }, b: { name: 'api' } },
-      endpoints: { e1: { serviceId: 'b', path: '/orders/:id' } },
-      workflows: {
-        w1: {
-          elements: { actor: { type: 'actor' }, s: { type: 'service', serviceId: 'a' }, ghost: { type: 'service', serviceId: 'gone' }, e: { type: 'endpoint', endpointId: 'e1' } },
-          connectors: {
-            c1: { originId: 'actor', destinationId: 's' },
-            c2: { originId: 'actor', destinationId: 'ghost' },
-            c3: { originId: 'actor', destinationId: 'e' },
-            c4: { originId: 's', destinationId: 'e' },
-          },
-        },
-      },
+      services: { a: { name: 'admin' }, b: { name: 'api' } },
+      endpoints: { e1: { serviceId: 'a', path: '/users' }, e2: { serviceId: 'b', path: '/orders/:id' }, e3: { serviceId: 'b', path: '/me' } },
+      actors: MINI_SPEC.actors,
+      connections: connectionsOf([actor('admin'), ep('e1')], [actor('signed'), ep('e3')], [actor('world'), ep('e2')], [actor('world'), ep('gone')]),
     } as unknown as ProjectSpecification;
-    expect([...publicPrefixesOf({ specData }).entries()]).toEqual([['api', ['/orders']], ['landing', ['/']]]);
+    expect([...publicPrefixesOf({ specData }).entries()]).toEqual([['api', ['/orders']]]);
   });
 
   it('cuts a path at its first parameter', () => {
@@ -380,7 +349,7 @@ describe('genara/envoy', () => {
 
   it('writes nothing when no service is exposed', async () => {
     const store = new MemoryStore();
-    const specData = { ...spec(), services: {}, endpoints: {}, workflows: {} } as ProjectSpecification;
+    const specData = { ...spec(), services: {}, endpoints: {}, connections: {} } as ProjectSpecification;
     const result = await runStack(store, { ...stack({ specData }), services: [] });
     expect(result.errors).toEqual([]);
     expect(store.read(EDGE_VALUES)).toBeNull();

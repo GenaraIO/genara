@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../db';
-import { recordVersion } from '../history';
+import { recordVersion, transact } from '../history';
 import { ModelingError } from './errors';
+import { cutElements } from '../server/api/graph-support';
+import { dropServiceFromWorkloads } from '../server/api/workloads';
 import { buildServiceView } from './views';
 
 export { ModelingError };
@@ -24,25 +26,28 @@ export async function createService(projectId: string, input: NewService) {
   if (baseUrl && (await db.service.findFirst({ where: { project_id: projectId, base_url: baseUrl }, select: { id: true } }))) throw new ModelingError('A service with this base URL exists.');
   const now = new Date();
   const data = { id: randomUUID(), project_id: projectId, name, description: input.description?.trim() || null, base_url: baseUrl, created_at: now, updated_at: now };
-  return db.$transaction(async (tx) => {
+  return transact(async (tx) => {
     const service = await tx.service.create({ data });
-    await recordVersion(tx, { projectId, entityType: 'SERVICE', entityId: service.id, entityName: name, action: 'CREATED', state: buildServiceView(service) });
+    recordVersion(tx, { projectId, entityType: 'SERVICE', entityId: service.id, entityName: name, action: 'CREATED', state: buildServiceView(service) });
     return service;
   });
 }
 
-// Endpoints and processes of the service go with it (cascade in the schema).
+// Endpoints and functions of the service go with it (cascade in the schema), and their connections and nodes with them.
 export async function deleteService(projectId: string, id: string) {
   const db = getDb();
   const service = await db.service.findFirst({ where: { id, project_id: projectId } });
   if (!service) throw new ModelingError('Service not found.');
-  await db.$transaction(async (tx) => {
-    await recordVersion(tx, { projectId, entityType: 'SERVICE', entityId: id, entityName: service.name, action: 'DELETED', state: null });
+  await transact(async (tx) => {
+    const [endpoints, functions] = await Promise.all([tx.endpoint.findMany({ where: { service_id: id }, select: { id: true } }), tx.serviceFunction.findMany({ where: { service_id: id }, select: { id: true } })]);
+    await cutElements(tx, projectId, [...endpoints, ...functions].map((row) => row.id));
+    await dropServiceFromWorkloads(tx, projectId, id);
+    recordVersion(tx, { projectId, entityType: 'SERVICE', entityId: id, entityName: service.name, action: 'DELETED', state: null });
     await tx.service.delete({ where: { id } });
   });
   return service;
 }
 
 export async function readService(projectId: string, id: string) {
-  return getDb().service.findFirst({ where: { id, project_id: projectId }, include: { _count: { select: { endpoint: true, process: true } } } });
+  return getDb().service.findFirst({ where: { id, project_id: projectId }, include: { _count: { select: { endpoint: true, service_function: true } } } });
 }

@@ -39,7 +39,7 @@ edge:
   # CIDRs whose X-Forwarded-For entries are believed — the gateway's pods. Genesis value: empty
   # means the direct peer counts as the client. See GENESIS-CHECKLISTE.md.
   trustedCidrs: []
-  # Per exposed workload, relative to its own prefix: the paths an actor reaches in a workflow.
+  # Per exposed workload, relative to its own prefix: the paths World (the public actor) may call.
   # Everything else under /<workload> is refused with 403 until \`edge.authz\` is set by an
   # authorization plugin.
   public:
@@ -317,7 +317,7 @@ data:
                             {{- range $w := $roots }}
                             {{- if ne $w.name $e.catchAll }}
                             {{- range $p := (index $e.public $w.name | default list) }}
-                            # Public: an actor reaches it in a workflow. No authorization, and a
+                            # Public: World may call it. No authorization, and a
                             # client bearer never travels on.
                             - match:
                                 prefix: "/{{ $w.name }}{{ $p }}"

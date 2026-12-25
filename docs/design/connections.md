@@ -113,8 +113,9 @@ A caller proves who it is with a claim in its token either way: a workload with 
 role. So roles are actors like `World`, and a connection says which identity may call, workload or actor alike (Raphael,
 2026-12-23). The access tab and the endpoint fields `allowedRoles` and `authenticatedAccess` go away. Network plugins
 draw network rules between workloads, from the connections whose ends sit in different workloads; an actor connection is a
-token rule at the callee and, for `public`, an exposure at the edge of the cluster. The deny-all marker stays on the
-endpoint.
+token rule at the callee and, for `public`, an exposure at the edge of the cluster. There is no
+deny-all marker: an endpoint is closed until a connection lets a caller in, and only one from `World` makes it public
+(2026-12-25; before, an endpoint without entries was public). The migration logs which endpoints that closes.
 
 ### Stable ids
 
@@ -211,7 +212,7 @@ that is least privilege, and the command names how many connections it created o
 | endpoint, function | database | its service accesses the database at `access` | `resources`, by service |
 | endpoint, function, actor, externalTool | endpoint | that caller may call the endpoint | `calls` / `toolCalls` |
 | endpoint, function, actor, cronJob | function | that caller calls the function (in process or RPC, see workloads) | `functionCalls` |
-| endpoint, function, actor | externalTool | that caller calls the tool (or one `endpointKey`) | `toolTargets` |
+| endpoint, function, actor, externalTool | externalTool | that caller calls the tool (or one `endpointKey`); a tool calling another tool stays, as in spec 12 | `toolTargets` |
 | endpoint, function | event | its service sends the event | plugin-sdk graph `senders`, kafka, nats |
 | event | endpoint, function | its service receives the event | `receivers` |
 | externalTool | endpoint, function | the tool calls in | `toolCalls` |
@@ -231,7 +232,8 @@ first argument is the origin. The command line never guesses a direction it cann
 ## Derivation
 
 `effectiveAccess`, `cronJobLayout` and the plugin-sdk graph read `spec.connections` instead of walking the workflows.
-Their outputs keep their shape, minus `wholeCalls`, plus `functionCalls` with the derived kind (in-process or RPC).
+Their outputs keep their shape, minus `wholeCalls`, plus `functionCalls` with the derived kind (in-process or RPC). A caller
+is `SERVICE` (by id), `PUBLIC`, `AUTHENTICATED` or `ROLE` (by role); `NAMED_ACTOR` is gone with the named actors.
 `workflowIds` becomes `flowIds`, computed from the edges of the flows, and stays only as the information where a
 connection is drawn. The plugin-sdk's app units (`buildAppUnits` in `apps.ts`) read `spec.workloads` instead of the
 nestjs option. Plugins that read `spec.workflows` or `spec.processes` themselves move to the graph, `spec.connections` or

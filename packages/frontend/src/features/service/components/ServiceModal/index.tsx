@@ -6,7 +6,8 @@ import { useParams } from "next/navigation";
 import { X } from "lucide-react";
 import styles from "./ServiceModal.module.scss";
 import FrameworkPicker from "./FrameworkPicker";
-import { Textbox, useModalDialog, useModalDraft } from "@/components/ui";
+import DeleteServiceDialog from "../DeleteServiceDialog/DeleteServiceDialog";
+import { Modal, Textbox, useModalDialog, useModalDraft } from "@/components/ui";
 import {
   PluginMark,
   ServicePluginPicker,
@@ -312,6 +313,11 @@ export default function ServiceModal({
         </div>
 
         <div className={styles.footer}>
+          {service && (
+            <Modal.Delete disabled={isSubmitting}>
+              {(close) => <DeleteServiceDialog projectId={projectId} service={service} onClose={close} onDeleted={discard} />}
+            </Modal.Delete>
+          )}
           <span className={styles.summary}>
             {framework && (
               <>

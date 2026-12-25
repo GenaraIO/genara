@@ -15,7 +15,7 @@ export type Explained = { message: string; hint?: string };
 const PROJECT_SERVICES = new Set(['project-service', 'history-service', 'plugin-service', 'code-generator-service']);
 
 // Resources kept under a service: services/<id>/endpoints/<id> is about the endpoint, not the service.
-const SERVICE_CHILDREN = new Set(['endpoints', 'processes']);
+const SERVICE_CHILDREN = new Set(['endpoints']);
 
 /** The resource a path names, as the command line spells it (services, data-types, endpoints …), and the id after it. */
 export function resourceOf(path: string): { resource?: string; id?: string } {
@@ -28,7 +28,7 @@ export function resourceOf(path: string): { resource?: string; id?: string } {
 
 const singular = (resource: string): string => resource.replace(/-/g, ' ').replace(/ies$/, 'y').replace(/s$/, '');
 
-/** The command-line resource a noun names, when it is a part of the specification: data type → data-types, process → processes. */
+/** The command-line resource a noun names, when it is a part of the specification: data type → data-types, function → functions. */
 const resourceNamed = (noun: string): string | undefined => {
   const kebab = noun.replace(/ /g, '-');
   const plural = /y$/.test(kebab) ? kebab.replace(/y$/, 'ies') : /s$/.test(kebab) ? `${kebab}es` : `${kebab}s`;
@@ -73,17 +73,24 @@ export function explainRefusal(input: { method: string; path: string; status: nu
     const listed = missing ? `genara model ${missing}` : 'genara model';
     return { message: `no ${what}${id && what === noun ? ` ${id}` : ''} in this project`, hint: `\`${listed} list\` shows what there is.` };
   }
+  if (code === 'ERR_CONNECTION_IN_FLOWS') {
+    const many = id === 'revoke-all';
+    return {
+      message: many ? 'flows draw some of these connections' : 'flows draw the connection',
+      hint: many ? 'Add --yes to take them off the flows too.' : `\`genara model connections can-delete ${id ?? '<id>'}\` names them; add --yes to take it off them too.`,
+    };
+  }
   if (/_IN_USE$|_REFERENCED$|_HAS_DEPENDENTS$/.test(code)) {
     return {
       message: `the ${noun} is still used by other parts of the model`,
       hint: `\`${commands} can-delete ${id ?? '<id>'}\` shows by what; \`${commands} delete ${id ?? '<id>'} --yes\` deletes it with them.`,
     };
   }
-  if (code === 'ERR_SERVICE_HAS_NO_ENDPOINT') {
+  if (code === 'ERR_SERVICE_HAS_NO_RECEIVER') {
     const sent = input.sent as { serviceId?: unknown } | undefined;
     const service = typeof sent?.serviceId === 'string' && sent.serviceId !== '' ? sent.serviceId : '<service>';
     return {
-      message: `service ${service} has no endpoint yet, and a service is linked through its endpoints`,
+      message: `service ${service} has no endpoint or function yet, and --all connects to those`,
       hint:
         `Create an endpoint first, then run this command again: ` +
         `\`genara model endpoints create --service ${service} --name <name> --method GET --path /<path>\`.`,

@@ -2,16 +2,15 @@
 
 import { useState } from "react";
 import { Textbox } from "@/components/ui";
-import { useServiceMutations } from "@/features/service";
+import { DeleteServiceDialog, useServiceMutations } from "@/features/service";
 import { createServiceSchema } from "@core/schemas/service";
 import { translate, useT } from "@/i18n";
 import { toast } from "@/store/toastStore";
 import { apiErrorMessage, apiFieldErrors } from "@/utils/apiError";
 import { withLeadingSlash } from "@/utils/urlPath";
 import { fieldLimits } from "@/utils/validation";
-import type { ProjectRef } from "@/utils/routes";
+import { useAppRouter, type ProjectRef } from "@/utils/routes";
 import type { ServiceView } from "../../useServiceView";
-import DeleteServiceDialog from "../DeleteServiceDialog/DeleteServiceDialog";
 import styles from "./SettingsTab.module.scss";
 
 const LIMITS = fieldLimits(createServiceSchema.shape);
@@ -24,6 +23,7 @@ export default function SettingsTab({ view, projectId, projectRef }: Props) {
   const t = useT("serviceDetail");
   const { service, usedBy } = view;
   const { update } = useServiceMutations(projectId);
+  const router = useAppRouter();
   const [shown, setShown] = useState<Record<SettingsField, string>>({
     name: service.name,
     baseUrl: service.baseUrl ?? "",
@@ -70,9 +70,9 @@ export default function SettingsTab({ view, projectId, projectRef }: Props) {
       {deleting && (
         <DeleteServiceDialog
           projectId={projectId}
-          projectRef={projectRef}
           service={service}
           onClose={() => setDeleting(false)}
+          onDeleted={() => router.toProjectServices(projectRef)}
         />
       )}
 

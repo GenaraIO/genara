@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import type { ProjectSpecification } from '@genara-io/model';
 import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore, type LoadedPlugin } from '@genara-io/engine';
-import { runStack, stubSpec } from '@genara-io/plugin-testing';
+import { runStack, stubSpec, workloadsOf } from '@genara-io/plugin-testing';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
 import nestManifestJson from '@genara/nestjs/plugin.json';
@@ -20,7 +20,8 @@ const nestjs = (): LoadedPlugin => ({ manifest: nestManifest.manifest, module: {
 const withGroups = (groups: { name: string; serviceIds: string[] }[]): Partial<ProjectSpecification> => ({
   name: 'Billing',
   services: { s1: { id: 's1', name: 'billing-api' }, s2: { id: 's2', name: 'worker' }, s3: { id: 's3', name: 'web' } } as unknown as ProjectSpecification['services'],
-  plugins: [{ id: 'genara/nestjs', version: '0.2.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] }] as never,
+  workloads: workloadsOf(groups),
+  plugins: [{ id: 'genara/nestjs', version: '0.2.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] }] as never,
 });
 
 const render = async (specData: Partial<ProjectSpecification>): Promise<MemoryStore> => {

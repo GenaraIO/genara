@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/nestjs",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "displayName": "NestJS",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -9,8 +9,8 @@
   "vendor": "Genara",
   "category": "framework",
   "engines": {
-    "genara": "^2.6.0",
-    "spec": "^12.0.0"
+    "genara": "^2.7.0",
+    "spec": "^13.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [
@@ -116,14 +116,6 @@
       }
     },
     "options": [
-      {
-        "key": "groups",
-        "label": "App groups",
-        "description": "Services that share one app. A service in no group is its own app; every app lives in services/<name>, a group under its name.",
-        "kind": "serviceGroups",
-        "default": [],
-        "maxGroups": 20
-      },
       {
         "kind": "boolean",
         "key": "health",

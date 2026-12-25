@@ -54,9 +54,12 @@ export type ActivityEntityType =
   | "EXTERNAL_TOOL"
   | "ENUM"
   | "EVENT"
-  | "PROCESS"
+  | "FUNCTION"
   | "CRON_JOB"
-  | "WORKFLOW"
+  | "FLOW"
+  | "CONNECTION"
+  | "ACTOR"
+  | "WORKLOAD"
   | "PLUGIN";
 export type FieldDiff = Record<string, { from: unknown; to: unknown }>;
 

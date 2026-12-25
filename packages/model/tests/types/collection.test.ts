@@ -26,9 +26,9 @@ const spec: ProjectSpecification = {
   services: {},
   events: {},
   endpoints: {},
-  workflows: {},
-  processes: {},
-  accessControlAllowList: {},
+  functions: {},
+  connections: {},
+  flows: {},
   variableServiceAssociations: {},
   endpointResponseDataTypeAssociations: {},
   databases: {

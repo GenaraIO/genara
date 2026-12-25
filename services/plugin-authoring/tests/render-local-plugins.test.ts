@@ -20,7 +20,7 @@ describe('the local plugins of genara render --spec', () => {
       },
     };
     const local = await readStudioPlugins(new Map([['studio', studio]]), () => link);
-    expect(calls).toEqual([{ method: 'GET', segments: ['plugin', 'local'] }]);
+    expect(calls).toEqual([{ method: 'GET', segments: ['local', 'plugins'] }]);
     expect(closed).toBe(true);
     expect(local.folders).toEqual([PLUGINS]);
     expect(local.sources.map((source) => source.manifest.id)).toEqual(['genara/monorepo-base', 'genara/typescript']);
