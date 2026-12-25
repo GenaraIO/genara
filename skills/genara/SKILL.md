@@ -94,7 +94,7 @@ every address. All of it works as it is. Do not write or change it by hand, leas
 - The logic goes into `services/<service>/src/<resource>/<resource>.service.ts`, one for each first part of the paths. Every
   endpoint has its typed method there, already called by its handler. Those that create, list, get, update and delete the
   rows of a table are written and know what the model says; add your own rules to them. Replace each
-  `throw new Error('… is not implemented')`; the README lists both.
+  `throw new Error('… is not implemented')`; the README lists them.
 - A project from before that layout has one `src/<service>.service.ts`. There, replace each `//Your code comes here` in
   `src/<service>.controller.ts` with a call of it: `return this.<service>.<method>(body);`.
 - The database client returns the columns of the model (`created_at`), not the fields of a data type (`createdAt`).

@@ -22,17 +22,14 @@ const buildPlaceholder = (endpoint: ResolvedEndpoint): string =>
 
 type FileOutcome = { path: string; written: string[]; open: string[] };
 
-const listMethods = (outcomes: FileOutcome[], part: 'written' | 'open'): string =>
-  outcomes.filter((outcome) => outcome[part].length > 0).map((outcome) => `- \`${outcome.path}\`: ${outcome[part].map((name) => `\`${name}\``).join(', ')}`).join('\n');
+const listOpen = (outcomes: FileOutcome[]): string =>
+  outcomes.filter(({ open }) => open.length > 0).map(({ path, open }) => `- \`${path}\`: ${open.map((name) => `\`${name}\``).join(', ')}`).join('\n');
 
 function buildNote(outcomes: FileOutcome[]): string {
-  const open = listMethods(outcomes, 'open');
+  const open = listOpen(outcomes);
   return `${TITLE}
 
-These methods create, list, get, update and delete the rows of a table and are complete:
-
-${listMethods(outcomes, 'written')}
-
+The methods that only create, list, get, update or delete the rows of a table are written${open ? ': every one that is not in the list below' : ''}.
 An unknown id, in the path or in the body, answers 404. A list is sorted by \`created_at\` where the table has it, then by
 the id, which is by creation too; a page has 20 entries without a \`limit\`. They know what the model says and no other
 rule: put yours into them, a pull keeps your edits.

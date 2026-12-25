@@ -203,7 +203,7 @@ describe('genara/prisma with the option standardMethods', () => {
     expect(source).toContain('await this.billingApiPrisma.customers.delete({ where: { id } });');
     expect(source).toContain("throw new Error('POST /customers/:id/ban is not implemented');");
     const readme = store.read('services/billing-api/README.md')!;
-    expect(readme).toContain('- `src/customers/customers.service.ts`: `createCustomer`, `deleteCustomer`\n');
+    expect(readme).toContain('are written: every one that is not in the list below.\n');
     expect(readme).toMatch(/Yours to write[^\n]+\n\n- `src\/customers\/customers\.service\.ts`: [^\n]*`banCustomer`/);
     expect(readme.indexOf('## Written methods')).toBeLessThan(readme.indexOf('## Endpoints'));
     expect(Object.values(result.reports).flatMap((report) => report.log).some((line) => line.includes('services/billing-api/src: 2 standard methods are written'))).toBe(true);
