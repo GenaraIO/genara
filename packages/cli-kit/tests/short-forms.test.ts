@@ -52,6 +52,14 @@ describe('a table in short', () => {
     expect(listed([{ unique: true, columns: ['email', 'id'] }])).toEqual([{ unique: true, columns: [{ columnId: 'email' }, { columnId: 'id' }] }, email]);
   });
 
+  it('refuses a key an index or a foreign key does not have, instead of dropping it', () => {
+    const table = (rest: Record<string, unknown>) => () => expandTable({ name: 'loans', columns: ['id:uuid pk', 'state:text', 'book_id:uuid'], ...rest }, [books]);
+    expect(table({ indexes: [{ unique: true, columns: ['state'], where: "state = 'open'" }] })).toThrow('an index: unknown key where');
+    expect(table({ indexes: [{ unique: true, columns: [{ columnId: 'state', order: 'desc' }] }] })).toThrow('a column of an index: unknown key order');
+    expect(table({ foreignKeys: [{ columnIds: ['book_id'], targetTableId: 'books', targetColumnIds: ['id'], onUpdate: 'Cascade' }] })).toThrow('a foreign key: unknown key onUpdate');
+    expect(table({ indexes: [{ name: 'by_state', columns: [{ columnId: 'state', direction: 'desc' }] }] })).not.toThrow();
+  });
+
   it('takes the name of a column as its id, ref as a foreign key and unique as an index', () => {
     expect(expandTable({ name: 'loans', columns: ['id:uuid pk', 'book_id:uuid ref=books', 'code:text? unique'] }, [books])).toEqual({
       name: 'loans',

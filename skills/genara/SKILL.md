@@ -25,7 +25,7 @@ Run every `genara` command in the project folder.
      - name: <service>
        baseUrl: /
    databases:                      # leave out databases and tables when nothing is stored
-     - name: <database>
+     - name: <database>            # lower-case letters, digits and dashes
        kind: relational
        services: [<service>]       # gives the service its database client
    tables:                         # column: name:type, ? = nullable, then pk, unique, ref=<table>, default=<value>;
@@ -42,7 +42,8 @@ Run every `genara` command in the project folder.
          - created_at:timestamptz
          - state:text default=draft
          - deleted_at:timestamptz?
-       indexes:                    # unique over several columns: the database refuses the second row, which answers 409
+       indexes:                    # unique over several columns: the database refuses the second row, which answers 409;
+                                   # it covers every row of the table, a condition is not possible
          - {unique: true, columns: [author_id, created_at]}
    enums:                          # fixed values; the name is a field type, the column stays text
      - {name: ArticleState, values: [draft, published]}

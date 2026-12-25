@@ -117,6 +117,16 @@ const snake = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, '$1_$
 
 const COLUMN_KEYS = ['id', 'name', 'type', 'nullable', 'listType', 'primaryKey', 'default', 'description', 'enumId', 'enumValues'];
 
+const INDEX_KEYS = ['name', 'unique', 'columns'];
+const INDEX_COLUMN_KEYS = ['columnId', 'direction'];
+const FOREIGN_KEY_KEYS = ['columnIds', 'targetTableId', 'targetColumnIds', 'onDelete'];
+
+/** The API drops a key it does not know here, and an index that loses its condition refuses rows it should take. */
+function refuseUnknown(what: string, value: Entry, known: string[], note = ''): void {
+  const unknown = Object.keys(value).filter((key) => !known.includes(key));
+  if (unknown.length > 0) throw refuse(`${what}: unknown key ${unknown.join(', ')}`, `The keys: ${known.join(', ')}.${note}`);
+}
+
 type ReadColumn = { column: Entry; unique: boolean; ref?: string; onDelete?: string };
 
 const ON_DELETE: Record<string, string> = { cascade: 'Cascade', restrict: 'Restrict', noaction: 'NoAction', setnull: 'SetNull' };
@@ -229,6 +239,7 @@ export function expandTable(body: Entry, tables: TableRow[], stored?: TableRow):
   }
   if (Array.isArray(next.foreignKeys)) {
     next.foreignKeys = next.foreignKeys.map((key) => {
+      if (isEntry(key)) refuseUnknown('a foreign key', key, FOREIGN_KEY_KEYS);
       if (!isEntry(key) || typeof key.targetTableId !== 'string') return key;
       const target = findTable(tables, key.targetTableId);
       const own = Array.isArray(key.columnIds) ? key.columnIds.map((id) => idIn(columns, id)) : key.columnIds;
@@ -238,7 +249,9 @@ export function expandTable(body: Entry, tables: TableRow[], stored?: TableRow):
   }
   if (Array.isArray(next.indexes)) {
     next.indexes = next.indexes.map((index) => {
+      if (isEntry(index)) refuseUnknown('an index', index, INDEX_KEYS, ' An index covers every row of the table: a rule for some of the rows belongs in the service.');
       if (!isEntry(index) || !Array.isArray(index.columns)) return index;
+      for (const column of index.columns) if (isEntry(column)) refuseUnknown('a column of an index', column, INDEX_COLUMN_KEYS);
       return { unique: false, ...index, columns: index.columns.map((column) => (typeof column === 'string' ? { columnId: idIn(columns, column) } : isEntry(column) ? { ...column, columnId: idIn(columns, column.columnId) } : column)) };
     });
   }
