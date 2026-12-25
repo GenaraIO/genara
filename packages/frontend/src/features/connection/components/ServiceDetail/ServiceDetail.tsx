@@ -13,6 +13,7 @@ import LinePanel from "../ConnectionCanvas/LinePanel";
 import { PANEL_ASIDE } from "../ConnectionCanvas/Panel";
 import { useLitFlow } from "../ConnectionCanvas/useLitFlow";
 import { usePlaces } from "../ConnectionCanvas/usePlaces";
+import { useTrail } from "../ConnectionCanvas/useTrail";
 import { ArrowHeads, LINK_COLORS } from "../KindMark";
 import DetailCard, { type DetailCardNode } from "./DetailCard";
 import styles from "./ServiceDetail.module.scss";
@@ -30,8 +31,9 @@ export default function ServiceDetail({ data: { graph, links }, projectId, proje
   const marker = useId();
   const [flowId, chooseFlow] = useLitFlow();
   const places = usePlaces(projectId, open.id);
+  const trail = useTrail(projectId, graph, open);
   const [query, setQuery] = useState("");
-  const [lineKey, setLineKey] = useState<string | null>(null);
+  const [lineKey, setLineKey] = useState<string | null>(trail.view.line ?? null);
   const [hot, setHot] = useState<DetailRow | null>(null);
   const [unfolded, setUnfolded] = useState(false);
 
@@ -57,8 +59,12 @@ export default function ServiceDetail({ data: { graph, links }, projectId, proje
   const ownBox = detail.boxes.find((box) => box.side === "own")!;
   const wanted = needle ? ownBox.rows.find((row) => matches(row, needle)) : flow && ownBox.rows.find((row) => row.links.some((link) => isInFlow(link, flow.id)));
 
+  const chooseLine = (key: string | null) => {
+    setLineKey(key);
+    trail.leave({ line: key });
+  };
   const openLine = (key: string | null) => {
-    setLineKey(key === lineKey ? null : key);
+    chooseLine(key === lineKey ? null : key);
     setHot(null);
   };
   const toggleUnused = useCallback(() => setUnfolded((before) => !before), []);
@@ -107,6 +113,7 @@ export default function ServiceDetail({ data: { graph, links }, projectId, proje
       label={t("detail.label", { name: open.name })}
       projectRef={projectRef}
       open={open}
+      trail={trail}
       flowId={flow?.id}
       size={detail}
       bounds={boundsOf(boxes.values())}
@@ -120,7 +127,7 @@ export default function ServiceDetail({ data: { graph, links }, projectId, proje
         value: query,
         onChange: (value) => {
           setQuery(value);
-          setLineKey(null);
+          chooseLine(null);
         },
         placeholder: t("detail.search"),
       }}

@@ -15,7 +15,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 46px;
+  height: 50px;
   flex-shrink: 0;
   padding: 0 12px 0 8px;
   border-bottom: 1px solid var(--border-default);
@@ -32,6 +32,32 @@
     &:hover {
       background: var(--hover-bg-color);
       color: var(--text-primary);
+    }
+  }
+
+  .back {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 7px;
+    max-width: 45%;
+    height: 34px;
+    margin-right: 10px;
+    padding: 0 14px 0 11px;
+    border: 1px solid var(--accent-primary);
+    background: var(--color-purple-light);
+    color: var(--text-primary);
+    font-weight: 600;
+    white-space: nowrap;
+
+    &:hover {
+      border-color: var(--text-primary);
+      background: var(--color-purple-light);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent-primary);
+      outline-offset: 2px;
     }
   }
 

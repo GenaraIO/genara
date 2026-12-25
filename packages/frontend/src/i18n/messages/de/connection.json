@@ -80,6 +80,8 @@
   "pair.behind": "Hinter dieser Kante",
   "pair.close": "Schließen",
   "detail.back": "Ganzer Graph",
+  "detail.backTo": "Zurück zu {name}",
+  "detail.backToGraph": "Zurück zum ganzen Graphen",
   "detail.trail": "Wo du im Graphen bist",
   "detail.in": "Aufrufer",
   "detail.service": "Service",

@@ -1,4 +1,5 @@
-import { orderColumns } from "./order";
+import { assignLayers, turnBackward, turnFewest, type Span } from "./layers";
+import { crossingsOf, orderColumns } from "./order";
 import type { Point, Route } from "./route";
 
 /** Places the cards of the graph by itself: callers left of what they call, few crossings, every line around the cards. */
@@ -22,7 +23,6 @@ const SHELF_WIDTH = 1400;
 const SWEEPS = 12;
 
 type Slot = { key: string; layer: number; w: number; h: number; y: number; node?: LayoutNode };
-type Span = { from: string; to: string };
 
 const group = <T,>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> => {
   const groups = new Map<string, T[]>();
@@ -49,58 +49,6 @@ function splitParts(nodes: LayoutNode[], edges: LayoutEdge[]): { nodes: LayoutNo
   return [...group(nodes, (node) => find(node.id))].map(([root, members]) => ({ nodes: members, edges: edgesOf.get(root) ?? [] }));
 }
 
-/** The column of every node, and the edges turned so that each leads to a later column. */
-function assignLayers(nodes: LayoutNode[], edges: LayoutEdge[]): { layerOf: Map<string, number>; spans: Map<string, Span> } {
-  const out = group(edges, (edge) => edge.a);
-  const incoming = new Set(edges.map((edge) => edge.b));
-  const spans = new Map<string, Span>();
-  const state = new Map<string, "open" | "done">();
-  // Depth first without recursion: an edge back into the open path is turned, so a cycle keeps its columns.
-  const visit = (start: string) => {
-    if (state.has(start)) return;
-    const stack = [{ id: start, next: 0 }];
-    state.set(start, "open");
-    while (stack.length > 0) {
-      const top = stack[stack.length - 1]!;
-      const edge = (out.get(top.id) ?? [])[top.next];
-      if (!edge) {
-        state.set(top.id, "done");
-        stack.pop();
-        continue;
-      }
-      top.next += 1;
-      const seen = state.get(edge.b);
-      spans.set(edge.id, seen === "open" ? { from: edge.b, to: edge.a } : { from: edge.a, to: edge.b });
-      if (seen) continue;
-      state.set(edge.b, "open");
-      stack.push({ id: edge.b, next: 0 });
-    }
-  };
-  for (const node of nodes) if (!incoming.has(node.id)) visit(node.id);
-  for (const node of nodes) visit(node.id);
-
-  const all = [...spans.values()];
-  const into = group(all, (span) => span.to);
-  const from = group(all, (span) => span.from);
-  const layerOf = new Map(nodes.map((node) => [node.id, 0]));
-  // Longest path, in topological order.
-  const open = new Map(nodes.map((node) => [node.id, into.get(node.id)?.length ?? 0]));
-  const order = nodes.filter((node) => open.get(node.id) === 0).map((node) => node.id);
-  for (let i = 0; i < order.length; i += 1) {
-    for (const span of from.get(order[i]!) ?? []) {
-      layerOf.set(span.to, Math.max(layerOf.get(span.to)!, layerOf.get(order[i]!)! + 1));
-      open.set(span.to, open.get(span.to)! - 1);
-      if (open.get(span.to) === 0) order.push(span.to);
-    }
-  }
-  // Who is called by nobody stands right before the first it calls, not in a far first column.
-  for (const id of [...order].reverse()) {
-    const next = from.get(id);
-    if (next && !into.has(id)) layerOf.set(id, Math.min(...next.map((span) => layerOf.get(span.to)!)) - 1);
-  }
-  return { layerOf, spans };
-}
-
 /** The nearest places to `wanted` that keep the order and the distances (least squares, pooled). */
 export function spread(wanted: number[], distances: number[]): number[] {
   const offsets: number[] = [];
@@ -120,10 +68,12 @@ export function spread(wanted: number[], distances: number[]): number[] {
 
 const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
-function layoutPart(nodes: LayoutNode[], edges: LayoutEdge[], gap: Gaps): Layout {
-  const { layerOf, spans } = assignLayers(nodes, edges);
-  const first = Math.min(...layerOf.values());
-  const slots = new Map<string, Slot>(nodes.map((node) => [node.id, { key: node.id, layer: layerOf.get(node.id)! - first, w: node.w, h: node.h, y: 0, node }]));
+/** The cards and lanes by column in the order in which the lines cross least. */
+type Plan = { slots: Map<string, Slot>; chains: Map<string, string[]>; layers: Slot[][]; crossings: number };
+
+function planPart(nodes: LayoutNode[], spans: Map<string, Span>): Plan {
+  const layerOf = assignLayers(nodes.map((node) => node.id), [...spans.values()]);
+  const slots = new Map<string, Slot>(nodes.map((node) => [node.id, { key: node.id, layer: layerOf.get(node.id)!, w: node.w, h: node.h, y: 0, node }]));
   // An edge over several columns gets a lane in each, so it runs between the cards and not under them.
   const chains = new Map<string, string[]>();
   for (const [id, span] of spans) {
@@ -135,6 +85,20 @@ function layoutPart(nodes: LayoutNode[], edges: LayoutEdge[], gap: Gaps): Layout
     }
     chains.set(id, [...chain, span.to]);
   }
+  const columnsOf: string[][] = [];
+  for (const slot of slots.values()) (columnsOf[slot.layer] ??= []).push(slot.key);
+  const lines = [...chains.values()].flatMap((chain) => chain.slice(1).map((key, i) => [chain[i]!, key] as const));
+  const ordered = orderColumns(columnsOf.map((column) => [column]), lines);
+  return { slots, chains, layers: ordered.map((column) => column.flat().map((key) => slots.get(key)!)), crossings: crossingsOf(ordered, lines) };
+}
+
+function layoutPart(nodes: LayoutNode[], edges: LayoutEdge[], gap: Gaps): Layout {
+  const ids = nodes.map((node) => node.id);
+  // Which lines of a circle are turned decides the columns; the picture with fewer crossings wins, then the one with fewer lanes.
+  const [first, second] = [turnBackward(ids, edges), turnFewest(ids, edges)];
+  const same = [...first].every(([id, span]) => second.get(id)!.from === span.from);
+  const plans = (same ? [first] : [first, second]).map((spans) => planPart(nodes, spans));
+  const { slots, chains, layers } = plans.reduce((best, plan) => (plan.crossings - best.crossings || plan.slots.size - best.slots.size) < 0 ? plan : best);
   const beside = new Map<string, string[]>();
   const add = (key: string, value: string) => beside.set(key, [...(beside.get(key) ?? []), value]);
   for (const chain of chains.values()) {
@@ -143,11 +107,6 @@ function layoutPart(nodes: LayoutNode[], edges: LayoutEdge[], gap: Gaps): Layout
       add(chain[i + 1]!, chain[i]!);
     }
   }
-
-  const columnsOf: string[][] = [];
-  for (const slot of slots.values()) (columnsOf[slot.layer] ??= []).push(slot.key);
-  const lines = [...chains.values()].flatMap((chain) => chain.slice(1).map((key, i) => [chain[i]!, key] as const));
-  const layers = orderColumns(columnsOf.map((column) => [column]), lines).map((column) => column.flat().map((key) => slots.get(key)!));
 
   // Height: every card as near as it gets to the cards it talks to.
   const distances = layers.map((layer) => layer.slice(1).map((slot, i) => (layer[i]!.h + slot.h) / 2 + gap.row));

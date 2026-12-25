@@ -80,6 +80,8 @@
   "pair.behind": "Behind this line",
   "pair.close": "Close",
   "detail.back": "Whole graph",
+  "detail.backTo": "Back to {name}",
+  "detail.backToGraph": "Back to the whole graph",
   "detail.trail": "Where you are in the graph",
   "detail.in": "Calls in",
   "detail.service": "Service",

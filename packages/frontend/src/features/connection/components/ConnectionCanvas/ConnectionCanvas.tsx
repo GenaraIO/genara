@@ -3,13 +3,14 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { getViewportForBounds, ReactFlow, useViewport, ViewportPortal, type Node, type NodeTypes, type ReactFlowInstance } from "@xyflow/react";
-import { ChevronRight, Route, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, Route, X } from "lucide-react";
 import { useT } from "@/i18n";
 import { ROUTES, type ProjectRef } from "@/utils/routes";
 import type { LinkKind, Scope } from "../../graph/model";
 import { kindClass } from "../KindMark";
 import styles from "./ConnectionCanvas.module.scss";
 import type { Places } from "./usePlaces";
+import type { Trail } from "./useTrail";
 
 const PADDING = { x: "32px", y: "60px" } as const;
 /** Free above a list for the tools. */
@@ -27,6 +28,8 @@ type Props<N extends Node> = {
   projectRef: ProjectRef;
   /** What is open, when that is not the whole graph: the way back up stands above the picture. */
   open?: Scope;
+  /** Where one came from, and how it looked here before. */
+  trail: Trail;
   /** The flow that stays lit on the way. */
   flowId?: string;
   /** What the picture takes by itself: the view follows when it changes. */
@@ -55,7 +58,7 @@ type Props<N extends Node> = {
 };
 
 /** The surface every step of the connections graph is drawn on: move, zoom, search, and the way back up. */
-export default function ConnectionCanvas<N extends Node>({ label, projectRef, open, flowId, size: { width, height }, bounds, focus, anchor, aside = 0, list, nodes, nodeTypes, places, onPaneClick, search, tools, legend, children, over }: Props<N>) {
+export default function ConnectionCanvas<N extends Node>({ label, projectRef, open, trail, flowId, size: { width, height }, bounds, focus, anchor, aside = 0, list, nodes, nodeTypes, places, onPaneClick, search, tools, legend, children, over }: Props<N>) {
   const t = useT("connection");
   const canvas = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
@@ -94,6 +97,14 @@ export default function ConnectionCanvas<N extends Node>({ label, projectRef, op
     void flow.setViewport({ x: (free - width * zoom) / 2, y: Math.min(LIST_TOP, middle - ((middle - now.y) / now.zoom) * zoom), zoom }, { duration: 220 });
   }, [flow, aside, width]);
 
+  // On the way back it stands as it was left.
+  const { view, leave, back } = trail;
+  const seen = useRef(view.viewport);
+  useEffect(() => {
+    if (!flow) return;
+    return () => leave({ viewport: flow.getViewport() });
+  }, [flow, leave]);
+
   const isList = list !== undefined;
   const at = list?.at;
   const listed = useRef<{ at?: number; by: typeof showList } | null>(null);
@@ -101,7 +112,8 @@ export default function ConnectionCanvas<N extends Node>({ label, projectRef, op
     if (!flow || !isList) return;
     // A list moves only to a new row; when a panel takes some of its width, what stands in the middle stays there.
     const before = listed.current;
-    if (!before || (at !== undefined && at !== before.at)) showList(at ?? 0, before !== null);
+    if (!before && seen.current) void flow.setViewport(seen.current);
+    else if (!before || (at !== undefined && at !== before.at)) showList(at ?? 0, before !== null);
     else if (before.by !== showList) keepList();
     listed.current = { at, by: showList };
   }, [flow, isList, at, showList, keepList]);
@@ -116,7 +128,8 @@ export default function ConnectionCanvas<N extends Node>({ label, projectRef, op
   useEffect(() => {
     if (!flow || isList) return;
     const now = latest.current;
-    show(now.focus ?? now.bounds, placed.current, now.focus ? undefined : now.anchor);
+    if (!placed.current && seen.current) void flow.setViewport(seen.current);
+    else show(now.focus ?? now.bounds, placed.current, now.focus ? undefined : now.anchor);
     placed.current = true;
   }, [flow, isList, show, focusKey, width, height, round]);
 
@@ -124,6 +137,12 @@ export default function ConnectionCanvas<N extends Node>({ label, projectRef, op
     <div className={styles.frame}>
       {open && (
         <nav className={styles.trail} aria-label={t("detail.trail")}>
+          {back && (
+            <Link href={back.id === "" ? ROUTES.projectConnections(projectRef, flowId) : ROUTES.projectConnectionNode(projectRef, back.id, flowId)} className={styles.back}>
+              <ArrowLeft size={16} aria-hidden />
+              {back.name === undefined ? t("detail.backToGraph") : t("detail.backTo", { name: back.name })}
+            </Link>
+          )}
           <Link href={ROUTES.projectConnections(projectRef, flowId)}>{t("detail.back")}</Link>
           <ChevronRight size={13} aria-hidden />
           {open.above.map((step) => (

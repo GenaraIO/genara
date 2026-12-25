@@ -9,6 +9,7 @@ import { layoutGraph } from "../../graph/layout";
 import { buildMap, type Layer, type MapNode, type MapPair } from "../../graph/map";
 import { collectFlows, isInFlow, LINK_KINDS, linksOf, type Link as GraphLink, type LinkKind, type Scope } from "../../graph/model";
 import { boundsOf, cardRoutes, type Box } from "../../graph/route";
+import { useConnectionTrailStore } from "@/store/connectionTrailStore";
 import type { ConnectionGraph } from "../../useConnectionGraph";
 import ConnectionCanvas, { LegendKind, LitFlow, ToolButton } from "../ConnectionCanvas/ConnectionCanvas";
 import canvasStyles from "../ConnectionCanvas/ConnectionCanvas.module.scss";
@@ -16,6 +17,7 @@ import LinePanel from "../ConnectionCanvas/LinePanel";
 import { PANEL_ASIDE } from "../ConnectionCanvas/Panel";
 import { useLitFlow } from "../ConnectionCanvas/useLitFlow";
 import { usePlaces } from "../ConnectionCanvas/usePlaces";
+import { useTrail } from "../ConnectionCanvas/useTrail";
 import { ArrowHeads, kindClass, KindMark, LINK_COLORS } from "../KindMark";
 import MapCard, { sizeOf, type MapCardNode } from "./MapCard";
 import styles from "./CardGraph.module.scss";
@@ -40,6 +42,8 @@ const signWidth = (sign: Sign): number => (sign.length > 0 ? sign.reduce((sum, {
 const nameOf = (node: MapNode): string => ("end" in node ? node.end.label : node.name);
 const searched = (node: MapNode): string[] => [nameOf(node), ...(node.kind === "workload" ? node.services : []), ...(node.kind === "element" && node.home ? [node.home] : [])];
 
+const NONE_HIDDEN: readonly Layer[] = [];
+
 type Props = { data: ConnectionGraph; projectId: string; projectRef: ProjectRef; open?: Scope };
 
 /**
@@ -49,10 +53,13 @@ type Props = { data: ConnectionGraph; projectId: string; projectRef: ProjectRef;
 export default function CardGraph({ data, projectId, projectRef, open }: Props) {
   const t = useT("connection");
   const marker = useId();
-  const [layers, setLayers] = useState<ReadonlySet<Layer>>(new Set(LAYERS.map((layer) => layer.id)));
+  const hidden = useConnectionTrailStore((state) => state.hidden[projectId]) ?? NONE_HIDDEN;
+  const setHidden = useConnectionTrailStore((state) => state.setHidden);
+  const layers: ReadonlySet<Layer> = useMemo(() => new Set(LAYERS.map((layer) => layer.id).filter((id) => !hidden.includes(id))), [hidden]);
+  const trail = useTrail(projectId, data.graph, open);
   const [query, setQuery] = useState("");
   const [hot, setHot] = useState<string | null>(null);
-  const [openPair, setOpenPair] = useState<string | null>(null);
+  const [openPair, setOpenPair] = useState<string | null>(trail.view.line ?? null);
   const [flowId, chooseFlow] = useLitFlow();
   const places = usePlaces(projectId, open?.id ?? "whole");
 
@@ -91,8 +98,12 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
   const focused = !pair ? undefined : pairFlow ? flowNodes : new Set([pair.a, pair.b]);
   const focus = focused && pair && { key: pairFlow?.id ?? pair.id, ...boundsOf([...boxes].filter(([id]) => focused.has(id)).map(([, box]) => box)) };
 
+  const openLine = (id: string | null) => {
+    setOpenPair(id);
+    trail.leave({ line: id });
+  };
   const togglePair = (id: string | null) => {
-    setOpenPair(id === openPair ? null : id);
+    openLine(id === openPair ? null : id);
     setHot(null);
   };
 
@@ -153,6 +164,7 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
       label={!open ? t("map.label") : element ? t("element.label", { name: element.label }) : t("map.inside", { name: open.name })}
       projectRef={projectRef}
       open={open}
+      trail={trail}
       flowId={flow?.id}
       size={layout}
       bounds={boundsOf(boxes.values())}
@@ -167,7 +179,7 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
         value: query,
         onChange: (value) => {
           setQuery(value);
-          setOpenPair(null);
+          openLine(null);
         },
         placeholder: t("map.search"),
       }}
@@ -182,8 +194,8 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
                   key={id}
                   on={on}
                   onClick={() => {
-                    setLayers(new Set(on ? [...layers].filter((layer) => layer !== id) : [...layers, id]));
-                    setOpenPair(null);
+                    setHidden(projectId, on ? [...hidden, id] : hidden.filter((layer) => layer !== id));
+                    openLine(null);
                   }}>
                   <KindMark type={mark} size={13} />
                   {t(`map.layer.${id}`)}
