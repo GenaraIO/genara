@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'bun:test';
 import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
@@ -48,6 +47,13 @@ describe('genara/prisma', () => {
     expect(store.read('services/billing-api/prisma/feeds/schema.prisma')).toBeNull();
   });
 
+  it('keeps the generated client out of Git and prints nothing at the start', async () => {
+    const store = new MemoryStore();
+    expect((await runStack(store, stack())).errors).toEqual([]);
+    expect(store.read('services/billing-api/.gitignore')).toEndWith('\n\n# prisma\n/prisma/**/generated/\n');
+    expect(store.read('services/billing-api/src/prisma.service.ts')).not.toContain('console.');
+  });
+
   it('adds exactly its three files to the service', async () => {
     const store = new MemoryStore();
     const result = await runStack(store, stack());
@@ -63,15 +69,6 @@ describe('genara/prisma', () => {
     await runStack(store, stack());
     expect(store.read('services/billing-api/src/app.module.ts')).toContain("import { PrismaErrorModule } from './prisma-error.filter';");
     expect(store.read('services/billing-api/src/prisma-error.filter.ts')).toContain('@Catch(PrismaClientKnownRequestError)');
-  });
-
-  // Recorded from the shared template's render before the file moved into this plugin: it must not change.
-  it('writes prisma.service.ts byte for byte as the shared template did', async () => {
-    const store = new MemoryStore();
-    await runStack(store, stack());
-    const content = store.read('services/billing-api/src/prisma.service.ts')!;
-    expect(content.length).toBe(583);
-    expect(createHash('sha256').update(content).digest('hex')).toBe('d11033b3f79788038d7dbd49b4856a9f59cdb0ecd9a1804f729f819650ff08e2');
   });
 
   it('weaves PrismaService back into the module the base rendered without it', async () => {

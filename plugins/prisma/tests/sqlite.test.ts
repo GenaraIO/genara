@@ -39,6 +39,15 @@ const nestRef = (groups: unknown[]) => ({ id: 'genara/nestjs', version: '0.7.0',
 const withTable = withDatabase(MINI_SPEC, 'svc-api', 'billing-api');
 
 describe('genara/prisma with genara/sqlite', () => {
+  it('keeps the generated client and the data files out of Git, once, below the lines of the framework', async () => {
+    const store = new MemoryStore();
+    for (let run = 0; run < 2; run += 1) expect((await runStack(store, stack(withPlugins(withTable, [sqliteRef()])))).errors).toEqual([]);
+    const ignored = store.read('services/billing-api/.gitignore')!;
+    expect(ignored).toContain('/node_modules\n');
+    expect(ignored.endsWith('\n\n# prisma\n/prisma/**/generated/\n/data/*.db*\n')).toBe(true);
+    expect(ignored.split('# prisma').length).toBe(2);
+  });
+
   it('writes a schema, a client and a global persistence module for the file the service reaches', async () => {
     const store = new MemoryStore();
     const result = await runStack(store, stack(withPlugins(withTable, [sqliteRef()])));

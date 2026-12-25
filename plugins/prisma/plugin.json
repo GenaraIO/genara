@@ -24,6 +24,7 @@
     "services/*/src/*.service.ts",
     "services/*/prisma/*/schema.prisma",
     "services/*/.env-example",
+    "services/*/.gitignore",
     "services/*/README.md",
     "services/*/src/persistence.module.ts",
     "services/*/src/prisma.ts",

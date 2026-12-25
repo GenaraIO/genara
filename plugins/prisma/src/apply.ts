@@ -3,6 +3,7 @@ import { inScope, inUnit, referenceOf, unitsOf, type Unit } from './units';
 import { listServiceFiles } from './service-files';
 import { applySqlite, injectClients } from './sqlite/apply-sqlite';
 import { applyErrorFilter } from './error-filter';
+import { addIgnored } from './gitignore';
 import { applyMigrations } from './migrations/apply-migrations';
 import type { Enums } from './postgres/enums';
 import { renderSchema } from './postgres/schema';
@@ -18,25 +19,19 @@ import { Pool } from 'pg';
 
 @Injectable()
 export class PrismaService extends PrismaClient {
-constructor() {
-  const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-  });
-  const adapter = new PrismaPg(pool);
+  constructor() {
+    super({ adapter: new PrismaPg(new Pool({ connectionString: process.env.DATABASE_URL })) });
+  }
 
-  super({ adapter });
-}
+  async onModuleInit() {
+    await this.$connect();
+  }
 
-async onModuleInit() {
-  await this.$connect();
-  console.log('onModuleInit');
+  async onModuleDestroy() {
+    await this.$disconnect();
+  }
 }
-
-async onModuleDestroy() {
-  await this.$disconnect();
-  console.log('onModuleDestroy');
-}
-}`;
+`;
 
 // Without NestJS the client is a plain module: no decorator, no lifecycle hook, nothing to register; the service imports it.
 const PRISMA_CLIENT = `import { PrismaClient } from '../prisma/generated/prisma/client';
@@ -235,6 +230,7 @@ export default definePlugin({
         const reached = files.filter((file) => file.services.some((member) => unit.serviceIds.includes(member.serviceId)));
         if (reached.length === 0) continue;
         await applySqlite(ctx, unit, reached, files.length, nest, readMigrationsEnabled(ctx));
+        await addIgnored(ctx, unit, true);
         if (nest) await applyErrorFilter(ctx, unit);
         continue;
       }
@@ -244,10 +240,12 @@ export default definePlugin({
       if (unit.grouped) {
         if (reached.length === 0) continue;
         await applySeveral(ctx, unit, reached, nest);
+        await addIgnored(ctx, unit, false);
         if (nest) await applyErrorFilter(ctx, unit);
         continue;
       }
       await applyService(ctx, unit, reached, nest);
+      await addIgnored(ctx, unit, false);
       if (nest) await applyErrorFilter(ctx, unit);
     }
     if (readMigrationsEnabled(ctx)) await applyMigrations(ctx, groups, files);
