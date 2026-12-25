@@ -64,7 +64,7 @@ export default function ServiceDetail({ data, projectId, projectRef, open }: Pro
   const [made, setMade] = useState<ReadonlySet<string> | null>(null);
   const line = detail.lines.find((entry) => entry.key === lineKey) ?? (made ? detail.lines.find((entry) => entry.links.some((link) => link.edges.some((edge) => made.has(edge.key)))) : undefined);
   const lineFlow = flow && line?.links.some((link) => isInFlow(link, flow.id)) ? flow : undefined;
-  const pick = useFlowPick(projectId, data.edges);
+  const pick = useFlowPick(projectId, data);
   const isChoosing = pick.isOn;
   const lit = useMemo(() => {
     if (line && !lineFlow) return new Set(line.links);
@@ -93,6 +93,10 @@ export default function ServiceDetail({ data, projectId, projectRef, open }: Pro
     chooseLine(null);
   };
   /** A row is its element; the name of a box all of what it stands for. */
+  const nodeAt = ({ node, row }: Place) => {
+    const head = boxes.get(node)?.head;
+    return row ?? (head && "nodeId" in head ? head.nodeId : undefined);
+  };
   const placeAt = ({ node, row }: Place) => {
     const end = row === undefined ? undefined : (graph.ends.get(row) ?? rows.find((entry) => entry.end.key === row)?.end);
     if (end) return { ends: [end], name: end.label };
@@ -101,18 +105,31 @@ export default function ServiceDetail({ data, projectId, projectRef, open }: Pro
     const id = box.side === "own" ? open.id : "nodeId" in box.head ? box.head.nodeId : undefined;
     return { ends: id ? endsOfNode(graph, id) : box.rows.map((entry) => entry.end), name: "name" in box.head ? box.head.name : t("connect.several", { count: box.rows.length }) };
   };
-  const connect = useConnect({ projectId, data, at: placeAt, onMade: (keys) => (pick.isOn ? pick.add([...keys]) : setMade(keys)), onAsk: () => chooseLine(null) });
+  const connect = useConnect({ projectId, data, at: (place, other) => pick.standing(nodeAt, placeAt(place), place, other, t("choose.group", { count: pick.nodes.length })), onMade: (keys) => (pick.isOn ? pick.add([...keys]) : setMade(keys)), onAsk: () => chooseLine(null) });
   const { drawing } = connect;
+  const { pickedNodes, toggleNode, start: startPick } = pick;
+  const openLinks = line?.links;
+  const pickNode = useCallback(
+    (id: string) => {
+      // The line that was open is the first of what is chosen.
+      if (openLinks) startPick(openLinks);
+      toggleNode(id);
+      setMade(null);
+      setLineKey(null);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [openLinks, projectId],
+  );
   const toggleUnused = useCallback(() => setUnfolded((before) => !before), []);
   const isDimmed = useCallback((row: DetailRow) => (drawing ? !canPartner(drawing, row.end) && !drawing.ends.includes(row.end) : lit !== undefined && row.key !== hot?.key && !(needle && !line && matches(row, needle)) && !row.links.some((link) => lit.has(link))), [drawing, lit, hot, needle, line]);
   const nodes = useMemo(
     () =>
       detail.boxes.map((box): DetailCardNode => {
         const { x, y, w, h } = boxes.get(box.key)!;
-        const data = { box, projectRef, flowId: flow?.id, loose, edit: targetOfNode(graph, "nodeId" in box.head && box.head.nodeId ? box.head.nodeId : open.id), isDimmed, onHover: setHot, onFold: toggleUnused };
+        const data = { box, projectRef, flowId: flow?.id, loose, edit: targetOfNode(graph, "nodeId" in box.head && box.head.nodeId ? box.head.nodeId : open.id), isDimmed, picked: pickedNodes, onPick: pickNode, onHover: setHot, onFold: toggleUnused };
         return { id: box.key, type: "card", position: { x, y }, zIndex: box.key in places.moved ? 1 : 0, width: w, height: h, measured: { width: w, height: h }, data };
       }),
-    [detail, boxes, places.moved, projectRef, graph, loose, open.id, flow, isDimmed, toggleUnused],
+    [detail, boxes, places.moved, projectRef, graph, loose, open.id, flow, isDimmed, pickedNodes, pickNode, toggleUnused],
   );
 
   const tool: ElementRef | undefined = open.kind === "tool" ? { type: "externalTool", id: open.id } : undefined;
@@ -170,6 +187,7 @@ export default function ServiceDetail({ data, projectId, projectRef, open }: Pro
       nodeTypes={nodeTypes}
       places={places}
       connect={connect}
+      chosen={pick.nodes.length}
       onBack={pick.stop}
       onPaneClick={() => openLine(null)}
       search={{

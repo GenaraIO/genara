@@ -2,12 +2,13 @@
 
 import { useViewport, type Edge, type Node, type ReactFlowInstance } from "@xyflow/react";
 import { useT } from "@/i18n";
+import SelectHint from "./SelectHint";
 import styles from "./canvas.module.scss";
 
-type Props<N extends Node, E extends Edge> = { flow: ReactFlowInstance<N, E> | null; onFit: () => void; onArrange?: () => void };
+type Props<N extends Node, E extends Edge> = { flow: ReactFlowInstance<N, E> | null; onFit: () => void; onArrange?: () => void; /** How many cards are chosen; absent where none can be. */ chosen?: number };
 
 /** The bar at the lower left: closer, further, everything, and every card back in its place. */
-export default function Zoom<N extends Node, E extends Edge>({ flow, onFit, onArrange }: Props<N, E>) {
+export default function Zoom<N extends Node, E extends Edge>({ flow, onFit, onArrange, chosen }: Props<N, E>) {
   const t = useT("connection");
   const { zoom } = useViewport();
   return (
@@ -27,6 +28,7 @@ export default function Zoom<N extends Node, E extends Edge>({ flow, onFit, onAr
           {t("map.arrange")}
         </button>
       )}
+      {chosen !== undefined && <SelectHint count={chosen} />}
     </div>
   );
 }

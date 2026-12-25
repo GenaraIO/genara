@@ -69,7 +69,7 @@ const boxAt = ({ x, y }: Point): Box => ({ x, y, ...ELEMENT_SIZE });
 const isAt = (place: Point | undefined, { x, y }: Point) => place !== undefined && Math.round(place.x) === x && Math.round(place.y) === y;
 
 /** The elements that are being picked: where they go, and what they are connected with. */
-type Picking = { at: Point; anchor?: { node: string; way: Way }; drop?: Point };
+type Picking = { at: Point; anchor?: { nodes: string[]; way: Way }; drop?: Point };
 
 interface FlowCanvasProps {
   projectId: string;
@@ -82,7 +82,7 @@ interface FlowCanvasProps {
   onMove: (key: string, position: FlowPosition) => void;
   onArrange: () => void;
   onInsert: (step: FlowStep, inPlace: boolean) => void;
-  onConnect: (fromNode: string, toNode: string) => void;
+  onConnect: (edges: FlowStep["edges"]) => void;
   onRemove: (keys: { nodes: string[]; edges: string[] }) => void;
   onMerge: (keys: string[]) => void;
   onSplit: (key: string) => void;
@@ -248,12 +248,21 @@ export default function FlowCanvas({ projectId, graph, flowId, projectRef, conne
     [graph],
   );
 
+  /** What is done to a chosen card is done to all of them, but not to those across the line. */
+  const groupOf = useCallback((id: string, across?: string) => {
+    const chosenIds = latest.current.nodes.filter((node) => node.selected).map((node) => node.id);
+    return chosenIds.includes(id) && !(across && chosenIds.includes(across)) ? chosenIds : [id];
+  }, []);
   const join = useCallback(
     (source: string, target: string) => {
-      const oriented = orientNodes(graph, source, target);
-      if (oriented) onConnect(oriented.fromNode, oriented.toNode);
+      const drawn = orientNodes(graph, source, target);
+      if (!drawn) return;
+      const { fromNode, toNode } = drawn;
+      // Of several, only the pairs that go the way the line was drawn.
+      const pairs = groupOf(fromNode, toNode).flatMap((from) => groupOf(toNode, fromNode).flatMap((to) => orientNodes(graph, from, to) ?? []).filter((pair) => pair.fromNode === from));
+      onConnect(pairs);
     },
-    [graph, onConnect],
+    [graph, groupOf, onConnect],
   );
 
   // Let go on a card, a line ends there; let go beside every card, it asks what it leads to.
@@ -264,9 +273,9 @@ export default function FlowCanvas({ projectId, graph, flowId, projectRef, conne
     const own = fromHandle.nodeId;
     const way: Way = fromHandle.type === "source" ? "out" : "in";
     if (node && node !== own) join(way === "out" ? own : node, way === "out" ? node : own);
-    else if (onCanvas && view) setPicking({ at, anchor: { node: own, way }, drop: view.screenToFlowPosition(at) });
+    else if (onCanvas && view) setPicking({ at, anchor: { nodes: groupOf(own), way }, drop: view.screenToFlowPosition(at) });
   };
-  const askBeside = useCallback(({ node, way }: HandleStart, at: Point) => setPicking({ at, anchor: { node, way } }), []);
+  const askBeside = useCallback(({ node, way }: HandleStart, at: Point) => setPicking({ at, anchor: { nodes: groupOf(node), way } }), [groupOf]);
   const askNew = (button: HTMLElement) => {
     const { left, bottom } = button.getBoundingClientRect();
     setPicking({ at: { x: left, y: bottom + 6 } });
@@ -312,21 +321,24 @@ export default function FlowCanvas({ projectId, graph, flowId, projectRef, conne
 
   const needle = query.trim().toLowerCase();
   const chosenId = chosen?.id;
+  const selectedCount = nodes.filter((node) => node.selected).length;
   const lit = useMemo(() => {
     const light = (lines: FlowEdge[], cards: string[] = []) => ({ lines: new Set(lines.map((edge) => edge.id)), cards: new Set([...cards, ...lines.flatMap((edge) => [edge.source, edge.target])]) });
     // While a line is drawn, what it may end on stays lit.
     if (held && held !== "other") {
-      const own = nodes.find((node) => node.id === held.node)?.data.end;
-      const anchor = own && { ends: [own], way: held.way };
-      return light([], [held.node, ...nodes.filter((node) => anchor && canPartner(anchor, node.data.end)).map((node) => node.id)]);
+      const own = nodes.find((node) => node.id === held.node);
+      const group = own?.selected ? nodes.filter((node) => node.selected) : own ? [own] : [];
+      const anchor = { ends: group.map((node) => node.data.end), way: held.way };
+      return light([], [...group.map((node) => node.id), ...nodes.filter((node) => canPartner(anchor, node.data.end)).map((node) => node.id)]);
     }
     if (chosenId) return light(edges.filter((edge) => edge.id === chosenId));
     if (needle) {
       const found = nodes.filter(({ data }) => `${data.end.label} ${data.home ?? ""}`.toLowerCase().includes(needle)).map((node) => node.id);
       return { ...light(edges.filter((edge) => found.includes(edge.source) || found.includes(edge.target))), cards: new Set(found) };
     }
-    return hot && !held ? light(edges.filter((edge) => [edge.id, edge.source, edge.target].includes(hot)), nodes.some((node) => node.id === hot) ? [hot] : []) : undefined;
-  }, [nodes, edges, chosenId, needle, hot, held]);
+    // While several are chosen, all of them stay in sight.
+    return hot && !held && selectedCount < 2 ? light(edges.filter((edge) => [edge.id, edge.source, edge.target].includes(hot)), nodes.some((node) => node.id === hot) ? [hot] : []) : undefined;
+  }, [nodes, edges, chosenId, needle, hot, held, selectedCount]);
 
   const shownNodes = useMemo(() => (lit ? nodes.map((node) => (lit.cards.has(node.id) ? node : { ...node, className: styles.dimmed })) : nodes), [nodes, lit]);
   const shownEdges = useMemo(
@@ -380,9 +392,13 @@ export default function FlowCanvas({ projectId, graph, flowId, projectRef, conne
   }, [view, source, target]);
 
   const present = useMemo(() => new Set(graph.nodes.map((node) => refKey(node.ref))), [graph]);
-  const pickedFor = picking?.anchor && endOf(picking.anchor.node);
-  const way = picking?.anchor?.way;
-  const anchor = useMemo(() => (pickedFor && way ? { ends: [pickedFor], way } : undefined), [pickedFor, way]);
+  const anchor = useMemo(() => {
+    if (!picking?.anchor) return undefined;
+    const { nodes: keys, way } = picking.anchor;
+    const ends = keys.flatMap((key) => flow.nodes.find((node) => node.id === key)?.data.end ?? []);
+    return ends.length > 0 ? { ends, way } : undefined;
+  }, [picking, flow]);
+  const pickedFor = anchor && (anchor.ends.length > 1 ? t("add.several", { count: anchor.ends.length }) : anchor.ends[0]!.label);
   const closePicker = useCallback(() => setPicking(null), []);
   const add = (ends: End[]) => {
     if (!picking) return;
@@ -404,7 +420,7 @@ export default function FlowCanvas({ projectId, graph, flowId, projectRef, conne
   return (
     <ConnectContext.Provider value={askBeside}>
       <div className={canvasStyles.frame}>
-        <div className={[canvasStyles.canvas, tool === "hand" ? styles.hand : "", held && held !== "other" ? styles.connecting : ""].join(" ")} ref={canvas} role="region" aria-label={t("canvas")}>
+        <div className={[canvasStyles.canvas, styles.multi, tool === "hand" ? styles.hand : "", held && held !== "other" ? styles.connecting : ""].join(" ")} ref={canvas} role="region" aria-label={t("canvas")}>
           <ReactFlow<FlowNodeType, FlowEdge>
             {...TOOL_PROPS[tool]}
             selectionMode={SelectionMode.Partial}
@@ -445,7 +461,7 @@ export default function FlowCanvas({ projectId, graph, flowId, projectRef, conne
             <svg width={0} height={0} aria-hidden>
               <ArrowHeads id={LINE_HEADS} colors={LINE_COLORS} />
             </svg>
-            <Zoom flow={view} onFit={() => show(nodes.map((node) => node.position))} onArrange={isArranged ? undefined : arrange} />
+            <Zoom flow={view} onFit={() => show(nodes.map((node) => node.position))} onArrange={isArranged ? undefined : arrange} chosen={tool === "select" && nodes.length > 0 ? selectedCount : undefined} />
           </ReactFlow>
           {nodes.length === 0 && (
             <div className={styles.empty}>
@@ -475,7 +491,7 @@ export default function FlowCanvas({ projectId, graph, flowId, projectRef, conne
             projectId={projectId}
             graph={connections.graph}
             edges={connections.edges}
-            title={pickedFor ? t(picking.anchor?.way === "in" ? "add.before" : "add.after", { name: pickedFor.label }) : t("add.title")}
+            title={pickedFor ? t(picking.anchor?.way === "in" ? "add.before" : "add.after", { name: pickedFor }) : t("add.title")}
             anchor={anchor}
             present={present}
             at={picking.at}

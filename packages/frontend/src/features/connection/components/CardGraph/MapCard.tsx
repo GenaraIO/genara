@@ -1,6 +1,7 @@
 "use client";
 
 import ConnectHandle from "@/features/graph/components/ConnectHandle";
+import { pickInstead } from "@/features/graph/components/canvas";
 import EditButton from "@/features/graph/components/EditButton";
 import type { Way } from "@/features/graph/partners";
 import { type EditTarget } from "@/features/graph/target";
@@ -29,14 +30,14 @@ export function sizeOf(node: MapNode): { w: number; h: number } {
   return { w: CARD_WIDTH, h: cardHeight(node.kind === "workload" ? node.services.length : 1) };
 }
 
-export type MapCardNode = Node<{ node: MapNode; dimmed: boolean; active: boolean; href: string; edit?: EditTarget; /** The sides something can be connected on. */ ways: Way[]; onHover: (id: string | null) => void }, "card">;
+export type MapCardNode = Node<{ node: MapNode; dimmed: boolean; active: boolean; href: string; edit?: EditTarget; /** The sides something can be connected on. */ ways: Way[]; /** Chosen for a flow. */ picked: boolean; onHover: (id: string | null) => void; onPick: (id: string) => void }, "card">;
 
 /** A card leads to its node, and the pencil on it opens what it stands for. */
-function MapCard({ id, data: { node, dimmed, active, href, edit, ways, onHover } }: NodeProps<MapCardNode>) {
+function MapCard({ id, data: { node, dimmed, active, href, edit, ways, picked, onHover, onPick } }: NodeProps<MapCardNode>) {
   const name = "end" in node ? node.end.label : node.name;
   return (
-    <div className={styles.place} onMouseEnter={() => onHover(id)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(id)} onBlur={() => onHover(null)}>
-      <Card node={node} href={href} state={`${dimmed ? styles.dimmed : ""} ${active ? styles.cardActive : ""}`} />
+    <div className={styles.place} onClickCapture={(event) => pickInstead(event, () => onPick(id))} onMouseEnter={() => onHover(id)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(id)} onBlur={() => onHover(null)}>
+      <Card node={node} href={href} state={`${dimmed ? styles.dimmed : ""} ${active ? styles.cardActive : ""} ${picked ? styles.cardPicked : ""}`} />
       <EditButton target={edit} name={name} />
       {ways.map((way) => (
         <ConnectHandle key={way} way={way} name={name} />

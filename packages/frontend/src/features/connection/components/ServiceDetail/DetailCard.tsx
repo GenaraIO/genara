@@ -1,6 +1,7 @@
 "use client";
 
 import ConnectHandle from "@/features/graph/components/ConnectHandle";
+import { pickInstead } from "@/features/graph/components/canvas";
 import EditButton from "@/features/graph/components/EditButton";
 import { hasWay, type Way } from "@/features/graph/partners";
 import { targetOf, type EditTarget } from "@/features/graph/target";
@@ -18,25 +19,25 @@ import { EndMark, EndName, KindMark } from "@/features/graph/components/KindMark
 import styles from "./ServiceDetail.module.scss";
 
 export type DetailCardNode = Node<
-  { box: DetailBox; projectRef: ProjectRef; flowId?: string; loose: LooseEnds; /** What the name of the box stands for. */ edit?: EditTarget; isDimmed: (row: DetailRow) => boolean; onHover: (row: DetailRow | null) => void; onFold: () => void },
+  { box: DetailBox; projectRef: ProjectRef; flowId?: string; loose: LooseEnds; /** What the name of the box stands for. */ edit?: EditTarget; isDimmed: (row: DetailRow) => boolean; /** What is chosen for a flow. */ picked: ReadonlySet<string>; onPick: (id: string) => void; onHover: (row: DetailRow | null) => void; onFold: () => void },
   "card"
 >;
 
 const WAYS: Way[] = ["in", "out"];
 
 /** One box of the picture: a service, a tool or the elements of one kind, with a row for each element that talks. */
-function DetailCard({ data: { box, projectRef, flowId, loose, edit, isDimmed, onHover, onFold } }: NodeProps<DetailCardNode>) {
+function DetailCard({ data: { box, projectRef, flowId, loose, edit, isDimmed, picked, onPick, onHover, onFold } }: NodeProps<DetailCardNode>) {
   const t = useT("connection");
   const { head, fold } = box;
   const place = { left: box.gutter, right: 6 };
   return (
-    <div className={`${styles.box} ${box.side === "own" ? styles.boxOwn : ""}`}>
+    <div className={`${styles.box} ${box.side === "own" ? styles.boxOwn : ""} ${"nodeId" in head && head.nodeId && picked.has(head.nodeId) ? styles.boxPicked : ""}`}>
       <span className={styles.boxTitle}>
         <KindMark type={head.type} size={13} />
         {!("name" in head) ? (
           <span>{head.type === "endpoint" || head.type === "function" ? t(`kind.${head.type}`) : t(`detail.group.${head.type}`)}</span>
         ) : head.nodeId ? (
-          <Link href={ROUTES.projectConnectionNode(projectRef, head.nodeId, flowId)} draggable={false}>
+          <Link href={ROUTES.projectConnectionNode(projectRef, head.nodeId, flowId)} draggable={false} onClickCapture={(event) => pickInstead(event, () => onPick(head.nodeId!))}>
             {head.name}
           </Link>
         ) : (
@@ -45,7 +46,7 @@ function DetailCard({ data: { box, projectRef, flowId, loose, edit, isDimmed, on
         {"name" in head && <EditButton target={edit} name={head.name} />}
       </span>
       {box.rows.map((row) => (
-        <Row key={row.key} row={row} loose={loose.get(row.end.key)} href={ROUTES.projectConnectionNode(projectRef, row.end.key, flowId)} style={{ ...place, top: row.y, height: row.h }} dimmed={isDimmed(row)} onHover={onHover} />
+        <Row key={row.key} row={row} loose={loose.get(row.end.key)} href={ROUTES.projectConnectionNode(projectRef, row.end.key, flowId)} style={{ ...place, top: row.y, height: row.h }} dimmed={isDimmed(row)} picked={picked.has(row.end.key)} onPick={onPick} onHover={onHover} />
       ))}
       {fold && (
         <button type="button" className={`${styles.row} ${styles.fold}`} style={{ ...place, top: fold.y, height: fold.h }} aria-expanded={fold.open} onClick={onFold}>
@@ -57,9 +58,9 @@ function DetailCard({ data: { box, projectRef, flowId, loose, edit, isDimmed, on
   );
 }
 
-type RowProps = { row: DetailRow; loose?: UnfinishedReason; href: string; style: React.CSSProperties; dimmed: boolean; onHover: (row: DetailRow | null) => void };
+type RowProps = { row: DetailRow; loose?: UnfinishedReason; href: string; style: React.CSSProperties; dimmed: boolean; picked: boolean; onPick: (id: string) => void; onHover: (row: DetailRow | null) => void };
 
-function Row({ row, loose, href, style, dimmed, onHover }: RowProps) {
+function Row({ row, loose, href, style, dimmed, picked, onPick, onHover }: RowProps) {
   const t = useT("connection");
   const names = row.far.map((end) => end.label).join(", ");
   const unused = row.side === "own" && row.links.length === 0;
@@ -71,7 +72,8 @@ function Row({ row, loose, href, style, dimmed, onHover }: RowProps) {
       <Link
         href={href}
         draggable={false}
-        className={[styles.row, dimmed ? styles.rowDimmed : "", unused ? styles.rowUnused : ""].join(" ")}
+        className={[styles.row, dimmed ? styles.rowDimmed : "", unused ? styles.rowUnused : "", picked ? styles.rowPicked : ""].join(" ")}
+        onClickCapture={(event) => pickInstead(event, () => onPick(row.end.key))}
         onMouseEnter={() => onHover(row)}
         onMouseLeave={() => onHover(null)}
         onFocus={() => onHover(row)}

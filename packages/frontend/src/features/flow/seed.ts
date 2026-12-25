@@ -1,4 +1,4 @@
-import { refKey } from "@genara-io/model";
+import { pairAllowed, refKey } from "@genara-io/model";
 import type { Edge, End, Graph, Scope } from "@/features/graph/model";
 import { ELEMENT_SIZE } from "@/features/graph/layout";
 import { endsOfNode, pairOf, type Way } from "@/features/graph/partners";
@@ -72,8 +72,8 @@ export function planSeed(graph: FlowGraph, { refs, pairs }: FlowSeed): FlowStep 
 }
 
 type AddOptions = {
-  /** The box they are connected with, and on which side. */
-  anchor?: { node: string; way: Way };
+  /** The boxes they are connected with, and on which side. */
+  anchor?: { nodes: readonly string[]; way: Way };
   /** Where the line was let go. */
   drop?: Point;
   /** The connections of the project: without an anchor, those between the new boxes and the flow are drawn with them. */
@@ -82,9 +82,9 @@ type AddOptions = {
 
 /** Beside an anchor, what the flow shows already is connected there. Without one it gets a box of its own. */
 export function planAdd(graph: FlowGraph, refs: ElementRef[], { anchor, drop, connections }: AddOptions): FlowStep {
-  const own = anchor && graph.nodes.find((node) => node.key === anchor.node);
+  const own = graph.nodes.filter((node) => anchor?.nodes.includes(node.key));
   const taken = graph.nodes.map((node) => node.position);
-  if (!anchor || !own) {
+  if (!anchor || own.length === 0) {
     const picked = new Set(refs.map(refKey));
     const shown = new Set([...picked, ...graph.nodes.map((node) => refKey(node.ref))]);
     const pairs = connections.filter(({ from, to }) => shown.has(from.key) && shown.has(to.key) && (picked.has(from.key) || picked.has(to.key))).map(({ from, to }) => ({ from: from.ref, to: to.ref }));
@@ -94,13 +94,20 @@ export function planAdd(graph: FlowGraph, refs: ElementRef[], { anchor, drop, co
   const direction = way === "out" ? 1 : -1;
   const present = new Set(graph.nodes.map((node) => refKey(node.ref)));
   const fresh = refs.filter((ref) => !present.has(refKey(ref)));
+  const [xs, ys] = [own.map((node) => node.position.x), own.map((node) => node.position.y)];
   const start = drop
     ? { x: way === "out" ? drop.x : drop.x - ELEMENT_SIZE.w, y: drop.y - ELEMENT_SIZE.h / 2 }
-    : { x: own.position.x + direction * COLUMN_STEP, y: own.position.y - (Math.min(fresh.length, LONGEST_COLUMN) - 1) * (ROW_STEP / 2) };
+    : { x: Math[way === "out" ? "max" : "min"](...xs) + direction * COLUMN_STEP, y: (Math.min(...ys) + Math.max(...ys)) / 2 - (Math.min(fresh.length, LONGEST_COLUMN) - 1) * (ROW_STEP / 2) };
   const { nodes } = stepOf(graph, fresh, [], freePlaces(taken, start, fresh.length, direction));
   // By box, not by element: the anchor may be one of several boxes for its element.
   const keyOf = new Map([...nodes, ...graph.nodes].reverse().map((node) => [refKey(node.ref), node.key]));
-  return { nodes, edges: refs.map((ref) => pairOf(own.key, keyOf.get(refKey(ref))!, way)).map(({ from, to }) => ({ fromNode: from, toNode: to })) };
+  const edges = own.flatMap(({ key, ref: mine }) =>
+    refs.flatMap((ref) => {
+      const { from, to } = pairOf({ node: key, type: mine.type }, { node: keyOf.get(refKey(ref))!, type: ref.type }, way);
+      return from.node !== to.node && pairAllowed(from.type, to.type) ? [{ fromNode: from.node, toNode: to.node }] : [];
+    }),
+  );
+  return { nodes, edges };
 }
 
 /** A canvas with the step on it. */

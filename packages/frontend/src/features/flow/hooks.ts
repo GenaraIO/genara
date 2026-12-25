@@ -13,7 +13,6 @@ import type { CreateFlowRequest, FlowPosition, FlowResponse, UpdateFlowRequest }
 import { createFlow, deleteFlow, getFlowState, getFlows, saveFlowCanvas, updateFlow } from "./api";
 import { arrangeFlow, isUntouched } from "./arrange";
 import {
-  addEdge,
   createOwnUndo,
   docFromCanvas,
   docFromState,
@@ -124,7 +123,7 @@ function useCanvasDoc(source: unknown, open: () => Opened, onEdit: (doc: Y.Doc) 
             if (inPlace) arrange(doc);
           }),
         ),
-      connect: (fromNode: string, toNode: string) => step((doc) => addEdge(doc, fromNode, toNode)),
+      connect: (edges: FlowStep["edges"]) => step((doc) => insertStep(doc, { nodes: [], edges })),
       merge: (keys: string[]) => step((doc) => mergeNodes(doc, keys)),
       split: (key: string) => step((doc) => splitNode(doc, key)),
       remove: ({ nodes, edges }: { nodes: string[]; edges: string[] }) =>

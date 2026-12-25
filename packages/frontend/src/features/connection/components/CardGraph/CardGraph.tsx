@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState, type MouseEvent } from "react";
+import { useCallback, useId, useMemo, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { NodeTypes } from "@xyflow/react";
@@ -127,7 +127,7 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
     openLine(id === pair?.id ? null : id);
     setHot(null);
   };
-  const pick = useFlowPick(projectId, edges);
+  const pick = useFlowPick(projectId, data);
   const isChoosing = pick.isOn;
   const clickLine = (entry: MapPair, event: MouseEvent) => {
     if (!pick.isMeant(event)) return togglePair(entry.id);
@@ -135,10 +135,23 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
     pick.toggle(!pick.isOn && pair && pair !== entry ? [...pair.links, ...entry.links] : entry.links);
     openLine(null);
   };
+  const { pickedNodes, toggleNode, start: startPick } = pick;
+  const openLinks = pair?.links;
+  const pickNode = useCallback(
+    (id: string) => {
+      // The line that was open is the first of what is chosen.
+      if (openLinks) startPick(openLinks);
+      toggleNode(id);
+      setMade(null);
+      setOpenPair(null);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [openLinks, projectId],
+  );
   const connect = useConnect({
     projectId,
     data,
-    at: ({ node }) => ({ ends: endsOfNode(graph, node), name: names.get(node) ?? "" }),
+    at: (place, other) => pick.standing(({ node }) => node, { ends: endsOfNode(graph, place.node), name: names.get(place.node) ?? "" }, place, other, t("choose.group", { count: pick.nodes.length })),
     onMade: (keys) => (pick.isOn ? pick.add([...keys]) : setMade(keys)),
     onAsk: () => openLine(null),
   });
@@ -177,11 +190,13 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
             href: ROUTES.projectConnectionNode(projectRef, node.id, flow?.id),
             edit: targetOfNode(graph, node.id),
             ways: WAYS.filter((way) => hasWay(endsOfNode(graph, node.id), way)),
+            picked: pickedNodes.has(node.id),
             onHover: setHot,
+            onPick: pickNode,
           },
         ]),
       ),
-    [map, graph, litNodes, hot, pair, projectRef, flow],
+    [map, graph, litNodes, hot, pair, projectRef, flow, pickedNodes, pickNode],
   );
   const nodes = useMemo(
     () => [...boxes].map(([id, { x, y, w, h }]): MapCardNode => ({ id, type: "card", position: { x, y }, zIndex: id in places.moved ? 1 : 0, width: w, height: h, measured: { width: w, height: h }, data: cards.get(id)! })),
@@ -229,6 +244,7 @@ export default function CardGraph({ data, projectId, projectRef, open }: Props) 
       nodeTypes={nodeTypes}
       places={places}
       connect={connect}
+      chosen={pick.nodes.length}
       onBack={pick.stop}
       onPaneClick={() => togglePair(null)}
       search={{

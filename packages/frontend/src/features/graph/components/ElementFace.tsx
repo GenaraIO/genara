@@ -30,6 +30,8 @@ export default function ElementFace({ end, home, access, loose, onOpen }: Props)
             type="button"
             className={`${styles.cardOpen} nodrag nopan`}
             onClick={(event) => {
+              // With a key held down the card is chosen.
+              if (event.shiftKey || event.metaKey || event.ctrlKey) return;
               event.stopPropagation();
               onOpen();
             }}>

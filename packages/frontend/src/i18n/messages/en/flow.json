@@ -51,6 +51,7 @@
   "add.title": "Add elements",
   "add.after": "What does {name} lead to?",
   "add.before": "What leads to {name}?",
+  "add.several": "{count} cards",
   "add.submit_one": "Add {count}",
   "add.submit_other": "Add {count}",
   "empty.canvas": "Nothing on this flow yet.",

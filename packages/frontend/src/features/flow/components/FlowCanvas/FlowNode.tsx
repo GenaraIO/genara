@@ -20,7 +20,7 @@ function FlowNode({ data: { end, home, missing }, selected }: NodeProps<FlowNode
   const edit = useEdit();
   const target = missing ? undefined : targetOf(end);
   return (
-    <div className={[cards.card, styles.card, selected ? styles.cardSelected : "", missing ? styles.cardMissing : ""].join(" ")}>
+    <div className={[cards.card, styles.card, selected ? cards.cardPicked : "", missing ? styles.cardMissing : ""].join(" ")}>
       {missing ? (
         <>
           <span className={cards.cardName}>

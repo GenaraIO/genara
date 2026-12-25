@@ -14,6 +14,8 @@ type Props = {
   projectId: string;
   projectRef: ProjectRef;
   seed: FlowSeed;
+  /** The service or workload it is about: the name of a new flow. */
+  about?: string;
   disabled?: boolean;
   /** Flows that show it already are not offered. */
   except?: readonly string[];
@@ -24,7 +26,7 @@ type Props = {
 };
 
 /** Brings connections and their elements onto a flow: a new one, a draft, or one that is saved. It opens there and is saved there. */
-export default function IntoFlow({ projectId, projectRef, seed, disabled, except = [], onDone, children }: Props) {
+export default function IntoFlow({ projectId, projectRef, seed, about, disabled, except = [], onDone, children }: Props) {
   const t = useT("flow");
   const { data: flows = [] } = useFlows(projectId);
   const { drafts, create, addToDraft, addToFlow } = useFlowDrafts(projectId, projectRef);
@@ -53,7 +55,7 @@ export default function IntoFlow({ projectId, projectRef, seed, disabled, except
           className="cta-button small-button"
           disabled={disabled}
           onClick={() => {
-            create(seed);
+            create(seed, about);
             onDone?.();
           }}>
           <Route size={14} aria-hidden /> {t("into.new")}

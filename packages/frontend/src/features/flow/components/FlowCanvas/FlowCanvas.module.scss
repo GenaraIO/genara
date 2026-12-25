@@ -16,12 +16,8 @@
   cursor: default;
 }
 
-.cardSelected {
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 3px var(--color-purple-light), 0 8px 22px var(--shadow-color-soft);
-}
-
-.cardMissing {
+// Stronger than the look every card has, whichever of the two sheets comes last.
+.card.cardMissing {
   border-color: var(--destructive-border);
   border-style: dashed;
   color: var(--text-secondary);
@@ -61,4 +57,9 @@
   &:hover {
     border-color: var(--accent-primary);
   }
+}
+
+// The frame around several chosen cards lies over them, and would keep the pointer from the plus of a card.
+.multi :global(.react-flow__nodesselection-rect) {
+  pointer-events: none;
 }

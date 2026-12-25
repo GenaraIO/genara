@@ -68,6 +68,12 @@
   border-color: var(--accent-primary);
 }
 
+.cardPicked.cardPicked {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--color-purple-light), 0 8px 22px var(--shadow-color-soft);
+  opacity: 1;
+}
+
 .cardAlone {
   border-color: var(--color-amber-border);
 

@@ -51,6 +51,7 @@
   "add.title": "Elemente hinzufügen",
   "add.after": "Wohin führt {name}?",
   "add.before": "Was führt zu {name}?",
+  "add.several": "{count} Karten",
   "add.submit_one": "{count} hinzufügen",
   "add.submit_other": "{count} hinzufügen",
   "empty.canvas": "Auf diesem Flow ist noch nichts.",

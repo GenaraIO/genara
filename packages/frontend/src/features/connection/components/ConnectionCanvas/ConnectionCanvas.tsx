@@ -51,6 +51,8 @@ type Props<N extends Node> = {
   places: Places;
   /** New connections, drawn or picked. */
   connect: Connecting;
+  /** How many cards are chosen. */
+  chosen: number;
   /** The way back was taken. */
   onBack: () => void;
   onPaneClick?: () => void;
@@ -64,7 +66,7 @@ type Props<N extends Node> = {
 };
 
 /** The surface every step of the connections graph is drawn on: move, zoom, search, and the way back up. */
-export default function ConnectionCanvas<N extends Node>({ label, projectRef, open, actions, trail, flowId, size: { width, height }, bounds, focus, anchor, aside = 0, list, nodes, nodeTypes, places, connect, onBack, onPaneClick, search, tools, legend, children, over }: Props<N>) {
+export default function ConnectionCanvas<N extends Node>({ label, projectRef, open, actions, trail, flowId, size: { width, height }, bounds, focus, anchor, aside = 0, list, nodes, nodeTypes, places, connect, chosen, onBack, onPaneClick, search, tools, legend, children, over }: Props<N>) {
   const t = useT("connection");
   const canvas = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
@@ -183,7 +185,7 @@ export default function ConnectionCanvas<N extends Node>({ label, projectRef, op
             minZoom={ZOOM.min}
             maxZoom={ZOOM.max}>
             <ViewportPortal>{children}</ViewportPortal>
-            <Zoom flow={flow} onFit={() => show(bounds, true)} onArrange={Object.keys(places.moved).length > 0 ? places.arrange : undefined} />
+            <Zoom flow={flow} onFit={() => show(bounds, true)} onArrange={Object.keys(places.moved).length > 0 ? places.arrange : undefined} chosen={chosen} />
           </ReactFlow>
         </ConnectContext.Provider>
         <div className={styles.tools}>

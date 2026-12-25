@@ -1,18 +1,22 @@
 "use client";
 
 import { useEffect, useMemo, type MouseEvent } from "react";
-import type { Edge, Link } from "@/features/graph/model";
-import { useFlowPickStore } from "@/store/flowPickStore";
+import { findScope, type Edge, type End, type Graph, type Link } from "@/features/graph/model";
+import { endsOfNode } from "@/features/graph/partners";
+import { useFlowPickStore, type Picks } from "@/store/flowPickStore";
+import type { Place, Standing } from "../Connect/useConnect";
 
+const NOTHING: Picks = { edges: [], nodes: [] };
 const keysOf = (links: readonly Link[]): string[] => [...new Set(links.flatMap((link) => link.edges.map((edge) => edge.key)))];
 
+export type PickedNode = { id: string; name: string; ends: readonly End[]; /** It is that one element, not a group. */ element?: End };
 export type FlowPick = ReturnType<typeof useFlowPick>;
 
-/** The connections chosen for a flow: several lines, also of several pictures, before they go there at once. */
-export function useFlowPick(projectId: string, edges: readonly Edge[]) {
-  const keys = useFlowPickStore((state) => state.picks[projectId]);
+/** The lines and cards chosen for a flow, also of several pictures, before they go there at once. */
+export function useFlowPick(projectId: string, { graph, edges }: { graph: Graph; edges: readonly Edge[] }) {
+  const picks = useFlowPickStore((state) => state.picks[projectId]);
   const { start, toggle, stop } = useFlowPickStore.getState();
-  const isOn = keys !== undefined;
+  const isOn = picks !== undefined;
   // Escape gives the choice up, as Back does.
   useEffect(() => {
     if (!isOn) return;
@@ -22,22 +26,45 @@ export function useFlowPick(projectId: string, edges: readonly Edge[]) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [isOn, projectId, stop]);
-  const picked = useMemo(() => new Set(keys), [keys]);
-  const chosen = useMemo(() => {
+
+  const found = useMemo(() => {
+    const { edges: keys, nodes: ids } = picks ?? NOTHING;
     const byKey = new Map(edges.map((edge) => [edge.key, edge]));
-    return (keys ?? []).flatMap((key) => byKey.get(key) ?? []);
-  }, [keys, edges]);
+    const lines = keys.flatMap((key) => byKey.get(key) ?? []);
+    const nodes = ids.flatMap((id): PickedNode[] => {
+      const scope = findScope(graph, id);
+      return scope ? [{ id, name: scope.name, ends: endsOfNode(graph, id), ...(scope.kind === "element" ? { element: scope.element } : {}) }] : [];
+    });
+    // Two groups may hold the same element: a workload and a service of it.
+    const ends = [...new Map(nodes.flatMap((node) => node.ends).map((end) => [end.key, end])).values()];
+    const inside = new Set(ends.map((end) => end.key));
+    return { lines, nodes, ends, between: edges.filter((edge) => inside.has(edge.from.key) && inside.has(edge.to.key) && !keys.includes(edge.key)), picked: new Set(keys), pickedNodes: new Set(ids) };
+  }, [picks, graph, edges]);
+  const { lines, nodes, ends, between, picked, pickedNodes } = found;
+
   return {
     isOn,
-    chosen,
+    lines,
+    nodes,
+    ends,
+    /** The connections among the chosen cards: they come along. */
+    between,
     /** Part of the line is enough: it is marked. */
     has: (links: readonly Link[]) => picked.size > 0 && links.some((link) => link.edges.some((edge) => picked.has(edge.key))),
+    pickedNodes,
     /** While choosing every click on a line does, else one with a key held down. */
     isMeant: (event: MouseEvent) => isOn || event.shiftKey || event.metaKey || event.ctrlKey,
-    start: (links: readonly Link[] = []) => start(projectId, keysOf(links)),
-    toggle: (links: readonly Link[]) => toggle(projectId, keysOf(links)),
-    add: (keys: readonly string[]) => start(projectId, keys),
-    remove: ({ key }: Edge) => toggle(projectId, [key]),
+    start: (links: readonly Link[] = []) => start(projectId, { edges: keysOf(links) }),
+    toggle: (links: readonly Link[]) => toggle(projectId, { edges: keysOf(links) }),
+    toggleNode: (id: string) => toggle(projectId, { nodes: [id] }),
+    add: (keys: readonly string[]) => start(projectId, { edges: keys }),
+    remove: ({ key }: Edge) => toggle(projectId, { edges: [key] }),
     stop: () => stop(projectId),
+    /** A line to or from a chosen card is one to or from all of them, but not from one of them to another. */
+    standing: (idOf: (place: Place) => string | undefined, own: Standing | undefined, place: Place, other: Place | undefined, label: string): Standing | undefined => {
+      const isPicked = (at: Place | undefined) => at !== undefined && pickedNodes.has(idOf(at) ?? "");
+      if (nodes.length < 2 || !isPicked(place) || isPicked(other)) return own;
+      return { ends, name: label, isChosen: nodes.every((node) => node.element) };
+    },
   };
 }

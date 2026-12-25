@@ -18,14 +18,16 @@ import ConnectPanel, { type Side } from "./ConnectPanel";
 
 /** A card of the canvas, or one row of it. */
 export type Place = { node: string; row?: string };
-type Named = Anchor & { name: string };
+/** What a place stands for; `isChosen` when every element of it is meant, and none of them asked for. */
+export type Standing = { ends: readonly End[]; name: string; isChosen?: boolean };
+type Named = Anchor & Standing;
 type Pair = { from: End; to: End };
 
 type Options = {
   projectId: string;
   data: ConnectionGraph;
-  /** The elements a place stands for, and what it is called. */
-  at: (place: Place) => { ends: readonly End[]; name: string } | undefined;
+  /** The elements a place stands for, and what it is called; `other` is the place across, once it is known. */
+  at: (place: Place, other?: Place) => Standing | undefined;
   /** The connections were made, or were there already. */
   onMade: (keys: ReadonlySet<string>) => void;
   /** Something is asked on the right: what stood there makes room. */
@@ -50,8 +52,8 @@ export function useConnect({ projectId, data: { graph, edges }, at, onMade, onAs
   const [asked, setAsked] = useState<{ from: Side; to: Side } | null>(null);
   const known = useMemo(() => new Set(edges.map((edge) => edge.key)), [edges]);
 
-  const anchorOf = (place: Place, way: Anchor["way"]): Named | undefined => {
-    const found = at(place);
+  const anchorOf = (place: Place, way: Anchor["way"], other?: Place): Named | undefined => {
+    const found = at(place, other);
     return found && hasWay(found.ends, way) ? { ...found, way } : undefined;
   };
 
@@ -79,9 +81,9 @@ export function useConnect({ projectId, data: { graph, edges }, at, onMade, onAs
   };
 
   /** Two elements are connected at once. Where one side is a whole group, or a database asks how far the access goes, it is asked first. */
-  const propose = (own: Named, other: { ends: readonly End[]; name: string }, isChosen: boolean) => {
-    const sideOf = (side: { ends: readonly End[]; name: string }, chosen: boolean): Side => ({ name: side.name, ends: side.ends, isChosen: chosen || side.ends.length === 1 });
-    const { from, to } = pairOf(sideOf(own, false), sideOf(other, isChosen), own.way);
+  const propose = (own: Named, other: Standing) => {
+    const sideOf = ({ name, ends, isChosen }: Standing): Side => ({ name, ends, isChosen: isChosen || ends.length === 1 });
+    const { from, to } = pairOf(sideOf(own), sideOf(other), own.way);
     const pairs = pairsBetween(from.ends, to.ends);
     if (pairs.length === 0) {
       toast.error(t("connect.impossible", { from: from.name, to: to.name }));
@@ -111,13 +113,15 @@ export function useConnect({ projectId, data: { graph, edges }, at, onMade, onAs
       onConnectEnd: (event, { fromHandle }) => {
         setDrawing(undefined);
         if (!fromHandle) return;
-        const own = anchorOf({ node: fromHandle.nodeId, ...(fromHandle.id ? { row: fromHandle.id } : {}) }, fromHandle.type === "source" ? "out" : "in");
         const { at: point, node, row, onCanvas } = dropTarget(event);
+        const start: Place = { node: fromHandle.nodeId, ...(fromHandle.id ? { row: fromHandle.id } : {}) };
+        const end: Place | undefined = node ? { node, ...(row ? { row } : {}) } : undefined;
+        const own = anchorOf(start, fromHandle.type === "source" ? "out" : "in", end);
         if (!own) return;
         if (onCanvas) setPicking({ anchor: own, at: point });
-        if (!node || (node === fromHandle.nodeId && (row ?? null) === (fromHandle.id ?? null))) return;
-        const other = at({ node, ...(row ? { row } : {}) });
-        if (other) propose(own, other, false);
+        if (!end || (end.node === start.node && end.row === start.row)) return;
+        const other = at(end, start);
+        if (other) propose(own, other);
       },
       // The card decides where a line ends, not the handle it is near.
       isValidConnection: () => false,
@@ -135,7 +139,7 @@ export function useConnect({ projectId, data: { graph, edges }, at, onMade, onAs
             onlyNew
             at={picking.at}
             submitLabel={(count) => t("connect.submit", { count })}
-            onPick={(ends) => propose(picking.anchor, { ends, name: ends.length === 1 ? ends[0]!.label : t("connect.several", { count: ends.length }) }, true)}
+            onPick={(ends) => propose(picking.anchor, { ends, name: ends.length === 1 ? ends[0]!.label : t("connect.several", { count: ends.length }), isChosen: true })}
             onClose={closePicker}
           />
         )}

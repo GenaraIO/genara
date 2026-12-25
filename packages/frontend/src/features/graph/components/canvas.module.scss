@@ -145,6 +145,30 @@
   }
 }
 
+.selectHint {
+  position: absolute;
+  // Beside the zoom bar, however wide that is.
+  left: calc(100% + 14px);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  pointer-events: none;
+
+  kbd {
+    padding: 1px 5px;
+    border: 1px solid var(--border-default);
+    border-radius: 5px;
+    background: var(--bg-inset);
+    color: var(--text-secondary);
+    font: inherit;
+  }
+
+  @media (hover: none), (max-width: 1200px) {
+    display: none;
+  }
+}
+
 .zoom {
   position: absolute;
   bottom: 12px;

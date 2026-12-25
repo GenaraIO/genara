@@ -76,11 +76,19 @@ describe("adding to a canvas", () => {
   const node = Object.keys(canvas.nodes)[0]!;
 
   it("connects with the card it was asked from, and reuses what stands there", () => {
-    const step = planAdd(graphOfCanvas(canvas), [ref("database", "db"), ref("event", "placed")], { anchor: { node, way: "out" }, connections: edges });
+    const step = planAdd(graphOfCanvas(canvas), [ref("database", "db"), ref("event", "placed")], { anchor: { nodes: [node], way: "out" }, connections: edges });
     expect(step.edges.map((edge) => edge.fromNode)).toEqual([node, node]);
-    const more = planAdd(graphOfCanvas(withStep(canvas, step)), [ref("database", "db")], { anchor: { node, way: "out" }, connections: edges });
+    const more = planAdd(graphOfCanvas(withStep(canvas, step)), [ref("database", "db")], { anchor: { nodes: [node], way: "out" }, connections: edges });
     expect(more.nodes).toEqual([]);
     expect(more.edges).toEqual([{ fromNode: node, toNode: step.nodes[0]!.key }]);
+  });
+
+  it("connects every chosen card, and only pairs that are allowed", () => {
+    const more = canvasOfSeed({ refs: [ref("endpoint", "create"), ref("endpoint", "read"), ref("event", "placed")], pairs: [] });
+    const nodes = Object.keys(more.nodes);
+    const { nodes: added, edges: drawn } = planAdd(graphOfCanvas(more), [ref("actor", "world"), ref("database", "db")], { anchor: { nodes, way: "in" }, connections: edges });
+    expect(added).toHaveLength(2);
+    expect(drawn.map((edge) => [edge.fromNode === added[0]!.key, more.nodes[edge.toNode]!.ref.id])).toEqual([[true, "create"], [true, "read"]]);
   });
 
   it("draws the connections there are, and none that are not", () => {
