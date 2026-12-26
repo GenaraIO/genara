@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import type { Command } from 'commander';
@@ -145,6 +145,10 @@ describe('the program', () => {
         mkdirSync(dirname(target), { recursive: true });
         writeFileSync(target, store.read(path)!);
       }
+      // A handler is empty until somebody writes it; one that fails shows what the program does then.
+      const handler = join(dir, 'src/handlers/plugin-pack.ts');
+      expect(readFileSync(handler, 'utf8')).toMatch(/Promise<void> \{\}\n$/);
+      writeFileSync(handler, readFileSync(handler, 'utf8').replace(/\{\}\n$/, "{\n  throw new Error('no folder');\n}\n"));
       const program = (await import(join(dir, 'src/program.ts'))) as {
         run: (argv: string[]) => Promise<void>;
         collect: (parse: (value: string) => unknown) => (value: string, previous: unknown[] | undefined) => unknown[];
@@ -164,7 +168,7 @@ describe('the program', () => {
       } finally {
         console.error = error;
       }
-      expect(errors).toEqual(['plugin is not implemented yet', 'plugin pack is not implemented yet']);
+      expect(errors).toEqual(['no folder']);
       expect(process.exitCode).toBe(1);
       process.exitCode = 0;
     } finally {

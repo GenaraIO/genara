@@ -1,11 +1,11 @@
 {
   "manifestVersion": 2,
   "id": "genara/nestjs",
-  "version": "0.14.0",
+  "version": "0.18.0",
   "displayName": "NestJS",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
-  "description": "NestJS apps for the services of a project. Each service is its own app, or you group services into one app: a module per service, direct calls inside the group and a controller only for what an actor calls. One group with every service is the whole project as one app. Every app gets health routes and, when it has variables, a zod schema of them checked at boot.",
+  "description": "NestJS apps for the services of a project. Each service is its own app, or you group services into one app: a module per service, direct calls inside the group and a controller only for what an actor calls. One group with every service is the whole project as one app. An app with a route for signed-in callers or a role checks the token of every call. Every app gets health routes and, when it has variables, a zod schema of them checked at boot.",
   "vendor": "Genara",
   "category": "framework",
   "engines": {
@@ -15,7 +15,6 @@
   "main": "src/apply.ts",
   "ownedPaths": [
     "services/*/nest-cli.json",
-    "services/*/src/decorators/cookies-dto.decorator.ts",
     "services/*/.gitignore",
     "services/*/tsconfig.json",
     "services/*/tsconfig.build.json",
@@ -24,12 +23,11 @@
     "services/*/src/app.module.ts",
     "services/*/README.md",
     "services/*/.env-example",
-    "services/*/src/*.guard.ts",
-    "services/*/src/*.service.ts",
     "services/*/package.json",
-    "services/*/src/*.controller.ts",
     "services/*/src/dto/*.dto.ts",
-    "services/*/src/*/*.ts"
+    "services/*/src/*/*.ts",
+    "services/*/src/*/*/*.controller.ts",
+    "services/*/src/*/*/*.service.ts"
   ],
   "dependencies": {},
   "extends": {},
@@ -41,6 +39,7 @@
   "target": "project",
   "scope": ["service"],
   "contributes": {
+    "enforcesAccess": ["ROLE", "AUTHENTICATED"],
     "runtime": {
       "language": "typescript",
       "detect": {
@@ -128,15 +127,6 @@
         "label": "Separate readiness route",
         "description": "Adds GET /ready next to /health; off keeps only the liveness route.",
         "default": true
-      },
-      {
-        "kind": "boolean",
-        "key": "resources",
-        "label": "Folder per resource",
-        "description": "A service on its own gets a folder per first part of its paths, such as src/venues for /venues, with a controller and a service that has a typed method per endpoint. Off writes one controller and one empty service. Groups keep a folder per service.",
-        "default": false,
-        "initial": true,
-        "changeWarning": "The controllers and services move to other files. Move the code you wrote in them by hand after the next pull."
       }
     ]
   }

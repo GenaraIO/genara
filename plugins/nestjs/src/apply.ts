@@ -1,22 +1,25 @@
-import { buildAppUnits, definePlugin, optionsFor, referenceOf } from '@genara-io/plugin-sdk';
+import { type AppUnit, buildAppUnits, definePlugin, inScope, referenceOf } from '@genara-io/plugin-sdk';
 import { writeEnvConfig } from './env-config.js';
-import { applyGroup } from './group/apply-group.js';
 import { writeHealth } from './health.js';
-import { applyStandalone } from './standalone.js';
+import { writeApp } from './write-app.js';
 
 export default definePlugin({
   async apply(ctx) {
-    const own = referenceOf(ctx, 'genara/nestjs');
     // The apps of the spec's workloads in the scope of this installation; a service in none is an app of its own.
-    const services = ctx.specData.services ?? {};
-    const units = buildAppUnits(ctx);
+    const scope = referenceOf(ctx, 'genara/nestjs')?.serviceIds;
+    const units = buildAppUnits(ctx).filter((unit) => inScope(unit, scope));
+    const checked = new Set<AppUnit>();
+    const withoutIssuer: string[] = [];
     for (const unit of units) {
-      if (!unit.grouped) await applyStandalone(ctx, unit.serviceIds[0]!, unit.dir, optionsFor(ctx, own, unit).resources === true);
-      else await applyGroup(ctx, unit.dir, unit.serviceIds.map((id) => services[id]!).sort((left, right) => left.name.localeCompare(right.name)));
+      const { isChecked, isIssuerMissing, toolRoutes } = await writeApp(ctx, unit);
+      if (isChecked) checked.add(unit);
+      if (isIssuerMissing) withoutIssuer.push(unit.name);
+      if (toolRoutes.length > 0) ctx.log('warn', `${unit.name}: only an external tool calls ${toolRoutes.join(', ')}, and no token names a tool, so the app refuses the call; connect World to open the route`);
     }
-    await writeHealth(ctx);
-    await writeEnvConfig(ctx);
-    // One line for all of them; a group has a main.ts of its own kind.
+    if (withoutIssuer.length > 0) ctx.log('warn', `${withoutIssuer.join(', ')}: the routes check a token, and the app starts only with AUTH_ISSUER and AUTH_JWKS_URL; add both variables to the model with the addresses of your identity provider`);
+    await writeHealth(ctx, units, checked);
+    await writeEnvConfig(ctx, units);
+    // One line for all of them; a workload has a line of its own.
     const count = units.filter((unit) => !unit.grouped).length;
     if (count > 0) ctx.log('info', `${count} service(s)${count > 1 ? ', each a program of its own' : ''}, listening on PORT or 3020; an invalid or unknown field answers 400`);
   },

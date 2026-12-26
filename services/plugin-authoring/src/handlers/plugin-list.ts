@@ -55,7 +55,6 @@ export function hideOlderNames(rows: CatalogRow[]): { rows: CatalogRow[]; older:
 
 /**
  * `plugin list`: list the plugins of the Genara catalog
- * Your code goes here; the render keeps your edits and changes only what the specification changes.
  */
 export async function pluginList(args: PluginListArgs): Promise<void> {
   const found = searchCatalog(await readPluginCatalog(), args.search).sort((left, right) => String(left.path ?? left.id).localeCompare(String(right.path ?? right.id)));

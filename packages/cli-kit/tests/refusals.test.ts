@@ -80,6 +80,13 @@ describe('a plugin nobody has', () => {
   });
 });
 
+describe('an option a plugin does not have', () => {
+  it('points at the command that lists its options (benchmark)', () => {
+    const answer = explainRefusal({ method: 'POST', path: '/projects/shop/plugins', status: 400, body: { code: 'ERR_PLUGIN_CONFIG_INVALID' } });
+    expect(answer).toEqual({ message: 'the plugin has no such option, or the option not this value', hint: '`genara plugin show <plugin>` lists its options with their values.' });
+  });
+});
+
 describe('a word of an earlier version', () => {
   it('is refused with the word it has now', () => {
     const refused = (word: string) => usageError(new CommanderError(1, 'commander.unknownCommand', `error: unknown command '${word}'`), 'genara model').hint;

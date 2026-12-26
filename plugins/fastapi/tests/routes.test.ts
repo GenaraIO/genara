@@ -37,19 +37,6 @@ const buildSpec = (endpoints: Record<string, SpecEndpoint>, responses: Spec['end
 const FASTAPI_STUB = `import typing
 
 
-class HTTPException(Exception):
-    def __init__(self, status_code):
-        self.status_code = status_code
-
-
-class _Status:
-    def __getattr__(self, name):
-        return 501
-
-
-status = _Status()
-
-
 def Depends(*args, **kwargs):
     return None
 
@@ -91,11 +78,12 @@ function importRoutes(routes: string, classes: string[]): { code: number; out: s
 }
 
 describe('renderRoutes', () => {
-  it('lets the fastapi import give way to a handler or parameter named status', () => {
+  it('leaves a handler empty but for a docstring, which is a whole body in Python', () => {
     const routes = renderRoutes(buildSpec({ a: endpoint('status', '/status'), b: endpoint('check', '/check/:status') }), 'svc');
-    expect(routes).toStartWith('from fastapi import APIRouter, HTTPException\nfrom fastapi import status as status_2\n\nrouter = APIRouter()\n');
-    expect(routes).toContain('async def status() -> None:\n    raise HTTPException(status_code=status_2.HTTP_501_NOT_IMPLEMENTED)');
-    expect(routes).toContain('async def check(status: str) -> None:\n    raise HTTPException(status_code=status_2.HTTP_501_NOT_IMPLEMENTED)');
+    expect(routes).toStartWith('from fastapi import APIRouter\n\nrouter = APIRouter()\n');
+    expect(routes).toContain('async def status() -> None:\n    """Serves POST /status."""\n');
+    expect(routes).toEndWith('async def check(status: str) -> None:\n    """Serves POST /check/{status}."""\n');
+    expect(importRoutes(routes, [])).toMatchObject({ code: 0, out: '/status status\n/check/{status} check' });
   });
 
   it('keeps the module name router for the router', () => {
@@ -184,9 +172,9 @@ describe('renderRoutes', () => {
       c: endpoint('lines', '/l', { description: 'First line.\n\n  Indented "detail".\nLast """ line' }),
     });
     const routes = renderRoutes(spec, 'svc');
-    expect(routes).toContain('async def quoted() -> None:\n    """Ends with a \\"quote\\""""\n    raise');
-    expect(routes).toContain('async def control() -> None:\n    """Has a NUL \\x00 and a backslash \\\\"""\n    raise');
-    expect(routes).toContain('async def lines() -> None:\n    """First line.\n\n      Indented \\"detail\\".\n    Last \\"\\"\\" line\n    """\n    raise');
+    expect(routes).toContain('async def quoted() -> None:\n    """Ends with a \\"quote\\""""\n');
+    expect(routes).toContain('async def control() -> None:\n    """Has a NUL \\x00 and a backslash \\\\"""\n');
+    expect(routes).toContain('async def lines() -> None:\n    """First line.\n\n      Indented \\"detail\\".\n    Last \\"\\"\\" line\n    """\n');
     const run = importRoutes(routes, []);
     expect(run.code).toBe(0);
     expect(runRuff(run.path)).toBe('clean');

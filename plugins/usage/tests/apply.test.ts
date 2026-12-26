@@ -60,6 +60,7 @@ test('the generated apps print their spec and pass their own tests', async () =>
   expect(spec).toContain('bin tool-cli');
   expect(spec).toContain('cmd pack help="Builds a plugin archive."');
   expect(spec).toContain('flag --level help="compression level"');
-  // Behind -- it is a value: the command runs, and its handler is not written yet.
-  expect(run('services/tool-cli', 'src/main.ts', 'plugin', 'pack', '--', '--usage-spec').stderr.toString()).toContain('plugin pack is not implemented yet');
+  // Behind -- it is a value: the command runs instead, and its empty handler prints nothing.
+  const command = run('services/tool-cli', 'src/main.ts', 'plugin', 'pack', '--', '--usage-spec');
+  expect([command.exitCode, command.stdout.toString()]).toEqual([0, '']);
 }, 60_000);

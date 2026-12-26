@@ -1,11 +1,11 @@
-import { IsString, IsOptional, IsNumber } from 'class-validator';
+import { IsString, ValidateIf, IsNumber } from 'class-validator';
 
 
 export class RecordHistory {
   @IsString()
   projectId: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   actorId?: string;
   @IsString()
   entityType: string;
@@ -13,15 +13,15 @@ export class RecordHistory {
   entityId: string;
   @IsString()
   action: string;
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   state?: unknown;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   entityName?: string;
   @IsNumber()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   revertedToVersion?: number;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   correlationId?: string;
 }

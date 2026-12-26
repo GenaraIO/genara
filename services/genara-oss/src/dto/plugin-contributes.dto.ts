@@ -1,18 +1,28 @@
-import { IsArray, IsOptional } from 'class-validator';
+import { IsArray, ValidateIf, IsObject, ValidateNested } from 'class-validator';
 import { DeclarationStyleContribution } from './declaration-style-contribution.dto';
+import { Type } from 'class-transformer';
 import { DataTypeContribution } from './data-type-contribution.dto';
 import { ModelDeclarationContribution } from './model-declaration-contribution.dto';
 
 
 export class PluginContributes {
+  @Type(() => DeclarationStyleContribution)
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   declarationStyles?: DeclarationStyleContribution[];
+  @Type(() => DataTypeContribution)
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   dataTypes?: DataTypeContribution[];
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   typeMappings?: unknown;
-  @IsOptional()
+  @Type(() => ModelDeclarationContribution)
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject()
+  @ValidateNested()
   modelDeclaration?: ModelDeclarationContribution;
 }

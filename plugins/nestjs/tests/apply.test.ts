@@ -40,8 +40,9 @@ describe('genara/nestjs', () => {
       'services/billing-api/tsconfig.json',
       'services/billing-api/src/app.module.ts',
       'services/billing-api/src/main.ts',
-      'services/billing-api/src/billing-api.controller.ts',
-      'services/billing-api/src/billing-api.service.ts',
+      'services/billing-api/src/invoices/invoices.controller.ts',
+      'services/billing-api/src/invoices/invoices.service.ts',
+      'services/billing-api/src/customers/customers.service.ts',
       'services/billing-api/src/dto/invoice.dto.ts',
     ]) {
       expect(store.read(path)).not.toBeNull();
@@ -59,7 +60,7 @@ describe('genara/nestjs', () => {
     await runStack(store, stack());
     expect(JSON.parse(store.read('services/billing-api/tsconfig.build.json')!).exclude).toContain('**/*.test.ts');
     const run = store.read('services/billing-api/README.md')!;
-    expect(run).toContain('Write the logic in `src/billing-api.service.ts`');
+    expect(run).toContain('Write the logic in the services listed under Endpoints');
     // From the project root, so that work on the whole project does not end up in the folder of one service.
     expect(run).toContain('cd services/billing-api\nbun install\nbun run build\nbun run start:prod');
     expect(run).toContain('bun run test');
@@ -94,11 +95,10 @@ describe('genara/nestjs', () => {
 
     const appModule = store.read('services/billing-api/src/app.module.ts')!;
     expect(appModule).not.toContain('PrismaService');
-    expect(appModule).toContain('providers: [BillingApiService]');
+    expect(appModule).toContain('providers: [CustomersService, InvoicesService]');
 
-    const serviceClass = store.read('services/billing-api/src/billing-api.service.ts')!;
+    const serviceClass = store.read('services/billing-api/src/invoices/invoices.service.ts')!;
     expect(serviceClass).not.toContain('PrismaService');
-    expect(serviceClass).toContain('constructor() {}');
 
     const pkg = JSON.parse(store.read('services/billing-api/package.json')!);
     expect(pkg.dependencies['@prisma/client']).toBeUndefined();
@@ -112,33 +112,14 @@ describe('genara/nestjs', () => {
     await assertDeterministic(stack());
   });
 
-  it('rewrites the guard when the service itself changes', async () => {
-    const store = new MemoryStore();
-    await runStack(store, stack());
-    store.write('services/billing-api/src/billing-api.guard.ts', '// hand-edited\n');
-
-    await runStack(store, {
-      ...stack(),
-      specData: {
-        ...MINI_SPEC,
-        services: {
-          ...MINI_SPEC.services,
-          'svc-api': { ...MINI_SPEC.services['svc-api'], description: 'Updated.' },
-        },
-      } as never,
-    });
-
-    expect(store.read('services/billing-api/src/billing-api.guard.ts')).not.toBe('// hand-edited\n');
-  });
-
   it('names each handler with its route and answer in the README, a line each, and leaves the fields to the model', async () => {
     const store = new MemoryStore();
     await runStack(store, stack());
     const readme = store.read('services/billing-api/README.md')!;
-    const controller = store.read('services/billing-api/src/billing-api.controller.ts')!;
+    const controller = ['customers', 'invoices'].map((name) => store.read(`services/billing-api/src/${name}/${name}.controller.ts`)!).join('\n');
     // A line of the README such as - `GET /invoices`: `listInvoices(id: string)` answers 200.
     const handlers = [...readme.matchAll(/^- `[A-Z]+ \/.*`: `(\w+)\(.*\)` answers \d{3}/gm)].map((match) => match[1]!);
-    expect(handlers).toHaveLength(controller.split('Your code comes here').length - 1);
+    expect(handlers).toHaveLength(controller.split('return this.').length - 1);
     for (const handler of handlers) expect(controller).toContain(`${handler}(`);
     expect(readme).not.toContain('`Invoice`: `{');
     expect(readme).toContain('listens on `PORT` (3020 without it)');

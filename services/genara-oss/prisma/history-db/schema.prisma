@@ -33,4 +33,3 @@ model EntityVersion {
   @@map("entity_version")
 }
 
-//User Defined Code Section, You can edit this

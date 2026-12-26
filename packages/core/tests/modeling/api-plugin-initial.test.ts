@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import nestjs from '../../../../plugins/nestjs/plugin.json';
 import { useDataDir } from '../use-data-dir';
 
 const dir = mkdtempSync(join(tmpdir(), 'genara-oss-api-plugin-initial-'));
@@ -24,16 +25,23 @@ const optionsOf = async (slug: string, body: Record<string, unknown>) => {
   return bodyOf<Installation>(answer).config.options;
 };
 
+// The plugin with one more option, which only a new installation switches on.
+const pluginDir = join(dir, 'plugin');
+const manifest = { ...nestjs, contributes: { ...nestjs.contributes, options: [...nestjs.contributes.options, { kind: 'boolean', key: 'folders', label: 'Folders', default: false, initial: true }] } };
+
 beforeAll(async () => {
+  mkdirSync(join(pluginDir, 'src'), { recursive: true });
+  writeFileSync(join(pluginDir, 'plugin.json'), JSON.stringify(manifest));
+  writeFileSync(join(pluginDir, 'src', 'apply.ts'), 'export default {}');
   setRegistryFetch(async () => new Response(JSON.stringify([{ version: '0.1.0', publishedAt: '2026-01-01T00:00:00.000Z', yanked: false, deprecationNote: null }]), { status: 200 }));
   await prepareData();
-  await getLocalDb().localPlugin.create({ data: { id: 'local-nestjs', path: join(import.meta.dir, '../../../../plugins/nestjs'), kind: 'directory', plugin_id: PLUGIN, created_at: new Date() } });
+  await getLocalDb().localPlugin.create({ data: { id: 'local-nestjs', path: pluginDir, kind: 'directory', plugin_id: PLUGIN, created_at: new Date() } });
 });
 
 describe('the initial value of a plugin option', () => {
   it('is stored by a new installation, unless the call names another value', async () => {
-    expect(await optionsOf((await createTestProject('Fresh')).slug, { enabled: true })).toEqual({ resources: true });
-    expect(await optionsOf((await createTestProject('Own')).slug, { enabled: true, config: { options: { resources: false } } })).toEqual({ resources: false });
+    expect(await optionsOf((await createTestProject('Fresh')).slug, { enabled: true })).toEqual({ folders: true });
+    expect(await optionsOf((await createTestProject('Own')).slug, { enabled: true, config: { options: { folders: false } } })).toEqual({ folders: false });
   });
 
   it('never reaches an installation from before the option', async () => {

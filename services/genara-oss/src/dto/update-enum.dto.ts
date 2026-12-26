@@ -1,17 +1,17 @@
-import { IsString, IsOptional, IsArray } from 'class-validator';
+import { IsString, ValidateIf, IsArray } from 'class-validator';
 
 
 export class UpdateEnum {
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   name?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   description?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   kind?: string;
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   members?: unknown[];
 }

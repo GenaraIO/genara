@@ -1,14 +1,14 @@
-import { IsString, IsOptional } from 'class-validator';
+import { IsString, ValidateIf } from 'class-validator';
 
 
 export class UpdateDatabase {
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   name?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   description?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   validation?: string;
 }

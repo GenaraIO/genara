@@ -1,4 +1,4 @@
-import { IsString, IsNumber, IsOptional } from 'class-validator';
+import { IsString, IsNumber, ValidateIf } from 'class-validator';
 
 
 export class HistoryListVersionsResponse {
@@ -15,13 +15,13 @@ export class HistoryListVersionsResponse {
   @IsString()
   action: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   actorId?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   personalAccessToken?: string;
   @IsString()
   createdAt: string;
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   state?: unknown;
 }

@@ -1,6 +1,6 @@
 # Contract: Genara OSS
 
-Genara OSS: the local Genara. ui-service is the web app, Genara Studio (genara studio). The command line is the core genara with extensions, one service each: extension-manager, render-sync, local-workspace, plugin-authoring, and the REST clients model-editor-local and model-editor-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry, local-service knows what exists only on this computer. Three SQLite files hold the data: project-db, history-db and local-db.
+Genara OSS: the local Genara. ui-service is the web app, Genara Studio (genara studio). The command line is the core genara with extensions, one service each: model-editor, extension-manager, render-sync, local-workspace and plugin-authoring. A command of the command line is an endpoint named after its words. project-service holds the model, history-service the history, plugin-service proxies the registry, local-service knows what exists only on this computer. Three SQLite files hold the data: project-db, history-db and local-db. The hosted platform is the project Genara SaaS.
 
 This file is written from the specification on every sync. It is the single source of truth.
 To change it, change the specification, not this file.
@@ -13,6 +13,9 @@ The core program genara (@genara-io/cli) and the extensions installed with it: h
 
 **Endpoints**
 
+- `POST /extension-manager/completion` (genara completion) — a completion script for the shell
+  - takes: body CompletionArgs
+- `POST /extension-manager/doctor` (genara doctor) — what the commands need: node, bun, the extensions, the login
 - `POST /extension-manager/extension/install` (genara extension install) — install extensions Installs official extensions by name (render-sync, local-workspace, model-editor-local, model-editor-cloud, plugin-authoring) or any npm package, with npm or with bun when genara came with bun; GENARA_PACKAGE_MANAGER=npm|bun decides instead. Examples: genara extension install local-workspace model-editor-local genara extension install @acme/genara-deploy
   - takes: body ExtensionInstallArgs
 - `POST /extension-manager/extension/list` (genara extension list) — the installed extensions, their packages and where they were found With --all the official extensions that are not installed are listed too. Examples: genara extension list genara extension list --all --json
@@ -23,20 +26,19 @@ The core program genara (@genara-io/cli) and the extensions installed with it: h
   - takes: body ExtensionUpgradeArgs
 - `POST /extension-manager/help` (genara help) — help for genara, a command or a group of commands genara help alone lists the installed extensions and their words; genara help <words> shows the help of the extension that answers them. Examples: genara help genara help render genara help model services list
   - takes: body HelpArgs
+- `POST /extension-manager/status` (genara status) — who is signed in and the project of this folder (also: whoami)
+- `POST /extension-manager/version` (genara version) — the version of genara and of each extension
 
-**Processes**
+**Functions**
 
 —
 
 ### history-service (`/history-service`)
 
-Change history/versions (:3004, historydb). Public under /api/history-service. Called by project-service (record), auth-service (pseudonymize). Calls: project-service (apply-restore), permission-service (audience, may), notification-service.
+The history of the model: every write of project-service is recorded as a version in history-db. Lists the feed, shows one version and restores an old state.
 
 **Endpoints**
 
-- `DELETE /history-service/:projectId` (purgeProject) — delete the history of a project once its grace period has ended
-  - takes: path PurgeProjectParams
-  - answers: 200 PurgeProjectResult
 - `GET /history-service/:projectId/changes/stream` (changesStream) — stream every saved change of a project as server-sent events
 - `POST /history-service/:projectId/history/:entityType/:entityId/restore` (restore) — bring an element back to an earlier version; the restore is itself a new version
   - takes: body HistoryRestoreBody; path HistoryRestorePath
@@ -54,12 +56,9 @@ Change history/versions (:3004, historydb). Public under /api/history-service. C
   - takes: query HistoryVersionsQuery
   - answers: 200 HistoryListVersionsResponse[]
 
-**Processes**
+**Functions**
 
-- historydb Feed lesen: Reads the change entries of the project from historydb.
-- historydb Zielversion lesen: Reads the target version of the entity from historydb (entityVersion) before project-service restores it through apply-restore.
-- NATS Kontoloeschung history-service: Fetches user.deleted from its own durable on USER and pseudonymizes the entries of the account in historydb.
-- NATS Projektaenderung aufzeichnen: Fetches project.change from its own durable on PROJECT, writes the entry to historydb and triggers the notification of the collaborators. The old stream HISTORY (history.record) still runs empty.
+—
 
 ### local-service (`/local-service`)
 
@@ -69,9 +68,8 @@ What only this computer knows: the local plugins on disk and the folder of each 
 
 - `GET /local-service/plugins` (listLocalPlugins) — Internal. The locations of the local plugins on disk, from local-db.
 - `POST /local-service/plugins` (registerLocalPlugin) — Internal. Remembers the location of a local plugin directory in local-db.
-- `DELETE /local-service/plugins/:id` (removeLocalPlugin) — Internal. Forgets the location of a local plugin.
 
-**Processes**
+**Functions**
 
 —
 
@@ -92,7 +90,36 @@ The extension @genara-io/local-workspace: projects on this computer, in the loca
 - `POST /local-workspace/studio/render-project` (genara studio render-project) — render a local project into its folder, for genara pull and genara watch Internal: render-sync calls it, since the project lives in the database of this extension.
   - takes: body StudioRenderProjectArgs
 
-**Processes**
+**Functions**
+
+—
+
+### model-editor (`/model-editor`)
+
+The extension @genara-io/model-editor: the model of a project from the terminal. genara model shows and applies it as lines, each resource has its own commands, genara install, uninstall and ls manage its plugins. A local project is reached through genara studio api, a cloud project on the platform.
+
+**Endpoints**
+
+- `POST /model-editor/install` (genara install) — install plugins in the project, or change the version, scope or options of installed ones
+  - takes: body InstallArgs
+- `POST /model-editor/ls` (genara ls) — list the plugins installed in the project, with version and scope
+  - takes: body LsArgs
+- `POST /model-editor/model/add` (modelAdd) — add a thing of the model, or change the one of its name
+  - takes: body ModelLineArgs
+- `POST /model-editor/model/apply` (modelApply) — apply the lines of a file: add, connect, disconnect, delete
+  - takes: body ModelApplyArgs
+- `POST /model-editor/model/connect` (modelConnect) — connect a caller to what it calls, reads or writes
+  - takes: body ModelEndsArgs
+- `POST /model-editor/model/delete` (modelDelete) — delete a thing of the model
+  - takes: body ModelLineArgs
+- `POST /model-editor/model/disconnect` (modelDisconnect) — take a connection away
+  - takes: body ModelDisconnectArgs
+- `POST /model-editor/model/show` (modelShow) — print the model as the lines that make it
+  - takes: body ModelShowArgs
+- `POST /model-editor/uninstall` (genara uninstall) — remove plugins from the project
+  - takes: body UninstallArgs
+
+**Functions**
 
 —
 
@@ -108,8 +135,10 @@ The extension @genara-io/plugin-authoring: building and shipping plugins. genara
   - takes: body PluginListArgs
 - `POST /plugin-authoring/plugin/publish` (genara plugin publish) — publish a plugin to the Genara catalog Builds the plugin of the folder, the one its plugin.json names, and uploads its version unless the catalog has it already. --scan publishes every plugin below the folder instead. Without a login it signs in with the browser first; --pat or GENARA_REGISTRY_TOKEN upload with a token instead. Examples: genara plugin publish genara plugin publish ./zod genara plugin publish --scan ./plugins genara plugin publish --pat <token>
   - takes: body PublishArgs
+- `POST /plugin-authoring/plugin/show` (genara plugin show) — show what a plugin does and the options it takes Each option with its type, its default and what it changes, and the line that sets it. From registry.genara.io; no login needed. Examples: genara plugin show genara/helm genara plugin show helm --json
+  - takes: body PluginShowArgs
 
-**Processes**
+**Functions**
 
 - Plugins lokal ausfuehren: The plugin kernel in the CLI. It loads the bundles, resolves the order and renders the specification and plugins into a file tree. Replaces the request to plugin-runner.
 
@@ -119,7 +148,6 @@ Proxy in front of the public plugin registry that genara.io operates. The genara
 
 **Endpoints**
 
-- `GET /plugin-service/artifact-lookup` (artifactLookup) — Auth: ext_authz (session or PAT). Proxy: resolves the display path of a plugin (genara/zod), even a yanked-only one, into its pin (namespaceId/name).
 - `GET /plugin-service/artifacts/:namespaceId/:name` (artifactVersions) — Auth: ext_authz (session or PAT). All published versions of a plugin with yank flag; the pin is namespaceId/name.
 - `GET /plugin-service/artifacts/:namespaceId/:name/:version` (artifact) — One artifact of a version, found by its pin (namespaceId/name). Auth: ext_authz (session or PAT). Proxy: fetches the bundle from the public registry (genara-registry).
   - takes: path ArtifactRef
@@ -134,14 +162,16 @@ Proxy in front of the public plugin registry that genara.io operates. The genara
 - `POST /plugin-service/publish` (publish) — Auth: ext_authz (session or PAT). Proxy: publishes to the public registry (genara-registry), which checks the right on the namespace.
   - takes: body PublishArtifact
   - answers: 201 PublishedVersion
+- `GET /plugin-service/registry/status` (readRegistryStatus) — The address of the public registry this installation asks.
+  - answers: 200 RegistryStatus
 
-**Processes**
+**Functions**
 
 —
 
 ### project-service (`/project-service`)
 
-The specification of a project and its meta information: name, address, search, plugin installations, import, and every element (services, endpoints, data types, enums, events, processes, tables, collections, variables, workflows, external tools, databases, cron jobs, access rules); writes to project-db.
+The specification of a project and its meta information: name, slug, folder, search, plugin installations, render runs, and every element (services, endpoints, data types, enums, events, functions, tables, collections, variables, external tools, databases, cron jobs, actors, connections, flows, workloads); writes to project-db.
 
 **Endpoints**
 
@@ -159,14 +189,20 @@ The specification of a project and its meta information: name, address, search, 
   - takes: body UpdateProjectRequest
   - answers: 200 UpdateProjectResponse
 - `GET /project-service/:projectId/actors` (listActors) — list the actors World (anyone) and Signed in (anyone signed in) come with every project; the others are roles.
+  - answers: 200 ActorView[]
 - `POST /project-service/:projectId/actors` (createActor) — create an actor: a role that callers hold Connect it to what it may call. The change goes into the project history, so you can restore it.
   - takes: body CreateActor
+  - answers: 201 ActorView
 - `DELETE /project-service/:projectId/actors/:id` (deleteActor) — delete an actor With cascade and the planHash of its can-delete check, its connections go too. World and Signed in stay. The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
+  - answers: 200 ActorView
 - `GET /project-service/:projectId/actors/:id` (getActor) — show an actor
+  - answers: 200 ActorView
 - `PATCH /project-service/:projectId/actors/:id` (updateActor) — change an actor World and Signed in keep their names. The change goes into the project history, so you can restore it.
   - takes: body UpdateActor
+  - answers: 200 ActorView
 - `GET /project-service/:projectId/actors/:id/can-delete` (canDeleteActor) — check whether an actor can be deleted Lists the connections and flows that still use it.
+  - answers: 200 CanDelete
 - `GET /project-service/:projectId/collections` (listCollections) — list the document collections
 - `POST /project-service/:projectId/collections` (createCollection) — create a document collection The change goes into the project history, so you can restore it.
   - takes: body CreateCollection
@@ -176,52 +212,77 @@ The specification of a project and its meta information: name, address, search, 
 - `PUT /project-service/:projectId/collections/:id` (replaceCollection) — replace a document collection with a new definition The change goes into the project history, so you can restore it.
   - takes: body ReplaceCollection
 - `GET /project-service/:projectId/collections/:id/can-delete` (canDeleteCollection) — say whether a collection can be deleted, and what still uses it
+  - answers: 200 CanDelete
 - `GET /project-service/:projectId/connections` (listConnections) — list the connections of the project Each with its two ends, the access toward a database and the flows that draw it.
   - takes: query ConnectionQuery
+  - answers: 200 ConnectionView[]
 - `POST /project-service/:projectId/connections` (createConnection) — connect a caller to what it calls, reads or writes A connection is the only thing that grants access. One that exists is found, a one-way pair given backwards is turned. The change goes into the project history, so you can restore it.
   - takes: body CreateConnection
+  - answers: 201 ConnectionView
 - `DELETE /project-service/:projectId/connections/:id` (deleteConnection) — delete a connection Its access ends. Refused while flows draw it, unless cascade and the planHash of its can-delete check come along. The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
+  - answers: 200 ConnectionView
 - `GET /project-service/:projectId/connections/:id` (getConnection) — show a connection
+  - answers: 200 ConnectionView
 - `GET /project-service/:projectId/connections/:id/can-delete` (canDeleteConnection) — check whether a connection can be deleted Lists the flows that draw it.
+  - answers: 200 CanDelete
 - `POST /project-service/:projectId/connections/grant-all` (grantAllConnections) — connect a caller to every endpoint and function of a service As the service is now: what it gets later is not granted. The change goes into the project history, so you can restore it.
   - takes: body GrantAllConnections
+  - answers: 200 ConnectionGrantAllView
 - `POST /project-service/:projectId/connections/revoke-all` (revokeAllConnections) — remove every connection from a caller to the endpoints and functions of a service Refused while flows draw them, unless cascade and the planHash of the refusal come along. The change goes into the project history, so you can restore it.
   - takes: body RevokeAllConnections; query DeleteQuery
+  - answers: 200 ConnectionRevokeAllView
 - `GET /project-service/:projectId/connections/service-dependencies` (serviceDependencies) — show which services depend on which Derived from the connections between their endpoints and functions.
+  - answers: 200 ServiceDependency[]
 - `POST /project-service/:projectId/connections/set-many` (setManyConnections) — make, change and delete many connections in one save All of them or none. Refused while flows draw one that is deleted, unless cascade and the planHash of the refusal come along. A changed access keeps the connection in its flows. The change goes into the project history, so you can restore it.
   - takes: body SetManyConnections; query DeleteQuery
+  - answers: 200 ConnectionSetManyView
 - `GET /project-service/:projectId/cron-jobs` (listCronJobs) — list the cron jobs
+  - answers: 200 CronJobView[]
 - `POST /project-service/:projectId/cron-jobs` (createCronJob) — create a cron job The change goes into the project history, so you can restore it.
   - takes: body CreateCronJob
+  - answers: 201 CronJobView
 - `DELETE /project-service/:projectId/cron-jobs/:id` (deleteCronJob) — delete a cron job The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
+  - answers: 200 CronJobView
 - `GET /project-service/:projectId/cron-jobs/:id` (getCronJob) — show a cron job
+  - answers: 200 CronJobView
 - `PATCH /project-service/:projectId/cron-jobs/:id` (updateCronJob) — change a cron job The change goes into the project history, so you can restore it.
   - takes: body UpdateCronJob
+  - answers: 200 CronJobView
 - `GET /project-service/:projectId/cron-jobs/:id/can-delete` (canDeleteCronJob) — check whether a cron job can be deleted Lists the connections, flows and plugins that still use it.
-- `DELETE /project-service/:projectId/cron-jobs/:id/draft` (discardCronJobDraft) — discard the unsaved edits of a cron job that another session left open
+  - answers: 200 CanDelete
 - `GET /project-service/:projectId/data-types` (listDataTypes) — list the data types, with their fields
+  - answers: 200 DataTypeView[]
 - `POST /project-service/:projectId/data-types` (createDataType) — create a data type The change goes into the project history, so you can restore it.
   - takes: body CreateDataType
+  - answers: 201 DataTypeView
 - `DELETE /project-service/:projectId/data-types/:id` (deleteDataType) — delete a data type The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
+  - answers: 200 DataTypeView
 - `GET /project-service/:projectId/data-types/:id` (getDataType) — show a data type
+  - answers: 200 DataTypeView
 - `PATCH /project-service/:projectId/data-types/:id` (updateDataType) — change a data type The fields you pass replace its field list. The change goes into the project history, so you can restore it.
   - takes: body UpdateDataType
+  - answers: 200 DataTypeView
 - `GET /project-service/:projectId/data-types/:id/can-delete` (canDeleteDataType) — check whether a data type can be deleted Lists what still uses it.
-- `DELETE /project-service/:projectId/data-types/:id/draft` (discardDataTypeDraft) — discard the unsaved edits of a data type that another session left open
+  - answers: 200 CanDelete
 - `GET /project-service/:projectId/data-types/references` (dataTypeReferences) — show where each data type is used
 - `GET /project-service/:projectId/databases` (listDatabases) — list the databases With kind, engine and who reads or writes each, as the connections give it.
+  - answers: 200 DatabaseView[]
 - `POST /project-service/:projectId/databases` (createDatabase) — create a database Kind relational, collection, keyvalue or vector. The change goes into the project history, so you can restore it.
   - takes: body CreateDatabase
+  - answers: 201 DatabaseView
 - `DELETE /project-service/:projectId/databases/:id` (deleteDatabase) — delete a database The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
+  - answers: 200 DatabaseView
 - `GET /project-service/:projectId/databases/:id` (getDatabase) — show a database
+  - answers: 200 DatabaseView
 - `PATCH /project-service/:projectId/databases/:id` (updateDatabase) — change a database The change goes into the project history, so you can restore it.
   - takes: body UpdateDatabase
+  - answers: 200 DatabaseView
 - `GET /project-service/:projectId/databases/:id/can-delete` (canDeleteDatabase) — say whether a database can be deleted, and what still uses it
-- `DELETE /project-service/:projectId/databases/:id/draft` (discardDatabaseDraft) — discard the unsaved edits of a database that another session left open
+  - answers: 200 CanDelete
 - `POST /project-service/:projectId/duplicate` (duplicateProject) — copy a project; the copy belongs to you Owners and admins may copy a project. Choose whether flows, variables, the repository and the members come along.
   - takes: body DuplicateProject
 - `GET /project-service/:projectId/enums` (listEnums) — list the enums
@@ -232,56 +293,92 @@ The specification of a project and its meta information: name, address, search, 
 - `PATCH /project-service/:projectId/enums/:id` (updateEnum) — change an enum The change goes into the project history, so you can restore it.
   - takes: body UpdateEnum
 - `GET /project-service/:projectId/enums/:id/can-delete` (canDeleteEnum) — check whether an enum can be deleted Lists the fields and columns that still use it.
-- `DELETE /project-service/:projectId/enums/:id/draft` (discardEnumDraft) — discard the unsaved edits of an enum that another session left open
+  - answers: 200 CanDelete
 - `GET /project-service/:projectId/events` (listEvents) — list the events
+  - answers: 200 EventView[]
 - `POST /project-service/:projectId/events` (createEvent) — create an event The change goes into the project history, so you can restore it.
   - takes: body CreateEvent
+  - answers: 201 EventView
 - `DELETE /project-service/:projectId/events/:id` (deleteEvent) — delete an event The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
+  - answers: 200 EventView
 - `GET /project-service/:projectId/events/:id` (getEvent) — show an event
+  - answers: 200 EventView
 - `PATCH /project-service/:projectId/events/:id` (updateEvent) — change an event The change goes into the project history, so you can restore it.
   - takes: body UpdateEvent
+  - answers: 200 EventView
 - `GET /project-service/:projectId/events/:id/can-delete` (canDeleteEvent) — check whether an event can be deleted Lists what still uses it.
-- `DELETE /project-service/:projectId/events/:id/draft` (discardEventDraft) — discard the unsaved edits of an event that another session left open
+  - answers: 200 CanDelete
+- `POST /project-service/:projectId/export` (startExport) — Renders the project into its folder on this computer and keeps the run.
+  - answers: 201 STRING
+- `POST /project-service/:projectId/export/instant` (runInstantExport) — Renders the project and answers with the result at once.
+  - answers: 200 STRING
+- `GET /project-service/:projectId/export/plan` (readRenderPlan) — What a render would write, change and delete; nothing is written.
+  - answers: 200 STRING
+- `GET /project-service/:projectId/export/runs` (listExportRuns) — The render runs of the project, newest first.
+  - answers: 200 RunRecord[]
+- `GET /project-service/:projectId/export/runs/:runId` (getExportRun) — One render run.
+  - answers: 200 RunRecord
 - `GET /project-service/:projectId/external-tools` (listExternalTools) — list the external tools
+  - answers: 200 ExternalToolView[]
 - `POST /project-service/:projectId/external-tools` (createExternalTool) — create an external tool The change goes into the project history, so you can restore it.
   - takes: body CreateExternalTool
+  - answers: 201 ExternalToolView
 - `DELETE /project-service/:projectId/external-tools/:id` (deleteExternalTool) — delete an external tool The change goes into the project history, so you can restore it.
+  - answers: 200 ExternalToolView
 - `GET /project-service/:projectId/external-tools/:id` (getExternalTool) — show an external tool
+  - answers: 200 ExternalToolView
 - `PATCH /project-service/:projectId/external-tools/:id` (updateExternalTool) — change an external tool The change goes into the project history, so you can restore it.
   - takes: body UpdateExternalTool
-- `DELETE /project-service/:projectId/external-tools/:id/draft` (discardExternalToolDraft) — discard the unsaved edits of an external tool that another session left open
+  - answers: 200 ExternalToolView
+- `GET /project-service/:projectId/external-tools/:id/can-delete` (canDeleteExternalTool) — What still points at an external tool, before it is deleted.
+  - answers: 200 CanDelete
 - `GET /project-service/:projectId/flows` (listFlows) — list the flows
+  - answers: 200 FlowView[]
 - `POST /project-service/:projectId/flows` (createFlow) — create a flow A flow is a view: it draws connections, it grants nothing. The change goes into the project history, so you can restore it.
   - takes: body CreateFlow
+  - answers: 201 FlowView
 - `DELETE /project-service/:projectId/flows/:id` (deleteFlow) — delete a flow Its connections stay. The change goes into the project history, so you can restore it.
+  - answers: 200 FlowView
 - `GET /project-service/:projectId/flows/:id` (getFlow) — show a flow Its nodes and the edges between them, each edge with its connection.
+  - answers: 200 FlowView
 - `PATCH /project-service/:projectId/flows/:id` (updateFlow) — rename a flow or change its description The change goes into the project history, so you can restore it.
   - takes: body UpdateFlow
+  - answers: 200 FlowView
 - `GET /project-service/:projectId/flows/:id/canvas` (getFlowCanvas) — show the canvas of a flow As JSON, with the version a save must name.
+  - answers: 200 FlowCanvasView
 - `PUT /project-service/:projectId/flows/:id/canvas` (saveFlowCanvas) — save the canvas of a flow An edge between two nodes without a connection creates it. Name the version you read; if someone saved in between, it is refused. The change goes into the project history, so you can restore it.
   - takes: body FlowCanvas
+  - answers: 200 FlowCanvasView
 - `POST /project-service/:projectId/flows/:id/connections` (addFlowConnection) — draw a connection on a flow By its id, or by its two ends: a pair without a connection gets one. The change goes into the project history, so you can restore it.
   - takes: body FlowConnection
+  - answers: 200 FlowConnectionsView
 - `DELETE /project-service/:projectId/flows/:id/connections/:connectionId` (removeFlowConnection) — take a connection off a flow The connection stays, and with it the access it grants. The change goes into the project history, so you can restore it.
+  - answers: 200 FlowConnectionsView
 - `POST /project-service/:projectId/flows/:id/layout` (layoutFlow) — place the nodes of a flow anew, layer by layer The change goes into the project history, so you can restore it.
+  - answers: 200 FlowLayoutView
+- `GET /project-service/:projectId/flows/:id/state` (readFlowState) — The drawing of a flow as the canvas of the web app reads it.
+  - answers: 200 FlowStateView
 - `GET /project-service/:projectId/flows/palette` (flowPalette) — list what a node of a flow can show: endpoints, functions, events, cron jobs, databases, tools and actors
+  - answers: 200 FlowPaletteView
 - `GET /project-service/:projectId/functions` (listFunctions) — list the functions, of every service or of one
   - takes: query FunctionQuery
+  - answers: 200 FunctionView[]
 - `POST /project-service/:projectId/functions` (createFunction) — create a function Code of a service that others may call, with the data type it takes and the one it returns. The change goes into the project history, so you can restore it.
   - takes: body CreateFunction
+  - answers: 201 FunctionView
 - `DELETE /project-service/:projectId/functions/:id` (deleteFunction) — delete a function With cascade and the planHash of its can-delete check, its connections go too. The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
+  - answers: 200 FunctionView
 - `GET /project-service/:projectId/functions/:id` (getFunction) — show a function
+  - answers: 200 FunctionView
 - `PATCH /project-service/:projectId/functions/:id` (updateFunction) — change a function The change goes into the project history, so you can restore it.
   - takes: body UpdateFunction
+  - answers: 200 FunctionView
 - `GET /project-service/:projectId/functions/:id/can-delete` (canDeleteFunction) — check whether a function can be deleted Lists the connections and flows that still use it.
+  - answers: 200 CanDelete
 - `GET /project-service/:projectId/graph` (getProjectGraph) — show the whole project as one graph Everything a render reads, in one answer.
   - answers: 200 ProjectGraphResponse
-- `GET /project-service/:projectId/import-leftovers` (listImportLeftovers) — list what an import found but could not place in the model
-- `PATCH /project-service/:projectId/import-leftovers/:id` (updateImportLeftover) — mark an import leftover as open or dismissed
-  - takes: body UpdateImportLeftover
-- `POST /project-service/:projectId/import-leftovers/recheck` (recheckImportLeftovers) — check the open import leftovers again against the current model
 - `GET /project-service/:projectId/plugins` (pluginsOverview) — list the plugins installed in the project With version, whether each is on, its options and the services it renders. The plugins there are to install: `genara plugin list`.
 - `DELETE /project-service/:projectId/plugins/:namespace/:name` (removePlugin) — remove a plugin from the project
   - takes: path PluginParams
@@ -290,43 +387,64 @@ The specification of a project and its meta information: name, address, search, 
 - `DELETE /project-service/:projectId/purge` (purgeProject) — delete a project from the trash for good This cannot be undone.
 - `POST /project-service/:projectId/restore` (restoreProject) — restore a project from the trash
 - `GET /project-service/:projectId/rule-sets` (listRuleSets) — list the rule sets
+  - answers: 200 RuleSetView[]
 - `POST /project-service/:projectId/rule-sets` (createRuleSet) — create a rule set: constraints for fields of one type
   - takes: body CreateRuleSet
+  - answers: 201 RuleSetView
 - `DELETE /project-service/:projectId/rule-sets/:id` (deleteRuleSet) — delete a rule set
+  - answers: 200 STRING
+- `GET /project-service/:projectId/rule-sets/:id` (getRuleSet) — One rule set with the fields that use it.
+  - answers: 200 RuleSetView
 - `PATCH /project-service/:projectId/rule-sets/:id` (updateRuleSet) — change a rule set
   - takes: body UpdateRuleSet
+  - answers: 200 RuleSetView
 - `GET /project-service/:projectId/rule-sets/:id/can-delete` (canDeleteRuleSet) — say whether a rule set can be deleted, and which fields use it
+  - answers: 200 CanDelete
 - `POST /project-service/:projectId/rule-sets/:id/fields` (attachRuleSetFields) — apply a rule set to fields of data types
   - takes: body AttachRuleSetFields
+  - answers: 200 RuleSetFieldsView
 - `DELETE /project-service/:projectId/rule-sets/:id/fields/:fieldId` (detachRuleSetField) — take a rule set off a field
+  - answers: 200 RuleSetFieldsView
 - `GET /project-service/:projectId/search` (search) — search the names of everything in a project
   - takes: query SearchQuery
 - `GET /project-service/:projectId/services` (listServices) — list the services
+  - answers: 200 ServiceView[]
 - `POST /project-service/:projectId/services` (createService) — create a service The change goes into the project history, so you can restore it.
   - takes: body CreateService
+  - answers: 201 ServiceView
 - `DELETE /project-service/:projectId/services/:id` (deleteService) — delete a service The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
+  - answers: 200 ServiceView
 - `GET /project-service/:projectId/services/:id` (getService) — show a service
+  - answers: 200 ServiceView
 - `PATCH /project-service/:projectId/services/:id` (updateService) — change a service The change goes into the project history, so you can restore it.
   - takes: body UpdateService
+  - answers: 200 ServiceView
 - `GET /project-service/:projectId/services/:id/can-delete` (canDeleteService) — check whether a service can be deleted Lists what still uses it.
-- `DELETE /project-service/:projectId/services/:id/draft` (discardServiceDraft) — discard the unsaved edits of a service that another session left open
+  - answers: 200 CanDelete
 - `POST /project-service/:projectId/services/:id/duplicate` (duplicateService) — copy a service with its endpoints and functions
+  - answers: 201 ServiceDuplicateView
 - `GET /project-service/:projectId/services/:serviceId/endpoints` (listEndpoints) — list the endpoints of a service
+  - answers: 200 EndpointView[]
 - `POST /project-service/:projectId/services/:serviceId/endpoints` (createEndpoint) — create an endpoint The change goes into the project history, so you can restore it.
   - takes: body CreateEndpoint
+  - answers: 201 EndpointView
 - `DELETE /project-service/:projectId/services/:serviceId/endpoints/:id` (deleteEndpoint) — delete an endpoint The change goes into the project history, so you can restore it.
   - takes: query DeleteQuery
+  - answers: 200 EndpointView
 - `GET /project-service/:projectId/services/:serviceId/endpoints/:id` (getEndpoint) — show an endpoint
+  - answers: 200 EndpointView
 - `PATCH /project-service/:projectId/services/:serviceId/endpoints/:id` (updateEndpoint) — change an endpoint The change goes into the project history, so you can restore it.
   - takes: body UpdateEndpoint
+  - answers: 200 EndpointView
 - `GET /project-service/:projectId/services/:serviceId/endpoints/:id/can-delete` (canDeleteEndpoint) — check whether an endpoint can be deleted Lists what still uses it.
-- `DELETE /project-service/:projectId/services/:serviceId/endpoints/:id/draft` (discardEndpointDraft) — discard the unsaved edits of an endpoint that another session left open
+  - answers: 200 CanDelete
 - `GET /project-service/:projectId/services/:serviceId/endpoints/:id/lineage` (endpointLineage) — list the flows that show an endpoint
+- `PUT /project-service/:projectId/slug` (changeProjectSlug) — Gives a project a new slug.
+  - takes: body ChangeProjectSlug
+  - answers: 200 GetProjectResponse
 - `GET /project-service/:projectId/slug-availability` (checkSlugAvailability) — say whether a slug is free for this project
   - takes: query SlugAvailabilityQuery
-- `DELETE /project-service/:projectId/star` (removeStar) — take the star off a project
-- `PUT /project-service/:projectId/star` (addStar) — star a project, so it shows among your starred ones
 - `GET /project-service/:projectId/tables` (listTables) — list the tables
 - `POST /project-service/:projectId/tables` (createTable) — create a table The change goes into the project history, so you can restore it.
   - takes: body CreateTable
@@ -336,58 +454,72 @@ The specification of a project and its meta information: name, address, search, 
 - `PUT /project-service/:projectId/tables/:id` (replaceTable) — replace a table with a new definition The change goes into the project history, so you can restore it.
   - takes: body ReplaceTable
 - `GET /project-service/:projectId/tables/:id/can-delete` (canDeleteTable) — say whether a table can be deleted, and what still uses it
-- `DELETE /project-service/:projectId/tables/:id/draft` (discardTableDraft) — discard the unsaved edits of a table that another session left open
+  - answers: 200 CanDelete
 - `GET /project-service/:projectId/tables/design-hints` (listTableDesignHints) — list design hints for the tables of the project, such as a missing index
+  - answers: 200 DesignHint[]
 - `POST /project-service/:projectId/tables/design-hints` (checkTableDesignHints) — list design hints for a table before it is saved
   - takes: body DesignHintDraft
+  - answers: 200 DesignHint[]
 - `GET /project-service/:projectId/variables` (listVariables) — list the environment variables
+  - answers: 200 VariableView[]
 - `POST /project-service/:projectId/variables` (createVariable) — create an environment variable
   - takes: body CreateVariable
+  - answers: 201 VariableView
 - `DELETE /project-service/:projectId/variables/:id` (deleteVariable) — delete an environment variable
+  - answers: 200 VariableView
 - `GET /project-service/:projectId/variables/:id` (getVariable) — show an environment variable
+  - answers: 200 VariableView
 - `PATCH /project-service/:projectId/variables/:id` (updateVariable) — change an environment variable
   - takes: body UpdateVariable
-- `DELETE /project-service/:projectId/variables/:id/draft` (discardVariableDraft) — discard the unsaved edits of a variable that another session left open
+  - answers: 200 VariableView
 - `POST /project-service/:projectId/variables/import` (importVariables) — import environment variables from a .env file Takes the names only, never the values.
   - takes: body ImportVariables
+  - answers: 200 VariableImportView
 - `GET /project-service/:projectId/workloads` (listWorkloads) — list the workloads A workload runs services together in one app: calls between them stay in the process.
+  - answers: 200 WorkloadView[]
 - `POST /project-service/:projectId/workloads` (createWorkload) — create a workload: services that run together in one app The change goes into the project history, so you can restore it.
   - takes: body CreateWorkload
+  - answers: 201 WorkloadView
 - `DELETE /project-service/:projectId/workloads/:id` (deleteWorkload) — delete a workload Its services stay and run on their own. The change goes into the project history, so you can restore it.
+  - answers: 200 WorkloadView
 - `GET /project-service/:projectId/workloads/:id` (getWorkload) — show a workload
+  - answers: 200 WorkloadView
 - `PATCH /project-service/:projectId/workloads/:id` (updateWorkload) — change a workload or its services The change goes into the project history, so you can restore it.
   - takes: body UpdateWorkload
+  - answers: 200 WorkloadView
 - `GET /project-service/by-address/:handle/:slug` (resolveAddress) — find the id of a project from its address: the owner's handle and the slug
+- `GET /project-service/by-slug/:slug` (resolveProjectSlug) — The id of the project with this slug, for the pages of the web app.
+  - answers: 200 ProjectSlugRef
+- `GET /project-service/defaults` (readProjectDefaults) — The folder new projects are placed in.
+  - answers: 200 ProjectDefaults
 - `POST /project-service/import` (applyImport) — create a project from a scanned repository Takes the specification `genara cloud import scan` answers, with every service, data type and endpoint it found.
   - takes: body ImportProject
-- `POST /project-service/import/probe` (probeImport) — check that a repository can be read before scanning it
-  - takes: body ScanRepository
-- `POST /project-service/import/scan` (scanImport) — scan a repository and answer the project it would become, without saving it The answer is the specification `genara cloud import` takes.
-  - takes: body ScanRepository
-- `GET /project-service/plugins/installations` (listPluginInstallations) — list the plugins a project has installed, with version and scope
-  - takes: query PluginInstallationsQuery
 - `GET /project-service/predefined-data-types` (predefinedDataTypes) — list the built-in field types (STRING, INTEGER …)
-- `GET /project-service/starred` (findStarred) — list the projects you starred
 - `GET /project-service/trash` (findTrash) — list your deleted projects; they stay restorable for a while
 
-**Processes**
+**Functions**
 
 —
 
 ### render-sync (`/render-sync`)
 
-The extension @genara-io/render-sync: the renders of a project in its folder. Sign in and link the folder to a platform project; genara pull renders the linked project once and genara watch on every change, for a cloud project on the platform, for a local one in the local database through local-workspace.
+The extension @genara-io/render-sync: the renders of a project in its folder. Sign in and link the folder to a platform project; genara pull renders it once and genara watch on every change, a cloud project on the platform, a local one through local-workspace; genara conflicts and genara resolve finish what a pull left open.
 
 **Endpoints**
 
+- `POST /render-sync/conflicts` (genara conflicts) — show each place where your edits and the last render meet
+  - takes: body ConflictsArgs
 - `POST /render-sync/link` (genara link) — choose the platform project this folder renders Writes .genara/project.json with the project and the services this folder renders, if named. genara run and genara watch then pull its renders, genara model edits it. Once per folder; the folder of a local project is refused, since a project lives local or on the platform. --list shows the projects. Examples: genara link genara link --list --json genara link shop genara link shop svc-1 svc-2
   - takes: body LinkArgs
 - `POST /render-sync/login` (genara login) — sign in to the Genara platform Opens the browser to sign in, or takes a personal access token with --pat. --logout forgets the stored login. Examples: genara login genara login --pat genara_pat_abc... GENARA_PAT=genara_pat_abc... genara link --list --json genara login --logout
   - takes: body LoginArgs
-- `POST /render-sync/pull` (genara pull) — render the linked project into this folder once, keeping your edits A cloud project renders on the platform, a local one in the local database (with the extension local-workspace); either way the changes land here the same way: edits kept, clashes as .rej files. Examples: genara pull genara pull --json genara pull --yes
+- `POST /render-sync/pull` (genara pull) — render the linked project into this folder once, keeping your edits A cloud project renders on the platform, a local one in the local database (with the extension local-workspace); either way the changes land here the same way: edits kept, clashes as .rej files. Examples: genara pull genara pull --dry-run genara pull --json genara pull --yes
+  - takes: body PullArgs
+- `POST /render-sync/resolve` (genara resolve) — finish a conflict: take places from the render, or keep your version
+  - takes: body ResolveArgs
 - `POST /render-sync/watch` (genara watch) — pull again on every change of the linked project Follows the change stream of the project, of the platform for a cloud one, of the local database for a local one, and pulls after each change. Runs until ctrl-c; retries with backoff when the backend cannot be reached. Examples: genara watch genara watch --json
 
-**Processes**
+**Functions**
 
 —
 
@@ -398,7 +530,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 **Endpoints**
 
 - `GET /ui-service/` (serveWebsite) — Public on localhost. Serves the start page of the frontend; started by the genara studio command.
-- `GET /ui-service/assets/:file` (serveAsset) — Public on localhost. Scripts, styles and images of the frontend. The frontend then calls the specification services directly.
 - `GET /ui-service/project/:projectSlug` (showProject) — Public on localhost. Page: overview of one project.
 - `GET /ui-service/project/:projectSlug/connections` (showConnections) — Public on localhost. Page: the workloads and external tools of a project as a graph, one line per pair that talks, with the calls and events behind it.
 - `GET /ui-service/project/:projectSlug/connections/:workloadId` (showWorkloadConnections) — Page: one step into the connections graph. A workload shows its services and who they talk to; a service or external tool its endpoints, functions or operations with what calls them and what they use; an endpoint, function, tool operation, event, database, actor or cron job itself with who calls it and what it calls, for an event who sends it and who receives it. The flows that draw them can be lit, and cards can be moved; their places stay in the browser.
@@ -415,6 +546,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - `GET /ui-service/project/:projectSlug/export` (showExport) — Public on localhost. Page: render and export of a project.
 - `GET /ui-service/project/:projectSlug/flows` (listFlows) — Public on localhost. Page: flows of a project.
 - `GET /ui-service/project/:projectSlug/flows/:flowId` (showFlow) — Public on localhost. Page: one flow canvas.
+- `GET /ui-service/project/:projectSlug/flows/drafts/:draftId` (showFlowDraft) — A flow that is not saved yet, opened from a local draft.
 - `GET /ui-service/project/:projectSlug/functions` (listFunctions) — Public on localhost. Page: functions of a project, with their input and output types.
 - `GET /ui-service/project/:projectSlug/history` (showHistory) — Public on localhost. Page: change history of a project.
 - `GET /ui-service/project/:projectSlug/history/:changeId` (showChange) — Public on localhost. Page: one change of the history.
@@ -433,12 +565,30 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - `GET /ui-service/project/:projectSlug/workloads` (listWorkloads) — Public on localhost. Page: workloads of a project, the services that run as one process.
 - `GET /ui-service/projects` (listProjects) — Public on localhost. Page: all projects of this installation.
 
-**Processes**
+**Functions**
 
 —
 
 ## Data types
 
+- **AccessView** — Read from the answer of the API in packages/core
+  - `flows`: AccessViewFlow[]
+  - `level`: UNKNOWN
+  - `serviceId`: STRING
+- **AccessViewFlow** — Read from the answer of the API in packages/core
+  - `id`: STRING
+  - `name`: STRING
+- **ActorView** — Read from the answer of the API in packages/core
+  - `builtIn`: BOOLEAN
+  - `createdAt`: UNKNOWN
+  - `description`: UNKNOWN
+  - `id`: UNKNOWN
+  - `identity`: ActorViewIdentity
+  - `name`: UNKNOWN
+  - `updatedAt`: UNKNOWN
+- **ActorViewIdentity** — Read from the answer of the API in packages/core
+  - `kind`: STRING
+  - `role`: UNKNOWN
 - **AnyBundle** — Return type, derived by the TypeScript compiler from services/plugin-service — files differ by bundle format
   - `dependencies`: UNKNOWN
   - `devDependencies`: UNKNOWN
@@ -463,14 +613,51 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `rules`: PluginRule[]
   - `vendor`: STRING
 - **ArtifactRef** — Source: services/plugin-service/src/dto/artifact-ref.dto.ts
-  - `artifactId`: STRING
+  - `name`: STRING
+  - `namespaceId`: STRING
   - `version`: STRING
 - **AttachRuleSetFields** — what AttachRuleSetFields takes as its request body
   - `fieldIds`: STRING[] — ids of the data type fields
+- **CanDelete** — Read from the answer of the API in packages/core
+  - `canDelete`: BOOLEAN
+  - `kept`: ReferenceGroup[]?
+  - `planHash`: STRING
+  - `references`: ReferenceGroup[]
+- **ChangeProjectSlug** — Read from the answer of the API in packages/core
+  - `slug`: STRING
+- **CompletionArgs** — Read from the answer of the API in packages/core
+  - `shell`: STRING — zsh or bash
+- **ConflictsArgs** — The arguments of genara conflicts
+  - `file`: STRING? — only this file
+- **ConnectionGrantAllView** — Read from the answer of the API in packages/core
+  - `connections`: ConnectionView[]
+  - `created`: INTEGER
+  - `existing`: INTEGER
+  - `removed`: INTEGER
 - **ConnectionQuery** — the filters of listConnections
   - `flow`: STRING? — id of a flow: only the connections it draws
   - `of`: STRING? — id of an element: only the connections from or to it
   - `unflowed`: BOOLEAN? — only the connections no flow draws
+- **ConnectionRevokeAllView** — Read from the answer of the API in packages/core
+  - `connections`: ConnectionView[]
+  - `created`: INTEGER
+  - `existing`: INTEGER
+  - `removed`: UNKNOWN
+- **ConnectionSetManyView** — Read from the answer of the API in packages/core
+  - `changed`: INTEGER
+  - `created`: INTEGER
+  - `removed`: UNKNOWN
+- **ConnectionView** — Read from the answer of the API in packages/core
+  - `access`: UNKNOWN?
+  - `createdAt`: STRING
+  - `flows`: ConnectionViewFlow[]
+  - `from`: UNKNOWN
+  - `id`: STRING
+  - `to`: UNKNOWN
+  - `updatedAt`: STRING
+- **ConnectionViewFlow** — Read from the answer of the API in packages/core
+  - `id`: STRING
+  - `name`: STRING
 - **ContributedFile** — Return type, derived by the TypeScript compiler from services/plugin-service
   - `content`: STRING
   - `path`: STRING
@@ -634,6 +821,27 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `description`: STRING? — what the workload runs, in a sentence or two
   - `name`: STRING — name of the workload: lowercase letters, digits and dashes, at most 40; the app that runs it is called so
   - `serviceIds`: STRING[] — ids of the services that run in it, each in one workload only
+- **CronJobView** — Read from the answer of the API in packages/core
+  - `createdAt`: UNKNOWN
+  - `description`: UNKNOWN
+  - `id`: UNKNOWN
+  - `name`: UNKNOWN
+  - `projectId`: UNKNOWN
+  - `schedule`: UNKNOWN
+  - `timezone`: UNKNOWN
+  - `updatedAt`: UNKNOWN
+- **DatabaseView** — Read from the answer of the API in packages/core
+  - `access`: AccessView[]
+  - `collections`: UNKNOWN?
+  - `createdAt`: UNKNOWN
+  - `description`: UNKNOWN
+  - `engine`: STRING?
+  - `id`: UNKNOWN
+  - `kind`: UNKNOWN
+  - `name`: UNKNOWN
+  - `tables`: UNKNOWN?
+  - `updatedAt`: UNKNOWN
+  - `validation`: UNKNOWN?
 - **DataTypeContribution** — Return type, derived by the TypeScript compiler from services/plugin-service
   - `description`: STRING?
   - `id`: STRING
@@ -657,6 +865,35 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `name`: STRING
   - `projectId`: STRING
   - `updatedAt`: STRING
+- **DataTypeView** — Read from the answer of the API in packages/core
+  - `baseTypeIds`: UNKNOWN[]
+  - `createdAt`: UNKNOWN
+  - `declarationStyle`: UNKNOWN
+  - `declarationStylePlugin`: UNKNOWN
+  - `description`: UNKNOWN
+  - `fields`: DataTypeViewField[]
+  - `id`: UNKNOWN
+  - `name`: UNKNOWN
+  - `projectId`: UNKNOWN
+  - `updatedAt`: UNKNOWN
+- **DataTypeViewField** — Read from the answer of the API in packages/core
+  - `constraints`: UNKNOWN
+  - `createdAt`: UNKNOWN
+  - `dataTypeId`: UNKNOWN
+  - `dataTypePlugin`: UNKNOWN
+  - `description`: UNKNOWN
+  - `enumId`: UNKNOWN
+  - `enumValues`: UNKNOWN
+  - `id`: UNKNOWN
+  - `isArray`: UNKNOWN
+  - `isNullable`: UNKNOWN
+  - `isPredefinedDataType`: UNKNOWN
+  - `isRequired`: UNKNOWN
+  - `name`: UNKNOWN
+  - `parentDataTypeId`: UNKNOWN
+  - `projectId`: UNKNOWN
+  - `ruleSetId`: UNKNOWN
+  - `updatedAt`: UNKNOWN
 - **Declaration** — Source: services/project-service/src/data-types/dto/create-data-type.dto.ts
   - `kind`: STRING
   - `pluginId`: STRING?
@@ -694,6 +931,24 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `id`: STRING
   - `projectId`: STRING
   - `updatedAt`: STRING
+- **DesignFix** — Read from the answer of the API in packages/core
+  - `column`: STRING
+  - `enumId`: STRING?
+  - `enumName`: STRING?
+  - `keyType`: UNKNOWN?
+  - `kind`: STRING
+  - `table`: STRING?
+  - `targetColumn`: STRING?
+  - `targetTableId`: STRING?
+  - `targetTableName`: STRING?
+  - `type`: UNKNOWN?
+- **DesignHint** — Read from the answer of the API in packages/core
+  - `column`: STRING
+  - `fixes`: DesignFix[]
+  - `kind`: STRING
+  - `params`: UNKNOWN
+  - `tableId`: STRING
+  - `tableName`: STRING
 - **DesignHintDraft** — what DesignHintDraft takes as its request body
   - `columns`: UNKNOWN[] — the columns, as JSON: {"name": "id", "type": "uuid", "isPrimaryKey": true}
   - `foreignKeys`: UNKNOWN[] — the foreign keys, as JSON: {"columns": ["userId"], "references": {"table": "users", "columns": ["id"]}}
@@ -707,6 +962,12 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `repository`: BOOLEAN? — copy the repository settings too
   - `slug`: STRING? — slug of the copy; made from its name when left out
   - `variables`: STRING? — which variables to copy: none, keys or values
+- **EdgeView** — Read from the answer of the API in packages/core
+  - `access`: UNKNOWN?
+  - `connectionId`: STRING
+  - `fromNode`: STRING
+  - `key`: STRING
+  - `toNode`: STRING
 - **EndpointBodyRef** — Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
   - `dataTypeId`: STRING?
 - **EndpointRecord** — Return type, derived by the TypeScript compiler from services/project-service — one endpoint of the model
@@ -733,6 +994,32 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `isArray`: BOOLEAN
   - `projectId`: STRING
   - `updatedAt`: STRING
+- **EndpointView** — Read from the answer of the API in packages/core
+  - `bodyDatatypeId`: UNKNOWN
+  - `createdAt`: UNKNOWN
+  - `description`: UNKNOWN
+  - `formDatatypeId`: UNKNOWN
+  - `headerDatatypeId`: UNKNOWN
+  - `id`: UNKNOWN
+  - `method`: UNKNOWN
+  - `name`: UNKNOWN
+  - `path`: UNKNOWN
+  - `pathParamDatatypeId`: UNKNOWN
+  - `projectId`: UNKNOWN
+  - `queryParamDatatypeId`: UNKNOWN
+  - `responseDataTypes`: EndpointViewResponseDataType[]
+  - `serviceId`: UNKNOWN
+  - `updatedAt`: UNKNOWN
+- **EndpointViewResponseDataType** — Read from the answer of the API in packages/core
+  - `createdAt`: UNKNOWN
+  - `dataTypeId`: UNKNOWN?
+  - `endpointId`: UNKNOWN
+  - `httpStatusCode`: UNKNOWN
+  - `id`: UNKNOWN
+  - `isArray`: UNKNOWN
+  - `isPredefinedDataType`: UNKNOWN
+  - `projectId`: UNKNOWN
+  - `updatedAt`: UNKNOWN
 - **EnvironmentVariableRow** — Prisma row EnvironmentVariables (kind: plaintext | masked), as GET /:projectId/graph returns it
   - `appliesToFutureServices`: BOOLEAN
   - `createdAt`: STRING
@@ -750,6 +1037,14 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `payloadDataTypeId`: STRING
   - `projectId`: STRING
   - `updatedAt`: STRING
+- **EventView** — Read from the answer of the API in packages/core
+  - `createdAt`: UNKNOWN
+  - `description`: UNKNOWN
+  - `id`: UNKNOWN
+  - `name`: UNKNOWN
+  - `payloadDataTypeId`: UNKNOWN
+  - `projectId`: UNKNOWN
+  - `updatedAt`: UNKNOWN
 - **ExtensionInstallArgs** — The arguments of `genara extension install`.
   - `names`: STRING[] — extension names or npm packages
 - **ExtensionListArgs** — The arguments of `genara extension list`.
@@ -758,6 +1053,13 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `names`: STRING[] — extension names or npm packages
 - **ExtensionUpgradeArgs** — The arguments of `genara extension upgrade`.
   - `names`: STRING[]? — extension names or npm packages
+- **ExternalToolView** — Read from the answer of the API in packages/core
+  - `access`: ToolAccessView[]
+  - `createdAt`: UNKNOWN
+  - `description`: UNKNOWN
+  - `id`: UNKNOWN
+  - `name`: UNKNOWN
+  - `updatedAt`: UNKNOWN
 - **FieldRow** — Prisma row Field from services/project-service/prisma/schema.prisma, as GET /:projectId/graph returns it
   - `createdAt`: STRING
   - `dataTypeId`: STRING
@@ -801,12 +1103,105 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `edges`: UNKNOWN — the edges by key, as JSON: {"<key>": {"fromNode": "<key>", "toNode": "<key>"}}; a pair without a connection gets one
   - `nodes`: UNKNOWN — the nodes by key, as JSON: {"<key>": {"ref": {"type": "endpoint", "id": "<id>"}, "position": {"x": 0, "y": 0}}}; a node without a position is placed
   - `version`: INTEGER? — the version of the flow you edited; a newer one on the server refuses the save
+- **FlowCanvasView** — Read from the answer of the API in packages/core
+  - `edges`: UNKNOWN
+  - `nodes`: UNKNOWN
+  - `version`: UNKNOWN
 - **FlowConnection** — what addFlowConnection takes as its request body: a connection by id, or its two ends
   - `connectionId`: STRING? — id of the connection to draw
   - `from`: UNKNOWN? — the caller, with to instead of connectionId: one end, as JSON: {"type": "endpoint", "id": "<id>"}; type is endpoint, function, event, cronJob, database, externalTool or actor, and a tool end may name one endpointKey
   - `to`: UNKNOWN? — what it calls, with from: one end, as JSON: {"type": "endpoint", "id": "<id>"}; type is endpoint, function, event, cronJob, database, externalTool or actor, and a tool end may name one endpointKey
+- **FlowConnectionsView** — Read from the answer of the API in packages/core
+  - `added`: INTEGER
+  - `flow`: FlowConnectionsViewFlow
+- **FlowConnectionsViewFlow** — Read from the answer of the API in packages/core
+  - `createdAt`: UNKNOWN
+  - `description`: UNKNOWN
+  - `edges`: EdgeView[]
+  - `id`: UNKNOWN
+  - `name`: UNKNOWN
+  - `nodes`: NodeView[]
+  - `updatedAt`: UNKNOWN
+  - `version`: UNKNOWN
+- **FlowLayoutView** — Read from the answer of the API in packages/core
+  - `createdAt`: UNKNOWN
+  - `description`: UNKNOWN
+  - `edges`: EdgeView[]
+  - `id`: UNKNOWN
+  - `name`: UNKNOWN
+  - `nodes`: NodeView[]
+  - `updatedAt`: UNKNOWN
+  - `version`: UNKNOWN
+- **FlowPaletteView** — Read from the answer of the API in packages/core
+  - `actors`: FlowPaletteViewActor[]
+  - `cronJobs`: FlowPaletteViewCronJob[]
+  - `databases`: FlowPaletteViewDatabase[]
+  - `endpoints`: FlowPaletteViewEndpoint[]
+  - `events`: FlowPaletteViewEvent[]
+  - `functions`: FlowPaletteViewFunction[]
+  - `services`: FlowPaletteViewService[]
+  - `tools`: FlowPaletteViewTool[]
+- **FlowPaletteViewActor** — Read from the answer of the API in packages/core
+  - `detail`: STRING?
+  - `id`: STRING
+  - `label`: STRING
+  - `serviceId`: STRING?
+- **FlowPaletteViewCronJob** — Read from the answer of the API in packages/core
+  - `detail`: STRING?
+  - `id`: STRING
+  - `label`: STRING
+  - `serviceId`: STRING?
+- **FlowPaletteViewDatabase** — Read from the answer of the API in packages/core
+  - `detail`: STRING?
+  - `id`: STRING
+  - `label`: STRING
+  - `serviceId`: STRING?
+- **FlowPaletteViewEndpoint** — Read from the answer of the API in packages/core
+  - `detail`: STRING?
+  - `id`: STRING
+  - `label`: STRING
+  - `serviceId`: STRING?
+- **FlowPaletteViewEvent** — Read from the answer of the API in packages/core
+  - `detail`: STRING?
+  - `id`: STRING
+  - `label`: STRING
+  - `serviceId`: STRING?
+- **FlowPaletteViewFunction** — Read from the answer of the API in packages/core
+  - `detail`: STRING?
+  - `id`: STRING
+  - `label`: STRING
+  - `serviceId`: STRING?
+- **FlowPaletteViewService** — Read from the answer of the API in packages/core
+  - `id`: STRING
+  - `name`: STRING
+- **FlowPaletteViewTool** — Read from the answer of the API in packages/core
+  - `detail`: STRING?
+  - `id`: STRING
+  - `label`: STRING
+  - `serviceId`: STRING?
+- **FlowStateView** — Read from the answer of the API in packages/core
+  - `state`: STRING
+- **FlowView** — Read from the answer of the API in packages/core
+  - `createdAt`: UNKNOWN
+  - `description`: UNKNOWN
+  - `edges`: EdgeView[]
+  - `id`: UNKNOWN
+  - `name`: UNKNOWN
+  - `nodes`: NodeView[]
+  - `updatedAt`: UNKNOWN
+  - `version`: UNKNOWN
 - **FunctionQuery** — the filters of listFunctions
   - `serviceId`: STRING? — id of a service: only its functions
+- **FunctionView** — Read from the answer of the API in packages/core
+  - `createdAt`: UNKNOWN
+  - `description`: UNKNOWN
+  - `id`: UNKNOWN
+  - `inputDataTypeId`: UNKNOWN
+  - `name`: UNKNOWN
+  - `outputDataTypeId`: UNKNOWN
+  - `projectId`: UNKNOWN
+  - `serviceId`: UNKNOWN
+  - `updatedAt`: UNKNOWN
 - **GetProjectResponse** — Source: services/project-service/src/dto/get-project.dto.ts
   - `architecture`: STRING
   - `createdAt`: STRING
@@ -894,6 +1289,15 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `folder`: STRING? — --folder: project folder (default .)
   - `fromSpec`: STRING? — --from-spec: a specification file to create the project from
   - `name`: STRING? — project name (default the folder name)
+- **InstallArgs** — Read from the answer of the API in packages/core
+  - `config`: UNKNOWN? — --config <json>: plugin options, as JSON: {"<option>": <value>}; genara plugin show <plugin> lists them
+  - `cronJobs`: STRING[]? — --cron-jobs: ids of the cron jobs the plugin renders; empty for all
+  - `databaseIds`: STRING[]? — --databases: ids or names of the databases the plugin renders; empty for all
+  - `plugin`: STRING[] — the plugins as <namespace>/<name>[@<version>]
+  - `projectId`: STRING — --project: the project: its id, slug or name
+  - `serviceConfig`: UNKNOWN? — --service-config <json>: plugin options per service, as JSON: {"<service id>": {...}}
+  - `serviceIds`: STRING[]? — --services: ids or names of the services the plugin renders
+  - `tools`: STRING[]? — --tools: ids of the external tools the plugin renders; empty for all
 - **LinkArgs** — The arguments of `genara link`.
   - `list`: BOOLEAN? — --list: list the projects instead
   - `project`: STRING? — project slug or id
@@ -903,6 +1307,12 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `logout`: BOOLEAN? — --logout: forget the stored login
   - `password`: BOOLEAN? — --password: sign in with e-mail and password
   - `pat`: STRING? — --pat: a personal access token; without a value it is asked for
+- **LsArgs** — The arguments of genara ls
+  - `projectId`: STRING — --project: the project: its id, slug or name
+- **ModelApplyArgs**
+  - `file`: STRING? — the file; model.yaml when none is named
+  - `plan`: BOOLEAN? — --plan: show what would change and write nothing
+  - `projectId`: STRING — --project: id of the project
 - **ModelDeclarationContribution** — Return type, derived by the TypeScript compiler from services/plugin-service
   - `annotationImport`: STRING?
   - `arrayAnnotation`: STRING?
@@ -916,6 +1326,28 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `optionalMarker`: STRING?
   - `optionalTemplate`: STRING?
   - `strategy`: STRING
+- **ModelDisconnectArgs** — The arguments of genara model disconnect
+  - `end`: STRING[] — what calls and what it called
+  - `projectId`: STRING — --project: id of the project
+- **ModelEndsArgs**
+  - `end`: STRING[] — what calls and what it calls, then read for a database it only reads
+  - `flow`: STRING? — --flow: a flow to draw it on too; one that is not there is made
+  - `projectId`: STRING — --project: id of the project
+- **ModelLineArgs**
+  - `line`: STRING[] — the line, as `genara model` shows it
+  - `plan`: BOOLEAN? — --plan: show what would change and write nothing
+  - `projectId`: STRING — --project: id of the project
+- **ModelShowArgs**
+  - `kind`: STRING? — only one kind
+  - `name`: STRING[]? — only the thing of this name
+  - `projectId`: STRING — --project: id of the project
+- **NodeView** — Read from the answer of the API in packages/core
+  - `key`: STRING
+  - `position`: NodeViewPosition
+  - `ref`: UNKNOWN
+- **NodeViewPosition** — Read from the answer of the API in packages/core
+  - `x`: INTEGER
+  - `y`: INTEGER
 - **PluginConfig** — Return type, derived by the TypeScript compiler from services/project-service
   - `options`: UNKNOWN
   - `rules`: UNKNOWN
@@ -954,6 +1386,8 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - **PluginListArgs** — The arguments of `genara plugin list`.
   - `all`: BOOLEAN? — --all: also the older names of a plugin, which the list leaves out
   - `search`: STRING? — only the plugins whose path, name or description contains this, case ignored
+- **PluginMaintainer** — Read from the answer of the API in packages/core
+  - `canMaintain`: BOOLEAN
 - **PluginManifest** — Source: libraries/plugin-contract/src/index.ts
   - `category`: STRING?
   - `configPathOptionKey`: STRING?
@@ -993,6 +1427,8 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `docsUrl`: STRING?
   - `id`: STRING
   - `label`: STRING
+- **PluginShowArgs** — The arguments of `genara plugin show`.
+  - `plugin`: STRING — the plugin as <namespace>/<name>; the name alone means genara/<name>
 - **PredefinedDataTypeResponse** — Source: services/project-service/src/predefined-data-types/dto/predefined-data-type.dto.ts
   - `createdAt`: STRING
   - `description`: STRING?
@@ -1009,6 +1445,8 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `projectId`: STRING
   - `serviceId`: STRING
   - `updatedAt`: STRING
+- **ProjectDefaults** — Read from the answer of the API in packages/core
+  - `folderRoot`: STRING
 - **ProjectGraphResponse** — Project with all rows from projectGraphInclude (services/project-service/src/project.service.ts) — the input of the specification builder
   - `accessEntries`: ProjectUpsertEntryResponse[]
   - `architecture`: STRING
@@ -1033,6 +1471,9 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `workflows`: WorkflowRow[]
 - **ProjectRef** — Source: services/project-service/src/plugins/dto/project-ref.dto.ts (same in plugin-service)
   - `projectId`: STRING
+- **ProjectSlugRef** — Read from the answer of the API in packages/core
+  - `projectId`: STRING
+  - `slug`: STRING
 - **ProjectUpsertEntryResponse** — Return type, derived by the TypeScript compiler from services/project-service — entry of the access matrix
   - `actorRef`: STRING
   - `actorType`: STRING
@@ -1059,6 +1500,8 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `outputFingerprint`: STRING
   - `publishedAt`: STRING
   - `version`: STRING
+- **PullArgs** — The input of `pull`.
+  - `dryRun`: BOOLEAN? — --dry-run: show what would change, with the diff of each changed file, and write nothing
 - **PurgeProjectParams** — Source: services/history-service/src/dto/purge-project.dto.ts
   - `projectId`: STRING
 - **PurgeProjectResult** — Source: libraries/history-contract/src/index.ts
@@ -1086,6 +1529,8 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - **ReferenceItem** — Return type, derived by the TypeScript compiler from services/project-service
   - `id`: STRING
   - `label`: STRING
+- **RegistryStatus** — Read from the answer of the API in packages/core
+  - `url`: STRING
 - **ReplaceCollection** — what ReplaceCollection takes as its request body
   - `dataTypeId`: STRING? — id of the data type the documents follow
   - `description`: STRING? — what it is for, in a sentence or two
@@ -1099,6 +1544,11 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `foreignKeys`: UNKNOWN[]? — the foreign keys, as JSON: {"columnIds": ["c2"], "targetTableId": "<table id>", "targetColumnIds": ["c1"]}; [] for none
   - `indexes`: UNKNOWN[]? — the indexes, as JSON: {"columns": [{"columnId": "c2"}], "unique": true}; an empty list removes them all
   - `name`: STRING? — the name
+- **ResolveArgs** — Read from the answer of the API in packages/core
+  - `file`: STRING — the file in conflict
+  - `mine`: BOOLEAN? — --mine: keep your version of everything that is not taken
+  - `take`: STRING? — --take <numbers>: the places to take from the render, by the numbers genara conflicts shows: 1,3
+  - `theirs`: BOOLEAN? — --theirs: take every place from the render, or its delete of the file
 - **ResponseDataType** — Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
   - `dataTypeId`: STRING
   - `httpStatusCode`: DOUBLE
@@ -1106,6 +1556,61 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - **RevokeAllConnections** — what revokeAllConnections takes as its request body
   - `from`: UNKNOWN — the caller: one end, as JSON: {"type": "endpoint", "id": "<id>"}; type is endpoint, function, event, cronJob, database, externalTool or actor, and a tool end may name one endpointKey
   - `serviceId`: STRING — id of the service whose endpoints and functions the caller may no longer call
+- **RuleSetFieldsView** — Read from the answer of the API in packages/core
+  - `constraints`: UNKNOWN
+  - `createdAt`: UNKNOWN
+  - `description`: UNKNOWN
+  - `fieldType`: UNKNOWN
+  - `id`: UNKNOWN
+  - `name`: UNKNOWN
+  - `projectId`: UNKNOWN
+  - `suggestFor`: STRING[]
+  - `updatedAt`: UNKNOWN
+  - `usedBy`: RuleSetUsageView[]
+- **RuleSetUsageView** — Read from the answer of the API in packages/core
+  - `dataTypeId`: STRING
+  - `dataTypeName`: STRING
+  - `fieldId`: STRING
+  - `fieldName`: STRING
+- **RuleSetView** — Read from the answer of the API in packages/core
+  - `constraints`: UNKNOWN
+  - `createdAt`: UNKNOWN
+  - `description`: UNKNOWN
+  - `fieldType`: UNKNOWN
+  - `id`: UNKNOWN
+  - `name`: UNKNOWN
+  - `projectId`: UNKNOWN
+  - `suggestFor`: STRING[]
+  - `updatedAt`: UNKNOWN
+  - `usedBy`: RuleSetUsageView[]
+- **RunLogLine** — Read from the answer of the API in packages/core
+  - `code`: STRING?
+  - `files`: INTEGER?
+  - `kind`: STRING
+  - `path`: STRING?
+  - `paths`: STRING[]?
+  - `phase`: STRING?
+  - `source`: STRING
+  - `version`: STRING?
+- **RunRecord** — Read from the answer of the API in packages/core
+  - `errorCode`: STRING?
+  - `errors`: STRING[]
+  - `fileCount`: INTEGER?
+  - `finishedAt`: STRING?
+  - `folder`: STRING?
+  - `id`: STRING
+  - `log`: RunLogLine[]
+  - `logs`: UNKNOWN
+  - `phase`: STRING?
+  - `pluginVersions`: UNKNOWN
+  - `projectId`: STRING
+  - `startedAt`: STRING
+  - `status`: STRING
+  - `steps`: RunRecordStep[]
+- **RunRecordStep** — Read from the answer of the API in packages/core
+  - `ms`: INTEGER
+  - `phase`: STRING
+  - `status`: STRING
 - **ScanRepository** — what ScanRepository takes as its request body
   - `branch`: STRING? — the branch to read; the default branch when left out
   - `include`: STRING[]? — paths to read even if they would be skipped
@@ -1115,6 +1620,22 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `excludeDescription`: BOOLEAN? — leave the descriptions out of the answer
   - `q`: STRING? — text to look for in the names
   - `scope`: STRING? — where to search: all, service, endpoint, data-type, variable, flow, event, function, actor or workload
+- **ServiceDependency** — Read from the answer of the API in packages/core
+  - `connections`: INTEGER
+  - `flows`: ServiceDependencyFlow[]
+  - `fromServiceId`: STRING
+  - `toServiceId`: STRING
+- **ServiceDependencyFlow** — Read from the answer of the API in packages/core
+  - `id`: STRING
+  - `name`: STRING
+- **ServiceDuplicateView** — Read from the answer of the API in packages/core
+  - `baseUrl`: UNKNOWN
+  - `createdAt`: UNKNOWN
+  - `description`: UNKNOWN
+  - `id`: UNKNOWN
+  - `name`: UNKNOWN
+  - `projectId`: UNKNOWN
+  - `updatedAt`: UNKNOWN
 - **ServiceRecord** — Return type, derived by the TypeScript compiler from services/project-service — one service of the model
   - `baseUrl`: STRING?
   - `createdAt`: STRING
@@ -1123,6 +1644,14 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `name`: STRING
   - `projectId`: STRING
   - `updatedAt`: STRING
+- **ServiceView** — Read from the answer of the API in packages/core
+  - `baseUrl`: UNKNOWN
+  - `createdAt`: UNKNOWN
+  - `description`: UNKNOWN
+  - `id`: UNKNOWN
+  - `name`: UNKNOWN
+  - `projectId`: UNKNOWN
+  - `updatedAt`: UNKNOWN
 - **SetManyConnections** — what setManyConnections takes as its request body: the changes of one save
   - `remove`: STRING[]? — ids of the connections to delete
   - `set`: UNKNOWN[]? — the connections to make or to change, as JSON: {"from": {"type": "endpoint", "id": "<id>"}, "to": {"type": "database", "id": "<id>"}, "access": "read"}; access is read or readwrite, only toward a database, and is set as given, also from readwrite down to read
@@ -1146,6 +1675,18 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `plugins`: STRING? — --plugins: directory with one folder per plugin
   - `project`: STRING? — --project: local project, slug or id
   - `services`: STRING[]? — --services: limit the render to these service ids
+- **ToolAccessView** — Read from the answer of the API in packages/core
+  - `actorId`: STRING?
+  - `actorRef`: STRING
+  - `actorType`: STRING
+  - `endpointKey`: STRING
+  - `flows`: ToolAccessViewFlow[]
+- **ToolAccessViewFlow** — Read from the answer of the API in packages/core
+  - `id`: STRING
+  - `name`: STRING
+- **UninstallArgs** — Read from the answer of the API in packages/core
+  - `plugin`: STRING[] — the plugins as <namespace>/<name>
+  - `projectId`: STRING — --project: the project: its id, slug or name
 - **UpdateActor** — what updateActor takes as its request body
   - `description`: STRING? — who the actor is, in a sentence or two
   - `name`: STRING? — name of the actor
@@ -1267,6 +1808,22 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `description`: STRING? — what the workload runs, in a sentence or two
   - `name`: STRING? — name of the workload
   - `serviceIds`: STRING[]? — ids of the services that run in it; replaces the list
+- **VariableImportView** — Read from the answer of the API in packages/core
+  - `created`: INTEGER
+  - `updated`: INTEGER
+  - `variables`: VariableImportViewVariable[]
+- **VariableImportViewVariable** — Read from the answer of the API in packages/core
+  - `appliesToFutureServices`: UNKNOWN
+  - `createdAt`: UNKNOWN
+  - `fileName`: UNKNOWN?
+  - `id`: UNKNOWN
+  - `key`: UNKNOWN
+  - `kind`: STRING
+  - `masked`: UNKNOWN
+  - `overrides`: UNKNOWN
+  - `serviceIds`: UNKNOWN[]
+  - `updatedAt`: UNKNOWN
+  - `value`: UNKNOWN
 - **VariableRecord** — Return type, derived by the TypeScript compiler from services/project-service — one variable of the model
   - `appliesToFutureServices`: BOOLEAN
   - `createdAt`: STRING
@@ -1285,6 +1842,18 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `serviceId`: STRING
   - `updatedAt`: STRING
   - `variableId`: STRING
+- **VariableView** — Read from the answer of the API in packages/core
+  - `appliesToFutureServices`: UNKNOWN
+  - `createdAt`: UNKNOWN
+  - `fileName`: UNKNOWN?
+  - `id`: UNKNOWN
+  - `key`: UNKNOWN
+  - `kind`: STRING
+  - `masked`: UNKNOWN
+  - `overrides`: UNKNOWN
+  - `serviceIds`: UNKNOWN[]
+  - `updatedAt`: UNKNOWN
+  - `value`: UNKNOWN
 - **WorkflowRow** — Prisma row Workflow without crdtState (left out via omit); elements and connectors are Json columns
   - `connectors`: UNKNOWN
   - `createdAt`: STRING
@@ -1294,13 +1863,23 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `name`: STRING
   - `projectId`: STRING
   - `updatedAt`: STRING
+- **WorkloadView** — Read from the answer of the API in packages/core
+  - `createdAt`: UNKNOWN
+  - `description`: UNKNOWN
+  - `id`: UNKNOWN
+  - `name`: UNKNOWN
+  - `serviceIds`: UNKNOWN
+  - `updatedAt`: UNKNOWN
 
 ## Enums
 
 - **AccessActorType**: Service=SERVICE, NamedActor=NAMED_ACTOR, Role=ROLE, Authenticated=AUTHENTICATED
 - **ActivityAction**: Created=CREATED, Updated=UPDATED, Deleted=DELETED, Reverted=REVERTED, Duplicated=DUPLICATED
+- **ActorIdentityKind**: Role=role, Public=public, Authenticated=authenticated
 - **ArtifactVisibility**: Private=PRIVATE, Unlisted=UNLISTED, Listed=LISTED
 - **DatabaseKind**: Relational=relational, Collection=collection, Keyvalue=keyvalue, Vector=vector
+- **DesignFixKind**: SetType=set-type, DropColumn=drop-column, SetReference=set-reference, CreateReferenceTable=create-reference-table, ExtractList=extract-list, SetEnum=set-enum
+- **DesignHintKind**: RepeatingGroup=repeating-group, CopiedValue=copied-value, UnrelatedDuplicate=unrelated-duplicate, TypeSmell=type-smell, UnlinkedEnum=unlinked-enum
 - **DocumentValidation**: Strict=strict, Warn=warn, Off=off
 - **EnumKind**: String=string, Number=number
 - **EnvironmentVariableKind**: Plaintext=plaintext, Masked=masked, Secret=secret, File=file
@@ -1310,6 +1889,10 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 - **HttpMethod**: Get=GET, Post=POST, Put=PUT, Delete=DELETE, Patch=PATCH, Options=OPTIONS, Head=HEAD
 - **ProjectArchitecture**: Microservice=microservice, Monolith=monolith, Serverless=serverless, EventDriven=event-driven
 - **ReviewStatus**: Pending=PENDING, Approved=APPROVED, FirstParty=FIRST_PARTY
+- **RunLogKind**: Plugin=plugin, Wrote=wrote, Idle=idle, Conflict=conflict, Failed=failed
+- **RunStatus**: Queued=queued, Running=running, Ready=ready, Failed=failed
+- **RunStepStatus**: Done=done, Failed=failed
+- **Shell**: Zsh=zsh, Bash=bash
 - **VersionKind**: Checkpoint=CHECKPOINT, Delta=DELTA
 
 ## Databases
@@ -1346,31 +1929,83 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - table `variable_service_association`: id, project_id, service_id, variable_id, override_value, created_at, updated_at
   - table `workload`: id, project_id, name, description, service_ids, created_at, updated_at
 
-## Workflows
+## Flows
 
 - Aenderungsverlauf ansehen und wiederherstellen: As a developer, I see what changed in the project and restore an earlier version. history-service reads the feed from history-db and plays the old version back through the update endpoint of the specification service.
+- CLI - commands of each resource: The commands generated for each resource, genara model services get and so on: one per endpoint, called with the login of the developer or straight in the local database.
+- CLI - extensions: The core genara and the extensions installed with it. Extensions are npm packages; every other word runs the extension that answers it.
+- CLI - genara model add: What genara model add calls. A local project is reached through genara studio api, a cloud project on the platform.
+- CLI - genara model apply: What genara model apply calls. A local project is reached through genara studio api, a cloud project on the platform.
+- CLI - genara model connect: What genara model connect calls. A local project is reached through genara studio api, a cloud project on the platform.
+- CLI - genara model delete: What genara model delete calls. A local project is reached through genara studio api, a cloud project on the platform.
+- CLI - genara model disconnect: What genara model disconnect calls. A local project is reached through genara studio api, a cloud project on the platform.
+- CLI - genara model show: What genara model show calls. A local project is reached through genara studio api, a cloud project on the platform.
+- CLI - local projects and Studio: genara init makes a project in the local database, genara studio serves the web app on localhost, genara guide tells a coding agent how to build with Genara. The commands of the model reach a local project through genara studio api.
+- CLI - plugin development: Build a plugin against a specification, look at the catalog and publish it.
+- CLI - plugins of a project: genara install, uninstall and ls change the plugins of the project; the catalog names the versions there are.
+- CLI - sync a folder with the platform: Sign in, link the folder, pull the render, follow its changes and finish conflicts. A cloud project renders on the platform, a local one through local-workspace.
+- history-service - Versions: Every change of the model is a version. Restore writes the old state back into project-db as a new version.
 - Mit der CLI anmelden: As a developer, I log in the genara-cli. It uses browser login with loopback redirect and PKCE, or PAT or password for headless use. The session then lives in ~/.genara/credentials.json.
 - Modell im Browser aendern: As a developer, I start the interface on localhost with genara studio and change a data type. The frontend calls project-service directly. It writes to project-db and reports the change to history-service. The change stream keeps open pages up to date.
 - Per MCP das Modell aendern: As a developer, I let an AI client change the model through MCP. mcp-service (public, local only) calls the specification services. They write to project-db and report to history-service. A canvas is written with its version; a mismatch returns 409.
 - Plugin lokal entwickeln: As a plugin author, I develop offline. plugin dev renders a specification with my plugin folders into ./out, again on every change, and shows a preview of declarative plugins; --once renders once for CI. Nothing leaves the machine.
 - Plugin-Katalog ueber die oeffentliche Registry: plugin-service is a proxy: catalog, artifacts and publishing go to the public registry that genara.io operates. genara plugin publish publishes through it.
+- Plugins - catalog and installation: The plugins of a project: the catalog comes from the public registry and from the plugin folders on this computer, the installation is part of the model.
 - Plugins im Projekt verwalten: As a developer, I see the catalog of the public registry. I install a plugin in the project and remember local plugins. project-service keeps the installations of a project in project-db and reads the catalog through plugin-service; local-service remembers the locations of local plugins in local-db.
+- project-service - Actors: Actors: what each endpoint reads and writes. Every write is one version in the history. Read from packages/core.
+- project-service - Collections: Collections: what each endpoint reads and writes. Every write is one version in the history. Read from packages/core.
+- project-service - Connections: Connections: what each endpoint reads and writes. Every write is one version in the history. Read from packages/core.
+- project-service - Cron jobs: Cron jobs: what each endpoint reads and writes. Every write is one version in the history. Read from packages/core.
+- project-service - Data types: Data types: what each endpoint reads and writes. Every write is one version in the history. Read from packages/core.
+- project-service - Databases: Databases: what each endpoint reads and writes. Every write is one version in the history. Read from packages/core.
+- project-service - Endpoints: Endpoints: what each endpoint reads and writes. Every write is one version in the history. Read from packages/core.
+- project-service - Enums: Enums: what each endpoint reads and writes. Every write is one version in the history. Read from packages/core.
+- project-service - Events: Events: what each endpoint reads and writes. Every write is one version in the history. Read from packages/core.
+- project-service - External tools: External tools: what each endpoint reads and writes. Every write is one version in the history. Read from packages/core.
+- project-service - Flows: Flows: what each endpoint reads and writes. Every write is one version in the history. Read from packages/core.
+- project-service - Functions: Functions: what each endpoint reads and writes. Every write is one version in the history. Read from packages/core.
+- project-service - Projects: Create, find, rename, delete and restore projects. The folder of a project is in local-db, apart from its model.
+- project-service - Render and export: Renders the project with its plugins into its folder on this computer. Reads the model, the local plugins and the registry.
+- project-service - Rule sets: Rule sets: what each endpoint reads and writes. Every write is one version in the history. Read from packages/core.
+- project-service - Services: Services: what each endpoint reads and writes. Every write is one version in the history. Read from packages/core.
+- project-service - Tables: Tables: what each endpoint reads and writes. Every write is one version in the history. Read from packages/core.
+- project-service - Variables: Variables: what each endpoint reads and writes. Every write is one version in the history. Read from packages/core.
+- project-service - Workloads: Workloads: what each endpoint reads and writes. Every write is one version in the history. Read from packages/core.
 - Projekt anlegen: As a developer, I create a project by calling genara init in a folder. project-service creates .genara/project.json in the folder, registers the project in project-db, keeps its folder in local-db and reports the change to history-service.
 - Projekt mit der CLI abgleichen: As a developer, I keep my code in line with the specification. link binds the folder. run fetches the project graph from project-service and plugins through plugin-service. It renders locally and writes only the changes to the folder. watch calls run on every specification change.
 - Spec in project-db halten: project-service writes every element of the specification to the central SQLite file project-db. Elements: services, endpoints, data types, enums, events, processes, tables, collections, variables, workflows, tools, databases, buckets, jobs, access rules. history-service writes the history alongside, into history-db.
+- Studio - Connections: What the pages of Connections in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Connections overview: What the pages of Connections in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Data types: What the pages of Data types in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Databases: What the pages of Databases in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Deployment: What the pages of Deployment in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Endpoints: What the pages of Endpoints in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Enums: What the pages of Enums in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Events: What the pages of Events in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Export: What the pages of Export in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Flows: What the pages of Flows in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Flows canvas: What the pages of Flows in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Functions: What the pages of Functions in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - History: What the pages of History in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Infrastructure: What the pages of Infrastructure in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Overview: What the pages of Overview in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Plugins: What the pages of Plugins in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Projects: What the pages of Projects in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Services: What the pages of Services in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Settings: What the pages of Settings in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Tools: What the pages of Tools in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Variables: What the pages of Variables in Genara Studio call. The browser asks the API of the same app on localhost.
+- Studio - Workloads: What the pages of Workloads in Genara Studio call. The browser asks the API of the same app on localhost.
 - Zugriff im Browser vergeben: As a developer, I see on the connections page which workloads talk to which, open one, and tick on the access tab who may call, read or start what. The frontend reads the graph from project-service and saves all changes in one call, which writes them to project-db and reports them to history-service.
 
 ## Scheduled jobs
 
-- collaboration-service-cleanup (15 5 * * * UTC)
-- inbox-service-cleanup (15 4 * * * UTC)
-- pat-service-cleanup (45 3 * * * UTC)
-- permission-service-cleanup (0 4 * * * UTC)
-- project-service-cleanup (30 4 * * * UTC)
-- session-service-cleanup (15 3 * * * UTC)
+—
 
 ## External tools
 
+- genara-platform: The hosted platform (app.genara.io, Genara SaaS). render-sync signs in there, reads the linked project, follows its change stream and pulls its renders; model-editor edits a cloud project there. We do not run it in this app.
 - genara-registry: The public plugin registry, operated by genara.io (our SaaS plugin-service). Holds catalog, versions and bundles. The plugin-service of this installation forwards to it; the CLI publishes through it.
 - gitlab: Git hosts (for example GitLab): source for the import of a repository by project-service. Also the destination of the git target of a project. We do not operate it ourselves.
 - host-dateisystem: The file system of the machine as a bucket. Projects live in it as folders (repository architecture). Each project folder holds .genara/project.json and the rendered code. Reading and writing go through workspace calls of the services that have an arrow to it.
+- npm-registry: The public npm registry. extension-manager lists, installs and upgrades the extensions (@genara-io/…) from it. We do not operate it ourselves.

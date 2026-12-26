@@ -12,9 +12,9 @@ const FIXED = {
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/src/main",
-    "test": "bun test src",
+    "test": "bun test --pass-with-no-tests src",
     "test:watch": "bun test --watch src",
-    "test:cov": "bun test --coverage src",
+    "test:cov": "bun test --coverage --pass-with-no-tests src",
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
@@ -36,7 +36,13 @@ const FIXED = {
   },
 };
 
-export const packageJson = (name: string, description?: string): string => {
+// Only an app with a route to check has them.
+const ACCESS_CONTROL = {
+  "@nestjs/authentication": "^1.1.0",
+  "@nestjs/authorization": "^1.0.0",
+};
+
+export const packageJson = (name: string, description?: string, isAccessChecked = false): string => {
   const pkg = {
     name,
     version: FIXED.version,
@@ -45,7 +51,7 @@ export const packageJson = (name: string, description?: string): string => {
     private: FIXED.private,
     license: FIXED.license,
     scripts: FIXED.scripts,
-    dependencies: FIXED.dependencies,
+    dependencies: isAccessChecked ? { ...ACCESS_CONTROL, ...FIXED.dependencies } : FIXED.dependencies,
     devDependencies: FIXED.devDependencies,
   };
   return `${JSON.stringify(pkg, null, 2)}\n`;

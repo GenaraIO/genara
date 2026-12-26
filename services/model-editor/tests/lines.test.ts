@@ -28,6 +28,27 @@ describe('the lines of the model', () => {
     expect(names.map(([method, path]) => nameEndpoint(method!, path!))).toEqual(['list orders', 'get order', 'create order', 'delete tax rate', 'publish order', 'list order lines', 'list stats', 'get health', 'get root']);
   });
 
+  it('finds the singular of a plural on es, and leaves a word alone that is none', () => {
+    const paths = ['/branches/:id', '/caches/:id', '/houses/:id', '/addresses/:id', '/statuses/:id', '/categories/:id', '/movies/:id', '/boxes/:id'];
+    expect(paths.map((path) => nameEndpoint('GET', path))).toEqual(['get branch', 'get cache', 'get house', 'get address', 'get status', 'get category', 'get movie', 'get box']);
+    expect(nameEndpoint('GET', '/branches/:id/stock')).toBe('get branch stock');
+    expect(nameEndpoint('GET', '/analysis')).toBe('get analysis');
+    expect(nameEndpoint('GET', '/series/:id')).toBe('get series');
+  });
+
+  it('reads a table line without columns as indexes to add, and refuses one that says nothing', () => {
+    expect(read('table loans index=book_id unique=a,b').entry).toEqual({ name: 'loans', addsIndexes: true, indexes: [{ unique: true, columns: ['a', 'b'] }, { unique: false, columns: ['book_id'] }] });
+    expect(() => read('table loans')).toThrow('table: loans has no column');
+  });
+
+  it('says in the grammar what was only found out by a refusal (benchmark)', () => {
+    const text = describeLanguage();
+    expect(text).toContain('2 to 63 of a-z 0-9 -');
+    expect(text).toContain('"on-delete=" ( "cascade" | "set-null" | "restrict" | "no-action" )');
+    expect(text).toContain('an optional reference, ref= with ?, is emptied instead');
+    expect(text).toContain('readonly: the service sets it, so it needs default= or ?');
+  });
+
   it('says what is missing or too much, with an example', () => {
     expect(() => read('widget a')).toThrow('"widget" is no kind of thing');
     expect(() => read('service')).toThrow('service: the name is missing');

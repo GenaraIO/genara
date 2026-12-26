@@ -1,6 +1,6 @@
 import { applyModuleRegistration, type AppUnit, type DatabaseFile, HELPERS, inUnit, mergeImports, type PluginContext, readImports, withImports } from '@genara-io/plugin-sdk';
-import { listServiceFiles } from '../service-files';
-import { applyStandardMethods, readStandardMethods, sortIds } from '../standard/apply-standard';
+import { buildWayUp, listServiceFiles } from '../service-files';
+import { applyStandardMethods, sortIds } from '../standard/apply-standard';
 import type { Enums } from './enums';
 import { buildModelName, planGroup, type Link } from './plan';
 import { renderSchema } from './schema';
@@ -206,6 +206,23 @@ export function injectClients(source: string, clients: { field: string; type: st
   return withImports(next, mergeImports(readImports(next), fresh.map((client) => `import { ${client.type} } from '${client.from}';`)));
 }
 
+/** Gives the service classes of an app the clients of the databases their service reaches. */
+export async function injectReached(ctx: PluginContext, unit: AppUnit, files: DatabaseFile[]): Promise<void> {
+  for (const serviceId of unit.serviceIds) {
+    const service = ctx.specData.services[serviceId];
+    const reached = files.filter((file) => file.services.some((member) => member.serviceId === serviceId));
+    if (!service || reached.length === 0) continue;
+    for (const path of await listServiceFiles(ctx, unit, service.name)) {
+      const source = (await ctx.workspace.read(path)) ?? '';
+      const injected = injectClients(source, reached.map((file) => ({ field: fieldName(file.name), type: className(file.name), from: `${buildWayUp(unit, path)}/${file.name}.prisma.service` })));
+      if (injected !== source) await ctx.workspace.write(path, injected);
+    }
+  }
+}
+
+/** The client of a database file as the service classes hold it. */
+export const describeClient = (file: string): { field: string; models: string } => ({ field: fieldName(file), models: `../prisma/${file}/generated/prisma/models` });
+
 /**
  * The SQLite files an app reaches: for each a Prisma schema and a client service, one global module that provides them all, the clients
  * in the constructor of the services whose connections reach the file, and the scripts to generate the client and migrate the files.
@@ -214,10 +231,9 @@ export async function applySqlite(ctx: PluginContext, unit: AppUnit, files: Data
   const at = (path: string) => inUnit(unit, path);
   const names = files.map((file) => file.name);
   const enums = (ctx.specData as { enums?: Enums }).enums ?? {};
-  const isStandard = nest && !unit.grouped && readStandardMethods(ctx, unit);
   for (const file of files) {
     const schema = renderSchema(file.databaseIds, ctx.specData.tables ?? {}, ctx.specData.databases ?? {}, enums);
-    await ctx.workspace.write(at(`prisma/${file.name}/schema.prisma`), isStandard ? sortIds(schema) : schema);
+    await ctx.workspace.write(at(`prisma/${file.name}/schema.prisma`), nest ? sortIds(schema) : schema);
     await ctx.workspace.write(at(nest ? `src/${file.name}.prisma.service.ts` : `src/${file.name}.prisma.ts`), nest ? clientService(file.name, total === 1) : clientModule(file.name, total === 1));
   }
   await ctx.workspace.write(at('prisma.config.ts'), prismaConfig(`prisma/${names[0]}/schema.prisma`));
@@ -230,20 +246,7 @@ export async function applySqlite(ctx: PluginContext, unit: AppUnit, files: Data
     if (result.source !== moduleSource) await ctx.workspace.write(modulePath, result.source);
   }
 
-  // A service of a group has its own folder in the app; an app of one service keeps it in src.
-  for (const serviceId of nest ? unit.serviceIds : []) {
-    const service = ctx.specData.services[serviceId];
-    if (!service) continue;
-    const reached = files.filter((file) => file.services.some((member) => member.serviceId === serviceId));
-    if (reached.length === 0) continue;
-    for (const servicePath of await listServiceFiles(ctx, unit, service.name)) {
-      const source = await ctx.workspace.read(servicePath);
-      if (source === null) continue;
-      const base = servicePath.slice(at('src/').length).includes('/') ? '..' : '.';
-      const injected = injectClients(source, reached.map((file) => ({ field: fieldName(file.name), type: className(file.name), from: `${base}/${file.name}.prisma.service` })));
-      if (injected !== source) await ctx.workspace.write(servicePath, injected);
-    }
-  }
+  if (nest) await injectReached(ctx, unit, files);
 
   // Up to the project root, where databases/<file>/ lives.
   const up = `${unit.dir.split('/').map(() => '..').join('/')}/`;
@@ -274,7 +277,7 @@ export async function applySqlite(ctx: PluginContext, unit: AppUnit, files: Data
   const readme = nest && viaPrisma ? await ctx.workspace.read(readmePath) : null;
   if (nest && viaPrisma) for (const file of files) ctx.log('info', `${at('src')}: the services have the client this.${fieldName(file.name)}, address in ${envKey(file.name)}${total === 1 ? ' or DATABASE_URL' : ''}; a broken unique or reference answers 409, a missing row 404`);
   if (readme !== null && !readme.includes(README_TITLE)) await ctx.workspace.write(readmePath, addDatabaseNote(readme, files, ctx.specData.tables ?? {}, total === 1));
-  if (nest) await applyStandardMethods(ctx, unit, files.map((file) => ({ file, client: { field: fieldName(file.name), models: `../../prisma/${file.name}/generated/prisma/models` } })));
+  if (nest) await applyStandardMethods(ctx, unit, files.map((file) => ({ file, client: describeClient(file.name) })));
 
   const envPath = at('.env-example');
   const env = await ctx.workspace.read(envPath);

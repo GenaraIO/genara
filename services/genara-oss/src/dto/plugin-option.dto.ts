@@ -1,5 +1,6 @@
-import { IsString, IsOptional, IsNumber, IsArray } from 'class-validator';
+import { IsString, ValidateIf, IsNumber, IsArray, IsObject, ValidateNested } from 'class-validator';
 import { PluginOptionValues } from './plugin-option-values.dto';
+import { Type } from 'class-transformer';
 
 
 export class PluginOption {
@@ -8,28 +9,31 @@ export class PluginOption {
   @IsString()
   label: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   description?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   changeWarning?: string;
   @IsString()
   kind: string;
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   default?: unknown;
   @IsNumber()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   min?: number;
   @IsNumber()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   max?: number;
+  @Type(() => PluginOptionValues)
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   values?: PluginOptionValues[];
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   placeholder?: string;
   @IsNumber()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   maxEntries?: number;
 }

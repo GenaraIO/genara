@@ -1,19 +1,23 @@
 {
   "name": "genara-oss",
   "version": "1.0.0",
-  "description": "Genara OSS: the local Genara. ui-service is the web app, Genara Studio (genara studio). The command line is the core genara with extensions, one service each: extension-manager, render-sync, local-workspace, plugin-authoring, and the REST clients model-editor-local and model-editor-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry, local-service knows what exists only on this computer. Three SQLite files hold the data: project-db, history-db and local-db.",
+  "description": "Genara OSS: the local Genara. ui-service is the web app, Genara Studio (genara studio). The command line is the core genara with extensions, one service each: model-editor, extension-manager, render-sync, local-workspace and plugin-authoring. A command of the command line is an endpoint named after its words. project-service holds the model, history-service the history, plugin-service proxies the registry, local-service knows what exists only on this computer. Three SQLite files hold the data: project-db, history-db and local-db. The hosted platform is the project Genara SaaS.",
+  "author": "",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
     "build": "nest build",
     "start": "nest start",
     "start:dev": "nest start --watch",
-    "start:prod": "node dist/src/main",
+    "start:debug": "nest start --debug --watch",
+    "start:prod": "bun run db:migrate && exec node dist/src/main",
     "test": "bun test src",
+    "test:watch": "bun test --watch src",
+    "test:cov": "bun test --coverage src",
     "prisma:generate": "prisma generate --schema prisma/history-db/schema.prisma && prisma generate --schema prisma/local-db/schema.prisma && prisma generate --schema prisma/project-db/schema.prisma",
     "prebuild": "bun run prisma:generate",
-    "pretest": "bun run prisma:generate",
-    "db:migrate": "mkdir -p data && HISTORY_DB_DATABASE_URL=\"${HISTORY_DB_DATABASE_URL:-file:./data/history-db.db}\" prisma migrate deploy --config prisma.history-db.migrate.config.ts && mkdir -p data && LOCAL_DB_DATABASE_URL=\"${LOCAL_DB_DATABASE_URL:-file:./data/local-db.db}\" prisma migrate deploy --config prisma.local-db.migrate.config.ts && mkdir -p data && PROJECT_DB_DATABASE_URL=\"${PROJECT_DB_DATABASE_URL:-file:./data/project-db.db}\" prisma migrate deploy --config prisma.project-db.migrate.config.ts"
+    "pretest": "bun run prisma:generate && bun run db:migrate",
+    "db:migrate": "mkdir -p data && prisma migrate deploy --config prisma.history-db.migrate.config.ts && mkdir -p data && prisma migrate deploy --config prisma.local-db.migrate.config.ts && mkdir -p data && prisma migrate deploy --config prisma.project-db.migrate.config.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
@@ -30,7 +34,6 @@
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.0",
-    "@nestjs/schematics": "^12.0.1",
     "@nestjs/testing": "^12.0.1",
     "@types/bun": "^1.4.2",
     "@types/express": "^5.0.0",

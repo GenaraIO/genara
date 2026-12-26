@@ -31,3 +31,15 @@ export interface PluginPublishArgs {
   /** personal access token for this upload, instead of the login of genara login */
   pat?: string;
 }
+
+/** The input of `plugin show`. */
+export interface PluginShowArgs {
+  /** the plugin as <namespace>/<name>; the name alone means genara/<name> */
+  plugin: string;
+}
+
+/** The input of `plugin show`. */
+export interface PluginShowArgs {
+  /** the plugin as <namespace>/<name>; the name alone means genara/<name> */
+  plugin: string;
+}

@@ -6,6 +6,6 @@ export default defineConfig({
     path: "../../databases/local-db/prisma/migrations",
   },
   datasource: {
-    url: process.env["LOCAL_DB_DATABASE_URL"],
+    url: process.env["LOCAL_DB_DATABASE_URL"] || "file:./data/local-db.db",
   },
 });

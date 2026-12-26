@@ -6,6 +6,6 @@ export default defineConfig({
     path: "../../databases/project-db/prisma/migrations",
   },
   datasource: {
-    url: process.env["PROJECT_DB_DATABASE_URL"],
+    url: process.env["PROJECT_DB_DATABASE_URL"] || "file:./data/project-db.db",
   },
 });

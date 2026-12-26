@@ -1,4 +1,4 @@
-import { CONFLICT_HINT, syncFolder } from '@genara-io/sync';
+import { CONFLICT_HINT, DiskStore, OverlayStore, syncFolder, type FileDiff } from '@genara-io/sync';
 import { fetchSync } from '../../../packages/cli-kit/src/platform';
 import { CliError } from '../../../packages/core/src/errors';
 import { backendOf, findProjectRoot, requireCredentials, requirePlatformProject, requireProjectState } from '../../../packages/core/src/config';
@@ -9,7 +9,12 @@ import { formatPaths } from '../../../packages/cli-kit/src/group-lines';
 import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
 import { allowFormatCommands, formatHints, readFormatSetup, type FormatCommand } from '../../../packages/core/src/sync/formatter';
 
-export type RunOutcome = { changed: number; written: string[]; deleted: string[]; merged: string[]; conflicts: string[] };
+export type RunOutcome = { changed: number; written: string[]; deleted: string[]; merged: string[]; conflicts: string[]; dryRun?: true; diffs?: FileDiff[] };
+
+export type PullOptions = {
+  /** Says what the pull would change, and writes nothing. */
+  dryRun?: boolean;
+};
 
 /** What one pull changed, from either backend: the lines below and the JSON of --json are the same for both. */
 type Applied = { written: string[]; deleted: string[]; merged: string[]; conflicts: string[] };
@@ -44,39 +49,61 @@ export function printOutcome(result: Applied, hints: string[] = []): RunOutcome 
   return { changed, written: result.written, deleted: result.deleted, merged: result.merged, conflicts: result.conflicts };
 }
 
+/** The lines of a dry run: each file and what would happen to it, the diffs, then the count. A new file is only named. */
+export function printPlan(result: Applied, diffs: FileDiff[], hints: string[] = []): RunOutcome {
+  const { written, deleted, merged, conflicts } = result;
+  const clashes = new Set(diffs.filter((entry) => entry.clash).map((entry) => entry.path));
+  for (const line of formatPaths(written.filter((path) => !merged.includes(path)))) console.log(`  would write     ${line}`);
+  for (const line of formatPaths(deleted)) console.log(`  would delete    ${line}`);
+  for (const path of merged) console.log(`  would merge     ${path} (your edits kept)`);
+  for (const path of conflicts) console.log(clashes.has(path) ? `  would conflict  ${path} (your version would stay)` : `  conflict        ${path} (open since an earlier pull, see ${path}.rej)`);
+  // The second line of a clash names commands that need the .rej, which a dry run does not write.
+  for (const { diff } of diffs) console.log(`\n${diff.split('\n').filter((line) => !line.startsWith('# genara conflicts lists them')).join('\n').trimEnd()}`);
+  const changed = written.length + deleted.length;
+  console.log(`${diffs.length > 0 ? '\n' : ''}${changed || 'nothing'} would change${conflicts.length ? `, ${conflicts.length} conflict(s)` : ''}; nothing written (--dry-run)`);
+  for (const line of hints) console.log(line);
+  return { changed, written, deleted, merged, conflicts, dryRun: true, diffs };
+}
+
 /** One sync of a cloud project: the server diffs the spec of the last sync against the current one, the edits land on disk (syncFolder of the engine). */
-export async function runOnce(root: string): Promise<RunOutcome> {
+export async function runOnce(root: string, options: PullOptions = {}): Promise<RunOutcome> {
   const credentials = requireCredentials();
   const state = requirePlatformProject(root);
+  const overlay = options.dryRun ? new OverlayStore(new DiskStore(root)) : undefined;
   const result = await syncFolder({
     root,
+    store: overlay,
     requestSync: (previousSpec) => fetchSync(credentials, state.platformProjectId, previousSpec, state.serviceIds),
     format: readFormatSetup(root),
   });
-  return printOutcome(result, formatHints(result));
+  return overlay ? printPlan(result, overlay.listDiffs(), formatHints(result)) : printOutcome(result, formatHints(result));
 }
 
 /** The answer of `genara studio render-project --json`: the render of a local project into its folder. */
-type LocalRender = Applied & { ok: boolean; errors: string[]; logs: Record<string, string[]>; hints?: string[]; warnings?: PluginWarning[] };
+type LocalRender = Applied & { ok: boolean; errors: string[]; logs: Record<string, string[]>; hints?: string[]; warnings?: PluginWarning[]; diffs?: FileDiff[] };
+
+type RenderLocal = (projectId: string, dryRun: boolean) => Promise<{ code: number; answer: LocalRender | null }>;
+
+const renderLocal: RenderLocal = (projectId, dryRun) => runStudioJson<LocalRender>(['render-project', '--project', projectId, ...(dryRun ? ['--plan'] : [])]);
 
 /**
  * One sync of a local project: local-workspace renders it from the local database into its folder, the same way the
  * platform's render lands (edits kept, clashes left open). What the plugins said comes first, then the files.
  */
-export async function runLocalOnce(root: string, render: (projectId: string) => Promise<{ code: number; answer: LocalRender | null }> = (projectId) => runStudioJson<LocalRender>(['render-project', '--project', projectId])): Promise<RunOutcome> {
+export async function runLocalOnce(root: string, render: RenderLocal = renderLocal, options: PullOptions = {}): Promise<RunOutcome> {
   const state = requireProjectState(root);
-  const { code, answer } = await render(state.projectId);
+  const { code, answer } = await render(state.projectId, options.dryRun === true);
   if (!answer) throw new CliError('render_failed', `local-workspace could not render the project (exit code ${code})`, 'See the messages above; `genara doctor` checks the installation.');
   const result = putWarningsFirst(answer);
   for (const line of [...formatWarnings(result.warnings), ...Object.entries(result.logs).flatMap(([id, log]) => log.map((line) => `${id}: ${line}`))]) console.log(line);
   // The error names what failed; a render with conflicts still lists its files, and fails after them.
   if (!result.ok && result.conflicts.length === 0) throw buildRenderError(result);
-  return printOutcome(result, result.hints ?? []);
+  return options.dryRun ? printPlan(result, result.diffs ?? [], result.hints) : printOutcome(result, result.hints ?? []);
 }
 
 /** One pull of the folder's project, by its backend: the platform for a cloud project, the local database for a local one. */
-export function pullOnce(root: string): Promise<RunOutcome> {
-  return backendOf(requireProjectState(root)) === 'local' ? runLocalOnce(root) : runOnce(root);
+export function pullOnce(root: string, options: PullOptions = {}): Promise<RunOutcome> {
+  return backendOf(requireProjectState(root)) === 'local' ? runLocalOnce(root, renderLocal, options) : runOnce(root, options);
 }
 
 /** The folder of the project this one belongs to, as git finds its repository; the folder itself when none is linked. */

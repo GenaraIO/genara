@@ -1,4 +1,4 @@
-import { IsNumber, IsString, IsOptional, IsBoolean } from 'class-validator';
+import { IsNumber, IsString, ValidateIf, IsBoolean } from 'class-validator';
 
 
 export class RecordHistoryResult {
@@ -7,9 +7,9 @@ export class RecordHistoryResult {
   @IsString()
   entityName: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   feedEntryId?: string;
   @IsBoolean()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   skipped?: boolean;
 }

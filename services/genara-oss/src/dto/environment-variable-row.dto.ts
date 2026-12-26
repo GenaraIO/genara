@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsBoolean } from 'class-validator';
+import { IsString, ValidateIf, IsBoolean } from 'class-validator';
 
 
 export class EnvironmentVariableRow {
@@ -9,7 +9,7 @@ export class EnvironmentVariableRow {
   @IsString()
   key: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   value?: string;
   @IsString()
   kind: string;

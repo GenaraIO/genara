@@ -34,11 +34,11 @@ describe('genara/fastapi on MINI_SPEC', () => {
     );
   });
 
-  it('renders one stub per endpoint, path parameters in FastAPI spelling', async () => {
+  it('renders one empty handler per endpoint, path parameters in FastAPI spelling', async () => {
     const routes = (await render()).read('services/billing-api/app/routes.py')!;
     expect(routes).toBe(`from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends
 
 from app.schemas import Customer, Invoice
 
@@ -47,17 +47,17 @@ router = APIRouter()
 
 @router.get("/invoices", operation_id="listInvoices")
 async def list_invoices() -> None:
-    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED)
+    """Serves GET /invoices."""
 
 
 @router.post("/invoices", operation_id="createInvoice")
 async def create_invoice(body: Invoice) -> None:
-    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED)
+    """Serves POST /invoices."""
 
 
 @router.get("/customers/{id}", operation_id="getCustomer")
 async def get_customer(id: str, path: Annotated[Customer, Depends()]) -> None:
-    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED)
+    """Serves GET /customers/{id}."""
 `);
   });
 
@@ -95,7 +95,7 @@ class Customer(BaseModel):
 describe('genara/fastapi on every slot', () => {
   it('writes query, header and form as parameter models, with the response', async () => {
     const routes = (await render(RICH_SPEC)).read('services/billing-api/app/routes.py')!;
-    expect(routes).toContain('from typing import Annotated\n\nfrom fastapi import APIRouter, Depends, Form, Header, HTTPException, Query, status');
+    expect(routes).toContain('from typing import Annotated\n\nfrom fastapi import APIRouter, Depends, Form, Header, Query\n');
     expect(routes).toContain('from app.schemas import Customer, CustomerKey, Invoice, PageQuery, TraceHeaders, UploadForm');
     expect(routes).toContain(
       '@router.post("/invoices", operation_id="createInvoice", status_code=201, responses={404: {"model": Customer}})\nasync def create_invoice(body: Invoice) -> Invoice:',
@@ -184,7 +184,7 @@ GREETING="hi there"
     expect(store.read('services/graph-api/app/schemas.py')).toBe(
       '"""Data types of this service. Its routes name none yet."""\n',
     );
-    expect(store.read('services/graph-api/app/routes.py')).toStartWith('from fastapi import APIRouter, HTTPException, status\n\nrouter');
+    expect(store.read('services/graph-api/app/routes.py')).toStartWith('from fastapi import APIRouter\n\nrouter');
   });
 
   it('keeps a SQLModel model in its own style', async () => {

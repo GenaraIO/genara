@@ -1,4 +1,4 @@
-import { IsString, IsNumber, IsBoolean, IsOptional } from 'class-validator';
+import { IsString, IsNumber, IsBoolean, ValidateIf } from 'class-validator';
 
 
 export class UpdateEndpointResponseDataTypes {
@@ -7,6 +7,6 @@ export class UpdateEndpointResponseDataTypes {
   @IsNumber()
   httpStatusCode: number;
   @IsBoolean()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   isArray?: boolean;
 }

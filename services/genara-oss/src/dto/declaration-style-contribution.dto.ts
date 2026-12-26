@@ -1,5 +1,6 @@
-import { IsString, IsArray, IsOptional } from 'class-validator';
+import { IsString, IsArray, ValidateIf, IsObject, ValidateNested } from 'class-validator';
 import { DeclarationPreviewSpec } from './declaration-preview-spec.dto';
+import { Type } from 'class-transformer';
 
 
 export class DeclarationStyleContribution {
@@ -11,10 +12,13 @@ export class DeclarationStyleContribution {
   description: string;
   @IsString()
   badge: string;
-  @IsString()
+  @IsString({ each: true })
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   imports?: string[];
-  @IsOptional()
+  @Type(() => DeclarationPreviewSpec)
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject()
+  @ValidateNested()
   preview?: DeclarationPreviewSpec;
 }

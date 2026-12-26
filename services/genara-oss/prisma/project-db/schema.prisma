@@ -520,4 +520,3 @@ model Workload {
   @@map("workload")
 }
 
-//User Defined Code Section, You can edit this

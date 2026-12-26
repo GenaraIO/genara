@@ -265,11 +265,8 @@ export function renderSetup(app: AppModel): string {
 
 /**
  * Runs once every command is registered: add global options, hooks and help here${client ? ', and set the transport with setDefaultTransport from ./transport.js when the API is not reached over HTTP' : ''}.
- * Your code goes here; the render keeps your edits.
  */
-export function setup(program: Command): void {
-  void program;
-}
+export function setup(program: Command): void {}
 
 /** A command failed: print it and return the exit code. */
 export function report(error: unknown): number {
@@ -279,17 +276,12 @@ export function report(error: unknown): number {
 `;
 }
 
+/** The file of a command of your own: its body is empty, so nothing has to go before the code comes. */
 export function renderHandler(command: CommandModel): string {
   return `import type { ${command.argsType} } from '../types.js';
 
-/**
- * \`${command.words.join(' ')}\`: ${command.description.replace(/\*\//g, '* /')}
- * Your code goes here; the render keeps your edits and changes only what the specification changes.
- */
-export async function ${command.symbol}(args: ${command.argsType}): Promise<void> {
-  void args;
-  throw new Error(${q(`${command.words.join(' ')} is not implemented yet`)});
-}
+/** \`${command.words.join(' ')}\`: ${command.description.replace(/\*\//g, '* /')} */
+export async function ${command.symbol}(args: ${command.argsType}): Promise<void> {}
 `;
 }
 

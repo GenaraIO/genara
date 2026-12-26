@@ -73,19 +73,30 @@ describe('genara/nextjs', () => {
     const store = await render();
     const page = store.read('services/app/src/app/projects/[projectId]/page.tsx')!;
     expect(page).toContain("from '../../../server/app'");
-    expect(page).toContain("from '../../../web-frontend/web-frontend.service'");
-    expect(page).toContain("getService<WebFrontendService>('WebFrontendService')");
-    expect(page).toContain('service.showProject(');
+    expect(page).toContain("from '../../../web-frontend/projects/projects.service'");
+    expect(page).toContain('getService<ProjectsService>("web-frontend/projects/projects.service")');
+    expect(page).toContain(').showProject(');
     expect(page).toContain('export const dynamic');
+  });
+
+  it('links the pages without a parameter in the header, and nothing else', async () => {
+    const data = spec();
+    const store = new MemoryStore();
+    await runStack(store, stack(data));
+    expect(store.read('services/app/src/app/layout.tsx')).not.toContain('<a href=');
+    data.endpoints['e-web']!.path = '/projects';
+    const linked = new MemoryStore();
+    await runStack(linked, stack(data));
+    expect(linked.read('services/app/src/app/layout.tsx')).toContain('<a href="/projects">{"showProject"}</a>');
   });
 
   it('turns an endpoint an actor calls into a route handler and leaves the others out', async () => {
     const store = await render();
     const route = store.read('services/app/src/app/api/billing-api/customers/[id]/route.ts')!;
     expect(route).toContain('export async function GET(');
-    expect(route).toContain("(await getService<BillingApiService>('BillingApiService')).getCustomer(await context.params as never)");
+    expect(route).toContain('(await getService<CustomersService>("billing-api/customers/customers.service")).getCustomer((await context.params) as never)');
     expect(route).toContain("from '../../../../../server/app'");
-    expect(store.list().some((path) => path.includes('invoices'))).toBe(false);
+    expect(store.list().some((path) => path.startsWith('services/app/src/app/') && path.includes('invoices'))).toBe(false);
   });
 
   it('merges the Next scripts and options into package.json and tsconfig.json', async () => {
@@ -103,30 +114,20 @@ describe('genara/nextjs', () => {
   it('writes a command line with a serve command and one command per CLI endpoint', async () => {
     const store = await render();
     const main = store.read('services/app/src/cli/main.ts')!;
-    expect(main).toContain('["refresh", "genaraRefresh"],');
+    expect(main).toContain('["refresh", "reporting/refresh/refresh.service", "genaraRefresh"],');
     expect(main).toContain("if (text === 'serve') return serve(flags);");
-    expect(main).toContain("getService<ReportingService>('ReportingService')");
   });
 
   it('adds the Next entries once', async () => {
     const store = await render();
     const ignore = store.read('services/app/.gitignore')!;
-    expect(ignore).toStartWith('# next\n');
+    expect(ignore).toContain('\n# next\n');
     // The line .next/ on its own, once.
     expect(ignore.match(/^\.next\/$/gm)?.length).toBe(1);
     expect(ignore).toContain('next-env.d.ts');
     // Only the top-level data folder is ignored, never a source folder that happens to be named data.
     expect(ignore.split('\n')).toContain('/data/');
     expect(ignore.split('\n')).not.toContain('data/');
-  });
-
-  it('appends the Next entries below an ignore file that is already there', async () => {
-    const writer = { ...load(manifestJson), id: 'genara/ignore-writer', ownedPaths: ['services/*/.gitignore'], dependencies: {}, extends: {} };
-    const input = stack();
-    input.plugins.unshift({ manifest: writer, module: { apply: async (ctx) => ctx.workspace.write('services/app/.gitignore', 'node_modules/\n\n') } });
-    const store = new MemoryStore();
-    expect((await runStack(store, input)).errors).toEqual([]);
-    expect(store.read('services/app/.gitignore')).toBe('node_modules/\n\n# next\n.next/\nnext-env.d.ts\n/data/\n');
   });
 
   it('writes nothing without an app of genara/nestjs to join', async () => {

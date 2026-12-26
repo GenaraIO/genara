@@ -128,6 +128,9 @@ export function explainRefusal(input: { method: string; path: string; status: nu
       hint: `Use 2 to 63 lower-case letters, digits and dashes, starting with a letter${RESOURCE_NAME.test(suggested) ? `: ${suggested}` : ''}.`,
     };
   }
+  if (code === 'ERR_PLUGIN_CONFIG_INVALID') {
+    return { message: 'the plugin has no such option, or the option not this value', hint: '`genara plugin show <plugin>` lists its options with their values.' };
+  }
   if (code === 'ERR_VALIDATION' || code.endsWith('_INVALID')) {
     const list = fields.length > 0 ? `: ${[...new Set(fields)].slice(0, 5).join(', ')}${fields.length > 5 ? ' …' : ''}` : '';
     const schema = isSpecPart(resource) ? ` \`genara model schema ${resource}\` shows its fields and allowed values.` : '';

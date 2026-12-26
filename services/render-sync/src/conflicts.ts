@@ -81,12 +81,26 @@ function formatResolution(result: Resolution, open: number): string[] {
   return [`  ${result.file}: ${done}${left}`, open > 0 ? `${open} file(s) still in conflict: genara conflicts shows them` : 'no conflicts left'];
 }
 
-/** `conflicts` and `resolve` on the program; their words also stand in package.json. */
-export function registerConflicts(program: Command): void {
-  commandFor(program, ['conflicts'])
-    .description('show each place where your edits and the last render meet')
-    .argument('[file]', 'only this file')
-    .addHelpText('after', `
+/** `conflicts`: each open place, or those of one file. */
+export function showConflicts(file: string | undefined): void {
+  const root = findPullRoot();
+  const all = listConflicts(new DiskStore(root));
+  const conflicts = file === undefined ? all : [findConflict(all, root, file)];
+  printOutput(flagsOf({}), { conflicts }, formatConflicts(conflicts), { data: true });
+}
+
+/** `resolve`: takes places from the render or keeps the own version, and says what is still open. */
+export function finishConflict(file: string, options: ResolveOptions): void {
+  const root = findPullRoot();
+  const store = new DiskStore(root);
+  const result = resolveConflict(store, findConflict(listConflicts(store), root, file), options);
+  const open = listConflicts(store).length;
+  printOutput(flagsOf({}), { file: result.file, taken: result.taken, left: result.left, deleted: result.deleted, conflicts: open }, formatResolution(result, open));
+}
+
+/** What the model has no place for: when to use `conflicts` and `resolve`, with examples. */
+export function explainConflicts(program: Command): void {
+  commandFor(program, ['conflicts']).addHelpText('after', `
 A pull keeps your edits. Where the render changed the same lines, the file keeps your version and the place stays open.
 Every place shows what the render changed and what taking it does to your file. The .rej file beside it holds the same
 as a patch. --json gives files, places and lines.
@@ -94,33 +108,13 @@ as a patch. --json gives files, places and lines.
 Examples:
   genara conflicts
   genara conflicts services/shop/src/orders/orders.service.ts
-  genara conflicts --json`)
-    .action((file: string | undefined, options: object) => {
-      const root = findPullRoot();
-      const all = listConflicts(new DiskStore(root));
-      const conflicts = file === undefined ? all : [findConflict(all, root, file)];
-      printOutput(flagsOf(options), { conflicts }, formatConflicts(conflicts), { data: true });
-    });
-
-  commandFor(program, ['resolve'])
-    .description('finish a conflict: take places from the render, or keep your version')
-    .argument('<file>', 'the file in conflict')
-    .option('--take <numbers>', 'the places to take from the render, by the numbers genara conflicts shows: 1,3')
-    .option('--theirs', "take every place from the render, or its delete of the file")
-    .option('--mine', 'keep your version of everything that is not taken')
-    .addHelpText('after', `
+  genara conflicts --json`);
+  commandFor(program, ['resolve']).addHelpText('after', `
 Places that are not taken stay open; with --mine they are done as well. When nothing is open the .rej file goes. If
 neither version is right, edit the file by hand and finish with --mine.
 
 Examples:
   genara resolve services/shop/src/orders/orders.service.ts --take 1,3
   genara resolve services/shop/src/orders/orders.service.ts --take 2 --mine
-  genara resolve services/shop/src/orders/orders.service.ts --theirs`)
-    .action((file: string, options: ResolveOptions) => {
-      const root = findPullRoot();
-      const store = new DiskStore(root);
-      const result = resolveConflict(store, findConflict(listConflicts(store), root, file), options);
-      const open = listConflicts(store).length;
-      printOutput(flagsOf(options), { file: result.file, taken: result.taken, left: result.left, deleted: result.deleted, conflicts: open }, formatResolution(result, open));
-    });
+  genara resolve services/shop/src/orders/orders.service.ts --theirs`);
 }

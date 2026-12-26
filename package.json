@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "build": "bun run build:app && bun scripts/build-cli.ts",
-    "test": "bun test ./packages/core ./packages/cli-kit ./services ./scripts && cd packages/frontend && bun run test",
+    "test": "bun test --isolate ./packages/core ./packages/cli-kit ./services ./scripts && cd packages/frontend && bun run test",
     "typecheck": "tsc --noEmit -p . && cd packages/frontend && bun run typecheck",
     "prisma:generate": "cd services/genara-oss && bun run prisma:generate",
     "prebuild": "bun run build:packages && bun run prisma:generate",

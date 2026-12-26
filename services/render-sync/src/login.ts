@@ -115,7 +115,7 @@ async function browserLogin(apiBase: string, open: (url: string) => void): Promi
 }
 
 /**
- * No exchange step exists for a PAT (auth seam, Genara digital twin): it IS the credential,
+ * No exchange step exists for a PAT (auth seam, Genara SaaS): it IS the credential,
  * verified fresh by token-service on every request, so there is nothing to redeem up front.
  * This call only proves it works before writing it down, the same reason the other two modes
  * print who they logged in as.

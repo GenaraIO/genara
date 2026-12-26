@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsArray } from 'class-validator';
+import { IsString, ValidateIf, IsArray } from 'class-validator';
 
 
 export class ImportProject {
@@ -7,36 +7,36 @@ export class ImportProject {
   @IsString()
   slug: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   description?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   architecture?: string;
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   services?: unknown[];
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   dataTypes?: unknown[];
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   endpoints?: unknown[];
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   variables?: unknown[];
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   databases?: unknown[];
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   tables?: unknown[];
-  @IsString()
+  @IsString({ each: true })
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   plugins?: string[];
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   pluginScopes?: unknown;
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   leftovers?: unknown[];
 }

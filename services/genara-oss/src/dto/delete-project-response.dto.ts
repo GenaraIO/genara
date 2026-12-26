@@ -1,10 +1,10 @@
-import { IsBoolean, IsString, IsOptional } from 'class-validator';
+import { IsBoolean, IsString, ValidateIf } from 'class-validator';
 
 
 export class DeleteProjectResponse {
   @IsBoolean()
   success: boolean;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   message?: string;
 }

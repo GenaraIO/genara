@@ -1,40 +1,44 @@
-import { IsBoolean, IsOptional, IsString, IsArray } from 'class-validator';
+import { IsBoolean, ValidateIf, IsString, IsArray, IsObject, ValidateNested } from 'class-validator';
 import { UpdatePluginConfig } from './update-plugin-config.dto';
+import { Type } from 'class-transformer';
 
 
 export class UpdatePlugin {
   @IsBoolean()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   enabled?: boolean;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   version?: string;
-  @IsString()
+  @IsString({ each: true })
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   serviceIds?: string[];
-  @IsOptional()
+  @Type(() => UpdatePluginConfig)
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject()
+  @ValidateNested()
   config?: UpdatePluginConfig;
-  @IsString()
+  @IsString({ each: true })
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   cronJobIds?: string[];
-  @IsString()
+  @IsString({ each: true })
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   databaseIds?: string[];
-  @IsString()
+  @IsString({ each: true })
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   toolIds?: string[];
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   serviceConfig?: unknown;
-  @IsString()
+  @IsString({ each: true })
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   alsoDisable?: string[];
-  @IsString()
+  @IsString({ each: true })
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   keep?: string[];
 }

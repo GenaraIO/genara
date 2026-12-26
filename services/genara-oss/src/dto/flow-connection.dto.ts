@@ -1,12 +1,12 @@
-import { IsString, IsOptional } from 'class-validator';
+import { IsString, ValidateIf } from 'class-validator';
 
 
 export class FlowConnection {
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   connectionId?: string;
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   from?: unknown;
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   to?: unknown;
 }

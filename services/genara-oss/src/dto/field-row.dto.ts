@@ -1,4 +1,4 @@
-import { IsString, IsBoolean, IsOptional } from 'class-validator';
+import { IsString, IsBoolean, ValidateIf } from 'class-validator';
 
 
 export class FieldRow {
@@ -13,12 +13,12 @@ export class FieldRow {
   @IsBoolean()
   isPredefinedDataType: boolean;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   dataTypePlugin?: string;
   @IsString()
   name: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   description?: string;
   @IsBoolean()
   isRequired: boolean;

@@ -12,7 +12,7 @@ export { ensureStateDir, STATE_DIR };
 const getCredentialsFile = (): string =>
   process.env.GENARA_CREDENTIALS_FILE ?? path.join(process.env.GENARA_HOME ?? path.join(homedir(), STATE_DIR), 'credentials.json');
 
-// Exactly one of sessionId/pat is set. A PAT needs no exchange step (auth seam, Genara digital twin).
+// Exactly one of sessionId/pat is set. A PAT needs no exchange step (auth seam, Genara SaaS).
 // The raw token travels as `authorization: Bearer <pat>` on every request.
 // token-service mints a fresh JWT from it per call, the same as it does from the session cookie.
 export type Credentials = {

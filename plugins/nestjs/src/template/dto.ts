@@ -110,18 +110,22 @@ function readInputUse(api: ProjectSpecificationAPI, dataTypeId: string): InputUs
 
 const INPUTS = [...TEXT_INPUTS, "bodyDatatypeId"] as const;
 
-/** Whether a request brings this data type, itself or inside another one. */
-function isInput(api: ProjectSpecificationAPI, dataTypeId: string): boolean {
+const inputTypes = new WeakMap<object, Set<string>>();
+
+/** Every data type a request brings, itself or inside another one; walked once per project, as each DTO asks for it. */
+function collectInputTypes(api: ProjectSpecificationAPI): Set<string> {
+  const known = inputTypes.get(api.project);
+  if (known) return known;
   const open = Object.values(api.project.endpoints ?? {}).flatMap((endpoint) => INPUTS.map((key) => endpoint[key]));
   const seen = new Set<string>();
   while (open.length > 0) {
     const id = open.pop();
     if (!id || seen.has(id)) continue;
-    if (id === dataTypeId) return true;
     seen.add(id);
     for (const field of Object.values(api.fieldProvider.findByDataTypeId(id)) as Field[]) open.push(field.dataTypeId);
   }
-  return false;
+  inputTypes.set(api.project, seen);
+  return seen;
 }
 
 // IsInt lets 1e19 pass, which no longer is the number that was sent and which a database client refuses; z.int() stops here too.
@@ -235,7 +239,7 @@ function declarationFields(
   ]);
 
   const use = readInputUse(api, parentId);
-  const needsBounds = spec.annotationImport === "class-validator" && isInput(api, parentId);
+  const needsBounds = spec.annotationImport === "class-validator" && collectInputTypes(api).has(parentId);
   return fields.map((field) => {
     const dataType = api.dataTypeProvider.get(field.dataTypeId);
     const isArray = field.isArray ?? false;

@@ -1,11 +1,10 @@
 import { mkdirSync } from 'node:fs';
-import type { FileStore } from '@genara-io/engine';
 import type { ProjectSpecification } from '@genara-io/model';
 import { getDb } from '../db';
 import { readProjectFolder } from '../project-folder-db';
 import { linkFolderToLocalProject } from '../config';
 import { loadPreviousPlugins, syncRenderSpec, type SyncResult } from '../sync/render';
-import { DiskStore } from '@genara-io/sync';
+import { DiskStore, OverlayStore, type FileDiff } from '@genara-io/sync';
 import { loadPluginSet, readLocalPlugins, scanLocalPath, type LocalSource } from '../plugins/sources';
 import { buildProjectSpecification } from './export';
 import { findModelWarnings } from './model-warnings';
@@ -18,30 +17,7 @@ export type RenderToFolderOptions = {
   dryRun?: boolean;
 };
 
-export type RenderToFolderResult = SyncResult & { projectId: string; folder: string; unchanged: boolean; dryRun: boolean; pluginSources: Record<string, string> };
-
-// Reads from the folder, keeps every write in memory: a render plan changes nothing on disk.
-class OverlayStore implements FileStore {
-  private readonly written = new Map<string, string | null>();
-
-  constructor(private readonly disk: DiskStore) {}
-
-  read(relative: string): string | null {
-    return this.written.has(relative) ? (this.written.get(relative) ?? null) : this.disk.read(relative);
-  }
-
-  write(relative: string, content: string): void {
-    this.written.set(relative, content);
-  }
-
-  remove(relative: string): void {
-    this.written.set(relative, null);
-  }
-
-  list(): string[] {
-    return [...new Set([...this.disk.list(), ...this.written.keys()])].filter((file) => this.written.get(file) !== null).sort();
-  }
-}
+export type RenderToFolderResult = SyncResult & { projectId: string; folder: string; unchanged: boolean; dryRun: boolean; pluginSources: Record<string, string>; diffs?: FileDiff[] };
 
 // One render per project at a time: two writers on one folder would merge against a half-written tree.
 const running = new Map<string, Promise<unknown>>();
@@ -80,12 +56,13 @@ export async function renderProjectToFolder(projectId: string, options: RenderTo
     // The rendered folder is the project's folder: the CLI finds the project there as it finds it after genara init.
     if (!dryRun) linkFolderToLocalProject(folder, projectId);
     const disk = new DiskStore(folder);
-    const store = dryRun ? new OverlayStore(disk) : disk;
+    const overlay = dryRun ? new OverlayStore(disk) : undefined;
+    const store = overlay ?? disk;
     const previous = await loadPreviousPlugins(store, set.plugins, (missing) => loadPluginSet(missing, { sources, folders, nodeModules: options.nodeModules }));
     if (previous.errors.length > 0) return emptyResult(projectId, folder, dryRun, previous.errors);
     const result = await syncRenderSpec(store, spec, set.plugins, options.services, previous.plugins, folder);
     const changed = result.written.length + result.deleted.length + result.merged.length + result.conflicts.length;
     const warnings = result.warnings && findModelWarnings(spec);
-    return { ...result, warnings, projectId, folder, unchanged: result.ok && changed === 0, dryRun, pluginSources: set.from };
+    return { ...result, warnings, projectId, folder, unchanged: result.ok && changed === 0, dryRun, pluginSources: set.from, ...(overlay ? { diffs: overlay.listDiffs() } : {}) };
   });
 }

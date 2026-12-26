@@ -1,4 +1,4 @@
-import { IsString, IsOptional } from 'class-validator';
+import { IsString, ValidateIf } from 'class-validator';
 
 
 export class ServiceRecord {
@@ -9,13 +9,13 @@ export class ServiceRecord {
   @IsString()
   name: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   description?: string;
   @IsString()
   createdAt: string;
   @IsString()
   updatedAt: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   baseUrl?: string;
 }

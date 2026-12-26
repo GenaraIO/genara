@@ -44,7 +44,7 @@ const stack = (config?: { options: Record<string, boolean> }, specData: typeof M
 });
 
 const MAIN = 'services/billing-api/src/main.ts';
-const CONTROLLER = 'services/billing-api/src/billing-api.controller.ts';
+const CONTROLLER = 'services/billing-api/src/invoices/invoices.controller.ts';
 
 describe('genara/swagger', () => {
   it('writes the setup file with a document built from the spec', async () => {
@@ -105,13 +105,13 @@ describe('genara/swagger', () => {
         '@ApiOperation({ operationId: "listInvoices" })',
         '@ApiResponse({ status: 200, type: [Invoice] })',
         '@ApiResponse({ status: 404, type: String })',
-        '@Get("/invoices")',
-      ].join('\n'),
+        "@Get('/invoices')",
+      ].join('\n  '),
     );
-    expect(controller).toContain('@ApiOperation({ operationId: "createInvoice" })\n@ApiResponse({ status: 201, type: Receipt })\n@Post("/invoices")');
-    expect(controller).toContain('@ApiOperation({ operationId: "getCustomer" })\n@Get("/customers/:id")');
+    expect(controller).toContain(`@ApiOperation({ operationId: "createInvoice" })\n  @ApiResponse({ status: 201, type: Receipt })\n  @Post('/invoices')`);
+    expect(store.read(CONTROLLER.replaceAll('invoices', 'customers'))).toContain(`@ApiOperation({ operationId: "getCustomer" })\n  @Get('/customers/:id')`);
     expect(controller).toContain("import { ApiOperation, ApiResponse } from '@nestjs/swagger';");
-    expect(controller).toContain("import { Receipt } from './dto/receipt.dto';");
+    expect(controller).toContain("import { Receipt } from '../dto/receipt.dto';");
   });
 
   it('decorates each route once, also on a second run over the same store', async () => {
@@ -119,7 +119,7 @@ describe('genara/swagger', () => {
     await runStack(store, stack(undefined, RESPONSE_SPEC));
     await runStack(store, stack(undefined, RESPONSE_SPEC));
     const controller = store.read(CONTROLLER)!;
-    expect(controller.split('@ApiOperation(').length - 1).toBe(controller.split('Your code comes here').length - 1);
+    expect(controller.split('@ApiOperation(').length - 1).toBe(controller.split('return this.').length - 1);
     expect(controller.split('@ApiResponse(').length - 1).toBe(3);
     expect(controller.split("from '@nestjs/swagger'").length - 1).toBe(1);
   });

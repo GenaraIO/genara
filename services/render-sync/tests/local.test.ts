@@ -42,6 +42,18 @@ describe('a pull of a local project', () => {
     expect(result).toEqual({ changed: 3, written: ['a.ts', 'b.ts'], deleted: ['old.ts'], merged: ['b.ts'], conflicts: [] });
   });
 
+  it('asks for the plan in a dry run and prints it as a cloud dry run', async () => {
+    const asked: boolean[] = [];
+    const diffs = [{ path: 'b.ts', clash: false, diff: '--- a/b.ts\n+++ b/b.ts\n@@ -1,1 +1,1 @@\n-b\n+B\n' }];
+    const { lines, result } = await capture(() => runLocalOnce(localRoot(), async (_projectId, dryRun) => (asked.push(dryRun), { code: 0, answer: answer({ logs: {}, diffs }) }), { dryRun: true }));
+    expect(asked).toEqual([true]);
+    expect(lines).toEqual(['  would write     a.ts', '  would delete    old.ts', '  would merge     b.ts (your edits kept)', `\n${diffs[0]!.diff.trimEnd()}`, '\n3 would change; nothing written (--dry-run)']);
+    expect(result).toMatchObject({ changed: 3, dryRun: true, diffs });
+    // An older local-workspace sends no diffs.
+    const older = await capture(() => runLocalOnce(localRoot(), async () => ({ code: 0, answer: answer({ logs: {} }) }), { dryRun: true }));
+    expect(older.result).toMatchObject({ dryRun: true, diffs: [] });
+  });
+
   it('lists the files of a render with conflicts, and fails a render that failed with what it said', async () => {
     const conflicted = await capture(() => runLocalOnce(localRoot(), async () => ({ code: 3, answer: answer({ ok: false, conflicts: ['a.ts'] }) })));
     expect(conflicted.result).toMatchObject({ conflicts: ['a.ts'] });

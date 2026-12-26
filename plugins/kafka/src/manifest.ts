@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/kafka',
-  version: '0.18.0',
+  version: '0.19.0',
   displayName: 'Kafka',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -20,7 +20,7 @@ export const manifestSource = defineManifest({
     'services/*/package.json',
     'services/*/src/app.module.ts',
   ],
-  dependencies: { 'genara/nestjs': '>=0.7.0 <0.15.0' },
+  dependencies: { 'genara/nestjs': '>=0.7.0 <0.19.0' },
   extends: {},
   compatibleWith: {},
   conflictsWith: [],

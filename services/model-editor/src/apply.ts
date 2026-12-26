@@ -4,7 +4,7 @@ import { CliError } from '../../../packages/core/src/errors';
 import { expandField, joinPair, namedTables, withoutRefs } from '../../../packages/cli-kit/src/short-forms';
 import { expandResources } from '../../../packages/cli-kit/src/resource-forms';
 import { applyConnections, applyDisconnects, listGroups, mapFlows } from './apply-connections.js';
-import { LINE_KEYS, NAME_IS_MADE, quoteWord, readConnect, readDelete, readLineEntry, readThing, type DeleteLine, type Lines } from './lines.js';
+import { ADDS_INDEXES, LINE_KEYS, NAME_IS_MADE, quoteWord, readConnect, readDelete, readLineEntry, readThing, type DeleteLine, type Lines } from './lines.js';
 import { buildPartSchema } from './schema.js';
 import type { ApiRequest } from './transport.js';
 
@@ -39,13 +39,14 @@ const MORE_KEYS: Record<string, string[]> = {
   variables: ['key', 'services', 'overrides'],
   'data-types': ['fields', 'baseTypeIds', 'declaration'],
   databases: ['services'],
+  tables: [ADDS_INDEXES],
   endpoints: [NAME_IS_MADE, 'service', 'callers', 'flow', 'body', 'params', 'query', 'headers', 'form', 'response', 'responses', 'responseBody', 'responseDataTypes'],
   functions: ['service', 'callers', 'flow', 'input', 'output'],
   connections: ['name', 'flow'],
 };
 
 // Set by the server, so no key to suggest.
-const SERVER_KEYS = new Set(['id', 'projectId', 'createdAt', 'updatedAt', NAME_IS_MADE]);
+const SERVER_KEYS = new Set(['id', 'projectId', 'createdAt', 'updatedAt', NAME_IS_MADE, ADDS_INDEXES]);
 
 export type ModelFile = Record<string, Record<string, unknown>[]>;
 
@@ -158,11 +159,33 @@ function mergeLines(file: string, value: Record<string, unknown>, lines: Lines):
   return next;
 }
 
+/** The model with the indexes of the lines without columns: in the table the file or one of its resources makes, else alone for a stored one. */
+function mergeIndexes(model: Record<string, unknown>, added: Record<string, unknown>[]): Record<string, unknown> {
+  if (added.length === 0) return model;
+  const key = Object.keys(model).find((each) => kebab(each) === 'tables') ?? 'tables';
+  const tables = [...((model[key] as Record<string, unknown>[] | null | undefined) ?? [])];
+  for (const entry of added) {
+    const at = tables.findIndex((table) => table?.name === entry.name);
+    if (at === -1) tables.push(entry);
+    else tables[at] = { ...tables[at], indexes: [...((tables[at]!.indexes as unknown[] | undefined) ?? []), ...(entry.indexes as unknown[])] };
+  }
+  return { ...model, [key]: tables };
+}
+
+/** The entries of a file with its resources written out; the lines that only add indexes come last, so that they find their table. */
+function expandAll(file: string, value: Record<string, unknown>): Record<string, unknown> {
+  const isAdding = (entry: unknown): entry is Record<string, unknown> => (entry as Record<string, unknown> | null)?.[ADDS_INDEXES] === true;
+  const key = Object.keys(value).find((each) => kebab(each) === 'tables');
+  const tables = key && Array.isArray(value[key]) ? (value[key] as unknown[]) : [];
+  const rest = key && tables.length > 0 ? { ...value, [key]: tables.filter((entry) => !isAdding(entry)) } : value;
+  return mergeIndexes(expandResources(file, rest), tables.filter(isAdding));
+}
+
 function buildModel(file: string, value: Record<string, unknown>, lines: Lines): ModelFile {
   const model: ModelFile = {};
   if (lines.disconnect?.length) model.disconnect = lines.disconnect.map((words) => atLine(file, `disconnect ${words.join(' ')}`, () => readConnect(words))).map((entry) => ({ ...entry, name: `${entry.from} to ${entry.to}` }));
   if (lines.delete?.length) model.delete = lines.delete.map((words) => atLine(file, `delete ${words.join(' ')}`, () => readDelete(words)));
-  for (const [key, given] of Object.entries(expandResources(file, liftNested(file, mergeLines(file, value, lines))))) {
+  for (const [key, given] of Object.entries(expandAll(file, liftNested(file, mergeLines(file, value, lines))))) {
     // A key with nothing below it is an empty list.
     const entries: unknown = given ?? [];
     const resource = kebab(key);
@@ -265,12 +288,29 @@ function nameTableParts({ columns = [], indexes = [], foreignKeys = [] }: Row): 
 
 /** The entry as the API takes it: without what becomes a connection, and with the ids under the API's keys. */
 function buildBody(resource: string, entry: Record<string, unknown>): Record<string, unknown> {
-  const { service, services, callers: _callers, flow: _flow, input, output, [NAME_IS_MADE]: _isMade, ...body } = entry;
+  const { service, services, callers: _callers, flow: _flow, input, output, [NAME_IS_MADE]: _isMade, [ADDS_INDEXES]: _adds, ...body } = entry;
   // A variable is found by its key, which is its name.
   if (resource === 'variables') return { key: body.name, ...Object.fromEntries(Object.entries(body).filter(([key]) => key !== 'name')), ...(services === undefined ? {} : { services }) };
   if (resource === 'workloads') return { ...body, ...(services === undefined ? {} : { serviceIds: services }) };
   if (resource !== 'functions') return body;
   return { ...body, serviceId: service, ...(input === undefined ? {} : { inputDataTypeId: input }), ...(output === undefined ? {} : { outputDataTypeId: output }) };
+}
+
+/** The indexes of a stored table and those a line adds; one that is there already is not made twice. */
+function addIndexes(entry: Record<string, unknown>, row: Row | undefined): Record<string, unknown> {
+  if (!row) throw new CliError('usage', `there is no table ${String(entry.name)}`, `A line without columns adds indexes to a table that is there. To make one, write its columns: table ${String(entry.name)} id:uuid pk name:text.`);
+  const columns = row.columns ?? [];
+  const added = (entry.indexes as { unique: boolean; columns: string[] }[]).map((index) => ({
+    unique: index.unique,
+    columns: index.columns.map((name) => {
+      const column = columns.find((each) => each.name === name);
+      if (!column) throw new CliError('usage', `the table has no column ${name}`, `Its columns: ${columns.map((each) => each.name).join(', ')}.`);
+      return { columnId: column.id };
+    }),
+  }));
+  const describe = (index: { unique?: boolean; columns: { columnId: string }[] }): string => `${index.unique === true} ${index.columns.map((column) => column.columnId).join(' ')}`;
+  const stored = row.indexes ?? [];
+  return { indexes: [...stored, ...added.filter((index) => !stored.some((each) => describe(each) === describe(index)))] };
 }
 
 /** What the entries of a file are applied with: the lists of what is there, and the write of one entry. */
@@ -319,7 +359,7 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
       // A name made from the route says nothing of its own: the endpoint of that route is meant, and keeps the name it has.
       const found = (isMade ? undefined : rows.find((row) => row.name === entry.name && matches(row))) ?? byRoute;
       const name = isMade ? (byRoute?.name ?? pickFreeName(String(entry.name), rows)) : String(entry.name);
-      const body: Record<string, unknown> = { ...buildBody(resource, entry), ...(isMade ? { name } : {}) };
+      const body: Record<string, unknown> = entry[ADDS_INDEXES] === true ? addIndexes(entry, found) : { ...buildBody(resource, entry), ...(isMade ? { name } : {}) };
       if (found) {
         const whole = resource === 'tables' && Array.isArray(body.columns) ? { indexes: [], foreignKeys: [], ...body } : body;
         if (!options.plan) await send({ method: 'PATCH', path: `${base}/${encodeURIComponent(found.id)}`, body: whole });
@@ -351,7 +391,7 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
     const owned: Record<string, unknown>[] = [];
     for (const entry of entries) {
       const owner = OF_A_SERVICE.has(resource) ? 'service' : OF_A_DATABASE.has(resource) ? 'databaseId' : undefined;
-      if (!owner || entry[owner] !== undefined) {
+      if (!owner || entry[owner] !== undefined || entry[ADDS_INDEXES] === true) {
         owned.push(entry);
         continue;
       }

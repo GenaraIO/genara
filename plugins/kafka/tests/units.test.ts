@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { runStack, stubSpec, workloadsOf } from '@genara-io/plugin-testing';
+import { connectionsOf, ep, ev, runStack, stubSpec, workloadsOf } from '@genara-io/plugin-testing';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
 import nestManifestJson from '@genara/nestjs/plugin.json';
@@ -22,6 +22,9 @@ const withGroups = (groups: { name: string; serviceIds: string[] }[], scope: str
   delete (spec.endpointResponseDataTypeAssociations as Record<string, unknown>)['era-4'];
   return {
     ...spec,
+    // Every service sends one event, so each app has something to connect.
+    events: { 'ev-done': { id: 'ev-done', name: 'work.done', payloadDataTypeId: 'dt-string' } },
+    connections: { ...spec.connections, ...connectionsOf([ep('e-2'), ev('ev-done')], [ep('e-refresh'), ev('ev-done')], [ep('e-web'), ev('ev-done')]) },
     workloads: workloadsOf(groups),
     plugins: [
       { id: 'genara/nestjs', version: '0.2.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },

@@ -1,4 +1,4 @@
-import { IsString, IsArray, IsOptional } from 'class-validator';
+import { IsString, IsArray, ValidateIf } from 'class-validator';
 
 
 export class ContributionsResultDeclarations {
@@ -12,31 +12,31 @@ export class ContributionsResultDeclarations {
   fieldLine: string;
   @IsString()
   emptyBody: string;
-  @IsString()
+  @IsString({ each: true })
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   imports?: string[];
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   annotationImport?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   optionalMarker?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   arrayTemplate?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   optionalTemplate?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   arrayAnnotation?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   optionalAnnotation?: string;
   @IsString()
   id: string;
-  @IsString()
+  @IsString({ each: true })
   @IsArray()
   serviceIds: string[];
 }

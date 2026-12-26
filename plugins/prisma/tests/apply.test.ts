@@ -11,6 +11,7 @@ import {
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
+import { sortIds } from '../src/standard/apply-standard';
 import nestManifestJson from '@genara/nestjs/plugin.json';
 import nestModule from '@genara/nestjs/src/apply';
 import ciManifestJson from '@genara/gitlab-ci-yml/plugin.json';
@@ -35,7 +36,7 @@ const stack = (options: { ci?: boolean; prisma?: boolean; specData?: typeof MINI
   ];
   if (options.ci !== false) plugins.push({ manifest: load(ciManifestJson), module: ciModule });
   if (options.prisma !== false) plugins.push({ manifest, module });
-  return { plugins, services: [], spec: stubSpec(), specData: options.specData ?? MINI_SPEC };
+  return { plugins, services: [], spec: stubSpec(), specData: options.specData ?? withTable };
 };
 
 describe('genara/prisma', () => {
@@ -43,7 +44,7 @@ describe('genara/prisma', () => {
     const store = new MemoryStore();
     const result = await runStack(store, stack({ specData: withDatabase(withTable, 'svc-api', 'feeds', 'readwrite', 'mongodb') }));
     expect(result.errors).toEqual([]);
-    expect(store.read('services/billing-api/prisma/schema.prisma')).toBe(store.read('databases/billing-api/prisma/schema.prisma')!);
+    expect(store.read('services/billing-api/prisma/schema.prisma')).toBe(sortIds(store.read('databases/billing-api/prisma/schema.prisma')!));
     expect(store.read('services/billing-api/prisma/feeds/schema.prisma')).toBeNull();
   });
 
@@ -76,16 +77,15 @@ describe('genara/prisma', () => {
     await runStack(store, stack());
     const appModule = store.read('services/billing-api/src/app.module.ts')!;
     expect(appModule).toContain("import { PrismaService } from './prisma.service';");
-    expect(appModule).toMatch(/providers: \[BillingApiService, PrismaService\]/);
+    expect(appModule).toMatch(/providers: \[CustomersService, InvoicesService, PrismaService\]/);
 
-    const serviceClass = store.read('services/billing-api/src/billing-api.service.ts')!;
+    const serviceClass = store.read('services/billing-api/src/invoices/invoices.service.ts')!;
     expect(serviceClass).toContain('constructor(private readonly prisma: PrismaService) {}');
   });
 
   it('injects PrismaService into the service of every resource when genara/nestjs writes a folder for each', async () => {
     const store = new MemoryStore();
     const input = stack();
-    input.plugins[0] = { ...input.plugins[0]!, config: { options: { resources: true } as never } };
     expect((await runStack(store, input)).errors).toEqual([]);
     // A service class in the folder of its name.
     const services = store.list().filter((path) => /^services\/billing-api\/src\/([^/]+)\/\1\.service\.ts$/.test(path));
@@ -117,7 +117,7 @@ describe('genara/prisma', () => {
     expect(result.errors).toEqual([]);
     const schema = store.read('services/billing-api/prisma/schema.prisma')!;
     expect(schema).toContain('model Record {');
-    expect(schema).toBe(store.read('databases/billing-api/prisma/schema.prisma')!);
+    expect(schema).toBe(sortIds(store.read('databases/billing-api/prisma/schema.prisma')!));
     expect(store.read('services/billing-api/prisma.config.ts')).not.toContain('migrations');
   });
 
@@ -127,7 +127,7 @@ describe('genara/prisma', () => {
     expect(result.errors).toEqual([]);
     const root = 'services/billing-api';
     for (const database of ['archive', 'billing-api']) {
-      expect(store.read(`${root}/prisma/${database}/schema.prisma`)).toBe(store.read(`databases/${database}/prisma/schema.prisma`)!);
+      expect(store.read(`${root}/prisma/${database}/schema.prisma`)).toBe(sortIds(store.read(`databases/${database}/prisma/schema.prisma`)!));
     }
     expect(store.read(`${root}/prisma/schema.prisma`)).toBeNull();
     expect(store.read(`${root}/src/prisma.service.ts`)).toBeNull();
@@ -141,7 +141,7 @@ describe('genara/prisma', () => {
     const appModule = store.read(`${root}/src/app.module.ts`)!;
     expect(appModule).toContain("import { ArchivePrismaService } from './archive.prisma.service';");
     expect(appModule).toContain('BillingApiPrismaService');
-    expect(store.read(`${root}/src/billing-api.service.ts`)).toContain('constructor() {}');
+    expect(store.read(`${root}/src/invoices/invoices.service.ts`)).toContain('private readonly archivePrisma: ArchivePrismaService');
     expect(store.read(`${root}/prisma.config.ts`)).toContain('prisma/archive/schema.prisma');
 
     const pkg = JSON.parse(store.read(`${root}/package.json`)!);
@@ -167,16 +167,15 @@ describe('genara/prisma', () => {
     const result = await runStack(store, stack({ specData }));
     expect(result.errors).toEqual([]);
     // One database left, so the single-client layout, not one folder per database.
-    expect(store.read('services/billing-api/prisma/schema.prisma')).toBe(store.read('databases/billing-api/prisma/schema.prisma')!);
+    expect(store.read('services/billing-api/prisma/schema.prisma')).toBe(sortIds(store.read('databases/billing-api/prisma/schema.prisma')!));
     expect(store.read('services/billing-api/prisma/archive/schema.prisma')).toBeNull();
   });
 
-  it('writes a schema without models for a service without a database, and no migration job', async () => {
+  it('writes nothing for a service without a database, and no migration job', async () => {
     const store = new MemoryStore();
-    await runStack(store, stack());
-    const schema = store.read('services/billing-api/prisma/schema.prisma')!;
-    expect(schema).not.toContain('model ');
-    expect(schema).toEndWith('//User Defined Code Section, You can edit this');
+    await runStack(store, stack({ specData: MINI_SPEC }));
+    expect(store.list().filter((path) => path.startsWith('services/billing-api/') && path.toLowerCase().includes('prisma'))).toEqual([]);
+    expect(store.read('services/billing-api/.env-example')).not.toContain('DATABASE_URL');
     expect(store.read('services/billing-api/.gitlab-ci.yml')).not.toContain(':test:migrations');
   });
 
@@ -188,7 +187,7 @@ describe('genara/prisma', () => {
     const store = new MemoryStore();
     await runStack(store, stack());
 
-    await runStack(store, { ...stack(), specData: { ...MINI_SPEC, description: 'Updated.' } });
+    await runStack(store, { ...stack(), specData: { ...withTable, description: 'Updated.' } });
 
     expect(store.read('services/billing-api/prisma/schema.prisma')).not.toBeNull();
     expect(store.read('services/billing-api/prisma.config.ts')).not.toBeNull();
@@ -197,7 +196,7 @@ describe('genara/prisma', () => {
     const appModule = store.read('services/billing-api/src/app.module.ts')!;
     expect(appModule).toContain("import { PrismaService } from './prisma.service';");
 
-    const serviceClass = store.read('services/billing-api/src/billing-api.service.ts')!;
+    const serviceClass = store.read('services/billing-api/src/invoices/invoices.service.ts')!;
     expect(serviceClass).toContain('constructor(private readonly prisma: PrismaService) {}');
 
     const pkg = JSON.parse(store.read('services/billing-api/package.json')!);
@@ -208,12 +207,12 @@ describe('genara/prisma', () => {
 describe('genara/prisma with a service name nestjs writes in kebab case', () => {
   const songService = { ...withTable, services: { ...withTable.services, 'svc-api': { ...withTable.services['svc-api']!, name: 'Song Service' } } } as typeof MINI_SPEC;
 
-  it('injects PrismaService into src/song-service.service.ts of services/Song Service', async () => {
+  it('injects PrismaService into the service classes of services/Song Service', async () => {
     const store = new MemoryStore();
     const result = await runStack(store, stack({ specData: songService }));
     expect(result.errors).toEqual([]);
-    const serviceClass = store.read('services/Song Service/src/song-service.service.ts')!;
+    const serviceClass = store.read('services/Song Service/src/invoices/invoices.service.ts')!;
     expect(serviceClass).toContain('constructor(private readonly prisma: PrismaService) {}');
-    expect(serviceClass).toContain("import { PrismaService } from './prisma.service';");
+    expect(serviceClass).toContain("import { PrismaService } from '../prisma.service';");
   });
 });

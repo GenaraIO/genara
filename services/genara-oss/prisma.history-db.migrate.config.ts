@@ -6,6 +6,6 @@ export default defineConfig({
     path: "../../databases/history-db/prisma/migrations",
   },
   datasource: {
-    url: process.env["HISTORY_DB_DATABASE_URL"],
+    url: process.env["HISTORY_DB_DATABASE_URL"] || "file:./data/history-db.db",
   },
 });

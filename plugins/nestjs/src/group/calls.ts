@@ -2,42 +2,47 @@ import { effectiveAccess, type PluginContext } from '@genara-io/plugin-sdk';
 
 type Spec = PluginContext['specData'];
 
-/** What the connections say about who calls whom; everything the monolith wires is read off this. */
+/** What the connections say about who calls the endpoints of a workload. */
 export type CallGraph = {
-  /** Endpoints an actor or a tool calls: the only ones that get a controller route. */
-  external: Set<string>;
-  /** Service id → ids of the other services it calls. */
-  calls: Map<string, Set<string>>;
-  /** Endpoint id → ids of the services that call it. */
-  callers: Map<string, Set<string>>;
+  /** Endpoints that need a route: an actor, a tool or a service outside the workload calls them. */
+  routed: Set<string>;
+  /** Pairs of an endpoint and one it calls in another service of the workload: a direct call. */
+  direct: [string, string][];
+  /** Calls between a service inside and one outside, as the id of the caller and the id of the endpoint. */
+  leaving: [string, string][];
 };
 
-// The calls effectiveAccess derives: one from an endpoint or function of another service is a call between services;
-// one from an actor or a tool comes from outside.
-export function callGraphOf(spec: Spec): CallGraph {
-  const { calls: derived, toolCalls } = effectiveAccess(spec);
-  const endpoints = spec.endpoints ?? {};
-  const external = new Set<string>();
-  const calls = new Map<string, Set<string>>();
-  const callers = new Map<string, Set<string>>();
+/** Reads the calls of a workload off the connections; `memberIds` are its services. */
+export function readCalls(spec: Spec, memberIds: Set<string>): CallGraph {
+  const { calls, toolCalls } = effectiveAccess(spec);
+  const ownerOf = (endpointId: string): string | undefined => spec.endpoints?.[endpointId]?.serviceId;
+  const isMember = (endpointId: string): boolean => memberIds.has(ownerOf(endpointId) ?? '');
 
-  for (const call of derived) {
-    const callee = endpoints[call.endpointId]?.serviceId;
-    if (!callee) continue;
+  const routed = new Set<string>();
+  const leaving = new Map<string, [string, string]>();
+  for (const call of calls) {
+    if (ownerOf(call.endpointId) === undefined) continue;
+    const isInside = isMember(call.endpointId);
     if (call.actorType !== 'SERVICE') {
-      external.add(call.endpointId);
+      if (isInside) routed.add(call.endpointId);
       continue;
     }
-    if (call.actorRef === callee) continue;
-    calls.set(call.actorRef, (calls.get(call.actorRef) ?? new Set()).add(callee));
-    callers.set(call.endpointId, (callers.get(call.endpointId) ?? new Set()).add(call.actorRef));
+    if (memberIds.has(call.actorRef) === isInside) continue;
+    leaving.set(`${call.actorRef} ${call.endpointId}`, [call.actorRef, call.endpointId]);
+    if (isInside) routed.add(call.endpointId);
   }
-  for (const call of toolCalls) if (call.endpointId && endpoints[call.endpointId]) external.add(call.endpointId);
-  return { external, calls, callers };
+  for (const call of toolCalls) if (call.endpointId && isMember(call.endpointId)) routed.add(call.endpointId);
+
+  const direct: [string, string][] = [];
+  for (const { from, to } of Object.values(spec.connections ?? {})) {
+    if (from.type !== 'endpoint' || to.type !== 'endpoint') continue;
+    if (isMember(from.id) && isMember(to.id) && ownerOf(from.id) !== ownerOf(to.id)) direct.push([from.id, to.id]);
+  }
+  return { routed, direct, leaving: [...leaving.keys()].sort().map((key) => leaving.get(key)!) };
 }
 
-/** True if `to` leads back to `from`: Nest then needs forwardRef on that import. */
-export function closesCycle(graph: CallGraph, from: string, to: string): boolean {
+/** True if `to` leads back to `from`: Nest then needs forwardRef at the constructor. */
+export function closesCycle(calls: Map<string, Set<string>>, from: string, to: string): boolean {
   const seen = new Set<string>();
   const pending = [to];
   while (pending.length > 0) {
@@ -45,7 +50,7 @@ export function closesCycle(graph: CallGraph, from: string, to: string): boolean
     if (current === from) return true;
     if (seen.has(current)) continue;
     seen.add(current);
-    pending.push(...(graph.calls.get(current) ?? []));
+    pending.push(...(calls.get(current) ?? []));
   }
   return false;
 }

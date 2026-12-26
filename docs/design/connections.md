@@ -273,8 +273,9 @@ connections, 1003 elements become 1003 nodes in 110 flows, and 91 actor elements
 
 A flow then holds refs, positions and edges that point at connections. The meaning of an edge (its pair and access) is
 stored once, not per canvas. Writing out service ends adds connections. Neither fixes the sync limit: a second
-`genara pull` of the twin fails with 413 `ERR_SYNC_SPEC_TOO_LARGE` (code-generator-service `MAX_PREVIOUS_SPEC_CHARS`
-1,000,000 and the 2 MB body limit). The sync contract should send a version id or hash of the previous spec instead of
+`genara pull` of a project above it fails with 413 `ERR_SYNC_SPEC_TOO_LARGE` (code-generator-service
+`MAX_PREVIOUS_SPEC_CHARS` 50,000,000 and the 64 MB body limit; 1,000,000 and 2 MB until 2026-12-26). Genara SaaS is at
+about 4 million (estimate, 2026-12-26). The sync contract should send a version id or hash of the previous spec instead of
 the whole spec. This is a separate change, in `@genara-io/sync` (`RequestSync`) and code-generator-service.
 
 ## Command line

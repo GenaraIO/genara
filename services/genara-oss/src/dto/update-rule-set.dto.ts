@@ -1,20 +1,20 @@
-import { IsString, IsOptional, IsArray } from 'class-validator';
+import { IsString, ValidateIf, IsArray } from 'class-validator';
 
 
 export class UpdateRuleSet {
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   name?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   fieldType?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   description?: string;
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   constraints?: unknown;
-  @IsString()
+  @IsString({ each: true })
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   suggestFor?: string[];
 }

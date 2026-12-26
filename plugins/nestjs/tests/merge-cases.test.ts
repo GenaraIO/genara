@@ -1,58 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
-import { renderService } from '../src/template/render';
-import { appModuleTs } from '../src/app-module';
 import { packageJson } from '../src/package-json';
-import { serviceTs } from '../src/service-ts';
 
 /**
- * Since 2026-08-26 this plugin writes the three files that other plugins merge into itself.
- * Before, it harvested them from the template and trimmed them.
- * The parity suite in code-generator-service proves byte equality with the template render.
- * This file holds the two things that suite CANNOT see.
+ * This plugin writes package.json itself; other plugins merge into it.
  */
 
-describe('die drei Merge-Faelle', () => {
-  it('app.module.ts und service.ts haengen nur am Servicenamen', () => {
-    // Both renderers get nothing but the name. That guarantee replaces the trimming.
-    // So a second name must catch everything that varies.
-    for (const [name, pascal, kebab] of [
-      ['billing-api', 'BillingApi', 'billing-api'],
-      ['order-flow', 'OrderFlow', 'order-flow'],
-    ] as const) {
-      const moduleTs = appModuleTs(name);
-      expect(moduleTs).toContain(`import { ${pascal}Controller } from './${kebab}.controller';`);
-      expect(moduleTs).toContain(`providers: [${pascal}Service],`);
-      // Prisma is NOT in here. genara/prisma adds it itself via applyModuleRegistration.
-      expect(moduleTs).not.toContain('PrismaService');
-
-      const service = serviceTs(name);
-      expect(service).toContain(`export class ${pascal}Service {`);
-      expect(service).toContain('constructor() {}');
-      expect(service).not.toContain('PrismaService');
-    }
-  });
-
-  it('package.json ohne Beschreibung ist gueltiges JSON', async () => {
-    // The plugin runs the template for every service, so its crash on a missing description failed the whole export.
-    const spec = structuredClone(MINI_SPEC) as unknown as Record<string, unknown>;
-    delete (spec.services as Record<string, Record<string, unknown>>)['svc-api']!.description;
-
-    const scratch = mkdtempSync(join(tmpdir(), 'merge-cases-'));
-    let templateError = '';
-    try {
-      const tree = renderService({ serviceId: 'svc-api', model: spec as never, plugins: { inputVersion: 1 } });
-      await tree.writeToDisk(scratch);
-    } catch (error) {
-      templateError = String(error);
-    } finally {
-      rmSync(scratch, { recursive: true, force: true });
-    }
-    expect(templateError).toBe('');
-
+describe('package.json', () => {
+  it('package.json ohne Beschreibung ist gueltiges JSON', () => {
     const own = packageJson('billing-api');
     const parsed = JSON.parse(own) as { name: string; description: string };
     expect(parsed.name).toBe('billing-api');

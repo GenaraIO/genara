@@ -1,11 +1,11 @@
-import { IsNumber, IsString, IsOptional, IsArray } from 'class-validator';
+import { IsNumber, IsString, ValidateIf, IsArray } from 'class-validator';
 
 
 export class AnyBundle {
   @IsNumber()
   formatVersion: number;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   entry?: string;
   @IsArray()
   files: unknown[];

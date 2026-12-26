@@ -1,37 +1,37 @@
-import { IsString, IsOptional, IsArray } from 'class-validator';
+import { IsString, ValidateIf, IsArray } from 'class-validator';
 
 
 export class PluginManifest {
   @IsString()
   id: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   name?: string;
   @IsString()
   vendor: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   category?: string;
   @IsString()
   description: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   docsUrl?: string;
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   dependencies?: unknown;
-  @IsString()
+  @IsString({ each: true })
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   ownedPaths?: string[];
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   configPathOptionKey?: string;
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   options?: unknown[];
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   rules?: unknown[];
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   contributes?: unknown;
 }

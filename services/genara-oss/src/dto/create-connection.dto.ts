@@ -1,13 +1,13 @@
-import { IsString, IsOptional } from 'class-validator';
+import { IsString, ValidateIf } from 'class-validator';
 
 
 export class CreateConnection {
   from: unknown;
   to: unknown;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   access?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   flowId?: string;
 }

@@ -58,6 +58,7 @@ describe('render into the project folder', () => {
     await call('POST', `project/${projectId}/services`, { name: 'api' });
     const plan = await renderProjectToFolder(projectId, { pluginsDir: PLUGINS, dryRun: true });
     expect(plan.dryRun).toBe(true);
+    expect(plan.diffs).toEqual([]);
     const missing = await renderProjectToFolder(projectId, { pluginsDir: join(dir, 'empty') });
     expect(bodyOf<unknown>({ body: missing.errors })).toEqual(expect.arrayContaining([expect.stringContaining('genara/monorepo-base')]));
   });
@@ -196,9 +197,10 @@ describe('render after a pin change', () => {
     const pinTo = (version: string) => writeFileSync(specFile, JSON.stringify({ ...spec, plugins: spec.plugins.map((entry) => ({ ...entry, version })) }));
     for (const [into, edit] of [
       [join(dir, 'hand-merge'), (text: string) => `${text}# mine\n`],
-      // A line changed by hand beside one the render adds is no clash; one added at the same place is.
+      // A line changed or added by hand beside one the render adds is no clash; the lines around it replaced by hand are.
       [join(dir, 'hand-beside-merge'), (text: string) => text.replace('node_modules/\n', 'node_modules/ # mine\n')],
-      [join(dir, 'hand-clash'), (text: string) => text.replace('node_modules/\n', 'node_modules/\n# mine\n')],
+      [join(dir, 'hand-added-merge'), (text: string) => text.replace('node_modules/\n', 'node_modules/\n# mine\n')],
+      [join(dir, 'hand-clash'), (text: string) => text.replace('node_modules/\n\n# build output\n', '# mine\n')],
     ] as const) {
       pinTo('1.9.0');
       expect((await syncRenderCommand({ spec: specFile, plugins: old, into })).errors).toEqual([]);

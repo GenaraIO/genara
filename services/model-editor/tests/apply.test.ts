@@ -1,3 +1,4 @@
+import type { Send } from '../src/apply';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'bun:test';
 import { CliError } from '../../../packages/core/src/errors';
@@ -186,6 +187,31 @@ describe('genara model apply', () => {
     const send = async (request: ApiRequest): Promise<unknown> => (request.method === 'GET' && request.path === path ? [{ id: 'e1', name: 'Old', method: 'GET', path: '/a' }] : api.send(request));
     await applyModel(readModelFile('x.yaml', 'endpoints:\n  - {name: New, path: /a}\n'), 'shop', send);
     expect(api.writes.map((write) => `${write.method} ${write.path}`)).toEqual([`PATCH ${path}/e1`]);
+  });
+
+  it('adds an index to a table that is there and keeps those it has, once', async () => {
+    const row = { id: 't1', name: 'loans', columns: [{ id: 'c1', name: 'id' }, { id: 'c2', name: 'book_id' }], indexes: [{ unique: true, columns: [{ columnId: 'c1' }] }] as { unique: boolean; columns: { columnId: string }[] }[] };
+    const bodies: unknown[] = [];
+    const send: Send = async ({ method, path, body }) => {
+      if (method === 'GET') return path.endsWith('/tables') ? [structuredClone(row)] : [{ id: 'b1', name: 'one' }, { id: 'b2', name: 'two' }];
+      bodies.push(body);
+      return Object.assign(row, body);
+    };
+    const line = readModelFile('x.yaml', 'add:\n  - table loans index=book_id\n');
+    await applyModel(line, 'shop', send);
+    const both = [{ unique: true, columns: [{ columnId: 'c1' }] }, { unique: false, columns: [{ columnId: 'c2' }] }];
+    expect(bodies).toEqual([{ indexes: both }]);
+    await applyModel(line, 'shop', send);
+    expect(row.indexes).toEqual(both);
+    await expect(applyModel(readModelFile('x.yaml', 'add:\n  - table loans index=title\n'), 'shop', send)).rejects.toThrow('the table has no column title');
+    await expect(applyModel(readModelFile('x.yaml', 'add:\n  - table authors index=name\n'), 'shop', send)).rejects.toThrow('there is no table authors');
+  });
+
+  it('adds the index of a line to the table a resource of the file makes', () => {
+    const { tables } = readModelFile('x.yaml', 'add:\n  - table loans index=book_id\n  - resource loan bookId:STRING ref=books  note:STRING?\n  - table loans unique=book_id,note\n');
+    expect(tables).toHaveLength(1);
+    expect(tables![0]).toMatchObject({ name: 'loans', columns: ['id:uuid pk', 'book_id:uuid ref=books', 'note:text?'], indexes: [{ unique: false, columns: ['book_id'] }, { unique: true, columns: ['book_id', 'note'] }] });
+    expect(tables![0]).not.toHaveProperty('addsIndexes');
   });
 
   it('creates a table after those it refers to, tables that refer to each other in two steps, and connects the database last', async () => {

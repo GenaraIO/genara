@@ -40,11 +40,11 @@ const tables = { 't-users': users, 't-orders': orders, 't-item': orderItem };
 const model = (schema: string, name: string) => schema.slice(schema.indexOf(`model ${name} {`), schema.indexOf('}\n', schema.indexOf(`model ${name} {`)) + 1);
 
 describe('renderSchema', () => {
-  it('writes only the generator, datasource and the user section without a database', () => {
+  it('writes only the generator and the datasource without a database', () => {
     const schema = renderSchema([], tables, databases);
     expect(schema).not.toContain('model ');
     expect(schema).toStartWith('generator client {');
-    expect(schema).toEndWith('//User Defined Code Section, You can edit this');
+    expect(schema).toEndWith('}\n');
   });
 
   it('renders only the tables of the database, sorted by name, with @@map', () => {

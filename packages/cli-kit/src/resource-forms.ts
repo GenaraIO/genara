@@ -13,7 +13,7 @@ const RESOURCE_KEYS = ['name', 'path', 'description', 'service', 'database', 'fi
 const ENDPOINTS = ['create', 'list', 'get', 'update', 'delete'];
 
 export const RESOURCE_HINT =
-  "A field is written as in a data type, then what it is besides: unique, ref=<table>, on-delete=cascade, default=<value>, filter (the list can be filtered by it), fixed (an update cannot change it), readonly (the service sets it) or computed (in the answer, no column): 'authorId:STRING ref=authors filter', 'state:ArticleState default=draft readonly'.";
+  "A field is written as in a data type, then what it is besides: unique, ref=<table>, on-delete=cascade (set-null, restrict, no-action), default=<value>, filter (the list can be filtered by it), fixed (an update cannot change it), readonly (the service sets it) or computed (in the answer, no column): 'authorId:STRING ref=authors filter', 'state:ArticleState default=draft readonly'.";
 
 const refuse = (message: string, hint = RESOURCE_HINT): CliError => new CliError('usage', message, hint);
 
@@ -28,6 +28,26 @@ function buildPlural(name: string): string {
   if (/[^aeiou]y$/.test(name)) return `${name.slice(0, -1)}ies`;
   // A hissing sound at the end.
   return /(s|x|z|ch|sh)$/.test(name) ? `${name}es` : `${name}s`;
+}
+
+// The plurals buildPlural makes with es: addresses, boxes, branches, dishes; not caches, whose e is its own.
+const PLURAL_ES = /(ss|x|zz|sh|(?<!\bca)ch)es$/;
+// A word on us: buses, statuses; not houses, causes.
+const PLURAL_US = /(?<![oa])uses$/;
+
+// Words whose singular ends in ie, and those that are their own plural.
+const SINGULAR_IE = /\b(mov|cook|calor|zomb)ies$/;
+const UNCHANGED = /\b(series|species|news)$/;
+
+/** The singular of the last word, the way back from its plural; a word that is no plural stays: address, status, analysis. */
+export function buildSingular(name: string): string {
+  if (UNCHANGED.test(name)) return name;
+  if (SINGULAR_IE.test(name)) return name.slice(0, -1);
+  // categories is category.
+  if (/[^aeiou]ies$/.test(name)) return name.replace(/ies$/, 'y');
+  if (PLURAL_ES.test(name) || PLURAL_US.test(name)) return name.slice(0, -2);
+  // One s at the end, not the ss, us or is.
+  return /[^siu]s$/.test(name) ? name.slice(0, -1) : name;
 }
 
 const FLAGS = ['unique', 'filter', 'fixed', 'readonly', 'computed'] as const;
@@ -119,8 +139,7 @@ export function expandResource(entry: Entry): ResourceParts {
   const unknown = Object.keys(entry).filter((key) => !RESOURCE_KEYS.includes(key));
   if (unknown.length > 0) throw refuse(`unknown key ${unknown.join(', ')}`, `The keys of resources: ${RESOURCE_KEYS.join(', ')}.`);
   const singular = kebab(String(entry.name));
-  // One s at the end, not the ss, us or is of address, bonus and analysis; the suggestion turns ies into y and drops the s.
-  if (entry.path === undefined && /[^siu]s$/.test(singular)) throw refuse(`write the name in the singular, such as ${singular.replace(/ies$/, 'y').replace(/s$/, '')}`, `The path and the table get the plural. When ${singular} is the singular, give the path as well: path: /${singular}.`);
+  if (entry.path === undefined && buildSingular(singular) !== singular) throw refuse(`write the name in the singular, such as ${buildSingular(singular)}`, `The path and the table get the plural. When ${singular} is the singular, give the path as well: path: /${singular}.`);
   const path = readPath(entry);
   const last = path.split('/').filter(Boolean).at(-1);
   if (!last || last.startsWith(':')) throw refuse(`the path ${path} must end with the name of the resource`, 'Such as /articles.');

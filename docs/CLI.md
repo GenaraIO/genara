@@ -9,7 +9,7 @@ the way kubectl runs its plugins. Install only the extensions you need:
 | `@genara-io/render-sync` | `login`, `logout`, `link`, `pull`, `watch`, `conflicts`, `resolve`: render a project into its folder, local or on the Genara platform |
 | `@genara-io/local-workspace` | `studio`, `init`, `guide`: the web app, the local database and the guide for agents |
 | `@genara-io/model-editor` | `model <noun> <verb>` on the project of the folder: `model services list`, `model endpoints create`, ... (a local project needs local-workspace, a platform project `genara login`) |
-| `@genara-io/plugin-authoring` | `plugin dev`, `plugin publish`, `plugin list`: plugin authoring |
+| `@genara-io/plugin-authoring` | `plugin dev`, `plugin publish`, `plugin list`, `plugin show`: plugin authoring |
 
 ```sh
 npm install -g @genara-io/cli         # the core, once; then call `genara`, never `npx genara` (an unrelated npm package)
@@ -222,17 +222,29 @@ A bound project answers `{"linked":true,"projectId","slug","name","serviceIds"}`
 ### pull
 
 Renders the linked project once and writes it into its folder (the one with `.genara/project.json`, here or above).
-Your own edits stay, and what the render changed elsewhere in the file is put in, as git merges. Where both changed the
-same lines, the file keeps your version and the place stays open: see [conflicts and resolve](#conflicts-and-resolve). (Before CLI 0.4 this was `genara run`, which still
-works.)
+Your own edits stay, and each line the render changed is put in on its own, wherever that line stands in your file now:
+imports you sorted stay sorted. In a line you edited, only the names the render changed are replaced. Where both changed
+the same name, the file keeps your version and the place stays open: see
+[conflicts and resolve](#conflicts-and-resolve). (Before CLI 0.4 this was `genara run`, which still works.)
+
+- A new line goes behind the line that is in front of it in the render.
+- A line that is in the file more than once is found by its neighbours.
+- A name counts as a whole: `1.2.3` and `./orders` are never changed by half.
+- A block the render removes stays, as a conflict, when you wrote into it.
 
 The backend comes from `.genara/project.json`. A cloud project renders on the platform; a local one renders from the
 local database, through the extension local-workspace. Either way the output, the JSON and the exit codes are the same.
 
 ```sh
 genara pull
+genara pull --dry-run
 genara pull --json
 ```
+
+`--dry-run` shows what the pull would do and writes nothing, no `.rej` and no `.genara/spec.json` either. It names each file
+that would be written, deleted or merged, prints the diff of each file that would change, and shows each place where
+your edit and the render would meet. A new file is only named. The exit code is 0, also with conflicts. The JSON result
+has `dryRun` and `diffs` (`path`, `clash`, `diff`) as well.
 
 Exit code 4 means that a place is open. One left by an earlier pull keeps every later one in conflict until it is
 resolved. The JSON result has `changed`, `written`, `deleted`, `merged` and `conflicts`.
@@ -312,13 +324,24 @@ platform.
 ```sh
 genara install genara/nestjs                              # the latest version, with the plugins it depends on
 genara install genara/nestjs@0.13.0 --services orders     # a version and a scope
-genara install genara/prisma --databases shop --config '{"provider":"postgresql"}'
+genara install genara/prisma --databases shop
+genara install genara/helm --config '{"replicas":2}'       # options; genara plugin show genara/helm lists them
 genara uninstall genara/swagger
 genara ls                                                 # what the project has installed
 ```
 
 `install` on an installed plugin changes it: the version and the options named now, the rest stays. Further options:
 `--cron-jobs`, `--tools`, `--service-config`, `--project`. `genara plugin list` shows the catalog.
+
+### plugin show
+
+Prints what a plugin does and every option it takes, each with its values, its default and what it changes, and the
+`genara install` line that sets one. It reads the registry and needs no login.
+
+```sh
+genara plugin show genara/helm
+genara plugin show helm --json       # the options as JSON; a name alone means genara/<name>
+```
 
 ### plugin publish
 
@@ -562,7 +585,8 @@ endpoints:
 - `callers`, `services` and `connections` only add connections. A line under `disconnect` takes one away.
 - `workloads`: `services` lists the services that run as one process.
 - `tables`: a column is `name:type`, `?` for nullable, then `pk`, `unique`, `ref=<table>` (a foreign key to its primary
-  key, or `ref=<table>.<column>`), `on-delete=cascade` (or `set-null`, `restrict`, `no-action`) or `default=<value>` (SQL; a bare word on a `text` column is quoted). A column as an object takes the same words as keys.
+  key, or `ref=<table>.<column>`), `on-delete=cascade` (or `set-null`, `restrict`, `no-action`; without it a row that is
+  referred to cannot be deleted, and an optional reference is emptied) or `default=<value>` (SQL; a bare word on a `text` column is quoted). A column as an object takes the same words as keys.
 - `data-types`: a field is `name:TYPE`, `[]` for a list, `?` for optional, then rules: `min` and `max` (the length of a
   text, the value of a number, the items of a list), `format=email`, `nullable`, `pattern=…` as the last one, and the
   constraints of `genara model schema fields`. An unknown rule is refused.
@@ -596,8 +620,7 @@ resources:
 - `path` replaces the plural of the name; `service` and `database` are needed when there is more than one.
 - An entry of the file with the name of a generated one replaces it, an endpoint also by its method and path.
 
-With `genara/nestjs` and `genara/prisma` the methods of these endpoints are written as well (option `standardMethods` of
-`genara/prisma`, on in a new project). It reads the model alone, so endpoints and tables written one by one get them too.
+With `genara/nestjs` and `genara/prisma` the methods of these endpoints are written as well. `genara/prisma` reads the model alone, so endpoints and tables written one by one get them too.
 
 The commands take the same lines: `--columns 'id:uuid pk'`, `--fields 'title:STRING min=1'`,
 `--response-data-types '201 Order'`.

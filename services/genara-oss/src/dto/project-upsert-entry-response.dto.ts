@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsBoolean } from 'class-validator';
+import { IsString, ValidateIf, IsBoolean } from 'class-validator';
 
 
 export class ProjectUpsertEntryResponse {
@@ -13,7 +13,7 @@ export class ProjectUpsertEntryResponse {
   @IsString()
   updatedAt: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   serviceId?: string;
   @IsString()
   endpointId: string;

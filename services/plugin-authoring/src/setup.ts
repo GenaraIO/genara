@@ -3,7 +3,6 @@ import { addGlobalOptions, report as reportFailure } from '../../../packages/cli
 
 /**
  * The global options on every command.
- * Your code goes here; the render keeps your edits.
  */
 export function setup(program: Command): void {
   addGlobalOptions(program);

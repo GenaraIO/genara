@@ -1,24 +1,31 @@
-import { IsString, IsOptional, IsArray } from 'class-validator';
+import { IsString, ValidateIf, IsObject, ValidateNested, IsArray } from 'class-validator';
 import { CreateDataTypeDeclaration } from './create-data-type-declaration.dto';
+import { Type } from 'class-transformer';
 import { CreateDataTypeFields } from './create-data-type-fields.dto';
 
 
 export class CreateDataType {
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   description?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   declarationStyle?: string;
-  @IsOptional()
+  @Type(() => CreateDataTypeDeclaration)
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject()
+  @ValidateNested()
   declaration?: CreateDataTypeDeclaration;
   @IsString()
   name: string;
+  @Type(() => CreateDataTypeFields)
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   fields?: CreateDataTypeFields[];
-  @IsString()
+  @IsString({ each: true })
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   baseTypeIds?: string[];
 }

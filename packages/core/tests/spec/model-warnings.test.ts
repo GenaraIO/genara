@@ -113,7 +113,11 @@ describe('findUnusedElements', () => {
 describe('findGraphWarnings', () => {
   it('names the connections no flow draws in one warning, and none once a flow draws them', () => {
     const [warning] = findGraphWarnings(spec({ connections: reaching('db-library') }));
-    expect(warning!.message.split('\n')[0]).toBe('1 connection on no flow. A flow is a drawing that explains to people why the access exists; the code does not need it. To draw one:');
+    expect(warning!.message.split('\n')).toEqual([
+      '1 connection not yet documented by a flow. A flow helps people understand why a connection exists; the code does not need it. To see which, and to draw one:',
+      '  genara model connections list --unflowed',
+      '  genara model flows add <flow> <from> <to>',
+    ]);
     expect(findGraphWarnings(spec({ connections: reaching('db-library'), flows: drawing(listToLibrary) }))).toEqual([]);
   });
 });

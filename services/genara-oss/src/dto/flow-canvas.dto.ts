@@ -1,10 +1,12 @@
-import { IsInt, IsOptional } from 'class-validator';
+import { IsInt, ValidateIf, Min, Max } from 'class-validator';
 
 
 export class FlowCanvas {
   nodes: unknown;
   edges: unknown;
   @IsInt()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
+  @Min(-9007199254740991)
+  @Max(9007199254740991)
   version?: number;
 }

@@ -1,4 +1,4 @@
-import { IsString, IsOptional } from 'class-validator';
+import { IsString, ValidateIf } from 'class-validator';
 
 
 export class PublishedVersion {
@@ -7,7 +7,7 @@ export class PublishedVersion {
   @IsString()
   version: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   artifactHash?: string;
   @IsString()
   outputFingerprint: string;

@@ -2,7 +2,8 @@
 
 The sync of a Genara project folder, for node: what `genara run` does to a folder, as a function that prints nothing.
 The edits of a render land on the files on disk through the project's formatter (prettier, biome or the format
-commands of `.genara/project.json`), hand edits outside them stay. Where both changed the same lines the file keeps its own, and the
+commands of `.genara/project.json`), hand edits outside them stay. Each changed line is looked up wherever it stands, and in
+an edited line only the changed names are replaced. Where both changed the same the file keeps its own, and the
 render's go next to it as `.rej`, a patch that `listConflicts` and `resolvePlaces` read. `.genara/spec.json` records the spec the folder now matches. Files under `genara/tasks/` are never deleted.
 
 ```ts
@@ -19,6 +20,8 @@ const result = await syncFolder({
   platform; the local Studio passes the diff of two local renders.
 - `format`: the format commands and whether this host lets them run (`{ declared: readFormatCommands(root), allowed }`).
   Left out, none run; `false` formats nothing at all.
+- `store: new OverlayStore(new DiskStore(root))` makes it a dry run: nothing is written, and `listDiffs()` of the store
+  then has the diff of each file that would change, and the text of each `.rej`.
 
 Users: `genara run` and `genara watch`, the local render into a folder, git-publisher. The renders and change sets come
 from `@genara-io/engine`. Which interface uses which package: [docs/PACKAGES.md](../../docs/PACKAGES.md).

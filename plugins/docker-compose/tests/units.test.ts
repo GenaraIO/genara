@@ -58,6 +58,9 @@ describe('genara/docker-compose next to groups of services', () => {
   it('builds a group as one container from the folder of the group', async () => {
     const compose = (await render(withGroups([{ name: 'core', serviceIds: ['svc-api', 'svc-report'] }]))).read(COMPOSE)!;
     expect(compose).toContain('build: ../../services/core');
+    // The program of the workload reads HOST; a service on its own listens everywhere already.
+    expect(compose.split('HOST: "0.0.0.0"')).toHaveLength(2);
+    expect(compose.slice(compose.indexOf('build: ../../services/core'))).toContain('HOST: "0.0.0.0"');
     expect(compose).not.toContain('build: ../../services/billing-api');
   });
 });

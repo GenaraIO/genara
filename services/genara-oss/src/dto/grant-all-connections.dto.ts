@@ -1,4 +1,4 @@
-import { IsString, IsOptional } from 'class-validator';
+import { IsString, ValidateIf } from 'class-validator';
 
 
 export class GrantAllConnections {
@@ -6,6 +6,6 @@ export class GrantAllConnections {
   @IsString()
   serviceId: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   flowId?: string;
 }

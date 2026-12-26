@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { runStack, stubSpec, workloadsOf } from '@genara-io/plugin-testing';
+import { runStack, stubSpec, withDatabase, workloadsOf } from '@genara-io/plugin-testing';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
 import nestManifestJson from '@genara/nestjs/plugin.json';
@@ -20,7 +20,8 @@ const manifest = load(manifestJson);
 
 // MONEY field wanted by genara/extended-types is out of scope here: the apps are what counts.
 const withGroups = (groups: { name: string; serviceIds: string[] }[], scope: string[] = []) => {
-  const spec = structuredClone(threeServiceSpec());
+  // Every service reaches the one database.
+  const spec = ['svc-api', 'svc-report', 'svc-web'].reduce((all, id) => withDatabase(all, id, 'billing'), structuredClone(threeServiceSpec()) as unknown as Parameters<typeof withDatabase>[0]);
   delete (spec.endpointResponseDataTypeAssociations as Record<string, unknown>)['era-4'];
   return {
     ...spec,

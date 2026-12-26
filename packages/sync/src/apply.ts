@@ -1,5 +1,6 @@
-import { addToEdited } from '@genara-io/plugin-sdk';
+import { addToEdited, sha256 } from '@genara-io/plugin-sdk';
 import { applyChangeSet, changedRegions, linesOf, mergeLines, type ChangeOp, type ChangeSet, type Conflict, type FileStore } from '@genara-io/engine';
+import { fitLines } from './fit-lines';
 import type { RenderPair } from './format-sync';
 import { buildEditPlaces, buildPlaces, formatDeleted, formatPlaces, formatRenamed, REJECT_SUFFIX, type Place } from './reject';
 
@@ -38,17 +39,19 @@ type Merged = { content: string; places: Place[] };
 function mergeFile(op: ChangeOp, own: string | undefined, render: RenderPair | undefined): Merged | null {
   if (op.op === 'create' && own !== undefined && !own.includes('\0') && !op.content.includes('\0')) return { content: own, places: buildCreatePlaces(own, op.content) };
   if (op.op !== 'edit' || !render || own === undefined) return null;
-  const grown = TYPESCRIPT.test(op.path) ? addToEdited(own, render.before, render.after) : null;
+  const { base, mine } = fitLines(render.before, own, render.after);
+  const grown = TYPESCRIPT.test(op.path) ? addToEdited(mine, base, render.after) : null;
   if (grown !== null) return { content: grown, places: [] };
-  const { content, clashes } = mergeLines(render.before, own, render.after);
+  const { content, clashes } = mergeLines(base, mine, render.after);
   return { content, places: buildPlaces(content, clashes) };
 }
 
 /**
  * Applies the server's edits to the files on disk. A file whose hand edits lie outside the edited blocks keeps them and is
- * reported as drifted. Where the text around an edit changed, a TypeScript file still gets new members and parameters of
- * its classes, and any file whatever the hand edits did not touch (`renders` holds both renders). What is left are the
- * conflicts: there the file keeps its own version, and `places` holds the render's.
+ * reported as drifted. Where the text around an edit changed (`renders` holds both renders), each changed line that is still
+ * there is taken on its own, then a TypeScript file gets new members and parameters of its classes, and any file whatever
+ * the hand edits did not touch. What is left are the conflicts: there the file keeps its own version, and `places` holds
+ * the render's.
  */
 export function applyDiff(store: FileStore, changeSet: ChangeSet, renders: ReadonlyMap<string, RenderPair> = new Map()): ApplyDiffResult {
   const ops = changeSet.ops.filter((op) => !(op.op === 'delete' && op.path.startsWith(KEPT_PREFIX)));
@@ -59,10 +62,23 @@ export function applyDiff(store: FileStore, changeSet: ChangeSet, renders: Reado
     if (content !== null) before.set(path, content);
   }
 
-  const misplaced = new Set(ops.flatMap((op) => (op.op === 'edit' && before.has(op.path) && !fitsLines(before.get(op.path)!, op) ? [op.path] : [])));
-  const applied = applyChangeSet(before, { ops: ops.filter((op) => op.op !== 'edit' || !misplaced.has(op.path)) });
+  // With both renders at hand an edited file takes the change line by line; the blocks are for what that leaves open.
+  const fitted = new Map<string, string>();
+  for (const op of ops) {
+    if (op.op !== 'edit') continue;
+    const [own, render] = [before.get(op.path), renders.get(op.path)];
+    if (own === undefined || render === undefined || sha256(own) === op.expectedSha256) continue;
+    const { base, mine } = fitLines(render.before, own, render.after);
+    if (base === render.after) fitted.set(op.path, mine);
+  }
+  const misplaced = new Set(ops.flatMap((op) => (op.op === 'edit' && before.has(op.path) && !fitted.has(op.path) && !fitsLines(before.get(op.path)!, op) ? [op.path] : [])));
+  const applied = applyChangeSet(before, { ops: ops.filter((op) => op.op !== 'edit' || (!misplaced.has(op.path) && !fitted.has(op.path))) });
   const files = new Map(applied.files);
   const drifted = [...applied.drifted];
+  for (const [path, content] of fitted) {
+    files.set(path, content);
+    if (content !== before.get(path)) drifted.push(path);
+  }
   const places = new Map<string, Place[]>();
   const unfit: Conflict[] = [...applied.conflicts, ...[...misplaced].map((path): Conflict => ({ path, reason: 'search-not-found' }))];
   const conflicts = unfit.filter(({ path }) => {

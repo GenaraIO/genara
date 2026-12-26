@@ -61,11 +61,11 @@ describe('genara/zod', () => {
     expect(pipe).not.toContain("from 'zod'");
 
     // And the controller reaches for it — a pipe nobody instantiates would validate nothing.
-    expect(store.read('services/billing-api/src/billing-api.controller.ts')).toContain(
+    expect(store.read('services/billing-api/src/customers/customers.controller.ts')).toContain(
       'new SchemaValidationPipe(customerSchema)',
     );
     // The type is inferred, so a plain import of it in a decorated signature fails the build (TS1272).
-    expect(store.read('services/billing-api/src/billing-api.controller.ts')).toContain("import { type Customer, customerSchema } from './dto/customer.dto';");
+    expect(store.read('services/billing-api/src/customers/customers.controller.ts')).toContain("import type { Customer } from '../dto/customer.dto';");
   });
 
   it('adds the zod dependency', async () => {

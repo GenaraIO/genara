@@ -121,7 +121,7 @@ describe('genara/nestjs health routes', () => {
     const result = await runStack(store, stack(undefined, specData));
     expect(result.errors).toEqual([]);
     expect(store.read('services/Song Service/src/app.module.ts')).toContain('imports: [HealthModule]');
-    expect(store.read('services/Song Service/src/song-service.controller.ts')).toContain('SongServiceController');
+    expect(store.read('services/Song Service/src/invoices/invoices.controller.ts')).toContain('InvoicesController');
     expect(store.read('services/Song Service/package.json')).toContain('"name": "song-service"');
     expect(store.list().filter((path) => path.startsWith('services/song-service/'))).toEqual([]);
   });

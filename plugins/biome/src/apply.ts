@@ -6,8 +6,10 @@ const BIOME_VERSION = '2.6.11';
 export default definePlugin({
   async apply(ctx) {
     const own = referenceOf(ctx, 'genara/biome');
+    // Without a scope of its own it follows genara/nestjs: a service of another framework has no app to join.
+    const scope = own?.serviceIds?.length ? own.serviceIds : referenceOf(ctx, 'genara/nestjs')?.serviceIds;
     for (const unit of buildAppUnits(ctx)) {
-      if (!inScope(unit, own?.serviceIds)) continue;
+      if (!inScope(unit, scope)) continue;
       const { semicolons, singleQuote, indentWidth, trailingCommas } = optionsFor(ctx, own, unit);
       const config = {
         $schema: `https://biomejs.dev/schemas/${BIOME_VERSION}/schema.json`,

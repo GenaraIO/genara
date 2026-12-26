@@ -33,8 +33,8 @@ function buildSpec(rows: Row[]): Spec {
   } as unknown as Spec;
 }
 
-const stack = (specData: Spec, options: Record<string, unknown> = { resources: true }, extra: StackInput['plugins'] = []): StackInput => ({
-  plugins: [{ manifest: load(manifestJson), module, config: { options: options as never } }, ...extra],
+const stack = (specData: Spec, extra: StackInput['plugins'] = []): StackInput => ({
+  plugins: [{ manifest: load(manifestJson), module }, ...extra],
   services: [{ id: 'svc-api' }],
   spec: stubSpec(),
   specData,
@@ -83,14 +83,12 @@ export class InvoicesController {
   }
 }
 `);
-    // No import but the one of the class: a method added later must not need one that is gone.
+    // Nothing to take out before the logic goes in.
     expect(store.read(`${APP}/src/customers/customers.service.ts`)).toBe(`import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class CustomersService {
-  async deleteCustomer(id: string): Promise<void> {
-    throw new Error('DELETE /customers/:id is not implemented');
-  }
+  async deleteCustomer(id: string): Promise<void> {}
 }
 `);
     expect(store.read(`${APP}/src/customers/customers.controller.ts`)).toContain("  @Delete('/customers/:id')\n  @HttpCode(204)\n");
@@ -110,16 +108,6 @@ export class CustomersService {
     expect(readme).not.toContain('billing-api.service.ts');
     // Rules for an agent are no part of a NestJS app.
     expect(store.read(`${APP}/CLAUDE.md`)).toBeNull();
-  });
-
-  it('keeps one controller and one service without the option, for a project from before it, and for a service that turns it off', async () => {
-    const before = await render(stack(SHOP, {}));
-    expect(before.read(`${APP}/src/billing-api.controller.ts`)).toContain('Your code comes here');
-    expect(before.read(`${APP}/src/billing-api.guard.ts`)).not.toBeNull();
-    expect(before.list().filter((path) => path.includes('/invoices/'))).toEqual([]);
-    expect((await render(stack(SHOP, { resources: false }))).snapshot()).toEqual(before.snapshot());
-    const own = { ...SHOP, plugins: [{ id: 'genara/nestjs', version: '0.13.0', enabled: true, configuration: {}, serviceIds: [], serviceConfiguration: { 'svc-api': { options: { resources: false } } } }] } as unknown as Spec;
-    expect((await render(stack(own))).read(`${APP}/src/billing-api.service.ts`)).not.toBeNull();
   });
 
   it('takes the folder from the first part of the path that names something', () => {
@@ -142,7 +130,7 @@ export class CustomersService {
     expect(controller).toContain('constructor(private readonly new_: NewService) {}');
     // Both a :body in the path and a request body.
     expect(controller).toContain('return this.new_.put(body2, body);');
-    expect(store.read(`${APP}/src/new/new.service.ts`)).toContain('async put(body2: string, body: Invoice): Promise<unknown> {');
+    expect(store.read(`${APP}/src/new/new.service.ts`)).toContain('async put(body2: string, body: Invoice): Promise<unknown> {}');
   });
 
   it('writes a service without a controller for a service that has no endpoints', async () => {
@@ -154,13 +142,9 @@ export class CustomersService {
   it('hands a schema to a pipe at the parameter and imports the type of an answer as a type', async () => {
     const typed = structuredClone(SHOP) as Spec;
     (typed.dataTypes['dt-invoice'] as { declarationStyle?: string }).declarationStyle = 'zod';
-    const controller = (await render(stack(typed, { resources: true }, [{ manifest: load(zodManifestJson), module: zodModule }]))).read(`${APP}/src/invoices/invoices.controller.ts`)!;
+    const controller = (await render(stack(typed, [{ manifest: load(zodManifestJson), module: zodModule }]))).read(`${APP}/src/invoices/invoices.controller.ts`)!;
     expect(controller).toContain("import { SchemaValidationPipe } from '../pipes/schema-validation.pipe';");
     expect(controller).toContain("import type { Invoice } from '../dto/invoice.dto';");
     expect(controller).toMatch(/createInvoice\(\s*@Body\(new SchemaValidationPipe\(\w+\)\) body: Invoice/);
-  });
-
-  it('is on for a new installation only', () => {
-    expect(manifestJson.contributes.options.find((option) => option.key === 'resources')).toMatchObject({ default: false, initial: true });
   });
 });

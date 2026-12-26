@@ -15,7 +15,6 @@ datasource db {
 }
 `;
 
-const FOOTER = '//User Defined Code Section, You can edit this';
 
 type Tables = Record<string, Table>;
 type Databases = Record<string, { name: string }>;
@@ -139,7 +138,7 @@ function renderModelBlock(table: Table, links: Link[], logical: Link[], database
  * a database in another file stays a plain column. Without a database only the generator and datasource remain.
  */
 export function renderSchema(databaseIds: readonly string[] | undefined, tables: Tables, databases: Databases, enums: Enums = {}): string {
-  if (databaseIds === undefined) return HEADER + FOOTER;
+  if (databaseIds === undefined) return HEADER;
   const { own, links, logical, plan } = planGroup(databaseIds, tables, enums);
-  return HEADER + plan.blocks + own.map(([id, table]) => renderModelBlock(table, links, logical, databases, id, tables, plan)).join('') + FOOTER;
+  return HEADER + plan.blocks + own.map(([id, table]) => renderModelBlock(table, links, logical, databases, id, tables, plan)).join('');
 }

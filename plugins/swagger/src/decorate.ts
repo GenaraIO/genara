@@ -1,4 +1,4 @@
-import { applyDecorators, type AppUnit, type EndpointSource, inUnit, type PluginContext, readElements, type ResolvedEndpoint, type ResolvedResponse, resolveServiceEndpoints } from '@genara-io/plugin-sdk';
+import { applyDecorators, type AppUnit, type EndpointSource, HELPERS, inUnit, type PluginContext, readElements, type ResolvedEndpoint, type ResolvedResponse, resolveServiceEndpoints } from '@genara-io/plugin-sdk';
 import { kebabCase, pascalCase } from '@genara-io/genarajs';
 import { addImport } from './add-import.js';
 
@@ -47,9 +47,13 @@ export function buildDtoImportPath(controllerPath: string, unit: AppUnit): strin
   return depth === 0 ? './dto' : `${'../'.repeat(depth)}dto`;
 }
 
-/** `@ApiOperation` with the spec name and one `@ApiResponse` per status on every route of a standalone app's controllers. */
+/** `@ApiOperation` with the spec name and one `@ApiResponse` per status on every route of an app's controllers. */
 export async function decorateControllers(ctx: PluginContext, unit: AppUnit): Promise<void> {
-  const endpoints = unit.serviceIds.flatMap((serviceId) => resolveServiceEndpoints(ctx.specData as EndpointSource, serviceId));
+  // The routes of a workload start with the name of their service.
+  const endpoints = unit.serviceIds.flatMap((serviceId) => {
+    const prefix = unit.grouped ? HELPERS.kebab(ctx.specData.services[serviceId]?.name ?? '') : '';
+    return resolveServiceEndpoints(ctx.specData as EndpointSource, serviceId).map((ep) => ({ ep, prefix }));
+  });
   if (endpoints.length === 0) return;
 
   const classes = new Map<string, boolean>();
@@ -71,8 +75,8 @@ export async function decorateControllers(ctx: PluginContext, unit: AppUnit): Pr
     const scopes: Record<string, Scope> = {};
     const statuses = new Set<number>();
     const dtos = new Set<string>();
-    for (const ep of endpoints) {
-      const memberId = byRoute.get(normalizeRoute(ep.method, buildPath(ep)))?.shift();
+    for (const { ep, prefix } of endpoints) {
+      const memberId = byRoute.get(normalizeRoute(ep.method, prefix, buildPath(ep)))?.shift();
       if (memberId === undefined) continue;
       const scope: Scope = { routed: true, operation: `{ operationId: ${JSON.stringify(ep.name)} }` };
       const responses: ResolvedResponse[] = [...(ep.success === undefined ? [] : [ep.success]), ...ep.others];

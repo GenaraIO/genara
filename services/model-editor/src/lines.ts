@@ -1,3 +1,4 @@
+import { buildSingular } from '../../../packages/cli-kit/src/resource-forms';
 import { CliError } from '../../../packages/core/src/errors';
 
 // The one language of the model. Each line says one thing, and it is the same line as words of the command
@@ -129,19 +130,20 @@ export function nameEndpoint(method: string, path: string): string {
   const words = parts.filter((part) => !part.startsWith(':')).map((part) => part.replace(/[-_]+/g, ' '));
   const last = words.at(-1);
   if (last === undefined) return `${method.toLowerCase()} root`;
-  // One s at the end, not the ss, us or is of address, bonus and analysis.
-  const one = (word: string): string => (/ies$/.test(word) ? word.replace(/ies$/, 'y') : /[^siu]s$/.test(word) ? word.slice(0, -1) : word);
-  const owners = words.slice(0, -1).map(one);
+  const owners = words.slice(0, -1).map(buildSingular);
   const isItem = parts.at(-1)!.startsWith(':');
   // /orders/:id/publish is something done to an order, /orders/:id/lines are things of it.
-  const isAction = !isItem && parts.length > 1 && parts.at(-2)!.startsWith(':') && one(last) === last;
+  const isAction = !isItem && parts.length > 1 && parts.at(-2)!.startsWith(':') && buildSingular(last) === last;
   if (isAction && method !== 'GET') return [last, ...owners].join(' ');
-  const verb = { GET: isItem || one(last) === last ? 'get' : 'list', POST: 'create', PUT: 'replace', PATCH: 'update', DELETE: 'delete' }[method] ?? method.toLowerCase();
-  return [verb, ...owners, verb === 'list' ? last : one(last)].join(' ');
+  const verb = { GET: isItem || buildSingular(last) === last ? 'get' : 'list', POST: 'create', PUT: 'replace', PATCH: 'update', DELETE: 'delete' }[method] ?? method.toLowerCase();
+  return [verb, ...owners, verb === 'list' ? last : buildSingular(last)].join(' ');
 }
 
 /** Marks an endpoint whose name was not written: one that is there keeps its own. */
 export const NAME_IS_MADE = 'nameIsMade';
+
+/** Marks a table line without columns: its indexes join those of the table that is there. */
+export const ADDS_INDEXES = 'addsIndexes';
 
 function readAnswers(words: Words): string[] {
   const answers: string[] = [];
@@ -212,7 +214,7 @@ export const KINDS: Kind[] = [
     write: (row) => [String(row.name), ...(row.baseUrl ? [String(row.baseUrl)] : []), ...about(row)],
   },
   {
-    word: 'database', resource: 'databases', rule: 'name [ "relational" | "collection" ]', example: 'database shop relational',
+    word: 'database', resource: 'databases', rule: 'name [ "relational" | "collection" ]  (* name: 2 to 63 of a-z 0-9 -, a letter first, no - last *)', example: 'database shop relational',
     read: (words) => ({ name: words.take('name'), kind: words.next()?.replace(/^document$/, 'collection') ?? 'relational' }),
     write: (row) => [String(row.name), String(row.kind ?? 'relational'), ...about(row)],
   },
@@ -239,10 +241,13 @@ export const KINDS: Kind[] = [
     write: (row, names) => [String(row.name), ...about(row), ...entriesOf(row.fields).map((field) => writeField(field, names))],
   },
   {
-    word: 'table', resource: 'tables', rule: 'name [ "database=" name ] { ( "unique=" | "index=" ) column { "," column } } column { column }', example: 'table order_tags id:uuid pk  order_id:uuid ref=orders on-delete=cascade  name:text',
+    word: 'table', resource: 'tables', rule: 'name [ "database=" name ] { ( "unique=" | "index=" ) column { "," column } } { column }  (* without a column: adds the indexes to a table that is there *)', example: 'table order_tags id:uuid pk  order_id:uuid ref=orders on-delete=cascade  name:text',
     read: (words) => {
       const indexes = [...(words.all.unique ?? []).map((columns) => ({ unique: true, columns: columns.split(',') })), ...(words.all.index ?? []).map((columns) => ({ unique: false, columns: columns.split(',') }))];
-      return given({ name: words.take('name'), database: words.options.database, columns: words.takeFields(), indexes: indexes.length > 0 ? indexes : undefined });
+      const name = words.take('name');
+      const columns = words.takeFields();
+      if (columns.length === 0 && indexes.length === 0) throw words.refuse(`table: ${name} has no column`);
+      return given({ name, database: words.options.database, ...(columns.length > 0 ? { columns } : { [ADDS_INDEXES]: true }), indexes: indexes.length > 0 ? indexes : undefined });
     },
     hasMore: (row) =>
       entriesOf(row.foreignKeys).some((key) => entriesOf(key.columnIds).length > 1 || key.onDelete === 'NoAction') || entriesOf(row.indexes).some((index) => entriesOf(index.columns).some((column) => column.direction === 'desc'))
@@ -411,13 +416,15 @@ end     = "World" | "Signed in" | actor | service | method path | function | eve
 field   = name ":" fieldtype [ "[]" ] [ "?" ] { rule } ;     (* [] a list, ? may be left out *)
 fieldtype = "STRING" | "INTEGER" | "DOUBLE" | "BOOLEAN" | "DATE" | type | enum ;
 rule    = "min=" n | "max=" n | "format=" ( "email" | "url" | "uuid" | "date" ) | "nullable" | "pattern=" regex
-        | in a resource also: "unique" | "ref=" table | "on-delete=cascade" | "default=" value | "filter" | "fixed" | "readonly" | "computed" ;
-column  = name ":" columntype [ "?" ] { "pk" | "unique" | "ref=" table | "on-delete=cascade" | "default=" value } ;
+        | in a resource also: "unique" | "ref=" table [ ondelete ] | "default=" value | "filter" | "fixed" | "readonly" | "computed" ;
+ondelete = "on-delete=" ( "cascade" | "set-null" | "restrict" | "no-action" ) ;
+          (* left out: a row that is referred to cannot be deleted, that answers 409; an optional reference, ref= with ?, is emptied instead *)
+column  = name ":" columntype [ "?" ] { "pk" | "unique" | "ref=" table [ ondelete ] | "default=" value } ;
 columntype = "text" | "uuid" | "integer" | "bigint" | "boolean" | "decimal" | "float8" | "timestamptz" | "date" | "jsonb" ;
 
 A resource is a thing that is stored and served: its table, its types <Name>Input, <Name>Update and <Name>, and the
 endpoints to create, list, get, update and delete it. filter: the list can be filtered by it; fixed: no update changes it;
-readonly: the service sets it; computed: in the answer only.
+readonly: the service sets it, so it needs default= or ?; computed: in the answer only.
 
 Examples, one per kind:
 ${KINDS.map((kind) => `  add ${kind.example}`).join('\n')}

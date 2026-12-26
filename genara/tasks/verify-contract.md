@@ -11,7 +11,7 @@ in code you own and keep the project's tests green.
 1. Read `genara/CONTRACT.md` top to bottom.
 2. For every endpoint, find its route and handler in the code. Check method, path, request and response shape.
 3. For every data type, enum and table, find its class, schema or migration. Check the fields.
-4. For every process, workflow and scheduled job, find the code that does what the line says.
+4. For every function, flow and scheduled job, find the code that does what the line says.
 5. Look the other way: list routes, tables and jobs in the code that the contract does not name.
 
 ## Report

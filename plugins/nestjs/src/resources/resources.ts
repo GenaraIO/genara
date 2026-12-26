@@ -16,7 +16,7 @@ export type Resource = {
 };
 
 // Folders and classes this plugin and others write into an app: src/health, PrismaService, KafkaService.
-const RESERVED = new Set(['config', 'decorators', 'dto', 'filters', 'health', 'kafka', 'pipes', 'prisma', 'utils']);
+const RESERVED = new Set(['access-control', 'config', 'decorators', 'dto', 'filters', 'health', 'kafka', 'pipes', 'prisma', 'utils']);
 
 // A leading part that names no resource: `api`, or a version such as `v1`.
 const PREFIX = /^(api|v\d+)$/i;
@@ -27,6 +27,12 @@ function pickFolder(path: PathSegment[], serviceName: string): string {
   const folder = named ?? HELPERS.kebab(serviceName);
   return RESERVED.has(folder) ? `${folder}-resource` : folder;
 }
+
+/** The folder of a service in a workload, below src next to those of the plugins. */
+export const pickServiceFolder = (serviceName: string): string => {
+  const folder = HELPERS.kebab(serviceName);
+  return RESERVED.has(folder) ? `${folder}-service` : folder;
+};
 
 // Nest takes the first route that matches: /tickets/search has to come before /tickets/:id.
 const buildRouteOrder = (endpoint: ResolvedEndpoint): string => endpoint.path.map((segment) => ('text' in segment ? '0' : '1')).join('');

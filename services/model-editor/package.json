@@ -5,10 +5,10 @@
   "private": true,
   "type": "module",
   "bin": {
-    "genara-model": "dist/bin/model.js",
     "genara-install": "dist/bin/install.js",
-    "genara-uninstall": "dist/bin/uninstall.js",
-    "genara-ls": "dist/bin/ls.js"
+    "genara-ls": "dist/bin/ls.js",
+    "genara-model": "dist/bin/model.js",
+    "genara-uninstall": "dist/bin/uninstall.js"
   },
   "scripts": {
     "build": "bun build src/main.ts src/bin/*.ts --target node --root src --outdir dist",

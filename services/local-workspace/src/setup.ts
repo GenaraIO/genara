@@ -3,7 +3,6 @@ import { addGlobalOptions, hideCommand, report as reportFailure } from '../../..
 
 /**
  * The global options on every command; studio api, studio render-project and studio changes are for the other extensions, not in the help.
- * Your code goes here; the render keeps your edits.
  */
 export function setup(program: Command): void {
   addGlobalOptions(program);

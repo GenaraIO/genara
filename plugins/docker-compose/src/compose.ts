@@ -181,6 +181,8 @@ const serviceBlock = (workload: Workload & { dir?: string; grouped?: boolean }, 
     `    tmpfs: ["/tmp"]`,
     `    environment:`,
     `      PORT: "${workload.port}"`,
+    // The program of a workload listens on loopback without it, where no other container reaches it.
+    ...(workload.grouped === true ? [`      HOST: "0.0.0.0"`] : []),
   ];
 
   for (const target of targets) {

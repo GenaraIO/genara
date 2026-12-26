@@ -137,7 +137,7 @@ The command line is a small core plus extensions, each its own npm package for N
 | `@genara-io/local-workspace` | `studio`, `init`, `guide`: the web app and the local database |
 | `@genara-io/model-editor` | `model services list`, `model endpoints create`, …, `install`, `uninstall`, `ls`: edit the model of the project folder and its plugins, local or on the platform |
 | `@genara-io/render-sync` | `login`, `logout`, `link`, `pull`, `watch`, `conflicts`, `resolve`: render a project into its folder, local or on the Genara platform |
-| `@genara-io/plugin-authoring` | `plugin dev`, `plugin publish`, `plugin list`: plugin authoring |
+| `@genara-io/plugin-authoring` | `plugin dev`, `plugin publish`, `plugin list`, `plugin show`: plugin authoring |
 
 To install your own build of a checkout instead:
 
@@ -258,6 +258,7 @@ genara login --pat <token>       # sign in to the Genara platform
 genara plugin publish --scan ./plugins  # push every plugin below ./plugins to the registry
 genara plugin dev                # render a spec with the plugin of this folder, on every change
 genara plugin list [search]      # the plugins of the catalog
+genara plugin show genara/helm   # what one does and the options it takes
 genara guide                     # how a coding agent builds with Genara
 genara help [command]            # every option, with examples
 ```

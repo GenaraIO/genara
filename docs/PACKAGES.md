@@ -33,7 +33,7 @@ uses it, so a feature is written once.
 | Request and response schemas of the local API | `packages/core` (`schemas/`) | – | the web app (`@core/schemas`) | – | – |
 | Folder pointer and credentials (`.genara/project.json`, `credentials.json`) | `packages/core` (`config`) | every command | – | – | – |
 | Trust of format commands and plugins on this computer | `packages/core` (`plugins/trust`, `sync/formatter`) | `genara pull`, `genara plugin dev` | render | – (a platform host decides itself) | – |
-| Plugin registry: catalog, publish | `packages/core` (`plugins/registry`, `plugins/bundle`) | `genara plugin list`, `genara plugin publish` | – | – | `scripts/build-catalog.ts` |
+| Plugin registry: catalog, publish | `packages/core` (`plugins/registry`, `plugins/bundle`) | `genara plugin list`, `genara plugin show`, `genara plugin publish` | – | – | `scripts/build-catalog.ts` |
 | REST client of the platform, output, prompts, help | `packages/cli-kit` | every command | – | – | – |
 
 ## The sync for a host outside this repository

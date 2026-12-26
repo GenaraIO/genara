@@ -1,28 +1,28 @@
-import { IsString, IsOptional, IsBoolean, IsArray } from 'class-validator';
+import { IsString, ValidateIf, IsBoolean, IsArray } from 'class-validator';
 
 
 export class CreateVariable {
   @IsString()
   key: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   value?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   kind?: string;
   @IsBoolean()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   appliesToFutureServices?: boolean;
-  @IsString()
+  @IsString({ each: true })
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   serviceIds?: string[];
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   overrides?: unknown;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   fileName?: string;
   @IsBoolean()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   masked?: boolean;
 }

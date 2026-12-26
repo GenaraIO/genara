@@ -59,7 +59,7 @@
     },
     "packages/engine": {
       "name": "@genara-io/engine",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "dependencies": {
         "@genara-io/model": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -172,7 +172,7 @@
     },
     "packages/sync": {
       "name": "@genara-io/sync",
-      "version": "0.1.2",
+      "version": "0.2.0",
       "dependencies": {
         "@genara-io/engine": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -209,7 +209,7 @@
     },
     "plugins/biome": {
       "name": "@genara/biome",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -233,7 +233,7 @@
     },
     "plugins/class-validator": {
       "name": "@genara/class-validator",
-      "version": "1.25.0",
+      "version": "1.25.3",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -283,7 +283,7 @@
     },
     "plugins/docker-compose": {
       "name": "@genara/docker-compose",
-      "version": "1.42.0",
+      "version": "1.43.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -304,7 +304,7 @@
     },
     "plugins/dockerfile": {
       "name": "@genara/dockerfile",
-      "version": "1.32.0",
+      "version": "1.32.2",
       "devDependencies": {
         "@genara-io/engine": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -331,7 +331,7 @@
     },
     "plugins/fastapi": {
       "name": "@genara/fastapi",
-      "version": "1.21.0",
+      "version": "1.22.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -345,7 +345,7 @@
     },
     "plugins/gitlab-ci-yml": {
       "name": "@genara/gitlab-ci-yml",
-      "version": "1.27.0",
+      "version": "1.27.3",
       "devDependencies": {
         "@genara-io/engine": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -358,7 +358,7 @@
     },
     "plugins/helm": {
       "name": "@genara/helm",
-      "version": "1.50.0",
+      "version": "1.51.1",
       "dependencies": {
         "@genara-io/model": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -388,7 +388,7 @@
     },
     "plugins/kafka": {
       "name": "@genara/kafka",
-      "version": "0.18.0",
+      "version": "0.19.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -414,7 +414,7 @@
     },
     "plugins/mongoose": {
       "name": "@genara/mongoose",
-      "version": "0.19.0",
+      "version": "0.20.0",
       "dependencies": {
         "@genara-io/model": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -443,7 +443,7 @@
     },
     "plugins/nestjs": {
       "name": "@genara/nestjs",
-      "version": "0.14.0",
+      "version": "0.18.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
         "typescript": "^5.7.3",
@@ -451,12 +451,23 @@
       "devDependencies": {
         "@genara-io/engine": "workspace:^",
         "@genara-io/plugin-testing": "workspace:^",
+        "@nestjs/authentication": "^1.1.0",
+        "@nestjs/authorization": "^1.0.0",
+        "@nestjs/common": "^12.0.1",
+        "@nestjs/core": "^12.0.1",
+        "@nestjs/platform-express": "^12.0.1",
         "@types/bun": "latest",
+        "class-transformer": "^0.5.1",
+        "class-validator": "^0.15.1",
+        "dotenv": "^17.2.2",
+        "jose": "^6.3.1",
+        "reflect-metadata": "^0.2.2",
+        "rxjs": "^7.8.1",
       },
     },
     "plugins/nextjs": {
       "name": "@genara/nextjs",
-      "version": "0.17.0",
+      "version": "0.18.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -495,7 +506,7 @@
     },
     "plugins/pgvector": {
       "name": "@genara/pgvector",
-      "version": "0.14.0",
+      "version": "0.15.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -522,7 +533,7 @@
     },
     "plugins/prettier": {
       "name": "@genara/prettier",
-      "version": "1.21.0",
+      "version": "1.22.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -535,7 +546,7 @@
     },
     "plugins/prisma": {
       "name": "@genara/prisma",
-      "version": "4.26.0",
+      "version": "4.28.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -602,7 +613,7 @@
     },
     "plugins/spring-boot": {
       "name": "@genara/spring-boot",
-      "version": "0.9.0",
+      "version": "0.10.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -654,7 +665,7 @@
     },
     "plugins/swagger": {
       "name": "@genara/swagger",
-      "version": "1.24.0",
+      "version": "1.25.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
         "typescript": "^5.7.3",
@@ -683,7 +694,7 @@
     },
     "plugins/valibot": {
       "name": "@genara/valibot",
-      "version": "1.26.0",
+      "version": "1.27.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -697,7 +708,7 @@
     },
     "plugins/valkey": {
       "name": "@genara/valkey",
-      "version": "0.13.0",
+      "version": "0.14.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -711,7 +722,7 @@
     },
     "plugins/zod": {
       "name": "@genara/zod",
-      "version": "1.29.0",
+      "version": "1.30.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -755,7 +766,6 @@
       },
       "devDependencies": {
         "@nestjs/cli": "^12.0.0",
-        "@nestjs/schematics": "^12.0.1",
         "@nestjs/testing": "^12.0.1",
         "@types/bun": "^1.4.2",
         "@types/express": "^5.0.0",
@@ -1130,6 +1140,10 @@
     "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.2.7", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3", "@emnapi/runtime": "^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3" } }, "sha512-zJccwplOAbgfZju95IUHazLnx9RAPtPN2YGJXI6UbrgeaR9QfPjGrQL6ERkSAtnVCA4Q+83ApGyaX5zdpCaKkQ=="],
 
     "@neon-rs/load": ["@neon-rs/load@0.0.4", "", {}, "sha512-kTPhdZyTQxB+2wpiRcFWrDcejc4JI6tkPuS7UZCG4l6Zvc5kU/gGQ/ozvHTh1XR5tS+UlfAfGuPajjzQjCiHCw=="],
+
+    "@nestjs/authentication": ["@nestjs/authentication@1.1.0", "", { "peerDependencies": { "@nestjs/common": "^12.0.0", "@nestjs/core": "^12.0.0", "@nestjs/microservices": "^12.0.0", "@nestjs/websockets": "^12.0.0", "reflect-metadata": "^0.1.13 || ^0.2.0", "rxjs": "^7.1.0" }, "optionalPeers": ["@nestjs/microservices", "@nestjs/websockets"] }, "sha512-CXtZF7VA0MbQDsApG/EYKaAJyDMutWTm0xgslxrIjuS8eKoehX4hhkqKuQ8f4SrZipvI21DcmKR/K2icfytVTg=="],
+
+    "@nestjs/authorization": ["@nestjs/authorization@1.0.0", "", { "peerDependencies": { "@nestjs/authentication": ">=0.1.0", "@nestjs/common": "^12.0.0", "@nestjs/core": "^12.0.0", "@nestjs/microservices": "^12.0.0", "@nestjs/websockets": "^12.0.0", "reflect-metadata": "^0.1.13 || ^0.2.0", "rxjs": "^7.1.0" }, "optionalPeers": ["@nestjs/authentication", "@nestjs/microservices", "@nestjs/websockets"] }, "sha512-4Z9W8KRU3pSuu7cenZtQqlMBU7wEWz45ZFApRs4mlLyRkQAO8u+ZCqXrIewhqNHQv4NXn0N7Isvwa5Km4n0wMg=="],
 
     "@nestjs/cli": ["@nestjs/cli@12.0.15", "", { "dependencies": { "@angular-devkit/core": "22.2.7", "@angular-devkit/schematics": "22.2.7", "@angular-devkit/schematics-cli": "22.2.7", "@inquirer/prompts": "8.7.5", "@nestjs/schematics": "^12.0.13", "ansis": "4.5.0", "chokidar": "5.0.0", "cli-table3": "0.6.5", "commander": "15.1.0", "jsonc-parser": "3.3.1", "minimatch": "11.0.9", "node-emoji": "2.2.0", "ora": "9.4.1", "tsconfig-paths": "4.2.0", "typescript": "~6.0.2" }, "peerDependencies": { "@rspack/core": "^1.7.7 || ^2.1.10", "@swc/cli": "^0.8.0", "@swc/core": "^1.15.18", "fork-ts-checker-webpack-plugin": "^9.1.0", "ts-loader": "^9.5.4", "tsconfig-paths-webpack-plugin": "^4.2.0", "webpack": "^5.105.4", "webpack-node-externals": "^3.0.0" }, "optionalPeers": ["@rspack/core", "@swc/cli", "@swc/core", "fork-ts-checker-webpack-plugin", "ts-loader", "tsconfig-paths-webpack-plugin", "webpack", "webpack-node-externals"], "bin": { "nest": "bin/nest.js" } }, "sha512-oNZ70g6wtE8X82PflsW2xfW50u4XiJQwq6u4HafrgP9eVnSw6m+WqnX4/7K6ehaod5E0+WFrczjT19rx5SHlhA=="],
 
@@ -1830,6 +1844,8 @@
     "iterare": ["iterare@1.2.1", "", {}, "sha512-RKYVTCjAnRthyJes037NX/IiqeidgN1xc3j1RjFfECFp28A1GVwK9nA+i0rJPaHqSZwygLzRnFlzUuHFoWWy+Q=="],
 
     "jiti": ["jiti@2.7.0", "", { "bin": { "jiti": "lib/jiti-cli.mjs" } }, "sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ=="],
+
+    "jose": ["jose@6.3.1", "", {}, "sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg=="],
 
     "js-base64": ["js-base64@3.9.10", "", {}, "sha512-XDQbwx7/EfGJwLTer+lFIA0OD38pZ/VtRcII4KgeflAP4IwQyB7raVMF6I0f3ai+w28D9do97ggR6ARG0627Mw=="],
 

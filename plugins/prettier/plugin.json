@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/prettier",
-  "version": "1.21.0",
+  "version": "1.22.0",
   "displayName": "Prettier",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -16,7 +16,7 @@
     "services/*/.prettierignore",
     "services/*/package.json"
   ],
-  "dependencies": { "genara/nestjs": ">=0.7.0 <0.15.0" },
+  "dependencies": { "genara/nestjs": ">=0.7.0 <0.19.0" },
   "extends": {},
   "compatibleWith": { "genara/eslint": "^1.0.0" },
   "conflictsWith": [],

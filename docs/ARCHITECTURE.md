@@ -1,6 +1,6 @@
 # Genara OSS — architecture
 
-Genara OSS: the local Genara. ui-service is the web app, Genara Studio (genara studio). The command line is the core genara with extensions, one service each: extension-manager, render-sync, local-workspace, plugin-authoring, and the REST clients model-editor-local and model-editor-cloud of project-service. project-service holds the model, history-service the history, plugin-service proxies the registry, local-service knows what exists only on this computer. Three SQLite files hold the data: project-db, history-db and local-db.
+Genara OSS: the local Genara. ui-service is the web app, Genara Studio (genara studio). The command line is the core genara with extensions, one service each: model-editor, extension-manager, render-sync, local-workspace and plugin-authoring. A command of the command line is an endpoint named after its words. project-service holds the model, history-service the history, plugin-service proxies the registry, local-service knows what exists only on this computer. Three SQLite files hold the data: project-db, history-db and local-db. The hosted platform is the project Genara SaaS.
 
 _Generated from the specification; edits here are overwritten on the next export._
 
@@ -12,19 +12,22 @@ The core program genara (@genara-io/cli) and the extensions installed with it: h
 
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |
+| POST | `/completion` | CompletionArgs | — |
+| POST | `/doctor` | — | — |
 | POST | `/extension/install` | ExtensionInstallArgs | — |
 | POST | `/extension/list` | ExtensionListArgs | — |
 | POST | `/extension/uninstall` | ExtensionUninstallArgs | — |
 | POST | `/extension/upgrade` | ExtensionUpgradeArgs | — |
 | POST | `/help` | HelpArgs | — |
+| POST | `/status` | — | — |
+| POST | `/version` | — | — |
 
 ### history-service
 
-Change history/versions (:3004, historydb). Public under /api/history-service. Called by project-service (record), auth-service (pseudonymize). Calls: project-service (apply-restore), permission-service (audience, may), notification-service.
+The history of the model: every write of project-service is recorded as a version in history-db. Lists the feed, shows one version and restores an old state.
 
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |
-| DELETE | `/:projectId` | — | 200 PurgeProjectResult |
 | GET | `/:projectId/changes/stream` | — | — |
 | POST | `/:projectId/history/:entityType/:entityId/restore` | HistoryRestoreBody | 200 HistoryRestoreResponse |
 | GET | `/feed` | — | 200 HistoryListFeedResponse[] |
@@ -40,7 +43,6 @@ What only this computer knows: the local plugins on disk and the folder of each 
 | --- | --- | --- | --- |
 | GET | `/plugins` | — | — |
 | POST | `/plugins` | — | — |
-| DELETE | `/plugins/:id` | — | — |
 
 ### local-workspace
 
@@ -54,6 +56,22 @@ The extension @genara-io/local-workspace: projects on this computer, in the loca
 | POST | `/studio/changes` | StudioChangesArgs | — |
 | POST | `/studio/render-project` | StudioRenderProjectArgs | — |
 
+### model-editor
+
+The extension @genara-io/model-editor: the model of a project from the terminal. genara model shows and applies it as lines, each resource has its own commands, genara install, uninstall and ls manage its plugins. A local project is reached through genara studio api, a cloud project on the platform.
+
+| Method | Path | Body | Responds with |
+| --- | --- | --- | --- |
+| POST | `/install` | InstallArgs | — |
+| POST | `/ls` | LsArgs | — |
+| POST | `/model/add` | ModelLineArgs | — |
+| POST | `/model/apply` | ModelApplyArgs | — |
+| POST | `/model/connect` | ModelEndsArgs | — |
+| POST | `/model/delete` | ModelLineArgs | — |
+| POST | `/model/disconnect` | ModelDisconnectArgs | — |
+| POST | `/model/show` | ModelShowArgs | — |
+| POST | `/uninstall` | UninstallArgs | — |
+
 ### plugin-authoring
 
 The extension @genara-io/plugin-authoring: building and shipping plugins. genara plugin dev renders a specification with the plugins in development, again on every change, and previews a declarative one; genara plugin list shows the catalog; genara plugin publish uploads a plugin, or every plugin of a folder, to the registry.
@@ -63,6 +81,7 @@ The extension @genara-io/plugin-authoring: building and shipping plugins. genara
 | POST | `/plugin/dev` | PluginDevArgs | — |
 | POST | `/plugin/list` | PluginListArgs | — |
 | POST | `/plugin/publish` | PublishArgs | — |
+| POST | `/plugin/show` | PluginShowArgs | — |
 
 ### plugin-service
 
@@ -70,7 +89,6 @@ Proxy in front of the public plugin registry that genara.io operates. The genara
 
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |
-| GET | `/artifact-lookup` | — | — |
 | GET | `/artifacts/:namespaceId/:name` | — | — |
 | GET | `/artifacts/:namespaceId/:name/:version` | — | 200 ArtifactPackage |
 | PATCH | `/artifacts/:namespaceId/:name/:version` | — | — |
@@ -78,10 +96,11 @@ Proxy in front of the public plugin registry that genara.io operates. The genara
 | GET | `/catalog` | — | 200 PluginManifest[] |
 | GET | `/contributions` | — | 200 ContributionsResult |
 | POST | `/publish` | PublishArtifact | 201 PublishedVersion |
+| GET | `/registry/status` | — | 200 RegistryStatus |
 
 ### project-service
 
-The specification of a project and its meta information: name, address, search, plugin installations, import, and every element (services, endpoints, data types, enums, events, processes, tables, collections, variables, workflows, external tools, databases, cron jobs, access rules); writes to project-db.
+The specification of a project and its meta information: name, slug, folder, search, plugin installations, render runs, and every element (services, endpoints, data types, enums, events, functions, tables, collections, variables, external tools, databases, cron jobs, actors, connections, flows, workloads); writes to project-db.
 
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |
@@ -90,162 +109,156 @@ The specification of a project and its meta information: name, address, search, 
 | DELETE | `/:projectId` | — | 200 DeleteProjectResponse |
 | GET | `/:projectId` | — | 200 GetProjectResponse |
 | PATCH | `/:projectId` | UpdateProjectRequest | 200 UpdateProjectResponse |
-| GET | `/:projectId/actors` | — | — |
-| POST | `/:projectId/actors` | CreateActor | — |
-| DELETE | `/:projectId/actors/:id` | — | — |
-| GET | `/:projectId/actors/:id` | — | — |
-| PATCH | `/:projectId/actors/:id` | UpdateActor | — |
-| GET | `/:projectId/actors/:id/can-delete` | — | — |
+| GET | `/:projectId/actors` | — | 200 ActorView[] |
+| POST | `/:projectId/actors` | CreateActor | 201 ActorView |
+| DELETE | `/:projectId/actors/:id` | — | 200 ActorView |
+| GET | `/:projectId/actors/:id` | — | 200 ActorView |
+| PATCH | `/:projectId/actors/:id` | UpdateActor | 200 ActorView |
+| GET | `/:projectId/actors/:id/can-delete` | — | 200 CanDelete |
 | GET | `/:projectId/collections` | — | — |
 | POST | `/:projectId/collections` | CreateCollection | — |
 | DELETE | `/:projectId/collections/:id` | — | — |
 | GET | `/:projectId/collections/:id` | — | — |
 | PUT | `/:projectId/collections/:id` | ReplaceCollection | — |
-| GET | `/:projectId/collections/:id/can-delete` | — | — |
-| GET | `/:projectId/connections` | — | — |
-| POST | `/:projectId/connections` | CreateConnection | — |
-| DELETE | `/:projectId/connections/:id` | — | — |
-| GET | `/:projectId/connections/:id` | — | — |
-| GET | `/:projectId/connections/:id/can-delete` | — | — |
-| POST | `/:projectId/connections/grant-all` | GrantAllConnections | — |
-| POST | `/:projectId/connections/revoke-all` | RevokeAllConnections | — |
-| GET | `/:projectId/connections/service-dependencies` | — | — |
-| POST | `/:projectId/connections/set-many` | SetManyConnections | — |
-| GET | `/:projectId/cron-jobs` | — | — |
-| POST | `/:projectId/cron-jobs` | CreateCronJob | — |
-| DELETE | `/:projectId/cron-jobs/:id` | — | — |
-| GET | `/:projectId/cron-jobs/:id` | — | — |
-| PATCH | `/:projectId/cron-jobs/:id` | UpdateCronJob | — |
-| GET | `/:projectId/cron-jobs/:id/can-delete` | — | — |
-| DELETE | `/:projectId/cron-jobs/:id/draft` | — | — |
-| GET | `/:projectId/data-types` | — | — |
-| POST | `/:projectId/data-types` | CreateDataType | — |
-| DELETE | `/:projectId/data-types/:id` | — | — |
-| GET | `/:projectId/data-types/:id` | — | — |
-| PATCH | `/:projectId/data-types/:id` | UpdateDataType | — |
-| GET | `/:projectId/data-types/:id/can-delete` | — | — |
-| DELETE | `/:projectId/data-types/:id/draft` | — | — |
+| GET | `/:projectId/collections/:id/can-delete` | — | 200 CanDelete |
+| GET | `/:projectId/connections` | — | 200 ConnectionView[] |
+| POST | `/:projectId/connections` | CreateConnection | 201 ConnectionView |
+| DELETE | `/:projectId/connections/:id` | — | 200 ConnectionView |
+| GET | `/:projectId/connections/:id` | — | 200 ConnectionView |
+| GET | `/:projectId/connections/:id/can-delete` | — | 200 CanDelete |
+| POST | `/:projectId/connections/grant-all` | GrantAllConnections | 200 ConnectionGrantAllView |
+| POST | `/:projectId/connections/revoke-all` | RevokeAllConnections | 200 ConnectionRevokeAllView |
+| GET | `/:projectId/connections/service-dependencies` | — | 200 ServiceDependency[] |
+| POST | `/:projectId/connections/set-many` | SetManyConnections | 200 ConnectionSetManyView |
+| GET | `/:projectId/cron-jobs` | — | 200 CronJobView[] |
+| POST | `/:projectId/cron-jobs` | CreateCronJob | 201 CronJobView |
+| DELETE | `/:projectId/cron-jobs/:id` | — | 200 CronJobView |
+| GET | `/:projectId/cron-jobs/:id` | — | 200 CronJobView |
+| PATCH | `/:projectId/cron-jobs/:id` | UpdateCronJob | 200 CronJobView |
+| GET | `/:projectId/cron-jobs/:id/can-delete` | — | 200 CanDelete |
+| GET | `/:projectId/data-types` | — | 200 DataTypeView[] |
+| POST | `/:projectId/data-types` | CreateDataType | 201 DataTypeView |
+| DELETE | `/:projectId/data-types/:id` | — | 200 DataTypeView |
+| GET | `/:projectId/data-types/:id` | — | 200 DataTypeView |
+| PATCH | `/:projectId/data-types/:id` | UpdateDataType | 200 DataTypeView |
+| GET | `/:projectId/data-types/:id/can-delete` | — | 200 CanDelete |
 | GET | `/:projectId/data-types/references` | — | — |
-| GET | `/:projectId/databases` | — | — |
-| POST | `/:projectId/databases` | CreateDatabase | — |
-| DELETE | `/:projectId/databases/:id` | — | — |
-| GET | `/:projectId/databases/:id` | — | — |
-| PATCH | `/:projectId/databases/:id` | UpdateDatabase | — |
-| GET | `/:projectId/databases/:id/can-delete` | — | — |
-| DELETE | `/:projectId/databases/:id/draft` | — | — |
+| GET | `/:projectId/databases` | — | 200 DatabaseView[] |
+| POST | `/:projectId/databases` | CreateDatabase | 201 DatabaseView |
+| DELETE | `/:projectId/databases/:id` | — | 200 DatabaseView |
+| GET | `/:projectId/databases/:id` | — | 200 DatabaseView |
+| PATCH | `/:projectId/databases/:id` | UpdateDatabase | 200 DatabaseView |
+| GET | `/:projectId/databases/:id/can-delete` | — | 200 CanDelete |
 | POST | `/:projectId/duplicate` | DuplicateProject | — |
 | GET | `/:projectId/enums` | — | — |
 | POST | `/:projectId/enums` | CreateEnum | — |
 | DELETE | `/:projectId/enums/:id` | — | — |
 | GET | `/:projectId/enums/:id` | — | — |
 | PATCH | `/:projectId/enums/:id` | UpdateEnum | — |
-| GET | `/:projectId/enums/:id/can-delete` | — | — |
-| DELETE | `/:projectId/enums/:id/draft` | — | — |
-| GET | `/:projectId/events` | — | — |
-| POST | `/:projectId/events` | CreateEvent | — |
-| DELETE | `/:projectId/events/:id` | — | — |
-| GET | `/:projectId/events/:id` | — | — |
-| PATCH | `/:projectId/events/:id` | UpdateEvent | — |
-| GET | `/:projectId/events/:id/can-delete` | — | — |
-| DELETE | `/:projectId/events/:id/draft` | — | — |
-| GET | `/:projectId/external-tools` | — | — |
-| POST | `/:projectId/external-tools` | CreateExternalTool | — |
-| DELETE | `/:projectId/external-tools/:id` | — | — |
-| GET | `/:projectId/external-tools/:id` | — | — |
-| PATCH | `/:projectId/external-tools/:id` | UpdateExternalTool | — |
-| DELETE | `/:projectId/external-tools/:id/draft` | — | — |
-| GET | `/:projectId/flows` | — | — |
-| POST | `/:projectId/flows` | CreateFlow | — |
-| DELETE | `/:projectId/flows/:id` | — | — |
-| GET | `/:projectId/flows/:id` | — | — |
-| PATCH | `/:projectId/flows/:id` | UpdateFlow | — |
-| GET | `/:projectId/flows/:id/canvas` | — | — |
-| PUT | `/:projectId/flows/:id/canvas` | FlowCanvas | — |
-| POST | `/:projectId/flows/:id/connections` | FlowConnection | — |
-| DELETE | `/:projectId/flows/:id/connections/:connectionId` | — | — |
-| POST | `/:projectId/flows/:id/layout` | — | — |
-| GET | `/:projectId/flows/palette` | — | — |
-| GET | `/:projectId/functions` | — | — |
-| POST | `/:projectId/functions` | CreateFunction | — |
-| DELETE | `/:projectId/functions/:id` | — | — |
-| GET | `/:projectId/functions/:id` | — | — |
-| PATCH | `/:projectId/functions/:id` | UpdateFunction | — |
-| GET | `/:projectId/functions/:id/can-delete` | — | — |
+| GET | `/:projectId/enums/:id/can-delete` | — | 200 CanDelete |
+| GET | `/:projectId/events` | — | 200 EventView[] |
+| POST | `/:projectId/events` | CreateEvent | 201 EventView |
+| DELETE | `/:projectId/events/:id` | — | 200 EventView |
+| GET | `/:projectId/events/:id` | — | 200 EventView |
+| PATCH | `/:projectId/events/:id` | UpdateEvent | 200 EventView |
+| GET | `/:projectId/events/:id/can-delete` | — | 200 CanDelete |
+| POST | `/:projectId/export` | — | 201 STRING |
+| POST | `/:projectId/export/instant` | — | 200 STRING |
+| GET | `/:projectId/export/plan` | — | 200 STRING |
+| GET | `/:projectId/export/runs` | — | 200 RunRecord[] |
+| GET | `/:projectId/export/runs/:runId` | — | 200 RunRecord |
+| GET | `/:projectId/external-tools` | — | 200 ExternalToolView[] |
+| POST | `/:projectId/external-tools` | CreateExternalTool | 201 ExternalToolView |
+| DELETE | `/:projectId/external-tools/:id` | — | 200 ExternalToolView |
+| GET | `/:projectId/external-tools/:id` | — | 200 ExternalToolView |
+| PATCH | `/:projectId/external-tools/:id` | UpdateExternalTool | 200 ExternalToolView |
+| GET | `/:projectId/external-tools/:id/can-delete` | — | 200 CanDelete |
+| GET | `/:projectId/flows` | — | 200 FlowView[] |
+| POST | `/:projectId/flows` | CreateFlow | 201 FlowView |
+| DELETE | `/:projectId/flows/:id` | — | 200 FlowView |
+| GET | `/:projectId/flows/:id` | — | 200 FlowView |
+| PATCH | `/:projectId/flows/:id` | UpdateFlow | 200 FlowView |
+| GET | `/:projectId/flows/:id/canvas` | — | 200 FlowCanvasView |
+| PUT | `/:projectId/flows/:id/canvas` | FlowCanvas | 200 FlowCanvasView |
+| POST | `/:projectId/flows/:id/connections` | FlowConnection | 200 FlowConnectionsView |
+| DELETE | `/:projectId/flows/:id/connections/:connectionId` | — | 200 FlowConnectionsView |
+| POST | `/:projectId/flows/:id/layout` | — | 200 FlowLayoutView |
+| GET | `/:projectId/flows/:id/state` | — | 200 FlowStateView |
+| GET | `/:projectId/flows/palette` | — | 200 FlowPaletteView |
+| GET | `/:projectId/functions` | — | 200 FunctionView[] |
+| POST | `/:projectId/functions` | CreateFunction | 201 FunctionView |
+| DELETE | `/:projectId/functions/:id` | — | 200 FunctionView |
+| GET | `/:projectId/functions/:id` | — | 200 FunctionView |
+| PATCH | `/:projectId/functions/:id` | UpdateFunction | 200 FunctionView |
+| GET | `/:projectId/functions/:id/can-delete` | — | 200 CanDelete |
 | GET | `/:projectId/graph` | — | 200 ProjectGraphResponse |
-| GET | `/:projectId/import-leftovers` | — | — |
-| PATCH | `/:projectId/import-leftovers/:id` | UpdateImportLeftover | — |
-| POST | `/:projectId/import-leftovers/recheck` | — | — |
 | GET | `/:projectId/plugins` | — | — |
 | DELETE | `/:projectId/plugins/:namespace/:name` | — | — |
 | PATCH | `/:projectId/plugins/:namespace/:name` | UpdatePlugin | — |
 | DELETE | `/:projectId/purge` | — | — |
 | POST | `/:projectId/restore` | — | — |
-| GET | `/:projectId/rule-sets` | — | — |
-| POST | `/:projectId/rule-sets` | CreateRuleSet | — |
-| DELETE | `/:projectId/rule-sets/:id` | — | — |
-| PATCH | `/:projectId/rule-sets/:id` | UpdateRuleSet | — |
-| GET | `/:projectId/rule-sets/:id/can-delete` | — | — |
-| POST | `/:projectId/rule-sets/:id/fields` | AttachRuleSetFields | — |
-| DELETE | `/:projectId/rule-sets/:id/fields/:fieldId` | — | — |
+| GET | `/:projectId/rule-sets` | — | 200 RuleSetView[] |
+| POST | `/:projectId/rule-sets` | CreateRuleSet | 201 RuleSetView |
+| DELETE | `/:projectId/rule-sets/:id` | — | 200 STRING |
+| GET | `/:projectId/rule-sets/:id` | — | 200 RuleSetView |
+| PATCH | `/:projectId/rule-sets/:id` | UpdateRuleSet | 200 RuleSetView |
+| GET | `/:projectId/rule-sets/:id/can-delete` | — | 200 CanDelete |
+| POST | `/:projectId/rule-sets/:id/fields` | AttachRuleSetFields | 200 RuleSetFieldsView |
+| DELETE | `/:projectId/rule-sets/:id/fields/:fieldId` | — | 200 RuleSetFieldsView |
 | GET | `/:projectId/search` | — | — |
-| GET | `/:projectId/services` | — | — |
-| POST | `/:projectId/services` | CreateService | — |
-| DELETE | `/:projectId/services/:id` | — | — |
-| GET | `/:projectId/services/:id` | — | — |
-| PATCH | `/:projectId/services/:id` | UpdateService | — |
-| GET | `/:projectId/services/:id/can-delete` | — | — |
-| DELETE | `/:projectId/services/:id/draft` | — | — |
-| POST | `/:projectId/services/:id/duplicate` | — | — |
-| GET | `/:projectId/services/:serviceId/endpoints` | — | — |
-| POST | `/:projectId/services/:serviceId/endpoints` | CreateEndpoint | — |
-| DELETE | `/:projectId/services/:serviceId/endpoints/:id` | — | — |
-| GET | `/:projectId/services/:serviceId/endpoints/:id` | — | — |
-| PATCH | `/:projectId/services/:serviceId/endpoints/:id` | UpdateEndpoint | — |
-| GET | `/:projectId/services/:serviceId/endpoints/:id/can-delete` | — | — |
-| DELETE | `/:projectId/services/:serviceId/endpoints/:id/draft` | — | — |
+| GET | `/:projectId/services` | — | 200 ServiceView[] |
+| POST | `/:projectId/services` | CreateService | 201 ServiceView |
+| DELETE | `/:projectId/services/:id` | — | 200 ServiceView |
+| GET | `/:projectId/services/:id` | — | 200 ServiceView |
+| PATCH | `/:projectId/services/:id` | UpdateService | 200 ServiceView |
+| GET | `/:projectId/services/:id/can-delete` | — | 200 CanDelete |
+| POST | `/:projectId/services/:id/duplicate` | — | 201 ServiceDuplicateView |
+| GET | `/:projectId/services/:serviceId/endpoints` | — | 200 EndpointView[] |
+| POST | `/:projectId/services/:serviceId/endpoints` | CreateEndpoint | 201 EndpointView |
+| DELETE | `/:projectId/services/:serviceId/endpoints/:id` | — | 200 EndpointView |
+| GET | `/:projectId/services/:serviceId/endpoints/:id` | — | 200 EndpointView |
+| PATCH | `/:projectId/services/:serviceId/endpoints/:id` | UpdateEndpoint | 200 EndpointView |
+| GET | `/:projectId/services/:serviceId/endpoints/:id/can-delete` | — | 200 CanDelete |
 | GET | `/:projectId/services/:serviceId/endpoints/:id/lineage` | — | — |
+| PUT | `/:projectId/slug` | ChangeProjectSlug | 200 GetProjectResponse |
 | GET | `/:projectId/slug-availability` | — | — |
-| DELETE | `/:projectId/star` | — | — |
-| PUT | `/:projectId/star` | — | — |
 | GET | `/:projectId/tables` | — | — |
 | POST | `/:projectId/tables` | CreateTable | — |
 | DELETE | `/:projectId/tables/:id` | — | — |
 | GET | `/:projectId/tables/:id` | — | — |
 | PUT | `/:projectId/tables/:id` | ReplaceTable | — |
-| GET | `/:projectId/tables/:id/can-delete` | — | — |
-| DELETE | `/:projectId/tables/:id/draft` | — | — |
-| GET | `/:projectId/tables/design-hints` | — | — |
-| POST | `/:projectId/tables/design-hints` | DesignHintDraft | — |
-| GET | `/:projectId/variables` | — | — |
-| POST | `/:projectId/variables` | CreateVariable | — |
-| DELETE | `/:projectId/variables/:id` | — | — |
-| GET | `/:projectId/variables/:id` | — | — |
-| PATCH | `/:projectId/variables/:id` | UpdateVariable | — |
-| DELETE | `/:projectId/variables/:id/draft` | — | — |
-| POST | `/:projectId/variables/import` | ImportVariables | — |
-| GET | `/:projectId/workloads` | — | — |
-| POST | `/:projectId/workloads` | CreateWorkload | — |
-| DELETE | `/:projectId/workloads/:id` | — | — |
-| GET | `/:projectId/workloads/:id` | — | — |
-| PATCH | `/:projectId/workloads/:id` | UpdateWorkload | — |
+| GET | `/:projectId/tables/:id/can-delete` | — | 200 CanDelete |
+| GET | `/:projectId/tables/design-hints` | — | 200 DesignHint[] |
+| POST | `/:projectId/tables/design-hints` | DesignHintDraft | 200 DesignHint[] |
+| GET | `/:projectId/variables` | — | 200 VariableView[] |
+| POST | `/:projectId/variables` | CreateVariable | 201 VariableView |
+| DELETE | `/:projectId/variables/:id` | — | 200 VariableView |
+| GET | `/:projectId/variables/:id` | — | 200 VariableView |
+| PATCH | `/:projectId/variables/:id` | UpdateVariable | 200 VariableView |
+| POST | `/:projectId/variables/import` | ImportVariables | 200 VariableImportView |
+| GET | `/:projectId/workloads` | — | 200 WorkloadView[] |
+| POST | `/:projectId/workloads` | CreateWorkload | 201 WorkloadView |
+| DELETE | `/:projectId/workloads/:id` | — | 200 WorkloadView |
+| GET | `/:projectId/workloads/:id` | — | 200 WorkloadView |
+| PATCH | `/:projectId/workloads/:id` | UpdateWorkload | 200 WorkloadView |
 | GET | `/by-address/:handle/:slug` | — | — |
+| GET | `/by-slug/:slug` | — | 200 ProjectSlugRef |
+| GET | `/defaults` | — | 200 ProjectDefaults |
 | POST | `/import` | ImportProject | — |
-| POST | `/import/probe` | ScanRepository | — |
-| POST | `/import/scan` | ScanRepository | — |
-| GET | `/plugins/installations` | — | — |
 | GET | `/predefined-data-types` | — | — |
-| GET | `/starred` | — | — |
 | GET | `/trash` | — | — |
 
 ### render-sync
 
-The extension @genara-io/render-sync: the renders of a project in its folder. Sign in and link the folder to a platform project; genara pull renders the linked project once and genara watch on every change, for a cloud project on the platform, for a local one in the local database through local-workspace.
+The extension @genara-io/render-sync: the renders of a project in its folder. Sign in and link the folder to a platform project; genara pull renders it once and genara watch on every change, a cloud project on the platform, a local one through local-workspace; genara conflicts and genara resolve finish what a pull left open.
 
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |
+| POST | `/conflicts` | ConflictsArgs | — |
 | POST | `/link` | LinkArgs | — |
 | POST | `/login` | LoginArgs | — |
 | POST | `/pull` | — | — |
+| POST | `/resolve` | ResolveArgs | — |
 | POST | `/watch` | — | — |
 
 ### ui-service
@@ -255,7 +268,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |
 | GET | `/` | — | — |
-| GET | `/assets/:file` | — | — |
 | GET | `/project/:projectSlug` | — | — |
 | GET | `/project/:projectSlug/connections` | — | — |
 | GET | `/project/:projectSlug/connections/:workloadId` | — | — |
@@ -272,6 +284,7 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 | GET | `/project/:projectSlug/export` | — | — |
 | GET | `/project/:projectSlug/flows` | — | — |
 | GET | `/project/:projectSlug/flows/:flowId` | — | — |
+| GET | `/project/:projectSlug/flows/drafts/:draftId` | — | — |
 | GET | `/project/:projectSlug/functions` | — | — |
 | GET | `/project/:projectSlug/history` | — | — |
 | GET | `/project/:projectSlug/history/:changeId` | — | — |
@@ -291,6 +304,48 @@ Starts the website on localhost with genara studio and serves the frontend. The 
 | GET | `/projects` | — | — |
 
 ## Data types
+
+### AccessView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| flows | AccessViewFlow[] | yes |
+| level | UNKNOWN | yes |
+| serviceId | STRING | yes |
+
+### AccessViewFlow
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| id | STRING | yes |
+| name | STRING | yes |
+
+### ActorView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| builtIn | BOOLEAN | yes |
+| createdAt | UNKNOWN | yes |
+| description | UNKNOWN | yes |
+| id | UNKNOWN | yes |
+| identity | ActorViewIdentity | yes |
+| name | UNKNOWN | yes |
+| updatedAt | UNKNOWN | yes |
+
+### ActorViewIdentity
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| kind | STRING | yes |
+| role | UNKNOWN | yes |
 
 ### AnyBundle
 
@@ -339,7 +394,8 @@ Source: services/plugin-service/src/dto/artifact-ref.dto.ts
 
 | Field | Type | Required |
 | --- | --- | --- |
-| artifactId | STRING | yes |
+| name | STRING | yes |
+| namespaceId | STRING | yes |
 | version | STRING | yes |
 
 ### AttachRuleSetFields
@@ -350,6 +406,52 @@ what AttachRuleSetFields takes as its request body
 | --- | --- | --- |
 | fieldIds | STRING[] | yes |
 
+### CanDelete
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| canDelete | BOOLEAN | yes |
+| kept | ReferenceGroup[] | no |
+| planHash | STRING | yes |
+| references | ReferenceGroup[] | yes |
+
+### ChangeProjectSlug
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| slug | STRING | yes |
+
+### CompletionArgs
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| shell | STRING | yes |
+
+### ConflictsArgs
+
+The arguments of genara conflicts
+
+| Field | Type | Required |
+| --- | --- | --- |
+| file | STRING | no |
+
+### ConnectionGrantAllView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| connections | ConnectionView[] | yes |
+| created | INTEGER | yes |
+| existing | INTEGER | yes |
+| removed | INTEGER | yes |
+
 ### ConnectionQuery
 
 the filters of listConnections
@@ -359,6 +461,50 @@ the filters of listConnections
 | flow | STRING | no |
 | of | STRING | no |
 | unflowed | BOOLEAN | no |
+
+### ConnectionRevokeAllView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| connections | ConnectionView[] | yes |
+| created | INTEGER | yes |
+| existing | INTEGER | yes |
+| removed | UNKNOWN | yes |
+
+### ConnectionSetManyView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| changed | INTEGER | yes |
+| created | INTEGER | yes |
+| removed | UNKNOWN | yes |
+
+### ConnectionView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| access | UNKNOWN | no |
+| createdAt | STRING | yes |
+| flows | ConnectionViewFlow[] | yes |
+| from | UNKNOWN | yes |
+| id | STRING | yes |
+| to | UNKNOWN | yes |
+| updatedAt | STRING | yes |
+
+### ConnectionViewFlow
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| id | STRING | yes |
+| name | STRING | yes |
 
 ### ContributedFile
 
@@ -685,6 +831,39 @@ what createWorkload takes as its request body
 | name | STRING | yes |
 | serviceIds | STRING[] | yes |
 
+### CronJobView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| createdAt | UNKNOWN | yes |
+| description | UNKNOWN | yes |
+| id | UNKNOWN | yes |
+| name | UNKNOWN | yes |
+| projectId | UNKNOWN | yes |
+| schedule | UNKNOWN | yes |
+| timezone | UNKNOWN | yes |
+| updatedAt | UNKNOWN | yes |
+
+### DatabaseView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| access | AccessView[] | yes |
+| collections | UNKNOWN | no |
+| createdAt | UNKNOWN | yes |
+| description | UNKNOWN | yes |
+| engine | STRING | no |
+| id | UNKNOWN | yes |
+| kind | UNKNOWN | yes |
+| name | UNKNOWN | yes |
+| tables | UNKNOWN | no |
+| updatedAt | UNKNOWN | yes |
+| validation | UNKNOWN | no |
+
 ### DataTypeContribution
 
 Return type, derived by the TypeScript compiler from services/plugin-service
@@ -725,6 +904,47 @@ Return type, derived by the TypeScript compiler from services/project-service �
 | name | STRING | yes |
 | projectId | STRING | yes |
 | updatedAt | STRING | yes |
+
+### DataTypeView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| baseTypeIds | UNKNOWN[] | yes |
+| createdAt | UNKNOWN | yes |
+| declarationStyle | UNKNOWN | yes |
+| declarationStylePlugin | UNKNOWN | yes |
+| description | UNKNOWN | yes |
+| fields | DataTypeViewField[] | yes |
+| id | UNKNOWN | yes |
+| name | UNKNOWN | yes |
+| projectId | UNKNOWN | yes |
+| updatedAt | UNKNOWN | yes |
+
+### DataTypeViewField
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| constraints | UNKNOWN | yes |
+| createdAt | UNKNOWN | yes |
+| dataTypeId | UNKNOWN | yes |
+| dataTypePlugin | UNKNOWN | yes |
+| description | UNKNOWN | yes |
+| enumId | UNKNOWN | yes |
+| enumValues | UNKNOWN | yes |
+| id | UNKNOWN | yes |
+| isArray | UNKNOWN | yes |
+| isNullable | UNKNOWN | yes |
+| isPredefinedDataType | UNKNOWN | yes |
+| isRequired | UNKNOWN | yes |
+| name | UNKNOWN | yes |
+| parentDataTypeId | UNKNOWN | yes |
+| projectId | UNKNOWN | yes |
+| ruleSetId | UNKNOWN | yes |
+| updatedAt | UNKNOWN | yes |
 
 ### Declaration
 
@@ -799,6 +1019,36 @@ Prisma row Derivation (dataTypeId inherits from baseDataTypeId), as GET /:projec
 | projectId | STRING | yes |
 | updatedAt | STRING | yes |
 
+### DesignFix
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| column | STRING | yes |
+| enumId | STRING | no |
+| enumName | STRING | no |
+| keyType | UNKNOWN | no |
+| kind | STRING | yes |
+| table | STRING | no |
+| targetColumn | STRING | no |
+| targetTableId | STRING | no |
+| targetTableName | STRING | no |
+| type | UNKNOWN | no |
+
+### DesignHint
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| column | STRING | yes |
+| fixes | DesignFix[] | yes |
+| kind | STRING | yes |
+| params | UNKNOWN | yes |
+| tableId | STRING | yes |
+| tableName | STRING | yes |
+
 ### DesignHintDraft
 
 what DesignHintDraft takes as its request body
@@ -823,6 +1073,18 @@ what DuplicateProject takes as its request body
 | repository | BOOLEAN | no |
 | slug | STRING | no |
 | variables | STRING | no |
+
+### EdgeView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| access | UNKNOWN | no |
+| connectionId | STRING | yes |
+| fromNode | STRING | yes |
+| key | STRING | yes |
+| toNode | STRING | yes |
 
 ### EndpointBodyRef
 
@@ -868,6 +1130,44 @@ Prisma row EndpointResponseAssociation: response type per endpoint and status co
 | projectId | STRING | yes |
 | updatedAt | STRING | yes |
 
+### EndpointView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| bodyDatatypeId | UNKNOWN | yes |
+| createdAt | UNKNOWN | yes |
+| description | UNKNOWN | yes |
+| formDatatypeId | UNKNOWN | yes |
+| headerDatatypeId | UNKNOWN | yes |
+| id | UNKNOWN | yes |
+| method | UNKNOWN | yes |
+| name | UNKNOWN | yes |
+| path | UNKNOWN | yes |
+| pathParamDatatypeId | UNKNOWN | yes |
+| projectId | UNKNOWN | yes |
+| queryParamDatatypeId | UNKNOWN | yes |
+| responseDataTypes | EndpointViewResponseDataType[] | yes |
+| serviceId | UNKNOWN | yes |
+| updatedAt | UNKNOWN | yes |
+
+### EndpointViewResponseDataType
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| createdAt | UNKNOWN | yes |
+| dataTypeId | UNKNOWN | no |
+| endpointId | UNKNOWN | yes |
+| httpStatusCode | UNKNOWN | yes |
+| id | UNKNOWN | yes |
+| isArray | UNKNOWN | yes |
+| isPredefinedDataType | UNKNOWN | yes |
+| projectId | UNKNOWN | yes |
+| updatedAt | UNKNOWN | yes |
+
 ### EnvironmentVariableRow
 
 Prisma row EnvironmentVariables (kind: plaintext \| masked), as GET /:projectId/graph returns it
@@ -896,6 +1196,20 @@ Return type, derived by the TypeScript compiler from services/project-service �
 | payloadDataTypeId | STRING | yes |
 | projectId | STRING | yes |
 | updatedAt | STRING | yes |
+
+### EventView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| createdAt | UNKNOWN | yes |
+| description | UNKNOWN | yes |
+| id | UNKNOWN | yes |
+| name | UNKNOWN | yes |
+| payloadDataTypeId | UNKNOWN | yes |
+| projectId | UNKNOWN | yes |
+| updatedAt | UNKNOWN | yes |
 
 ### ExtensionInstallArgs
 
@@ -928,6 +1242,19 @@ The arguments of `genara extension upgrade`.
 | Field | Type | Required |
 | --- | --- | --- |
 | names | STRING[] | no |
+
+### ExternalToolView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| access | ToolAccessView[] | yes |
+| createdAt | UNKNOWN | yes |
+| description | UNKNOWN | yes |
+| id | UNKNOWN | yes |
+| name | UNKNOWN | yes |
+| updatedAt | UNKNOWN | yes |
 
 ### FieldRow
 
@@ -1008,6 +1335,16 @@ what saveFlowCanvas takes as its request body
 | nodes | UNKNOWN | yes |
 | version | INTEGER | no |
 
+### FlowCanvasView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| edges | UNKNOWN | yes |
+| nodes | UNKNOWN | yes |
+| version | UNKNOWN | yes |
+
 ### FlowConnection
 
 what addFlowConnection takes as its request body: a connection by id, or its two ends
@@ -1018,6 +1355,169 @@ what addFlowConnection takes as its request body: a connection by id, or its two
 | from | UNKNOWN | no |
 | to | UNKNOWN | no |
 
+### FlowConnectionsView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| added | INTEGER | yes |
+| flow | FlowConnectionsViewFlow | yes |
+
+### FlowConnectionsViewFlow
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| createdAt | UNKNOWN | yes |
+| description | UNKNOWN | yes |
+| edges | EdgeView[] | yes |
+| id | UNKNOWN | yes |
+| name | UNKNOWN | yes |
+| nodes | NodeView[] | yes |
+| updatedAt | UNKNOWN | yes |
+| version | UNKNOWN | yes |
+
+### FlowLayoutView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| createdAt | UNKNOWN | yes |
+| description | UNKNOWN | yes |
+| edges | EdgeView[] | yes |
+| id | UNKNOWN | yes |
+| name | UNKNOWN | yes |
+| nodes | NodeView[] | yes |
+| updatedAt | UNKNOWN | yes |
+| version | UNKNOWN | yes |
+
+### FlowPaletteView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| actors | FlowPaletteViewActor[] | yes |
+| cronJobs | FlowPaletteViewCronJob[] | yes |
+| databases | FlowPaletteViewDatabase[] | yes |
+| endpoints | FlowPaletteViewEndpoint[] | yes |
+| events | FlowPaletteViewEvent[] | yes |
+| functions | FlowPaletteViewFunction[] | yes |
+| services | FlowPaletteViewService[] | yes |
+| tools | FlowPaletteViewTool[] | yes |
+
+### FlowPaletteViewActor
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| detail | STRING | no |
+| id | STRING | yes |
+| label | STRING | yes |
+| serviceId | STRING | no |
+
+### FlowPaletteViewCronJob
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| detail | STRING | no |
+| id | STRING | yes |
+| label | STRING | yes |
+| serviceId | STRING | no |
+
+### FlowPaletteViewDatabase
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| detail | STRING | no |
+| id | STRING | yes |
+| label | STRING | yes |
+| serviceId | STRING | no |
+
+### FlowPaletteViewEndpoint
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| detail | STRING | no |
+| id | STRING | yes |
+| label | STRING | yes |
+| serviceId | STRING | no |
+
+### FlowPaletteViewEvent
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| detail | STRING | no |
+| id | STRING | yes |
+| label | STRING | yes |
+| serviceId | STRING | no |
+
+### FlowPaletteViewFunction
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| detail | STRING | no |
+| id | STRING | yes |
+| label | STRING | yes |
+| serviceId | STRING | no |
+
+### FlowPaletteViewService
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| id | STRING | yes |
+| name | STRING | yes |
+
+### FlowPaletteViewTool
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| detail | STRING | no |
+| id | STRING | yes |
+| label | STRING | yes |
+| serviceId | STRING | no |
+
+### FlowStateView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| state | STRING | yes |
+
+### FlowView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| createdAt | UNKNOWN | yes |
+| description | UNKNOWN | yes |
+| edges | EdgeView[] | yes |
+| id | UNKNOWN | yes |
+| name | UNKNOWN | yes |
+| nodes | NodeView[] | yes |
+| updatedAt | UNKNOWN | yes |
+| version | UNKNOWN | yes |
+
 ### FunctionQuery
 
 the filters of listFunctions
@@ -1025,6 +1525,22 @@ the filters of listFunctions
 | Field | Type | Required |
 | --- | --- | --- |
 | serviceId | STRING | no |
+
+### FunctionView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| createdAt | UNKNOWN | yes |
+| description | UNKNOWN | yes |
+| id | UNKNOWN | yes |
+| inputDataTypeId | UNKNOWN | yes |
+| name | UNKNOWN | yes |
+| outputDataTypeId | UNKNOWN | yes |
+| projectId | UNKNOWN | yes |
+| serviceId | UNKNOWN | yes |
+| updatedAt | UNKNOWN | yes |
 
 ### GetProjectResponse
 
@@ -1197,6 +1713,21 @@ The arguments of `genara init`.
 | fromSpec | STRING | no |
 | name | STRING | no |
 
+### InstallArgs
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| config | UNKNOWN | no |
+| cronJobs | STRING[] | no |
+| databaseIds | STRING[] | no |
+| plugin | STRING[] | yes |
+| projectId | STRING | yes |
+| serviceConfig | UNKNOWN | no |
+| serviceIds | STRING[] | no |
+| tools | STRING[] | no |
+
 ### LinkArgs
 
 The arguments of `genara link`.
@@ -1218,6 +1749,22 @@ The arguments of `genara login`.
 | password | BOOLEAN | no |
 | pat | STRING | no |
 
+### LsArgs
+
+The arguments of genara ls
+
+| Field | Type | Required |
+| --- | --- | --- |
+| projectId | STRING | yes |
+
+### ModelApplyArgs
+
+| Field | Type | Required |
+| --- | --- | --- |
+| file | STRING | no |
+| plan | BOOLEAN | no |
+| projectId | STRING | yes |
+
 ### ModelDeclarationContribution
 
 Return type, derived by the TypeScript compiler from services/plugin-service
@@ -1236,6 +1783,58 @@ Return type, derived by the TypeScript compiler from services/plugin-service
 | optionalMarker | STRING | no |
 | optionalTemplate | STRING | no |
 | strategy | STRING | yes |
+
+### ModelDisconnectArgs
+
+The arguments of genara model disconnect
+
+| Field | Type | Required |
+| --- | --- | --- |
+| end | STRING[] | yes |
+| projectId | STRING | yes |
+
+### ModelEndsArgs
+
+| Field | Type | Required |
+| --- | --- | --- |
+| end | STRING[] | yes |
+| flow | STRING | no |
+| projectId | STRING | yes |
+
+### ModelLineArgs
+
+| Field | Type | Required |
+| --- | --- | --- |
+| line | STRING[] | yes |
+| plan | BOOLEAN | no |
+| projectId | STRING | yes |
+
+### ModelShowArgs
+
+| Field | Type | Required |
+| --- | --- | --- |
+| kind | STRING | no |
+| name | STRING[] | no |
+| projectId | STRING | yes |
+
+### NodeView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| key | STRING | yes |
+| position | NodeViewPosition | yes |
+| ref | UNKNOWN | yes |
+
+### NodeViewPosition
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| x | INTEGER | yes |
+| y | INTEGER | yes |
 
 ### PluginConfig
 
@@ -1317,6 +1916,14 @@ The arguments of `genara plugin list`.
 | all | BOOLEAN | no |
 | search | STRING | no |
 
+### PluginMaintainer
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| canMaintain | BOOLEAN | yes |
+
 ### PluginManifest
 
 Source: libraries/plugin-contract/src/index.ts
@@ -1386,6 +1993,14 @@ Return type, derived by the TypeScript compiler from services/plugin-service
 | id | STRING | yes |
 | label | STRING | yes |
 
+### PluginShowArgs
+
+The arguments of `genara plugin show`.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| plugin | STRING | yes |
+
 ### PredefinedDataTypeResponse
 
 Source: services/project-service/src/predefined-data-types/dto/predefined-data-type.dto.ts
@@ -1413,6 +2028,14 @@ Return type, derived by the TypeScript compiler from services/project-service �
 | projectId | STRING | yes |
 | serviceId | STRING | yes |
 | updatedAt | STRING | yes |
+
+### ProjectDefaults
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| folderRoot | STRING | yes |
 
 ### ProjectGraphResponse
 
@@ -1449,6 +2072,15 @@ Source: services/project-service/src/plugins/dto/project-ref.dto.ts (same in plu
 | Field | Type | Required |
 | --- | --- | --- |
 | projectId | STRING | yes |
+
+### ProjectSlugRef
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| projectId | STRING | yes |
+| slug | STRING | yes |
 
 ### ProjectUpsertEntryResponse
 
@@ -1563,6 +2195,14 @@ Return type, derived by the TypeScript compiler from services/project-service
 | id | STRING | yes |
 | label | STRING | yes |
 
+### RegistryStatus
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| url | STRING | yes |
+
 ### ReplaceCollection
 
 what ReplaceCollection takes as its request body
@@ -1588,6 +2228,17 @@ what ReplaceTable takes as its request body
 | indexes | UNKNOWN[] | no |
 | name | STRING | no |
 
+### ResolveArgs
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| file | STRING | yes |
+| mine | BOOLEAN | no |
+| take | STRING | no |
+| theirs | BOOLEAN | no |
+
 ### ResponseDataType
 
 Source: services/project-service/src/endpoints/dto/create-endpoint.dto.ts
@@ -1606,6 +2257,97 @@ what revokeAllConnections takes as its request body
 | --- | --- | --- |
 | from | UNKNOWN | yes |
 | serviceId | STRING | yes |
+
+### RuleSetFieldsView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| constraints | UNKNOWN | yes |
+| createdAt | UNKNOWN | yes |
+| description | UNKNOWN | yes |
+| fieldType | UNKNOWN | yes |
+| id | UNKNOWN | yes |
+| name | UNKNOWN | yes |
+| projectId | UNKNOWN | yes |
+| suggestFor | STRING[] | yes |
+| updatedAt | UNKNOWN | yes |
+| usedBy | RuleSetUsageView[] | yes |
+
+### RuleSetUsageView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| dataTypeId | STRING | yes |
+| dataTypeName | STRING | yes |
+| fieldId | STRING | yes |
+| fieldName | STRING | yes |
+
+### RuleSetView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| constraints | UNKNOWN | yes |
+| createdAt | UNKNOWN | yes |
+| description | UNKNOWN | yes |
+| fieldType | UNKNOWN | yes |
+| id | UNKNOWN | yes |
+| name | UNKNOWN | yes |
+| projectId | UNKNOWN | yes |
+| suggestFor | STRING[] | yes |
+| updatedAt | UNKNOWN | yes |
+| usedBy | RuleSetUsageView[] | yes |
+
+### RunLogLine
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| code | STRING | no |
+| files | INTEGER | no |
+| kind | STRING | yes |
+| path | STRING | no |
+| paths | STRING[] | no |
+| phase | STRING | no |
+| source | STRING | yes |
+| version | STRING | no |
+
+### RunRecord
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| errorCode | STRING | no |
+| errors | STRING[] | yes |
+| fileCount | INTEGER | no |
+| finishedAt | STRING | no |
+| folder | STRING | no |
+| id | STRING | yes |
+| log | RunLogLine[] | yes |
+| logs | UNKNOWN | yes |
+| phase | STRING | no |
+| pluginVersions | UNKNOWN | yes |
+| projectId | STRING | yes |
+| startedAt | STRING | yes |
+| status | STRING | yes |
+| steps | RunRecordStep[] | yes |
+
+### RunRecordStep
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| ms | INTEGER | yes |
+| phase | STRING | yes |
+| status | STRING | yes |
 
 ### ScanRepository
 
@@ -1628,6 +2370,40 @@ Source: services/project-service/src/search/dto/search-query.dto.ts
 | q | STRING | no |
 | scope | STRING | no |
 
+### ServiceDependency
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| connections | INTEGER | yes |
+| flows | ServiceDependencyFlow[] | yes |
+| fromServiceId | STRING | yes |
+| toServiceId | STRING | yes |
+
+### ServiceDependencyFlow
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| id | STRING | yes |
+| name | STRING | yes |
+
+### ServiceDuplicateView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| baseUrl | UNKNOWN | yes |
+| createdAt | UNKNOWN | yes |
+| description | UNKNOWN | yes |
+| id | UNKNOWN | yes |
+| name | UNKNOWN | yes |
+| projectId | UNKNOWN | yes |
+| updatedAt | UNKNOWN | yes |
+
 ### ServiceRecord
 
 Return type, derived by the TypeScript compiler from services/project-service — one service of the model
@@ -1641,6 +2417,20 @@ Return type, derived by the TypeScript compiler from services/project-service �
 | name | STRING | yes |
 | projectId | STRING | yes |
 | updatedAt | STRING | yes |
+
+### ServiceView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| baseUrl | UNKNOWN | yes |
+| createdAt | UNKNOWN | yes |
+| description | UNKNOWN | yes |
+| id | UNKNOWN | yes |
+| name | UNKNOWN | yes |
+| projectId | UNKNOWN | yes |
+| updatedAt | UNKNOWN | yes |
 
 ### SetManyConnections
 
@@ -1700,6 +2490,36 @@ The arguments of `genara studio render-project`.
 | plugins | STRING | no |
 | project | STRING | no |
 | services | STRING[] | no |
+
+### ToolAccessView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| actorId | STRING | no |
+| actorRef | STRING | yes |
+| actorType | STRING | yes |
+| endpointKey | STRING | yes |
+| flows | ToolAccessViewFlow[] | yes |
+
+### ToolAccessViewFlow
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| id | STRING | yes |
+| name | STRING | yes |
+
+### UninstallArgs
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| plugin | STRING[] | yes |
+| projectId | STRING | yes |
 
 ### UpdateActor
 
@@ -1960,6 +2780,34 @@ what updateWorkload takes as its request body
 | name | STRING | no |
 | serviceIds | STRING[] | no |
 
+### VariableImportView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| created | INTEGER | yes |
+| updated | INTEGER | yes |
+| variables | VariableImportViewVariable[] | yes |
+
+### VariableImportViewVariable
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| appliesToFutureServices | UNKNOWN | yes |
+| createdAt | UNKNOWN | yes |
+| fileName | UNKNOWN | no |
+| id | UNKNOWN | yes |
+| key | UNKNOWN | yes |
+| kind | STRING | yes |
+| masked | UNKNOWN | yes |
+| overrides | UNKNOWN | yes |
+| serviceIds | UNKNOWN[] | yes |
+| updatedAt | UNKNOWN | yes |
+| value | UNKNOWN | yes |
+
 ### VariableRecord
 
 Return type, derived by the TypeScript compiler from services/project-service — one variable of the model
@@ -1990,6 +2838,24 @@ Prisma row VariableServiceAssociation; overrideValue null inherits the project d
 | updatedAt | STRING | yes |
 | variableId | STRING | yes |
 
+### VariableView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| appliesToFutureServices | UNKNOWN | yes |
+| createdAt | UNKNOWN | yes |
+| fileName | UNKNOWN | no |
+| id | UNKNOWN | yes |
+| key | UNKNOWN | yes |
+| kind | STRING | yes |
+| masked | UNKNOWN | yes |
+| overrides | UNKNOWN | yes |
+| serviceIds | UNKNOWN[] | yes |
+| updatedAt | UNKNOWN | yes |
+| value | UNKNOWN | yes |
+
 ### WorkflowRow
 
 Prisma row Workflow without crdtState (left out via omit); elements and connectors are Json columns
@@ -2005,19 +2871,245 @@ Prisma row Workflow without crdtState (left out via omit); elements and connecto
 | projectId | STRING | yes |
 | updatedAt | STRING | yes |
 
+### WorkloadView
+
+Read from the answer of the API in packages/core
+
+| Field | Type | Required |
+| --- | --- | --- |
+| createdAt | UNKNOWN | yes |
+| description | UNKNOWN | yes |
+| id | UNKNOWN | yes |
+| name | UNKNOWN | yes |
+| serviceIds | UNKNOWN | yes |
+| updatedAt | UNKNOWN | yes |
+
 ## Who calls whom
 
 ```mermaid
 flowchart LR
   historyService[history-service] --> projectService[project-service]
+  localWorkspace[local-workspace] --> pluginService[plugin-service]
   localWorkspace[local-workspace] --> projectService[project-service]
   localWorkspace[local-workspace] --> uiService[ui-service]
+  modelEditor[model-editor] --> localWorkspace[local-workspace]
+  modelEditor[model-editor] --> pluginService[plugin-service]
+  modelEditor[model-editor] --> projectService[project-service]
+  pluginAuthoring[plugin-authoring] --> localService[local-service]
   pluginAuthoring[plugin-authoring] --> pluginService[plugin-service]
   projectService[project-service] --> historyService[history-service]
   projectService[project-service] --> pluginService[plugin-service]
   renderSync[render-sync] --> historyService[history-service]
+  renderSync[render-sync] --> localWorkspace[local-workspace]
   renderSync[render-sync] --> pluginService[plugin-service]
   renderSync[render-sync] --> projectService[project-service]
   uiService[ui-service] --> historyService[history-service]
+  uiService[ui-service] --> pluginService[plugin-service]
   uiService[ui-service] --> projectService[project-service]
 ```
+
+## Roles
+
+A caller whose token carries one of these roles may call the endpoint. "any valid token" lets every signed-in caller in, "anyone (public)" needs no token; "nobody (closed)" marks an endpoint closed until a connection lets a caller in.
+
+| Service | Method | Path | Roles |
+| --- | --- | --- | --- |
+| extension-manager | POST | `/completion` | anyone (public) |
+| extension-manager | POST | `/doctor` | anyone (public) |
+| extension-manager | POST | `/extension/install` | anyone (public) |
+| extension-manager | POST | `/extension/list` | anyone (public) |
+| extension-manager | POST | `/extension/uninstall` | anyone (public) |
+| extension-manager | POST | `/extension/upgrade` | anyone (public) |
+| extension-manager | POST | `/help` | anyone (public) |
+| extension-manager | POST | `/status` | anyone (public) |
+| extension-manager | POST | `/version` | anyone (public) |
+| history-service | GET | `/feed` | anyone (public) |
+| history-service | GET | `/version` | anyone (public) |
+| history-service | GET | `/versions` | anyone (public) |
+| history-service | POST | `/:projectId/history/:entityType/:entityId/restore` | anyone (public) |
+| local-service | POST | `/plugins` | anyone (public) |
+| local-workspace | POST | `/guide` | anyone (public) |
+| local-workspace | POST | `/init` | anyone (public) |
+| local-workspace | POST | `/studio` | anyone (public) |
+| model-editor | POST | `/install` | anyone (public) |
+| model-editor | POST | `/ls` | anyone (public) |
+| model-editor | POST | `/model/add` | anyone (public) |
+| model-editor | POST | `/model/apply` | anyone (public) |
+| model-editor | POST | `/model/connect` | anyone (public) |
+| model-editor | POST | `/model/delete` | anyone (public) |
+| model-editor | POST | `/model/disconnect` | anyone (public) |
+| model-editor | POST | `/model/show` | anyone (public) |
+| model-editor | POST | `/uninstall` | anyone (public) |
+| plugin-authoring | POST | `/plugin/dev` | anyone (public) |
+| plugin-authoring | POST | `/plugin/list` | anyone (public) |
+| plugin-authoring | POST | `/plugin/publish` | anyone (public) |
+| plugin-authoring | POST | `/plugin/show` | anyone (public) |
+| plugin-service | GET | `/registry/status` | nobody (closed) |
+| project-service | DELETE | `/:projectId/actors/:id` | anyone (public) |
+| project-service | DELETE | `/:projectId/collections/:id` | anyone (public) |
+| project-service | DELETE | `/:projectId/cron-jobs/:id` | anyone (public) |
+| project-service | DELETE | `/:projectId/data-types/:id` | anyone (public) |
+| project-service | DELETE | `/:projectId/databases/:id` | anyone (public) |
+| project-service | DELETE | `/:projectId/enums/:id` | anyone (public) |
+| project-service | DELETE | `/:projectId/events/:id` | anyone (public) |
+| project-service | DELETE | `/:projectId/external-tools/:id` | anyone (public) |
+| project-service | DELETE | `/:projectId/flows/:id` | anyone (public) |
+| project-service | DELETE | `/:projectId/functions/:id` | anyone (public) |
+| project-service | DELETE | `/:projectId/purge` | anyone (public) |
+| project-service | DELETE | `/:projectId/rule-sets/:id/fields/:fieldId` | anyone (public) |
+| project-service | DELETE | `/:projectId/rule-sets/:id` | anyone (public) |
+| project-service | DELETE | `/:projectId/services/:id` | anyone (public) |
+| project-service | DELETE | `/:projectId/services/:serviceId/endpoints/:id` | anyone (public) |
+| project-service | DELETE | `/:projectId/tables/:id` | anyone (public) |
+| project-service | DELETE | `/:projectId/variables/:id` | anyone (public) |
+| project-service | DELETE | `/:projectId/workloads/:id` | anyone (public) |
+| project-service | DELETE | `/:projectId` | anyone (public) |
+| project-service | GET | `/:projectId/actors/:id/can-delete` | anyone (public) |
+| project-service | GET | `/:projectId/actors/:id` | anyone (public) |
+| project-service | GET | `/:projectId/actors` | anyone (public) |
+| project-service | GET | `/:projectId/collections/:id/can-delete` | anyone (public) |
+| project-service | GET | `/:projectId/collections/:id` | anyone (public) |
+| project-service | GET | `/:projectId/collections` | anyone (public) |
+| project-service | GET | `/:projectId/connections/:id/can-delete` | anyone (public) |
+| project-service | GET | `/:projectId/connections/:id` | anyone (public) |
+| project-service | GET | `/:projectId/connections/service-dependencies` | anyone (public) |
+| project-service | GET | `/:projectId/connections` | anyone (public) |
+| project-service | GET | `/:projectId/cron-jobs/:id/can-delete` | anyone (public) |
+| project-service | GET | `/:projectId/cron-jobs/:id` | anyone (public) |
+| project-service | GET | `/:projectId/cron-jobs` | anyone (public) |
+| project-service | GET | `/:projectId/data-types/:id/can-delete` | anyone (public) |
+| project-service | GET | `/:projectId/data-types/:id` | anyone (public) |
+| project-service | GET | `/:projectId/data-types/references` | anyone (public) |
+| project-service | GET | `/:projectId/data-types` | anyone (public) |
+| project-service | GET | `/:projectId/databases/:id/can-delete` | anyone (public) |
+| project-service | GET | `/:projectId/databases/:id` | anyone (public) |
+| project-service | GET | `/:projectId/databases` | anyone (public) |
+| project-service | GET | `/:projectId/enums/:id/can-delete` | anyone (public) |
+| project-service | GET | `/:projectId/enums/:id` | anyone (public) |
+| project-service | GET | `/:projectId/enums` | anyone (public) |
+| project-service | GET | `/:projectId/events/:id/can-delete` | anyone (public) |
+| project-service | GET | `/:projectId/events/:id` | anyone (public) |
+| project-service | GET | `/:projectId/events` | anyone (public) |
+| project-service | GET | `/:projectId/export/plan` | nobody (closed) |
+| project-service | GET | `/:projectId/export/runs/:runId` | nobody (closed) |
+| project-service | GET | `/:projectId/export/runs` | nobody (closed) |
+| project-service | GET | `/:projectId/external-tools/:id/can-delete` | nobody (closed) |
+| project-service | GET | `/:projectId/external-tools/:id` | anyone (public) |
+| project-service | GET | `/:projectId/external-tools` | anyone (public) |
+| project-service | GET | `/:projectId/flows/:id/canvas` | anyone (public) |
+| project-service | GET | `/:projectId/flows/:id` | anyone (public) |
+| project-service | GET | `/:projectId/flows/palette` | anyone (public) |
+| project-service | GET | `/:projectId/flows` | anyone (public) |
+| project-service | GET | `/:projectId/functions/:id/can-delete` | anyone (public) |
+| project-service | GET | `/:projectId/functions/:id` | anyone (public) |
+| project-service | GET | `/:projectId/functions` | anyone (public) |
+| project-service | GET | `/:projectId/graph` | anyone (public) |
+| project-service | GET | `/:projectId/plugins` | anyone (public) |
+| project-service | GET | `/:projectId/rule-sets/:id/can-delete` | anyone (public) |
+| project-service | GET | `/:projectId/rule-sets/:id` | nobody (closed) |
+| project-service | GET | `/:projectId/rule-sets` | anyone (public) |
+| project-service | GET | `/:projectId/search` | anyone (public) |
+| project-service | GET | `/:projectId/services/:id/can-delete` | anyone (public) |
+| project-service | GET | `/:projectId/services/:id` | anyone (public) |
+| project-service | GET | `/:projectId/services/:serviceId/endpoints/:id/can-delete` | anyone (public) |
+| project-service | GET | `/:projectId/services/:serviceId/endpoints/:id/lineage` | anyone (public) |
+| project-service | GET | `/:projectId/services/:serviceId/endpoints/:id` | anyone (public) |
+| project-service | GET | `/:projectId/services/:serviceId/endpoints` | anyone (public) |
+| project-service | GET | `/:projectId/services` | anyone (public) |
+| project-service | GET | `/:projectId/tables/:id/can-delete` | anyone (public) |
+| project-service | GET | `/:projectId/tables/:id` | anyone (public) |
+| project-service | GET | `/:projectId/tables/design-hints` | anyone (public) |
+| project-service | GET | `/:projectId/tables` | anyone (public) |
+| project-service | GET | `/:projectId/variables/:id` | anyone (public) |
+| project-service | GET | `/:projectId/variables` | anyone (public) |
+| project-service | GET | `/:projectId/workloads/:id` | anyone (public) |
+| project-service | GET | `/:projectId/workloads` | anyone (public) |
+| project-service | GET | `/:projectId` | anyone (public) |
+| project-service | GET | `/` | anyone (public) |
+| project-service | GET | `/by-address/:handle/:slug` | anyone (public) |
+| project-service | GET | `/predefined-data-types` | anyone (public) |
+| project-service | GET | `/trash` | anyone (public) |
+| project-service | PATCH | `/:projectId/actors/:id` | anyone (public) |
+| project-service | PATCH | `/:projectId/cron-jobs/:id` | anyone (public) |
+| project-service | PATCH | `/:projectId/data-types/:id` | anyone (public) |
+| project-service | PATCH | `/:projectId/databases/:id` | anyone (public) |
+| project-service | PATCH | `/:projectId/enums/:id` | anyone (public) |
+| project-service | PATCH | `/:projectId/events/:id` | anyone (public) |
+| project-service | PATCH | `/:projectId/external-tools/:id` | anyone (public) |
+| project-service | PATCH | `/:projectId/flows/:id` | anyone (public) |
+| project-service | PATCH | `/:projectId/functions/:id` | anyone (public) |
+| project-service | PATCH | `/:projectId/plugins/:namespace/:name` | anyone (public) |
+| project-service | PATCH | `/:projectId/rule-sets/:id` | anyone (public) |
+| project-service | PATCH | `/:projectId/services/:id` | anyone (public) |
+| project-service | PATCH | `/:projectId/services/:serviceId/endpoints/:id` | anyone (public) |
+| project-service | PATCH | `/:projectId/variables/:id` | anyone (public) |
+| project-service | PATCH | `/:projectId/workloads/:id` | anyone (public) |
+| project-service | PATCH | `/:projectId` | anyone (public) |
+| project-service | POST | `/:projectId/actors` | anyone (public) |
+| project-service | POST | `/:projectId/collections` | anyone (public) |
+| project-service | POST | `/:projectId/cron-jobs` | anyone (public) |
+| project-service | POST | `/:projectId/data-types` | anyone (public) |
+| project-service | POST | `/:projectId/databases` | anyone (public) |
+| project-service | POST | `/:projectId/duplicate` | anyone (public) |
+| project-service | POST | `/:projectId/enums` | anyone (public) |
+| project-service | POST | `/:projectId/events` | anyone (public) |
+| project-service | POST | `/:projectId/export` | nobody (closed) |
+| project-service | POST | `/:projectId/external-tools` | anyone (public) |
+| project-service | POST | `/:projectId/flows/:id/layout` | anyone (public) |
+| project-service | POST | `/:projectId/flows` | anyone (public) |
+| project-service | POST | `/:projectId/functions` | anyone (public) |
+| project-service | POST | `/:projectId/restore` | anyone (public) |
+| project-service | POST | `/:projectId/rule-sets/:id/fields` | anyone (public) |
+| project-service | POST | `/:projectId/rule-sets` | anyone (public) |
+| project-service | POST | `/:projectId/services/:id/duplicate` | anyone (public) |
+| project-service | POST | `/:projectId/services/:serviceId/endpoints` | anyone (public) |
+| project-service | POST | `/:projectId/services` | anyone (public) |
+| project-service | POST | `/:projectId/tables` | anyone (public) |
+| project-service | POST | `/:projectId/variables/import` | anyone (public) |
+| project-service | POST | `/:projectId/variables` | anyone (public) |
+| project-service | POST | `/:projectId/workloads` | anyone (public) |
+| project-service | POST | `/` | anyone (public) |
+| project-service | PUT | `/:projectId/collections/:id` | anyone (public) |
+| project-service | PUT | `/:projectId/flows/:id/canvas` | anyone (public) |
+| project-service | PUT | `/:projectId/tables/:id` | anyone (public) |
+| render-sync | POST | `/conflicts` | anyone (public) |
+| render-sync | POST | `/link` | anyone (public) |
+| render-sync | POST | `/login` | anyone (public) |
+| render-sync | POST | `/pull` | anyone (public) |
+| render-sync | POST | `/resolve` | anyone (public) |
+| render-sync | POST | `/watch` | anyone (public) |
+| ui-service | GET | `/` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/connections/:workloadId` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/connections/access` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/connections/actors` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/connections` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/data-type/:dataTypeId` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/data-types` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/databases/:databaseId` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/databases` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/deployment` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/endpoints` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/enums` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/events` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/export` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/flows/:flowId` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/flows/drafts/:draftId` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/flows` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/functions` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/history/:changeId` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/history/compare` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/history` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/infrastructure` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/plugins/:pluginId` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/plugins` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/services/:serviceId` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/services` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/settings` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/tools/:toolId` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/tools` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/variables/:variableKey` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/variables/import` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/variables` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug/workloads` | anyone (public) |
+| ui-service | GET | `/project/:projectSlug` | anyone (public) |
+| ui-service | GET | `/projects` | anyone (public) |

@@ -1,8 +1,8 @@
-import { HELPERS, mergeImports, readElements, readImports, withImports } from '@genara-io/plugin-sdk';
+import { HELPERS, mergeImports, readElements, readImports, type SourceMember, withImports } from '@genara-io/plugin-sdk';
 import { buildModelName } from '../sqlite/plan.js';
 import type { Answer, Reference, StandardMethod } from './plan.js';
 
-/** The client of a service: the property that holds it and the module of its model types, seen from the folder of a resource. */
+/** The client of a service: the property that holds it and the module of its model types, seen from src. */
 export type Client = { field: string; models: string };
 
 /** What was written into one service class, a handler each with what it does, and the names of what is still to do there. */
@@ -88,9 +88,7 @@ function buildMapper(answer: Answer, table: string): string[] {
     '}',
     '',
     '/** What the answer holds and the row does not. */',
-    `private async compute${name}(row: ${rowType(table)}): Promise<Pick<${name}, ${answer.computed.map((field) => `'${field}'`).join(' | ')}>> {`,
-    `  throw new Error('${answer.computed.map((field) => `${name}.${field}`).join(', ')} is not implemented');`,
-    '}',
+    `private async compute${name}(row: ${rowType(table)}): Promise<Pick<${name}, ${answer.computed.map((field) => `'${field}'`).join(' | ')}>> {}`,
   ];
 }
 
@@ -109,24 +107,32 @@ function buildCheck(name: string, references: Reference[], client: Client): stri
 
 const uniqueBy = <T>(items: T[], key: (item: T) => string): T[] => [...new Map(items.map((item) => [key(item), item])).values()];
 
+// A method without a body, as genara/nestjs leaves it: braces with at most space between them at its end.
+const EMPTY_BODY = /\{\s*\}$/;
+
+/** The methods of the service classes in a file that nobody has written yet. */
+export const listEmptyMethods = (source: string): SourceMember[] =>
+  readElements(source).flatMap((element) => element.members).filter((member) => member.kind === 'method' && EMPTY_BODY.test(member.text));
+
 /**
- * The service class of a resource with its standard methods written: each stands where genara/nestjs left the line that it is
- * not implemented. Helpers for them follow the methods. `open` names the methods and values that are still to be written.
+ * The service class of a resource with its standard methods written: each fills the empty one genara/nestjs left under the name
+ * `nameOf` finds. Helpers for them follow the methods. `open` names the methods and values that are still to be written.
+ * `up` leads from the folder of the file to src.
  */
-export function writeStandardMethods(source: string, methods: StandardMethod[], client: Client, placeholderOf: (method: StandardMethod) => string): Outcome {
+export function writeStandardMethods(source: string, methods: StandardMethod[], client: Client, nameOf: (method: StandardMethod) => string | undefined, up = '..'): Outcome {
   let next = source;
   const done: StandardMethod[] = [];
   const written: Outcome['written'] = [];
   for (const method of methods) {
-    const owner = readElements(next).flatMap((element) => element.members).find((member) => member.text.includes(placeholderOf(method)));
+    const name = nameOf(method);
+    const owner = listEmptyMethods(next).find((member) => member.name === name);
     // One type is taken from one table only.
     const others = done.filter((other) => other.table.name !== method.table.name);
     const isTaken = method.kind !== 'delete' && others.some((other) => (other.kind !== 'delete' && other.answer.type === method.answer.type) || (isChange(other) && isChange(method) && inputOf(other) === inputOf(method)));
     if (!owner || isTaken) continue;
     // The first parameter, which is the one of the path.
     const id = /\(\s*(\w+)\s*:/.exec(owner.text)?.[1] ?? 'id';
-    // A line of its own between two others, with its indentation.
-    const text = owner.text.replace(`    ${placeholderOf(method)}`, () => indent(buildBody(method, client, id), '    ').join('\n'));
+    const text = owner.text.replace(EMPTY_BODY, () => `{\n${indent(buildBody(method, client, id), '    ').join('\n')}\n  }`);
     next = next.slice(0, owner.start) + text + next.slice(owner.end);
     done.push(method);
     written.push({ name: owner.name, kind: method.kind });
@@ -149,12 +155,11 @@ export function writeStandardMethods(source: string, methods: StandardMethod[], 
 
   const imports = [
     ...(done.some((method) => method.kind === 'get') || checks.size > 0 ? [`import { NotFoundException } from '${NEST}';`] : []),
-    ...answers.map(({ answer }) => `import type { ${typeOf(answer.type)} } from '../dto/${HELPERS.kebab(answer.type)}.dto';`),
-    ...(answers.length > 0 ? [`import type { ${uniqueBy(answers, ({ table }) => table).map(({ table }) => rowType(table)).join(', ')} } from '${client.models}';`] : []),
+    ...answers.map(({ answer }) => `import type { ${typeOf(answer.type)} } from '${up}/dto/${HELPERS.kebab(answer.type)}.dto';`),
+    ...(answers.length > 0 ? [`import type { ${uniqueBy(answers, ({ table }) => table).map(({ table }) => rowType(table)).join(', ')} } from '${up}/${client.models}';`] : []),
   ];
   next = withImports(next, mergeImports(readImports(next), imports));
   return { source: next, written, open: listOpen(next) };
 }
 
-/** The members of a service class that still say they are not implemented. */
-const listOpen = (source: string): string[] => readElements(source).flatMap((element) => element.members).filter((member) => member.text.includes("is not implemented'")).map((member) => member.name);
+const listOpen = (source: string): string[] => listEmptyMethods(source).map((member) => member.name);

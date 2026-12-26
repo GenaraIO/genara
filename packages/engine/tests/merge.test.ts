@@ -26,6 +26,20 @@ describe('mergeLines', () => {
     expect(mergeLines('a', 'a\n', 'b')).toEqual({ content: 'b\n', clashes: [] });
   });
 
+  it('keeps a body written into an empty block whose signature the render changed', () => {
+    const base = text('class A {', '  async get(id: string): Promise<B> {}', '', '  async list(): Promise<B[]> {}', '}');
+    const mine = base.replace('Promise<B> {}', 'Promise<B> {\n    return this.find(id);\n  }');
+    const wider = base.replace('get(id: string)', 'get(id: string, query: Q)');
+    expect(mergeLines(base, mine, wider)).toEqual({ content: mine.replace('get(id: string)', 'get(id: string, query: Q)'), clashes: [] });
+    const wrapped = base.replace('get(id: string)', 'get(\n    id: string,\n    query: Q,\n  )');
+    expect(mergeLines(base, mine, wrapped)).toEqual({ content: mine.replace('get(id: string)', 'get(\n    id: string,\n    query: Q,\n  )'), clashes: [] });
+    // Both changed the signature, or the render filled the block itself: that is for a person to settle.
+    expect(mergeLines(base, mine.replace('get(id', 'fetch(id'), wider).clashes).toHaveLength(1);
+    expect(mergeLines(base, mine, base.replace('Promise<B> {}', 'Promise<B> {\n    return load(id);\n  }')).clashes).toHaveLength(1);
+    // The render put another empty method right behind it: which one was filled is not to be guessed.
+    expect(mergeLines(base, mine, wider.replace('Q): Promise<B> {}', 'Q): Promise<B> {}\n  async count(): Promise<number> {}')).clashes).toHaveLength(1);
+  });
+
   it('merges what git merges to the same text, and never clashes where git does not', () => {
     // A fixed sequence, so that a failure comes back on every run.
     let seed = 7;
@@ -91,5 +105,37 @@ describe('mergeLines', () => {
       expect(merged.clashes).toEqual([]);
       expect(wordsOf(merged.content)).toEqual(wordsOf(text(...theirs)));
     }
+  });
+
+  it('keeps a body written in place of a placeholder when the render leaves the method empty', () => {
+    const doc = ['/**', ' * `list`: list them', ' * Your code goes here; the render keeps your edits.', ' */'];
+    const head = 'export async function list(args: ListArgs): Promise<void> {';
+    const before = text(...doc, head, '  void args;', '  throw new Error("list is not implemented yet");', '}', '', 'export function setup(program: Command): void {', '  void program;', '}');
+    const mine = text('const helper = 1;', '', ...doc, head, '  console.log(helper);', '}', '', 'export function setup(program: Command): void {', '  void program;', '}');
+    const theirs = text('/** `list`: list them */', `${head}}`, '', 'export function setup(program: Command): void {}');
+    expect(mergeLines(before, mine, theirs)).toEqual({
+      content: text('const helper = 1;', '', '/** `list`: list them */', head, '  console.log(helper);', '}', '', 'export function setup(program: Command): void {}'),
+      clashes: [],
+    });
+    expect(mergeLines(before, before, theirs)).toEqual({ content: theirs, clashes: [] });
+    // A refusal of their own stays.
+    const own = before.replace('list is not implemented yet', 'not implemented on Windows');
+    expect(mergeLines(before, own, theirs).content).toContain('not implemented on Windows');
+  });
+
+  it('keeps each of several filled methods, and empties those still holding their placeholder', () => {
+    const method = (name: string, ...body: string[]): string[] => [`  ${name}(id: string): Promise<Book> {`, ...body.map((line) => `    ${line}`), '  }'];
+    const stub = (name: string): string[] => method(name, `throw new NotImplementedException('GET /${name}');`);
+    const merged = mergeLines(text(...stub('a'), ...stub('b'), ...stub('c')), text(...method('a', 'return this.a;'), ...method('b', 'return this.b;'), ...stub('c')), text('  a(id: string): Promise<Book> {}', '  b(id: string): Promise<Book> {}', '  c(id: string): Promise<Book> {}'));
+    expect(merged).toEqual({ content: text(...method('a', 'return this.a;'), ...method('b', 'return this.b;'), '  c(id: string): Promise<Book> {}'), clashes: [] });
+  });
+
+  it('keeps the code written in place of a placeholder line the render drops, as in Go and Python', () => {
+    expect(mergeLines(text('a', '\twriteProblem(c, http.StatusNotImplemented)', '}'), text('a', '\tc.JSON(200, x)', '}'), text('a', '}'))).toEqual({ content: text('a', '\tc.JSON(200, x)', '}'), clashes: [] });
+    expect(mergeLines(text('a', '    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED)'), text('a', '    return x'), text('a')).clashes).toEqual([]);
+  });
+
+  it('still reports a change to generated code the render drops', () => {
+    expect(mergeLines(text('a', 'send(1);', 'z'), text('a', 'send(2);', 'z'), text('a', 'z')).clashes).toHaveLength(1);
   });
 });

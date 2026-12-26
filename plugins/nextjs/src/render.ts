@@ -1,43 +1,18 @@
 import { HELPERS, type PluginContext } from '@genara-io/plugin-sdk';
+import type { Method, ServiceClass } from './locate.js';
 
 type Spec = PluginContext['specData'];
 type Service = Spec['services'][string];
 type Endpoint = Spec['endpoints'][string];
 
 export const buildFolder = (service: Service): string => HELPERS.kebab(service.name);
-export const buildClassName = (service: Service): string => `${HELPERS.pascal(service.name)}Service`;
 
-// A name that starts with a digit, which no method may.
-const STARTS_WITH_DIGIT = /^[0-9]/;
+/** An import per class: the methods of one file may stand in several classes. */
+const buildTypeImports = (methods: Method[], root: string): string =>
+  [...new Set(methods.map((method) => `import type { ${method.className} } from '${root}${method.module}';\n`))].sort().join('');
 
-const buildMethodName = (name: string): string => {
-  const camel = HELPERS.camel(name) || 'handle';
-  return STARTS_WITH_DIGIT.test(camel) ? `handle${camel}` : camel;
-};
-
-const INPUTS = [
-  { key: 'pathParamDatatypeId', read: 'await context.params' },
-  { key: 'queryParamDatatypeId', read: 'Object.fromEntries(new URL(request.url).searchParams)' },
-  { key: 'bodyDatatypeId', read: 'await readBody(request)' },
-  { key: 'headerDatatypeId', read: 'Object.fromEntries(request.headers)' },
-  { key: 'formDatatypeId', read: 'await readBody(request)' },
-] as const;
-
-export type Method = { endpoint: Endpoint; name: string };
-
-/** Same method names as nestjs-monolith: sorted like it, a counter on a repeated name. */
-export function buildMethods(spec: Spec, serviceId: string): Method[] {
-  const taken = new Map<string, number>();
-  return Object.values(spec.endpoints ?? {})
-    .filter((endpoint) => endpoint.serviceId === serviceId)
-    .sort((left, right) => left.name.localeCompare(right.name) || left.path.localeCompare(right.path) || left.method.localeCompare(right.method))
-    .map((endpoint) => {
-      const base = buildMethodName(endpoint.name);
-      const seen = taken.get(base) ?? 0;
-      taken.set(base, seen + 1);
-      return { endpoint, name: seen === 0 ? base : `${base}${seen + 1}` };
-    });
-}
+/** The call of a method on the instance the app holds. */
+const buildCall = (method: Method): string => `(await getService<${method.className}>(${JSON.stringify(method.module)})).${method.name}`;
 
 // A path segment such as :projectId; the rest is a literal segment.
 const PARAM_SEGMENT = /^:([A-Za-z_][A-Za-z0-9_]*)$/;
@@ -60,22 +35,22 @@ const countDepth = (routePath: string, base: number): number => base + (routePat
 const buildUp = (levels: number): string => '../'.repeat(levels);
 
 // Pages are server components: they ask the service for its data and show what comes back, or why there is none yet.
-export function buildPageTsx(service: Service, method: Method): string {
+export function buildPageTsx(method: Method): string {
   const routePath = buildRoutePath(method.endpoint.path);
-  const hasParams = Boolean(method.endpoint.pathParamDatatypeId);
+  // A page has the parameters of its path and the query, no body and no headers of an API call.
+  const args = method.args.map((arg) => (arg.includes('context.params') ? arg.replace('context.params', 'params') : arg.includes('searchParams') ? 'await searchParams' : '{}'));
+  const props = ['params', 'searchParams'].filter((prop) => args.some((arg) => arg.includes(`await ${prop}`)));
   const root = buildUp(countDepth(routePath, 1));
   return `import { getService } from '${root}server/app';
-import type { ${buildClassName(service)} } from '${root}${buildFolder(service)}/${buildFolder(service)}.service';
-import { DataView } from '${buildUp(countDepth(routePath, 1) - 1)}${routePath === '' ? './' : ''}data-view';
+${buildTypeImports([method], root)}import { DataView } from '${buildUp(countDepth(routePath, 1) - 1)}${routePath === '' ? './' : ''}data-view';
 
 export const dynamic = 'force-dynamic';
 
-export default async function Page(${hasParams ? '{ params }: { params: Promise<Record<string, string>> }' : ''}) {
+export default async function Page(${props.length === 0 ? '' : `{ ${props.join(', ')} }: { ${props.map((prop) => `${prop}: Promise<Record<string, string>>`).join('; ')} }`}) {
   let data: unknown = null;
   let problem: string | null = null;
   try {
-    const service = await getService<${buildClassName(service)}>('${buildClassName(service)}');
-    data = await service.${method.name}(${hasParams ? 'await params as never' : ''});
+    data = await ${buildCall(method)}(${args.map((arg) => `(${arg}) as never`).join(', ')});
   } catch (error) {
     problem = error instanceof Error ? error.message : String(error);
   }
@@ -90,28 +65,31 @@ export default async function Page(${hasParams ? '{ params }: { params: Promise<
 `;
 }
 
-export function buildRouteTs(service: Service, methods: Method[]): string {
-  const first = methods[0]!;
-  const routePath = buildRoutePath(first.endpoint.path);
-  const root = buildUp(countDepth(routePath, 3));
-  const handlers = methods.map((method) => {
-    const reads = INPUTS.filter((input) => method.endpoint[input.key]).map((input) => input.read);
-    const needsContext = reads.some((read) => read.includes('context.params'));
-    return `export async function ${method.endpoint.method}(request: Request, context: { params: Promise<Record<string, string>> }) {
-  ${needsContext ? '' : 'void context;\n  '}return handle(async () => (await getService<${buildClassName(service)}>('${buildClassName(service)}')).${method.name}(${reads.map((read) => `${read} as never`).join(', ')}));
-}`;
-  });
-  return `import { getService } from '${root}server/app';
-import type { ${buildClassName(service)} } from '${root}${buildFolder(service)}/${buildFolder(service)}.service';
-
-export const dynamic = 'force-dynamic';
-
-// An empty or invalid body is the same as no body.
+const READ_BODY = `// An empty or invalid body is the same as no body.
 async function readBody(request: Request): Promise<unknown> {
   return request.json().catch(() => ({}));
 }
 
-// A Nest exception carries its status; anything else is a 500.
+`;
+
+export function buildRouteTs(methods: Method[]): string {
+  const first = methods[0]!;
+  const routePath = buildRoutePath(first.endpoint.path);
+  const root = buildUp(countDepth(routePath, 3));
+  const handlers = methods.map((method) => {
+    // Only what the method takes: an unused parameter would be one more thing to take out.
+    const reads = method.args.join(' ');
+    const context = reads.includes('context.params') ? 'context: { params: Promise<Record<string, string>> }' : '';
+    const request = context !== '' || reads.includes('request') ? `${reads.includes('request') ? 'request' : '_request'}: Request` : '';
+    return `export async function ${method.endpoint.method}(${[request, context].filter(Boolean).join(', ')}) {
+  return handle(async () => ${buildCall(method)}(${method.args.map((arg) => `(${arg}) as never`).join(', ')}));
+}`;
+  });
+  return `import { getService } from '${root}server/app';
+${buildTypeImports(methods, root)}
+export const dynamic = 'force-dynamic';
+
+${methods.some((method) => method.args.some((arg) => arg.includes('readBody'))) ? READ_BODY : ''}// A Nest exception carries its status; anything else is a 500.
 async function handle(run: () => Promise<unknown>): Promise<Response> {
   try {
     return Response.json((await run()) ?? null);
@@ -125,26 +103,32 @@ ${handlers.join('\n\n')}
 `;
 }
 
-export const buildAppTs = (databases: string[], services: Service[]): string => `import 'reflect-metadata';
+/** The classes the pages, routes and commands ask for. Two of one name are told apart by their module, which is also their key. */
+export function buildAppTs(databases: string[], classes: ServiceClass[]): string {
+  const seen = new Map<string, number>();
+  const named = classes.map((entry) => {
+    const count = (seen.get(entry.className) ?? 0) + 1;
+    seen.set(entry.className, count);
+    return { ...entry, alias: count === 1 ? entry.className : `${entry.className}${count}` };
+  });
+  return `import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import type { INestApplicationContext } from '@nestjs/common';
 import { AppModule } from '../app.module';
 import { prepareData } from './data';
-${services.map((service) => `import { ${buildClassName(service)} } from '../${buildFolder(service)}/${buildFolder(service)}.service';`).join('\n')}
-
+${named.map((entry) => `import { ${entry.alias === entry.className ? entry.alias : `${entry.className} as ${entry.alias}`} } from '../${entry.module}';\n`).join('')}
 const DATABASES: string[] = ${JSON.stringify(databases)};
 
 type Holder = { genaraApp?: Promise<INestApplicationContext>; genaraServices?: Record<string, unknown> };
 
-// Next bundles every route on its own, so a service class differs per bundle; the instances are shared by name instead.
+// Next bundles every route on its own, so a service class differs per bundle; the instances are shared by the path of their module instead.
 const holder = globalThis as unknown as Holder;
 
 async function start(): Promise<INestApplicationContext> {
   await prepareData(DATABASES);
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
   holder.genaraServices = {
-${services.map((service) => `    ${buildClassName(service)}: app.get(${buildClassName(service)}),`).join('\n')}
-  };
+${named.map((entry) => `    ${JSON.stringify(entry.module)}: app.get(${entry.alias}),\n`).join('')}  };
   return app;
 }
 
@@ -157,11 +141,12 @@ export const getApp = (): Promise<INestApplicationContext> => {
   return holder.genaraApp;
 };
 
-export async function getService<T>(name: string): Promise<T> {
+export async function getService<T>(module: string): Promise<T> {
   await getApp();
-  return holder.genaraServices![name] as T;
+  return holder.genaraServices![module] as T;
 }
 `;
+}
 
 export const DATA_TS = `import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -206,7 +191,8 @@ export async function prepareData(databases: string[]): Promise<void> {
 }
 `;
 
-export const buildLayoutTsx = (title: string): string => `import type { ReactNode } from 'react';
+/** The header links every page whose path has no parameter; the others need a value nobody knows here. */
+export const buildLayoutTsx = (title: string, pages: Method[]): string => `import type { ReactNode } from 'react';
 
 export const metadata = { title: ${JSON.stringify(title)} };
 
@@ -231,9 +217,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <header>
           <strong>{${JSON.stringify(title)}}</strong>
-          <a href="/projects">Projects</a>
-          <a href="/plugins">Plugins</a>
-        </header>
+${pages
+  .filter((page) => page.endpoint.path !== '/' && !page.endpoint.path.includes(':'))
+  .map((page) => `          <a href=${JSON.stringify(page.endpoint.path)}>{${JSON.stringify(page.endpoint.name)}}</a>\n`)
+  .join('')}        </header>
         {children}
       </body>
     </html>
@@ -324,27 +311,21 @@ const WORD_GAP = /\s+/;
 /** Command words after the first word of the endpoint name: "genara plugin dev" is the command "plugin dev". */
 export const buildCommandName = (endpoint: Endpoint): string => endpoint.name.split(WORD_GAP).slice(1).join(' ');
 
-export function buildCliMainTs(service: Service | undefined, methods: Method[], program: string): string {
+export function buildCliMainTs(methods: Method[], program: string): string {
   const commands = methods
     .map((method) => ({ method, name: buildCommandName(method.endpoint) }))
     .filter((command) => command.name !== '' && command.name !== 'serve');
-  const table = commands.map((command) => `  [${JSON.stringify(command.name)}, ${JSON.stringify(command.method.name)}],`).join('\n');
-  const serviceImport = service ? `import type { ${buildClassName(service)} } from '../${buildFolder(service)}/${buildFolder(service)}.service';\n` : '';
-  const run = service
-    ? `  const target = (await getService<${buildClassName(service)}>('${buildClassName(service)}')) as unknown as Record<string, (flags: Record<string, string | boolean>) => Promise<unknown>>;
-  const result = await target[command[1]]!(flags);`
-    : '  const result: unknown = undefined;';
+  const table = commands.map(({ name, method }) => `  [${JSON.stringify(name)}, ${JSON.stringify(method.module)}, ${JSON.stringify(method.name)}],\n`).join('');
   return `import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { getApp, getService } from '../server/app';
-${serviceImport}
+
 const PROGRAM = ${JSON.stringify(program)};
 
-// Command words to the service method that runs them.
-const COMMANDS: [string, string][] = [
-${table}
-];
+// Command words to the module of a service class and the method that runs them.
+const COMMANDS: [string, string, string][] = [
+${table}];
 
 // A flag such as --port: letters, digits and dashes after two dashes.
 const FLAG = /^--([A-Za-z][A-Za-z0-9-]*)$/;
@@ -387,7 +368,8 @@ async function main(): Promise<void> {
     process.exit(2);
   }
   const app = await getApp();
-${run}
+  const target = await getService<Record<string, (flags: Record<string, string | boolean>) => Promise<unknown>>>(command[1]);
+  const result = await target[command[2]]!(flags);
   if (result !== undefined) console.log(JSON.stringify(result, null, 2));
   await app.close();
 }

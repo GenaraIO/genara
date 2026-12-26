@@ -48,12 +48,14 @@ describe('genara/spring-boot', () => {
     expect(files).toContain(`${ROOT}/src/main/resources/application.yml`);
   });
 
-  it('maps each endpoint to a 501 stub with its route and operation id', async () => {
+  it('maps each endpoint to an empty method with its route and operation id, and imports only what they name', async () => {
     const controller = (await render()).read(`${SOURCES}/web/BillingApiController.java`)!;
     expect(controller).toContain('@Operation(operationId = "listInvoices")');
     expect(controller).toContain('@Operation(operationId = "createInvoice")');
     expect(controller).toContain('@Operation(operationId = "getCustomer")');
-    expect(controller).toContain('throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);');
+    expect(controller).toContain('  public void listInvoices() {\n  }\n');
+    expect(controller).not.toMatch(/ResponseStatusException|HttpStatus|BigDecimal|java\.util/);
+    expect(controller).toContain('import jakarta.validation.Valid;');
   });
 
   it('returns the Java type of a predefined response, as a list too', async () => {

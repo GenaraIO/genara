@@ -106,12 +106,59 @@ function mergeSpace(base: string, mine: string, theirs: string): string | null {
   return next.words.map((word, index) => gaps[index]! + word).join('') + gaps[next.words.length]!;
 }
 
+// An empty pair of braces that ends a line.
+const EMPTY_BLOCK = /\{\}(?=\n|$)/g;
+
+/**
+ * A block the render left empty and a person filled, while the render changed what stands in front of it, such as a new
+ * parameter: the head of the render with the content of the person. Null for anything else.
+ */
+function mergeFilledBlock(base: string, mine: string, theirs: string): string | null {
+  // More than one empty block, such as a new method behind this one, leaves open which of them was filled.
+  if ([base, theirs].some((side) => !side.trimEnd().endsWith('{}') || side.match(EMPTY_BLOCK)?.length !== 1)) return null;
+  const head = base.slice(0, base.lastIndexOf('{}') + 1);
+  if (!mine.startsWith(head)) return null;
+  return theirs.slice(0, theirs.lastIndexOf('{}') + 1) + mine.slice(head.length);
+}
+
+// The line an earlier render left where a body was missing, in any language: a throw, a raise or an answer 501, and `void args;`.
+const PLACEHOLDER = /^\s*(void \w+;|.*not.?implemented.*)$/i;
+// What may stand beside it: an empty line or a comment.
+const BESIDE_PLACEHOLDER = /^\s*((\/\/|#).*)?$/;
+
+const isPlaceholderOnly = (lines: string[]): boolean => {
+  const texts = lines.map((line) => line.trimEnd());
+  return texts.some((line) => PLACEHOLDER.test(line)) && texts.every((line) => PLACEHOLDER.test(line) || BESIDE_PLACEHOLDER.test(line));
+};
+
+/**
+ * The text with each block that holds a placeholder alone written as the render has it now, `{}`: a body put in its place is then no clash.
+ * Only blocks of the old render count: what a person wrote about something not implemented stays.
+ */
+function emptyPlaceholders(text: string, theirs: string, old: string): string {
+  const rendered = new Set(linesOf(theirs).map((line) => line.trimEnd()));
+  const lines = linesOf(text);
+  const kept: string[] = [];
+  for (let at = 0; at < lines.length; at += 1) {
+    const line = lines[at]!;
+    const head = line.trimEnd();
+    const close = head.endsWith('{') && rendered.has(`${head}}`) ? lines.findIndex((each, index) => index > at && each.trim() === '}') : -1;
+    if (close === -1 || !isPlaceholderOnly(lines.slice(at + 1, close)) || !old.includes(lines.slice(at, close).join(''))) kept.push(line);
+    else {
+      kept.push(`${head}}${lines[close]!.endsWith('\n') ? '\n' : ''}`);
+      at = close;
+    }
+  }
+  return kept.join('');
+}
+
 /**
  * The three-way merge, line by line and so finer than the one of git: a change only one side made is taken, also right
  * beside one of the other side, and the same change on both sides once. Line breaks and spaces moved by hand stay and
  * hold nothing up. Where both sides wrote different words into a line, the content keeps `mine` and the place is reported.
  */
-export function mergeLines(base: string, mine: string, theirs: string): MergeResult {
+export function mergeLines(before: string, current: string, theirs: string): MergeResult {
+  const [base, mine] = [emptyPlaceholders(before, theirs, before), emptyPlaceholders(current, theirs, before)];
   const [baseLines, mineLines, theirLines] = [linesOf(base), linesOf(mine), linesOf(theirs)];
   const own = changedRegions(base, mine).flatMap(splitByLine);
   const other = changedRegions(base, theirs).flatMap(splitByLine);
@@ -148,16 +195,19 @@ export function mergeLines(base: string, mine: string, theirs: string): MergeRes
     const [ours, rendered] = [mineText.join(''), theirText.join('')];
     if (otherGroup.length === 0 || ours === rendered) content.push(...mineText);
     else if (ownGroup.length === 0) content.push(...theirText);
+    // The render drops its placeholder, and a person had written the code there.
+    else if (rendered.trim() === '' && isPlaceholderOnly(baseLines.slice(start, end))) content.push(...mineText);
     else {
-      const spaced = mergeSpace(baseLines.slice(start, end).join(''), ours, rendered);
-      if (spaced !== null) content.push(...linesOf(spaced));
+      const old = baseLines.slice(start, end).join('');
+      const merged = mergeSpace(old, ours, rendered) ?? mergeFilledBlock(old, ours, rendered);
+      if (merged !== null) content.push(...linesOf(merged));
       else {
         const clash = { start: content.length, base: baseLines.slice(start, end), mine: mineText, theirs: theirText };
-        const before = clashes.at(-1);
-        if (before && openUntil === start && before.start + before.mine.length === content.length) {
-          before.base.push(...clash.base);
-          before.mine.push(...clash.mine);
-          before.theirs.push(...clash.theirs);
+        const last = clashes.at(-1);
+        if (last && openUntil === start && last.start + last.mine.length === content.length) {
+          last.base.push(...clash.base);
+          last.mine.push(...clash.mine);
+          last.theirs.push(...clash.theirs);
         } else clashes.push(clash);
         content.push(...mineText);
         openUntil = end;

@@ -53,6 +53,14 @@ describe('genara/swagger next to groups of services', () => {
     expect(store.read('services/billing-api/src/swagger.ts')).toBeNull();
   });
 
+  it('names every route of a workload with the answer of its endpoint', async () => {
+    const store = await render(withGroups([{ name: 'app', serviceIds: ['svc-api', 'svc-report', 'svc-web'] }]));
+    const controller = store.read('services/app/src/billing-api/customers/customers.controller.ts')!;
+    expect(controller).toContain('@ApiOperation({ operationId: "getCustomer" })');
+    expect(controller).toContain('@ApiResponse({ status: 200, type: Customer })');
+    expect(store.read('services/app/src/swagger.ts')).toContain('.addTag("billing-api")');
+  });
+
   it('writes into services/<group> also when one group holds every service', async () => {
     const store = await render(withGroups([{ name: 'app', serviceIds: ['svc-api', 'svc-report', 'svc-web'] }]));
     expect(store.read('services/app/src/swagger.ts')).not.toBeNull();

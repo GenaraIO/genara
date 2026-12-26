@@ -6,7 +6,6 @@ import { formatOverview, main } from './dispatch.js';
 /**
  * The dispatcher: `genara <words>` that are no command of its own run the extension that answers them, an executable
  * genara-<word> on the PATH (dispatch.ts). The help is the overview of the installed extensions; `help` is a command.
- * Your code goes here; the render keeps your edits.
  */
 export function setup(program: Command): void {
   addGlobalOptions(program);

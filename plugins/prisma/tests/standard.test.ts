@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { parseManifestV2, resolveDataType, resolveServiceEndpoints, type PluginContext } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { assertDeterministic, runStack, stubSpec, withDatabase, type StackInput } from '@genara-io/plugin-testing';
+import { actor, assertDeterministic, connectionsOf, ep, runStack, stubSpec, withDatabase, workloadsOf, type StackInput } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import nestManifestJson from '@genara/nestjs/plugin.json';
 import nestModule from '@genara/nestjs/src/apply';
@@ -112,21 +112,16 @@ import type { Input } from '../dto/input.dto';
 export class ArticlesService {
   constructor(private readonly db: DbService) {}
 
-  async createArticle(body: Input): Promise<Article> {
-    throw new Error('POST /articles is not implemented');
-  }
+  async createArticle(body: Input): Promise<Article> {}
 
-  async getArticle(articleId: string): Promise<Article> {
-    throw new Error('GET /articles/:id is not implemented');
-  }
+  async getArticle(articleId: string): Promise<Article> {}
 
-  async publishArticle(id: string): Promise<Article> {
-    throw new Error('POST /articles/:id/publish is not implemented');
-  }
+  async publishArticle(id: string): Promise<Article> {}
 }
 `;
-const placeholder = ({ endpoint }: StandardMethod): string => `throw new Error('${endpoint.method} /${endpoint.path.map((segment) => ('text' in segment ? segment.text : `:${segment.param}`)).join('/')} is not implemented');`;
-const write = (source: string, spec: Spec) => writeStandardMethods(source, plan(spec).filter((method) => method !== undefined), { field: 'db', models: '../../prisma/models' }, placeholder);
+const NAMES: Record<string, string> = { 'POST articles': 'createArticle', 'GET articles id': 'getArticle' };
+const nameOf = ({ endpoint }: StandardMethod): string | undefined => NAMES[`${endpoint.method} ${endpoint.path.map((segment) => Object.values(segment)[0]).join(' ')}`];
+const write = (source: string, spec: Spec) => writeStandardMethods(source, plan(spec).filter((method) => method !== undefined), { field: 'db', models: '../prisma/models' }, nameOf);
 
 describe('the code of the standard methods', () => {
   const spec = buildSpec(types, standard, [articles, authors]);
@@ -156,7 +151,7 @@ describe('the code of the standard methods', () => {
     const { source, open } = write(CLASS, buildSpec(types, [{ method: 'GET', path: '/articles/:id', answer: 'Counted' }], [articles]));
     expect(open).toEqual(['createArticle', 'publishArticle', 'computeCounted']);
     expect(source).toContain('...(await this.computeCounted(row)),');
-    expect(source).toContain("Promise<Pick<Counted, 'comments'>> {\n    throw new Error('Counted.comments is not implemented');");
+    expect(source).toContain("Promise<Pick<Counted, 'comments'>> {}");
   });
 
   it('makes ids that sort by creation, and leaves other keys alone', () => {
@@ -191,16 +186,16 @@ describe('the fields of a create in the README', () => {
   });
 });
 
-describe('genara/prisma with the option standardMethods', () => {
+describe('genara/prisma beside genara/nestjs', () => {
   const at = { createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
   const base = withDatabase(MINI_SPEC, 'svc-api', 'billing-api');
   const customers = { id: 'tb-customers', databaseId: 'db-billing-api', ...at, name: 'customers', columns: [{ id: 'id', name: 'id', type: 'uuid', primaryKey: true }, { id: 'display_name', name: 'display_name', type: 'text' }, { id: 'active', name: 'active', type: 'boolean' }], foreignKeys: [], indexes: [] };
   const endpoint = (id: string, method: string, path: string, more = {}) => [id, { ...at, id, name: id, method, path, serviceId: 'svc-api', ...more }];
-  const buildInput = (isOn: boolean): StackInput => {
+  const buildInput = (options: Record<string, unknown> = {}): StackInput => {
     const plugins = [
-      { id: 'genara/nestjs', version: '0.13.0', enabled: true, configuration: { options: { resources: true }, rules: {} }, serviceIds: [] },
+      { id: 'genara/nestjs', version: '0.15.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
       { id: 'genara/sqlite', version: '0.6.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
-      { id: 'genara/prisma', version: '4.25.0', enabled: true, configuration: { options: { standardMethods: isOn }, rules: {} }, serviceIds: [] },
+      { id: 'genara/prisma', version: '4.27.0', enabled: true, configuration: { options, rules: {} }, serviceIds: [] },
     ];
     const answer = (id: string, endpointId: string, httpStatusCode: number, dataTypeId?: string) => [id, { ...at, id, endpointId, httpStatusCode, dataTypeId, isArray: false }];
     return {
@@ -226,12 +221,12 @@ describe('genara/prisma with the option standardMethods', () => {
 
   it('writes them into the classes of genara/nestjs, and the README and the log say which are left', async () => {
     const store = new MemoryStore();
-    const result = await runStack(store, buildInput(true));
+    const result = await runStack(store, buildInput());
     expect(result.errors).toEqual([]);
     const source = store.read(SERVICE)!;
     expect(source).toContain('const row = await this.billingApiPrisma.customers.create({ data: fromCustomer(body) });\n    return toCustomerAnswer(row);');
     expect(source).toContain('await this.billingApiPrisma.customers.delete({ where: { id } });');
-    expect(source).toContain("throw new Error('POST /customers/:id/ban is not implemented');");
+    expect(source).toMatch(/async banCustomer\(id: string\): Promise<\w+> \{\}/);
     const readme = store.read('services/billing-api/README.md')!;
     expect(readme).toContain('`src/customers/customers.service.ts`: create, delete are written\n\n- `GET /customers/:id`: `getCustomer(');
     expect(readme).not.toContain('`createCustomer(');
@@ -240,14 +235,40 @@ describe('genara/prisma with the option standardMethods', () => {
     expect(readme.indexOf('## Written methods')).toBeLessThan(readme.indexOf('## Endpoints'));
     expect(Object.values(result.reports).flatMap((report) => report.log).some((line) => line.includes('services/billing-api/src: 2 standard methods are written'))).toBe(true);
     expect(store.read('services/billing-api/prisma/billing-api/schema.prisma')).toContain('@id @default(uuid(7))');
-    await assertDeterministic(buildInput(true));
+    await assertDeterministic(buildInput());
   });
 
-  it('writes none of it while the option is off, as in a project from before it', async () => {
+  it('writes them for every service of a workload, each with the client of the databases it reaches', async () => {
+    const input = buildInput();
+    const spec = input.specData as unknown as Record<string, Record<string, Record<string, unknown>>>;
+    spec.services = { ...spec.services, 'svc-other': { ...at, id: 'svc-other', name: 'other' } };
+    // The same path in a second service, which reaches no database, and an endpoint nothing outside calls.
+    spec.endpoints = { ...spec.endpoints, ...Object.fromEntries([endpoint('other-delete', 'DELETE', '/customers/:id', { serviceId: 'svc-other' })]) };
+    spec.connections = { ...spec.connections, ...connectionsOf([actor('customer'), ep('create-customer')], [actor('customer'), ep('other-delete')]) };
+    input.specData = { ...input.specData, workloads: workloadsOf([{ name: 'app', serviceIds: ['svc-api', 'svc-other'] }]) };
     const store = new MemoryStore();
-    expect((await runStack(store, buildInput(false))).errors).toEqual([]);
-    expect(store.read(SERVICE)).toContain("throw new Error('POST /customers is not implemented');");
-    expect(store.read('services/billing-api/README.md')).not.toContain('## Written methods');
-    expect(store.read('services/billing-api/prisma/billing-api/schema.prisma')).not.toContain('uuid(7)');
+    const result = await runStack(store, input);
+    expect(result.errors).toEqual([]);
+    const source = store.read('services/app/src/billing-api/customers/customers.service.ts')!;
+    expect(source).toContain('constructor(private readonly billingApiPrisma: BillingApiPrismaService) {}');
+    expect(source).toContain("from '../../billing-api.prisma.service'");
+    expect(source).toContain("from '../../../prisma/billing-api/generated/prisma/models'");
+    expect(source).toContain("import type { CustomerAnswer } from '../../dto/customer-answer.dto';");
+    expect(source).toContain('this.billingApiPrisma.customers.create(');
+    // Without a route it is found by its name.
+    expect(source).toContain('await this.billingApiPrisma.customers.delete({ where: { id } });');
+    expect(store.read('services/app/src/billing-api/customers/customers.controller.ts')).not.toContain('@Delete');
+    const other = store.read('services/app/src/other/customers/customers.service.ts')!;
+    expect(other).not.toContain('Prisma');
+    expect(other).toMatch(/async otherDelete\(id: string\): Promise<\w+> \{\}/);
+    expect(store.read('services/app/README.md')).toContain('- `POST /billing-api/customers`: `displayName`');
+    await assertDeterministic(input);
+  });
+
+  it('writes them also where a project still holds the former option standardMethods switched off', async () => {
+    const [store, former] = [new MemoryStore(), new MemoryStore()];
+    await runStack(store, buildInput());
+    expect((await runStack(former, buildInput({ standardMethods: false }))).errors).toEqual([]);
+    expect(former.read(SERVICE)).toBe(store.read(SERVICE)!);
   });
 });

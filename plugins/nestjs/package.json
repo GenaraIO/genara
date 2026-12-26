@@ -1,6 +1,6 @@
 {
   "name": "@genara/nestjs",
-  "version": "0.14.0",
+  "version": "0.18.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,6 +15,17 @@
   "devDependencies": {
     "@genara-io/engine": "workspace:^",
     "@genara-io/plugin-testing": "workspace:^",
-    "@types/bun": "latest"
+    "@nestjs/authentication": "^1.1.0",
+    "@nestjs/authorization": "^1.0.0",
+    "@nestjs/common": "^12.0.1",
+    "@nestjs/core": "^12.0.1",
+    "@nestjs/platform-express": "^12.0.1",
+    "@types/bun": "latest",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "dotenv": "^17.2.2",
+    "jose": "^6.3.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1"
   }
 }

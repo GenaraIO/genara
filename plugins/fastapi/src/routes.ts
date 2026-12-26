@@ -142,19 +142,19 @@ function writeRoute(plan: RoutePlan, file: PythonWriter): void {
   file.wrap(`@router.${method}(`, [formatPythonString(route), `operation_id=${formatPythonString(endpoint.name)}`, ...options], ')');
   file.wrap(`async def ${functionName}(`, parameters, `) -> ${returns}:`);
   file.indent(() => {
-    if (endpoint.description) file.line(formatPythonDocstring(endpoint.description, ''));
-    file.line(`raise ${file.use('fastapi', 'HTTPException')}(status_code=${file.use('fastapi', 'status')}.HTTP_501_NOT_IMPLEMENTED)`);
+    // A docstring is a whole body in Python: the handler is empty and nothing has to go before the code comes.
+    file.line(formatPythonDocstring(endpoint.description || `Serves ${endpoint.method} ${route}.`, ''));
   });
 }
 
-/** `app/routes.py`: one handler per endpoint, each a stub that answers 501 until implemented. */
+/** `app/routes.py`: one handler per endpoint, empty but for its docstring. */
 export function renderRoutes(spec: Spec, serviceId: string): string {
   const used = new Set<string>(['router']);
   const plans = resolveServiceEndpoints(spec, serviceId).map((endpoint) =>
     planRoute(endpoint, PYTHON.uniqueName(PYTHON.functionName(endpoint.name, 'route'), used)),
   );
 
-  // A handler or parameter named `status` would shadow `from fastapi import status`; the import gives way.
+  // A handler or parameter named like an import would shadow it; the import gives way.
   const file = createPythonWriter().declare(...used, ...plans.flatMap((plan) => plan.parameters.map((parameter) => parameter.name)));
   file.line(`router = ${file.use('fastapi', 'APIRouter')}()`);
   for (const plan of plans) writeRoute(plan, file);

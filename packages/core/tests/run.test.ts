@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { CONFLICT_HINT, DiskStore } from '@genara-io/sync';
 
-let answer: { spec: unknown; changeSet: { ops: ChangeOp[] } } = { spec: {}, changeSet: { ops: [] } };
+let answer: { spec: unknown; changeSet: { ops: ChangeOp[] }; previous?: Record<string, string> } = { spec: {}, changeSet: { ops: [] } };
 const requests: { path: string; auth: string | null; body: Record<string, unknown> }[] = [];
 const fake = Bun.serve({
   hostname: '127.0.0.1',
@@ -102,6 +102,42 @@ describe('runOnce', () => {
     expect(logs).toContain('  merged    src/a.ts (your edits kept)');
     expect(logs).not.toContain('  written   src/a.ts');
     expect(logs).toContain('  deleted   src/gone.ts');
+  });
+
+  it('dry run: names every file with its diff and leaves the folder as it was', async () => {
+    const root = link(freshRoot());
+    const store = new DiskStore(root);
+    store.write('.genara/spec.json', '{"v":1}');
+    store.write('src/a.ts', 'line 1\nline 2\n\nmine\n');
+    store.write('src/clash.ts', 'by hand\n');
+    store.write('src/gone.ts', 'old\n');
+    store.write('src/open.ts', 'o\n');
+    store.write('src/open.ts.rej', 'left by an earlier pull\n');
+    const before = tree({ 'src/a.ts': 'line 1\nline 2\n', 'src/clash.ts': 'x\n', 'src/gone.ts': 'old\n' });
+    const after = tree({ 'src/a.ts': 'line 1\nline two\n', 'src/clash.ts': 'y\n', 'src/new.ts': 'new\n' });
+    answer = { spec: { v: 2 }, changeSet: diffRenders(before, after), previous: Object.fromEntries(before) };
+    const readAll = () => Object.fromEntries(store.list().map((file) => [file, store.read(file)]));
+    const files = readAll();
+
+    const outcome = await runOnce(root, { dryRun: true });
+
+    expect(readAll()).toEqual(files);
+    expect(outcome).toMatchObject({ changed: 3, deleted: ['src/gone.ts'], merged: ['src/a.ts'], conflicts: ['src/clash.ts', 'src/open.ts'], dryRun: true });
+    expect(outcome.diffs!.map(({ path: file, clash }) => [file, clash])).toEqual([['src/a.ts', false], ['src/clash.ts', true]]);
+    const text = logs.join('\n');
+    for (const line of ['  would write     src/new.ts', '  would delete    src/gone.ts', '  would merge     src/a.ts (your edits kept)', '  would conflict  src/clash.ts (your version would stay)', '  conflict        src/open.ts (open since an earlier pull, see src/open.ts.rej)', '-line 2\n+line two', '-by hand\n+y']) expect(text).toContain(line);
+    expect(text).not.toContain('genara conflicts lists them');
+    expect(logs.at(-1)).toBe('\n3 would change, 2 conflict(s); nothing written (--dry-run)');
+
+    // The real pull then does what the dry run said.
+    const { dryRun, diffs, ...said } = outcome;
+    expect(await runOnce(root)).toEqual(said);
+  });
+
+  it('dry run without a change says so', async () => {
+    answer = { spec: {}, changeSet: { ops: [] } };
+    expect(await runOnce(link(freshRoot()), { dryRun: true })).toEqual({ changed: 0, written: [], deleted: [], merged: [], conflicts: [], dryRun: true, diffs: [] });
+    expect(logs.at(-1)).toBe('nothing would change; nothing written (--dry-run)');
   });
 
   // The base moves on even so: the .rej keeps what did not apply.

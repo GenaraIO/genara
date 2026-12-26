@@ -1,12 +1,12 @@
-import { IsString, IsOptional } from 'class-validator';
+import { IsString, ValidateIf } from 'class-validator';
 
 
 export class PublishArtifact {
   @IsString()
   version: string;
   manifest: unknown;
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   bundle?: unknown;
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   compatibility?: unknown;
 }

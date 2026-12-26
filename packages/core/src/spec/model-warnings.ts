@@ -108,7 +108,8 @@ export function findGraphWarnings(spec: ProjectSpecification): PluginWarning[] {
   if (unflowed.length > 0) {
     result.push({
       message: [
-        `${countItems(unflowed.length, 'connection')} on no flow. A flow is a drawing that explains to people why the access exists; the code does not need it. To draw one:`,
+        `${countItems(unflowed.length, 'connection')} not yet documented by a flow. A flow helps people understand why a connection exists; the code does not need it. To see which, and to draw one:`,
+        '  genara model connections list --unflowed',
         '  genara model flows add <flow> <from> <to>',
       ].join('\n'),
     });

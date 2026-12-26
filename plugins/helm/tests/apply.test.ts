@@ -612,7 +612,7 @@ describe('genara/helm', () => {
     expect((await runStack(store, stack({ databases: true, specData: { ...base, workloads, plugins: [...(base.plugins ?? []), nest] } as ProjectSpecification }))).errors).toEqual([]);
     const values = store.read(`${CHART_ROOT}/values.yaml`)!;
     expect(values).toContain('  - name: core\n');
-    expect(values).toContain('    databases: [billing-api]\n    # A group of genara/nestjs: genara/prisma reads <DATABASE>_DATABASE_URL even for one database.\n    grouped: true\n');
+    expect(values).toContain('    databases: [billing-api]\n    # A workload of several services: it reads HOST, and <DATABASE>_DATABASE_URL even for one database.\n    grouped: true\n');
     const rendered = renderWith(store);
     expect(rendered.code).toBe(0);
     expect(rendered.out).toContain('- name: BILLING_API_DATABASE_URL\n              value: "postgresql://core@billing-postgres-rw.billing.svc.cluster.local:5432/billing-api?');

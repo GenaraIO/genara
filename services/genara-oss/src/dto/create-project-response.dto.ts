@@ -1,4 +1,4 @@
-import { IsString, IsOptional } from 'class-validator';
+import { IsString, ValidateIf } from 'class-validator';
 
 
 export class CreateProjectResponse {
@@ -15,6 +15,6 @@ export class CreateProjectResponse {
   @IsString()
   slug: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   description?: string;
 }

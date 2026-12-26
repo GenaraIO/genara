@@ -1,14 +1,16 @@
-import { IsString, IsOptional, IsBoolean } from 'class-validator';
+import { IsString, ValidateIf, IsBoolean } from 'class-validator';
+import { Transform } from 'class-transformer';
 
 
 export class SearchQuery {
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   q?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   scope?: string;
+  @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
   @IsBoolean()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   excludeDescription?: boolean;
 }

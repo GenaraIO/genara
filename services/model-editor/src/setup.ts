@@ -10,8 +10,8 @@ import { sendWithNames } from '../../../packages/cli-kit/src/names';
 import { expandShortForms } from '../../../packages/cli-kit/src/short-forms';
 import { deleteAskingFirst } from '../../../packages/cli-kit/src/cascade';
 import { existsSync } from 'node:fs';
-import { applyModel, readLines, readModelFile, type ApplyChange, type ModelFile } from './apply.js';
-import { registerLanguage } from './language.js';
+import { applyModel, type ApplyChange, type ModelFile } from './apply.js';
+import { explainLanguage } from './language.js';
 import { FILE_EXAMPLE } from './lines.js';
 import { groupBy, SINGLE_LINES } from '../../../packages/cli-kit/src/group-lines';
 import { commandFor } from './program.js';
@@ -19,7 +19,7 @@ import { call, print } from './transport.js';
 import { askYesNo } from '../../../packages/cli-kit/src/flags';
 import { hasTerminal } from '../../../packages/cli-kit/src/prompt';
 import { runSchema } from './schema.js';
-import { registerPluginCommands } from './install.js';
+import { explainPluginCommands } from './install.js';
 import { registerConnectionCommands } from './connections.js';
 
 const OLD_SPELLINGS = [
@@ -35,13 +35,12 @@ const OLD_SPELLINGS = [
  * `genara model …` edits the model of the project folder it runs in (or below): .genara/project.json says which project
  * and where it lives, local (the database of local-workspace, through `genara studio api`) or cloud (the platform, with
  * the login of `genara login`). --backend overrides where, --project which project.
- * Your code goes here; the render keeps your edits.
  */
 export function setup(program: Command): void {
-  registerApply(program);
+  explainApply(program);
   registerConnectionCommands(program);
-  registerPluginCommands(program);
-  registerLanguage(program, (lines, project, plan) => applyAndPrint(readLines(lines), project, plan));
+  explainPluginCommands(program);
+  explainLanguage(program);
   addGlobalOptions(program, { silence: false, details: true });
   program.option('--backend <name>', 'local or cloud: where the model is edited; defaults to the backend of the project folder');
   const root = findProjectRoot(process.cwd());
@@ -111,7 +110,7 @@ export function formatChanges(changes: ApplyChange[], isPlan = false): string[] 
 }
 
 /** Applies a model and says what changed. */
-async function applyAndPrint(model: ModelFile, project: string, plan: boolean): Promise<void> {
+export async function applyAndPrint(model: ModelFile, project: string, plan: boolean): Promise<void> {
   const changes = await applyModel(model, project, call, { plan });
   if (currentFlags().json) return print({ plan, changes });
   const written = changes.filter((change) => change.action !== 'unchanged');
@@ -129,17 +128,15 @@ async function applyAndPrint(model: ModelFile, project: string, plan: boolean): 
 /** The file of an apply that names none. */
 const MODEL_FILE = 'model.yaml';
 
-function pickModelFile(named: string | undefined): string {
+export function pickModelFile(named: string | undefined): string {
   if (named !== undefined) return named;
   if (!existsSync(MODEL_FILE)) throw new CliError('usage', `no file named, and there is no ${MODEL_FILE} here`, `Name it: genara model apply <file>. \`genara model\` shows what it holds.`);
   return MODEL_FILE;
 }
 
-/** `genara model apply shop.yaml`: the model of a file, created or changed entry by entry (apply.ts). */
-function registerApply(program: Command): void {
+/** What the model has no place for: the form of the file, and -f, which names it as kubectl does. */
+function explainApply(program: Command): void {
   commandFor(program, ['model', 'apply'])
-    .description('apply the lines of a file: add, connect, disconnect, delete')
-    .argument('[file]', `the file; ${MODEL_FILE} when none is named`)
     .addHelpText(
       'after',
       `
@@ -201,7 +198,7 @@ Example shop.yaml, with every part by itself:
     - {name: delete order, method: DELETE, path: '/orders/:id', response: 204}
 
   resources  name in the singular; path, unique: [a, b], list: page ({items, total}; else an array), without: [update, delete]
-             a field is one of a data type, then: unique, ref=<table>, on-delete=, default=, filter (in the query of the
+             a field is one of a data type, then: unique, ref=<table>, on-delete=cascade|set-null|restrict|no-action, default=, filter (in the query of the
              list), fixed (no update of it), readonly (the service sets it), computed (in the answer, no column)
              an entry of the file with the name of a generated one replaces it
   databases  services: the services that read and write it
@@ -218,10 +215,10 @@ Examples:
   genara model apply shop.yaml
   genara model apply shop.yaml --plan`,
     )
-    .requiredOption('--project <value>', 'id of the project')
     .option('-f, --file <path>', 'the file, as an option')
-    .option('--plan', 'show what would be created or changed and write nothing')
-    .action((file: string | undefined, options: { project: string; file?: string; plan?: boolean }) => applyAndPrint(readModelFile(pickModelFile(options.file ?? file)), options.project, options.plan === true));
+    .hook('preAction', (_program, command) => {
+      command.processedArgs[0] ??= command.getOptionValue('file');
+    });
 }
 
 const SCHEMA_HELP = `

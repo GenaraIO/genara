@@ -198,7 +198,7 @@ const buildTypeReference = (spec: Spec, dataTypeId: string): string => {
   return dataType.isPredefined === true ? (PREDEFINED_JAVA[dataType.name] ?? PREDEFINED_JAVA.UNKNOWN!).type : buildTypeName(dataType.name);
 };
 
-/** One handler: mapping, status, parameters for path, query, header, body and form, and a 501 until it is implemented. */
+/** One handler: mapping, status, parameters for path, query, header, body and form, and an empty body. */
 function renderHandler(spec: Spec, endpointId: string, endpoint: SpecEndpoint, methodName: string): string {
   const responses = Object.values(spec.endpointResponseDataTypeAssociations)
     .filter((entry) => entry.endpointId === endpointId)
@@ -236,14 +236,23 @@ function renderHandler(spec: Spec, endpointId: string, endpoint: SpecEndpoint, m
     status === 200 || STATUS_CONSTANT[status] === undefined ? '' : `  @ResponseStatus(HttpStatus.${STATUS_CONSTANT[status]})`,
     `  @Operation(operationId = ${formatStringLiteral(endpoint.name)})`,
     `  public ${returned} ${methodName}(${parameters.join(', ')}) {`,
-    '    throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);',
     '  }',
   ]
     .filter((line) => line !== '')
     .join('\n');
 }
 
-/** One controller per service, every handler a 501 stub to fill in. */
+// The classes a handler may name; only those that one does are imported.
+const HANDLER_IMPORTS = [
+  'jakarta.validation.Valid',
+  'java.math.BigDecimal',
+  'java.time.LocalDate',
+  'java.util.List',
+  'java.util.Map',
+  'org.springframework.http.HttpStatus',
+];
+
+/** One controller per service, every handler with an empty body. */
 export function renderController(spec: Spec, serviceId: string, packageName: string, className: string, hasModels: boolean): string {
   const taken = new Set<string>();
   const handlers = Object.entries(spec.endpoints)
@@ -255,23 +264,20 @@ export function renderController(spec: Spec, serviceId: string, packageName: str
       taken.add(methodName);
       return renderHandler(spec, endpointId, endpoint, methodName);
     });
+  const body = handlers.join('\n\n');
+  // The class name as a whole word of the code.
+  const used = HANDLER_IMPORTS.filter((name) => new RegExp(`\\b${name.split('.').at(-1)}\\b`).test(body));
   return [
     `package ${packageName}.web;`,
     '',
     ...(hasModels ? [`import ${packageName}.model.*;`] : []),
-    'import io.swagger.v3.oas.annotations.Operation;',
-    'import jakarta.validation.Valid;',
-    'import java.math.BigDecimal;',
-    'import java.time.LocalDate;',
-    'import java.util.List;',
-    'import java.util.Map;',
-    'import org.springframework.http.HttpStatus;',
+    ...(handlers.length > 0 ? ['import io.swagger.v3.oas.annotations.Operation;'] : []),
+    ...used.map((name) => `import ${name};`),
     'import org.springframework.web.bind.annotation.*;',
-    'import org.springframework.web.server.ResponseStatusException;',
     '',
     '@RestController',
     `public class ${className} {`,
-    handlers.join('\n\n'),
+    body,
     '}',
     '',
   ].join('\n');

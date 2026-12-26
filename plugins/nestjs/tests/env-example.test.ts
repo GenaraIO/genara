@@ -12,25 +12,22 @@ describe('.env-example: was dieses Plugin schreibt', () => {
       [
         'PORT=',
         '',
+        'API_KEY=',
+        '',
         '# Postgres connection string',
         'DATABASE_URL=',
-        '',
-        'API_KEY=',
         '',
       ].join('\n'),
     );
   });
 
-  it('ohne Variablen bleiben die festen Schluessel stehen', () => {
-    expect(envExample([])).toBe('PORT=\n\nDATABASE_URL=\n');
+  it('writes only what the app itself reads: a database adds its key with its plugin', () => {
+    expect(envExample([])).toBe('PORT=\n');
+    expect(envExample([], ['PORT', 'HOST'])).toBe('PORT=\n\nHOST=\n');
   });
 
-  it('eine Spec-Variable auf einem festen Schluessel steht einmal da, mit ihrer Beschreibung', () => {
-    // `databaseUrl` maps to the fixed key `DATABASE_URL`. Without deduplication the key would
-    // appear twice in the file, and dotenv takes the last one.
-    const rendered = envExample([{ name: 'databaseUrl', description: 'Postgres connection string' }]);
-    expect(rendered.split('DATABASE_URL=').length - 1).toBe(1);
-    expect(rendered).toBe('PORT=\n\n# Postgres connection string\nDATABASE_URL=\n');
+  it('writes a variable of the spec that is one of these keys once, with its description', () => {
+    expect(envExample([{ name: 'port', description: 'Where it listens' }])).toBe('# Where it listens\nPORT=\n');
   });
 
   it('a description over several lines stays a comment on every line', () => {
@@ -47,7 +44,7 @@ describe('.env-example: was dieses Plugin schreibt', () => {
         { name: 'greeting', kind: 'plaintext', value: 'hello world' },
         { name: 'comment', kind: 'plaintext', value: 'a#b' },
       ]),
-    ).toBe(['PORT=', '', 'DATABASE_URL=', '', 'COMMENT="a#b"', '', 'GREETING="hello world"', '', 'LOG_LEVEL=info', ''].join('\n'));
+    ).toBe(['PORT=', '', 'COMMENT="a#b"', '', 'GREETING="hello world"', '', 'LOG_LEVEL=info', ''].join('\n'));
   });
 
   it('ein Secret steht ohne Wert da, auch wenn einer mitkommt, und sagt, woher er kommt', () => {

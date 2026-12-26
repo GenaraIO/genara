@@ -2,7 +2,7 @@ import { IsString, IsArray } from 'class-validator';
 
 
 export class AttachRuleSetFields {
-  @IsString()
+  @IsString({ each: true })
   @IsArray()
   fieldIds: string[];
 }

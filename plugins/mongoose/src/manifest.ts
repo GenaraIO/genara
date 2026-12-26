@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/mongoose',
-  version: '0.19.0',
+  version: '0.20.0',
   displayName: 'Mongoose',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -20,10 +20,9 @@ export const manifestSource = defineManifest({
     'services/*/src/app.module.ts',
     'services/*/package.json',
     'services/*/.env-example',
-    'services/*/.env.example',
   ],
   dependencies: {
-    'genara/nestjs': '>=0.7.0 <0.15.0',
+    'genara/nestjs': '>=0.7.0 <0.19.0',
     'genara/mongodb': '^2.17.0',
   },
   extends: {},

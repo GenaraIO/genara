@@ -1,8 +1,8 @@
-import { IsString, IsOptional } from 'class-validator';
+import { IsString, ValidateIf } from 'class-validator';
 
 
 export class FunctionQuery {
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   serviceId?: string;
 }

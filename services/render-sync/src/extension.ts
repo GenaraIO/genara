@@ -27,9 +27,10 @@ export async function runPull(flags: Flags): Promise<void> {
   assertCommandLine();
   const root = findPullRoot();
   await confirmFormatCommands(root, buildFormatQuestion(flags));
-  const outcome = await pullOnce(root);
+  const outcome = await pullOnce(root, { dryRun: flags.dryRun === true });
   printOutput(flags, outcome, []);
-  assertNoConflicts(outcome);
+  // A dry run leaves no conflict behind, so it has nothing to fail for.
+  if (!outcome.dryRun) assertNoConflicts(outcome);
 }
 
 export async function runWatch(flags: Flags): Promise<void> {

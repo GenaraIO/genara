@@ -185,46 +185,38 @@ const listOthers = (model: Command): string => model.commands.map((command) => c
 
 export const describeModel = (model: Command): string => `${HOW}\n${describeLanguage()}\n\n${MORE}${listOthers(model)}`;
 
-type Apply = (lines: Lines, project: string, plan: boolean) => Promise<void>;
+/** `model connect`: the words, with the flow behind them or as an option. */
+export async function connectWords(words: string[], project: string, named: string | undefined): Promise<void> {
+  const { from, to, access, flow } = readConnect(words);
+  await connect(from, to, { project, access, flow: named ?? flow });
+}
 
-export function registerLanguage(program: Command, apply: Apply): void {
+export async function disconnectWords(words: string[], project: string): Promise<void> {
+  const { from, to } = readConnect(words);
+  await disconnect(from, to, { project });
+}
+
+/** `model show`: the model as lines, a file that apply takes; one kind or one thing of it when named. */
+export async function showModel(kind: string | undefined, name: string[], project: string): Promise<void> {
+  const wanted = kind === undefined ? undefined : findKind(kind).word;
+  const stored = await readStored(project);
+  const things = writeThings(stored, wanted, name.length > 0 ? name.join(' ') : undefined);
+  if (name.length > 0 && things.lines.length + things.more.length === 0) throw new CliError('not_found', `no ${wanted} ${name.join(' ')}`, `\`genara model show ${wanted}\` lists them.`);
+  const connections = wanted === undefined ? writeConnections(stored) : [];
+  if (currentFlags().json) return print({ add: things.lines, connect: connections, more: things.more });
+  out(formatFile(things, connections));
+}
+
+/** What the model has no place for: the grammar in the help of the words, and `genara model` alone, which prints it. */
+export function explainLanguage(program: Command): void {
   const model = commandFor(program, ['model']);
-  const word = (name: string, description: string): Command => commandFor(program, ['model', name]).description(description).requiredOption('--project <project>', 'id of the project');
-  const change = (name: 'add' | 'delete', description: string, rule: string, help: string): Command =>
-    word(name, description)
-      .argument('<line...>', rule)
-      .option('--plan', 'show what would change and write nothing')
-      .addHelpText('after', `\n${help}\n\n\`genara model\` shows the whole language.`)
-      .action((line: string[], options: { project: string; plan?: boolean }) => apply({ [name]: [line] }, options.project, options.plan === true));
+  const explain = (name: string, text: string): Command => commandFor(program, ['model', name]).addHelpText('after', `\n${text}`);
   const width = Math.max(...KINDS.map((kind) => kind.word.length));
-  change('add', 'make a thing, or change the one of its name to what the line says', 'the kind of thing and what it is', `The kinds:\n${KINDS.map((kind) => `  ${kind.word.padEnd(width)} ${kind.rule}`).join('\n')}\n\nExamples:\n${KINDS.map((kind) => `  genara model add ${quoteFields(kind.example)}`).join('\n')}`);
-  change('delete', 'delete a thing by its kind and name', 'the kind and the name', 'Examples:\n  genara model delete type Payment\n  genara model delete endpoint GET /orders/:id\n\nWhat others use is deleted with them only after a question (--yes accepts).');
-  word('connect', 'let the first call, read or write the second; a service stands for all its endpoints and functions')
-    .argument('<end...>', 'what calls and what it calls, then read for a database it only reads')
-    .option('--flow <flow>', 'a flow to draw it on too; one that is not there is made')
-    .addHelpText('after', '\nWorld is anyone, Signed in anyone signed in; an endpoint is its method and path.\n\nExamples:\n  genara model connect World orders\n  genara model connect orders shop\n  genara model connect reports shop read\n  genara model connect POST /orders stripe')
-    .action(async (words: string[], options: { project: string; flow?: string }) => {
-      const { from, to, access, flow } = readConnect(words);
-      await connect(from, to, { project: options.project, access, flow: options.flow ?? flow });
-    });
-  word('disconnect', 'take the access of the first to the second away')
-    .argument('<end...>', 'what calls and what it called')
-    .action(async (words: string[], options: { project: string }) => {
-      const { from, to } = readConnect(words);
-      await disconnect(from, to, { project: options.project });
-    });
-  word('show', 'print the model as lines, a file that apply takes')
-    .argument('[kind]', `only one kind: ${KINDS.filter((kind) => kind.write).map((kind) => kind.word).join(', ')}`)
-    .argument('[name...]', 'only the thing of this name')
-    .action(async (kind: string | undefined, name: string[], options: { project: string }) => {
-      const wanted = kind === undefined ? undefined : findKind(kind).word;
-      const stored = await readStored(options.project);
-      const things = writeThings(stored, wanted, name.length > 0 ? name.join(' ') : undefined);
-      if (name.length > 0 && things.lines.length + things.more.length === 0) throw new CliError('not_found', `no ${wanted} ${name.join(' ')}`, `\`genara model show ${wanted}\` lists them.`);
-      const connections = wanted === undefined ? writeConnections(stored) : [];
-      if (currentFlags().json) return print({ add: things.lines, connect: connections, more: things.more });
-      out(formatFile(things, connections));
-    });
+  const language = '`genara model` shows the whole language.';
+  explain('add', `The kinds:\n${KINDS.map((kind) => `  ${kind.word.padEnd(width)} ${kind.rule}`).join('\n')}\n\nExamples:\n${KINDS.map((kind) => `  genara model add ${quoteFields(kind.example)}`).join('\n')}\n\n${language}`);
+  explain('delete', `Examples:\n  genara model delete type Payment\n  genara model delete endpoint GET /orders/:id\n\nWhat others use is deleted with them only after a question (--yes accepts).\n\n${language}`);
+  explain('connect', 'World is anyone, Signed in anyone signed in; an endpoint is its method and path.\n\nExamples:\n  genara model connect World orders\n  genara model connect orders shop\n  genara model connect reports shop read\n  genara model connect POST /orders stripe');
+  explain('show', `The kinds: ${KINDS.filter((kind) => kind.write).map((kind) => kind.word).join(', ')}`);
   model.helpInformation = () => `${describeModel(model)}\n`;
   model.allowExcessArguments(true).action(async () => {
     // A word that is no command lands here as well.

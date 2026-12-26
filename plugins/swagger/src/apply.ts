@@ -1,4 +1,4 @@
-import { applyBootstrap, type AppUnit, buildAppUnits, definePlugin, inScope, inUnit, optionsFor, type PluginContext, referenceOf } from '@genara-io/plugin-sdk';
+import { applyBootstrap, type AppUnit, buildAppUnits, definePlugin, HELPERS, inScope, inUnit, optionsFor, type PluginContext, referenceOf } from '@genara-io/plugin-sdk';
 import { addImport } from './add-import.js';
 import { decorateControllers } from './decorate.js';
 
@@ -16,8 +16,9 @@ import { decorateControllers } from './decorate.js';
 
 const SWAGGER_VERSION = '^12.1.1';
 
-/** Tag per top-level route group, so the document is navigable without hand-written tags. */
+/** Tag per top-level route group, so the document is navigable without hand-written tags; in a workload one per service. */
 const tagsOf = (ctx: PluginContext, unit: AppUnit): string[] => {
+  if (unit.grouped) return unit.serviceIds.flatMap((id) => ctx.specData.services[id]?.name ?? []).map(HELPERS.kebab).sort();
   const endpoints = Object.values(ctx.specData.endpoints ?? {}).filter((endpoint) => unit.serviceIds.includes(endpoint.serviceId));
   const tags = endpoints.map((endpoint) => endpoint.path.split('/').filter(Boolean)[0]).filter(
     (segment): segment is string => Boolean(segment) && !segment!.startsWith(':'),
@@ -60,8 +61,10 @@ ${tags.map((tag) => `    .addTag(${quote(tag)})\n`).join('')}    .build();
 export default definePlugin({
   async apply(ctx) {
     const own = referenceOf(ctx, 'genara/swagger');
+    // Without a scope of its own it follows genara/nestjs: a service of another framework has no app to join.
+    const scope = own?.serviceIds?.length ? own.serviceIds : referenceOf(ctx, 'genara/nestjs')?.serviceIds;
     for (const unit of buildAppUnits(ctx)) {
-      if (!inScope(unit, own?.serviceIds)) continue;
+      if (!inScope(unit, scope)) continue;
       // One document per app: a service on its own keeps its description, a group is named after itself.
       const service = ctx.specData.services?.[unit.serviceIds[0]!];
       const name = unit.name;
@@ -99,8 +102,7 @@ export default definePlugin({
 
       if (woven !== main) await ctx.workspace.write(mainPath, woven);
 
-      // A group's controller never carried the decorators; only a standalone app's does.
-      if (!unit.grouped) await decorateControllers(ctx, unit);
+      await decorateControllers(ctx, unit);
     }
   },
 });

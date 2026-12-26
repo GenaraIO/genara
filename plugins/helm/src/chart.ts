@@ -63,7 +63,9 @@ const workloadEntry = (workload: Workload, graph: Graph): string => {
       '    # The databases its connections reach; access levels become grants (templates/migration-jobs.yaml).',
       `    databases: ${yamlList(workload.databases.map((use) => use.name))}`,
     );
-    if (workload.grouped) lines.push('    # A group of genara/nestjs: genara/prisma reads <DATABASE>_DATABASE_URL even for one database.', '    grouped: true');
+  }
+  if (workload.grouped) {
+    lines.push('    # A workload of several services: it reads HOST, and <DATABASE>_DATABASE_URL even for one database.', '    grouped: true');
   }
   if (workload.buckets.length > 0) {
     lines.push(
@@ -442,6 +444,11 @@ spec:
           env:
             - name: PORT
               value: {{ $w.port | quote }}
+            {{- if $w.grouped }}
+            # The program of a workload listens on loopback without it, where neither the Service nor a peer reaches it.
+            - name: HOST
+              value: "0.0.0.0"
+            {{- end }}
             {{- range $files }}
             # A file variable: the env var holds the path the file is mounted at.
             - name: {{ .key }}

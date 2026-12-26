@@ -1,9 +1,9 @@
-import { IsString, IsOptional, IsArray } from 'class-validator';
+import { IsString, ValidateIf, IsArray } from 'class-validator';
 
 
 export class DesignHintDraft {
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   id?: string;
   @IsString()
   name: string;

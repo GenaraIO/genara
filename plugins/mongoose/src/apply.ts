@@ -41,10 +41,10 @@ async function registerModules(ctx: PluginContext, unit: AppUnit, databases: str
   if (result.source !== source) await ctx.workspace.write(modulePath, result.source);
 }
 
-// An app of one service has the .env-example of genara/nestjs; a group gets its own .env.example.
+// Below what genara/nestjs wrote into it.
 async function addEnvKeys(ctx: PluginContext, unit: AppUnit, keys: string[]): Promise<void> {
-  const envPath = inUnit(unit, unit.grouped ? '.env.example' : '.env-example');
-  const env = (await ctx.workspace.read(envPath)) ?? (unit.grouped ? '' : null);
+  const envPath = inUnit(unit, '.env-example');
+  const env = await ctx.workspace.read(envPath);
   if (env === null) return;
   const missing = keys.filter((key) => !env.includes(`${key}=`));
   if (missing.length > 0) await ctx.workspace.write(envPath, `${env === '' || env.endsWith('\n') ? env : `${env}\n`}${missing.map((key) => `${key}=\n`).join('')}`);
@@ -53,6 +53,8 @@ async function addEnvKeys(ctx: PluginContext, unit: AppUnit, keys: string[]): Pr
 export default definePlugin({
   async apply(ctx) {
     const own = referenceOf(ctx, 'genara/mongoose');
+    // Without a scope of its own it follows genara/nestjs: a service of another framework has no app to join.
+    const scope = own?.serviceIds?.length ? own.serviceIds : referenceOf(ctx, 'genara/nestjs')?.serviceIds;
     // Only the databases this installation was chosen for; without a choice it serves every collection database.
     const layout = databaseLayout(ctx.specData, 'genara/mongoose').filter((database) => (database.kind ?? (database.engine === 'mongodb' ? 'collection' : 'relational')) === 'collection');
     const scoped = new Set(layout.map((database) => database.id));
@@ -60,7 +62,7 @@ export default definePlugin({
     const groups = buildDatabaseFiles(ctx, MONGODB, 'collection');
     const units = buildAppUnits(ctx);
     for (const unit of units) {
-      if (!inScope(unit, own?.serviceIds)) continue;
+      if (!inScope(unit, scope)) continue;
       if (!(await ctx.workspace.exists(inUnit(unit, 'package.json')))) throw new Error(`genara/nestjs left no ${inUnit(unit, 'package.json')}`);
 
       // An app reaches every database one of its services reaches; the whole project as one app holds every one.

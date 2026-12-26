@@ -13,7 +13,7 @@ export class PluginInstallationRow {
   @IsBoolean()
   enabled: boolean;
   config: unknown;
-  @IsString()
+  @IsString({ each: true })
   @IsArray()
   serviceIds: string[];
   @IsString()

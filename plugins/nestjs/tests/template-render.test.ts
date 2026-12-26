@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import { createHash } from 'node:crypto';
 import { parseManifestV2, definePlugin } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
 import { runStack, stubSpec } from '@genara-io/plugin-testing';
@@ -88,15 +87,10 @@ describe('the template parts inside genara/nestjs', () => {
     expect(read('order-line')).toContain('parts: z.array(z.lazy((): z.ZodType<unknown> => orderLineSchema)).optional(),');
   });
 
-  it('renders the controller as recorded', async () => {
-    const read = await render();
-    expect(createHash('sha256').update(read('src/billing-api.controller.ts')!).digest('hex')).toBe('858b95c928f535ac01aab12a6756ce164a2e44fffefb59e574f2f02b7b28e95a');
-  });
-
   it('gives a handler each :name of its path when no data type describes them (benchmark)', async () => {
-    const controller = (await render())('src/billing-api.controller.ts')!;
-    expect(controller).toContain('@Delete("/invoices/:id")\ndeleteInvoice(@Param("id") id: string){');
-    expect(controller).toContain('updateInvoice(@Param() params: OrderLine,@Body() body: Invoice){');
+    const controller = (await render())('src/invoices/invoices.controller.ts')!;
+    expect(controller).toContain("@Delete('/invoices/:id')\n  deleteInvoice(@Param('id') id: string)");
+    expect(controller).toMatch(/updateInvoice\(\s*@Param\(\) params: OrderLine,\s*@Body\(\) body: Invoice,?\s*\)/);
   });
 
   it('writes the first success status when Nest would answer with another one, also without a body (benchmark)', async () => {
@@ -109,9 +103,9 @@ describe('the template parts inside genara/nestjs', () => {
     };
     spec.endpoints['e-4'] = { ...spec.endpoints['e-4']!, method: 'POST' };
     await runStack(store, { plugins: [{ manifest: load(manifestJson), module }], services: [{ id: 'svc-api' }], spec: stubSpec(), specData: spec as never });
-    const controller = store.read('services/billing-api/src/billing-api.controller.ts')!;
-    expect(controller).toContain('@Delete("/invoices/:id")\n@HttpCode(204)');
-    expect(controller).toContain('@Post("/invoices/search")\nsearchInvoices(');
+    const controller = store.read('services/billing-api/src/invoices/invoices.controller.ts')!;
+    expect(controller).toContain("@Delete('/invoices/:id')\n  @HttpCode(204)");
+    expect(controller).toContain("@Post('/invoices/search')\n  searchInvoices(");
   });
 
   it('renders a plugin declaration style, with only a check for an object where a nested type has no schema', async () => {

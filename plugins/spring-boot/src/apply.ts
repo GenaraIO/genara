@@ -40,7 +40,8 @@ export default definePlugin({
       await ctx.workspace.write(`${sources}/model/${buildTypeName(spec.dataTypes[dataTypeId]!.name)}.java`, renderRecord(spec, dataTypeId, packageName));
     }
     await ctx.workspace.write(`${root}/src/main/resources/application.yml`, renderApplicationYaml(service.name));
-    await ctx.workspace.write(`${root}/.env-example`, renderEnvExample(collectVariables(spec, serviceId)));
+    const variables = collectVariables(spec, serviceId);
+    if (variables.length > 0) await ctx.workspace.write(`${root}/.env-example`, renderEnvExample(variables));
     await ctx.workspace.write(`${root}/.gitignore`, GITIGNORE);
   },
 });

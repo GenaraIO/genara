@@ -14,7 +14,6 @@ datasource db {
 }
 `;
 
-const FOOTER = '//User Defined Code Section, You can edit this';
 
 type Tables = Record<string, Table>;
 type Databases = Record<string, { name: string }>;
@@ -163,7 +162,7 @@ export function planDatabaseEnums(databaseIds: string | readonly string[], table
  * real relations; a key into another database stays a plain column. Without a database only the generator and datasource remain.
  */
 export function renderSchema(databaseIds: readonly string[], tables: Tables, databases: Databases, enums: Enums = {}): string {
-  if (databaseIds.length === 0) return HEADER + FOOTER;
+  if (databaseIds.length === 0) return HEADER;
   const members = new Set(databaseIds);
   const own = listOwnTables(databaseIds, tables);
 
@@ -180,5 +179,5 @@ export function renderSchema(databaseIds: readonly string[], tables: Tables, dat
   }
 
   const plan = planDatabaseEnums(databaseIds, tables, enums);
-  return HEADER + plan.blocks + own.map(([id, table]) => modelBlock(table, links, logical, databases, id, tables, plan)).join('') + FOOTER;
+  return HEADER + plan.blocks + own.map(([id, table]) => modelBlock(table, links, logical, databases, id, tables, plan)).join('');
 }

@@ -1,5 +1,6 @@
-import { IsString, IsOptional, IsArray } from 'class-validator';
+import { IsString, ValidateIf, IsArray, IsObject, ValidateNested } from 'class-validator';
 import { ServiceRecord } from './service-record.dto';
+import { Type } from 'class-transformer';
 import { DataTypeRecord } from './data-type-record.dto';
 import { FieldRow } from './field-row.dto';
 import { EndpointRecord } from './endpoint-record.dto';
@@ -18,7 +19,7 @@ export class ProjectGraphResponse {
   @IsString()
   name: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   description?: string;
   @IsString()
   createdAt: string;
@@ -29,34 +30,73 @@ export class ProjectGraphResponse {
   @IsString()
   architecture: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   deletedAt?: string;
+  @Type(() => ServiceRecord)
   @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   services: ServiceRecord[];
   @IsString()
   id: string;
+  @Type(() => DataTypeRecord)
   @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   dataTypes: DataTypeRecord[];
+  @Type(() => FieldRow)
   @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   fields: FieldRow[];
+  @Type(() => EndpointRecord)
   @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   endpoints: EndpointRecord[];
+  @Type(() => EnvironmentVariableRow)
   @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   variables: EnvironmentVariableRow[];
+  @Type(() => VariableServiceAssociationRow)
   @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   variableServiceAssociations: VariableServiceAssociationRow[];
+  @Type(() => DerivationRow)
   @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   derivations: DerivationRow[];
+  @Type(() => EventRecord)
   @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   events: EventRecord[];
+  @Type(() => WorkflowRow)
   @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   workflows: WorkflowRow[];
+  @Type(() => ProcessRecord)
   @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   processes: ProcessRecord[];
+  @Type(() => ProjectUpsertEntryResponse)
   @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   accessEntries: ProjectUpsertEntryResponse[];
+  @Type(() => EndpointResponseAssociationRow)
   @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   endpointResponseAssociations: EndpointResponseAssociationRow[];
+  @Type(() => PluginInstallationRow)
   @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   pluginInstallations: PluginInstallationRow[];
 }

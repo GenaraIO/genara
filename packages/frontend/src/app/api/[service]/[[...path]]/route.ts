@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getService } from "@/server/app";
+import { getApp } from "@/server/app";
 import { handleApiRequest } from "@core/server/api/router";
-import type { UiServiceService } from "@oss/ui-service/ui-service.service";
 
 type Context = { params: Promise<{ service: string; path?: string[] }> };
 
@@ -23,7 +22,7 @@ async function respond(request: NextRequest, { params }: Context) {
   const body = isMultipart ? {} : await request.json().catch(() => ({}));
 
   // Touch the Nest app first so the data folder and the migrations are ready.
-  await getService<UiServiceService>("UiServiceService");
+  await getApp();
   const result = await handleApiRequest({
     method: request.method,
     segments: [service, ...(path ?? [])],

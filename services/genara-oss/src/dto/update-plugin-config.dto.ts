@@ -1,9 +1,9 @@
-import { IsOptional } from 'class-validator';
+import { ValidateIf } from 'class-validator';
 
 
 export class UpdatePluginConfig {
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   options?: unknown;
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   rules?: unknown;
 }

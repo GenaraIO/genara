@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/commander",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "displayName": "Commander CLI",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",

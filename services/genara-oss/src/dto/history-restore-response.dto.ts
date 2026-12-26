@@ -1,4 +1,4 @@
-import { IsString, IsNumber, IsOptional } from 'class-validator';
+import { IsString, IsNumber, ValidateIf } from 'class-validator';
 
 
 export class HistoryRestoreResponse {
@@ -10,6 +10,6 @@ export class HistoryRestoreResponse {
   restoredFromVersion: number;
   @IsNumber()
   newVersion: number;
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   state?: unknown;
 }

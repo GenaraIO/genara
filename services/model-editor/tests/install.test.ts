@@ -12,12 +12,13 @@ describe('genara install, uninstall, ls', () => {
 
   it('installs switched on, and sends only the version, scope and options named', () => {
     expect(buildInstallBody({ namespace: 'genara', name: 'nestjs' }, {})).toEqual({ enabled: true });
-    expect(buildInstallBody({ namespace: 'genara', name: 'prisma', version: '4.24.0' }, { services: ['app'], databases: ['shop'], config: { provider: 'postgresql' } })).toEqual({
+    expect(buildInstallBody({ namespace: 'genara', name: 'prisma', version: '4.24.0' }, { services: ['app'], databases: ['shop'], config: { migrations: false }, serviceConfig: { app: { options: { migrations: true } } } })).toEqual({
       enabled: true,
       version: '4.24.0',
       serviceIds: ['app'],
       databaseIds: ['shop'],
-      config: { provider: 'postgresql' },
+      config: { options: { migrations: false } },
+      serviceConfig: { app: { options: { migrations: true } } },
     });
   });
 

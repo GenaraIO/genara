@@ -1,4 +1,4 @@
-import { IsString, IsOptional } from 'class-validator';
+import { IsString, ValidateIf } from 'class-validator';
 
 
 export class UpdateDataTypeDeclaration {
@@ -7,6 +7,6 @@ export class UpdateDataTypeDeclaration {
   @IsString()
   style: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   pluginId?: string;
 }

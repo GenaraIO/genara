@@ -1,5 +1,6 @@
-import { IsString, IsOptional, IsArray } from 'class-validator';
+import { IsString, ValidateIf, IsArray, IsObject, ValidateNested } from 'class-validator';
 import { PluginOption } from './plugin-option.dto';
+import { Type } from 'class-transformer';
 import { PluginRule } from './plugin-rule.dto';
 import { PluginContributes } from './plugin-contributes.dto';
 
@@ -16,18 +17,27 @@ export class ArtifactPackageManifest {
   @IsString()
   description: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   docsUrl?: string;
-  @IsString()
+  @IsString({ each: true })
   @IsArray()
   ownedPaths: string[];
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   configPathOptionKey?: string;
+  @Type(() => PluginOption)
   @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   options: PluginOption[];
+  @Type(() => PluginRule)
   @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
   rules: PluginRule[];
-  @IsOptional()
+  @Type(() => PluginContributes)
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject()
+  @ValidateNested()
   contributes?: PluginContributes;
 }

@@ -1,4 +1,4 @@
-import { IsString, IsNumber, IsOptional } from 'class-validator';
+import { IsString, IsNumber, ValidateIf } from 'class-validator';
 
 
 export class HistoryListFeedResponse {
@@ -17,20 +17,20 @@ export class HistoryListFeedResponse {
   @IsString()
   action: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   actorId?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   personalAccessToken?: string;
   @IsString()
   description: string;
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   diff?: unknown;
   @IsNumber()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   revertedToVersion?: number;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   correlationId?: string;
   @IsString()
   createdAt: string;

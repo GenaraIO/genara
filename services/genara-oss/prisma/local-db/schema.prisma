@@ -31,4 +31,3 @@ model ProjectFolder {
   @@map("project_folder")
 }
 
-//User Defined Code Section, You can edit this

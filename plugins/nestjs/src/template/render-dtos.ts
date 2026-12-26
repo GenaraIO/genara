@@ -34,7 +34,7 @@ const dropDanglingVariables = (model: ProjectSpecification): ProjectSpecificatio
   ),
 });
 
-/** The DTO files of one service as a folder tree (`<service>/src/dto/*.dto.ts`); no pipe, since the monolith never resolves a schema declaration style. */
+/** The DTO files of one service as a folder tree (`<service>/src/dto/*.dto.ts`), with an empty pipe file when a type is checked by a schema. */
 export const renderDtos = ({
   serviceId,
   model,
@@ -48,12 +48,16 @@ export const renderDtos = ({
   model = dropDanglingVariables(model);
   const service = model.services[serviceId]!;
   const api = new ProjectSpecificationAPI(model);
-  const datatypes = api.dataTypeProvider.findByService(serviceId);
+  const dtoDataTypes = collectDtoDataTypes(api, api.dataTypeProvider.findByService(serviceId));
   return Folder(t`${kebabCase(service.name)}`, [
     Folder(t`src`, [
+      // Only the condition matters: the plugin writes the pipe itself.
+      ...(dtoDataTypes.some((value) => declarationFor(value.id, plugins).validation === "schema")
+        ? [Folder(t`pipes`, [File(t`schema-validation.pipe.ts`, [t``])])]
+        : []),
       Folder(
         t`dto`,
-        collectDtoDataTypes(api, datatypes).map((value) =>
+        dtoDataTypes.map((value) =>
           File(t`${kebabCase(value.name)}.dto.ts`, [requestDTO(api, value, declarationFor(value.id, plugins), plugins)]),
         ),
       ),

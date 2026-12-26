@@ -4,12 +4,12 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/spring-boot',
-  version: '0.9.0',
+  version: '0.10.0',
   displayName: 'Spring Boot',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
   description:
-    'A Spring Boot service per spec service: Maven build, records with Bean Validation, one controller with a stub per endpoint, and the project files.',
+    'A Spring Boot service per spec service: Maven build, records with Bean Validation, one controller with an empty method per endpoint, and the project files.',
   vendor: 'Genara',
   category: 'framework',
   docsUrl: 'https://docs.spring.io/spring-boot/',

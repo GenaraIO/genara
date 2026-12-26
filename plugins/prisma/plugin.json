@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/prisma",
-  "version": "4.26.0",
+  "version": "4.28.1",
   "displayName": "Prisma",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -30,7 +30,7 @@
     "services/*/src/prisma.ts",
     "services/*/src/*.prisma.ts",
     "services/*/src/*/*.service.ts",
-    "services/*/.env.example",
+    "services/*/src/*/*/*.service.ts",
     "services/*/prisma.*.migrate.config.ts",
     "databases/*/prisma/schema.prisma",
     "databases/*/prisma.config.ts",
@@ -42,7 +42,7 @@
   ],
   "dependencies": {},
   "extends": {
-    "genara/nestjs": ">=0.7.0 <0.15.0",
+    "genara/nestjs": ">=0.7.0 <0.19.0",
     "genara/postgresql": "^2.17.0",
     "genara/sqlite": ">=0.1.0 <0.8.0",
     "genara/gitlab-ci-yml": "^1.7.0"
@@ -66,15 +66,6 @@
         "label": "Derive missing migrations in CI",
         "description": "Adds a manual job that writes the SQL the drift gate found into migrations/ and pushes it back. Needs the CI variable MIGRATIONS_PUSH_TOKEN.",
         "default": false
-      },
-      {
-        "kind": "boolean",
-        "key": "standardMethods",
-        "label": "Standard methods",
-        "description": "Writes the methods of a NestJS service that only create, list, get, update or delete the rows of a table: POST and GET on /things, GET, PATCH, PUT and DELETE on /things/:id, with the table things and a column for every field. Needs the folder per resource of genara/nestjs. The ids it makes sort by creation.",
-        "default": false,
-        "initial": true,
-        "changeWarning": "The next pull puts the standard methods next to the code you wrote in the services. Where you filled a method already, it reports a conflict and keeps yours."
       },
       {
         "kind": "enum",

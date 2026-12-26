@@ -17,7 +17,7 @@ Run every `genara` command in the project folder.
 1. `genara init <project> --yes`, once.
 2. `genara install genara/nestjs genara/sqlite genara/prisma` for a NestJS service on SQLite: it needs all three, sqlite
    renders the tables and migrations, prisma the database client. Without a database `genara install genara/nestjs` is
-   enough. `genara plugin list` shows the other plugins.
+   enough. `genara plugin list` shows the other plugins, `genara plugin show <plugin>` the options of one.
 3. `genara model`, once. It prints the whole language of the model with an example for every kind of line, and what this
    project still lacks. No other help is needed to write the model.
 4. Write `model.yaml` in that language. A few lines as an example; the names in it are placeholders:
@@ -43,8 +43,10 @@ Run every `genara` command in the project folder.
      `/articles/:id`, and the types `ArticleInput`, `ArticleUpdate` and `Article`; the id is there by itself. Use it wherever
      it fits, and `type`, `endpoint` and `table` for the rest. One you add yourself replaces the one of its name that a
      resource would make.
-   - `ref=`: a row others refer to cannot be deleted, that answers 409; `on-delete=cascade` deletes them too. `unique=a,b`
+   - `ref=`: a row others refer to cannot be deleted, that answers 409. An optional reference (`ref=` with `?`) is emptied
+     instead; `on-delete=restrict` keeps the 409 there too. `on-delete=cascade` deletes the rows that refer. `unique=a,b`
      covers every row of the table; a condition is not possible.
+   - `table loans index=book_id`, without a column, adds an index to a table that is there, also to the one of a resource.
    - A default makes a field optional in the body. A field that the caller must not send is `readonly`. `list=page` answers
      `{items, total}` with `limit` and `offset` in the query; without it a list is an array.
    - What nothing is connected to stays closed. A connection holds for what the service has when it is applied; applying the
@@ -53,8 +55,8 @@ Run every `genara` command in the project folder.
      returns a BigInt, which JSON cannot write. On PostgreSQL `integer` ends at 2147483647.
 5. `genara model apply`. It names every line it refuses; correct the file and apply it again. For a single change the line works
    as a command too: `genara model add enum Color red green`, `genara model connect World <service>`.
-6. `genara pull`. When it prints a `warning:` about the model, correct it before you write code. Flows are drawings for people and
-   may be left out.
+6. `genara pull`. When it prints a `warning:` about the model, correct it before you write code. Flows help people understand why
+   a connection exists; the code does not need them, so that warning may stay.
 
 ## Write the logic
 
@@ -67,8 +69,8 @@ every address. All of it works as it is. Do not write or change it by hand, leas
   generated file. The data types have the fields of the model.
 - The logic goes into `services/<service>/src/<resource>/<resource>.service.ts`, one for each first part of the paths. Every
   endpoint has its typed method there, already called by its handler. Those that create, list, get, update and delete the
-  rows of a table are written and know what the model says; add your own rules to them. Replace each
-  `throw new Error('… is not implemented')`; the README lists them.
+  rows of a table are written and know what the model says; add your own rules to them. The other methods are empty: write
+  their bodies. The README lists them, and the build names each that still owes an answer.
 - A project from before that layout has one `src/<service>.service.ts`. There, replace each `//Your code comes here` in
   `src/<service>.controller.ts` with a call of it: `return this.<service>.<method>(body);`.
 - The database client returns the columns of the model (`created_at`), not the fields of a data type (`createdAt`).

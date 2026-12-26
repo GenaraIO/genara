@@ -1,20 +1,20 @@
-import { IsString, IsOptional, IsArray } from 'class-validator';
+import { IsString, ValidateIf, IsArray } from 'class-validator';
 
 
 export class ReplaceTable {
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   name?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   description?: string;
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   columns?: unknown[];
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   foreignKeys?: unknown[];
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   indexes?: unknown[];
 }

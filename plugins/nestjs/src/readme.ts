@@ -1,6 +1,7 @@
-import { HELPERS, resolveServiceEndpoints, type PluginContext, type ResolvedDataType, type ResolvedEndpoint } from '@genara-io/plugin-sdk';
-import { listResources } from './resources/resources.js';
-import { buildHandlerNames } from './template/controller.js';
+import { type AppUnit, HELPERS, type PluginContext, type ResolvedDataType, type ResolvedEndpoint } from '@genara-io/plugin-sdk';
+import { type AccessPlan, describeAccess, describeTokens } from './access-control.js';
+import type { AppPlan, PlacedResource } from './resources/plan-app.js';
+import { buildRoutePath } from './template/controller.js';
 
 type Spec = PluginContext['specData'];
 
@@ -21,50 +22,48 @@ function describeHandler(spec: Spec, endpoint: ResolvedEndpoint, handler: string
   return `\`${handler}(${parameters.join(', ')})\` answers ${status}${answer}`;
 }
 
+/** One line: the route, the method behind it, what it answers and the description. */
+function describeEndpoint(spec: Spec, resource: PlacedResource, endpoint: ResolvedEndpoint, access: AccessPlan | undefined): string {
+  const path = buildRoutePath(endpoint.path);
+  const route = `${endpoint.method} ${resource.prefix === '' ? path : `/${resource.prefix}${path === '/' ? '' : path}`}`;
+  // Only a workload has methods without a route.
+  const address = resource.routes.includes(endpoint) ? `\`${route}\`` : 'no route, no connection from outside reaches it';
+  const { description } = spec.endpoints[endpoint.id]!;
+  const rule = access?.get(endpoint.id);
+  return `- ${address}: ${describeHandler(spec, endpoint, resource.handlers.get(endpoint)!)}${rule ? `, ${describeAccess(rule)}` : ''}${description ? `. ${description}` : ''}`;
+}
+
+const describeWorkload = (spec: Spec, unit: AppUnit): string => `
+It is one program with these services, each in the folder of its name below \`src/\`, and its routes start with that name:
+
+${unit.serviceIds.map((id) => spec.services[id]!).sort((left, right) => left.name.localeCompare(right.name)).map((service) => `- ${service.name}${service.description ? `: ${service.description}` : ''}`).join('\n')}
+`;
+
 /** `README.md`: what is there, how to run it, the endpoints. */
-export const readmeMd = (ctx: PluginContext, serviceId: string, dir: string, byResource = false): string => {
-  const spec = ctx.specData as unknown as {
-    services: Record<string, { name: string; description?: string }>;
-    endpoints: Record<string, { name: string; method: string; path: string; description?: string; serviceId: string }>;
-  };
-  const service = spec.services[serviceId]!;
-  const resolved = resolveServiceEndpoints(ctx.specData, serviceId);
-  const resources = byResource ? listResources(ctx.specData, serviceId) : [];
-  const handlers = byResource
-    ? new Map(resources.flatMap((resource) => resource.endpoints.map((endpoint) => [endpoint.id, resource.handlers.get(endpoint)!] as const)))
-    : new Map([...buildHandlerNames(resolved, [HELPERS.camel(service.name)])].map(([endpoint, name]) => [endpoint.id, name] as const));
-  const describeEndpoint = (id: string): string => {
-    const endpoint = spec.endpoints[id]!;
-    const own = resolved.find((each) => each.id === id);
-    return [`- \`${endpoint.method} ${endpoint.path}\``, ...(own ? [`: ${describeHandler(ctx.specData, own, handlers.get(id)!)}`] : []), ...(endpoint.description ? [`. ${endpoint.description}`] : [])].join('');
-  };
-  const ids = Object.entries(spec.endpoints ?? {}).filter(([, endpoint]) => endpoint.serviceId === serviceId).map(([id]) => id);
-
-  const file = HELPERS.kebab(service.name);
-  // With a folder per resource the endpoints stand below the file their logic goes into, which names both once.
-  const endpoints = byResource
-    ? resources.map((resource) => [`\`src/${resource.folder}/${resource.folder}.service.ts\``, ...(resource.endpoints.length > 0 ? ['', ...resource.endpoints.map((endpoint) => describeEndpoint(endpoint.id))] : [])].join('\n')).join('\n\n')
-    : ids.map(describeEndpoint).join('\n');
-  const logic = byResource
-    ? `Write the logic in the services listed under Endpoints: every handler already calls its method there. Fill the ones that throw
-\`… is not implemented\`. A service takes another one in its constructor. The other files in \`src/\` are complete, the logic needs none of them.`
-    : `Write the logic in \`src/${file}.service.ts\` and call it from the handlers in \`src/${file}.controller.ts\`:
-\`return this.${HELPERS.camel(service.name)}.<method>(body)\`. The other files in \`src/\` are complete, the logic needs none of them.`;
-  return `# ${service.name}
-${service.description ?? ''}
-
+export const readmeMd = (ctx: PluginContext, unit: AppUnit, plan: AppPlan, access?: AccessPlan): string => {
+  const spec = ctx.specData;
+  const service = spec.services[unit.serviceIds[0]!]!;
+  // The endpoints stand below the file their logic goes into, which names both once.
+  const endpoints = plan.resources.map((resource) => [`\`src/${resource.dir}/${resource.folder}.service.ts\``, ...(resource.endpoints.length > 0 ? ['', ...resource.endpoints.map((endpoint) => describeEndpoint(spec, resource, endpoint, access))] : [])].join('\n')).join('\n\n');
+  const listens = unit.grouped
+    ? '`src/main.ts` listens on `PORT` (3000 without it) and on `HOST`, which is this machine only without it.'
+    : '`src/main.ts` listens on `PORT` (3020 without it), on every address.';
+  return `# ${unit.grouped ? unit.name : service.name}
+${unit.grouped ? describeWorkload(spec, unit) : `${service.description ?? ''}\n`}
 ## What is there
 
 Routes, status codes and the checks of path, query and body are generated: an invalid or unknown field answers 400.
-\`src/main.ts\` listens on \`PORT\` (3020 without it), on every address.
-${logic}
+${listens}
+Write the logic in the services listed under Endpoints: every handler already calls its method there. A method nobody has
+written is empty, and \`bun run build\` names those that still owe an answer. A service takes another one in its
+constructor. The other files in \`src/\` are complete, the logic needs none of them.
 
 ## Run
 
-This folder is one service of the project. From the project root, the folder that holds \`services/\`:
+This folder is one ${unit.grouped ? 'program' : 'service'} of the project. From the project root, the folder that holds \`services/\`:
 
 \`\`\`sh
-cd ${dir}
+cd ${unit.dir}
 bun install
 bun run build
 bun run start:prod
@@ -72,7 +71,7 @@ bun run test         # src/**/*.test.ts, with bun:test
 \`\`\`
 
 \`bun run start:dev\` runs with watch.
-
+${access ? describeTokens(unit) : ''}
 ## Endpoints
 
 The data types are those of the model, a class each in \`src/dto/<name>.dto.ts\` with the checks.

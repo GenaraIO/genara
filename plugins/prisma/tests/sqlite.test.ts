@@ -86,19 +86,9 @@ describe('genara/prisma with genara/sqlite', () => {
     expect(store.read('services/billing-api/src/billing-api.prisma.service.ts')).toContain('export class BillingApiPrismaService extends PrismaClient');
   });
 
-  it('injects the client into the service that reaches the file', async () => {
+  it('injects the client into the service of every resource', async () => {
     const store = new MemoryStore();
-    await runStack(store, stack(withPlugins(withTable, [sqliteRef()])));
-    const service = store.read('services/billing-api/src/billing-api.service.ts')!;
-    expect(service).toContain('constructor(private readonly billingApiPrisma: BillingApiPrismaService) {}');
-    expect(service).toContain("import { BillingApiPrismaService } from './billing-api.prisma.service';");
-  });
-
-  it('injects the client into the service of every resource when genara/nestjs writes a folder for each', async () => {
-    const store = new MemoryStore();
-    const input = stack(withPlugins(withTable, [sqliteRef()]));
-    input.plugins[0] = { ...input.plugins[0]!, config: { options: { resources: true } as never } };
-    expect((await runStack(store, input)).errors).toEqual([]);
+    expect((await runStack(store, stack(withPlugins(withTable, [sqliteRef()])))).errors).toEqual([]);
     // A service class in the folder of its name.
     const services = store.list().filter((path) => /^services\/billing-api\/src\/([^/]+)\/\1\.service\.ts$/.test(path));
     expect(services.length).toBeGreaterThan(0);
@@ -123,9 +113,9 @@ describe('genara/prisma with genara/sqlite', () => {
     expect(result.errors).toEqual([]);
     expect(store.read('services/app/prisma/billing-api/schema.prisma')).toContain('provider = "sqlite"');
     expect(store.read('services/app/src/persistence.module.ts')).toContain('@Global()');
-    const service = store.read('services/app/src/billing-api/billing-api.service.ts')!;
+    const service = store.read('services/app/src/billing-api/invoices/invoices.service.ts')!;
     expect(service).toContain('billingApiPrisma: BillingApiPrismaService');
-    expect(service).toContain("from '../billing-api.prisma.service'");
+    expect(service).toContain("from '../../billing-api.prisma.service'");
     const pkg = JSON.parse(store.read('services/app/package.json')!);
     expect(pkg.scripts['db:migrate']).toBe('sh ../../databases/billing-api/migrate.sh');
     expect(store.read('services/app/prisma.billing-api.migrate.config.ts')).toBeNull();
@@ -218,11 +208,11 @@ describe('injectClients', () => {
 describe('genara/prisma with genara/sqlite and a service name nestjs writes in kebab case', () => {
   const songService = { ...withTable, services: { ...withTable.services, 'svc-api': { ...withTable.services['svc-api']!, name: 'Song Service' } } } as Spec;
 
-  it('injects the client into src/song-service.service.ts of services/Song Service', async () => {
+  it('injects the client into the service classes of services/Song Service', async () => {
     const store = new MemoryStore();
     const result = await runStack(store, stack(withPlugins(songService, [sqliteRef()])));
     expect(result.errors).toEqual([]);
-    const service = store.read('services/Song Service/src/song-service.service.ts')!;
+    const service = store.read('services/Song Service/src/invoices/invoices.service.ts')!;
     expect(service).toContain('constructor(private readonly billingApiPrisma: BillingApiPrismaService) {}');
   });
 });

@@ -1,4 +1,4 @@
-import { IsString, IsBoolean, IsOptional } from 'class-validator';
+import { IsString, IsBoolean, ValidateIf } from 'class-validator';
 
 
 export class CreateDataTypeFields {
@@ -11,12 +11,12 @@ export class CreateDataTypeFields {
   @IsBoolean()
   isArray: boolean;
   @IsBoolean()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   isPredefined?: boolean;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   typePlugin?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   description?: string;
 }

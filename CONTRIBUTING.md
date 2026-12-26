@@ -8,6 +8,12 @@ or talk an idea through first, join us on [Discord](https://discord.gg/aaEfuSaCP
 - Open an issue first for anything bigger than a small fix. We agree on the plan before you build.
 - One change per pull request. Keep it small enough to review in one sitting.
 
+## Where the code lives
+
+This repository is a read-only mirror. The code is developed in the monorepo of Genara, and every change arrives here as
+one commit. Pull requests are still welcome: we review them here, take the change over there, and it comes back with the
+next update. Then we close the pull request with a link to that commit.
+
 ## Set up
 
 You need [Bun](https://bun.sh) and Node 24.

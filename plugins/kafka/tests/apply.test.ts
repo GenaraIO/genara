@@ -57,7 +57,7 @@ describe('genara/kafka', () => {
     expect(env).toContain('KAFKA_GROUP_ID=audit-api');
   });
 
-  it('writes empty topic lists for a service no event arrow touches', async () => {
+  it('writes nothing for a service no event arrow touches', async () => {
     const store = new MemoryStore();
     const input = stack();
     input.services = [{ id: 'svc-api' }];
@@ -65,9 +65,9 @@ describe('genara/kafka', () => {
     const result = await runStack(store, input);
     expect(result.errors).toEqual([]);
 
-    const service = store.read('services/billing-api/src/kafka.service.ts')!;
-    expect(service).toContain('export const PUBLISHED_TOPICS = [] as const;');
-    expect(service).toContain('export const CONSUMED_TOPICS = [] as const;');
+    expect(store.list().some((path) => path.includes('kafka'))).toBe(false);
+    expect(store.read('services/billing-api/.env-example')).not.toContain('KAFKA');
+    expect(store.read('services/billing-api/src/app.module.ts')).not.toContain('Kafka');
   });
 
   it('does not duplicate the env block or the registration on a second run', async () => {

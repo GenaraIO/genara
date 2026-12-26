@@ -7,11 +7,12 @@ import { pull } from '../handlers/pull.js';
 export function register(program: Command): void {
   commandFor(program, ["pull"])
     .description("render the linked project into this folder once, keeping your edits")
-    .addHelpText('after', "\nA cloud project renders on the platform, a local one in the local database (with the extension local-workspace); either way the changes land here the same way: edits kept, clashes as .rej files.\n\nExamples:\n  genara pull\n  genara pull --json\n  genara pull --yes")
+    .addHelpText('after', "\nA cloud project renders on the platform, a local one in the local database (with the extension local-workspace); either way the changes land here the same way: edits kept, clashes as .rej files.\n\nExamples:\n  genara pull\n  genara pull --dry-run\n  genara pull --json\n  genara pull --yes")
+    .option("--dry-run", "show what would change, with the diff of each changed file, and write nothing")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {
-
+      "dryRun": options["dryRun"],
       } as PullArgs;
       await pull(args);
     });

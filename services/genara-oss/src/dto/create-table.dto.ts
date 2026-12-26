@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsArray } from 'class-validator';
+import { IsString, ValidateIf, IsArray } from 'class-validator';
 
 
 export class CreateTable {
@@ -7,14 +7,14 @@ export class CreateTable {
   @IsString()
   name: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   description?: string;
   @IsArray()
   columns: unknown[];
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   foreignKeys?: unknown[];
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   indexes?: unknown[];
 }

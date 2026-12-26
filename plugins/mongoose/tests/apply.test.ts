@@ -232,7 +232,7 @@ describe('genara/mongoose', () => {
     expect(JSON.parse(store.read('services/billing-api/package.json')!).dependencies).not.toHaveProperty('mongoose');
   });
 
-  it('gives the whole project as one app every MongoDB database and its own .env.example', async () => {
+  it('gives the whole project as one app every MongoDB database and the address of each in .env-example', async () => {
     const specData = withDatabase(withFeeds, 'svc-api', 'log-db', 'read', 'mongodb');
     specData.workloads = workloadsOf([{ name: 'app', serviceIds: Object.keys(specData.services) }]);
     specData.plugins = [
@@ -243,7 +243,8 @@ describe('genara/mongoose', () => {
     expect((await runStack(store, stack(specData))).errors).toEqual([]);
     expect(store.read('services/app/src/feeds/feeds.mongo.module.ts')).not.toBeNull();
     expect(store.read('services/app/src/log-db/log-db.mongo.module.ts')).not.toBeNull();
-    expect(store.read('services/app/.env.example')).toBe('FEEDS_MONGODB_URI=\nLOG_DB_MONGODB_URI=\n');
+    expect(store.read('services/app/.env-example')).toEndWith('FEEDS_MONGODB_URI=\nLOG_DB_MONGODB_URI=\n');
+    expect(store.read('services/app/.env.example')).toBeNull();
   });
 
   it('is deterministic (mandatory)', async () => {

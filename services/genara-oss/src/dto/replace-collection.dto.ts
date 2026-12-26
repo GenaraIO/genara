@@ -1,14 +1,14 @@
-import { IsString, IsOptional, IsBoolean, IsArray } from 'class-validator';
+import { IsString, ValidateIf, IsBoolean, IsArray } from 'class-validator';
 
 
 export class ReplaceCollection {
   @IsString()
   name: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   description?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   dataTypeId?: string;
   @IsBoolean()
   timestamps: boolean;

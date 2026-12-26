@@ -1,12 +1,12 @@
-import { IsArray, IsOptional, IsString } from 'class-validator';
+import { IsArray, ValidateIf, IsString } from 'class-validator';
 
 
 export class SetManyConnections {
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   set?: unknown[];
-  @IsString()
+  @IsString({ each: true })
   @IsArray()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   remove?: string[];
 }

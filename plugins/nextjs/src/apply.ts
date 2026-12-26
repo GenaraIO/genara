@@ -7,13 +7,12 @@ import {
   buildFolder,
   buildHomeFallbackTsx,
   buildLayoutTsx,
-  buildMethods,
   buildPageTsx,
   buildRoutePath,
   buildRouteTs,
   NEXT_CONFIG,
-  type Method,
 } from './render.js';
+import { locateMethods, type Method } from './locate.js';
 
 type Spec = PluginContext['specData'];
 
@@ -83,39 +82,47 @@ export default definePlugin({
     // Trailing newlines of an existing file collapse to exactly one before the Next block is appended.
     const head = ignored === '' ? '' : `${ignored.replace(/\n*$/, '\n')}\n`;
     if (missing.length > 0) await ctx.workspace.write(at('.gitignore'), `${head}# next\n${missing.join('\n')}\n`);
-    await ctx.workspace.write(at('src/server/app.ts'), buildAppTs(
-        Object.values(spec.databases ?? {}).map((database) => database.name).sort(),
-        [...services].sort((left, right) => left.name.localeCompare(right.name)),
-      ));
     await ctx.workspace.write(at('src/server/data.ts'), DATA_TS);
-    await ctx.workspace.write(at('src/app/layout.tsx'), buildLayoutTsx(title));
     await ctx.workspace.write(at('src/app/data-view.tsx'), DATA_VIEW_TSX);
 
+    // The services of the app, each with the methods genara/nestjs wrote for its endpoints.
+    const members = services.filter((service) => app.serviceIds.includes(service.id!)).sort((left, right) => left.name.localeCompare(right.name));
+    const methods = new Map<string, Method[]>();
+    for (const service of members) methods.set(service.id!, await locateMethods(ctx, app, service.id!));
+
     const pages = ui
-      ? buildMethods(spec, ui.id!).filter((method) => method.endpoint.method === 'GET' && !ASSET_PATH.test(method.endpoint.path))
+      ? (methods.get(ui.id!) ?? []).filter((method) => method.endpoint.method === 'GET' && !ASSET_PATH.test(method.endpoint.path))
       : [];
+    await ctx.workspace.write(at('src/app/layout.tsx'), buildLayoutTsx(title, pages));
     const hasHome = pages.some((method) => buildRoutePath(method.endpoint.path) === '');
     if (!hasHome) await ctx.workspace.write(at('src/app/page.tsx'), buildHomeFallbackTsx(title));
     for (const method of pages) {
       const routePath = buildRoutePath(method.endpoint.path);
-      await ctx.workspace.write(at(`src/app/${routePath === '' ? '' : `${routePath}/`}page.tsx`), buildPageTsx(ui!, method));
+      await ctx.workspace.write(at(`src/app/${routePath === '' ? '' : `${routePath}/`}page.tsx`), buildPageTsx(method));
     }
 
     let routeCount = 0;
-    for (const service of services.sort((left, right) => left.name.localeCompare(right.name))) {
+    const used = [...pages];
+    for (const service of members) {
       const isPage = (method: Method): boolean => service.id === ui?.id && pages.includes(method);
-      const routed = buildMethods(spec, service.id!).filter((method) => actorEndpoints.has(method.endpoint.id!) && !isPage(method));
+      const routed = methods.get(service.id!)!.filter((method) => actorEndpoints.has(method.endpoint.id!) && !isPage(method));
+      used.push(...routed);
       const byPath = new Map<string, Method[]>();
       for (const method of routed) byPath.set(method.endpoint.path, [...(byPath.get(method.endpoint.path) ?? []), method]);
-      for (const [path, methods] of [...byPath].sort(([left], [right]) => left.localeCompare(right))) {
+      for (const [path, onPath] of [...byPath].sort(([left], [right]) => left.localeCompare(right))) {
         const routePath = buildRoutePath(path);
-        await ctx.workspace.write(at(`src/app/api/${buildFolder(service)}/${routePath === '' ? '' : `${routePath}/`}route.ts`), buildRouteTs(service, methods));
+        await ctx.workspace.write(at(`src/app/api/${buildFolder(service)}/${routePath === '' ? '' : `${routePath}/`}route.ts`), buildRouteTs(onPath));
         routeCount += 1;
       }
     }
 
-    const commands = cli ? buildMethods(spec, cli.id!) : [];
-    await ctx.workspace.write(at('src/cli/main.ts'), buildCliMainTs(cli, commands, slug));
+    const commands = cli ? (methods.get(cli.id!) ?? []) : [];
+    await ctx.workspace.write(at('src/cli/main.ts'), buildCliMainTs(commands, slug));
+    const classes = new Map([...used, ...commands].map(({ module, className }) => [module, { module, className }]));
+    await ctx.workspace.write(at('src/server/app.ts'), buildAppTs(
+      Object.values(spec.databases ?? {}).map((database) => database.name).sort(),
+      [...classes.values()].sort((left, right) => left.module.localeCompare(right.module)),
+    ));
     ctx.log('info', `${pages.length} page(s), ${routeCount} route(s), ${commands.length} command(s)`);
   },
 });

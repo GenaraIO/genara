@@ -1,4 +1,4 @@
-import { IsString, IsOptional } from 'class-validator';
+import { IsString, ValidateIf } from 'class-validator';
 
 
 export class DeclarationPreviewSpec {
@@ -12,21 +12,21 @@ export class DeclarationPreviewSpec {
   @IsString()
   fallbackType: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   arrayTemplate?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   optionalTemplate?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   optionalMarker?: string;
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   annotationMap?: unknown;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   optionalAnnotation?: string;
   @IsString()
-  @IsOptional()
+  @ValidateIf((_object, value) => value !== undefined)
   requiredAnnotation?: string;
   @IsString()
   emptyBody: string;

@@ -1,8 +1,8 @@
-import { applyModuleRegistration, type AppUnit, buildAppUnits, buildDatabaseFiles, type DatabaseFile, definePlugin, HELPERS, inScope, inUnit, mergeImports, type PluginContext, readImports, referenceOf, withImports } from '@genara-io/plugin-sdk';
+import { applyModuleRegistration, type AppUnit, buildAppUnits, buildDatabaseFiles, type DatabaseFile, definePlugin, HELPERS, inScope, inUnit, type PluginContext, referenceOf, rendersService } from '@genara-io/plugin-sdk';
 import { listServiceFiles } from './service-files';
-import { applySqlite, injectClients } from './sqlite/apply-sqlite';
+import { applySqlite, describeClient, injectClients, injectReached } from './sqlite/apply-sqlite';
 import { applyErrorFilter } from './error-filter';
-import { applyStandardMethods, readStandardMethods, sortIds } from './standard/apply-standard';
+import { applyStandardMethods, sortIds } from './standard/apply-standard';
 import { addIgnored } from './gitignore';
 import { applyMigrations } from './migrations/apply-migrations';
 import type { Enums } from './postgres/enums';
@@ -106,10 +106,6 @@ import { Pool } from 'pg';
 export const ${HELPERS.camel(database)}Prisma = new PrismaClient({ adapter: new PrismaPg(new Pool({ connectionString: process.env.${envKey(database)} })) });
 `;
 
-// The app module of a group has no providers array, and the registration only fills an existing one.
-const withProvidersArray = (source: string | null): string | null =>
-  source === null || source.includes('providers:') ? source : source.replace('\n})\nexport class AppModule', '\n  providers: [],\n})\nexport class AppModule');
-
 const readEnums = (ctx: PluginContext): Enums => (ctx.specData as { enums?: Enums }).enums ?? {};
 
 /** An app that reaches several PostgreSQL databases, or a group: one schema, one client and one service class per database. */
@@ -117,14 +113,15 @@ async function applySeveral(ctx: PluginContext, unit: AppUnit, groups: DatabaseF
   const at = (path: string): string => inUnit(unit, path);
   const names = groups.map((group) => group.name);
   for (const group of groups) {
-    await ctx.workspace.write(at(`prisma/${group.name}/schema.prisma`), renderSchema(group.databaseIds, ctx.specData.tables ?? {}, ctx.specData.databases ?? {}, readEnums(ctx)));
+    const schema = renderSchema(group.databaseIds, ctx.specData.tables ?? {}, ctx.specData.databases ?? {}, readEnums(ctx));
+    await ctx.workspace.write(at(`prisma/${group.name}/schema.prisma`), nest ? sortIds(schema) : schema);
     await ctx.workspace.write(at(nest ? `src/${group.name}.prisma.service.ts` : `src/${group.name}.prisma.ts`), nest ? clientService(group.name) : clientModule(group.name));
   }
   // prisma.config needs one schema; generate names each with --schema.
   await ctx.workspace.write(at('prisma.config.ts'), PRISMA_CONFIG.replace('prisma/schema.prisma', `prisma/${names[0]}/schema.prisma`));
 
   const modulePath = at('src/app.module.ts');
-  const moduleSource = nest ? withProvidersArray(await ctx.workspace.read(modulePath)) : null;
+  const moduleSource = nest ? await ctx.workspace.read(modulePath) : null;
   if (moduleSource !== null) {
     const result = applyModuleRegistration(
       { path: modulePath, source: moduleSource },
@@ -139,16 +136,20 @@ async function applySeveral(ctx: PluginContext, unit: AppUnit, groups: DatabaseF
     scripts: { 'prisma:generate': names.map((name) => `prisma generate --schema prisma/${name}/schema.prisma`).join(' && ') },
   });
 
-  // An app of one service has the .env-example of genara/nestjs; a group gets its own .env.example.
-  const envPath = at(unit.grouped ? '.env.example' : '.env-example');
-  const env = await ctx.workspace.read(envPath);
-  if (env !== null || unit.grouped) {
-    const current = env ?? '';
-    const missing = names.map(envKey).filter((key) => !current.includes(`${key}=`));
-    if (missing.length > 0) {
-      await ctx.workspace.write(envPath, `${current === '' || current.endsWith('\n') ? current : `${current}\n`}${missing.map((key) => `${key}=\n`).join('')}`);
-    }
-  }
+  await addEnvKeys(ctx, unit, names.map(envKey));
+  if (!nest) return;
+  await injectReached(ctx, unit, groups);
+  await applyStandardMethods(ctx, unit, groups.map((file) => ({ file, client: describeClient(file.name) })));
+}
+
+/** The keys of the database addresses, below what the framework wrote into .env-example. */
+async function addEnvKeys(ctx: PluginContext, unit: AppUnit, keys: string[]): Promise<void> {
+  const path = inUnit(unit, '.env-example');
+  const env = await ctx.workspace.read(path);
+  if (env === null) return;
+  const present = new Set(env.split('\n').map((line) => line.split('=')[0]));
+  const missing = keys.filter((key) => !present.has(key));
+  if (missing.length > 0) await ctx.workspace.write(path, `${env === '' || env.endsWith('\n') ? env : `${env}\n`}${missing.map((key) => `\n${key}=\n`).join('')}`);
 }
 
 async function applyService(ctx: PluginContext, unit: AppUnit, groups: DatabaseFile[], nest: boolean): Promise<void> {
@@ -168,8 +169,8 @@ async function applyService(ctx: PluginContext, unit: AppUnit, groups: DatabaseF
       await applySeveral(ctx, { ...unit, dir: `services/${name}` }, groups, nest);
       return;
     }
-    const schema = renderSchema(groups[0]?.databaseIds ?? [], ctx.specData.tables ?? {}, ctx.specData.databases ?? {}, readEnums(ctx));
-    rendered['prisma/schema.prisma'] = nest && readStandardMethods(ctx, unit) ? sortIds(schema) : schema;
+    const schema = renderSchema(groups[0]!.databaseIds, ctx.specData.tables ?? {}, ctx.specData.databases ?? {}, readEnums(ctx));
+    rendered['prisma/schema.prisma'] = nest ? sortIds(schema) : schema;
     rendered['prisma.config.ts'] = PRISMA_CONFIG;
 
     for (const [path, content] of Object.entries(rendered)) {
@@ -185,26 +186,13 @@ async function applyService(ctx: PluginContext, unit: AppUnit, groups: DatabaseF
       if (result.source !== moduleSource) await ctx.workspace.write(modulePath, result.source);
     }
 
-    // The base renders the service class without persistence; inject it back — the inverse of
-    // nestjs-service's strip, so add/remove round-trips byte-identically.
-    // genara/nestjs names the files inside the folder in kebab case: services/Song Service/src/song-service.service.ts.
-    const servicePath = `services/${name}/src/${HELPERS.kebab(name)}.service.ts`;
-    const inFolders = nest ? (await listServiceFiles(ctx, unit, name)).filter((path) => path !== servicePath) : [];
-    for (const path of inFolders) {
-      const source = await ctx.workspace.read(path);
-      if (source !== null) await ctx.workspace.write(path, injectClients(source, [{ field: 'prisma', type: 'PrismaService', from: '../prisma.service' }]));
-    }
-    if (nest && groups[0]) await applyStandardMethods(ctx, unit, [{ file: groups[0], client: { field: 'prisma', models: '../../prisma/generated/prisma/models' } }]);
-    const serviceSource = nest ? await ctx.workspace.read(servicePath) : null;
-    if (serviceSource !== null && !serviceSource.includes('PrismaService')) {
-      const injected = serviceSource.replace(
-        'constructor() {}',
-        'constructor(private readonly prisma: PrismaService) {}',
-      );
-      const imports = mergeImports(readImports(injected), [
-        "import { PrismaService } from './prisma.service';",
-      ]);
-      await ctx.workspace.write(servicePath, withImports(injected, imports));
+    if (nest) {
+      for (const path of await listServiceFiles(ctx, unit, name)) {
+        const source = (await ctx.workspace.read(path)) ?? '';
+        await ctx.workspace.write(path, injectClients(source, [{ field: 'prisma', type: 'PrismaService', from: '../prisma.service' }]));
+      }
+      await applyStandardMethods(ctx, unit, [{ file: groups[0]!, client: { field: 'prisma', models: '../prisma/generated/prisma/models' } }]);
+      await addEnvKeys(ctx, unit, ['DATABASE_URL']);
     }
 
     // genara/nestjs-service rewrites package.json unconditionally every run, so this merge must
@@ -216,18 +204,28 @@ async function applyService(ctx: PluginContext, unit: AppUnit, groups: DatabaseF
 /** Whether Prisma deploys the migrations: the option `migrations`, on unless switched off. */
 const readMigrationsEnabled = (ctx: PluginContext): boolean => ctx.config.options.migrations !== false;
 
+/** The client is TypeScript: a service a Python, Java or Go plugin renders reaches its database another way. */
+const isOtherLanguage = (ctx: PluginContext, unit: AppUnit): boolean =>
+  ctx.plugins.all().some((info) => {
+    const language = info.manifest.contributes.runtime?.language;
+    return language !== undefined && language !== 'typescript' && rendersService(ctx, info.id, unit.serviceIds[0]);
+  });
+
 export default definePlugin({
   async apply(ctx) {
     const own = referenceOf(ctx, 'genara/prisma');
     // The client is a NestJS provider with a lifecycle in an app of genara/nestjs, and a plain module in any other TypeScript service.
-    const nest = ctx.plugins.has('genara/nestjs');
+    const hasNest = ctx.plugins.has('genara/nestjs');
     // With genara/sqlite in the stack the databases are SQLite files, whatever the app looks like; its clients are written here.
     const files = ctx.plugins.has(SQLITE) ? buildDatabaseFiles(ctx, SQLITE) : [];
     // The PostgreSQL databases of genara/postgresql: a group of spec databases shares one.
     const groups = ctx.plugins.has(POSTGRESQL) ? buildDatabaseFiles(ctx, POSTGRESQL) : [];
     const units = buildAppUnits(ctx);
+    const nestScope = referenceOf(ctx, 'genara/nestjs')?.serviceIds;
     for (const unit of units) {
       if (!inScope(unit, own?.serviceIds)) continue;
+      const nest = hasNest && inScope(unit, nestScope);
+      if (!nest && isOtherLanguage(ctx, unit)) continue;
       if (ctx.plugins.has(SQLITE)) {
         const reached = files.filter((file) => file.services.some((member) => unit.serviceIds.includes(member.serviceId)));
         if (reached.length === 0) continue;
@@ -239,8 +237,9 @@ export default definePlugin({
       // The whole project as one app holds every database, reached by an arrow or not.
       const whole = unit.grouped && units.length === 1;
       const reached = whole ? groups : groups.filter((group) => group.services.some((member) => unit.serviceIds.includes(member.serviceId)));
+      // A service that reaches no database needs no client.
+      if (reached.length === 0) continue;
       if (unit.grouped) {
-        if (reached.length === 0) continue;
         await applySeveral(ctx, unit, reached, nest);
         await addIgnored(ctx, unit, false);
         if (nest) await applyErrorFilter(ctx, unit);

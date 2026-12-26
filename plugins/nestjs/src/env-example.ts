@@ -19,20 +19,13 @@ const valueOf = (variable: EnvVariable): string => {
 const SECRET_NOTE = 'Secret: supplied by the deployment, not set in Genara.';
 const FILE_NOTE = 'File: the deployment mounts it and sets this variable to its path.';
 
-/**
- * Die Schluessel, die jeder generierte Service kennt, unabhaengig vom Spec. `DATABASE_URL` steht
- * hier, weil das Template es hier hatte -- korrekter waere, dass genara/prisma es anhaengt
- * (es besitzt die Datenbank und haengt schon Jobs an .gitlab-ci.yml an). Das ist ein
- * Eigentumswechsel zwischen zwei Plugins und wird vorgelegt, nicht beilaeufig mitgenommen.
- */
-const BASE_KEYS = ['PORT', 'DATABASE_URL'];
-
-export function envExample(variables: EnvVariable[]): string {
+/** The keys the app itself reads, then those of the spec by name; a plugin with a client adds the key of its address. */
+export function envExample(variables: EnvVariable[], baseKeys: string[] = ['PORT']): string {
   // Reihenfolge: erst die festen Schluessel, dann die des Specs nach Schluessel sortiert. Eine
   // Spec-Variable, die auf einen festen Schluessel faellt, behaelt dessen Platz und bringt ihre
   // Beschreibung mit -- sonst stuende der Schluessel zweimal in der Datei.
   const entries = new Map<string, { description: string | undefined; value: string }>(
-    BASE_KEYS.map((key) => [key, { description: undefined, value: '' }]),
+    baseKeys.map((key) => [key, { description: undefined, value: '' }]),
   );
 
   const fromSpec = variables

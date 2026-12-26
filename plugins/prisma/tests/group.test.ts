@@ -113,7 +113,7 @@ describe('genara/prisma in the whole project as one app', () => {
   it('ignores the mongodb database', async () => {
     const store = await render(buildSpec());
     expect(store.list().some((path) => path.includes('eventsdb'))).toBe(false);
-    expect(store.read('services/app/.env.example')).not.toContain('EVENTSDB');
+    expect(store.read('services/app/.env-example')).not.toContain('EVENTSDB');
   });
 
   it('registers every client service as a provider of the app module', async () => {
@@ -135,14 +135,14 @@ describe('genara/prisma in the whole project as one app', () => {
   });
 
   it('lists one env key per database', async () => {
-    expect((await render(buildSpec())).read('services/app/.env.example')).toBe('ORDER_DB_DATABASE_URL=\nUSERDB_DATABASE_URL=\n');
+    expect((await render(buildSpec())).read('services/app/.env-example')).toBe('PORT=\n\nHOST=\n\nORDER_DB_DATABASE_URL=\n\nUSERDB_DATABASE_URL=\n');
   });
 
   it('writes nothing of its own for a project without postgresql databases', async () => {
     const store = await render(buildSpec(false));
     expect(store.list().some((path) => path.startsWith('services/app/prisma/') || path.endsWith('.prisma.service.ts'))).toBe(false);
     expect(store.read('services/app/prisma.config.ts')).toBeNull();
-    expect(store.read('services/app/.env.example')).toBeNull();
+    expect(store.read('services/app/.env-example')).not.toContain('DATABASE_URL');
     expect(store.read('services/app/src/app.module.ts')).not.toContain('PrismaService');
   });
 

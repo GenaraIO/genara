@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/nextjs",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "displayName": "Next.js UI for the monolith",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -25,7 +25,7 @@
     "services/*/src/cli/main.ts"
   ],
   "dependencies": {
-    "genara/nestjs": ">=0.7.0 <0.15.0"
+    "genara/nestjs": ">=0.7.0 <0.19.0"
   },
   "extends": {},
   "compatibleWith": {},
