@@ -164,7 +164,7 @@ describe('genara/prisma with genara/sqlite', () => {
   });
 
   it('says in the README what a delete does to the rows that refer to the deleted one', async () => {
-    const databaseId = Object.values(withTable.tables)[0]!.databaseId;
+    const databaseId = Object.values(withTable.tables!)[0]!.databaseId;
     const column = (name: string, nullable = false) => ({ id: `c-${name}`, name, type: 'text', nullable });
     const reference = (name: string, onDelete?: string) => ({ columnIds: [`c-${name}`], targetTableId: 't-room', targetColumnIds: ['c-id'], ...(onDelete ? { onDelete } : {}) });
     const table = (name: string, columns: unknown[], foreignKeys: unknown[]) => ({ databaseId, name, columns: [{ ...column('id'), primaryKey: true }, ...columns], foreignKeys, indexes: [] });

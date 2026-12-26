@@ -9,7 +9,7 @@ import zodManifestJson from '../../zod/plugin.json';
 import zodModule from '../../zod/src/apply';
 import { listResources } from '../src/resources/resources';
 
-type Spec = StackInput['specData'];
+type Spec = Parameters<typeof listResources>[0];
 
 const load = (raw: unknown): PluginManifestV2 => {
   const parsed = parseManifestV2(raw);
