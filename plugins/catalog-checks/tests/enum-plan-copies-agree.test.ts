@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { listOwnTables as listOwnTablesDatabases, planDatabaseEnums as planDatabases } from '../../postgresql/src/schema';
 import { listOwnTables as listOwnTablesPrisma, planDatabaseEnums as planPrisma } from '../../prisma/src/postgres/schema';
 import { listOwnTables as listOwnTablesSqlalchemy, planDatabaseEnums as planSqlalchemy } from '../../sqlalchemy/src/enum-plan';
 import { EDGE_ENUMS, EDGE_TABLES, ENUMS, TABLES } from '../../sqlalchemy/tests/tables';
+import { CATALOG } from './catalog';
 
 // sqlalchemy and prisma hold their own copies of the table and enum planning of genara/postgresql
 // (a plugin imports no other plugin's code). These tests feed both copies the same specs, so a change in one shows up as a failure here.
@@ -44,4 +47,19 @@ describe('the enum plan copies agree', () => {
     const other = planDatabases('db-edge', EDGE_TABLES as unknown as Tables, EDGE_ENUMS);
     expect(mine.blocks).not.toBe(other.blocks);
   });
+});
+
+// These copies are whole files: genara/prisma has to name tables, relations and enums exactly as the SQL of the database plugin does.
+const FILE_COPIES: [string, string][] = [
+  ['sqlite/src/enums.ts', 'prisma/src/sqlite/enums.ts'],
+  ['sqlite/src/plan.ts', 'prisma/src/sqlite/plan.ts'],
+  ['postgresql/src/enums.ts', 'prisma/src/postgres/enums.ts'],
+];
+
+describe('the copied files agree', () => {
+  for (const [original, copy] of FILE_COPIES) {
+    test(`${copy} is ${original}`, () => {
+      expect(readFileSync(join(CATALOG, copy), 'utf8')).toBe(readFileSync(join(CATALOG, original), 'utf8'));
+    });
+  }
 });
