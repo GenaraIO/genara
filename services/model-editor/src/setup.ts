@@ -103,7 +103,8 @@ const DONE = { create: 'created', update: 'updated', connect: 'connected', disco
 
 /** What an apply did as lines: one per entry, or for many one per kind with all their names. */
 export function formatChanges(changes: ApplyChange[], isPlan = false): string[] {
-  const wordOf = ({ action }: ApplyChange): string => (isPlan ? `would ${action}` : DONE[action]).padEnd(14);
+  // A plan writes nothing, so it cannot tell an entry that stays the same from one that changes.
+  const wordOf = ({ action }: ApplyChange): string => (!isPlan ? DONE[action] : action === 'update' ? 'there already' : `would ${action}`).padEnd(14);
   const removed = changes.flatMap((change) => (change.removed ?? []).map((part) => `  ${'removed'.padEnd(14)} ${change.name}: ${part}, which the file does not list`));
   if (changes.length <= SINGLE_LINES) return [...changes.map((change) => `  ${wordOf(change)} ${change.resource} ${change.name}`), ...removed];
   return [...[...groupBy(changes, (change) => `  ${wordOf(change)} ${change.resource}`)].map(([head, group]) => `${head} ${group.map((change) => change.name).join(', ')}`), ...removed];
@@ -116,8 +117,13 @@ async function applyAndPrint(model: ModelFile, project: string, plan: boolean): 
   const written = changes.filter((change) => change.action !== 'unchanged');
   const same = changes.length - written.length;
   for (const line of formatChanges(written, plan)) process.stdout.write(`${line}\n`);
-  process.stdout.write(`${written.length || 'nothing'} ${plan ? 'would change; nothing written (--plan)' : 'applied'}${same > 0 ? `, ${same} unchanged` : ''}\n`);
-  if (!plan && written.length > 0) process.stdout.write('next: genara pull writes the code\n');
+  if (plan) {
+    const there = written.filter((change) => change.action === 'update').length;
+    process.stdout.write(`${written.length - there || 'nothing'} new, connected or deleted; ${there + same} there already, applying sets them to what the file says; nothing written (--plan)\n`);
+    return;
+  }
+  process.stdout.write(`${written.length || 'nothing'} applied${same > 0 ? `, ${same} unchanged` : ''}\n`);
+  if (written.length > 0) process.stdout.write('next: genara pull writes the code\n');
 }
 
 /** The file of an apply that names none. */

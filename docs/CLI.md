@@ -478,6 +478,7 @@ genara model apply model.yaml                    # add:, connect:, disconnect: a
 - `add` changes a thing that is there: a type, table or enum then has what the line says and no more. An endpoint is found by its
   method and path and keeps its name.
 - `connect` needs no flow. Where a service and a database share a name, the service calls and the database is called.
+- `delete` takes the connections of a thing along. While a type, table or endpoint still uses it, it is refused.
 - `disconnect` and `delete` in a file run last; what is gone already counts as unchanged. What a file does not name stays.
 - `show` leaves out what a line cannot say in full (a base type, a description of a field) and names it in a comment.
 - In a shell a word with a space, `?`, `[` or `]` needs quotes; in the file it does not.
@@ -521,7 +522,8 @@ call. The file holds the lines above, or the longer form that follows, or both. 
 resource a key (`services`, `data-types` or `dataTypes`, `tables`, `endpoints`, `functions`, `connections` …) with a list
 of entries. An entry that exists by its name is changed, the others are created; what is referred to comes before what
 refers to it, whatever the order in the file. Names work where ids are asked for. A refused entry does not stop the
-others: the error at the end names every one. `--plan` shows what would happen and writes nothing.
+others: the error at the end names every one. `--plan` shows what would be made, connected or deleted and what is there
+already, and writes nothing; whether a thing that is there changes, only applying tells.
 
 ```yaml
 services:

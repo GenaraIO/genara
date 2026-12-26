@@ -146,6 +146,15 @@ describe('the lines as commands and in a file', () => {
     expect(seen.map(({ method, path }) => `${method} ${path}`)).toEqual([`POST ${P}/external-tools`, `POST ${P}/connections/set-many`, `DELETE ${P}/services/s1/endpoints/e1`]);
   });
 
+  it('deletes a thing with its connections, but not while something else uses it', async () => {
+    const check = (type: string) => ({ canDelete: false, planHash: 'h1', references: [{ type, items: [{ label: 'x' }] }] });
+    const send = (type: string) => async (request: ApiRequest) => (request.path.endsWith('/can-delete') ? check(type) : transport(request));
+    const model = readModelFile('m.yaml', 'delete: endpoint GET /a\n');
+    await applyModel(model, 'p', send('connection'));
+    await applyModel(model, 'p', send('field'));
+    expect(seen.map(({ method, query }) => [method, query])).toEqual([['DELETE', { cascade: true, plan: 'h1' }], ['DELETE', {}]]);
+  });
+
   it('says which line of which file is wrong', () => {
     expect(() => readModelFile('m.yaml', 'add:\n  - endpoint GET a\n')).toThrow('m.yaml: add endpoint GET a: endpoint: the path "a" starts with no /');
     expect(() => readModelFile('m.yaml', 'connect:\n  - World\n')).toThrow('m.yaml: connect World: connect names only World');

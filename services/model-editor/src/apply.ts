@@ -398,7 +398,7 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
     await attempt(`delete ${line.kind.word} ${line.name}`, async () => {
       const rows = await listDeleted(line, projectPath, send);
       if (rows.length > 1) throw new CliError('usage', `${rows.length} are named so`, `Name the service too: delete ${line.kind.word} <service> ${line.name}.`);
-      if (rows[0] && !options.plan) await send({ method: 'DELETE', path: rows[0].path, query: {} });
+      if (rows[0] && !options.plan) await deleteWithConnections(rows[0].path, send);
       changes.push({ action: rows[0] ? 'delete' : 'unchanged', resource: line.kind.resource, name: line.name });
     });
   }
@@ -425,6 +425,16 @@ function pickFreeName(name: string, rows: Row[]): string {
   let free = name;
   for (let index = 2; taken.has(free); index += 1) free = `${name} ${index}`;
   return free;
+}
+
+type DeleteCheck = { planHash?: string; references?: { type?: string; items?: unknown[] }[] };
+
+/** Deletes a thing with its connections, which mean nothing without it; what else still uses it refuses the delete. */
+async function deleteWithConnections(path: string, send: Send): Promise<void> {
+  const check = (await send({ method: 'GET', path: `${path}/can-delete` }).catch(() => null)) as DeleteCheck | null;
+  const holding = (check?.references ?? []).filter((group) => (group.items ?? []).length > 0);
+  const isOnlyConnected = check?.planHash !== undefined && holding.length > 0 && holding.every((group) => group.type === 'connection' || group.type === 'flow');
+  await send({ method: 'DELETE', path, query: isOnlyConnected ? { cascade: true, plan: check!.planHash } : {} });
 }
 
 /** What a delete names, as the paths it is deleted at. */

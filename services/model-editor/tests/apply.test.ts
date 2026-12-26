@@ -268,6 +268,8 @@ describe('formatChanges', () => {
 
   it('gives few entries a line each, and many a line per kind with every name', () => {
     expect(formatChanges([change('services', 'shop')], true)).toEqual(['  would create   services shop']);
+    // A plan compares nothing, so it does not claim a change.
+    expect(formatChanges([{ ...change('services', 'shop'), action: 'update' }], true)).toEqual(['  there already  services shop']);
     const names = Array.from({ length: 10 }, (_, index) => `T${index}`);
     expect(formatChanges([change('services', 'shop'), ...names.map((name) => change('data-types', name))])).toEqual(['  created        services shop', `  created        data-types ${names.join(', ')}`]);
   });
