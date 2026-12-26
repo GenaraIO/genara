@@ -17,7 +17,7 @@
     "serve": "cd packages/frontend && bun run dev",
     "serve:prod": "cd packages/frontend && bun run start",
     "build:packages": "for p in packages/genarajs packages/model packages/declaration packages/plugin-sdk packages/engine packages/sync packages/plugin-testing; do (cd $p && bun run build) || exit 1; done",
-    "smoke": "cd \"$(mktemp -d)\" && node \"$OLDPWD/dist/npm/cli/dist/bin/genara.js\" help >/dev/null && echo smoke: genara runs from an empty folder",
+    "smoke": "cd \"$(mktemp -d)\" && node \"$OLDPWD/dist/npm/extension-manager/dist/bin/genara.js\" help >/dev/null && echo smoke: genara runs from an empty folder",
     "build:app": "cd packages/frontend && bun run build",
     "build:cli": "bun scripts/build-cli.ts",
     "genara": "bun services/extension-manager/src/main.ts",

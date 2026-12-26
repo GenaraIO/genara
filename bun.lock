@@ -46,7 +46,7 @@
     },
     "packages/declaration": {
       "name": "@genara-io/declaration",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "devDependencies": {
         "@eslint/js": "^9.0.0",
         "@types/bun": "latest",
@@ -59,7 +59,7 @@
     },
     "packages/engine": {
       "name": "@genara-io/engine",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "dependencies": {
         "@genara-io/model": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -132,7 +132,7 @@
     },
     "packages/plugin-sdk": {
       "name": "@genara-io/plugin-sdk",
-      "version": "0.15.0",
+      "version": "0.15.1",
       "bin": {
         "genara-plugin-manifest": "bin/genara-plugin-manifest",
       },
@@ -172,7 +172,7 @@
     },
     "packages/sync": {
       "name": "@genara-io/sync",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "dependencies": {
         "@genara-io/engine": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -710,7 +710,7 @@
     },
     "services/extension-manager": {
       "name": "extension-manager",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "bin": {
         "genara": "dist/main.js",
       },
@@ -750,7 +750,7 @@
     },
     "services/local-workspace": {
       "name": "local-workspace",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "bin": {
         "genara-guide": "dist/bin/guide.js",
         "genara-init": "dist/bin/init.js",
@@ -766,7 +766,7 @@
     },
     "services/model-editor": {
       "name": "model-editor",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "bin": {
         "genara-model": "dist/bin/model.js",
         "genara-install": "dist/bin/install.js",
@@ -784,7 +784,7 @@
     },
     "services/plugin-authoring": {
       "name": "plugin-authoring",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "bin": {
         "genara-plugin": "dist/bin/plugin.js",
       },
@@ -798,7 +798,7 @@
     },
     "services/render-sync": {
       "name": "render-sync",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "bin": {
         "genara-conflicts": "dist/bin/conflicts.js",
         "genara-link": "dist/bin/link.js",

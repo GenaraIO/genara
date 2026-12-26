@@ -1,6 +1,6 @@
 {
   "name": "model-editor",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Genara extension to edit the model of a project folder from the command line, local or on the platform.",
   "private": true,
   "type": "module",
