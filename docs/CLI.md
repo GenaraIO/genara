@@ -459,6 +459,29 @@ genara model services delete orders --project shop --yes    # the same without t
   a `planHash`, and `delete --cascade --plan <planHash>` deletes the record with exactly that list: when the project
   changed in between, the command stops again.
 
+#### The language of the model
+
+`genara model` prints the model's language as a grammar with an example for every kind, then what the project has and what
+it still lacks, each with the command that adds it. One line is a command, or an entry of a file:
+
+```sh
+genara model add service orders /
+genara model add resource order 'customerId:STRING ref=customers filter' 'note:STRING? max=200'
+genara model connect World orders                # a service stands for all its endpoints and functions
+genara model connect reports shop read
+genara model disconnect World orders
+genara model delete endpoint GET /orders/:id
+genara model show                                # the model as such lines, a file apply takes
+genara model apply model.yaml                    # add:, connect:, disconnect: and delete: hold the lines
+```
+
+- `add` changes a thing that is there: a type, table or enum then has what the line says and no more. An endpoint is found by its
+  method and path and keeps its name.
+- `connect` needs no flow. Where a service and a database share a name, the service calls and the database is called.
+- `disconnect` and `delete` in a file run last; what is gone already counts as unchanged. What a file does not name stays.
+- `show` leaves out what a line cannot say in full (a base type, a description of a field) and names it in a comment.
+- In a shell a word with a space, `?`, `[` or `]` needs quotes; in the file it does not.
+
 #### model connections
 
 A connection is the only thing that grants access: a caller (an endpoint, function, event, cron job or actor) to what it
@@ -472,11 +495,11 @@ genara model connections createInvoice shop --access readwrite --flow checkout
 genara model connections World 'GET /books' --flow browse                  # public
 genara model connections 'Signed in' 'GET /orders'                         # anyone signed in
 genara model actors create --name admin                                    # a role
-genara model connections admin orders --all                                # every endpoint and function orders has now
+genara model connections admin orders                                      # every endpoint and function orders has now
 genara model connections list --unflowed                                   # what no flow draws yet
 genara model connections list --of createInvoice --flow checkout
 genara model connections delete 'POST /orders' createInvoice               # asks before it takes it off its flows
-genara model connections delete admin orders --all --yes
+genara model connections delete admin orders --yes
 genara model flows add checkout World 'POST /orders'                       # made when new, then drawn
 genara model flows remove checkout World 'POST /orders'                    # off the flow; the access stays
 genara model workloads create --name shop --services orders billing
@@ -485,15 +508,16 @@ genara model workloads create --name shop --services orders billing
 - An end is an id, an endpoint as `'GET /books'` (or `'shop:GET /books'` where two services have it), or the name of a
   function, event, cron job, database, tool or actor; `stripe#charges` is one endpoint of the tool stripe. A name two
   elements share is refused with each kind, name and id.
-- A service is no end. `--all` connects the caller to every endpoint and function the service has now; `delete … --all`
-  takes them all away.
+- A service stands for every endpoint and function it has now, as caller or as callee, also for `delete`. `--all` says that the
+  service is meant where an element has its name.
 - `--access read|readwrite` goes with a database; a connection that exists is only raised.
 - An endpoint is closed until a connection lets a caller in; one from `World` makes it public.
 - `World` (anyone) and `Signed in` (anyone signed in) come with every project; other actors are roles.
 
 #### model apply
 
-`genara model apply -f shop.yaml` creates or changes a whole model in one call. The file is YAML or JSON: each
+`genara model apply shop.yaml` (or `-f shop.yaml`; `model.yaml` when none is named) creates or changes a whole model in one
+call. The file holds the lines above, or the longer form that follows, or both. It is YAML or JSON: each
 resource a key (`services`, `data-types` or `dataTypes`, `tables`, `endpoints`, `functions`, `connections` …) with a list
 of entries. An entry that exists by its name is changed, the others are created; what is referred to comes before what
 refers to it, whatever the order in the file. Names work where ids are asked for. A refused entry does not stop the
@@ -533,7 +557,7 @@ endpoints:
 - `connections`: every other access, as `{from: 'POST /orders', to: stripe, flow: ordering}`; `access: read` toward a database.
 - `flow` names the flow the connections of an entry are drawn on, made when it is new. A resource has one of its own name, and
   the endpoints below its path share it and its callers; a `flow` on the service is for the others.
-- Applying a file only adds connections. `genara model connections delete` takes one away.
+- `callers`, `services` and `connections` only add connections. A line under `disconnect` takes one away.
 - `workloads`: `services` lists the services that run as one process.
 - `tables`: a column is `name:type`, `?` for nullable, then `pk`, `unique`, `ref=<table>` (a foreign key to its primary
   key, or `ref=<table>.<column>`), `on-delete=cascade` (or `set-null`, `restrict`, `no-action`) or `default=<value>` (SQL; a bare word on a `text` column is quoted). A column as an object takes the same words as keys.

@@ -97,7 +97,7 @@ a generated file by hand and pull again: your lines stay. Where both changed the
 
 The command line is the interface for agents. Every command takes `--json`, never asks a question
 without a terminal, and ends with a stable exit code. `genara model <noun> <verb>` edits every part of the model
-(`genara model services create`, `genara model endpoints list`, ...), `genara model apply -f` a whole model at once,
+(`genara model services create`, `genara model endpoints list`, ...), `genara model` shows the language of `model.yaml`, `genara model apply` applies a whole one at once,
 and `genara status` tells an agent where it stands.
 
 ## How it works
@@ -190,7 +190,7 @@ genara model endpoints create --service orders --name list-orders --method GET -
   --response-data-types '200 Order[]'
 ```
 
-Steps 2 and 3 fit in one file too: `genara model apply -f shop.yaml` creates or changes every entry it names
+Steps 2 and 3 fit in one file too: `genara model apply shop.yaml` creates or changes every entry it names
 ([docs/CLI.md](docs/CLI.md#model-apply)).
 
 **4. Pick a plugin.** Plugins decide what code comes out. This one renders each service as a NestJS app:

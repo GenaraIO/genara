@@ -151,9 +151,12 @@ export function commandPath(command: Command): string {
 const RENAMED: Record<string, string> = {
   workflows: '`genara model flows`',
   processes: '`genara model functions`',
-  'access-control': '`genara model connections`',
-  link: '`genara model connections <caller> <callee>`, with --all for a whole service',
-  unlink: '`genara model connections delete <caller> <callee>`',
+  'access-control': '`genara model connect <caller> <callee>`',
+  link: '`genara model connect <caller> <callee>`',
+  unlink: '`genara model disconnect <caller> <callee>`',
+  create: '`genara model add <kind> <name> …`',
+  set: '`genara model add <kind> <name> …`, which changes what is there',
+  list: '`genara model show`',
 };
 
 /** A usage error of commander as ours: its message without the "error:", its "Did you mean" or the failing command's help as the hint. */
@@ -346,14 +349,16 @@ export const PROJECT_OPTION_HELP = 'the project: its id, slug or name; defaults 
 
 /**
  * Every --project of the program takes the id, slug or name and defaults to the project the folder is linked to, as
- * .genara/project.json names it; its help says so.
+ * .genara/project.json names it. There the help leaves it out: nobody has to give it.
  */
 export function defaultProject(program: Command, projectId: string | undefined): void {
   for (const command of allCommands(program)) {
     const option = command.options.find((candidate) => candidate.long === '--project');
     if (!option) continue;
     option.description = PROJECT_OPTION_HELP;
-    if (projectId) command.setOptionValueWithSource('project', projectId, 'default');
+    if (!projectId) continue;
+    command.setOptionValueWithSource('project', projectId, 'default');
+    option.hideHelp();
   }
 }
 

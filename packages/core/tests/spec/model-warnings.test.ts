@@ -28,8 +28,8 @@ describe('findUnreachedDatabases', () => {
   it('names each database no endpoint or function reaches, what it holds, and the connections command for the service', () => {
     const warning = (database: string, content: string) =>
       [
-        `database ${database} (${content}) is connected to no endpoint or function, so no service gets a client or models for it. Connect the endpoints and functions that use it, or those of a whole service (in a model file: services: [app] at the database):`,
-        `  genara model connections app ${database} --all --flow <flow>`,
+        `database ${database} (${content}) is connected to no endpoint or function, so no service gets a client or models for it. Connect what uses it, an endpoint, a function or a whole service:`,
+        `  genara model connect app ${database}`,
       ].join('\n');
     expect(findUnreachedDatabases(spec()).map((entry) => entry.message)).toEqual([warning('docs', '1 collection'), warning('library', '3 tables')]);
   });
@@ -43,8 +43,8 @@ describe('findUnreachedDatabases', () => {
     expect(empty).toEqual([
       {
         message:
-          'database empty is connected to no endpoint or function, so no service gets a client or models for it. Connect the endpoints and functions that use it, or those of a whole service (in a model file: services: [app] at the database):\n' +
-          '  genara model connections app empty --all --flow <flow>',
+          'database empty is connected to no endpoint or function, so no service gets a client or models for it. Connect what uses it, an endpoint, a function or a whole service:\n' +
+          '  genara model connect app empty',
       },
     ]);
     expect(findUnreachedDatabases(spec({ services: undefined, databases: undefined }))).toEqual([]);
@@ -78,7 +78,7 @@ describe('findEmptyServices', () => {
     const empty = spec({ services: { 'svc-app': { name: 'app' }, 'svc-clinic': { name: 'clinic' }, 'svc-worker': { name: 'worker' } }, functions: { p: { serviceId: 'svc-worker' } } });
     expect(findEmptyServices(empty).map((warning) => warning.message)).toEqual([
       'service clinic has no endpoint, so it renders as an empty app: no routes, no database client. Model its endpoints before you write code:\n' +
-        '  genara model endpoints create --service clinic --name <name> --method GET --path /<path>',
+        '  genara model add endpoint clinic GET /<path> 200 <type>',
     ]);
   });
 
@@ -96,9 +96,9 @@ describe('findUnusedElements', () => {
       events: { e: { name: 'order.placed' }, f: { name: 'order.paid' } },
     });
     expect(findUnusedElements(unused).map((warning) => warning.message)).toEqual([
-      '1 actor calls nothing: Back office. Connect what is missing, or delete what is not needed:\n  genara model connections "Back office" "GET /<path>" --flow <flow>',
-      '2 events are neither sent nor received: order.paid, order.placed. Connect what is missing, or delete what is not needed:\n  genara model connections <endpoint or function> order.paid --flow <flow>',
-      '1 endpoint is called by nobody and stays closed: GET /books. Connect what is missing, or delete what is not needed:\n  genara model connections <caller> "GET /books" --flow <flow>',
+      '1 actor calls nothing: Back office. Connect what is missing, or delete what is not needed:\n  genara model connect "Back office" "GET /<path>"',
+      '2 events are neither sent nor received: order.paid, order.placed. Connect what is missing, or delete what is not needed:\n  genara model connect <endpoint or function> order.paid',
+      '1 endpoint is called by nobody and stays closed: GET /books. Connect what is missing, or delete what is not needed:\n  genara model connect <caller> "GET /books"',
     ]);
   });
 
@@ -106,14 +106,14 @@ describe('findUnusedElements', () => {
     const endpoint = (path: string) => ({ ...Object.values(spec().endpoints!)[0]!, path });
     const closed = findUnusedElements(spec({ connections: {}, endpoints: { a: endpoint('/a'), b: endpoint('/b') } as never })).map((warning) => warning.message);
     expect(closed).toEqual([expect.stringMatching(/^2 endpoints are called by nobody and stay closed: GET \/a, GET \/b\./)]);
-    expect(closed[0]).toEndWith('\n  genara model connections World app --all --flow <flow>');
+    expect(closed[0]).toEndWith('\n  genara model connect World app');
   });
 });
 
 describe('findGraphWarnings', () => {
   it('names the connections no flow draws in one warning, and none once a flow draws them', () => {
     const [warning] = findGraphWarnings(spec({ connections: reaching('db-library') }));
-    expect(warning!.message.split('\n')[0]).toBe(`1 connection no flow draws, so nothing explains why the access exists: ${listToLibrary}.`);
+    expect(warning!.message.split('\n')[0]).toBe('1 connection on no flow. A flow is a drawing that explains to people why the access exists; the code does not need it. To draw one:');
     expect(findGraphWarnings(spec({ connections: reaching('db-library'), flows: drawing(listToLibrary) }))).toEqual([]);
   });
 });

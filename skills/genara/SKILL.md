@@ -18,78 +18,43 @@ Run every `genara` command in the project folder.
 2. `genara install genara/nestjs genara/sqlite genara/prisma` for a NestJS service on SQLite: it needs all three, sqlite
    renders the tables and migrations, prisma the database client. Without a database `genara install genara/nestjs` is
    enough. `genara plugin list` shows the other plugins.
-3. Write `model.yaml`. This example shows every form; the names in it are placeholders.
+3. `genara model`, once. It prints the whole language of the model with an example for every kind of line, and what this
+   project still lacks. No other help is needed to write the model.
+4. Write `model.yaml` in that language. A few lines as an example; the names in it are placeholders:
 
    ```yaml
-   services:                       # a service is one program with a port of its own; it holds any number of resources
-     - name: <service>
-       baseUrl: /
-       callers: [World]            # who may call its endpoints: World = anyone, Signed in = any signed-in caller, or an actor;
-                                   # without it they are closed. A resource or an endpoint may have callers of its own
-       flow: <flow>                # a name for the drawing that shows who calls what; a resource has one of its own name
-   databases:                      # leave out databases and tables when nothing is stored
-     - name: <database>            # lower-case letters, digits and dashes
-       kind: relational
-       services: [<service>]       # connects its endpoints with the database, which gives the service its database client
-   resources:                      # what is stored and served: each entry is the table, the data types and the endpoints of one thing
-     - name: author                # singular; gives the table authors, the paths /authors and /authors/:id and the data types
-                                   # AuthorInput, AuthorUpdate and Author; the id is there by itself
-       fields:
-         - name:STRING min=1
-         - email:STRING unique format=email
-     - name: article
-       list: page                  # {items, total}, with limit and offset in the query; without it the list is an array
-       without: [update]           # of create, list, get, update, delete; an update is a PATCH
-       fields:                     # name:TYPE, ? = may be left out, nullable = may be null, then rules and what the field is:
-         - title:STRING min=1 max=100
-         - authorId:STRING ref=authors filter                     # an author with articles cannot be deleted, that answers 409;
-                                                                  # on-delete=cascade deletes the articles too. filter = in the query
-         - wordCount:INTEGER min=0
-         - language:STRING default=en                             # a default makes the field optional in the body
-         - code:STRING? unique pattern=^\d{4}$                     # a pattern comes last
-         - state:ArticleState default=draft readonly              # readonly = the service sets it, not in the body; fixed = no update
-         - createdAt:DATE readonly default=now()                  # DATE is a date with a time
-         - comments:INTEGER computed                              # in the answer only, no column
-       unique: [authorId, title]   # together: the database refuses the second row, which answers 409; it covers every
-                                   # row of the table, a condition is not possible
-   enums:                          # fixed values; the name is a field type, the column stays text
-     - {name: ArticleState, values: [draft, published]}
-   endpoints:                      # all others; response: status and data type
-     - {name: publish article, method: POST, path: '/articles/:id/publish', response: 200 Article}
-     - {name: tag article, method: POST, path: '/articles/:id/tags', body: TagInput, response: '201 Tag[]'}
-   data-types:                     # those of the other endpoints; [] = list
-     - name: TagInput
-       fields:
-         - names:STRING[] min=1
-     - name: Tag
-       fields:
-         - name:STRING
-         - note:STRING nullable
-   tables:                         # those no resource has; column: name:type, ? = nullable, then pk, unique, ref=, on-delete=, default=
-     - name: article_tags
-       columns:
-         - id:uuid pk
-         - article_id:uuid ref=articles on-delete=cascade
-         - name:text
-         - created_at:timestamptz default=now()
-       indexes:
-         - {unique: true, columns: [article_id, name]}
+   add:
+     - service <service> /
+     - database <database>
+     - enum ArticleState draft published
+     - resource author name:STRING min=1  email:STRING unique format=email
+     - resource article authorId:STRING ref=authors filter  title:STRING min=1 max=100  code:STRING? unique pattern=^\d{4}$  state:ArticleState default=draft readonly  createdAt:DATE readonly default=now()
+     - type TagInput names:STRING[] min=1
+     - endpoint POST /articles/:id/publish 200 Article
+     - endpoint POST /articles/:id/tags body=TagInput 200 Article
+     - table article_tags unique=article_id,name id:uuid pk  article_id:uuid ref=articles on-delete=cascade  name:text
+   connect:
+     - World <service>
+     - <service> <database>
    ```
 
-   A data type, table or endpoint you list yourself replaces the one of its name that a resource would give.
-
-   Only when the project has them: `actors: [{name: admin}]` are roles, for `callers`. `functions: [{name: <function>, input:
-   Article, callers: ['POST /articles']}]` are units of work an endpoint hands over to. `connections: [{from: 'POST /articles',
-   to: <name>, flow: articles}]` is any other call, such as to an event or an external tool.
-
-   Column types: text, uuid, integer, bigint, boolean, decimal, float8, timestamptz, date, jsonb. Column names are
-   snake_case. On SQLite an `integer` column holds whole numbers up to 9007199254740991 and the client returns a `number`;
-   `bigint` returns a BigInt, which JSON cannot write. On PostgreSQL `integer` ends at 2147483647. An INTEGER field refuses larger numbers than
-   9007199254740991 by itself. Field types: STRING, INTEGER, DOUBLE, BOOLEAN, DATE or the name of a data type
-   or an enum. The example and these lists are the whole format of these parts. `genara model schema` describes how Genara
-   stores the model, in another spelling; this file does not need it.
-4. `genara model apply -f model.yaml`. It names every entry it refuses; correct the file and apply it again.
-5. `genara pull`. When it prints a `warning:`, correct `model.yaml`, apply and pull again before you write code.
+   - A service is one program with a port of its own; it holds any number of resources.
+   - A `resource` is a thing that is stored and served. It makes the table `articles`, the paths `/articles` and
+     `/articles/:id`, and the types `ArticleInput`, `ArticleUpdate` and `Article`; the id is there by itself. Use it wherever
+     it fits, and `type`, `endpoint` and `table` for the rest. One you add yourself replaces the one of its name that a
+     resource would make.
+   - `ref=`: a row others refer to cannot be deleted, that answers 409; `on-delete=cascade` deletes them too. `unique=a,b`
+     covers every row of the table; a condition is not possible.
+   - A default makes a field optional in the body. A field that the caller must not send is `readonly`. `list=page` answers
+     `{items, total}` with `limit` and `offset` in the query; without it a list is an array.
+   - What nothing is connected to stays closed. A connection holds for what the service has when it is applied; applying the
+     file again covers what came later.
+   - On SQLite an `integer` column holds whole numbers up to 9007199254740991 and the client returns a `number`; `bigint`
+     returns a BigInt, which JSON cannot write. On PostgreSQL `integer` ends at 2147483647.
+5. `genara model apply`. It names every line it refuses; correct the file and apply it again. For a single change the line works
+   as a command too: `genara model add enum Color red green`, `genara model connect World <service>`.
+6. `genara pull`. When it prints a `warning:` about the model, correct it before you write code. Flows are drawings for people and
+   may be left out.
 
 ## Write the logic
 
@@ -110,12 +75,14 @@ every address. All of it works as it is. Do not write or change it by hand, leas
 
 ## Change a project
 
-- Change `model.yaml`, apply it, pull. Do not build a part by hand that the model can say. An entry is found by its name.
+- Change `model.yaml`, apply it, pull. Do not build a part by hand that the model can say. A thing is found by its name; a
+  file in the longer form (`services:`, `resources:` …) still works.
 - Your hand edits stay. Where one and the render changed the same lines, yours stays and pull ends with exit code 4:
   `genara conflicts` shows each place, `genara resolve <file> --take <n>`, `--theirs` or `--mine` finishes it. When neither
   is right, edit the file, then `--mine`.
 - Leave `.genara/` as it is.
-- `genara model <part> list` shows what is there, `genara model <part> delete <name> --yes` removes an entry.
+- `genara model show` prints what is there as the same lines. What the file does not name stays; `genara model delete <kind>
+  <name>` removes a thing, `genara model disconnect <a> <b>` an access.
 - Install the command line, when it is missing, with `npm install -g @genara-io/cli` and
   `genara extension install local-workspace model-editor render-sync`. Never run `npx genara`: the npm package `genara`
   is an unrelated program by someone else.

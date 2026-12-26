@@ -202,7 +202,8 @@ export function formatCreated(project: { name: string; slug: string; folder: str
     `Created project ${project.name} (slug ${project.slug}) in ${project.folder}`,
     'Next, in that folder:',
     '  genara install genara/nestjs         a plugin that renders the model as code',
-    '  genara model apply -f model.yaml     the whole model from one file; `genara guide` shows the format',
+    '  genara model                         the language of the model, and what the project still lacks',
+    '  genara model apply model.yaml        the whole model from one file',
     '  genara pull                          the code, into the folder',
     '  genara studio                        all of it in the web app',
   ];

@@ -1,6 +1,7 @@
 import { pairAllowed } from '@genara-io/model';
 import { CliError } from '../../../packages/core/src/errors';
-import { ElementResolver, type ElementRef } from '../../../packages/cli-kit/src/names';
+import { ElementResolver, type ElementRef, type End as Found, type Side } from '../../../packages/cli-kit/src/names';
+import { findBetween, listPairs } from './connections.js';
 import type { ApplyChange, Send } from './apply.js';
 
 // The connections of a model file. Access is only ever a connection between two elements, so what the file says in short
@@ -84,10 +85,11 @@ export async function applyConnections(groups: Group[], flowOf: Map<string, stri
       if (plan && error instanceof CliError && error.code === 'not_found') return null;
       throw error;
     });
-  const resolve = async (end: End): Promise<ElementRef | undefined> => {
-    if (typeof end !== 'string' && 'id' in end) return end;
-    const found = await find(typeof end === 'string' ? resolver.recognize(end, { service: 'refused' }) : resolver.recognize(end.name, { service: 'refused', type: end.type }));
-    return found?.kind === 'element' ? found.ref : undefined;
+  const resolve = async (end: End, side: Side, caller?: Found): Promise<Found | undefined> => {
+    if (typeof end !== 'string' && 'id' in end) return { label: end.id, ends: [{ ref: end, label: end.id }] };
+    if (typeof end === 'string') return (await find(resolver.readEnd(end, side, caller?.ends.map(({ ref }) => ref.type)))) ?? undefined;
+    const found = await find(resolver.recognize(end.name, { service: 'refused', type: end.type }));
+    return found?.kind === 'element' ? { label: found.label, ends: [{ ref: found.ref, label: found.label }] } : undefined;
   };
   const findFlow = async (name: string): Promise<string> => {
     const known = flows.get(name);
@@ -97,11 +99,17 @@ export async function applyConnections(groups: Group[], flowOf: Map<string, stri
     changes.push({ action: 'create', resource: 'flows', name });
     return made.id;
   };
-  /** Whether the connection was made or changed. */
-  const connect = async ({ from: caller, to: callee, access, flow }: Pair): Promise<boolean> => {
-    const from = await resolve(caller);
-    const to = await resolve(callee);
-    if (!from || !to) return true;
+  /** How many connections the pair made or changed. */
+  const connect = async ({ from: caller, to: callee, access, flow }: Pair): Promise<number> => {
+    const left = await resolve(caller, 'caller');
+    const right = await resolve(callee, 'callee', left);
+    // A plan does not add the endpoints of the file, so a service may still be empty.
+    if (!left || !right || (plan && [left, right].some((end) => end.ends.length === 0))) return 1;
+    let made = 0;
+    for (const { from, to } of listPairs(left, right)) if (await connectRefs(from, to, access, flow)) made += 1;
+    return made;
+  };
+  const connectRefs = async (from: ElementRef, to: ElementRef, access?: string, flow?: string): Promise<boolean> => {
     // A pair given the wrong way round is stored turned.
     const key = pairAllowed(from.type, to.type) ? keyOf(from, to) : keyOf(to, from);
     const there = stored.get(key);
@@ -123,9 +131,23 @@ export async function applyConnections(groups: Group[], flowOf: Map<string, stri
         pairs = ends.map(({ ref, label }) => ({ from: ref, to: { type: 'database' as const, name: database }, access: 'readwrite', flow: flowOf.get(ref.type === 'endpoint' ? `${service}:${label}` : label) }));
       }
       let made = 0;
-      for (const pair of pairs) if (await connect(pair)) made += 1;
+      for (const pair of pairs) made += await connect(pair);
       const isNew = made > 0 || (plan && pairs.length === 0);
       changes.push({ action: isNew ? 'connect' : 'unchanged', resource: 'connections', name: group.name(made || pairs.length) });
+    });
+  }
+}
+
+/** Takes away the connections between the two ends of each entry; none there is nothing to do. */
+export async function applyDisconnects(entries: Entry[], { base, send, plan, attempt, changes }: Context): Promise<void> {
+  if (entries.length === 0) return;
+  const resolver = new ElementResolver(base, (path) => send({ method: 'GET', path }));
+  for (const entry of entries) {
+    await attempt(`disconnect ${String(entry.name)}`, async () => {
+      const rows = (await send({ method: 'GET', path: `${base}/connections` })) as { id: string; from: ElementRef; to: ElementRef }[];
+      const remove = findBetween(rows, ...(await resolver.readEnds(String(entry.from), String(entry.to))));
+      if (remove.length > 0 && !plan) await send({ method: 'POST', path: `${base}/connections/set-many`, body: { set: [], remove }, query: {} });
+      changes.push({ action: remove.length > 0 ? 'disconnect' : 'unchanged', resource: 'connections', name: String(entry.name) });
     });
   }
 }

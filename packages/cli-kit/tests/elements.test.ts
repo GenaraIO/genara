@@ -70,11 +70,11 @@ describe('the ends of a connection', () => {
     expect(error?.hint).toContain('endpoint charge (POST /charges in billing): ep_charge');
   });
 
-  it('takes a service only with --all, and says so', async () => {
+  it('takes no service where one element is asked for, and says what to name', async () => {
     const { resolver } = fakeProject();
     const error = await refused(resolver.recognize('billing', { service: 'refused' }));
     expect(error?.message).toBe('billing is a service, and a service is no end of a connection');
-    expect(error?.hint).toContain('--all');
+    expect(error?.hint).toContain('genara model show endpoint');
     expect(await resolver.recognize('billing', { service: 'only' })).toEqual({ kind: 'service', id: 'sv_billing', label: 'billing' });
     // A database that shares the name of a service is the database without --all, the service with it.
     expect(await resolver.recognize('shop', { service: 'refused' })).toMatchObject({ ref: { type: 'database', id: 'db_shop' } });
