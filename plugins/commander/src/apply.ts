@@ -1,5 +1,5 @@
 import { definePlugin, type PluginContext, type ServiceGroup } from '@genara-io/plugin-sdk';
-import { buildApps, parseShape, parseVariants } from './model.js';
+import { buildApps, parseContext, parseShape, parseVariants, type AppModel } from './model.js';
 import {
   firstWords,
   hasWordBins,
@@ -24,6 +24,11 @@ const referenceOf = (ctx: PluginContext): SpecReference | undefined => {
   return ((ctx.specData.plugins ?? []) as SpecReference[]).find((entry) => entry.id === 'genara/commander' || entry.id === artifactId);
 };
 
+const describeKinds = (app: AppModel): string => {
+  const own = app.commands.filter((command) => !command.call).length;
+  return own === 0 ? 'REST client' : own === app.commands.length ? 'own commands' : `${own} of your own, the others a REST client`;
+};
+
 export default definePlugin({
   async apply(ctx) {
     // Unlike a server framework, an empty scope means no command line service: every service would be wrong.
@@ -35,7 +40,8 @@ export default definePlugin({
     // The workloads of the spec: each one in scope is one app with the commands of its services.
     const groups = Object.values(ctx.specData.workloads ?? {}).map((workload) => ({ name: workload.name, serviceIds: workload.serviceIds }));
     const shape = parseShape((ctx.config.options.exclude ?? []) as string[], (ctx.config.options.commands ?? []) as string[]);
-    for (const app of buildApps(ctx.specData, scope, clients, variants, groups, shape)) {
+    const context = parseContext((ctx.config.options.context ?? []) as string[]);
+    for (const app of buildApps(ctx.specData, scope, clients, variants, groups, shape, context)) {
       const at = (path: string): string => `${app.dir}/${path}`;
       await ctx.workspace.mergeJson(at('package.json'), renderPackageJson(app, prefix, dispatcher) as never);
       await ctx.workspace.write(at('tsconfig.json'), renderTsconfig());
@@ -46,11 +52,11 @@ export default definePlugin({
       if (hasWordBins(app, prefix, dispatcher)) for (const word of firstWords(app)) await ctx.workspace.write(at(`src/bin/${word}.ts`), renderBin(word));
       if (app.mode === 'client') await ctx.workspace.write(at('src/transport.ts'), renderTransport(app));
       for (const command of app.commands) {
-        await ctx.workspace.write(at(`src/commands/${command.file}.ts`), renderCommand(command, app.mode));
-        if (app.mode === 'commands') await ctx.workspace.write(at(`src/handlers/${command.file}.ts`), renderHandler(command));
+        await ctx.workspace.write(at(`src/commands/${command.file}.ts`), renderCommand(command));
+        if (!command.call) await ctx.workspace.write(at(`src/handlers/${command.file}.ts`), renderHandler(command));
       }
       await ctx.workspace.write(at('tests/commands.test.ts'), renderTest(app));
-      ctx.log('info', `${app.dir}: ${app.commands.length} commands (${app.mode === 'client' ? 'REST client' : 'own commands'})`);
+      ctx.log('info', `${app.dir}: ${app.commands.length} commands (${describeKinds(app)})`);
     }
   },
 });

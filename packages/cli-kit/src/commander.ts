@@ -54,7 +54,7 @@ export function addGlobalOptions(program: Command, options: { silence?: boolean;
       })
       .showHelpAfterError(false)
       // A required option says so in the help, as the error for a missing one does.
-      .configureHelp({ optionDescription: (option) => describeOption(option) })
+      .configureHelp({ ...command.configureHelp(), optionDescription: (option) => describeOption(option) })
       // The help and its text after (the description of the model) break at the terminal's width.
       .configureOutput({ outputError: () => undefined, writeOut: (text) => process.stdout.write(wrapText(text)) });
   }

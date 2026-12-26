@@ -20,6 +20,8 @@ export type InputModel = {
   required: boolean;
   /** The word an option's value shows in help, from `--name <word>: text`; without one the help shows the flag's own name. */
   placeholder?: string;
+  /** The environment variable that gives the value when the command line does not. */
+  env?: string;
 };
 
 /** For a REST client command: the call it makes. */
@@ -55,6 +57,7 @@ export type CommandModel = {
 /** A word that only groups commands, as `services` groups `services list`: the help shows its description. */
 export type GroupModel = { words: string[]; description: string };
 
+/** With mode client some command calls an API; a command without a call is one of your own, with a handler. */
 export type AppModel = { name: string; dir: string; mode: 'commands' | 'client'; commands: CommandModel[]; groups?: GroupModel[] };
 
 /**
@@ -328,11 +331,6 @@ function lead(commands: CommandModel[], word: string): CommandModel[] {
 }
 
 /**
- * The apps of one run: each command line service in scope with its own endpoints, then each client group and its variants.
- * A group of services in scope is one app named after the group with the commands of all its services. A service sits in
- * one group only (the SDK refuses a list that names one twice); a service outside the scope is ignored.
- */
-/**
  * How a client's commands differ from what the endpoints give: endpoints left out (a draft of the live editor means
  * nothing on a command line) and endpoints under other words (`duplicateProject=projects duplicate`). An endpoint is
  * named by its name, or `service:name` when two services share it.
@@ -359,7 +357,34 @@ function reword(command: CommandModel, words: string[]): CommandModel {
   return { ...command, words, file: words.join('-'), symbol, argsType: `${pascal(symbol)}Args` };
 }
 
-export function buildApps(spec: Spec, scope: string[], clients: ClientGroup[], variants: Variant[] = [], groups: ClientGroup[] = [], shape: ClientShape = { exclude: [], commands: {} }): AppModel[] {
+/** The options that take their value from the environment too: `project=SHOP_PROJECT`, by the flag. */
+export function parseContext(entries: string[]): Record<string, string> {
+  return Object.fromEntries(entries.map((entry) => entry.split('=').map((part) => part.trim())).filter((parts) => parts.length === 2 && parts.every(Boolean)));
+}
+
+const withContext = (command: CommandModel, context: Record<string, string>): CommandModel => ({
+  ...command,
+  options: command.options.map((input) => (context[input.flag] && input.kind === 'string' && !input.array ? { ...input, env: context[input.flag]! } : input)),
+});
+
+/** An app of your own commands and a client of the same name are one app; a command of your own replaces a call of the same words. */
+function joinByName(apps: AppModel[]): AppModel[] {
+  return apps.flatMap((app) => {
+    const twin = apps.find((other) => other !== app && other.name === app.name);
+    if (!twin) return [app];
+    if (app.mode === 'commands') return [];
+    const own = new Set(twin.commands.map((command) => command.file));
+    const commands = [...twin.commands, ...app.commands.filter((command) => !own.has(command.file))];
+    return [{ ...app, commands, groups: describeGroups(commands) }];
+  });
+}
+
+/**
+ * The apps of one run: each command line service in scope with its own endpoints, then each client group and its variants.
+ * A group of services in scope is one app named after the group with the commands of all its services. A service sits in
+ * one group only (the SDK refuses a list that names one twice); a service outside the scope is ignored.
+ */
+export function buildApps(spec: Spec, scope: string[], clients: ClientGroup[], variants: Variant[] = [], groups: ClientGroup[] = [], shape: ClientShape = { exclude: [], commands: {} }, context: Record<string, string> = {}): AppModel[] {
   const services = spec.services ?? {};
   const byName = (left: string, right: string): number => (services[left]?.name ?? '').localeCompare(services[right]?.name ?? '');
   const inScope = [...scope].filter((id) => services[id]).sort(byName);
@@ -412,5 +437,5 @@ export function buildApps(spec: Spec, scope: string[], clients: ClientGroup[], v
     base.commands = lead(base.commands, variant.word);
     base.groups = describeGroups(base.commands);
   }
-  return apps;
+  return joinByName(apps).map((app) => ({ ...app, commands: app.commands.map((command) => withContext(command, context)) }));
 }

@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
+import type { Command } from 'commander';
 import { MemoryStore } from '@genara-io/engine';
 import { assertDeterministic, runStack, workloadsOf } from '@genara-io/plugin-testing';
 import { SPEC, stack } from './fixture';
@@ -252,5 +253,70 @@ describe('the shape of a client', () => {
     const [app] = buildApps(spec, [], [{ name: 'cli', serviceIds: ['api'] }], [], [], shape);
     expect(app!.commands.map((command) => command.words.join(' ')).sort()).toEqual(['orders list', 'shops duplicate']);
     expect(app!.commands.find((command) => command.words[0] === 'shops')!.file).toBe('shops-duplicate');
+  });
+});
+
+describe('help that needs no second look', () => {
+  const setup = (options: object, extra: object = {}) =>
+    render({ ...SPEC, ...extra, plugins: [{ ...(SPEC.plugins as unknown as object[])[0]!, configuration: { rules: {}, options: { clients: [{ name: 'shop-cli', serviceIds: ['api'] }], ...options } } }] } as never);
+
+  const load = async (store: MemoryStore, app: string, use: (program: { buildProgram: () => Command; run: (argv: string[]) => Promise<void> }, dir: string) => Promise<void>) => {
+    const dir = mkdtempSync(join(import.meta.dir, '.app-'));
+    try {
+      for (const path of store.list().filter((file) => file.startsWith(`services/${app}/`))) {
+        const target = join(dir, path.slice(`services/${app}/`.length));
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, store.read(path)!);
+      }
+      await use(await import(join(dir, 'src/program.ts')), dir);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const group = (program: Command, word: string): Command => program.commands.find((command) => command.name() === word)!;
+
+  test('a group names what each command must be given, and so does the usage of a command', async () => {
+    await load(await setup({}), 'shop-cli', async ({ buildProgram }) => {
+      const orders = group(buildProgram(), 'orders');
+      expect(orders.helpInformation()).toMatch(/\n {2}create --shop <shop> --total <number> \[options\]\n {20,}createOrder\n/);
+      expect(orders.helpInformation()).toContain('\n  get --shop <shop> [options] <id>  ');
+      expect(group(orders, 'create').helpInformation()).toStartWith('Usage: shop-cli orders create --shop <shop> --total <number> [options]\n');
+    });
+  });
+
+  test('an option of the context comes from the environment, and leaves the help while the variable is set', async () => {
+    const store = await setup({ context: ['shop=TEST_SHOP_ID'] });
+    await load(store, 'shop-cli', async ({ buildProgram, run }, dir) => {
+      expect(group(buildProgram(), 'orders').helpInformation()).toContain('get --shop <shop> [options] <id>');
+      const { setTransport, setPrinter } = await import(join(dir, 'src/transport.ts'));
+      const paths: string[] = [];
+      setPrinter(() => undefined);
+      setTransport(async (request: { path: string }) => void paths.push(request.path));
+      process.env.TEST_SHOP_ID = 's 1';
+      try {
+        const orders = group(buildProgram(), 'orders');
+        expect(orders.helpInformation()).toContain('get [options] <id>');
+        expect(group(orders, 'get').helpInformation()).not.toContain('--shop');
+        await run(['orders', 'get', 'o1']);
+        await run(['orders', 'get', 'o1', '--shop', 's2']);
+      } finally {
+        delete process.env.TEST_SHOP_ID;
+      }
+      expect(paths).toEqual(['/shop-service/s%201/orders/o1', '/shop-service/s2/orders/o1']);
+    });
+  });
+
+  test('a service in scope with the name of a client adds its own commands to it; one with the words of a call replaces it', async () => {
+    const services = { ...SPEC.services, cli: { ...(SPEC.services as Record<string, object>).cli, name: 'shop-cli' } };
+    const endpoints = { ...SPEC.endpoints, e2: { id: 'e2', serviceId: 'cli', name: 'cancel', method: 'POST', path: '/orders/cancel', description: 'Asks first, then cancels.' } };
+    const store = await setup({}, { services, endpoints });
+    expect(store.read('services/shop-cli/src/commands/plugin-pack.ts')).toContain("from '../handlers/plugin-pack.js'");
+    expect(store.read('services/shop-cli/src/commands/orders-cancel.ts')).toContain("from '../handlers/orders-cancel.js'");
+    expect(store.read('services/shop-cli/src/commands/orders-get.ts')).toContain("from '../transport.js'");
+    expect(store.read('services/shop-cli/src/handlers/orders-get.ts')).toBeNull();
+    const test = store.read('services/shop-cli/tests/commands.test.ts')!;
+    expect(test).toContain('["orders","cancel"]');
+    expect(test).not.toContain('orders/x/cancel');
+    await load(store, 'shop-cli', async ({ buildProgram }) => expect(buildProgram().commands.map((command) => command.name()).sort()).toEqual(['orders', 'plugin', 'shops']));
   });
 });
