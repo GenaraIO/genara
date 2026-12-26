@@ -1,0 +1,22 @@
+{
+  "name": "@genara/usage",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint -c ../eslint.config.mjs src tests",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@genara-io/plugin-sdk": "workspace:^"
+  },
+  "devDependencies": {
+    "@genara-io/engine": "workspace:^",
+    "@genara-io/plugin-testing": "workspace:^",
+    "@genara/commander": "workspace:*",
+    "@types/bun": "latest",
+    "@usage-spec/commander": "^1.1.0",
+    "commander": "^14.0.0"
+  }
+}
