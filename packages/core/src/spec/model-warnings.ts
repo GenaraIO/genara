@@ -27,8 +27,8 @@ export function findUnreachedDatabases(spec: ProjectSpecification): PluginWarnin
       return {
         message: [
           `database ${database.name}${content ? ` (${content})` : ''} is connected to no endpoint or function, so no service gets a client or models for it. ` +
-            `Connect the endpoints and functions that use it, or those of a whole service (in a model file: services: [${only}] at the database):`,
-          `  genara model connections ${only} ${database.name} --all --flow <flow>`,
+            `Connect what uses it, an endpoint, a function or a whole service:`,
+          `  genara model connect ${only} ${database.name}`,
         ].join('\n'),
       };
     });
@@ -48,7 +48,7 @@ export function findEmptyServices(spec: ProjectSpecification): PluginWarning[] {
     .map((name) => ({
       message: [
         `service ${name} has no endpoint, so it renders as an empty app: no routes, no database client. Model its endpoints before you write code:`,
-        `  genara model endpoints create --service ${name} --name <name> --method GET --path /<path>`,
+        `  genara model add endpoint ${name} GET /<path> 200 <type>`,
       ].join('\n'),
     }));
 }
@@ -70,7 +70,7 @@ const UNUSED: Record<Exclude<UnfinishedReason, 'service' | 'database'>, Unused> 
   endpoint: { type: 'endpoint', one: 'endpoint is called by nobody and stays closed', many: 'endpoints are called by nobody and stay closed', example: (name) => `<caller> ${name}` },
 };
 
-/** The service all the closed endpoints belong to, when it is one and they are several: `--all` opens them in one call. */
+/** The service all the closed endpoints belong to, when it is one and they are several: one line opens them all. */
 function findServiceOf(spec: ProjectSpecification, endpointIds: string[]): string | undefined {
   const services = new Set(endpointIds.map((id) => spec.endpoints?.[id]?.serviceId));
   const [only] = services;
@@ -91,13 +91,13 @@ export function findUnusedElements(spec: ProjectSpecification): PluginWarning[] 
     const found = ids.map((id) => names[type][id]!).sort();
     if (found.length === 0) return [];
     const service = type === 'endpoint' ? findServiceOf(spec, ids) : undefined;
-    if (service) return [{ message: [`${found.length} ${many}: ${listNames(found)}. Say who may call them (in a model file: callers: [World] at the service, an endpoint or a resource; World is anyone):`, `  genara model connections World ${service} --all --flow <flow>`].join('\n') }];
-    return [{ message: [`${found.length} ${found.length === 1 ? one : many}: ${listNames(found)}. Connect what is missing, or delete what is not needed:`, `  genara model connections ${example(quoted(found[0]!))} --flow <flow>`].join('\n') }];
+    if (service) return [{ message: [`${found.length} ${many}: ${listNames(found)}. Say who may call them, World is anyone:`, `  genara model connect World ${service}`].join('\n') }];
+    return [{ message: [`${found.length} ${found.length === 1 ? one : many}: ${listNames(found)}. Connect what is missing, or delete what is not needed:`, `  genara model connect ${example(quoted(found[0]!))}`].join('\n') }];
   });
 }
 
 /**
- * The connections no flow draws, as one warning (nothing explains why the access exists), and the functions called
+ * The connections no flow draws, as one warning that says they work without, and the functions called
  * across workloads without an input or output type (an RPC needs its messages).
  */
 export function findGraphWarnings(spec: ProjectSpecification): PluginWarning[] {
@@ -108,10 +108,8 @@ export function findGraphWarnings(spec: ProjectSpecification): PluginWarning[] {
   if (unflowed.length > 0) {
     result.push({
       message: [
-        `${countItems(unflowed.length, 'connection')} no flow draws, so nothing explains why the access exists: ${listNames(unflowed)}.`,
-        'Draw each on the flow it belongs to, or delete it if nothing needs it:',
+        `${countItems(unflowed.length, 'connection')} on no flow. A flow is a drawing that explains to people why the access exists; the code does not need it. To draw one:`,
         '  genara model flows add <flow> <from> <to>',
-        '  genara model connections list --unflowed',
       ].join('\n'),
     });
   }

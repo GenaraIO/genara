@@ -1,4 +1,4 @@
-import type { ElementType } from '@genara-io/model';
+import { CONNECTION_TARGETS, type ElementType } from '@genara-io/model';
 import { CliError } from '../../core/src/errors';
 
 // The model's entries are named by people and addressed by id in the API. Where a command takes an id, a name is taken
@@ -169,6 +169,9 @@ export type Recognized =
   | { kind: 'service'; id: string; label: string }
   | { kind: 'connection'; id: string };
 
+/** One end of a connection: one element, or with `service` its id and all it has. */
+export type End = { label: string; service?: string; ends: { ref: ElementRef; label: string }[] };
+
 type PaletteEntry = { id: string; label: string; detail?: string; serviceId?: string };
 type Palette = Record<string, PaletteEntry[]> & { services?: { id: string; name: string }[] };
 
@@ -201,6 +204,14 @@ function distance(left: string, right: string): number {
   }
   return previous[b.length]!;
 }
+
+/** Which end of a connection a name stands at: the one that calls, or the one that is called, read or written. */
+export type Side = 'caller' | 'callee';
+
+// Where a service and an element share a name: a database or tool is no usual caller, and what is called is something the
+// callers can reach. World and a database shop have nothing to do with each other, so World calls the service shop.
+const NO_CALLER = new Set<ElementType>(['database', 'externalTool']);
+const isUsualAt = (side: Side, type: ElementType, callers?: ElementType[]): boolean => (side === 'caller' ? !NO_CALLER.has(type) : (callers ?? (Object.keys(CONNECTION_TARGETS) as ElementType[])).some((caller) => CONNECTION_TARGETS[caller].includes(type)));
 
 const describe = (candidate: Candidate): string => `${candidate.word} ${candidate.label}${candidate.detail && candidate.kind === 'element' && candidate.type !== 'actor' ? ` (${candidate.detail})` : ''}: ${candidate.id}`;
 
@@ -246,6 +257,20 @@ export class ElementResolver {
     return this.endpointNames;
   }
 
+  /** What stands at one end of a connection: the element of that name, or everything a service of that name has. */
+  async readEnd(typed: string, side: Side, callers?: ElementType[]): Promise<End> {
+    const found = await this.recognize(typed, { side, callers });
+    if (found.kind === 'service') return { label: found.label, service: found.id, ends: await this.listEnds(found.id) };
+    if (found.kind === 'connection') throw new CliError('usage', `${typed} is a connection, not one of its ends`);
+    return { label: found.label, ends: [{ ref: found.ref, label: found.label }] };
+  }
+
+  /** The two ends of a connection; what the caller can reach decides between a service and an element of one name. */
+  async readEnds(caller: string, callee: string): Promise<[End, End]> {
+    const left = await this.readEnd(caller, 'caller');
+    return [left, await this.readEnd(callee, 'callee', left.service ? ['endpoint', 'function'] : left.ends.map(({ ref }) => ref.type))];
+  }
+
   /** The endpoints and functions of a service, named or by id: all of it that can call something. */
   async listEnds(service: string): Promise<{ ref: ElementRef; label: string }[]> {
     const found = await this.recognize(service, { service: 'only' });
@@ -258,9 +283,10 @@ export class ElementResolver {
    * The element a typed end names. In this order: an id; an endpoint as `GET /books`, optionally `shop:GET /books`; a
    * name of any kind, exactly, else with the case ignored. A tool end may name one of its endpoints: `stripe#charges`.
    * With `type` only elements of that type are looked at, for a place that says what it names.
-   * A service only where `service` is 'only' (the receiver of --all); elsewhere it is refused with a word about --all.
+   * A service where `service` is 'only' (the receiver of --all), or at the `side` of a connection when no element of its
+   * name belongs there; elsewhere it is refused with a word about --all.
    */
-  async recognize(typed: string, options: { service?: 'only' | 'refused'; connection?: boolean; type?: ElementType } = {}): Promise<Recognized> {
+  async recognize(typed: string, options: { service?: 'only' | 'refused'; connection?: boolean; type?: ElementType; side?: Side; callers?: ElementType[] } = {}): Promise<Recognized> {
     const value = typed.trim();
     if (options.connection && CONNECTION_ID.test(value)) return { kind: 'connection', id: value };
     const hash = value.lastIndexOf('#');
@@ -298,11 +324,14 @@ export class ElementResolver {
     throw this.missing(value, pool, options.service === 'only' ? `no service called "${value}"` : `nothing called "${value}"`);
   }
 
-  private pick(value: string, matches: Candidate[], options: { service?: 'only' | 'refused' }): Recognized {
-    // Without --all a service is no end: one that only shares the name with an element leaves the element.
-    const usable = options.service === 'only' ? matches : matches.filter((candidate) => candidate.kind !== 'service');
+  private pick(value: string, matches: Candidate[], options: { service?: 'only' | 'refused'; side?: Side; callers?: ElementType[] }): Recognized {
+    // Without a side a service is no end: one that only shares the name with an element leaves the element.
+    const { side } = options;
+    const elements = matches.filter((candidate) => candidate.kind !== 'service');
+    const atSide = side ? elements.filter((candidate) => isUsualAt(side, candidate.type!, options.callers)) : [];
+    const usable = options.service === 'only' ? matches : atSide.length > 0 ? atSide : side && elements.length < matches.length ? matches.filter((candidate) => candidate.kind === 'service') : elements;
     if (usable.length === 0) {
-      throw new CliError('usage', `${value} is a service, and a service is no end of a connection`, `Connect to one of its endpoints or functions, or to all of them at once with --all: genara model connections <caller> ${value} --all, or ${value} <callee> --all.`);
+      throw new CliError('usage', `${value} is a service, and a service is no end of a connection`, `Name one of its endpoints or functions: \`genara model show endpoint\` lists them.`);
     }
     const unique = usable.filter((candidate, index) => usable.findIndex((other) => other.id === candidate.id) === index);
     if (unique.length > 1) {

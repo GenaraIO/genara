@@ -1,0 +1,33 @@
+# The words of `genara model` as part of the model of genara-oss: `genara model apply docs/design/model-words.yaml`, once
+# that project runs spec 13 and genara/commander 0.18. The service model-editor then goes into the scope of the plugin;
+# with the client of the same name it is one app, and each word here gets a handler. Delete this file afterwards.
+data-types:
+  - name: ModelLineArgs
+    fields:
+      - {name: line, type: STRING, isArray: true, isRequired: true, description: 'the line, as `genara model` shows it'}
+      - {name: projectId, type: STRING, isRequired: true, description: '--project: id of the project'}
+      - {name: plan, type: BOOLEAN, isRequired: false, description: '--plan: show what would change and write nothing'}
+  - name: ModelEndsArgs
+    fields:
+      - {name: end, type: STRING, isArray: true, isRequired: true, description: 'what calls and what it calls, then read for a database it only reads'}
+      - {name: projectId, type: STRING, isRequired: true, description: '--project: id of the project'}
+      - {name: flow, type: STRING, isRequired: false, description: '--flow: a flow to draw it on too; one that is not there is made'}
+  - name: ModelShowArgs
+    fields:
+      - {name: kind, type: STRING, isRequired: false, description: only one kind}
+      - {name: name, type: STRING, isArray: true, isRequired: false, description: only the thing of this name}
+      - {name: projectId, type: STRING, isRequired: true, description: '--project: id of the project'}
+  - name: ModelApplyArgs
+    fields:
+      - {name: file, type: STRING, isRequired: false, description: the file; model.yaml when none is named}
+      - {name: projectId, type: STRING, isRequired: true, description: '--project: id of the project'}
+      - {name: plan, type: BOOLEAN, isRequired: false, description: '--plan: show what would change and write nothing'}
+endpoints:
+  - {name: modelAdd, service: model-editor, method: POST, path: /model/add, body: ModelLineArgs, description: 'add a thing of the model, or change the one of its name'}
+  - {name: modelDelete, service: model-editor, method: POST, path: /model/delete, body: ModelLineArgs, description: delete a thing of the model}
+  - {name: modelConnect, service: model-editor, method: POST, path: /model/connect, body: ModelEndsArgs, description: 'connect a caller to what it calls, reads or writes'}
+  - {name: modelDisconnect, service: model-editor, method: POST, path: /model/disconnect, body: ModelEndsArgs, description: take a connection away}
+  - {name: modelShow, service: model-editor, method: POST, path: /model/show, body: ModelShowArgs, description: print the model as the lines that make it}
+  - {name: modelApply, service: model-editor, method: POST, path: /model/apply, body: ModelApplyArgs, description: 'apply the lines of a file: add, connect, disconnect, delete'}
+add:
+  - service model-editor /model-editor

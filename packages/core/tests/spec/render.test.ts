@@ -76,7 +76,7 @@ describe('render into the project folder', () => {
     const result = await renderProjectToFolder(projectId, { pluginsDir: PLUGINS, dryRun: true });
     await call('DELETE', `project/${projectId}/databases/${database.id}`);
     const message = result.warnings?.find((warning) => warning.message.startsWith('database sales'))?.message ?? '';
-    expect(message).toContain('sales --all --flow <flow>');
+    expect(message).toContain('genara model connect <service> sales');
     expect(message).not.toContain('save-canvas');
   });
 });
@@ -196,7 +196,9 @@ describe('render after a pin change', () => {
     const pinTo = (version: string) => writeFileSync(specFile, JSON.stringify({ ...spec, plugins: spec.plugins.map((entry) => ({ ...entry, version })) }));
     for (const [into, edit] of [
       [join(dir, 'hand-merge'), (text: string) => `${text}# mine\n`],
-      [join(dir, 'hand-clash'), (text: string) => text.replace('node_modules/\n', 'node_modules/ # mine\n')],
+      // A line changed by hand beside one the render adds is no clash; one added at the same place is.
+      [join(dir, 'hand-beside-merge'), (text: string) => text.replace('node_modules/\n', 'node_modules/ # mine\n')],
+      [join(dir, 'hand-clash'), (text: string) => text.replace('node_modules/\n', 'node_modules/\n# mine\n')],
     ] as const) {
       pinTo('1.9.0');
       expect((await syncRenderCommand({ spec: specFile, plugins: old, into })).errors).toEqual([]);

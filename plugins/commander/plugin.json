@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/commander",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "displayName": "Commander CLI",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -39,7 +39,7 @@
       {
         "key": "clients",
         "label": "REST clients",
-        "description": "Each group is a command line app in services/<name> whose commands call the REST endpoints of the services in it. Those services need not be in the scope of this plugin.",
+        "description": "Each group is a command line app in services/<name> whose commands call the REST endpoints of the services in it. Those services need not be in the scope of this plugin. A service or workload in the scope with the name of a group adds its own commands to that app, each with a handler; one with the words of a call replaces it.",
         "kind": "serviceGroups",
         "default": [],
         "maxGroups": 20
@@ -91,6 +91,16 @@
         "pattern": "^[A-Za-z][A-Za-z0-9-]*(:[A-Za-z][A-Za-z0-9]*)?=[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$",
         "maxLength": 120,
         "maxEntries": 50
+      },
+      {
+        "key": "context",
+        "label": "Options from the environment",
+        "description": "flag=VARIABLE: an option that many commands share takes its value from an environment variable when it is not typed, and leaves the help while the variable is set (project=SHOP_PROJECT).",
+        "kind": "texts",
+        "default": [],
+        "pattern": "^[a-z][a-z0-9-]*=[A-Z][A-Z0-9_]*$",
+        "maxLength": 120,
+        "maxEntries": 20
       }
     ]
   }

@@ -70,7 +70,7 @@ export function renderProgram(app: AppModel, prefix = ''): string {
   const imports = app.commands.map((command) => `import { register as ${camel(`register ${command.file}`)} } from './commands/${command.file}.js';`);
   return `${GENERATED}
 import { readFileSync } from 'node:fs';
-import { Command, InvalidArgumentError } from 'commander';
+import { Command, Help, InvalidArgumentError } from 'commander';
 import { report, setup } from './setup.js';
 ${imports.join('\n')}
 
@@ -101,7 +101,6 @@ export function parseJson(value: string): unknown {
   }
 }
 
-/** The program with every command, then what src/setup.ts adds to it. */
 /** A list option: each value parsed and added, a JSON array of values taken as a whole. */
 export function collect(parse: (value: string) => unknown) {
   return (value: string, previous: unknown[] | undefined): unknown[] => {
@@ -110,8 +109,24 @@ export function collect(parse: (value: string) => unknown) {
   };
 }
 
+/** What a command must be given stands in its usage and in the list of its group: \`create --name <name> [options]\`. */
+function nameNeeded(usage: string, command: Command): string {
+  const needed = command.options.filter((option) => option.mandatory && !option.hidden).map((option) => option.flags);
+  return usage.replace('[options]', [...needed, '[options]'].join(' '));
+}
+
+const LONGEST_TERM = 36;
+
+/** The program with every command, then what src/setup.ts adds to it. */
 export function buildProgram(): Command {
-  const program = new Command(${q(prefix || app.name)}).showHelpAfterError();
+  const program = new Command(${q(prefix || app.name)}).showHelpAfterError().configureHelp({
+    subcommandTerm: (command) => nameNeeded(Help.prototype.subcommandTerm(command), command),
+    commandUsage: (command) => nameNeeded(Help.prototype.commandUsage(command), command),
+    longestSubcommandTermLength: (command, helper) => Math.min(LONGEST_TERM, Help.prototype.longestSubcommandTermLength.call(helper, command, helper)),
+    // A longer term has its description on the line below, in the column of the others.
+    formatItem: (term, width, description, helper) =>
+      description && helper.displayWidth(term) > width ? \`  \${term}\\n\${Help.prototype.formatItem.call(helper, '', width, description, helper)}\` : Help.prototype.formatItem.call(helper, term, width, description, helper),
+  });
 ${app.commands.map((command) => `  ${camel(`register ${command.file}`)}(program);`).join('\n')}
 ${(app.groups ?? []).map((group) => `  commandFor(program, ${JSON.stringify(group.words)}).description(${q(group.description)});`).join('\n')}
   setup(program);
@@ -173,12 +188,13 @@ function optionLine(input: InputModel, negatable = false): string {
   const method = input.required && input.kind !== 'boolean' ? 'requiredOption' : 'option';
   const negated = negatable && input.kind === 'boolean';
   const description = `${input.description || input.key}${negated ? `; --no-${input.flag} sets it to false` : ''}`;
+  if (input.env) return `    .addOption(new Option(${q(`--${input.flag}${value}`)}, ${q(description)}).env(${q(input.env)}).makeOptionMandatory(${input.required}).hideHelp(${q(input.env)} in process.env))`;
   const line = `    .${method}(${q(`--${input.flag}${value}`)}, ${q(description)}${parser})`;
   return negated ? `${line}\n    .addOption(new Option(${q(`--no-${input.flag}`)}).hideHelp())` : line;
 }
 
 /** Whether the switches of a command have a --no- form: a client call that changes an entry. */
-const isNegatable = (command: CommandModel, mode: AppModel['mode']): boolean => mode === 'client' && ['PATCH', 'PUT'].includes(command.call?.method ?? '');
+const isNegatable = (command: CommandModel): boolean => ['PATCH', 'PUT'].includes(command.call?.method ?? '');
 
 // The args object from commander's values: positional arguments in order, then the options by their camel-case names.
 function collectArgs(command: CommandModel): string {
@@ -200,14 +216,15 @@ const helpers = (command: CommandModel): string[] => {
   ];
 };
 
-export function renderCommand(command: CommandModel, mode: AppModel['mode']): string {
-  const negatable = isNegatable(command, mode) && command.options.some((input) => input.kind === 'boolean');
+/** A command with a call runs it; one without is your own and runs its handler. */
+export function renderCommand(command: CommandModel): string {
+  const negatable = isNegatable(command) && command.options.some((input) => input.kind === 'boolean');
   const head = [
     GENERATED,
-    negatable ? "import { Option, type Command } from 'commander';" : "import type { Command } from 'commander';",
+    negatable || command.options.some((input) => input.env) ? "import { Option, type Command } from 'commander';" : "import type { Command } from 'commander';",
     `import { ${['commandFor', ...helpers(command)].join(', ')} } from '../program.js';`,
     `import type { ${command.argsType} } from '../types.js';`,
-    mode === 'commands' ? `import { ${command.symbol} } from '../handlers/${command.file}.js';` : "import { call, print } from '../transport.js';",
+    !command.call ? `import { ${command.symbol} } from '../handlers/${command.file}.js';` : "import { call, print } from '../transport.js';",
   ];
   const definition = [
     `  commandFor(program, ${JSON.stringify(command.words)})`,
@@ -218,9 +235,9 @@ export function renderCommand(command: CommandModel, mode: AppModel['mode']): st
     collectArgs(command),
   ];
   let body: string;
-  if (mode === 'commands') body = `      await ${command.symbol}(args);`;
+  if (!command.call) body = `      await ${command.symbol}(args);`;
   else {
-    const call = command.call!;
+    const call = command.call;
     const path = call.path.replace(/:([A-Za-z0-9_]+)/g, (_, name: string) => `\${encodeURIComponent(String(args[${q(call.params.find((param) => param.name === name)!.key)}]))}`);
     const query = call.query.length > 0 ? `\n        query: { ${call.query.map((key) => `${q(key)}: args[${q(key)}]`).join(', ')} },` : '';
     const sent = call.freeBody ? '\n        body: args["data"],' : call.body.length > 0 ? `\n        body: { ${call.body.map((key) => `${q(key)}: args[${q(key)}]`).join(', ')} },` : '';
@@ -347,7 +364,7 @@ export function renderTest(app: AppModel): string {
   ];
   if (app.mode === 'client') {
     // Every command whose required inputs are text can run with "x" for each; the path must come out with "x" in each parameter.
-    const runnable = app.commands.filter((command) => [...command.arguments, ...command.options].every((input) => !input.required || input.kind === 'string'));
+    const runnable = app.commands.filter((command) => command.call && [...command.arguments, ...command.options].every((input) => !input.required || input.kind === 'string'));
     // An update that names no change is refused before it calls (cli-kit's refuseEmptyUpdates): it gets one text field to change.
     const change = (command: CommandModel): string[] => {
       if (command.words.at(-1) !== 'update' || command.options.some((input) => input.required && command.call!.body.includes(input.key))) return [];

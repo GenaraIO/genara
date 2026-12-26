@@ -9,7 +9,10 @@ import { setDefaultTransport, setPrinter, type ApiRequest } from './transport.js
 import { sendWithNames } from '../../../packages/cli-kit/src/names';
 import { expandShortForms } from '../../../packages/cli-kit/src/short-forms';
 import { deleteAskingFirst } from '../../../packages/cli-kit/src/cascade';
-import { applyModel, readModelFile, type ApplyChange } from './apply.js';
+import { existsSync } from 'node:fs';
+import { applyModel, readLines, readModelFile, type ApplyChange, type ModelFile } from './apply.js';
+import { registerLanguage } from './language.js';
+import { FILE_EXAMPLE } from './lines.js';
 import { groupBy, SINGLE_LINES } from '../../../packages/cli-kit/src/group-lines';
 import { commandFor } from './program.js';
 import { call, print } from './transport.js';
@@ -38,7 +41,7 @@ export function setup(program: Command): void {
   registerApply(program);
   registerConnectionCommands(program);
   registerPluginCommands(program);
-  showApplyFirst(program);
+  registerLanguage(program, (lines, project, plan) => applyAndPrint(readLines(lines), project, plan));
   addGlobalOptions(program, { silence: false, details: true });
   program.option('--backend <name>', 'local or cloud: where the model is edited; defaults to the backend of the project folder');
   const root = findProjectRoot(process.cwd());
@@ -96,30 +99,55 @@ export function setup(program: Command): void {
   setDefaultTransport(async (request) => sendWithNames(await expandShortForms(request, list), list, cascade));
 }
 
-const DONE = { create: 'created', update: 'updated', connect: 'connected', unchanged: 'unchanged' } as const;
+const DONE = { create: 'created', update: 'updated', connect: 'connected', disconnect: 'disconnected', delete: 'deleted', unchanged: 'unchanged' } as const;
 
 /** What an apply did as lines: one per entry, or for many one per kind with all their names. */
 export function formatChanges(changes: ApplyChange[], isPlan = false): string[] {
-  const wordOf = ({ action }: ApplyChange): string => (isPlan ? `would ${action}` : DONE[action]).padEnd(14);
+  // A plan writes nothing, so it cannot tell an entry that stays the same from one that changes.
+  const wordOf = ({ action }: ApplyChange): string => (!isPlan ? DONE[action] : action === 'update' ? 'there already' : `would ${action}`).padEnd(14);
   const removed = changes.flatMap((change) => (change.removed ?? []).map((part) => `  ${'removed'.padEnd(14)} ${change.name}: ${part}, which the file does not list`));
   if (changes.length <= SINGLE_LINES) return [...changes.map((change) => `  ${wordOf(change)} ${change.resource} ${change.name}`), ...removed];
   return [...[...groupBy(changes, (change) => `  ${wordOf(change)} ${change.resource}`)].map(([head, group]) => `${head} ${group.map((change) => change.name).join(', ')}`), ...removed];
 }
 
-/** A whole model in one file is the shortest way, so its command leads the list of `genara model --help`. */
-function showApplyFirst(program: Command): void {
-  const model = commandFor(program, ['model']).description('read and change the model of this project: apply takes a whole file, the others one part each');
-  (model.commands as Command[]).sort((left, right) => Number(right.name() === 'apply') - Number(left.name() === 'apply'));
+/** Applies a model and says what changed. */
+async function applyAndPrint(model: ModelFile, project: string, plan: boolean): Promise<void> {
+  const changes = await applyModel(model, project, call, { plan });
+  if (currentFlags().json) return print({ plan, changes });
+  const written = changes.filter((change) => change.action !== 'unchanged');
+  const same = changes.length - written.length;
+  for (const line of formatChanges(written, plan)) process.stdout.write(`${line}\n`);
+  if (plan) {
+    const there = written.filter((change) => change.action === 'update').length;
+    process.stdout.write(`${written.length - there || 'nothing'} new, connected or deleted; ${there + same} there already, applying sets them to what the file says; nothing written (--plan)\n`);
+    return;
+  }
+  process.stdout.write(`${written.length || 'nothing'} applied${same > 0 ? `, ${same} unchanged` : ''}\n`);
+  if (written.length > 0) process.stdout.write('next: genara pull writes the code\n');
 }
 
-/** `genara model apply -f shop.yaml`: the model of a file, created or changed entry by entry (apply.ts). */
+/** The file of an apply that names none. */
+const MODEL_FILE = 'model.yaml';
+
+function pickModelFile(named: string | undefined): string {
+  if (named !== undefined) return named;
+  if (!existsSync(MODEL_FILE)) throw new CliError('usage', `no file named, and there is no ${MODEL_FILE} here`, `Name it: genara model apply <file>. \`genara model\` shows what it holds.`);
+  return MODEL_FILE;
+}
+
+/** `genara model apply shop.yaml`: the model of a file, created or changed entry by entry (apply.ts). */
 function registerApply(program: Command): void {
   commandFor(program, ['model', 'apply'])
-    .description('create or change the entries of a YAML or JSON file, each found by its name')
+    .description('apply the lines of a file: add, connect, disconnect, delete')
+    .argument('[file]', `the file; ${MODEL_FILE} when none is named`)
     .addHelpText(
       'after',
       `
-Each resource is a key with a list of entries, in the spelling of the commands (data-types or dataTypes). An entry that
+The file holds the lines of the language that \`genara model\` shows, as lists under add, connect, disconnect and delete.
+What it does not name stays as it is; run it again after a change, it says what is new or different.
+  ${FILE_EXAMPLE.replace(/\n/g, '\n  ')}
+
+The longer form, which files from before that use and which may stand in the same file: each resource is a key with a list of entries, in the spelling of the commands (data-types or dataTypes). An entry that
 exists by its name is changed, the others are created. Names work where ids are asked for. Run it again after a change:
 it lists what is new or different and counts the rest as unchanged.
 
@@ -187,21 +215,13 @@ Example shop.yaml, with every part by itself:
   Tables may also stand below their database and endpoints below their service. A key nothing reads is refused.
 
 Examples:
-  genara model apply -f shop.yaml
-  genara model apply -f shop.yaml --plan`,
+  genara model apply shop.yaml
+  genara model apply shop.yaml --plan`,
     )
     .requiredOption('--project <value>', 'id of the project')
-    .requiredOption('-f, --file <path>', 'the YAML or JSON file')
+    .option('-f, --file <path>', 'the file, as an option')
     .option('--plan', 'show what would be created or changed and write nothing')
-    .action(async (options: { project: string; file: string; plan?: boolean }) => {
-      const changes = await applyModel(readModelFile(options.file), options.project, call, { plan: options.plan === true });
-      if (currentFlags().json) return print({ plan: options.plan === true, changes });
-      const written = changes.filter((change) => change.action !== 'unchanged');
-      const same = changes.length - written.length;
-      for (const line of formatChanges(written, options.plan)) process.stdout.write(`${line}\n`);
-      process.stdout.write(`${written.length || 'nothing'} ${options.plan ? 'would change; nothing written (--plan)' : 'applied'}${same > 0 ? `, ${same} unchanged` : ''}\n`);
-      if (!options.plan && written.length > 0) process.stdout.write('next: genara pull writes the code\n');
-    });
+    .action((file: string | undefined, options: { project: string; file?: string; plan?: boolean }) => applyAndPrint(readModelFile(pickModelFile(options.file ?? file)), options.project, options.plan === true));
 }
 
 const SCHEMA_HELP = `

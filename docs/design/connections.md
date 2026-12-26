@@ -182,8 +182,8 @@ touching a connection; that is what lets services run apart.
 
 ### Bulk grant
 
-`connections <caller> <service> --all` connects the caller to **every receiver of that service as it is now**: each of
-its endpoints and functions. `connections delete <caller> <service> --all` removes those connections again. The studio
+`connect <caller> <service>` connects the caller to **every receiver of that service as it is now**: each of
+its endpoints and functions. `disconnect <caller> <service>` removes those connections again. The studio
 offers the same on a service ("grant everything" / "revoke everything"). A receiver created later gets nothing by itself:
 that is least privilege, and the command names how many connections it created or removed.
 
@@ -281,9 +281,9 @@ the whole spec. This is a separate change, in `@genara-io/sync` (`RequestSync`) 
 
 ```
 genara model connections <a> <b> [--access read|readwrite] [--flow <flow>]   # create (or raise access); idempotent
-genara model connections <a> <service> --all [--flow <flow>]                 # every endpoint and function of the service
+genara model connect <a> <service> [read|readwrite]                          # every endpoint and function of the service
 genara model connections list [--of <element>] [--flow <flow>] [--unflowed]
-genara model connections delete <a> <b> | <connection-id> | <a> <service> --all
+genara model connections delete <a> <b> | <connection-id> | <a> <service>
 genara model actors list | create <name> --role <role> | delete <actor>
 genara model functions list | get | create <name> --service <service> [--input <type>] [--output <type>] | update | delete
 genara model workloads list | create <name> --services <a> <b> … | update | delete

@@ -1,0 +1,31 @@
+{
+  "manifestVersion": 2,
+  "id": "genara/usage",
+  "version": "0.1.0",
+  "displayName": "Usage",
+  "icon": "assets/icon.png",
+  "iconDark": "assets/icon-dark.png",
+  "description": "Every command line app of genara/commander describes itself: `<app> --usage-spec` prints its commands, arguments and options as a Usage spec (usage.jdx.dev), from which the usage program makes shell completions, reference documentation and man pages.",
+  "vendor": "Genara",
+  "category": "framework",
+  "docsUrl": "https://usage.jdx.dev/spec/",
+  "engines": {
+    "genara": "^2.7.0",
+    "spec": "^13.0.0"
+  },
+  "main": "src/apply.ts",
+  "ownedPaths": [
+    "services/*/package.json",
+    "services/*/src/program.ts",
+    "services/*/src/usage.ts",
+    "services/*/tests/usage.test.ts"
+  ],
+  "dependencies": {
+    "genara/commander": ">=0.16.0 <1.0.0"
+  },
+  "extends": {},
+  "compatibleWith": {},
+  "conflictsWith": [],
+  "target": "project",
+  "contributes": {}
+}
