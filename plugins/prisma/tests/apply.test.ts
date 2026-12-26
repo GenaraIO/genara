@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'bun:test';
 import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
@@ -48,6 +47,13 @@ describe('genara/prisma', () => {
     expect(store.read('services/billing-api/prisma/feeds/schema.prisma')).toBeNull();
   });
 
+  it('keeps the generated client out of Git and prints nothing at the start', async () => {
+    const store = new MemoryStore();
+    expect((await runStack(store, stack())).errors).toEqual([]);
+    expect(store.read('services/billing-api/.gitignore')).toEndWith('\n\n# prisma\n/prisma/**/generated/\n');
+    expect(store.read('services/billing-api/src/prisma.service.ts')).not.toContain('console.');
+  });
+
   it('adds exactly its three files to the service', async () => {
     const store = new MemoryStore();
     const result = await runStack(store, stack());
@@ -58,13 +64,11 @@ describe('genara/prisma', () => {
     expect(store.read('services/billing-api/src/prisma.service.ts')).not.toBeNull();
   });
 
-  // Recorded from the shared template's render before the file moved into this plugin: it must not change.
-  it('writes prisma.service.ts byte for byte as the shared template did', async () => {
+  it('answers a query that breaks a rule of the model with 409 or 404, on PostgreSQL too', async () => {
     const store = new MemoryStore();
     await runStack(store, stack());
-    const content = store.read('services/billing-api/src/prisma.service.ts')!;
-    expect(content.length).toBe(583);
-    expect(createHash('sha256').update(content).digest('hex')).toBe('d11033b3f79788038d7dbd49b4856a9f59cdb0ecd9a1804f729f819650ff08e2');
+    expect(store.read('services/billing-api/src/app.module.ts')).toContain("import { PrismaErrorModule } from './prisma-error.filter';");
+    expect(store.read('services/billing-api/src/prisma-error.filter.ts')).toContain('@Catch(PrismaClientKnownRequestError)');
   });
 
   it('weaves PrismaService back into the module the base rendered without it', async () => {
@@ -76,6 +80,20 @@ describe('genara/prisma', () => {
 
     const serviceClass = store.read('services/billing-api/src/billing-api.service.ts')!;
     expect(serviceClass).toContain('constructor(private readonly prisma: PrismaService) {}');
+  });
+
+  it('injects PrismaService into the service of every resource when genara/nestjs writes a folder for each', async () => {
+    const store = new MemoryStore();
+    const input = stack();
+    input.plugins[0] = { ...input.plugins[0]!, config: { options: { resources: true } as never } };
+    expect((await runStack(store, input)).errors).toEqual([]);
+    // A service class in the folder of its name.
+    const services = store.list().filter((path) => /^services\/billing-api\/src\/([^/]+)\/\1\.service\.ts$/.test(path));
+    expect(services.length).toBeGreaterThan(0);
+    for (const path of services) {
+      expect(store.read(path)).toContain('constructor(private readonly prisma: PrismaService) {}');
+      expect(store.read(path)).toContain("import { PrismaService } from '../prisma.service';");
+    }
   });
 
   it('merges dependencies and scripts key-level into package.json', async () => {

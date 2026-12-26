@@ -8,12 +8,6 @@ const countItems = (count: number, noun: string): string => `${count} ${noun}${c
 // The spec as the derivations read it: a spec without connections or functions has none.
 const graphOf = (spec: ProjectSpecification) => ({ ...spec, connections: spec.connections ?? {}, endpoints: spec.endpoints ?? {}, functions: spec.functions ?? {} });
 
-// How the command line names an endpoint: its method and path, quoted as one argument.
-const endpointArgument = (spec: ProjectSpecification): string => {
-  const endpoint = Object.values(spec.endpoints ?? {}).sort((a, b) => a.path.localeCompare(b.path))[0];
-  return endpoint ? `"${endpoint.method} ${endpoint.path}"` : '<endpoint or function>';
-};
-
 /**
  * The databases no connection reaches from an endpoint or function: their own files render, but no service gets a
  * client or models for them (genara/prisma, an ORM). Each warning names the database and the `connections` command,
@@ -21,7 +15,8 @@ const endpointArgument = (spec: ProjectSpecification): string => {
  */
 export function findUnreachedDatabases(spec: ProjectSpecification): PluginWarning[] {
   const unfinished = findUnfinishedIn(spec);
-  const caller = endpointArgument(spec);
+  const services = namesOf(spec.services);
+  const only = Object.values(services).length === 1 ? Object.values(services)[0]! : '<service>';
   return Object.entries(spec.databases ?? {})
     .filter(([id]) => unfinished.has(`database:${id}`))
     .sort(([, a], [, b]) => a.name.localeCompare(b.name))
@@ -32,8 +27,8 @@ export function findUnreachedDatabases(spec: ProjectSpecification): PluginWarnin
       return {
         message: [
           `database ${database.name}${content ? ` (${content})` : ''} is connected to no endpoint or function, so no service gets a client or models for it. ` +
-            'Connect the endpoints and functions that use it, on the flow that explains why:',
-          `  genara model connections ${caller} ${database.name} --access readwrite --flow <flow>`,
+            `Connect the endpoints and functions that use it, or those of a whole service (in a model file: services: [${only}] at the database):`,
+          `  genara model connections ${only} ${database.name} --all --flow <flow>`,
         ].join('\n'),
       };
     });
@@ -75,6 +70,13 @@ const UNUSED: Record<Exclude<UnfinishedReason, 'service' | 'database'>, Unused> 
   endpoint: { type: 'endpoint', one: 'endpoint is called by nobody and stays closed', many: 'endpoints are called by nobody and stay closed', example: (name) => `<caller> ${name}` },
 };
 
+/** The service all the closed endpoints belong to, when it is one and they are several: `--all` opens them in one call. */
+function findServiceOf(spec: ProjectSpecification, endpointIds: string[]): string | undefined {
+  const services = new Set(endpointIds.map((id) => spec.endpoints?.[id]?.serviceId));
+  const [only] = services;
+  return endpointIds.length > 1 && services.size === 1 && only ? spec.services?.[only]?.name : undefined;
+}
+
 const quoted = (name: string): string => (/^[\w.-]+$/.test(name) ? name : `"${name}"`);
 
 /** The other elements nothing is connected to, one warning per reason: either the model misses a connection or the element is not needed. */
@@ -85,8 +87,11 @@ export function findUnusedElements(spec: ProjectSpecification): PluginWarning[] 
   };
   const unfinished = [...findUnfinishedIn(spec)];
   return Object.entries(UNUSED).flatMap(([reason, { type, one, many, example }]) => {
-    const found = unfinished.filter(([, why]) => why === reason).map(([key]) => names[type][key.slice(type.length + 1)]!).sort();
+    const ids = unfinished.filter(([, why]) => why === reason).map(([key]) => key.slice(type.length + 1));
+    const found = ids.map((id) => names[type][id]!).sort();
     if (found.length === 0) return [];
+    const service = type === 'endpoint' ? findServiceOf(spec, ids) : undefined;
+    if (service) return [{ message: [`${found.length} ${many}: ${listNames(found)}. Say who may call them (in a model file: callers: [World] at the service, an endpoint or a resource; World is anyone):`, `  genara model connections World ${service} --all --flow <flow>`].join('\n') }];
     return [{ message: [`${found.length} ${found.length === 1 ? one : many}: ${listNames(found)}. Connect what is missing, or delete what is not needed:`, `  genara model connections ${example(quoted(found[0]!))} --flow <flow>`].join('\n') }];
   });
 }
@@ -116,5 +121,28 @@ export function findGraphWarnings(spec: ProjectSpecification): PluginWarning[] {
   return result;
 }
 
+/** Every text in a value: an id of the model is one, whatever the key it stands under. */
+function* listTexts(value: unknown): Generator<string> {
+  if (typeof value === 'string') yield value;
+  else if (typeof value === 'object' && value !== null) for (const each of Object.values(value)) yield* listTexts(each);
+}
+
+/** The data types nothing refers to: an agent wrote the input of a create under a name of its own, and the one of the resource stayed in place (benchmark). */
+export function findUnusedDataTypes(spec: ProjectSpecification): PluginWarning[] {
+  // Without endpoints the types may be all the project is about.
+  if (Object.keys(spec.endpoints ?? {}).length === 0) return [];
+  const { dataTypes = {}, fields = {}, derivations = {}, ...others } = spec;
+  // A type does not use itself by its own fields and bases.
+  const inTypes = [
+    ...Object.values(fields).map(({ parentDataTypeId, dataTypeId }) => (parentDataTypeId === dataTypeId ? '' : dataTypeId)),
+    ...Object.values(derivations).map(({ baseDataTypeId }) => baseDataTypeId),
+  ];
+  const used = new Set([...listTexts(others), ...inTypes]);
+  const names = Object.entries(dataTypes).filter(([id, type]) => !type.isPredefined && !used.has(id)).map(([, type]) => type.name).sort();
+  if (names.length === 0) return [];
+  const it = names.length === 1 ? 'it' : 'them';
+  return [{ message: `${names.length} ${names.length === 1 ? 'data type is' : 'data types are'} used by nothing, so no request is checked against ${it}: ${listNames(names)}. Name ${it} as the body, query or response of an endpoint, or delete ${it}. In a model file the body of a create is <Resource>Input, made from the fields of the resource; a data type of that name replaces it.` }];
+}
+
 /** What the model lacks for a useful render, the empty services first: a database connection needs an endpoint. */
-export const findModelWarnings = (spec: ProjectSpecification): PluginWarning[] => [...findEmptyServices(spec), ...findUnreachedDatabases(spec), ...findUnusedElements(spec), ...findGraphWarnings(spec)];
+export const findModelWarnings = (spec: ProjectSpecification): PluginWarning[] => [...findEmptyServices(spec), ...findUnreachedDatabases(spec), ...findUnusedElements(spec), ...findUnusedDataTypes(spec), ...findGraphWarnings(spec)];

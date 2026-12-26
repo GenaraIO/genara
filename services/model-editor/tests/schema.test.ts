@@ -41,6 +41,16 @@ describe('genara model schema', () => {
     expect(Object.keys(schema.properties)).toEqual(expect.arrayContaining(['services', 'endpoints', 'dataTypes', 'fields', 'tables', 'databases', 'plugins', 'connections', 'flows', 'functions', 'actors', 'workloads']));
   });
 
+  it('says in the help that a file for genara model apply is written in shorter forms', async () => {
+    const stdout = spyOn(process.stdout, 'write').mockImplementation(() => true);
+    try {
+      await run(['model', 'schema', '--help']);
+      expect(stdout.mock.calls.map((call) => String(call[0])).join('')).toContain('its shorter forms are in `genara model apply --help`');
+    } finally {
+      stdout.mockRestore();
+    }
+  });
+
   it('refuses an unknown part with the list of parts', async () => {
     const errors = spyOn(console, 'error').mockImplementation(() => undefined);
     const stderr = spyOn(process.stderr, 'write').mockImplementation(() => true);

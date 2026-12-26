@@ -3,6 +3,7 @@ import { explainRefusal } from './refusals';
 import { classifyError, CliError, EXIT, markCommandLine } from '../../core/src/errors';
 import { applyOutputMode, reportError, type Flags } from './output';
 import { printResult } from './results';
+import { expandField, expandResponse } from './short-forms';
 import { terminalWidth, wrapText } from './wrap';
 
 // What the command line programs rendered by genara/commander share, called from their src/setup.ts: the global options,
@@ -102,12 +103,19 @@ export function requireBeforeAction(program: Command, long: string, explain: (co
   });
 }
 
+const SHORT_HELP: Record<string, string> = {
+  '--fields': "the fields, each as name:TYPE: item:STRING, 'tags:STRING[]?' (a list, optional), 'title:STRING min=1 max=100', 'email:STRING format=email'; types: STRING, INTEGER, DOUBLE, BOOLEAN, DATE or a data type; --field once per field",
+  '--columns': "the columns, each as name:type: 'id:uuid pk', 'email:text unique', 'note:text?' (nullable), 'book_id:uuid ref=books' (a foreign key)",
+  '--response-data-types': "the answers, each as status and data type: '201 Book', '200 Book[]' (a list), 204",
+};
+
 /** An option's line in the help: commander's text, with "required" for an option the command cannot run without. */
 export const describeOption = (option: Option): string => {
   // Names are looked up where an id is asked for (names.ts), so the help says so.
   const text = defaultHelp.optionDescription(option).replace(/^(ids?) of the (services?|data types?|databases?|enums?|events?|rule sets?|flows?|functions?|actors?|workloads?)\b/, (_match, ids: string, what: string) => `${ids} or ${ids === 'ids' ? 'names' : 'name'} of the ${what}`);
-  // --fields takes a field in short too (acceptShortFields).
-  if (option.long === '--fields') return `${text}; or in short: item:STRING, 'tags:STRING[]?' (a list, optional), --field once per field`;
+  // These take a short form too (acceptShortFields); it comes first, since it is the one to write by hand.
+  const short = SHORT_HELP[option.long ?? ''];
+  if (short) return `${option.mandatory ? 'required: ' : ''}${short}; or ${text.replace(/^the \w+( \w+)*, /, '')}`;
   // --project falls back to the project of the folder; its own text says so.
   return (option.mandatory || checkedBeforeAction.has(option)) && option.long !== '--project' ? (text ? `required: ${text}` : 'required') : text;
 };
@@ -139,11 +147,22 @@ export function commandPath(command: Command): string {
   return words.join(' ');
 }
 
+// What earlier versions called it, and the word it has now.
+const RENAMED: Record<string, string> = {
+  workflows: '`genara model flows`',
+  processes: '`genara model functions`',
+  'access-control': '`genara model connections`',
+  link: '`genara model connections <caller> <callee>`, with --all for a whole service',
+  unlink: '`genara model connections delete <caller> <callee>`',
+};
+
 /** A usage error of commander as ours: its message without the "error:", its "Did you mean" or the failing command's help as the hint. */
 export function usageError(error: CommanderError, command = 'genara'): CliError {
   const [line = '', ...rest] = error.message.replace(/^error:\s*/, '').split('\n');
   const suggestion = rest.join(' ').match(/\((Did you mean [^)]*)\)/)?.[1];
-  return new CliError(USAGE_CODES[error.code] ?? 'usage', line.trim(), suggestion ?? `See \`${command} --help\`.`);
+  const unknown = /^unknown command '([^']+)'/.exec(line)?.[1];
+  const renamed = unknown === undefined ? undefined : RENAMED[unknown];
+  return new CliError(USAGE_CODES[error.code] ?? 'usage', line.trim(), (renamed && `Now: ${renamed}.`) ?? suggestion ?? `See \`${command} --help\`.`);
 }
 
 /**
@@ -375,32 +394,25 @@ export function splitPluginRefs(program: Command, argv: string[]): string[] {
   return argv;
 }
 
-// name:TYPE, [] after the type for a list, ? after the name or at the end for an optional field.
-const SHORT_FIELD = /^([A-Za-z_$][\w$-]*)(\?)?:([A-Za-z_][\w.-]*)(\[\])?(\?)?$/;
+// What a value that is no JSON means for an option: a line in the short form (short-forms.ts). Columns stay a line until
+// the call, where the other tables are known.
+const SHORT_OPTIONS: Record<string, (value: string) => unknown> = { '--fields': expandField, '--columns': (value) => value, '--response-data-types': expandResponse };
 
-export type ShortField = { name: string; type: string; isRequired: boolean; isArray: boolean };
-
-/** A field in short, `item:STRING` or `tags:STRING[]?`; null for anything else (JSON goes on as it is). */
-export function parseShortField(value: string): ShortField | null {
-  const match = SHORT_FIELD.exec(value.trim());
-  if (!match) return null;
-  const [, name, optionalName, type, list, optional] = match;
-  return { name: name!, type: type!, isRequired: !(optionalName || optional), isArray: Boolean(list) };
-}
+/** A value that is meant as JSON: an object, a list or a file. */
+const isJson = (value: string): boolean => /^\s*[{[@]/.test(value);
 
 /**
- * Every --fields of the program takes a field in short as well as JSON (`--fields item:STRING 'tags:STRING[]?'`), and
- * --field is the same option, one field at a time.
+ * Every --fields, --columns and --response-data-types of the program takes its short form as well as JSON
+ * (`--fields item:STRING 'tags:STRING[]?'`), and --field is --fields, one field at a time.
  */
 export function acceptShortFields(program: Command): void {
   for (const command of allCommands(program)) {
-    const option = command.options.find((candidate) => candidate.long === '--fields');
-    const parse = option?.parseArg;
-    if (!option || !parse) continue;
-    option.parseArg = <T>(value: string, previous: T): T => {
-      const short = parseShortField(value);
-      return parse(short ? JSON.stringify(short) : value, previous);
-    };
+    for (const option of command.options) {
+      const expand = SHORT_OPTIONS[option.long ?? ''];
+      const parse = option.parseArg;
+      if (!expand || !parse) continue;
+      option.parseArg = <T>(value: string, previous: T): T => parse(isJson(value) ? value : JSON.stringify(expand(value)), previous);
+    }
   }
   const parse = program.parseAsync.bind(program);
   program.parseAsync = (argv, options) => parse(argv === undefined ? argv : argv.map((word) => (word === '--field' ? '--fields' : word.startsWith('--field=') ? `--fields=${word.slice(8)}` : word)), options);

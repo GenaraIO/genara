@@ -1,11 +1,4 @@
-/**
- * tsconfig.json, portiert aus dem eingefrorenen Template (2026-08-26).
- *
- * Inhalt ist der gemessene Template-Render, nicht abgetippt: 772 Bytes, sha1
- * d977f2606ccbe9dace1356057a87d44e5ec6b088. Der Paritaetstest in code-generator-service vergleicht diese
- * Datei byteweise gegen den Template-Render -- ein Zeichen Unterschied macht ihn rot
- * (gegengeprueft an nest-cli.json).
- */
+/** `tsconfig.json`. */
 export const TSCONFIG_JSON = `{
   "compilerOptions": {
     "module": "nodenext",
@@ -18,7 +11,7 @@ export const TSCONFIG_JSON = `{
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
     "allowSyntheticDefaultImports": true,
-    "target": "ES2023",
+    "target": "ES2024",
     "sourceMap": true,
     "outDir": "./dist",
     "rootDir": "./",

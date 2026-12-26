@@ -149,7 +149,7 @@ export function controllerTs(spec: Spec, graph: CallGraph, service: Service): st
   return `import { ${decorators.join(', ')} } from '@nestjs/common';
 ${dtoImports(methods).map((line) => `${line}\n`).join('')}import { ${classOf(service, 'Service')} } from './${folderOf(service)}.service';
 
-// Same prefix the gateway gives each service, so routes of two services cannot collide.
+// The service as prefix, so routes of two services cannot collide.
 @Controller('${folderOf(service)}')
 export class ${classOf(service, 'Controller')} {
   constructor(private readonly service: ${classOf(service, 'Service')}) {}
@@ -273,7 +273,7 @@ export const TSCONFIG_JSON = `{
     "experimentalDecorators": true,
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
-    "target": "ES2023",
+    "target": "ES2024",
     "sourceMap": true,
     "outDir": "./dist",
     "rootDir": "./",
@@ -288,7 +288,7 @@ export const TSCONFIG_JSON = `{
 
 export const TSCONFIG_BUILD_JSON = `{
   "extends": "./tsconfig.json",
-  "exclude": ["node_modules", "dist", "**/*spec.ts"]
+  "exclude": ["node_modules", "dist", "**/*spec.ts", "**/*.test.ts"]
 }
 `;
 

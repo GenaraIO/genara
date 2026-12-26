@@ -1,4 +1,3 @@
-// Byte-identical to the frozen template's .gitignore: the parity spec in code-generator-service compares them.
 export const GITIGNORE = `
 # compiled output
 /dist
@@ -56,7 +55,4 @@ pids
 
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
-
-# The client is generated next to the schema, as prisma/generated/prisma
-/prisma/generated/prisma
 `;

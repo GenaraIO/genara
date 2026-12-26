@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { connectionIdOf, type ProjectSpecification } from '@genara-io/model';
-import { findEmptyServices, findGraphWarnings, findModelWarnings, findUnreachedDatabases, findUnusedElements } from '../../src/spec/model-warnings';
+import { findEmptyServices, findGraphWarnings, findModelWarnings, findUnreachedDatabases, findUnusedDataTypes, findUnusedElements } from '../../src/spec/model-warnings';
 
 const table = (databaseId: string) => ({ databaseId, name: 't', columns: [], foreignKeys: [] });
 const spec = (extra: Record<string, unknown> = {}) =>
@@ -25,11 +25,11 @@ const drawing = (connectionId: string) => ({
 });
 
 describe('findUnreachedDatabases', () => {
-  it('names each database no endpoint or function reaches, what it holds, and the connections command with an endpoint of the project', () => {
+  it('names each database no endpoint or function reaches, what it holds, and the connections command for the service', () => {
     const warning = (database: string, content: string) =>
       [
-        `database ${database} (${content}) is connected to no endpoint or function, so no service gets a client or models for it. Connect the endpoints and functions that use it, on the flow that explains why:`,
-        `  genara model connections "GET /books" ${database} --access readwrite --flow <flow>`,
+        `database ${database} (${content}) is connected to no endpoint or function, so no service gets a client or models for it. Connect the endpoints and functions that use it, or those of a whole service (in a model file: services: [app] at the database):`,
+        `  genara model connections app ${database} --all --flow <flow>`,
       ].join('\n');
     expect(findUnreachedDatabases(spec()).map((entry) => entry.message)).toEqual([warning('docs', '1 collection'), warning('library', '3 tables')]);
   });
@@ -38,16 +38,38 @@ describe('findUnreachedDatabases', () => {
     expect(findUnreachedDatabases(spec({ connections: reaching('db-library') })).map((warning) => warning.message.split(' (')[0])).toEqual(['database docs']);
   });
 
-  it('leaves the caller open when there is no endpoint, and the content out when the database is empty', () => {
+  it('leaves the content out when the database is empty', () => {
     const empty = findUnreachedDatabases(spec({ endpoints: {}, databases: { e: { name: 'empty' } }, connections: undefined }));
     expect(empty).toEqual([
       {
         message:
-          'database empty is connected to no endpoint or function, so no service gets a client or models for it. Connect the endpoints and functions that use it, on the flow that explains why:\n' +
-          '  genara model connections <endpoint or function> empty --access readwrite --flow <flow>',
+          'database empty is connected to no endpoint or function, so no service gets a client or models for it. Connect the endpoints and functions that use it, or those of a whole service (in a model file: services: [app] at the database):\n' +
+          '  genara model connections app empty --all --flow <flow>',
       },
     ]);
     expect(findUnreachedDatabases(spec({ services: undefined, databases: undefined }))).toEqual([]);
+  });
+});
+
+describe('findUnusedDataTypes', () => {
+  const types = {
+    endpoints: { e: { serviceId: 'svc-app', method: 'POST', path: '/books', bodyDatatypeId: 'dt-input' } },
+    dataTypes: { 'dt-input': { name: 'BookInput' }, 'dt-part': { name: 'Part' }, 'dt-base': { name: 'Base' }, 'dt-own': { name: 'CreateBookInput' }, 'dt-text': { name: 'STRING', isPredefined: true } },
+    fields: { f1: { parentDataTypeId: 'dt-input', dataTypeId: 'dt-part' }, f2: { parentDataTypeId: 'dt-own', dataTypeId: 'dt-own' } },
+    derivations: { d1: { dataTypeId: 'dt-input', baseDataTypeId: 'dt-base' } },
+  };
+
+  it('names the types no endpoint, field or other element refers to (benchmark)', () => {
+    const [warning, ...others] = findUnusedDataTypes(spec(types));
+    expect(others).toEqual([]);
+    expect(warning!.message).toStartWith('1 data type is used by nothing, so no request is checked against it: CreateBookInput.');
+    expect(findModelWarnings(spec(types)).map((each) => each.message)).toContain(warning!.message);
+  });
+
+  it('says nothing about a used type, nor in a project without endpoints', () => {
+    expect(findUnusedDataTypes(spec({ ...types, functions: { f: { inputDataTypeId: 'dt-own' } } }))).toEqual([]);
+    expect(findUnusedDataTypes(spec({ ...types, endpoints: {} }))).toEqual([]);
+    expect(findUnusedDataTypes(spec())).toEqual([]);
   });
 });
 
@@ -78,6 +100,13 @@ describe('findUnusedElements', () => {
       '2 events are neither sent nor received: order.paid, order.placed. Connect what is missing, or delete what is not needed:\n  genara model connections <endpoint or function> order.paid --flow <flow>',
       '1 endpoint is called by nobody and stays closed: GET /books. Connect what is missing, or delete what is not needed:\n  genara model connections <caller> "GET /books" --flow <flow>',
     ]);
+  });
+
+  it('names one command for the closed endpoints of a whole service', () => {
+    const endpoint = (path: string) => ({ ...Object.values(spec().endpoints!)[0]!, path });
+    const closed = findUnusedElements(spec({ connections: {}, endpoints: { a: endpoint('/a'), b: endpoint('/b') } as never })).map((warning) => warning.message);
+    expect(closed).toEqual([expect.stringMatching(/^2 endpoints are called by nobody and stay closed: GET \/a, GET \/b\./)]);
+    expect(closed[0]).toEndWith('\n  genara model connections World app --all --flow <flow>');
   });
 });
 

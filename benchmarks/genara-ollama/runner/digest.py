@@ -4,7 +4,7 @@ import glob, json, sys
 
 trial = glob.glob(f'jobs/{sys.argv[1]}/*__*')[0]
 width = int(sys.argv[2]) if len(sys.argv) > 2 else 140
-for step in ['build', 'fix', 'change', 'change-fix']:
+for step in ['build', 'fix', 'change', 'change-fix', 'change-2', 'change-2-fix', 'change-3', 'change-3-fix']:
     path = f'{trial}/steps/{step}/agent/trajectory.json'
     try:
         data = json.load(open(path))

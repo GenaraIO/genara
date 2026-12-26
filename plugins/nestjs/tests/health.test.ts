@@ -89,6 +89,12 @@ describe('genara/nestjs health routes', () => {
     expect(store.read('services/billing-api/src/health/health.controller.ts')).toBeNull();
   });
 
+  it('says that several services are several programs', async () => {
+    const result = await runStack(new MemoryStore(), stack(undefined, withGroups([])));
+    const lines = Object.values(result.reports).flatMap((report) => report.log);
+    expect(lines).toContain('info: 3 service(s), each a program of its own, listening on PORT or 3020; an invalid or unknown field answers 400');
+  });
+
   it('writes into services/<group> also when one group holds every service', async () => {
     const store = new MemoryStore();
     const result = await runStack(store, stack({ groups: [{ name: 'app', serviceIds: ['svc-api', 'svc-report', 'svc-web'] }] } as never, withGroups([{ name: 'app', serviceIds: ['svc-api', 'svc-report', 'svc-web'] }])));

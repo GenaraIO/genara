@@ -1,3 +1,4 @@
+import type { ElementType } from '@genara-io/model';
 import { CliError } from '../../core/src/errors';
 
 // The model's entries are named by people and addressed by id in the API. Where a command takes an id, a name is taken
@@ -9,6 +10,9 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The resources of a project whose entries have a name that commands may use instead of the id. */
 const NAMED = new Set(['services', 'data-types', 'databases', 'enums', 'events', 'flows', 'functions', 'actors', 'workloads', 'rule-sets', 'external-tools', 'cron-jobs', 'collections', 'tables', 'variables']);
 
+/** The same for the entries of one service, which are listed below it: `services/<id>/endpoints`. */
+const NAMED_BELOW_SERVICE = new Set(['endpoints']);
+
 /** Body keys that hold the id of a named entry, and its resource. */
 function resourceOfKey(key: string): string | undefined {
   if (/datatypeids?$/i.test(key)) return 'data-types';
@@ -17,6 +21,7 @@ function resourceOfKey(key: string): string | undefined {
   if (/^enumIds?$/.test(key)) return 'enums';
   if (/^ruleSetIds?$/.test(key)) return 'rule-sets';
   if (/^eventIds?$/.test(key)) return 'events';
+  if (/^targetTableId$/.test(key)) return 'tables';
   if (/^flowIds?$/.test(key)) return 'flows';
   if (/^functionIds?$/.test(key)) return 'functions';
   if (/^actorIds?$/.test(key)) return 'actors';
@@ -26,9 +31,11 @@ function resourceOfKey(key: string): string | undefined {
 /** Query keys that hold the id of a named entry: `functions list --service orders`, `connections list --flow checkout`. */
 const QUERY_RESOURCES: Record<string, string> = { serviceId: 'services', flow: 'flows', flowId: 'flows' };
 
+const BUILT_IN_TYPES = new Set(['STRING', 'INTEGER', 'DOUBLE', 'BOOLEAN', 'DATE']);
+
 export type ListCall = (path: string) => Promise<unknown>;
 
-type Entry = { id: string; name?: string };
+type Entry = { id: string; name?: string; kind?: string };
 
 const rowsOf = (answer: unknown): Entry[] => {
   const rows = Array.isArray(answer) ? answer : ((answer as { data?: unknown } | null)?.data ?? []);
@@ -47,14 +54,28 @@ export class NameResolver {
     readonly list: ListCall,
   ) {}
 
-  async idOf(resource: string, value: string): Promise<string> {
-    if (ID.test(value) || !NAMED.has(resource)) return value;
+  private rows(resource: string): Promise<Entry[]> {
     let rows = this.lists.get(resource);
     if (!rows) {
       rows = this.list(`${this.base}/${resource}`).then(rowsOf, () => []);
       this.lists.set(resource, rows);
     }
-    const matches = (await rows).filter((row) => row.name === value);
+    return rows;
+  }
+
+  /** What a field has for the name of an enum as its type: the built-in type of the values and the enum's id. */
+  async enumTypeOf(name: string): Promise<{ type: string; enumId: string } | undefined> {
+    if (ID.test(name) || BUILT_IN_TYPES.has(name)) return undefined;
+    // A data type of that name goes first.
+    if ((await this.rows('data-types')).some((each) => each.name === name)) return undefined;
+    const row = (await this.rows('enums')).find((each) => each.name === name);
+    return row && { type: row.kind === 'number' ? 'INTEGER' : 'STRING', enumId: row.id };
+  }
+
+  /** `list` is the path the entries are listed at, when they are not at the top of the project. */
+  async idOf(resource: string, value: string, list = resource): Promise<string> {
+    if (ID.test(value) || !(list === resource ? NAMED : NAMED_BELOW_SERVICE).has(resource)) return value;
+    const matches = (await this.rows(list)).filter((row) => row.name === value);
     if (matches.length > 1) {
       throw new CliError('usage', `${matches.length} ${resource} are called "${value}"`, `Name one by its id: ${matches.map((row) => row.id).join(', ')}.`);
     }
@@ -77,6 +98,8 @@ async function resolveBody(body: unknown, resolver: NameResolver, depth = 0, par
     else if (resource && Array.isArray(value)) out[key] = await Promise.all(value.map((item) => (typeof item === 'string' ? resolver.idOf(resource, item) : item)));
     else out[key] = await resolveBody(value, resolver, depth + 1, key);
   }
+  // No data type of that name: `status:OrderStatus` may name an enum.
+  if (parent === 'fields' && out.enumId === undefined && typeof out.type === 'string') Object.assign(out, await resolver.enumTypeOf(out.type));
   return out;
 }
 
@@ -116,7 +139,8 @@ async function resolveWith<T extends { method: string; path: string; body?: unkn
   for (let index = 1; index + 1 < segments.length; index += 2) {
     const resource = segments[index]!;
     const value = decodeURIComponent(segments[index + 1]!);
-    if (value) segments[index + 1] = encodeURIComponent(await resolver.idOf(resource, value));
+    const list = segments[index - 2] === 'services' ? segments.slice(1, index + 1).join('/') : resource;
+    if (value) segments[index + 1] = encodeURIComponent(await resolver.idOf(resource, value, list));
   }
   const path = `${base}${segments.join('/')}`;
   const body = request.body === undefined ? undefined : await resolveBody(request.body, resolver);
@@ -137,7 +161,7 @@ async function resolveWith<T extends { method: string; path: string; body?: unkn
 // only taken where the command connects to all of it (--all).
 
 /** One end of a connection, as the API takes it. */
-export type ElementRef = { type: string; id: string; endpointKey?: string };
+export type ElementRef = { type: ElementType; id: string; endpointKey?: string };
 
 /** What a typed end turned out to be: an element, a service (with --all) or a connection (by its id). */
 export type Recognized =
@@ -149,7 +173,7 @@ type PaletteEntry = { id: string; label: string; detail?: string; serviceId?: st
 type Palette = Record<string, PaletteEntry[]> & { services?: { id: string; name: string }[] };
 
 // The lists of the palette, the type of their entries and how they are called in a message.
-const PALETTE_KINDS: { list: string; type: string; word: string }[] = [
+const PALETTE_KINDS: { list: string; type: ElementType; word: string }[] = [
   { list: 'endpoints', type: 'endpoint', word: 'endpoint' },
   { list: 'functions', type: 'function', word: 'function' },
   { list: 'events', type: 'event', word: 'event' },
@@ -163,7 +187,7 @@ const METHOD_PATH = /^(?:([^:\s]+):)?\s*(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)
 const BUILT_IN = /^(world|signed in)$/i;
 const CONNECTION_ID = /^cn_[A-Za-z0-9_-]+$/;
 
-type Candidate = { kind: 'element' | 'service'; id: string; type?: string; label: string; word: string; detail?: string; serviceId?: string };
+type Candidate = { kind: 'element' | 'service'; id: string; type?: ElementType; label: string; word: string; detail?: string; serviceId?: string };
 
 /** How far apart two names are, in edits: for the closest names when nothing matches. */
 function distance(left: string, right: string): number {
@@ -216,18 +240,27 @@ export class ElementResolver {
         ),
       );
       return lists.flat().flatMap((row) =>
-        row.name ? [{ kind: 'element' as const, id: row.id, type: 'endpoint', label: row.name, word: 'endpoint', detail: `${row.method ?? ''} ${row.path ?? ''} in ${row.service.name}`.trim(), serviceId: row.service.id }] : [],
+        row.name ? [{ kind: 'element' as const, id: row.id, type: 'endpoint' as const, label: row.name, word: 'endpoint', detail: `${row.method ?? ''} ${row.path ?? ''} in ${row.service.name}`.trim(), serviceId: row.service.id }] : [],
       );
     });
     return this.endpointNames;
   }
 
+  /** The endpoints and functions of a service, named or by id: all of it that can call something. */
+  async listEnds(service: string): Promise<{ ref: ElementRef; label: string }[]> {
+    const found = await this.recognize(service, { service: 'only' });
+    return (await this.candidates())
+      .filter((candidate) => candidate.serviceId === found.id && (candidate.type === 'endpoint' || candidate.type === 'function'))
+      .map((candidate) => ({ ref: { type: candidate.type!, id: candidate.id }, label: candidate.label }));
+  }
+
   /**
    * The element a typed end names. In this order: an id; an endpoint as `GET /books`, optionally `shop:GET /books`; a
    * name of any kind, exactly, else with the case ignored. A tool end may name one of its endpoints: `stripe#charges`.
+   * With `type` only elements of that type are looked at, for a place that says what it names.
    * A service only where `service` is 'only' (the receiver of --all); elsewhere it is refused with a word about --all.
    */
-  async recognize(typed: string, options: { service?: 'only' | 'refused'; connection?: boolean } = {}): Promise<Recognized> {
+  async recognize(typed: string, options: { service?: 'only' | 'refused'; connection?: boolean; type?: ElementType } = {}): Promise<Recognized> {
     const value = typed.trim();
     if (options.connection && CONNECTION_ID.test(value)) return { kind: 'connection', id: value };
     const hash = value.lastIndexOf('#');
@@ -242,7 +275,7 @@ export class ElementResolver {
       this.palette = undefined;
     }
     const all = await this.candidates();
-    const wanted = (candidate: Candidate) => (options.service === 'only' ? candidate.kind === 'service' : true);
+    const wanted = (candidate: Candidate) => (options.type ? candidate.type === options.type : options.service === 'only' ? candidate.kind === 'service' : true);
 
     const byId = all.filter((candidate) => candidate.id === value && wanted(candidate));
     if (byId.length > 0) return this.pick(value, byId, options);
@@ -269,7 +302,7 @@ export class ElementResolver {
     // Without --all a service is no end: one that only shares the name with an element leaves the element.
     const usable = options.service === 'only' ? matches : matches.filter((candidate) => candidate.kind !== 'service');
     if (usable.length === 0) {
-      throw new CliError('usage', `${value} is a service, and a service is no end of a connection`, `Connect to one of its endpoints or functions, or to all of them at once with --all: genara model connections <caller> ${value} --all.`);
+      throw new CliError('usage', `${value} is a service, and a service is no end of a connection`, `Connect to one of its endpoints or functions, or to all of them at once with --all: genara model connections <caller> ${value} --all, or ${value} <callee> --all.`);
     }
     const unique = usable.filter((candidate, index) => usable.findIndex((other) => other.id === candidate.id) === index);
     if (unique.length > 1) {

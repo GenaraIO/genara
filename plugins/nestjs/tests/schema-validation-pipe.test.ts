@@ -1,28 +1,33 @@
 import { describe, expect, it } from 'bun:test';
-import { createHash } from 'node:crypto';
 import { SCHEMA_VALIDATION_PIPE } from '../src/schema-validation-pipe';
 
-/**
- * The pipe is copied byte for byte from the frozen template.
- * The parity proof CANNOT check this. It runs MINI_SPEC, where no data type carries a schema style,
- * so the template renders the file on neither side.
- * This suite is the replacement. It pins the content to the measurement (render of 2026-08-26 with dt-customer on `zod`).
- *
- * Unlike README and .env-example, there is NOTHING to fix here. The file was correct.
- */
+/** The class of the rendered pipe, without its decorator and with an exception that keeps its body. */
+function loadPipe(): new (schema: unknown) => { transform(value: unknown): Promise<unknown> } {
+  const source = SCHEMA_VALIDATION_PIPE.replace(/^import \{[^}]*\} from '@nestjs\/common';/, '').replace('@Injectable()\nexport class', 'return class');
+  const js = new Bun.Transpiler({ loader: 'ts' }).transformSync(`function load(BadRequestException: unknown) {${source}}`);
+  return new Function(`${js}; return load(class extends Error { constructor(body) { super(JSON.stringify(body)); } });`)();
+}
+
+const schema = (answer: unknown) => ({ '~standard': { validate: () => answer } });
+
 describe('SCHEMA_VALIDATION_PIPE', () => {
-  it('ist byte-gleich mit dem gemessenen Render des Templates', () => {
-    expect(Buffer.byteLength(SCHEMA_VALIDATION_PIPE)).toBe(780);
-    expect(createHash('sha1').update(SCHEMA_VALIDATION_PIPE).digest('hex')).toBe(
-      '3f0e0142ec9feec6bf492b5c0900d1e604c2868d',
-    );
+  it('imports no schema library', () => {
+    // The plugin model forbids that this plugin depends on another one for it.
+    expect(SCHEMA_VALIDATION_PIPE).not.toMatch(/from '(zod|valibot)'/);
+    expect(SCHEMA_VALIDATION_PIPE).toContain('export class SchemaValidationPipe');
   });
 
-  it('haengt an keiner Schema-Bibliothek', () => {
-    // The type is structural. Importing zod here would make this plugin depend on another plugin.
-    // The plugin model forbids exactly that.
-    expect(SCHEMA_VALIDATION_PIPE).toContain('type ParsableSchema = {');
-    expect(SCHEMA_VALIDATION_PIPE).not.toContain("from 'zod'");
-    expect(SCHEMA_VALIDATION_PIPE).toContain('export class SchemaValidationPipe');
+  it('returns the parsed value, from a synchronous or an asynchronous schema', async () => {
+    const Pipe = loadPipe();
+    expect(await new Pipe(schema({ value: { a: 1 } })).transform({})).toEqual({ a: 1 });
+    expect(await new Pipe(schema(Promise.resolve({ value: 2 }))).transform({})).toBe(2);
+  });
+
+  it('names the field of each issue, with the path of zod (keys) and of valibot (objects with a key)', async () => {
+    const Pipe = loadPipe();
+    const refusal = (path: unknown) => new Pipe(schema({ issues: [{ message: 'no', path }] })).transform({});
+    await expect(refusal(['tags', 0])).rejects.toThrow('[{"field":"tags.0","message":"no"}]');
+    await expect(refusal([{ key: 'tags' }, { key: 0 }])).rejects.toThrow('[{"field":"tags.0","message":"no"}]');
+    await expect(refusal(undefined)).rejects.toThrow('[{"field":"","message":"no"}]');
   });
 });

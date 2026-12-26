@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test';
+import { CommanderError } from 'commander';
+import { usageError } from '../src/commander';
 import { explainRefusal, resourceOf } from '../src/refusals';
 
 const path = '/project-service/p-1/services/s-1';
@@ -24,6 +26,20 @@ describe('explainRefusal', () => {
 
   it('suggests the built-in type a typo meant', () => {
     expect(explainRefusal({ method: 'POST', path: '/project-service/p-1/data-types', status: 400, body: { code: 'ERR_FIELD_TYPE_UNKNOWN' }, sent: { fields: [{ type: 'STRNG' }] } })).toEqual({ message: 'unknown field type "STRNG"', hint: 'Did you mean STRING?' });
+  });
+
+  it('names the missing entry, also when only the input names it (benchmark: a link to an unknown service)', () => {
+    const link = { method: 'POST', path: '/project-service/p-1/databases/shop/links', status: 404, body: { code: 'ERR_SERVICE_NOT_FOUND' } };
+    expect(explainRefusal({ ...link, sent: { serviceId: 'shop-db' } })).toEqual({ message: 'no service shop-db in this project', hint: '`genara model services list` shows what there is.' });
+    expect(explainRefusal(link)?.message).toBe('no service in this project');
+    expect(explainRefusal({ method: 'GET', path, status: 404, body: { code: 'ERR_SERVICE_NOT_FOUND' } })?.message).toBe('no service s-1 in this project');
+  });
+
+  it('says what a name may hold and suggests one the API takes (benchmark: clinic_db)', () => {
+    const refuse = (name: string) => explainRefusal({ method: 'POST', path: '/project-service/p-1/databases', status: 400, body: { code: 'ERR_RESOURCE_NAME_INVALID' }, sent: { name } });
+    expect(refuse('clinic_db')).toEqual({ message: '"clinic_db" is no valid name for a database', hint: 'Use 2 to 63 lower-case letters, digits and dashes, starting with a letter: clinic-db.' });
+    expect(refuse('ClinicData 2!')?.hint).toEndWith(': clinic-data-2.');
+    expect(refuse('42')?.hint).toEndWith('starting with a letter.');
   });
 
   it('names the refused fields of a validation error', () => {
@@ -54,5 +70,20 @@ describe('explainRefusal', () => {
 
   it('leaves an unknown refusal to the raw answer', () => {
     expect(explainRefusal({ method: 'GET', path, status: 500, body: { code: 'ERR_BOOM' } })).toBeNull();
+  });
+});
+
+describe('a plugin nobody has', () => {
+  it('points at the commands that list plugins', () => {
+    const answer = explainRefusal({ method: 'PATCH', path: '/project-service/p-1/plugins/genara/nest', status: 404, body: { code: 'ERR_PLUGIN_NOT_FOUND' } });
+    expect(JSON.stringify(answer)).toContain('genara plugin list');
+  });
+});
+
+describe('a word of an earlier version', () => {
+  it('is refused with the word it has now', () => {
+    const refused = (word: string) => usageError(new CommanderError(1, 'commander.unknownCommand', `error: unknown command '${word}'`), 'genara model').hint;
+    expect(refused('processes')).toBe('Now: `genara model functions`.');
+    expect(refused('tabels')).toBe('See `genara model --help`.');
   });
 });

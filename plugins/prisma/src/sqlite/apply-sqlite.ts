@@ -1,5 +1,8 @@
 import { applyModuleRegistration, type AppUnit, type DatabaseFile, HELPERS, inUnit, mergeImports, type PluginContext, readImports, withImports } from '@genara-io/plugin-sdk';
+import { listServiceFiles } from '../service-files';
+import { applyStandardMethods, readStandardMethods, sortIds } from '../standard/apply-standard';
 import type { Enums } from './enums';
+import { buildModelName, planGroup, type Link } from './plan';
 import { renderSchema } from './schema';
 
 const pascal = (name: string): string =>
@@ -35,7 +38,8 @@ export default defineConfig({
 `;
 
 // In the app, where node_modules resolve prisma/config; the config in databases/<file>/ only works in its migrate image.
-const migrateConfig = (file: string, up: string): string => `import { defineConfig } from "prisma/config";
+// It finds the file as the client does, so a call of the Prisma CLI needs no other address than the server.
+const migrateConfig = (file: string, up: string, single: boolean): string => `import { defineConfig } from "prisma/config";
 
 export default defineConfig({
   schema: "${up}databases/${file}/prisma/schema.prisma",
@@ -43,7 +47,7 @@ export default defineConfig({
     path: "${up}databases/${file}/prisma/migrations",
   },
   datasource: {
-    url: process.env["${envKey(file)}"],
+    url: process.env["${envKey(file)}"] || ${single ? 'process.env["DATABASE_URL"] || ' : ''}"${defaultUrl(file)}",
   },
 });
 `;
@@ -53,7 +57,7 @@ const migrateConfigPath = (file: string): string => `prisma.${file}.migrate.conf
 // SQLite makes the file but not its folder, so the folder is made first (the migration script does the same).
 const clientService = (file: string, single: boolean): string => `import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PrismaClient } from '../prisma/${file}/generated/prisma/client';
 import { PrismaLibSql } from '@prisma/adapter-libsql';
 
@@ -70,6 +74,11 @@ export class ${className(file)} extends PrismaClient {
 
   async onModuleInit() {
     await this.$connect();
+    const url = readUrl();
+    if (!url.startsWith('file:')) return;
+    // SQLite opens a file nobody migrated as an empty one; without this line the first query is the first to say so.
+    const [tables] = await this.$queryRaw<{ count: bigint }[]>\`SELECT count(*) AS count FROM sqlite_master WHERE type = 'table'\`;
+    if (Number(tables?.count) === 0) new Logger(${className(file)}.name).error(\`\${url} has no tables, so every query fails: run "bun run db:migrate" first\`);
   }
 
   async onModuleDestroy() {
@@ -100,6 +109,74 @@ ${files.map((file) => `import { ${className(file)} } from './${file}.prisma.serv
 })
 export class PersistenceModule {}
 `;
+
+// The property of the client for a table: Prisma lowers the first letter of the model's name.
+const clientModel = (table: string): string => {
+  const model = buildModelName(table);
+  return `${model[0]!.toLowerCase()}${model.slice(1)}`;
+};
+
+const README_TITLE = '## Database';
+
+const isOptional = (link: Link): boolean => link.columns.some((name) => link.ownerTable.columns.find((column) => column.name === name)?.nullable);
+
+// More tables or references than this are told by their rule instead of one by one: a long README is not read.
+const LISTED = 12;
+
+/** What a delete does to the rows that refer to the deleted one: a line per effect with the columns that have it. */
+function describeDeletes(links: Link[]): string {
+  if (links.length > LISTED) {
+    return `The delete of a row others refer to answers 409. \`on-delete=\` at the column in the model changes it: \`cascade\` deletes those
+rows too, \`set-null\` empties the column, which an optional one does without it.
+`;
+  }
+  const list = (wanted: string[]): string =>
+    links
+      // Without an action a required reference refuses the delete and an optional one is cleared, as genara/sqlite writes it.
+      .filter((link) => wanted.includes(link.foreignKey.onDelete ?? (isOptional(link) ? 'SetNull' : 'Restrict')))
+      .map((link) => `\`${link.ownerTable.name}.${link.columns.join(', ')}\``)
+      .sort()
+      .join(', ');
+  const [refused, deleted, cleared] = [list(['Restrict', 'NoAction']), list(['Cascade']), list(['SetNull'])];
+  const effects = [
+    ...(refused ? [`- answers 409 while a row refers to it by ${refused}`] : []),
+    ...(deleted ? [`- deletes the rows that refer to it by ${deleted}`] : []),
+    ...(cleared ? [`- empties ${cleared}`] : []),
+  ];
+  return `The delete of a row others refer to (\`on-delete=cascade\`, \`set-null\` or \`restrict\` at the column in the model changes it):
+
+${effects.join('\n')}
+`;
+}
+
+/** The README with a section on the clients of the app, before its list of endpoints. */
+function addDatabaseNote(readme: string, files: DatabaseFile[], tables: NonNullable<PluginContext['specData']['tables']>, single: boolean): string {
+  const lines = files.map((file) => {
+    const models = Object.values(tables)
+      .filter((table) => file.databaseIds.includes(table.databaseId))
+      .map((table) => `\`${clientModel(table.name)}\``)
+      .sort();
+    return `- ${file.name}: the class \`${className(file.name)}\` in \`src/${file.name}.prisma.service.ts\`, address in \`${envKey(file.name)}\`${single ? ' or `DATABASE_URL`' : ''}. In a service \`this.${fieldName(file.name)}.<model>\`, with the models ${models.length > LISTED ? `named like the tables in camelCase, such as ${models.slice(0, 3).join(', ')}` : models.join(', ')}`;
+  });
+  const links = files.flatMap((file) => planGroup(file.databaseIds, tables).links);
+  const section = `${README_TITLE}
+
+The service holds a Prisma client per database file, one model per table with the usual methods (\`findMany\`,
+\`findUnique\`, \`create\`, \`update\`, \`delete\`, \`count\`) and types. Fields are named like the columns, relations like the
+table they lead to: \`include: { <table>: true }\`, a second one to the same table \`<table>_by_<column>\`. Each client is
+a class of this project that reads its address when it is created; the package \`@prisma/client\` holds no client here.
+A query that breaks a \`unique\` column or a reference answers 409, an update or delete of a missing row 404;
+the log of the server then names the query and the reason.
+
+${lines.join('\n')}
+${links.length === 0 ? '' : `\n${describeDeletes(links)}`}
+\`bun run start:prod\` and \`bun run test\` migrate the file first, \`node dist/src/main\` and \`bun test\` do not;
+\`bun run db:migrate\` does it alone. Change tables in the Genara model and pull: that writes the next migration. Leave \`databases/\` as it is. A relative path in the address counts
+from this folder.
+`;
+  const at = readme.indexOf('## Endpoints');
+  return at === -1 ? `${readme.trimEnd()}\n\n${section}` : `${readme.slice(0, at)}${section}\n${readme.slice(at)}`;
+}
 
 /** The constructor of a service class takes the clients as parameters, after the ones it has; a class without a constructor gets one. */
 export function injectClients(source: string, clients: { field: string; type: string; from: string }[]): string {
@@ -137,8 +214,10 @@ export async function applySqlite(ctx: PluginContext, unit: AppUnit, files: Data
   const at = (path: string) => inUnit(unit, path);
   const names = files.map((file) => file.name);
   const enums = (ctx.specData as { enums?: Enums }).enums ?? {};
+  const isStandard = nest && !unit.grouped && readStandardMethods(ctx, unit);
   for (const file of files) {
-    await ctx.workspace.write(at(`prisma/${file.name}/schema.prisma`), renderSchema(file.databaseIds, ctx.specData.tables ?? {}, ctx.specData.databases ?? {}, enums));
+    const schema = renderSchema(file.databaseIds, ctx.specData.tables ?? {}, ctx.specData.databases ?? {}, enums);
+    await ctx.workspace.write(at(`prisma/${file.name}/schema.prisma`), isStandard ? sortIds(schema) : schema);
     await ctx.workspace.write(at(nest ? `src/${file.name}.prisma.service.ts` : `src/${file.name}.prisma.ts`), nest ? clientService(file.name, total === 1) : clientModule(file.name, total === 1));
   }
   await ctx.workspace.write(at('prisma.config.ts'), prismaConfig(`prisma/${names[0]}/schema.prisma`));
@@ -157,35 +236,45 @@ export async function applySqlite(ctx: PluginContext, unit: AppUnit, files: Data
     if (!service) continue;
     const reached = files.filter((file) => file.services.some((member) => member.serviceId === serviceId));
     if (reached.length === 0) continue;
-    const folder = HELPERS.kebab(service.name);
-    const servicePath = unit.grouped ? at(`src/${folder}/${folder}.service.ts`) : at(`src/${folder}.service.ts`);
-    const source = await ctx.workspace.read(servicePath);
-    if (source === null) continue;
-    const base = unit.grouped ? '..' : '.';
-    const injected = injectClients(source, reached.map((file) => ({ field: fieldName(file.name), type: className(file.name), from: `${base}/${file.name}.prisma.service` })));
-    if (injected !== source) await ctx.workspace.write(servicePath, injected);
+    for (const servicePath of await listServiceFiles(ctx, unit, service.name)) {
+      const source = await ctx.workspace.read(servicePath);
+      if (source === null) continue;
+      const base = servicePath.slice(at('src/').length).includes('/') ? '..' : '.';
+      const injected = injectClients(source, reached.map((file) => ({ field: fieldName(file.name), type: className(file.name), from: `${base}/${file.name}.prisma.service` })));
+      if (injected !== source) await ctx.workspace.write(servicePath, injected);
+    }
   }
 
   // Up to the project root, where databases/<file>/ lives.
   const up = `${unit.dir.split('/').map(() => '..').join('/')}/`;
-  for (const name of viaPrisma ? names : []) await ctx.workspace.write(at(migrateConfigPath(name)), migrateConfig(name, up));
+  for (const name of viaPrisma ? names : []) await ctx.workspace.write(at(migrateConfigPath(name)), migrateConfig(name, up, total === 1));
   await ctx.workspace.mergeJson(at('package.json'), {
     ...PACKAGE_PATCH,
     scripts: {
       'prisma:generate': names.map((name) => `prisma generate --schema prisma/${name}/schema.prisma`).join(' && '),
       // A fresh checkout has no generated client, and the build and the tests import it.
       prebuild: 'bun run prisma:generate',
-      pretest: 'bun run prisma:generate',
+      pretest: viaPrisma ? 'bun run prisma:generate && bun run db:migrate' : 'bun run prisma:generate',
+      // The file lives next to its one app, so the start brings it up to date; the container starts dist/ without this script.
+      // One script, no prestart:prod: an agent took that one for the start (benchmark). exec hands a kill on to the server.
+      ...(viaPrisma && nest ? { 'start:prod': 'bun run db:migrate && exec node dist/src/main' } : {}),
       // With the option migrations Prisma replaces the sqlite3 script with prisma migrate deploy over the SQL in databases/<file>/prisma.
       'db:migrate': names
         .map((name) =>
           viaPrisma
-            ? `mkdir -p data && ${envKey(name)}="\${${envKey(name)}:-${defaultUrl(name)}}" prisma migrate deploy --config ${migrateConfigPath(name)}`
+            ? `mkdir -p data && prisma migrate deploy --config ${migrateConfigPath(name)}`
             : `sh ${up}databases/${name}/migrate.sh`,
         )
         .join(' && '),
     },
   });
+
+  // The part of the README that genara/nestjs writes for the logic: how the service reaches its tables.
+  const readmePath = at('README.md');
+  const readme = nest && viaPrisma ? await ctx.workspace.read(readmePath) : null;
+  if (nest && viaPrisma) for (const file of files) ctx.log('info', `${at('src')}: the services have the client this.${fieldName(file.name)}, address in ${envKey(file.name)}${total === 1 ? ' or DATABASE_URL' : ''}; a broken unique or reference answers 409, a missing row 404`);
+  if (readme !== null && !readme.includes(README_TITLE)) await ctx.workspace.write(readmePath, addDatabaseNote(readme, files, ctx.specData.tables ?? {}, total === 1));
+  if (nest) await applyStandardMethods(ctx, unit, files.map((file) => ({ file, client: { field: fieldName(file.name), models: `../../prisma/${file.name}/generated/prisma/models` } })));
 
   const envPath = at('.env-example');
   const env = await ctx.workspace.read(envPath);

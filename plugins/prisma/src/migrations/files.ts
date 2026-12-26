@@ -204,7 +204,8 @@ export const BASE_CI_TEMPLATES = `
 `;
 
 /** The schema `prisma migrate deploy` needs next to the migrations of a SQLite file: a datasource, no models (the SQL is the truth). */
-export const SQLITE_SCHEMA = `datasource db {
+export const SQLITE_SCHEMA = `// Complete as it is: only the migrations next to it are applied. The models are in the schema of each service.
+datasource db {
   provider = "sqlite"
 }
 `;

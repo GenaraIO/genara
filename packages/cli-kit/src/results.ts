@@ -131,7 +131,8 @@ function chooseColumns(rows: Row[], now: number): Column[] {
     // endpoints). A long text does not fit a list.
     if (shown.every((text) => text === '')) return false;
     if (rows.length > 1 && new Set(shown).size === 1 && isReference(key, rows)) return false;
-    return shown.every((text) => text.length <= MAX_CELL);
+    // The ends of a connection are what the entry is, so they stay however long.
+    return shown.every((text) => text.length <= MAX_CELL) || values.every((value) => isRecord(value) && named(value) !== undefined);
   });
   extra.sort((left, right) => rank(left, rows) - rank(right, rows));
   for (const key of extra.slice(0, MAX_EXTRA)) columns.push({ title: header(key), value: (row) => cell(row[key]) });

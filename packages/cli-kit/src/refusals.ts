@@ -47,6 +47,20 @@ function closeTo(a: string, b: string): boolean {
   return rest(a, b) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
 }
 
+// A database name of the model: 2 to 63 small letters, digits and dashes, a letter first and no dash last.
+const RESOURCE_NAME = /^[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
+
+/** A name the API takes for the one it refused: ClinicDB and clinic_db become clinic-db, 2nd shop becomes nd-shop. */
+const suggestName = (name: string): string =>
+  name
+    // A small letter or digit before a capital: the c and D of clinicDb.
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .toLowerCase()
+    // Everything that is no small letter and no digit: _, spaces, dots.
+    .replace(/[^a-z0-9]+/g, '-')
+    // What stands before the first letter, and dashes at the end.
+    .replace(/^[^a-z]+|-+$/g, '');
+
 const quoted = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? `"${value}"` : undefined);
 
 /** The sentence and the next command for a refusal, or null when nothing better than the raw answer is known. */
@@ -56,7 +70,8 @@ export function explainRefusal(input: { method: string; path: string; status: nu
   const { resource, id } = resourceOf(input.path);
   const noun = resource ? singular(resource) : 'entry';
   const commands = resource ? `genara model ${resource}` : 'genara model';
-  const sentName = quoted((input.sent as { name?: unknown } | undefined)?.name);
+  const givenName = (input.sent as { name?: unknown } | undefined)?.name;
+  const sentName = quoted(givenName);
   const details = input.body.details ?? [];
   const fields = details.map((detail) => detail.field).filter((field): field is string => !!field);
 
@@ -70,8 +85,12 @@ export function explainRefusal(input: { method: string; path: string; status: nu
     const what = code.replace(/^ERR_/, '').replace(/_NOT_FOUND$/, '').toLowerCase().replace(/_/g, ' ') || noun;
     // The code names what is missing, which need not be what the path is about: an endpoint naming an unknown data type.
     const missing = what === noun ? resource : (resourceNamed(what) ?? resource);
+    // Plugins are no part of `genara model`.
+    if (missing === 'plugins') return { message: 'this project has no such plugin', hint: '`genara plugin list` shows the catalog, `genara ls` the plugins of this project.' };
     const listed = missing ? `genara model ${missing}` : 'genara model';
-    return { message: `no ${what}${id && what === noun ? ` ${id}` : ''} in this project`, hint: `\`${listed} list\` shows what there is.` };
+    // What is missing is the entry of the path, or one the input names: serviceId for a service.
+    const named = what === noun ? id : (input.sent as Record<string, unknown> | undefined)?.[`${toSpecKey(what.replace(/ /g, '-'))}Id`];
+    return { message: `no ${what}${typeof named === 'string' && named !== '' ? ` ${named}` : ''} in this project`, hint: `\`${listed} list\` shows what there is.` };
   }
   if (code === 'ERR_CONNECTION_IN_FLOWS') {
     const many = id === 'revoke-all';
@@ -101,6 +120,13 @@ export function explainRefusal(input: { method: string; path: string; status: nu
     const near = typed ? BUILT_IN.find((type) => closeTo(typed.toUpperCase(), type)) : undefined;
     if (typed) return { message: `unknown field type "${typed}"`, hint: near ? `Did you mean ${near}?` : `Built-in types: ${BUILT_IN.join(', ')}; else the id of a data type.` };
     return { message: 'a field names a type that does not exist', hint: 'Built-in types: STRING, INTEGER, DOUBLE, BOOLEAN, DATE (`genara model predefined-data-types list`); else the id of a data type.' };
+  }
+  if (code === 'ERR_RESOURCE_NAME_INVALID') {
+    const suggested = typeof givenName === 'string' ? suggestName(givenName) : '';
+    return {
+      message: `${sentName ?? 'this'} is no valid name for a ${noun}`,
+      hint: `Use 2 to 63 lower-case letters, digits and dashes, starting with a letter${RESOURCE_NAME.test(suggested) ? `: ${suggested}` : ''}.`,
+    };
   }
   if (code === 'ERR_VALIDATION' || code.endsWith('_INVALID')) {
     const list = fields.length > 0 ? `: ${[...new Set(fields)].slice(0, 5).join(', ')}${fields.length > 5 ? ' …' : ''}` : '';

@@ -17,7 +17,6 @@
     "services/*/nest-cli.json",
     "services/*/src/decorators/cookies-dto.decorator.ts",
     "services/*/.gitignore",
-    "services/*/CLAUDE.md",
     "services/*/tsconfig.json",
     "services/*/tsconfig.build.json",
     "services/*/src/main.ts",
@@ -129,6 +128,15 @@
         "label": "Separate readiness route",
         "description": "Adds GET /ready next to /health; off keeps only the liveness route.",
         "default": true
+      },
+      {
+        "kind": "boolean",
+        "key": "resources",
+        "label": "Folder per resource",
+        "description": "A service on its own gets a folder per first part of its paths, such as src/venues for /venues, with a controller and a service that has a typed method per endpoint. Off writes one controller and one empty service. Groups keep a folder per service.",
+        "default": false,
+        "initial": true,
+        "changeWarning": "The controllers and services move to other files. Move the code you wrote in them by hand after the next pull."
       }
     ]
   }

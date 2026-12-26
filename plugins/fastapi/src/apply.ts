@@ -1,8 +1,6 @@
 import { definePlugin, rendersService } from '@genara-io/plugin-sdk';
 import { mergePythonRequirements } from '@genara-io/plugin-sdk/declaration';
 import {
-  AUTH_PY,
-  CLAUDE_MD,
   GITIGNORE,
   renderEnvExample,
   renderInit,
@@ -45,10 +43,8 @@ export default definePlugin({
     await ctx.workspace.write(`${root}/app/main.py`, renderMain(service.name, service.description, settings.length > 0));
     await ctx.workspace.write(`${root}/app/routes.py`, renderRoutes(spec, serviceId));
     await ctx.workspace.write(`${root}/app/schemas.py`, renderSchemas(spec, serviceId, manifests));
-    await ctx.workspace.write(`${root}/app/auth.py`, AUTH_PY);
     await ctx.workspace.write(`${root}/.env-example`, renderEnvExample(spec, serviceId));
     await ctx.workspace.write(`${root}/.gitignore`, GITIGNORE);
     await ctx.workspace.write(`${root}/README.md`, renderReadme(spec, serviceId));
-    await ctx.workspace.write(`${root}/CLAUDE.md`, CLAUDE_MD);
   },
 });

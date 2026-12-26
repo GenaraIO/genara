@@ -3,7 +3,7 @@ import type { Graph, Workload } from '@genara-io/plugin-sdk';
 /**
  * The second deployment backend, and its systemic job is bigger than its practical one.
  *
- * plugins/META-TEMPLATE.md §6 sets the acceptance criterion in one sentence: a backend that cannot
+ * The acceptance criterion in one sentence: a backend that cannot
  * deliver a guarantee REFUSES OR WARNS LOUDLY — it never degrades silently. And it names the
  * failure it is guarding against: "a compose output that ignores mutualAuth: true without comment
  * is worse than no compose output at all." That is the same class as a network policy silently

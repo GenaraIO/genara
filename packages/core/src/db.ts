@@ -9,6 +9,9 @@ type Name = keyof Clients;
 /** The variable that names the file of a database, as the SQLite plugin writes it: project-db has PROJECT_DB_DATABASE_URL. */
 export const databaseUrlKey = (name: string): string => `${name.toUpperCase().replace(/-/g, '_')}_DATABASE_URL`;
 
+/** Milliseconds a write waits for the one of another process: every genara command on this computer shares the files. */
+export const LOCK_WAIT = 5_000;
+
 // One client per process and file, shared by every Next bundle through the global; a changed URL (a test) gets its own.
 const holder = globalThis as unknown as { genaraDbs?: Map<Name, { url: string; client: unknown }> };
 
@@ -17,7 +20,7 @@ function clientOf<N extends Name>(name: N, open: (adapter: PrismaLibSql) => Clie
   const clients = (holder.genaraDbs ??= new Map());
   const known = clients.get(name);
   if (known?.url === url) return known.client as Clients[N];
-  const client = open(new PrismaLibSql({ url }));
+  const client = open(new PrismaLibSql({ url, timeout: LOCK_WAIT }));
   clients.set(name, { url, client });
   return client;
 }

@@ -1,5 +1,9 @@
 import { applyModuleRegistration, type AppUnit, buildAppUnits, buildDatabaseFiles, type DatabaseFile, definePlugin, HELPERS, inScope, inUnit, mergeImports, type PluginContext, readImports, referenceOf, withImports } from '@genara-io/plugin-sdk';
-import { applySqlite } from './sqlite/apply-sqlite';
+import { listServiceFiles } from './service-files';
+import { applySqlite, injectClients } from './sqlite/apply-sqlite';
+import { applyErrorFilter } from './error-filter';
+import { applyStandardMethods, readStandardMethods, sortIds } from './standard/apply-standard';
+import { addIgnored } from './gitignore';
 import { applyMigrations } from './migrations/apply-migrations';
 import type { Enums } from './postgres/enums';
 import { renderSchema } from './postgres/schema';
@@ -15,25 +19,19 @@ import { Pool } from 'pg';
 
 @Injectable()
 export class PrismaService extends PrismaClient {
-constructor() {
-  const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-  });
-  const adapter = new PrismaPg(pool);
+  constructor() {
+    super({ adapter: new PrismaPg(new Pool({ connectionString: process.env.DATABASE_URL })) });
+  }
 
-  super({ adapter });
-}
+  async onModuleInit() {
+    await this.$connect();
+  }
 
-async onModuleInit() {
-  await this.$connect();
-  console.log('onModuleInit');
+  async onModuleDestroy() {
+    await this.$disconnect();
+  }
 }
-
-async onModuleDestroy() {
-  await this.$disconnect();
-  console.log('onModuleDestroy');
-}
-}`;
+`;
 
 // Without NestJS the client is a plain module: no decorator, no lifecycle hook, nothing to register; the service imports it.
 const PRISMA_CLIENT = `import { PrismaClient } from '../prisma/generated/prisma/client';
@@ -170,7 +168,8 @@ async function applyService(ctx: PluginContext, unit: AppUnit, groups: DatabaseF
       await applySeveral(ctx, { ...unit, dir: `services/${name}` }, groups, nest);
       return;
     }
-    rendered['prisma/schema.prisma'] = renderSchema(groups[0]?.databaseIds ?? [], ctx.specData.tables ?? {}, ctx.specData.databases ?? {}, readEnums(ctx));
+    const schema = renderSchema(groups[0]?.databaseIds ?? [], ctx.specData.tables ?? {}, ctx.specData.databases ?? {}, readEnums(ctx));
+    rendered['prisma/schema.prisma'] = nest && readStandardMethods(ctx, unit) ? sortIds(schema) : schema;
     rendered['prisma.config.ts'] = PRISMA_CONFIG;
 
     for (const [path, content] of Object.entries(rendered)) {
@@ -190,6 +189,12 @@ async function applyService(ctx: PluginContext, unit: AppUnit, groups: DatabaseF
     // nestjs-service's strip, so add/remove round-trips byte-identically.
     // genara/nestjs names the files inside the folder in kebab case: services/Song Service/src/song-service.service.ts.
     const servicePath = `services/${name}/src/${HELPERS.kebab(name)}.service.ts`;
+    const inFolders = nest ? (await listServiceFiles(ctx, unit, name)).filter((path) => path !== servicePath) : [];
+    for (const path of inFolders) {
+      const source = await ctx.workspace.read(path);
+      if (source !== null) await ctx.workspace.write(path, injectClients(source, [{ field: 'prisma', type: 'PrismaService', from: '../prisma.service' }]));
+    }
+    if (nest && groups[0]) await applyStandardMethods(ctx, unit, [{ file: groups[0], client: { field: 'prisma', models: '../../prisma/generated/prisma/models' } }]);
     const serviceSource = nest ? await ctx.workspace.read(servicePath) : null;
     if (serviceSource !== null && !serviceSource.includes('PrismaService')) {
       const injected = serviceSource.replace(
@@ -225,17 +230,25 @@ export default definePlugin({
       if (!inScope(unit, own?.serviceIds)) continue;
       if (ctx.plugins.has(SQLITE)) {
         const reached = files.filter((file) => file.services.some((member) => unit.serviceIds.includes(member.serviceId)));
-        if (reached.length > 0) await applySqlite(ctx, unit, reached, files.length, nest, readMigrationsEnabled(ctx));
+        if (reached.length === 0) continue;
+        await applySqlite(ctx, unit, reached, files.length, nest, readMigrationsEnabled(ctx));
+        await addIgnored(ctx, unit, true);
+        if (nest) await applyErrorFilter(ctx, unit);
         continue;
       }
       // The whole project as one app holds every database, reached by an arrow or not.
       const whole = unit.grouped && units.length === 1;
       const reached = whole ? groups : groups.filter((group) => group.services.some((member) => unit.serviceIds.includes(member.serviceId)));
       if (unit.grouped) {
-        if (reached.length > 0) await applySeveral(ctx, unit, reached, nest);
+        if (reached.length === 0) continue;
+        await applySeveral(ctx, unit, reached, nest);
+        await addIgnored(ctx, unit, false);
+        if (nest) await applyErrorFilter(ctx, unit);
         continue;
       }
       await applyService(ctx, unit, reached, nest);
+      await addIgnored(ctx, unit, false);
+      if (nest) await applyErrorFilter(ctx, unit);
     }
     if (readMigrationsEnabled(ctx)) await applyMigrations(ctx, groups, files);
   },

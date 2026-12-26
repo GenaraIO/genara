@@ -1,11 +1,4 @@
-/**
- * src/decorators/cookies-dto.decorator.ts, portiert aus dem eingefrorenen Template (2026-08-26).
- *
- * Inhalt ist der gemessene Template-Render, nicht abgetippt: 1321 Bytes, sha1
- * 600761b164cf0f6c10d02f43bec5b3159d68d479. Der Paritaetstest in code-generator-service vergleicht diese
- * Datei byteweise gegen den Template-Render -- ein Zeichen Unterschied macht ihn rot
- * (gegengeprueft an nest-cli.json).
- */
+/** `src/decorators/cookies-dto.decorator.ts` of the layout without folders. */
 export const COOKIES_DTO_DECORATOR = `import {
   createParamDecorator,
   ExecutionContext,

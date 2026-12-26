@@ -10,7 +10,7 @@ import { failure, validateBody, type ProjectRow } from './support';
 
 type UpdateInput = z.infer<typeof updatePluginSchema>;
 type Row = Awaited<ReturnType<typeof readRows>>[number];
-type CatalogManifest = { id: string; version: string; dependencies?: Record<string, string>; conflictsWith?: string[]; target?: string; contributes?: { options?: { key: string }[]; rules?: { id: string }[] } };
+type CatalogManifest = { id: string; version: string; dependencies?: Record<string, string>; conflictsWith?: string[]; target?: string; contributes?: { options?: { key: string; initial?: unknown }[]; rules?: { id: string }[] } };
 type StoredConfig = { options?: Record<string, unknown>; rules?: Record<string, unknown> };
 
 const readRows = (projectId: string) => getDb().pluginInstallation.findMany({ where: { project_id: projectId }, orderBy: { created_at: 'asc' } });
@@ -54,6 +54,10 @@ function mergeConfig(manifest: CatalogManifest, stored: unknown, patch: UpdateIn
   if (Object.keys(patch?.options ?? {}).some((key) => !optionKeys.has(key)) || Object.keys(patch?.rules ?? {}).some((key) => !ruleIds.has(key))) return null;
   return { options, rules };
 }
+
+// Only for the version the manifest belongs to: an older one may not know the option, and an upgrade would then switch it on.
+const readInitialConfig = (manifest: CatalogManifest, version = manifest.version): StoredConfig =>
+  version === manifest.version ? { options: Object.fromEntries((manifest.contributes?.options ?? []).filter((option) => option.initial !== undefined).map((option) => [option.key, option.initial])) } : {};
 
 const asJson = (value: unknown): Prisma.InputJsonValue => value as Prisma.InputJsonValue;
 
@@ -149,7 +153,7 @@ async function updateInstallation(project: ProjectRow, reference: string, reques
     if (requiredBy.some((id) => !decided.has(id))) return failure(400, 'ERR_PLUGIN_DEPENDENCY_REQUIRED_BY', { pluginId: path, requiredBy });
   }
 
-  const config = mergeConfig(manifest, existing?.config, input.config);
+  const config = mergeConfig(manifest, existing ? existing.config : readInitialConfig(manifest, input.version), input.config);
   if (!config) return failure(400, 'ERR_PLUGIN_CONFIG_INVALID');
   const serviceConfig = { ...((existing?.service_config ?? {}) as Record<string, unknown>) };
   for (const [serviceId, value] of Object.entries(input.serviceConfig ?? {})) {
@@ -164,7 +168,7 @@ async function updateInstallation(project: ProjectRow, reference: string, reques
     for (const dependency of pulled) {
       await tx.pluginInstallation.upsert({
         where: { project_id_plugin_id: { project_id: project.id, plugin_id: dependency.id } },
-        create: { id: crypto.randomUUID(), project_id: project.id, plugin_id: dependency.id, version: dependency.version, enabled: true, config: {}, service_ids: asJson((dependency.target ?? 'service') === 'service' ? scope : []), cron_job_ids: [], database_ids: [], tool_ids: [], created_at: now, updated_at: now },
+        create: { id: crypto.randomUUID(), project_id: project.id, plugin_id: dependency.id, version: dependency.version, enabled: true, config: asJson(readInitialConfig(dependency)), service_ids: asJson((dependency.target ?? 'service') === 'service' ? scope : []), cron_job_ids: [], database_ids: [], tool_ids: [], created_at: now, updated_at: now },
         update: { enabled: true, updated_at: now },
       });
     }

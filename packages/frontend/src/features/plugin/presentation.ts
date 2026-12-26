@@ -81,6 +81,13 @@ export const defaultOptions = (manifest: PluginManifest): Record<string, PluginO
     ]),
   );
 
+const initialOptions = (manifest: PluginManifest): Record<string, PluginOptionValue> =>
+  Object.fromEntries(
+    manifestOptions(manifest).flatMap((option) =>
+      option.kind === "boolean" && option.initial !== undefined ? [[option.key, option.initial]] : [],
+    ),
+  );
+
 export const defaultRules = (manifest: PluginManifest): Record<string, RuleSeverity> =>
   Object.fromEntries(manifestRules(manifest).map((rule) => [rule.id, rule.default]));
 
@@ -89,7 +96,12 @@ export const expandScope = (serviceIds: string[], allServiceIds: string[]): stri
   serviceIds.length === 0 ? [...allServiceIds] : serviceIds.filter((id) => allServiceIds.includes(id));
 
 export const draftFrom = (plugin: Plugin, allServiceIds: string[]): PluginDraft => ({
-  options: { ...defaultOptions(plugin.manifest), ...plugin.installation.config.options },
+  options: {
+    ...defaultOptions(plugin.manifest),
+    // Without a date there is no installation yet, not even a disabled one.
+    ...(plugin.installation.updatedAt === null ? initialOptions(plugin.manifest) : {}),
+    ...plugin.installation.config.options,
+  },
   rules: { ...defaultRules(plugin.manifest), ...plugin.installation.config.rules },
   serviceIds: expandScope(plugin.installation.serviceIds, allServiceIds),
   cronJobIds: plugin.installation.cronJobIds ?? [],

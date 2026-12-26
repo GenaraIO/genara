@@ -1,7 +1,7 @@
 # Runner: widely used harnesses under Harbor
 
 This runner runs real coding agents (Pi, Claude Code) through
-[Harbor](https://github.com/laude-institute/harbor) 0.28.0 against a local Ollama model. Every model call passes through
+[Harbor](https://github.com/laude-institute/harbor) 0.28.0 against a local Ollama model or a Claude model. Every call of a local model passes through
 `../agent-token-proxy`, which counts tokens the same way for every harness.
 
 ## What one trial is
@@ -18,8 +18,11 @@ A trial is one Harbor task from `../tasks/<task>/` with four steps: `build`, `fi
 - Run contract v2 (2026-12-13): the agent writes `start.sh` (install, build, migrate, start) and `test.sh` (its own tests)
   in the project root. Trials before v2 count as pilot runs.
 - `fix` gets only the failed checks in `task/FEEDBACK.md`. This is the one feedback round.
+- `FIX.md` says since 2026-12-24 that the check starts only after the agent's turn. Before that, agents of both arms waited for `FEEDBACK.md`, one of them for more than 15 minutes; do not compare the times of older trials.
 - `change` adds `task/CHANGE.md` and removes the old `task/FEEDBACK.md`.
 - `change` runs only if `fix` passed every check (`min_reward = 1.0`).
+- `erp` has two more change requests since 2026-12-26: `change-2` and `change-3`, each with its `-fix` step. They show how the cost of a change develops
+  as the project grows. The first four steps are unchanged, so older trials of `erp` compare up to `change-fix`.
 - The token cap counts all tokens including cache hits: library 30M, clinic 60M, festival 120M.
 
 ## Files
@@ -27,7 +30,8 @@ A trial is one Harbor task from `../tasks/<task>/` with four steps: `build`, `fi
 | File | Role |
 | --- | --- |
 | `bench.py` | Runs one trial on Harbor's Python API and writes `jobs/<trial>/meta.json`. |
-| `bench_agents.py` | Pi with a wrapper that an agent's `pkill -f node` cannot kill. |
+| `bench_agents.py` | Pi with a wrapper that an agent's `pkill -f node` cannot kill, and Claude Code with one budget per trial. |
+| `tests/` | Tests of the runner: `python -m unittest discover -s tests`. |
 | `desktop.sh` | Sets up a project folder with `task/` for a manual run, for example in Claude Code Desktop. |
 | `digest.py` | Prints the tool calls of a trial, step by step. |
 | `images/base`, `images/bench` | `genara-bench:15`: both harnesses in one image, plus a bun copy that only the check uses. |
@@ -62,6 +66,23 @@ python bench.py library oracle --short   # reference solution, checks the task
 - Run trials one after another. The model is the bottleneck, not the ports.
 - `BENCH_DIR` sets the work folder for `jobs/`, `trials/` and `proxy.jsonl`. The default is this folder.
 
+## Run with a Claude model
+
+A `MODEL` that starts with `claude-` runs Claude Code against Anthropic's API, without Ollama and without the proxy:
+
+```sh
+claude setup-token                       # prints a token; put it into ~/.genara-bench-claude-token
+chmod 600 ~/.genara-bench-claude-token
+MODEL=claude-opus-5-6 python bench.py festival claude-code 1 --arm genara --budget 20
+```
+
+- The trial uses the subscription of that token. `CLAUDE_TOKEN_FILE` names another file.
+- `--budget` is the limit in USD at list price for the whole trial. `--max-budget-usd` of the CLI starts at zero in every step, so `ClaudeCodeBudget` in `bench_agents.py` passes on what is left, and only half of it: the CLI guessed Opus 5.6 at half the list price. `costUsd` is the list price.
+- Tokens and cost in `meta.json` (`tokensSpent`, `costUsd`) are Claude Code's own numbers, cache hits included. Compare them between the arms of one model, not between models: each model splits text differently.
+- The agent runs with the token in its environment. `bench.py` removes it from the files of the trial; revoke it when the series is done.
+- Web search and web fetch are off, because Pi has neither. Claude Code's memory is off too, so nothing but the project and the session goes from step to step. Every trial starts in a fresh container.
+- The tools that reach the account of the token (`RemoteTrigger`, `SendMessage`, `ListAgents`) are off.
+
 ## Where results land
 
 | File | Content |
@@ -76,4 +97,5 @@ python bench.py library oracle --short   # reference solution, checks the task
 The agent reaches Genara only through the shell command `genara`. No harness gets an MCP server, so all three see the
 same surface. The how-to is the OSS Agent Skill `skills/genara` of the image: the Genara arm sets `skills_dir` in
 `task.toml`, and Harbor copies the skill into the agent's skills. `genara guide` prints the same text. `USE-GENARA.md`
-only says to use Genara. Task-specific GENARA.md files are gone since 2026-12-23.
+only says to use Genara and that the two are the same (since 2026-12-25; before, it named `genara guide` alone and Opus
+read both). Task-specific GENARA.md files are gone since 2026-12-23.

@@ -14,7 +14,7 @@ const KNOWN: Record<string, { message: string; hint: string }> = {
  */
 export function buildRenderError(result: { conflicts?: string[]; errors?: string[] }, options: { quiet?: boolean } = {}): CliError {
   if (result.conflicts && result.conflicts.length > 0) {
-    return new CliError('conflict', `${result.conflicts.length} file(s) conflict; see the .rej files next to them`, 'Merge each .rej by hand, delete it, then render again.');
+    return new CliError('conflict', `${result.conflicts.length} file(s) conflict; your version stayed there`, 'See each place with `genara conflicts`, finish it with `genara resolve <file> --take <n>`, `--theirs` or `--mine`, then render again.');
   }
   const errors = result.errors ?? [];
   const known = errors.length === 1 ? KNOWN[errors[0]!] : undefined;

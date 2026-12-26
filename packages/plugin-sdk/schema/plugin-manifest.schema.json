@@ -353,6 +353,9 @@
                   },
                   "default": {
                     "type": "boolean"
+                  },
+                  "initial": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -788,7 +791,7 @@
               }
             ]
           },
-          "description": "Settings the user can change in the stack builder. Read them from `ctx.config.options`."
+          "description": "Settings the user can change in the stack builder. Read them from `ctx.config.options`. A boolean may name `initial`: a new installation stores it, while one without a stored value keeps `default`, so a new option leaves existing projects as they are."
         },
         "rules": {
           "maxItems": 500,
@@ -1190,6 +1193,14 @@
               "type": "string",
               "description": "Annotation added to every optional field, e.g. `IsOptional`."
             },
+            "optionalAnnotationArgument": {
+              "type": "string",
+              "description": "The argument of `optionalAnnotation`, e.g. `(_object, value) => value !== undefined`."
+            },
+            "nullishAnnotation": {
+              "type": "string",
+              "description": "Annotation that replaces `optionalAnnotation` on a field that may be absent and null, e.g. `IsOptional`."
+            },
             "enumAnnotation": {
               "type": "string",
               "description": "Annotation added to a field whose type is a project enum, with the enum as its argument, e.g. `IsEnum` → `@IsEnum(Status)`."
@@ -1260,7 +1271,7 @@
             },
             "nullableAnnotation": {
               "type": "string",
-              "description": "Annotation added to a required field that may be null, e.g. `ValidateIf`. An optional field relies on `optionalAnnotation`."
+              "description": "Annotation added to a required field that may be null, e.g. `ValidateIf`. An optional field gets `nullishAnnotation`, else `optionalAnnotation`."
             },
             "nullableAnnotationArgument": {
               "type": "string",

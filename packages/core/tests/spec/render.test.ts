@@ -76,7 +76,7 @@ describe('render into the project folder', () => {
     const result = await renderProjectToFolder(projectId, { pluginsDir: PLUGINS, dryRun: true });
     await call('DELETE', `project/${projectId}/databases/${database.id}`);
     const message = result.warnings?.find((warning) => warning.message.startsWith('database sales'))?.message ?? '';
-    expect(message).toContain('sales --access readwrite --flow <flow>');
+    expect(message).toContain('sales --all --flow <flow>');
     expect(message).not.toContain('save-canvas');
   });
 });

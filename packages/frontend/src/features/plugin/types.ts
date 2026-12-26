@@ -29,6 +29,8 @@ type PluginOptionBase = {
 export type BooleanPluginOption = PluginOptionBase & {
   kind: "boolean";
   default: boolean;
+  // What a new installation stores instead of the default.
+  initial?: boolean;
 };
 
 export type NumberPluginOption = PluginOptionBase & {

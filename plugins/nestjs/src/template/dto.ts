@@ -10,6 +10,7 @@ import {
   targetFor,
   TYPESCRIPT,
   type DataTypeDefinition,
+  type ResolvedType,
   CLASS_VALIDATOR_CONSTRAINTS,
   mergeSelectorTables,
 } from "./vocabulary";
@@ -21,6 +22,7 @@ import {
   type DeclarationField,
   type ModelDeclarationSpec,
 } from "./declaration";
+import { buildDtoNames, usesSchema } from "./controller";
 import type { PluginInput } from "./plugin-input";
 import {
   buildConstraintMappings,
@@ -92,7 +94,132 @@ export function mergeEnumCheck(
   };
 }
 
+// A query, a path, headers and a form reach the server as text; a body has the types of JSON.
+const TEXT_INPUTS = ["queryParamDatatypeId", "pathParamDatatypeId", "headerDatatypeId", "formDatatypeId"] as const;
+
+type InputUse = { asText: boolean; asJson: boolean };
+
+/** How the endpoints of the project take a data type: as text, as JSON, or both. */
+function readInputUse(api: ProjectSpecificationAPI, dataTypeId: string): InputUse {
+  const endpoints = Object.values(api.project.endpoints ?? {});
+  return {
+    asText: endpoints.some((endpoint) => TEXT_INPUTS.some((key) => endpoint[key] === dataTypeId)),
+    asJson: endpoints.some((endpoint) => endpoint.bodyDatatypeId === dataTypeId),
+  };
+}
+
+const INPUTS = [...TEXT_INPUTS, "bodyDatatypeId"] as const;
+
+/** Whether a request brings this data type, itself or inside another one. */
+function isInput(api: ProjectSpecificationAPI, dataTypeId: string): boolean {
+  const open = Object.values(api.project.endpoints ?? {}).flatMap((endpoint) => INPUTS.map((key) => endpoint[key]));
+  const seen = new Set<string>();
+  while (open.length > 0) {
+    const id = open.pop();
+    if (!id || seen.has(id)) continue;
+    if (id === dataTypeId) return true;
+    seen.add(id);
+    for (const field of Object.values(api.fieldProvider.findByDataTypeId(id)) as Field[]) open.push(field.dataTypeId);
+  }
+  return false;
+}
+
+// IsInt lets 1e19 pass, which no longer is the number that was sent and which a database client refuses; z.int() stops here too.
+const SAFE_BOUNDS: FieldConstraints = { minimum: Number.MIN_SAFE_INTEGER, maximum: Number.MAX_SAFE_INTEGER };
+
+const NUMBERS = new Set(["INTEGER", "NUMBER", "DOUBLE"]);
+
+// Number('') is 0, so `?limit=` stays the empty text it is, which the check for a number refuses.
+const readNumber = (isArray: boolean): string => {
+  const read = (name: string): string => `typeof ${name} === 'string' && ${name}.trim() ? Number(${name}) : ${name}`;
+  return isArray ? `({ value }) => (Array.isArray(value) ? value.map((item) => (${read("item")})) : ${read("value")})` : `({ value }) => (${read("value")})`;
+};
+
+/** `?limit=3` arrives as "3": a number or a boolean of a text input is read from it before the checks run. */
+function readFromText(resolved: ResolvedType, typeId: string, spec: ModelDeclarationSpec, use: InputUse, isArray: boolean): ResolvedType {
+  const isNumber = NUMBERS.has(typeId);
+  if (!use.asText || (!isNumber && typeId !== "BOOLEAN")) return resolved;
+  if (spec.annotationImport === "class-validator") {
+    const annotation = { name: "Transform", argument: isNumber ? readNumber(isArray) : "({ value }) => (value === 'true' ? true : value === 'false' ? false : value)" };
+    return {
+      ...resolved,
+      externalAnnotations: [...(resolved.externalAnnotations ?? []), annotation],
+      imports: [...resolved.imports, `import { ${annotation.name} } from 'class-transformer';`],
+    };
+  }
+  // A schema that reads text refuses a JSON boolean, so a type a body has as well keeps the one for JSON.
+  if (use.asJson) return resolved;
+  const replacements: Record<string, [string, string]> = isNumber
+    ? { zod: ["z.number()", "z.coerce.number()"], valibot: ["v.number()", "v.pipe(v.string(), v.trim(), v.nonEmpty(), v.transform(Number), v.number())"] }
+    : { zod: ["z.boolean()", "z.stringbool()"], valibot: ["v.boolean()", "v.pipe(v.picklist(['true', 'false']), v.transform((value) => value === 'true'))"] };
+  const replacement = replacements[spec.strategy ?? ""];
+  return replacement ? { ...resolved, type: resolved.type.replace(...replacement) } : resolved;
+}
+
 const buildTypeName = (name: string): string => TYPESCRIPT.typeName(pascalCase(name)().toString());
+
+/** Whether a data type leads back to `wantedId` through its fields: the two files then need each other while they load. */
+function reaches(api: ProjectSpecificationAPI, fromId: string, wantedId: string): boolean {
+  const open = [fromId];
+  const seen = new Set<string>();
+  while (open.length > 0) {
+    const id = open.pop()!;
+    if (id === wantedId) return true;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    for (const field of Object.values(api.fieldProvider.findByDataTypeId(id)) as Field[]) open.push(field.dataTypeId);
+  }
+  return false;
+}
+
+// TypeScript cannot infer a type from a schema that contains itself, so the inner value is unknown to it; the check still runs.
+const LAZY_SCHEMAS: Record<string, (schema: string) => string> = {
+  zod: (schema) => `z.lazy((): z.ZodType<unknown> => ${schema})`,
+  valibot: (schema) => `v.lazy((): v.GenericSchema<unknown> => ${schema})`,
+};
+
+// A type of another style has no schema: only that it is an object can be checked.
+const FOREIGN_SCHEMAS: Record<string, (type: string) => string> = {
+  zod: (type) => `z.custom<${type}>((value) => typeof value === 'object' && value !== null)`,
+  valibot: (type) => `v.custom<${type}>((value) => typeof value === 'object' && value !== null)`,
+};
+
+type NestedType = { resolved: ResolvedType; annotations: ResolvedConstraints["annotations"] };
+
+/** A field of a project data type: a schema names the schema of that type, a class checks its object by the class of that type. */
+function resolveNestedType(api: ProjectSpecificationAPI, parentId: string, dataType: DataType, spec: ModelDeclarationSpec, isArray: boolean, plugins: PluginInput): NestedType {
+  const type = buildTypeName(dataType.name);
+  const nested = declarationFor(dataType.id, plugins);
+  const load = (name: string, onlyType = false): string[] =>
+    dataType.id === parentId ? [] : [`import ${onlyType ? "type " : ""}{ ${name} } from './${kebabCase(dataType.name)().toString()}.dto';`];
+
+  if (spec.validation === "schema" && nested.kind !== "enum") {
+    const strategy = spec.strategy ?? "";
+    if (usesSchema(dataType, plugins) && nested.strategy === spec.strategy) {
+      const schema = buildDtoNames(dataType, plugins)[1]!;
+      const lazy = reaches(api, dataType.id!, parentId) ? LAZY_SCHEMAS[strategy] : undefined;
+      return { resolved: { type: lazy?.(schema) ?? schema, imports: load(schema), annotations: [] }, annotations: [] };
+    }
+    const foreign = FOREIGN_SCHEMAS[strategy];
+    if (foreign) return { resolved: { type: foreign(type), imports: load(type, true), annotations: [] }, annotations: [] };
+  }
+
+  const resolved: ResolvedType = { type, imports: load(type), annotations: [] };
+  if (nested.kind === "enum") return { resolved: { ...resolved, isEnum: true }, annotations: [] };
+  if (spec.validation !== "class-validator") return { resolved, annotations: [] };
+  // ValidateNested lets a missing value, null and an empty list pass as the object, so IsObject stands beside it.
+  const argument = isArray ? "{ each: true }" : "";
+  const isObject = { name: "IsObject", argument };
+  if (nested.validation !== "class-validator") return { resolved, annotations: [isObject] };
+  return {
+    resolved: {
+      ...resolved,
+      externalAnnotations: [{ name: "Type", argument: `() => ${type}` }],
+      imports: [...resolved.imports, "import { Type } from 'class-transformer';"],
+    },
+    annotations: [isObject, { name: "ValidateNested", argument }],
+  };
+}
 
 function declarationFields(
   api: ProjectSpecificationAPI,
@@ -107,14 +234,17 @@ function declarationFields(
     mergeSelectorTables(CLASS_VALIDATOR_CONSTRAINTS, plugins.constraintMappings ?? {}),
   ]);
 
+  const use = readInputUse(api, parentId);
+  const needsBounds = spec.annotationImport === "class-validator" && isInput(api, parentId);
   return fields.map((field) => {
     const dataType = api.dataTypeProvider.get(field.dataTypeId);
     const isArray = field.isArray ?? false;
     // A DATE with format date renders as an ISO date string, the STRING mappings check it.
     const typeId = dataType.isPredefined ? resolveRenderedTypeId(vocabulary, dataType.name, field.constraints) : dataType.name;
     // A constraint the style cannot render is left out here; the editor shows it as skipped.
+    const isBounded = needsBounds && dataType.isPredefined && typeId === "INTEGER" && field.enumId === undefined;
     const resolvedConstraints = resolveConstraints({
-      constraints: field.constraints,
+      constraints: isBounded ? { ...SAFE_BOUNDS, ...field.constraints } : field.constraints,
       mappings: constraintMappings,
       target,
       valueTarget: dataType.isPredefined ? resolveConstraintTarget(vocabulary, typeId) : undefined,
@@ -122,7 +252,10 @@ function declarationFields(
       literals: TYPESCRIPT,
       acceptsChecks: spec.constraintTemplate !== undefined,
     });
-    const constraints = mergeEnumCheck(resolvedConstraints, buildEnumCheck(findAllowedValues(api, field), spec, isArray), isArray, field.constraints);
+    const checked = mergeEnumCheck(resolvedConstraints, buildEnumCheck(findAllowedValues(api, field), spec, isArray), isArray, field.constraints);
+    const nested = dataType.isPredefined ? undefined : resolveNestedType(api, parentId, dataType, spec, isArray, plugins);
+    const empty = { itemChecks: [], listChecks: [], annotations: [], imports: [], skipped: [] };
+    const constraints = nested?.annotations.length ? { ...(checked ?? empty), annotations: [...(checked?.annotations ?? []), ...nested.annotations] } : checked;
     const base = {
       name: field.name,
       isArray,
@@ -131,16 +264,9 @@ function declarationFields(
       ...(constraints ? { constraints } : {}),
     };
 
-    // A project-defined type is imported from its own DTO file; only an enum gets a validator of its own.
-    if (!dataType.isPredefined) {
-      const typeName = buildTypeName(dataType.name);
-      const imports =
-        dataType.id === parentId ? [] : [`import { ${typeName} } from './${kebabCase(dataType.name)().toString()}.dto';`];
-      const isEnum = declarationFor(dataType.id, plugins).kind === "enum";
-      return { ...base, resolved: { type: typeName, imports, annotations: [], ...(isEnum ? { isEnum } : {}) } };
-    }
+    if (nested) return { ...base, resolved: nested.resolved };
 
-    return { ...base, resolved: resolveType(vocabulary, typeId, target) };
+    return { ...base, resolved: readFromText(resolveType(vocabulary, typeId, target), typeId, spec, use, isArray) };
   });
 }
 

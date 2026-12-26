@@ -133,7 +133,7 @@ describe('renderModelDeclaration', () => {
 
     // JSON sends the date as text: class-transformer turns it into a Date before @IsDate() checks it.
     expect(output).toContain('  @Type(() => Date)\n  @IsDate()\n  @IsOptional()\n  bornOn?: Date;');
-    expect(output).toContain('  @IsInt()\n  @IsArray()\n  sizes: number[];');
+    expect(output).toContain('  @IsInt({ each: true })\n  @IsArray()\n  sizes: number[];');
   });
 
   it('takes field types in the frontend spelling and in the spec spelling', () => {

@@ -1,34 +1,5 @@
 import { HELPERS } from '@genara-io/plugin-sdk';
 
-/**
- * `.env-example` -- neu geschrieben, NICHT portiert. Von allen Modulen aus dem eingefrorenen
- * nestjs-prisma-Template ist dieses das kaputteste, und anders als beim README ist das nicht
- * hergeleitet, sondern gemessen (Renders vom 2026-08-26, MINI_SPEC plus Variablen):
- *
- *  1. **Es stuerzt ab.** Eine Variable ohne Beschreibung laesst den GANZEN Render scheitern:
- *     `toEnvComment(value.description!)` -> `TypeError: undefined is not an object (evaluating
- *     'input.replace')`. `description` ist im Spec optional (VariableSchema), das `!` ist eine
- *     Behauptung, die das Schema nicht deckt. Nicht die Datei faellt aus, sondern der Export.
- *  2. **Der Kopfblock wiederholt sich pro Variable.** `userCode("PORT= DATABASE_URL=")` steckt
- *     INNERHALB der `map()`, also stand bei zwei Variablen zweimal `PORT=`/`DATABASE_URL=` da --
- *     mit acht Leerzeichen Einrueckung, die dotenv als Teil des Schluessels liest.
- *  3. **`//User Defined Code Section, You can edit this`** landete pro Variable im Ergebnis. In
- *     einer `.env` ist `//` kein Kommentar (dotenv kennt nur `#`), das ist eine Syntaxzeile.
- *  4. **`##` statt `#`** -- das Template schreibt `#${toEnvComment(...)}`, und `toEnvComment`
- *     setzt selbst schon ein `#` davor.
- *  5. Zwei Leerzeichen hinter jedem `=`.
- *
- * Der Paritaetsbeweis konnte davon nichts sehen: MINI_SPEC ordnet dem Service keine Variable zu,
- * also rendert das Template die Datei als LEEREN String und der Byte-Vergleich vergleicht "" mit
- * "". Deshalb steht in parity.spec.ts ein begruendeter ALLOWED_DIFF-Eintrag, der genau das
- * festhaelt, und der Absturz aus (1) hat einen eigenen Test in diesem Plugin.
- *
- * Der Schluesselname kommt aus `HELPERS.constant` -- dieselbe Funktion, die
- * graph.ts als `keyOf` fuer KV-Property, Env-Var und `workloads[].secrets` benutzt. Gemessen
- * gleichlautend mit dem, was das Template ueber `screamingSnakeCase` erzeugte
- * (`databaseUrl` -> `DATABASE_URL`, `apiKey` -> `API_KEY`), also aendert sich kein Schluessel.
- */
-
 export type EnvVariable = {
   name: string;
   description?: string;

@@ -6,7 +6,7 @@ import { describeWord } from '../packages/cli-kit/src/discovery';
 // Builds the npm packages of the command line into dist/npm/<service>, one per command line service in services/ whose
 // package.json names its npm package under "genara" (genara/commander renders them; packages/cli-kit is bundled in):
 //   extension-manager   @genara-io/cli                 `genara`: help, `extension list|install|...`, and the dispatch to genara-<word>
-//   render-sync         @genara-io/render-sync         login, link, run, watch: the renders of a platform project
+//   render-sync         @genara-io/render-sync         login, link, pull, watch, conflicts, resolve: the renders of a project
 //   local-workspace     @genara-io/local-workspace     studio, init, guide, and the local database; carries the built web app in app/
 //   model-editor        @genara-io/model-editor        model <noun> <verb> on the project of the folder, local or on the platform
 //   plugin-authoring    @genara-io/plugin-authoring    render, publish, plugin dev|pack|trust

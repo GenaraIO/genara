@@ -93,7 +93,7 @@ const DATABASE_PLATFORM_STEPS = (graph: Graph): string => `
 ## Platform steps for the project database
 
 The database lives in namespace \`${graph.namespace}\`, outside the platform's own data namespaces.
-Three platform settings name those namespaces, and each one needs this namespace added. Measured in a lab cluster (2026-11-26).
+Three platform settings name those namespaces, and each one needs this namespace added.
 
 | Setting | Where | Without it |
 | --- | --- | --- |
@@ -104,7 +104,7 @@ Three platform settings name those namespaces, and each one needs this namespace
 ${
   graph.postgres.certificates === 'cnpg'
     ? `\`postgres.certificates\` is \`cnpg\`. The services' \`DATABASE_URL\` uses \`sslmode=verify-full\` against the SPIFFE bundle.
-The lab login failed with \`certificate verify failed\`, because the bundle does not contain CloudNativePG's own CA.
+The login of a service fails with \`certificate verify failed\`, because the bundle does not contain CloudNativePG's own CA.
 Set \`postgres.certificates: openbao\` and complete the table above before the first deploy.`
     : '`postgres.certificates` is `openbao`: the server certificate comes from the OpenBao issuer `openbao-cnpg`, so all three rows apply.'
 }

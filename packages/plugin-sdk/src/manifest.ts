@@ -215,6 +215,7 @@ export const pluginOptionSchema: z.ZodDiscriminatedUnion<
       {
         kind: z.ZodLiteral<"boolean">;
         default: z.ZodBoolean;
+        initial: z.ZodOptional<z.ZodBoolean>;
         key: z.ZodString;
         label: z.ZodString;
         description: z.ZodOptional<z.ZodString>;
@@ -319,7 +320,8 @@ export const pluginOptionSchema: z.ZodDiscriminatedUnion<
   ],
   "kind"
 > = z.discriminatedUnion("kind", [
-  z.object({ ...optionBase, kind: z.literal("boolean"), default: z.boolean() }),
+  // `initial` is what a new installation stores; one without a stored value keeps `default`, so existing projects do not change.
+  z.object({ ...optionBase, kind: z.literal("boolean"), default: z.boolean(), initial: z.boolean().optional() }),
   z.object({
     ...optionBase,
     kind: z.literal("number"),
@@ -547,6 +549,8 @@ const modelDeclarationSchema: z.ZodObject<
     optionalTemplate: z.ZodOptional<z.ZodString>;
     arrayAnnotation: z.ZodOptional<z.ZodString>;
     optionalAnnotation: z.ZodOptional<z.ZodString>;
+    optionalAnnotationArgument: z.ZodOptional<z.ZodString>;
+    nullishAnnotation: z.ZodOptional<z.ZodString>;
     enumAnnotation: z.ZodOptional<z.ZodString>;
     kind: z.ZodOptional<z.ZodLiteral<"enum">>;
     nameCase: z.ZodOptional<z.ZodEnum<{ constant: "constant"; pascal: "pascal"; snake: "snake" }>>;
@@ -583,6 +587,8 @@ const modelDeclarationSchema: z.ZodObject<
     optionalTemplate: z.string().optional(),
     arrayAnnotation: z.string().optional(),
     optionalAnnotation: z.string().optional(),
+    optionalAnnotationArgument: z.string().optional(),
+    nullishAnnotation: z.string().optional(),
     enumAnnotation: z.string().optional(),
     kind: z.literal("enum").optional(),
     nameCase: z.enum(["constant", "pascal", "snake"]).optional(),

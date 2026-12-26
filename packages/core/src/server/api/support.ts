@@ -31,6 +31,8 @@ export function validateBody<T>(schema: ZodType<T>, body: unknown, code = 'ERR_V
   if (result.success) return { value: result.data };
   // A module with its own code reports every message that is no code of its own as that code.
   const details = result.error.issues
+    // An unknown key of the body itself has no path: the key is the field that was refused.
+    .flatMap((issue) => (issue.code === 'unrecognized_keys' && issue.path.length === 0 ? issue.keys.map((key) => ({ ...issue, path: [key] })) : [issue]))
     .filter((issue) => issue.path.length > 0)
     .map((issue) => {
       const shown = code === 'ERR_VALIDATION' || issue.message.startsWith('ERR_') ? issue.message : code;

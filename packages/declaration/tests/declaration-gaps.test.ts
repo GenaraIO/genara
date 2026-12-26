@@ -131,6 +131,26 @@ describe('isNullable', () => {
     );
   });
 
+  it('gives an optional field its own argument, and one that may be null as well the nullish annotation', () => {
+    const style: ModelDeclarationSpec = { ...CLASS_VALIDATOR, optionalAnnotation: 'ValidateIf', optionalAnnotationArgument: '(_object, value) => value !== undefined', nullishAnnotation: 'IsOptional' };
+    const at = (name: string, isRequired: boolean, isNullable: boolean): DeclarationField => ({ name, isArray: false, isRequired, isNullable, resolved: { type: 'string', imports: [], annotations: [] } });
+    expect(renderDeclaration(style, [at('a', true, false), at('b', false, false), at('c', true, true), at('d', false, true)], TYPESCRIPT)).toBe(
+      [
+        'export class {TypeName} {',
+        '  a: string;',
+        '  @ValidateIf((_object, value) => value !== undefined)',
+        '  b?: string;',
+        '  @ValidateIf((_object, value) => value !== null)',
+        '  c: string | null;',
+        '  @IsOptional()',
+        '  d?: string | null;',
+        '}',
+      ].join('\n'),
+    );
+    // Without a nullish annotation both cases share the optional one, argument included.
+    expect(renderDeclaration({ ...style, nullishAnnotation: undefined }, [at('d', false, true)], TYPESCRIPT)).toContain('  @ValidateIf((_object, value) => value !== undefined)\n  d?: string | null;');
+  });
+
   it('renders a nullable annotation without an argument as a plain annotation', () => {
     const style: ModelDeclarationSpec = { ...CLASS_VALIDATOR, nullableAnnotationArgument: undefined, nullableAnnotation: 'IsNullable' };
     const declared: DeclarationField[] = [{ name: 'x', isArray: false, isRequired: true, isNullable: true, resolved: { type: 'string', imports: [], annotations: [] } }];

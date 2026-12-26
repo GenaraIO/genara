@@ -25,11 +25,6 @@ export {
   type TypeSemantics,
 } from "@genara-io/plugin-sdk/declaration";
 
-export const TEMPLATE_LANGUAGE = TYPESCRIPT.id;
-
-/** The types this template starts from, before any plugin contributes one. */
-export const CORE_VOCABULARY: readonly DataTypeDefinition[] = TYPESCRIPT_VOCABULARY;
-
 export const targetFor = (...strategies: string[]): Target => TYPESCRIPT.target(...strategies);
 
 export const TEMPLATE_TARGET: Target = targetFor("class-validator");

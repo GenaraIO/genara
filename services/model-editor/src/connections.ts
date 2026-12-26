@@ -78,11 +78,42 @@ const line = (view: ConnectionView): string => `${view.from.label ?? view.from.i
 
 type ConnectOptions = { project: string; access?: string; flow?: string; all?: boolean };
 
-/** `connections <a> <b>`: grants a its call of b; with --all, of every endpoint and function of the service b. */
+/** The service a typed caller names, with every endpoint and function it has; undefined when it names something else. */
+async function readCallerService(resolver: ElementResolver, caller: string): Promise<{ label: string; ends: ElementRef[] } | undefined> {
+  const found = await resolver.recognize(caller, { service: 'only' }).catch((error: unknown) => {
+    if (error instanceof CliError && error.code === 'not_found') return undefined;
+    throw error;
+  });
+  if (found?.kind !== 'service') return undefined;
+  const ends = (await resolver.listEnds(caller)).map(({ ref }) => ref);
+  if (ends.length === 0) throw new CliError('usage', `${found.label} has no endpoint or function, so it calls nothing`, `Give it one first: genara model endpoints create --service ${found.label} …`);
+  return { label: found.label, ends };
+}
+
+/** `connections <service> <callee> --all`: every endpoint and function of the service gets its connection. */
+async function connectService(service: { label: string; ends: ElementRef[] }, to: ElementRef, callee: string, options: ConnectOptions): Promise<void> {
+  const base = projectPath(options.project);
+  const flowId = options.flow ? await ensureFlow(options.project, options.flow) : undefined;
+  const connections: ConnectionView[] = [];
+  let created = 0;
+  for (const from of service.ends) {
+    if (from.id === to.id) continue;
+    const answer = (await call({ method: 'POST', path: `${base}/connections`, body: { from, to, ...(options.access ? { access: options.access } : {}), ...(flowId ? { flowId } : {}) } })) as { connection: ConnectionView; created: boolean };
+    connections.push(answer.connection);
+    if (answer.created) created += 1;
+  }
+  const existing = connections.length - created;
+  if (currentFlags().json) return print({ created, existing, connections });
+  out(`connected all of ${service.label} with ${callee}: ${created} connection${created === 1 ? '' : 's'} made, ${existing} there already`);
+}
+
+/** `connections <a> <b>`: grants a its call of b; with --all a service at either end stands for all its endpoints and functions. */
 export async function connect(caller: string, callee: string, options: ConnectOptions): Promise<void> {
   const base = projectPath(options.project);
   const resolver = new ElementResolver(base, (path) => call({ method: 'GET', path }));
   if (options.access !== undefined && !['read', 'readwrite'].includes(options.access)) throw new CliError('usage', `--access is ${options.access}`, 'It is read or readwrite, and only toward a database.');
+  const calling = options.all ? await readCallerService(resolver, caller) : undefined;
+  if (calling) return connectService(calling, element(await resolver.recognize(callee, { service: 'refused' }), callee), callee, options);
   const from = element(await resolver.recognize(caller, { service: 'refused' }), caller);
   if (options.all) {
     const service = await resolver.recognize(callee, { service: 'only' });
@@ -111,6 +142,20 @@ export async function disconnect(first: string, second: string | undefined, opti
     const answer = await call({ method: 'DELETE', path: `${base}/connections/${encodeURIComponent(recognized.id)}`, query: {} });
     if (currentFlags().json) return print(answer);
     out(`deleted connection ${recognized.id}`);
+    return;
+  }
+  const calling = options.all ? await readCallerService(resolver, first) : undefined;
+  if (calling) {
+    const to = element(await resolver.recognize(second, { service: 'refused' }), second);
+    const ids = new Set(calling.ends.map((end) => end.id));
+    const rows = (await call({ method: 'GET', path: `${base}/connections`, query: { of: to.id } })) as ConnectionView[];
+    const remove = rows.filter((row) => ids.has(row.from.id) && sameRef(row.to, to)).map((row) => row.id);
+    const answer = remove.length === 0 ? { removed: 0 } : ((await sendAskingFirst({ method: 'POST', path: `${base}/connections/set-many`, body: { set: [], remove }, query: {} }, call, deps(), {
+      doing: `These flows draw connections of ${first} to ${second}; they go off them`,
+      done: 'Took them off the flows.',
+    })) as { removed: number });
+    if (currentFlags().json) return print(answer);
+    out(`all of ${calling.label} is off ${second}: ${answer.removed} connection${answer.removed === 1 ? '' : 's'} deleted`);
     return;
   }
   const from = element(await resolver.recognize(first, { service: 'refused' }), first);
@@ -169,7 +214,7 @@ const ENDS_HELP = `
 An end is an id, an endpoint as 'GET /books' (or 'shop:GET /books' where two services have it), or the name of a
 function, event, cron job, database, tool (stripe#charges for one of its endpoints) or actor. World is anyone,
 Signed in anyone signed in; other actors are roles (genara model actors create --name admin).
-A service is no end: --all connects the caller to every endpoint and function the service has now.`;
+A service is no end: with --all it stands for every endpoint and function it has now, as caller or as callee.`;
 
 /** The hand-written words: they come before --project gets its default, so they get it too. */
 export function registerConnectionCommands(program: Command): void {
@@ -183,7 +228,7 @@ export function registerConnectionCommands(program: Command): void {
     .requiredOption('--project <project>', 'id of the project')
     .option('--access <level>', 'read or readwrite, toward a database; a connection that exists is only raised')
     .option('--flow <flow>', 'id or name of a flow to draw it on too; a name no flow has makes the flow')
-    .option('--all', 'every endpoint and function of the service named as the callee')
+    .option('--all', 'every endpoint and function of the service named as caller or callee')
     .addHelpText(
       'after',
       `${ENDS_HELP}
@@ -191,7 +236,8 @@ export function registerConnectionCommands(program: Command): void {
 Examples:
   genara model connections 'POST /books' shop --access readwrite --flow 'create book'
   genara model connections World 'GET /books' --flow browse
-  genara model connections admin orders --all
+  genara model connections World orders --all
+  genara model connections orders shop --all --flow ordering
   genara model connections list --unflowed
   genara model connections delete 'POST /books' shop`,
     )

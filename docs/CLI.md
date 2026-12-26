@@ -6,7 +6,7 @@ the way kubectl runs its plugins. Install only the extensions you need:
 | Package | Commands |
 | --- | --- |
 | `@genara-io/cli` | `genara` itself: `help`, `version`, `status`, `doctor`, `completion`, `extension list`, and the dispatch to the extensions |
-| `@genara-io/render-sync` | `login`, `logout`, `link`, `pull`, `watch`: render a project into its folder, local or on the Genara platform |
+| `@genara-io/render-sync` | `login`, `logout`, `link`, `pull`, `watch`, `conflicts`, `resolve`: render a project into its folder, local or on the Genara platform |
 | `@genara-io/local-workspace` | `studio`, `init`, `guide`: the web app, the local database and the guide for agents |
 | `@genara-io/model-editor` | `model <noun> <verb>` on the project of the folder: `model services list`, `model endpoints create`, ... (a local project needs local-workspace, a platform project `genara login`) |
 | `@genara-io/plugin-authoring` | `plugin dev`, `plugin publish`, `plugin list`: plugin authoring |
@@ -80,7 +80,7 @@ genara link --help          # the same
 | 1 | General error. Read the message and the hint. |
 | 2 | Wrong usage: unknown command or option, missing argument, or a question without a terminal. |
 | 3 | Not signed in, or the token was refused. |
-| 4 | Conflict: a merge wrote a `.rej` file. |
+| 4 | Conflict: your edit and the render changed the same lines; see `genara conflicts`. |
 | 5 | Network or registry not reachable. |
 
 ## Errors
@@ -222,7 +222,8 @@ A bound project answers `{"linked":true,"projectId","slug","name","serviceIds"}`
 ### pull
 
 Renders the linked project once and writes it into its folder (the one with `.genara/project.json`, here or above).
-Your own edits stay. A clash becomes a `.rej` file next to the file. (Before CLI 0.4 this was `genara run`, which still
+Your own edits stay, and what the render changed elsewhere in the file is put in, as git merges. Where both changed the
+same lines, the file keeps your version and the place stays open: see [conflicts and resolve](#conflicts-and-resolve). (Before CLI 0.4 this was `genara run`, which still
 works.)
 
 The backend comes from `.genara/project.json`. A cloud project renders on the platform; a local one renders from the
@@ -233,8 +234,8 @@ genara pull
 genara pull --json
 ```
 
-Exit code 4 means a `.rej` file was written. A `.rej` file left by an earlier pull keeps every later one in conflict
-until it is merged and deleted. The JSON result has `changed`, `written`, `deleted`, `merged` and `conflicts`.
+Exit code 4 means that a place is open. One left by an earlier pull keeps every later one in conflict until it is
+resolved. The JSON result has `changed`, `written`, `deleted`, `merged` and `conflicts`.
 `.genara/spec.json` is the record of the last pull, not the model: edits to it are not read. The next pull compares
 against it, so leave it as the pull wrote it.
 
@@ -269,6 +270,22 @@ The commands run on your machine with your rights. `pull` and `watch` therefore 
 they run them. The answer is stored per machine. A changed list asks again.
 `--yes` allows without a question. Without a terminal or with `--json`, `pull` skips the commands and prints a hint.
 On Windows, `command` must name an `.exe`; a `.cmd` shim such as `npx` does not start without a shell.
+
+### conflicts and resolve
+
+`conflicts` shows each open place: what the render changed there, and as a diff what taking it does to your file.
+`resolve` finishes them, all at once or place by place. Neither asks a question, so an agent can use them as well.
+
+```sh
+genara conflicts                                 # all files; name one to see only that
+genara resolve <file> --take 1,3                 # take these places from the render, the others stay open
+genara resolve <file> --take 2 --mine            # take one, keep your version of the rest
+genara resolve <file> --theirs                   # take every place
+genara resolve <file> --mine                     # keep your file, also after merging it by hand
+```
+
+The places are kept in `<file>.rej`, a patch from your file to the render that `patch -p1` and `git apply` read too. It goes
+when nothing is open. If your file has changed at a place since, `resolve` writes nothing and says which one it is.
 
 ### watch
 
@@ -477,32 +494,87 @@ genara model workloads create --name shop --services orders billing
 #### model apply
 
 `genara model apply -f shop.yaml` creates or changes a whole model in one call. The file is YAML or JSON: each
-resource a key (`services`, `data-types` or `dataTypes`, `endpoints` …) with a list of entries. An entry that exists by
-its name is changed, the others are created; services and data types come before what refers to them, and data types
-that name each other are created first and get their fields right after. Names work where ids are asked for, fields may
-be short, and an endpoint or a function names its service under `service`, a workload its services under `services`.
-`functions`, `actors`, `workloads` and `flows` are keys as well. `--plan` shows what would happen and writes nothing.
+resource a key (`services`, `data-types` or `dataTypes`, `tables`, `endpoints`, `functions`, `connections` …) with a list
+of entries. An entry that exists by its name is changed, the others are created; what is referred to comes before what
+refers to it, whatever the order in the file. Names work where ids are asked for. A refused entry does not stop the
+others: the error at the end names every one. `--plan` shows what would happen and writes nothing.
 
 ```yaml
 services:
   - name: orders
     baseUrl: /orders
+    callers: [World]
+    flow: ordering
+databases:
+  - name: shop
+    kind: relational
+    services: [orders]
+tables:
+  - name: customers
+    columns: [id:uuid pk, email:text unique]
+  - name: orders
+    columns: [id:uuid pk, customer_id:uuid ref=customers, 'note:text?']
 data-types:
   - name: Order
-    fields: [id:STRING, total:DOUBLE, 'items:Item[]']
+    fields: [id:STRING, total:DOUBLE min=0, 'items:Item[]']
   - name: Item
-    fields: [sku:STRING, 'note:STRING?']
+    fields: [sku:STRING pattern=^[A-Z]+$, 'note:STRING?']
 endpoints:
-  - service: orders
-    name: List orders
-    method: GET
-    path: /orders
-  - service: orders
-    name: Place order
-    method: POST
-    path: /orders
-    bodyDatatypeId: Order
+  - {name: List orders, method: GET, path: /orders, response: '200 Order[]'}
+  - {name: Place order, method: POST, path: /orders, body: Order, response: 201 Order}
 ```
+
+- `resources`: a thing that is stored and served over HTTP, written once; see below.
+- `callers` says who may call: `World` (anyone), `Signed in`, an actor, or an element such as `'POST /orders'`. On a service
+  it holds for each of its endpoints in the file, on a resource or an endpoint for that one; `callers: []` keeps one closed.
+  Without callers an endpoint is closed.
+- `databases`: `services` names the services whose endpoints and functions read and write it. Each gets its connection.
+- `functions`: `input` and `output` name data types, `callers` what calls it (`['POST /orders']`).
+- `connections`: every other access, as `{from: 'POST /orders', to: stripe, flow: ordering}`; `access: read` toward a database.
+- `flow` names the flow the connections of an entry are drawn on, made when it is new. A resource has one of its own name, and
+  the endpoints below its path share it and its callers; a `flow` on the service is for the others.
+- Applying a file only adds connections. `genara model connections delete` takes one away.
+- `workloads`: `services` lists the services that run as one process.
+- `tables`: a column is `name:type`, `?` for nullable, then `pk`, `unique`, `ref=<table>` (a foreign key to its primary
+  key, or `ref=<table>.<column>`), `on-delete=cascade` (or `set-null`, `restrict`, `no-action`) or `default=<value>` (SQL; a bare word on a `text` column is quoted). A column as an object takes the same words as keys.
+- `data-types`: a field is `name:TYPE`, `[]` for a list, `?` for optional, then rules: `min` and `max` (the length of a
+  text, the value of a number, the items of a list), `format=email`, `nullable`, `pattern=…` as the last one, and the
+  constraints of `genara model schema fields`. An unknown rule is refused.
+- `enums`: `values: [open, paid]`; a field takes the enum as its type (`status:OrderStatus`), a column stays `text`.
+- `endpoints`: `body`, `params`, `query`, `headers` and `form` name data types; `response` is a status with a data type
+  (`201 Order`, `200 Order[]`, `204`), `responses` a list of them. A `:name` in the path needs no data type.
+- `service` and `database` name what an entry belongs to; they may be left out when there is exactly one.
+
+A resource stands for its table, its data types and its endpoints. They are written out before the file is applied, so the
+model holds only those and every plugin reads them as before:
+
+```yaml
+resources:
+  - name: article            # singular: the table articles, /articles and /articles/:id
+    fields:
+      - title:STRING min=1 max=100
+      - authorId:STRING ref=authors on-delete=cascade filter
+      - state:ArticleState default=draft readonly
+      - comments:INTEGER computed
+    unique: [authorId, title]
+    list: page
+```
+
+- It gives `ArticleInput`, `ArticleUpdate`, `Article`, `ArticleFilter` (for a filter or a page) and `ArticlePage`, and the endpoints `create article`,
+  `list articles`, `get article`, `update article` (PATCH) and `delete article`. `without: [update]` leaves some out.
+- A field is one of a data type, followed by `unique`, `ref=<table>`, `on-delete=…`, `default=<value>`, `filter` (the list can
+  be filtered by it), `fixed` (an update cannot change it), `readonly` (the service sets it) or `computed` (in the answer, no
+  column). A `pattern=` comes last. A list is no column: give it a table of its own.
+- The list answers an array; with `list: page` it answers `{ items, total }` and takes `limit` and `offset`.
+- `callers` and `flow` are those of its endpoints.
+- `path` replaces the plural of the name; `service` and `database` are needed when there is more than one.
+- An entry of the file with the name of a generated one replaces it, an endpoint also by its method and path.
+
+With `genara/nestjs` and `genara/prisma` the methods of these endpoints are written as well (option `standardMethods` of
+`genara/prisma`, on in a new project). It reads the model alone, so endpoints and tables written one by one get them too.
+
+The commands take the same lines: `--columns 'id:uuid pk'`, `--fields 'title:STRING min=1'`,
+`--response-data-types '201 Order'`.
 
 A change replaces what the entry gives: the fields of a data type are its whole list.
 

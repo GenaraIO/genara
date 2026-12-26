@@ -1,4 +1,4 @@
-import { primaryKeyOf, resolveColumnName, type Column, type ForeignKey, type Table, type TableIndex } from '@genara-io/model';
+import { primaryKeyOf, resolveColumnName, type Column, type Table, type TableIndex } from '@genara-io/model';
 import { findDefaultMember, type EnumPlan, type EnumUse, type Enums } from './enums.js';
 import { buildModelName, buildRelationName, isPrefixOf, planGroup, type Link } from './plan.js';
 

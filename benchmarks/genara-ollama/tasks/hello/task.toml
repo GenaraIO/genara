@@ -1,0 +1,35 @@
+schema_version = "1.4"
+multi_step_reward_strategy = "final"
+
+[task]
+name = "genara/hello"
+
+[metadata]
+benchTask = "hello"
+endpoints = 2
+resources = 0
+
+[environment]
+build_timeout_sec = 900
+cpus = 4
+memory_mb = 6144
+
+# Harbor 0.28 gives every step 600 s unless the step sets its own (harbor-framework/harbor#4791).
+[verifier]
+timeout_sec = 2400
+
+[agent]
+timeout_sec = 7200
+
+[[steps]]
+name = "build"
+
+[steps.verifier]
+timeout_sec = 2400
+
+[[steps]]
+name = "fix"
+min_reward = 1.0
+
+[steps.verifier]
+timeout_sec = 2400

@@ -18,10 +18,8 @@ describe('genara/fastapi on MINI_SPEC', () => {
     expect(store.list().filter((path) => path.startsWith('services/billing-api/')).sort()).toEqual([
       'services/billing-api/.env-example',
       'services/billing-api/.gitignore',
-      'services/billing-api/CLAUDE.md',
       'services/billing-api/README.md',
       'services/billing-api/app/__init__.py',
-      'services/billing-api/app/auth.py',
       'services/billing-api/app/main.py',
       'services/billing-api/app/routes.py',
       'services/billing-api/app/schemas.py',

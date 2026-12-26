@@ -5,6 +5,7 @@ import { backendOf, findProjectRoot, requireCredentials, requirePlatformProject,
 import { formatWarnings, putWarningsFirst } from '../../../packages/core/src/sync/render';
 import type { PluginWarning } from '../../../packages/core/src/plugins/plugin-warnings';
 import { runStudioJson } from '../../../packages/cli-kit/src/studio-link';
+import { formatPaths } from '../../../packages/cli-kit/src/group-lines';
 import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
 import { allowFormatCommands, formatHints, readFormatSetup, type FormatCommand } from '../../../packages/core/src/sync/formatter';
 
@@ -13,17 +14,33 @@ export type RunOutcome = { changed: number; written: string[]; deleted: string[]
 /** What one pull changed, from either backend: the lines below and the JSON of --json are the same for both. */
 type Applied = { written: string[]; deleted: string[]; merged: string[]; conflicts: string[] };
 
-/** The lines of a pull: each file once (a merged file is written too, and listed as merged), then the count. */
+// A service class of an app: services/<app>/src/<name>.service.ts or src/<name>/<name>.service.ts, not a client: shop.prisma.service.ts, prisma.service.ts.
+const SERVICE_FILE = /^(services\/[^/]+)\/src\/(?!prisma\.service\.ts$)(?:([^/.]+)\/\2|[^/.]+)\.service\.ts$/;
+
+/** Where the work goes on after a pull that wrote service classes for the logic: a line per app. */
+export function listNextSteps(written: string[]): string[] {
+  const byApp = new Map<string, string[]>();
+  for (const path of written) {
+    const app = SERVICE_FILE.exec(path)?.[1];
+    if (app) byApp.set(app, [...(byApp.get(app) ?? []), path]);
+  }
+  return [...byApp].map(([app, paths]) => {
+    const place = paths.length === 1 ? paths[0]! : `the ${paths.length} files ${app}/src/*/*.service.ts`;
+    return `next: write the logic in ${place}${written.includes(`${app}/README.md`) ? `; ${app}/README.md says what is generated and how to build, run and test` : ''}`;
+  });
+}
+
+/** The lines of a pull: each file once (a merged file is written too, and listed as merged; many share a line per folder), then the count. */
 export function printOutcome(result: Applied, hints: string[] = []): RunOutcome {
-  for (const path of result.written.filter((written) => !result.merged.includes(written))) console.log(`  written   ${path}`);
-  for (const path of result.deleted) console.log(`  deleted   ${path}`);
+  for (const line of formatPaths(result.written.filter((written) => !result.merged.includes(written)))) console.log(`  written   ${line}`);
+  for (const path of formatPaths(result.deleted)) console.log(`  deleted   ${path}`);
   for (const path of result.merged) console.log(`  merged    ${path} (your edits kept)`);
-  // An earlier run's .rej still counts: the clash is open until the file is merged and the .rej deleted.
+  // An earlier run's .rej still counts: the clash is open until genara resolve, or a person, removes it.
   for (const path of result.conflicts) console.log(`  conflict  ${path} (see ${path}.rej)`);
   const changed = result.written.length + result.deleted.length;
   console.log(`${changed || 'nothing'} changed${result.conflicts.length ? `, ${result.conflicts.length} conflict(s)` : ''}`);
   if (result.conflicts.length > 0) console.log(CONFLICT_HINT);
-  for (const line of hints) console.log(line);
+  for (const line of [...hints, ...listNextSteps(result.written)]) console.log(line);
   return { changed, written: result.written, deleted: result.deleted, merged: result.merged, conflicts: result.conflicts };
 }
 
@@ -44,7 +61,7 @@ type LocalRender = Applied & { ok: boolean; errors: string[]; logs: Record<strin
 
 /**
  * One sync of a local project: local-workspace renders it from the local database into its folder, the same way the
- * platform's render lands (edits kept, clashes as .rej files). What the plugins said comes first, then the files.
+ * platform's render lands (edits kept, clashes left open). What the plugins said comes first, then the files.
  */
 export async function runLocalOnce(root: string, render: (projectId: string) => Promise<{ code: number; answer: LocalRender | null }> = (projectId) => runStudioJson<LocalRender>(['render-project', '--project', projectId])): Promise<RunOutcome> {
   const state = requireProjectState(root);
@@ -75,7 +92,7 @@ export async function confirmFormatCommands(root: string, ask?: (commands: Forma
 /** Conflicts stay as `.rej` files; the run then ends with the conflict exit code. */
 export function assertNoConflicts(outcome: RunOutcome): void {
   if (outcome.conflicts.length === 0) return;
-  throw new CliError('conflict', `${outcome.conflicts.length} file(s) conflict; see the .rej files next to them`, 'Merge each .rej by hand, delete it, then run again.');
+  throw new CliError('conflict', `${outcome.conflicts.length} file(s) conflict; your version stayed there`, 'See each place with `genara conflicts`, finish it with `genara resolve <file> --take <n>`, `--theirs` or `--mine`, then run again.');
 }
 
 export async function runCommand(root: string): Promise<RunOutcome> {
