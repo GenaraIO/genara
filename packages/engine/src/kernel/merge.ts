@@ -1,4 +1,4 @@
-import { diffLines } from 'diff';
+import { diffArrays, diffLines } from 'diff';
 
 // A line with its terminator, or a last line without one.
 const LINE = /[^\n]*\n|[^\n]+$/g;
@@ -35,6 +35,13 @@ export type MergeClash = { start: number; base: string[]; mine: string[]; theirs
 
 export type MergeResult = { content: string; clashes: MergeClash[] };
 
+/** A run that replaces lines by as many others is one change per line, so an edit of one of them leaves the rest alone. */
+const splitByLine = (region: Region): Region[] => {
+  const count = region.end - region.start;
+  if (count < 2 || count !== region.newEnd - region.newStart) return [region];
+  return Array.from({ length: count }, (_, at) => ({ start: region.start + at, end: region.start + at + 1, newStart: region.newStart + at, newEnd: region.newStart + at + 1 }));
+};
+
 /** What a side made of the base lines [start, end), which hold all of the regions and no other change of that side. */
 function readSide(lines: string[], regions: Region[], shift: number, start: number, end: number): string[] {
   const first = regions[0];
@@ -43,44 +50,118 @@ function readSide(lines: string[], regions: Region[], shift: number, start: numb
   return lines.slice(first.newStart - (first.start - start), last.newEnd + (end - last.end));
 }
 
+/** Whether two changes meet: they share a line, one inserts inside the other, or both insert at one place. Side by side they do not. */
+function meets(left: { start: number; end: number }, right: { start: number; end: number }): boolean {
+  if (left.start === left.end && right.start === right.end) return left.start === right.start;
+  if (left.start === left.end) return right.start < left.start && left.start < right.end;
+  if (right.start === right.end) return left.start < right.start && right.start < left.end;
+  return Math.max(left.start, right.start) < Math.min(left.end, right.end);
+}
+
+// A word, or one other character that is no space.
+const TOKEN = /[\p{L}\p{N}_$]+|[^\p{L}\p{N}_$\s]/gu;
+
+/** The words of a text and the space in front of each; one more gap stands behind the last word. */
+function readWords(text: string): { words: string[]; gaps: string[] } {
+  const words: string[] = [];
+  const gaps: string[] = [];
+  let at = 0;
+  for (const match of text.matchAll(TOKEN)) {
+    gaps.push(text.slice(at, match.index));
+    words.push(match[0]);
+    at = match.index + match[0].length;
+  }
+  return { words, gaps: [...gaps, text.slice(at)] };
+}
+
+const isSame = (left: string[], right: string[]): boolean => left.length === right.length && left.every((word, index) => word === right[index]);
+
 /**
- * The three-way merge of git, by lines: a change only one side made is taken, the same change on both sides once. Where
- * they differ over the same or touching lines, the content keeps `mine` and the place is reported.
+ * The render over lines whose edit by hand only moved spaces and line breaks: its words, with the space of the edit
+ * wherever the two words around it are still neighbours. Null when either side is not that simple.
+ */
+function mergeSpace(base: string, mine: string, theirs: string): string | null {
+  const [old, own, next] = [readWords(base), readWords(mine), readWords(theirs)];
+  if (!isSame(old.words, own.words)) return null;
+  // The render changed no word either: what stands there is the choice of the person.
+  if (isSame(old.words, next.words)) return mine;
+  if (old.words.length === 0) return mine + theirs;
+  const gaps = [...next.gaps];
+  const isMoved = (gap: number): boolean => own.gaps[gap] !== old.gaps[gap];
+  let oldAt = 0;
+  let newAt = 0;
+  for (const part of diffArrays(old.words, next.words)) {
+    const count = part.value.length;
+    if (!part.added && !part.removed) {
+      for (let index = 1; index < count; index += 1) if (isMoved(oldAt + index)) gaps[newAt + index] = own.gaps[oldAt + index]!;
+    }
+    if (!part.added) oldAt += count;
+    if (!part.removed) newAt += count;
+  }
+  // The empty lines set in front of the place and behind it, unless the render took the place away.
+  if (next.words.length > 0) {
+    if (isMoved(0)) gaps[0] = own.gaps[0]!;
+    if (isMoved(old.words.length)) gaps[next.words.length] = own.gaps[old.words.length]!;
+  }
+  return next.words.map((word, index) => gaps[index]! + word).join('') + gaps[next.words.length]!;
+}
+
+/**
+ * The three-way merge, line by line and so finer than the one of git: a change only one side made is taken, also right
+ * beside one of the other side, and the same change on both sides once. Line breaks and spaces moved by hand stay and
+ * hold nothing up. Where both sides wrote different words into a line, the content keeps `mine` and the place is reported.
  */
 export function mergeLines(base: string, mine: string, theirs: string): MergeResult {
   const [baseLines, mineLines, theirLines] = [linesOf(base), linesOf(mine), linesOf(theirs)];
-  const [own, other] = [changedRegions(base, mine), changedRegions(base, theirs)];
+  const own = changedRegions(base, mine).flatMap(splitByLine);
+  const other = changedRegions(base, theirs).flatMap(splitByLine);
   const content: string[] = [];
   const clashes: MergeClash[] = [];
   let at = 0;
+  // The base line behind the last clash, while nothing followed it: clashes on neighbouring lines are one place.
+  let openUntil = -1;
   // How far a side has moved against the base behind its last region.
   let ownShift = 0;
   let otherShift = 0;
 
   while (own.length > 0 || other.length > 0) {
-    let start = Math.min(own[0]?.start ?? Infinity, other[0]?.start ?? Infinity);
-    let end = start;
     const [ownGroup, otherGroup]: [Region[], Region[]] = [[], []];
-    // Regions that meet belong together, also when they only touch: which of two inserts comes first is not known.
+    // Of two changes at one place the insert comes first: it stands in front of the line the other one changes.
+    const isOwnFirst = !other[0] || (own[0] !== undefined && (own[0].start - other[0].start || own[0].end - other[0].end) <= 0);
+    const first = isOwnFirst ? own.shift()! : other.shift()!;
+    (isOwnFirst ? ownGroup : otherGroup).push(first);
+    let { start, end } = first;
     for (let grew = true; grew; ) {
       grew = false;
       for (const [side, group] of [[own, ownGroup], [other, otherGroup]] as const) {
-        while (side[0] && side[0].start <= end) {
+        while (side[0] && meets(side[0], { start, end })) {
+          start = Math.min(start, side[0].start);
           end = Math.max(end, side[0].end);
           group.push(side.shift()!);
           grew = true;
         }
       }
     }
-    start = Math.min(start, end);
     content.push(...baseLines.slice(at, start));
     const mineText = readSide(mineLines, ownGroup, ownShift, start, end);
     const theirText = readSide(theirLines, otherGroup, otherShift, start, end);
-    if (otherGroup.length === 0 || mineText.join('') === theirText.join('')) content.push(...mineText);
+    const [ours, rendered] = [mineText.join(''), theirText.join('')];
+    if (otherGroup.length === 0 || ours === rendered) content.push(...mineText);
     else if (ownGroup.length === 0) content.push(...theirText);
     else {
-      clashes.push({ start: content.length, base: baseLines.slice(start, end), mine: mineText, theirs: theirText });
-      content.push(...mineText);
+      const spaced = mergeSpace(baseLines.slice(start, end).join(''), ours, rendered);
+      if (spaced !== null) content.push(...linesOf(spaced));
+      else {
+        const clash = { start: content.length, base: baseLines.slice(start, end), mine: mineText, theirs: theirText };
+        const before = clashes.at(-1);
+        if (before && openUntil === start && before.start + before.mine.length === content.length) {
+          before.base.push(...clash.base);
+          before.mine.push(...clash.mine);
+          before.theirs.push(...clash.theirs);
+        } else clashes.push(clash);
+        content.push(...mineText);
+        openUntil = end;
+      }
     }
     at = end;
     ownShift = ownGroup.length > 0 ? ownGroup.at(-1)!.newEnd - ownGroup.at(-1)!.end : ownShift;
