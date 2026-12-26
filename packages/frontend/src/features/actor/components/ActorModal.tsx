@@ -21,8 +21,12 @@ export default function ActorModal({ projectId, actor, onClose, onCreated }: Pro
 
   const save = async () => {
     const data = { name: name.trim(), ...(role.trim() ? { role: role.trim() } : {}) };
-    if (actor) await update.mutateAsync({ id: actor.id, data: { ...data, description: description.trim() || null } });
-    else onCreated?.(await create.mutateAsync({ ...data, ...(description.trim() ? { description: description.trim() } : {}) }));
+    if (actor) {
+      await update.mutateAsync({ id: actor.id, data: { ...data, description: description.trim() || null } });
+    } else {
+      const created = await create.mutateAsync({ ...data, ...(description.trim() ? { description: description.trim() } : {}) });
+      onCreated?.(created);
+    }
     return translate("connection", isEdit ? "actors.saved" : "actors.created", { name: data.name });
   };
   const title = t(isEdit ? "actors.editTitle" : "actors.newTitle");

@@ -39,8 +39,12 @@ export default function EventModal({ projectId, event, onClose, onCreated }: Pro
   const save = async () => {
     const data = { name: name.trim(), description: description.trim() || undefined, payloadDataTypeId };
     // A PATCH keeps what it does not receive, so an emptied description is sent empty.
-    if (event) await update.mutateAsync({ id: event.id, data: { ...data, description: description.trim() } });
-    else onCreated?.(await create.mutateAsync(data));
+    if (event) {
+      await update.mutateAsync({ id: event.id, data: { ...data, description: description.trim() } });
+    } else {
+      const created = await create.mutateAsync(data);
+      onCreated?.(created);
+    }
     return translate("event", isEdit ? "toast.saved" : "toast.created", { name: data.name });
   };
   const canSave = name.trim() !== "" && payloadDataTypeId !== "" && !form.isSubmitting;
