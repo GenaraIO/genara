@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { layeredLayout, ONE_WAY_TYPES, placeMissingPositions, type ElementRef } from '@genara-io/model';
 import { getDb } from '../../db';
 import { recordVersion, transact } from '../../history';
-import { addConnectionToGraph, buildCanvasState, edgeConnectionId, fromRef, readFlowGraph, toRef, type FlowGraph } from '../../modeling/flow-graph';
+import { addConnectionToGraph, edgeConnectionId, fromRef, readFlowGraph, toRef, type FlowGraph } from '../../modeling/flow-graph';
 import { buildFlowSnapshot, buildFlowView } from '../../modeling/views';
 import { createFlowSchema, flowAddSchema, flowCanvasSchema, updateFlowSchema } from '../../schemas/flow';
 import type { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
@@ -236,10 +236,6 @@ export async function handleFlows(request: ApiRequest, project: ProjectRow): Pro
       return row ? ok({ ...readFlowGraph(row), version: row.canvas_version }) : notFound(NOT_FOUND);
     }
     return method === 'PUT' ? saveCanvas(project, id, request) : null;
-  }
-  if (nested === 'state' && method === 'GET') {
-    const row = await findFlow(project.id, id);
-    return row ? ok({ state: buildCanvasState(readFlowGraph(row)) }) : notFound(NOT_FOUND);
   }
   if (nested === 'connections') {
     if (!connectionId && method === 'POST') return addToFlow(project, id, request);

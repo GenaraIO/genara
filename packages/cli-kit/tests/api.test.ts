@@ -179,6 +179,18 @@ test('names the failing plugin of a render, even when the body is long', async (
   expect(pickErrorHint('sync', 422, 'ERR_RENDER_FAILED')).toContain('lines above');
 });
 
+test('says why a render crashed when no plugin line does', async () => {
+  const { formatErrorBody } = await import('../src/platform');
+  const format = (params: unknown) => formatErrorBody(JSON.stringify({ code: 'ERR_RENDER_FAILED', params })).text;
+  const missing = "Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@genara-io/sdk' imported from /tmp/job/dist/plugin.js";
+  const stderr = `node:internal/modules/package_json_reader:331\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\n        ^\n\n${missing}\n    at Object.getPackageJSONURL (node:internal)\n\nNode.js v24.1.0\n`;
+  expect(format({ plugins: [], logs: {}, crashed: 'crashed (exit 1)', stderr })).toBe(`ERR_RENDER_FAILED\n  crashed (exit 1): ${missing}`);
+  expect(format({ crashed: 'crashed (signal SIGABRT)', stderr: '<--- Last few GCs --->\nFATAL ERROR: Reached heap limit\n 1: 0x1 node\n' })).toBe('ERR_RENDER_FAILED\n  crashed (signal SIGABRT): FATAL ERROR: Reached heap limit');
+  expect(format({ crashed: 'crashed (exit 1)', stderr: 'The plugins wrote too much to disk.\n' })).toBe('ERR_RENDER_FAILED\n  crashed (exit 1): The plugins wrote too much to disk.');
+  expect(format({ crashed: 'timeout' })).toBe('ERR_RENDER_FAILED\n  timeout');
+  expect(format({ crashed: 7, stderr })).toBe('ERR_RENDER_FAILED');
+});
+
 test('says which address answered with something that is not JSON', async () => {
   const { fetchProject } = await import('../src/platform');
   const realFetch = globalThis.fetch;

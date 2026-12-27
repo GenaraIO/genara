@@ -5,9 +5,9 @@ import type { Spec } from './spec';
 /** One environment key of the service; a secret or file variable stays out of `repr(settings)`. */
 export type Setting = { key: string; secret: boolean };
 
-/** The service's variables as environment keys, each once, sorted; a key is secret if any of its variables is. */
-export function collectSettings(spec: Spec, serviceId: string): Setting[] {
-  const secrets = new Map<string, boolean>();
+/** The service's variables and `more` keys as environment keys, each once, sorted; a key is secret if any of its variables is. */
+export function collectSettings(spec: Spec, serviceId: string, more: string[] = []): Setting[] {
+  const secrets = new Map<string, boolean>(more.map((key) => [key, false]));
   for (const association of Object.values(spec.variableServiceAssociations)) {
     const variable = association.serviceId === serviceId ? spec.variables[association.variableId] : undefined;
     if (variable === undefined) continue;

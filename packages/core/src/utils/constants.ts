@@ -18,28 +18,28 @@ export type SocialProvider = "google" | "keycloak" | "github";
 export const API_ENDPOINTS = {
   PROJECT: {
     CREATE: "/",
-    IMPORT: "/import",
     LIST: "/",
     GET: (id: string) => `/${id}`,
     DELETE: (id: string) => `/${id}`,
-    BY_SLUG: (slug: string) => `/by-slug/${encodeURIComponent(slug)}`,
-    SLUG: (projectId: string) => `/${projectId}/slug`,
     // project-service's undelete (clears deletedAt), not history-service's version restore.
     RESTORE: (projectId: string) => `/${projectId}/restore`,
     DUPLICATE: (projectId: string) => `/${projectId}/duplicate`,
     TRASH: "/trash",
-    DEFAULTS: "/defaults",
     PURGE: (projectId: string) => `/${projectId}/purge`,
     UPDATE: (id: string) => `/${id}`,
     SLUG_AVAILABILITY: (id: string) => `/${id}/slug-availability`,
+  },
+  // project-local: what only a copy on this computer knows, asked under its own base address.
+  PROJECT_LOCAL: {
+    BY_SLUG: (slug: string) => `/by-slug/${encodeURIComponent(slug)}`,
+    SLUG: (projectId: string) => `/${projectId}/slug`,
+    DEFAULTS: "/defaults",
   },
   // Readable views of the one connection graph: deleting a flow or an edge takes no access away.
   FLOWS: {
     LIST: (projectId: string) => `/${projectId}/flows`,
     ITEM: (projectId: string, id: string) => `/${projectId}/flows/${id}`,
     PALETTE: (projectId: string) => `/${projectId}/flows/palette`,
-    // The saved canvas as a Yjs state, base64 in json.
-    STATE: (projectId: string, id: string) => `/${projectId}/flows/${id}/state`,
     // Saving creates the connections its new edges stand for.
     CANVAS: (projectId: string, id: string) => `/${projectId}/flows/${id}/canvas`,
     LAYOUT: (projectId: string, id: string) => `/${projectId}/flows/${id}/layout`,

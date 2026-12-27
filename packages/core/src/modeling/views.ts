@@ -6,6 +6,7 @@ import type { CollectionResponse } from '../schemas/collection';
 import type { EnumResponse } from '../schemas/enum';
 import type { TableResponse } from '../schemas/table';
 import type { Actor, Flow, Workload } from '../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
+import { databaseKinds, documentValidations, enumKinds, readVariableKind } from './enum-values';
 import { buildFlowContent, readFlowGraph, type ConnectionRow, type RefLabels } from './flow-graph';
 
 // The shapes the UI reads (camelCase, ISO dates); they are also the snapshots the history keeps.
@@ -120,7 +121,7 @@ export const buildEnumView = (row: EnumDefinition): EnumResponse => ({
   id: row.id,
   name: row.name,
   description: row.description,
-  kind: row.kind as EnumResponse['kind'],
+  kind: enumKinds.toValue(row.kind),
   members: row.members as EnumResponse['members'],
   createdAt: row.created_at.toISOString(),
   updatedAt: row.updated_at.toISOString(),
@@ -131,9 +132,9 @@ export const buildDatabaseSnapshot = (row: Database) => ({
   id: row.id,
   name: row.name,
   description: row.description,
-  kind: row.kind,
+  kind: databaseKinds.toValue(row.kind),
   engine: row.engine,
-  ...(row.validation ? { validation: row.validation } : {}),
+  ...(row.validation ? { validation: documentValidations.toValue(row.validation) } : {}),
   createdAt: row.created_at.toISOString(),
   updatedAt: row.updated_at.toISOString(),
 });
@@ -167,14 +168,14 @@ export type RuleSetUsageView = { fieldId: string; fieldName: string; dataTypeId:
 
 // A masked value is never stored and a secret or file has none; the view says null for them whatever a column holds.
 export const buildEnvironmentVariableView = (row: EnvironmentVariables & { variable_service_association: VariableServiceAssociation[] }) => {
-  const hasValue = row.kind === 'plaintext' && !row.masked;
+  const hasValue = row.kind === 'Plaintext' && !row.masked;
   const links = [...row.variable_service_association].sort((a, b) => a.service_id.localeCompare(b.service_id));
   return {
     id: row.id,
     key: row.key,
     value: hasValue ? row.value : null,
-    kind: (row.kind === 'secret' || row.kind === 'file' ? row.kind : 'plaintext') as 'plaintext' | 'secret' | 'file',
-    ...(row.kind === 'file' && row.file_name ? { fileName: row.file_name } : {}),
+    kind: readVariableKind(row.kind),
+    ...(row.kind === 'File' && row.file_name ? { fileName: row.file_name } : {}),
     masked: row.masked,
     appliesToFutureServices: row.applies_to_future_services,
     serviceIds: links.map((link) => link.service_id),
@@ -190,19 +191,24 @@ export const buildEnvironmentVariableSnapshot = (row: EnvironmentVariables & { v
   return rest;
 };
 
-export const buildRuleSetSnapshot = (row: RuleSet) => ({
+/** What a rule set is read with: the field names it is suggested for. */
+export const includeSuggestions = { rule_set_suggestion: { select: { field_name: true }, orderBy: { field_name: 'asc' } } } as const;
+
+export type RuleSetRow = RuleSet & { rule_set_suggestion: { field_name: string }[] };
+
+export const buildRuleSetSnapshot = (row: RuleSetRow) => ({
   id: row.id,
   projectId: row.project_id,
   name: row.name,
   fieldType: row.field_type,
   description: row.description,
   constraints: row.constraints ?? {},
-  suggestFor: Array.isArray(row.suggest_for) ? (row.suggest_for as string[]) : [],
+  suggestFor: row.rule_set_suggestion.map((entry) => entry.field_name),
   createdAt: row.created_at.toISOString(),
   updatedAt: row.updated_at.toISOString(),
 });
 
-export const buildRuleSetView = (row: RuleSet, usedBy: RuleSetUsageView[]) => ({ ...buildRuleSetSnapshot(row), usedBy });
+export const buildRuleSetView = (row: RuleSetRow, usedBy: RuleSetUsageView[]) => ({ ...buildRuleSetSnapshot(row), usedBy });
 
 export const buildExternalToolSnapshot = (row: ExternalTool) => ({
   id: row.id,
@@ -241,17 +247,20 @@ export const buildActorView = (row: Actor) => ({
   id: row.id,
   name: row.name,
   description: row.description,
-  identity: row.identity_kind === 'role' ? { kind: 'role' as const, role: row.role ?? '' } : { kind: row.identity_kind as 'public' | 'authenticated' },
-  builtIn: BUILT_IN_ACTOR_KINDS.includes(row.identity_kind),
+  identity: row.identity === 'role' ? { kind: 'role' as const, role: row.role ?? '' } : { kind: row.identity as 'public' | 'authenticated' },
+  builtIn: BUILT_IN_ACTOR_KINDS.includes(row.identity),
   createdAt: row.created_at.toISOString(),
   updatedAt: row.updated_at.toISOString(),
 });
 
-export const buildWorkloadView = (row: Workload) => ({
+/** What a workload is read with: the services that run in it. */
+export const includeServices = { workload_service: { select: { service_id: true }, orderBy: { service_id: 'asc' } } } as const;
+
+export const buildWorkloadView = (row: Workload & { workload_service: { service_id: string }[] }) => ({
   id: row.id,
   name: row.name,
   description: row.description,
-  serviceIds: Array.isArray(row.service_ids) ? row.service_ids.filter((id): id is string => typeof id === 'string') : [],
+  serviceIds: row.workload_service.map((entry) => entry.service_id),
   createdAt: row.created_at.toISOString(),
   updatedAt: row.updated_at.toISOString(),
 });

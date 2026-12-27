@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/envoy",
-  "version": "0.22.0",
+  "version": "0.24.0",
   "displayName": "Front door (Envoy)",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -16,8 +16,7 @@
   "main": "src/apply.ts",
   "ownedPaths": [
     "deployment-config/app/templates/edge-proxy.yaml",
-    "deployment-config/app/values-edge.yaml",
-    "deployment-config/app/GENESIS-CHECKLISTE.md"
+    "deployment-config/app/values-edge.yaml"
   ],
   "dependencies": {
     "genara/helm": "^1.23.0"

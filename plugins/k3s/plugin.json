@@ -1,11 +1,11 @@
 {
   "manifestVersion": 2,
   "id": "genara/k3s",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "displayName": "k3s",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
-  "description": "Provisions machines and the k3s cluster as an OpenTofu root under operator-config/remote-server, plus the ordered genesis checklist GENESIS.md at the repository root.",
+  "description": "Provisions machines and the k3s cluster as an OpenTofu root under operator-config/remote-server. The address of the server and the path of the SSH key are its variables.",
   "vendor": "Genara",
   "category": "infrastructure",
   "engines": { "genara": "^2.7.0", "spec": "^13.0.0" },
@@ -15,9 +15,7 @@
     "operator-config/remote-server/variables.tf",
     "operator-config/remote-server/nodes.tf",
     "operator-config/remote-server/main.tf",
-    "operator-config/remote-server/outputs.tf",
-    "operator-config/remote-server/terraform.tfvars.example",
-    "GENESIS.md"
+    "operator-config/remote-server/outputs.tf"
   ],
   "dependencies": {},
   "extends": {},

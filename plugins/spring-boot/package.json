@@ -1,6 +1,6 @@
 {
   "name": "@genara/spring-boot",
-  "version": "0.10.0",
+  "version": "0.14.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,7 +14,9 @@
   },
   "devDependencies": {
     "@genara-io/engine": "workspace:^",
+    "@genara-io/model": "workspace:^",
     "@genara-io/plugin-testing": "workspace:^",
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "jose": "^6.3.1"
   }
 }

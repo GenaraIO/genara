@@ -153,13 +153,6 @@ describe('genara/pgvector', () => {
     expect(sql.endsWith('\n')).toBe(true);
   });
 
-  it('appends its section to the checklist once', async () => {
-    const store = new MemoryStore();
-    await runStack(store, stack(withTool(false)));
-    await runStack(store, stack(withTool(false)));
-    expect(store.read(`${CHART_ROOT}/GENESIS-CHECKLISTE.md`)!.split('## pgvector (genara/pgvector)').length).toBe(2);
-  });
-
   it('refuses an endpoint key pgvector does not have', async () => {
     const specData = connect(withTool(false), [ep('e-1'), tool('t-vec', 'grpc')]);
     const result = await runStack(new MemoryStore(), stack(specData as unknown as ProjectSpecification));

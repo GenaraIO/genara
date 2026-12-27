@@ -5,7 +5,7 @@ import type { CreateDatabase } from '../../dto/create-database.dto';
 import type { DatabaseView } from '../../dto/database-view.dto';
 import type { DeleteQuery } from '../../dto/delete-query.dto';
 import type { UpdateDatabase } from '../../dto/update-database.dto';
-import { RecordService } from '../../history-service/record/record.service';
+import { RecordService } from '../../history-local/record/record.service';
 import { LocalDbPrismaService } from '../../local-db.prisma.service';
 import { ProjectDbPrismaService } from '../../project-db.prisma.service';
 

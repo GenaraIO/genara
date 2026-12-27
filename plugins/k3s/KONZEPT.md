@@ -1,6 +1,6 @@
 # genara/k3s — Konzept
 
-Maschinen und k3s-Cluster als OpenTofu-Root plus Genesis-Checkliste. Setzt `terraform-node` fort (1.12.0, dann
+Maschinen und k3s-Cluster als OpenTofu-Root. Setzt `terraform-node` fort (1.12.0, dann
 kurz Teil `cluster` von `opentofu`). Eigenes Plugin seit 2026-12-10 (Raphael: „k3s gehört nicht in opentofu“).
 
 > Herleitung des Plugins. Seit 2026-08-25 implementiert (src/ + tests/). Tier 5 (Infrastruktur).
@@ -14,17 +14,26 @@ Das Plugin erzeugt den OpenTofu-Root für Maschine und Cluster des generierten P
 Die wichtigste Erkenntnis der Quelle gehört gleich dazu:
 Die Bootstrap-Sequenz dieses Repos ist bewusst eine geordnete Folge von SKRIPTEN MIT MENSCH IN DER SCHLEIFE.
 Sie ist kein durchlaufender Apply.
-Das Plugin generiert deshalb zwei Dinge verschiedener Natur:
+Das Plugin generiert den deklarativen Teil: den Tofu-Root. Die Schritte dazwischen stehen hier, nicht im Generat.
+Das Generat enthielt bis 1.16.0 eine `GENESIS.md` und eine `terraform.tfvars.example`. Beide sind weg (Raphael, 2026-12-27).
 
-1. den Tofu-Root (deklarativ, applybar),
-2. **eine geordnete Genesis-CHECKLISTE als Dokument**. Sie ist das Äquivalent der Skripte 0–7.
-   Sie nennt auch, was zwischen den Schritten von außen kommen muss.
+## Reihenfolge beim Hochziehen (META-TEMPLATE §5.3)
 
-## Der imperative Rest ist nicht generierbar (META-TEMPLATE §5.3)
+Vorher liefert ein Mensch: SSH-Schlüsselpaar, Maschine und DNS der Basis-Domain.
+Setze `server_ip` und `ssh_private_key_path` in `terraform.tfvars`, nur Pfade und Namen, nie Schlüssel oder Token.
 
-Das sind die Genesis-Seeds: `bao operator init`, Shamir-Shares, ACME-Account-Key, GitLab-PATs und arm64-Image-Builds.
-Die Checkliste benennt sie („diese N Werte musst du von außen zuführen"). Code erzeugt sie nicht.
-Die Hausregeln gelten im Generat weiter: Unseal nie unbeaufsichtigt, auch nicht in CI oder einem Provisioner.
+1. **Host und Cluster:** Führe `tofu init` und `tofu apply` in `operator-config/remote-server/` aus.
+   Die Kernel-Limits stehen vor dem ersten k3s-Start. Der Kubelet startet seinen CSI-Watcher genau einmal.
+   Spätere Limits heilen einen laufenden Node nicht. Er braucht einen Neustart.
+2. **Netz:** Der Cluster startet bewusst ohne CNI. Installiere es jetzt. Bis dahin bleiben die Nodes `NotReady`.
+3. **Warten:** Nodes werden `Ready`, Zertifikate werden ausgestellt. Ohne diesen Schritt scheitert Schritt 4 mit einem Zertifikatsfehler.
+4. **Secret-Store initialisieren und entsiegeln:** Das läuft nie unbeaufsichtigt, auch nicht in CI oder einem Provisioner.
+   `operator init` zeigt Unseal-Shares und Recovery-Keys genau einmal. Ein Mensch bestätigt, dass sie gesichert sind.
+   Behalte das Transit-Root-Token. Ohne es bleibt nur Break-Glass.
+5. **Identity-Provider:** Lege den ersten Menschen an und gib ihm eine Gruppe. Ohne Gruppe hat ein Konto keine Rechte.
+6. **GitOps:** Registriere das Repo und seine Credentials (`plugins/argocd/KONZEPT.md`, `plugins/opentofu/KONZEPT.md`).
+7. **Prüfen:** Miss den Cluster, bevor du ihn für fertig erklärst.
+   Ist der Secret-Store versiegelt, scheitert der Login mit einem scheinbaren Zertifikatsproblem. Entsiegle zuerst, urteile danach.
 
 ## Beziehungen
 
@@ -33,14 +42,12 @@ Die Hausregeln gelten im Generat weiter: Unseal nie unbeaufsichtigt, auch nicht 
 
 ## Schreibt / ändert
 
-- Schreibt das Äquivalent von `operator-config/remote-server/`: nodes.tf, bootstrap.tf, sysctl/binfmt-Provisioning
-  und ein `terraform.tfvars`-GERÜST (Pfade und Namen, **niemals Werte**).
+- Schreibt das Äquivalent von `operator-config/remote-server/`: nodes.tf, main.tf und sysctl-Provisioning.
   `*.auto.tfvars` mit echten Werten bleiben git-ignored (Hausregel).
-- Schreibt `GENESIS.md` an der Repo-Wurzel mit der Schrittfolge, inklusive der Warteschritte.
 
 ## Namens-Idempotenz (§5.2)
 
-`cluster_name` adressiert Zustand (kubeconfig-Einträge).
+`cluster_name` adressiert Zustand (kubeconfig-Einträge). Der Default ist der Slug des Projekts.
 Das ist die Fehlerklasse aus known-gaps #17: Bei gleichem Namen verschwindet ein Eintrag lautlos.
 Der Spec-Schlüssel ist stabil. Ein Umbenennen erzeugt einen Hinweis.
 

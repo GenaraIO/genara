@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../db';
 import { recordVersion, transact } from '../history';
+import type { HttpMethod } from '../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { ModelingError } from './errors';
 import { buildEndpointView } from './views';
 
@@ -30,6 +31,8 @@ export function parseResponseLines(text: string): ResponseInput[] {
   return responses;
 }
 
+const isHttpMethod = (method: string): method is HttpMethod => (HTTP_METHODS as readonly string[]).includes(method);
+
 export type NewEndpoint = {
   name: string;
   method: string;
@@ -47,12 +50,13 @@ export async function createEndpoint(projectId: string, serviceId: string, input
   const name = input.name.trim();
   const path = input.path.trim();
   if (name === '' || name.length > NAME_MAX) throw new ModelingError(`The name needs 1 to ${NAME_MAX} characters.`);
-  if (!(HTTP_METHODS as readonly string[]).includes(input.method)) throw new ModelingError('Unknown HTTP method.');
+  const { method } = input;
+  if (!isHttpMethod(method)) throw new ModelingError('Unknown HTTP method.');
   if (path.length > PATH_MAX || !PATH_PATTERN.test(path)) throw new ModelingError('The path starts with / and writes each parameter as its own :name segment; braces are not allowed.');
-  if ((input.body || input.form) && !BODY_METHODS.includes(input.method)) throw new ModelingError('Only POST, PUT and PATCH take a body or a form.');
+  if ((input.body || input.form) && !BODY_METHODS.includes(method)) throw new ModelingError('Only POST, PUT and PATCH take a body or a form.');
   const db = getDb();
   if (!(await db.service.findFirst({ where: { id: serviceId, project_id: projectId }, select: { id: true } }))) throw new ModelingError('Service not found.');
-  if (await db.endpoint.findFirst({ where: { service_id: serviceId, method: input.method, path }, select: { id: true } })) throw new ModelingError('This service has that method and path already.');
+  if (await db.endpoint.findFirst({ where: { service_id: serviceId, method, path }, select: { id: true } })) throw new ModelingError('This service has that method and path already.');
 
   const types = await db.dataType.findMany({ where: { project_id: projectId }, select: { id: true, name: true } });
   const idByName = new Map(types.map((row) => [row.name, row.id]));
@@ -65,7 +69,7 @@ export async function createEndpoint(projectId: string, serviceId: string, input
   const now = new Date();
   const endpointId = randomUUID();
   const row = {
-    id: endpointId, project_id: projectId, service_id: serviceId, name, method: input.method, path,
+    id: endpointId, project_id: projectId, service_id: serviceId, name, method, path,
     description: input.description?.trim() || null,
     path_param_datatype_id: resolve(input.pathParam), query_param_datatype_id: resolve(input.queryParam),
     body_datatype_id: resolve(input.body), header_datatype_id: resolve(input.header), form_datatype_id: resolve(input.form),

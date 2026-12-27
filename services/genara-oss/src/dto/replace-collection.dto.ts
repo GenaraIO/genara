@@ -1,4 +1,7 @@
-import { IsString, ValidateIf, IsBoolean, IsArray } from 'class-validator';
+import { IsString, ValidateIf, IsBoolean, IsArray, IsObject, ValidateNested } from 'class-validator';
+import { CollectionField } from './collection-field.dto';
+import { Type } from 'class-transformer';
+import { CollectionIndex } from './collection-index.dto';
 
 
 export class ReplaceCollection {
@@ -12,8 +15,14 @@ export class ReplaceCollection {
   dataTypeId?: string;
   @IsBoolean()
   timestamps: boolean;
+  @Type(() => CollectionField)
   @IsArray()
-  fields: unknown[];
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  fields: CollectionField[];
+  @Type(() => CollectionIndex)
   @IsArray()
-  indexes: unknown[];
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  indexes: CollectionIndex[];
 }

@@ -13,6 +13,7 @@ import { CanDelete } from '../../dto/can-delete.dto';
 import { CreateEvent } from '../../dto/create-event.dto';
 import { DeleteQuery } from '../../dto/delete-query.dto';
 import { EventView } from '../../dto/event-view.dto';
+import { SuccessResult } from '../../dto/success-result.dto';
 import { UpdateEvent } from '../../dto/update-event.dto';
 import { EventsService } from './events.service';
 
@@ -46,7 +47,7 @@ export class EventsController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
     @Query() query: DeleteQuery,
-  ): Promise<EventView> {
+  ): Promise<SuccessResult> {
     return this.events.deleteEvent(projectId, id, query);
   }
 

@@ -9,13 +9,20 @@ const field = (id: string, parent: string, name: string, dataTypeId: string, des
   [id]: { id, name, parentDataTypeId: parent, dataTypeId, description, isRequired: false, isArray: false, createdAt: `2026-01-01T00:00:0${id.slice(-1)}.000Z`, updatedAt: at, ...extra },
 });
 
-/** A command line service with two commands and a REST service with a nested resource. */
+/** The connections of a function with endpoints. */
+export const connect = (functionId: string, endpointIds: string[]) =>
+  Object.fromEntries(endpointIds.map((id) => [`${functionId}-${id}`, { id: `${functionId}-${id}`, projectId: 'p', from: { type: 'function', id: functionId }, to: { type: 'endpoint', id }, createdAt: at, updatedAt: at }])) as never;
+
+/** A command line service with its own commands, one whose function calls a REST service, and that service with a nested resource. */
 export const SPEC: Partial<ProjectSpecification> = {
   name: 'Tools',
   services: {
     cli: { id: 'cli', name: 'tool-cli', baseUrl: '/tool-cli', createdAt: at, updatedAt: at },
+    shop: { id: 'shop', name: 'shop-cli', baseUrl: '/shop-cli', createdAt: at, updatedAt: at },
     api: { id: 'api', name: 'shop-service', baseUrl: '/shop-service', createdAt: at, updatedAt: at },
   } as never,
+  functions: { calls: { id: 'calls', serviceId: 'shop', name: 'Shop as commands', createdAt: at, updatedAt: at } } as never,
+  connections: connect('calls', ['e3', 'e4', 'e5', 'e6', 'e7', 'e9']),
   dataTypes: {
     packArgs: { id: 'packArgs', name: 'PackArgs', createdAt: at, updatedAt: at },
     orderBody: { id: 'orderBody', name: 'OrderBody', createdAt: at, updatedAt: at },
@@ -43,7 +50,7 @@ export const SPEC: Partial<ProjectSpecification> = {
     e8: { id: 'e8', serviceId: 'cli', name: 'genara plugin', method: 'POST', path: '/plugin', description: 'Lists the plugins.\nExamples:\n  tool plugin' },
     e9: { id: 'e9', serviceId: 'api', name: 'updateOrder', method: 'PATCH', path: '/:shopId/orders/:id', bodyDatatypeId: 'orderPatch' },
   } as never,
-  plugins: [{ id: 'genara/commander', version: '0.2.0', enabled: true, serviceIds: ['cli'], configuration: { rules: {}, options: { clients: [{ name: 'shop-cli', serviceIds: ['api'] }], binPrefix: '' } } }] as never,
+  plugins: [{ id: 'genara/commander', version: '0.2.0', enabled: true, serviceIds: ['cli', 'shop'], configuration: { rules: {}, options: { binPrefix: '' } } }] as never,
 };
 
 const parsed = parseManifestV2(manifestJson);
@@ -52,6 +59,6 @@ export const MANIFEST = parsed.manifest;
 
 export const stack = (specData: Partial<ProjectSpecification> = SPEC): StackInput => ({
   plugins: [{ manifest: MANIFEST, module }],
-  services: [{ id: 'cli' }, { id: 'api' }, { id: 'srv' }, { id: 'own' }],
+  services: [{ id: 'cli' }, { id: 'shop' }, { id: 'api' }, { id: 'srv' }, { id: 'own' }],
   specData,
 });

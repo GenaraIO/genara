@@ -24,7 +24,7 @@ description: |-
 
   Values the PLATFORM injects at sync time and that are deliberately empty here:
   \`domain\` and \`trustDomain\`. They belong to the cluster, not to the project, and a literal
-  default would drift the moment the chart is deployed anywhere else. See GENESIS-CHECKLISTE.md.
+  default would drift the moment the chart is deployed anywhere else.
 type: application
 version: 0.1.0
 appVersion: "0.1.0"
@@ -102,6 +102,12 @@ const workloadEntry = (workload: Workload, graph: Graph): string => {
   return lines.join('\n');
 };
 
+/** Top-level key and its entries; an entry without a value is left out. */
+const block = (key: string, entries: Record<string, string | undefined>): string =>
+  [`${key}:`, ...Object.entries(entries).flatMap(([name, value]) => (value ? [`  ${name}: ${value}`] : []))].join('\n');
+
+const quote = (value: string | undefined): string | undefined => (value ? JSON.stringify(value) : undefined);
+
 export const VALUES_YAML = (graph: Graph): string => `# Generated from the project specification. Edit the SPEC, not this file: a hand edit here is
 # reported as a conflict on the next generation rather than being overwritten, but it also has no
 # upstream — the next person reading the spec will not see it.
@@ -120,23 +126,19 @@ trustDomain: ""
 # the SPIFFE DNS names that become database users), so it comes from the one stable spec key.
 namespace: ${graph.namespace}
 
-image:
-  registry: ""
-  tag: latest
-  pullPolicy: Always
-
-# Empty = no imagePullSecrets. The secret itself is a genesis seed, see GENESIS-CHECKLISTE.md.
-imagePullSecret: ""
-
-gateway:
-  name: ""
-  namespace: ""
-  tls: true
-
-# Environment every workload receives. Set OTEL_EXPORTER_OTLP_ENDPOINT here to send telemetry;
-# the namespace then carries genara.io/otlp-client, which the platform collector admits.
-globalEnv: {}
-
+${block('image', { registry: quote(graph.platform.imageRegistry), tag: 'latest', pullPolicy: 'Always' })}
+${graph.platform.imagePullSecret ? `
+# The dockerconfigjson Secret in this namespace every workload pulls its image with.
+imagePullSecret: ${JSON.stringify(graph.platform.imagePullSecret)}
+` : ''}
+# The platform gateway the routes attach to; without a name no route is rendered.
+${block('gateway', { name: quote(graph.platform.gatewayName), namespace: quote(graph.platform.gatewayNamespace), tls: 'true' })}
+${graph.platform.otlpEndpoint ? `
+# Environment every workload receives. With an OTLP endpoint in it the namespace carries
+# genara.io/otlp-client, which the platform collector admits.
+globalEnv:
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${JSON.stringify(graph.platform.otlpEndpoint)}
+` : ''}
 # How each workload's secrets reach its container: { <name>: { mode: env | file } }. Written by the
 # delivery plugin (genara/openbao) into values-secrets.yaml, not here. Empty means a
 # workload that declares secrets gets none — reported at generation time, not discovered in the pod.
@@ -155,10 +157,6 @@ ${graph.workloads
 # The front door, when genara/envoy is in the stack (values-edge.yaml): one HTTPRoute for
 # the project host then lands on edge.frontDoor, and the per-workload routes are not rendered.
 edge: {}
-
-# Extra named TCP ports per workload, set by hand in a values file; no catalog plugin writes them
-# today: <workload>: [{ name, port }]. Each becomes a container port and a Service port.
-extraPorts: {}
 
 # Secret files per workload, written by a secrets plugin (genara/openbao) into its
 # values file: <workload>: [{ key, fileName, path }]. Each is mounted from the Secret
@@ -219,7 +217,7 @@ export const HELPERS_TPL = `{{/*
 {{- define "genara.image" -}}
 {{- $root := .root -}}{{- $w := .workload -}}
 {{- $digest := index ($root.Values.digests | default dict) $w.name | default "" -}}
-{{- $path := ternary (printf "%s/%s" $root.Values.image.registry $w.name) $w.name (ne $root.Values.image.registry "") -}}
+{{- $path := ternary (printf "%s/%s" $root.Values.image.registry $w.name) $w.name (not (empty $root.Values.image.registry)) -}}
 {{- if $digest -}}
 {{ $path }}@{{ $digest }}
 {{- else -}}
@@ -230,7 +228,7 @@ export const HELPERS_TPL = `{{/*
 {{/* Host of an exposed workload. Fails loudly rather than rendering a route to nowhere. */}}
 {{- define "genara.host" -}}
 {{- $root := .root -}}{{- $w := .workload -}}
-{{- if not $root.Values.domain }}{{- fail "domain is empty: the platform must inject it (GENESIS-CHECKLISTE.md)" }}{{- end -}}
+{{- if not $root.Values.domain }}{{- fail "domain is empty: the platform injects it at sync time as a Helm parameter (option domain of genara/argocd)" }}{{- end -}}
 {{ $w.name }}.{{ $root.Values.domain }}
 {{- end -}}
 
@@ -321,8 +319,7 @@ metadata:
     pod-security.kubernetes.io/warn: restricted
     genara.io/managed: "true"
     genara.io/gateway-ingress: "true"
-    {{- $otlp := (.Values.globalEnv | default dict).OTEL_EXPORTER_OTLP_ENDPOINT | default "" }}
-    {{- if and $otlp (not (hasPrefix "REPLACE_ME" $otlp)) }}
+    {{- if (.Values.globalEnv | default dict).OTEL_EXPORTER_OTLP_ENDPOINT }}
     # The collector's ingress policy admits spans only from namespaces with this label (CONTRACT.md §6).
     genara.io/otlp-client: "true"
     {{- end }}
@@ -399,6 +396,9 @@ spec:
       {{- $files := (index ($root.Values.secretFiles | default dict) $w.name) | default list }}
       volumes:
         - name: spiffe-certs
+          emptyDir: {}
+        # The only place an app may write to: the root file system is read-only, and Tomcat, for one, does not start without it.
+        - name: tmp
           emptyDir: {}
         {{- if $files }}
         - name: secret-files
@@ -511,6 +511,7 @@ spec:
               drop: ["ALL"]
           volumeMounts:
             - { name: spiffe-certs, mountPath: /certs/spiffe, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
             {{- if and $w.secrets (eq ($delivery.mode | default "") "file") }}
             - { name: secrets, mountPath: /run/secrets, readOnly: true }
             {{- end }}
@@ -659,7 +660,9 @@ export const HTTPROUTES_YAML = `{{- $root := . }}
 # Routes for the graph roots. The gateway belongs to the platform; the routes to these workloads
 # belong here, in the business namespace, so backendRef stays same-namespace and no
 # ReferenceGrant (and no cross-namespace trust) is needed.
-{{- if $root.Values.edge.frontDoor }}
+{{- if not $root.Values.gateway.name }}
+# No gateway is named (gateway.name), so there is no route.
+{{- else if $root.Values.edge.frontDoor }}
 # One origin: the front door (genara/envoy) takes the project host and routes by path.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -669,7 +672,9 @@ metadata:
 spec:
   parentRefs:
     - name: {{ $root.Values.gateway.name }}
-      namespace: {{ $root.Values.gateway.namespace }}
+      {{- with $root.Values.gateway.namespace }}
+      namespace: {{ . }}
+      {{- end }}
       sectionName: {{ if $root.Values.gateway.tls }}https{{ else }}http{{ end }}
   hostnames:
     - {{ $root.Values.edge.host | default (printf "%s.%s" $root.Values.namespace $root.Values.domain) | quote }}
@@ -703,7 +708,9 @@ metadata:
 spec:
   parentRefs:
     - name: {{ $root.Values.gateway.name }}
-      namespace: {{ $root.Values.gateway.namespace }}
+      {{- with $root.Values.gateway.namespace }}
+      namespace: {{ . }}
+      {{- end }}
       sectionName: {{ if $root.Values.gateway.tls }}https{{ else }}http{{ end }}
   hostnames:
     - {{ include "genara.host" (dict "root" $root "workload" $w) | quote }}

@@ -7,11 +7,11 @@ import { createClient, type Client } from '@libsql/client';
 
 const FILE = 'file:';
 
-const quote = (text: string): string => `'${text.replace(/'/g, "''")}'`;
+export const quote = (text: string): string => `'${text.replace(/'/g, "''")}'`;
 
-const fileOf = (url: string): string | null => (url.startsWith(FILE) ? url.slice(FILE.length) : null);
+export const fileOf = (url: string): string | null => (url.startsWith(FILE) ? url.slice(FILE.length) : null);
 
-const hasTable = async (client: Client, name: string): Promise<boolean> =>
+export const hasTable = async (client: Client, name: string): Promise<boolean> =>
   (await client.execute({ sql: "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", args: [name] })).rows.length > 0;
 
 /**
@@ -81,5 +81,20 @@ export async function moveOutOfProjectDb(project: Client, urls: { history: strin
     }
   } finally {
     await project.executeMultiple('DETACH history; DETACH local;');
+  }
+}
+
+/** Copies the short name of every project into local-db while project-db still has the column; a repeated run adds nothing. */
+export async function moveSlugsOutOfProjectDb(project: Client, localUrl: string): Promise<void> {
+  if (!(await project.execute('PRAGMA table_info("project")')).rows.some((row) => row.name === 'slug')) return;
+  const local = fileOf(localUrl);
+  if (!local) throw new Error('local-db must be a file to take over the short names of project-db');
+  await project.execute(`ATTACH ${quote(local)} AS local`);
+  try {
+    await project.execute('INSERT INTO local.project_slug (project_id, slug) SELECT id, slug FROM main.project WHERE true ON CONFLICT (project_id) DO UPDATE SET slug = excluded.slug');
+    const [row] = (await project.execute('SELECT count(*) AS missing FROM main.project WHERE id NOT IN (SELECT project_id FROM local.project_slug)')).rows;
+    if (Number(row!.missing) > 0) throw new Error(`${String(row!.missing)} short name(s) did not arrive in local-db; nothing was dropped`);
+  } finally {
+    await project.execute('DETACH local');
   }
 }

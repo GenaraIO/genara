@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { callCore } from '../../call-core';
 import type { CreateWorkload } from '../../dto/create-workload.dto';
+import type { SuccessResult } from '../../dto/success-result.dto';
 import type { UpdateWorkload } from '../../dto/update-workload.dto';
 import type { WorkloadView } from '../../dto/workload-view.dto';
-import { RecordService } from '../../history-service/record/record.service';
+import { RecordService } from '../../history-local/record/record.service';
 import { LocalDbPrismaService } from '../../local-db.prisma.service';
 import { ProjectDbPrismaService } from '../../project-db.prisma.service';
 
@@ -38,7 +39,7 @@ export class WorkloadsService {
     return callCore('PATCH', ['project-service', projectId, 'workloads', id], { body });
   }
 
-  async deleteWorkload(projectId: string, id: string): Promise<WorkloadView> {
+  async deleteWorkload(projectId: string, id: string): Promise<SuccessResult> {
     return callCore('DELETE', ['project-service', projectId, 'workloads', id]);
   }
 }

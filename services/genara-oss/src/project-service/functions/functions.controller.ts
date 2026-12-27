@@ -14,6 +14,7 @@ import { CreateFunction } from '../../dto/create-function.dto';
 import { DeleteQuery } from '../../dto/delete-query.dto';
 import { FunctionQuery } from '../../dto/function-query.dto';
 import { FunctionView } from '../../dto/function-view.dto';
+import { SuccessResult } from '../../dto/success-result.dto';
 import { UpdateFunction } from '../../dto/update-function.dto';
 import { FunctionsService } from './functions.service';
 
@@ -51,7 +52,7 @@ export class FunctionsController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
     @Query() query: DeleteQuery,
-  ): Promise<FunctionView> {
+  ): Promise<SuccessResult> {
     return this.functions.deleteFunction(projectId, id, query);
   }
 

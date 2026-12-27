@@ -14,6 +14,12 @@ export interface LinkArgs {
   service?: string;
   /** list the projects instead */
   list?: boolean;
+  /** move the local project of this folder to the platform, without a question */
+  move?: boolean;
+  /** with a move, the slug on the platform (default the next free one) */
+  slug?: string;
+  /** with a move, slug or id of the organization that owns the project (default you) */
+  organization?: string;
 }
 
 /** The input of `login`. */

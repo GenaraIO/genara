@@ -1,13 +1,15 @@
 import { getDb } from '../../db';
+import { architectures } from '../../modeling/enum-values';
 import { buildSlug, createProject, pickFreeSlug } from '../../projects';
+import { findProjectIdBySlug, forgetProjectSlug, listProjectSlugs, readProjectSlug, saveProjectSlug } from '../../project-slugs';
 import { forgetProjectFolder, listProjectFolders, readProjectFolder } from '../../project-folder-db';
 import { pickFreeFolder, ProjectFolderError, projectsRoot, resolveProjectFolder } from '../../project-folder';
 import { matchPin } from '../../plugins/pins';
 import { PREDEFINED_TYPES } from '../../modeling/predefined';
-import { PROJECT_DESCRIPTION_MAX, projectTagsSchema } from '../../schemas/project';
-import { readTextList } from '../../utils/text-list';
+import { PROJECT_DESCRIPTION_MAX, projectPatchSchema, projectTagsSchema } from '../../schemas/project';
 import { conflict, created, notFound, ok, readString, refused, type ApiRequest, type ApiResponse } from './respond';
-import { findProjectByKey as findProject, validateBody } from './support';
+import { copyProject, duplicateBodySchema } from './duplicate-project';
+import { failure, findProjectByKey as findProject, includeTags, validateBody, type ProjectRow } from './support';
 
 const NOT_FOUND = 'ERR_PROJECT_NOT_FOUND';
 
@@ -15,22 +17,21 @@ const NOT_FOUND = 'ERR_PROJECT_NOT_FOUND';
 const isTooLong = (description: unknown): boolean => typeof description === 'string' && description.trim().length > PROJECT_DESCRIPTION_MAX;
 const DESCRIPTION_TOO_LONG = refused('description', 'ERR_PROJECT_DESCRIPTION_TOO_LONG');
 const TRASH_DAYS = 21;
+// The predefined types come with the program, not from a table: they carry the day the platform introduced them.
+const PREDEFINED_SINCE = '2026-07-03T00:00:00.000Z';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-type ProjectRow = { id: string; name: string; slug: string; description: string | null; architecture: string; tags: unknown; created_at: Date; updated_at: Date; deleted_at: Date | null };
-
-const buildProjectResponse = (row: ProjectRow, folder: string | undefined) => ({
+export const buildProjectResponse = (row: Omit<ProjectRow, 'deleted_at'>, folder: string | undefined) => ({
   id: row.id,
   name: row.name,
   slug: row.slug,
   description: row.description ?? undefined,
-  architecture: row.architecture,
+  architecture: architectures.toValue(row.architecture),
   folder,
-  tags: readTextList(row.tags),
+  tags: row.project_tag.map((entry) => entry.tag),
   createdAt: row.created_at.toISOString(),
   updatedAt: row.updated_at.toISOString(),
 });
-
 
 /** A refused folder as the API answers it: the field and the code, 400 for a path, 409 for a folder in use. */
 const folderRefusal = (error: ProjectFolderError): ApiResponse =>
@@ -42,7 +43,7 @@ const readListedProjects = () =>
   getDb().project.findMany({
     where: { deleted_at: null },
     orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
-    include: { _count: { select: { service: true, endpoint: true } }, plugin_installation: { where: { enabled: true }, select: { plugin_id: true } } },
+    include: { ...includeTags, _count: { select: { service: true, endpoint: true } }, plugin_installation: { select: { plugin_id: true } } },
   });
 
 const byName = (a: ListedProject, b: ListedProject) => a.name.localeCompare(b.name);
@@ -58,7 +59,7 @@ const SORTS: Record<string, (a: ListedProject, b: ListedProject) => number> = {
 
 const pluginIdsOf = (rows: ListedProject[]): string[] => [...new Set(rows.flatMap((row) => row.plugin_installation.map((plugin) => plugin.plugin_id)))].sort();
 
-const tagsOf = (rows: ListedProject[]): string[] => [...new Set(rows.flatMap((row) => readTextList(row.tags)))].sort();
+const tagsOf = (rows: ListedProject[]): string[] => [...new Set(rows.flatMap((row) => row.project_tag.map((entry) => entry.tag)))].sort();
 
 const readNames = (request: ApiRequest, key: string): string[] => (request.query.get(key) ?? '').split(',').filter(Boolean);
 
@@ -74,12 +75,12 @@ async function listProjects(request: ApiRequest): Promise<ApiResponse> {
     (row) =>
       row.name.toLowerCase().includes(search) &&
       (plugins.length === 0 || row.plugin_installation.some((plugin) => matchPin(plugin.plugin_id, plugins) !== undefined)) &&
-      (tags.length === 0 || readTextList(row.tags).some((tag) => tags.includes(tag))),
+      (tags.length === 0 || row.project_tag.some((entry) => tags.includes(entry.tag))),
   );
   const order = SORTS[request.query.get('sort') ?? ''];
   if (order) rows.sort(order);
-  const folders = await listProjectFolders();
-  const data = rows.slice((page - 1) * limit, page * limit).map((row) => ({ ...buildProjectResponse(row, folders.get(row.id)), serviceCount: row._count.service, endpointCount: row._count.endpoint, pluginIds: pluginIdsOf([row]) }));
+  const [folders, slugs] = await Promise.all([listProjectFolders(), listProjectSlugs()]);
+  const data = rows.slice((page - 1) * limit, page * limit).map((row) => ({ ...buildProjectResponse({ ...row, slug: slugs.get(row.id) ?? row.id }, folders.get(row.id)), serviceCount: row._count.service, endpointCount: row._count.endpoint, pluginIds: pluginIdsOf([row]) }));
   return ok({ data, facets: { tags: tagsOf(all), pluginIds: pluginIdsOf(all) }, total: rows.length, page, limit });
 }
 
@@ -87,9 +88,12 @@ async function createProjectFromRequest(request: ApiRequest): Promise<ApiRespons
   const name = readString(request.body.name).trim();
   if (name === '') return refused('name', 'ERR_PROJECT_NAME_REQUIRED');
   if (isTooLong(request.body.description)) return DESCRIPTION_TOO_LONG;
+  const asksArchitecture = readString(request.body.architecture);
+  const architecture = architectures.findMember(asksArchitecture);
+  if (asksArchitecture !== '' && !architecture) return refused('architecture', 'ERR_PROJECT_ARCHITECTURE_INVALID');
   const wanted = readString(request.body.slug).trim();
   const slug = wanted === '' ? await pickFreeSlug(name) : buildSlug(wanted);
-  if (await getDb().project.findFirst({ where: { slug }, select: { id: true } })) return conflict('slug', 'ERR_ALREADY_IN_USE');
+  if (await findProjectIdBySlug(slug)) return conflict('slug', 'ERR_ALREADY_IN_USE');
   // The rules for the folder are the command line's too (project-folder.ts); only the default place is this app's.
   const asked = readString(request.body.folder).trim();
   try {
@@ -97,10 +101,10 @@ async function createProjectFromRequest(request: ApiRequest): Promise<ApiRespons
       name,
       slug,
       description: readString(request.body.description),
-      architecture: readString(request.body.architecture) || undefined,
+      architecture: architecture ? architectures.toValue(architecture) : undefined,
       folder: asked === '' ? pickFreeFolder(slug) : resolveProjectFolder(asked),
     });
-    return created(buildProjectResponse(row, row.folder));
+    return created(buildProjectResponse({ ...row, project_tag: [] }, row.folder));
   } catch (error) {
     if (error instanceof ProjectFolderError) return folderRefusal(error);
     throw error;
@@ -114,30 +118,35 @@ async function updateProject(row: ProjectRow, body: ApiRequest['body']): Promise
   const slug = readString(body.slug).trim();
   if (slug !== '' && slug !== row.slug) {
     if (buildSlug(slug) !== slug) return refused('slug', 'ERR_SLUG_INVALID');
-    if (await getDb().project.findFirst({ where: { slug, id: { not: row.id } }, select: { id: true } })) return conflict('slug', 'ERR_ALREADY_IN_USE');
+    if ((await findProjectIdBySlug(slug)) !== null) return conflict('slug', 'ERR_ALREADY_IN_USE');
+    await saveProjectSlug(row.id, slug);
   }
   const updated = await getDb().project.update({
     where: { id: row.id },
     data: {
-      ...(slug !== '' ? { slug } : {}),
       ...(typeof body.name === 'string' && body.name.trim() !== '' ? { name: body.name.trim() } : {}),
       ...(typeof body.description === 'string' ? { description: body.description } : {}),
-      ...(tags ? { tags: [...new Set(tags.value.tags)] } : {}),
+      ...(tags ? { project_tag: { deleteMany: {}, create: [...new Set(tags.value.tags)].map((tag) => ({ tag })) } } : {}),
       updated_at: new Date(),
     },
+    include: includeTags,
   });
-  return ok(buildProjectResponse(updated, await readProjectFolder(row.id)));
+  return ok(buildProjectResponse({ ...updated, slug: slug === '' ? row.slug : slug }, await readProjectFolder(row.id)));
 }
+
+/** The slug a project in the trash had: it is stored as `<slug>~<id>`, and no slug holds a ~. */
+const readFormerSlug = (stored: string): string => stored.split('~')[0]!;
 
 async function listTrash(): Promise<ApiResponse> {
   const rows = await getDb().project.findMany({ where: { deleted_at: { not: null } }, orderBy: { deleted_at: 'desc' } });
+  const slugs = await listProjectSlugs();
   return ok(
     rows.map((row) => ({
       id: row.id,
       name: row.name,
-      slug: row.slug,
+      slug: readFormerSlug(slugs.get(row.id) ?? row.id),
       description: row.description ?? null,
-      architecture: row.architecture,
+      architecture: architectures.toValue(row.architecture),
       deletedAt: row.deleted_at!.toISOString(),
       purgeAt: new Date(row.deleted_at!.getTime() + TRASH_DAYS * DAY_MS).toISOString(),
     })),
@@ -146,24 +155,68 @@ async function listTrash(): Promise<ApiResponse> {
 
 // The slug of a trashed project is freed so a new project may take the name; restoring picks a free one again.
 async function trashProject(row: ProjectRow): Promise<ApiResponse> {
-  await getDb().project.update({ where: { id: row.id }, data: { deleted_at: new Date(), slug: `${row.slug}~${row.id}`, updated_at: new Date() } });
+  await getDb().project.update({ where: { id: row.id }, data: { deleted_at: new Date(), updated_at: new Date() } });
+  await saveProjectSlug(row.id, `${row.slug}~${row.id}`);
   return ok({ success: true, message: 'Project deleted successfully' });
 }
 
-async function restoreProject(key: string): Promise<ApiResponse> {
-  const row = await getDb().project.findFirst({ where: { id: key, deleted_at: { not: null } } });
+/** The project in the trash, or the refusal: 404 for none, 400 for one that is not in the trash. */
+async function findTrashed(key: string): Promise<{ id: string } | ApiResponse> {
+  const row = await getDb().project.findFirst({ where: { id: key }, select: { id: true, deleted_at: true } });
   if (!row) return notFound(NOT_FOUND);
-  const slug = await pickFreeSlug(row.slug.split('~')[0] ?? row.name);
-  const restored = await getDb().project.update({ where: { id: row.id }, data: { deleted_at: null, slug, updated_at: new Date() } });
-  return ok(buildProjectResponse(restored, await readProjectFolder(row.id)));
+  return row.deleted_at ? { id: row.id } : failure(400, 'ERR_PROJECT_NOT_DELETED');
+}
+
+async function restoreProject(key: string): Promise<ApiResponse> {
+  const row = await findTrashed(key);
+  if ('status' in row) return row;
+  const slug = await pickFreeSlug(readFormerSlug(await readProjectSlug(row.id)));
+  await saveProjectSlug(row.id, slug);
+  const restored = await getDb().project.update({ where: { id: row.id }, data: { deleted_at: null, updated_at: new Date() }, include: includeTags });
+  return ok(buildProjectResponse({ ...restored, slug }, await readProjectFolder(row.id)));
 }
 
 async function purgeProject(key: string): Promise<ApiResponse> {
-  const row = await getDb().project.findFirst({ where: { id: key, deleted_at: { not: null } }, select: { id: true } });
-  if (!row) return notFound(NOT_FOUND);
+  const row = await findTrashed(key);
+  if ('status' in row) return row;
   await getDb().project.delete({ where: { id: row.id } });
   await forgetProjectFolder(row.id);
-  return ok();
+  await forgetProjectSlug(row.id);
+  return ok({ success: true, message: 'Project deleted permanently', purged: true });
+}
+
+// The project's own short name counts as free: the form that asks may keep it.
+async function readSlugAvailability(row: ProjectRow, request: ApiRequest): Promise<ApiResponse> {
+  const slug = (request.query.get('slug') ?? '').trim();
+  if (slug === '' || buildSlug(slug) !== slug) return refused('slug', 'ERR_SLUG_INVALID');
+  const holder = await findProjectIdBySlug(slug);
+  return ok({ available: holder === null || holder === row.id });
+}
+
+async function duplicateProject(row: ProjectRow, request: ApiRequest): Promise<ApiResponse> {
+  const parsed = validateBody(duplicateBodySchema, request.body);
+  if ('response' in parsed) return parsed.response;
+  if (parsed.value.slug && (await findProjectIdBySlug(parsed.value.slug))) return conflict('slug', 'ERR_ALREADY_IN_USE');
+  const { id } = await copyProject(row, parsed.value);
+  const copy = (await findProject(id))!;
+  return created(buildProjectResponse(copy, await readProjectFolder(id)));
+}
+
+/** What only this computer knows of its projects: the short names, and where a new folder goes; null when the path is none of them. */
+export async function handleLocalProjectRoot(request: ApiRequest): Promise<ApiResponse | null> {
+  const [key, area] = request.segments;
+  const { method } = request;
+  if (key === 'by-slug' && method === 'GET') {
+    const row = area ? await findProject(area) : null;
+    return row ? ok({ projectId: row.id, slug: row.slug }) : notFound(NOT_FOUND);
+  }
+  // Where a new project goes unless the person names a folder: the create dialog shows <root>/<slug>.
+  if (key === 'defaults' && method === 'GET') return ok({ folderRoot: projectsRoot() });
+  if (key && area === 'slug' && method === 'PUT') {
+    const row = await findProject(key);
+    return row ? updateProject(row, { slug: request.body.slug }) : notFound(NOT_FOUND);
+  }
+  return null;
 }
 
 /** Answers what the project service of the SaaS answers at its root; null when the path belongs to a module not ported yet. */
@@ -176,26 +229,31 @@ export async function handleProjectRoot(request: ApiRequest): Promise<ApiRespons
     return null;
   }
   if (key === 'predefined-data-types' && method === 'GET') {
-    return ok(PREDEFINED_TYPES.map((name, index) => ({ name, label: name[0] + name.slice(1).toLowerCase(), description: null, sortOrder: index })));
-  }
-  if (key === 'by-slug' && method === 'GET') {
-    const row = area ? await findProject(area) : null;
-    return row ? ok({ projectId: row.id, slug: row.slug }) : notFound(NOT_FOUND);
+    return ok(
+      PREDEFINED_TYPES.map((name, index) => ({
+        name, label: name[0] + name.slice(1).toLowerCase(), description: null, programmingLanguage: 'universal', sortOrder: index, createdAt: PREDEFINED_SINCE, updatedAt: PREDEFINED_SINCE,
+      })),
+    );
   }
   if (key === 'trash' && method === 'GET') return listTrash();
-  // Where a new project goes unless the person names a folder: the create dialog shows <root>/<slug>.
-  if (key === 'defaults' && method === 'GET') return ok({ folderRoot: projectsRoot() });
   if (!area) {
     const row = await findProject(key);
     if (!row) return notFound(NOT_FOUND);
     if (method === 'GET') return ok(buildProjectResponse(row, await readProjectFolder(row.id)));
-    if (method === 'PATCH') return updateProject(row, request.body);
+    if (method === 'PATCH') {
+      const parsed = validateBody(projectPatchSchema, request.body);
+      return 'response' in parsed ? parsed.response : updateProject(row, parsed.value);
+    }
     if (method === 'DELETE') return trashProject(row);
     return null;
   }
-  if (area === 'slug' && method === 'PUT') {
+  if (area === 'slug-availability' && method === 'GET') {
     const row = await findProject(key);
-    return row ? updateProject(row, request.body) : notFound(NOT_FOUND);
+    return row ? readSlugAvailability(row, request) : notFound(NOT_FOUND);
+  }
+  if (area === 'duplicate' && method === 'POST') {
+    const row = await findProject(key);
+    return row ? duplicateProject(row, request) : notFound(NOT_FOUND);
   }
   if (area === 'purge' && method === 'DELETE') return purgeProject(key);
   if (area === 'restore' && method === 'POST') return restoreProject(key);

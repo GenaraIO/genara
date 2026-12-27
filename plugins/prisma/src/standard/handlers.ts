@@ -1,6 +1,6 @@
 import { readElements, type ResolvedEndpoint } from '@genara-io/plugin-sdk';
 import { TYPESCRIPT } from '@genara-io/plugin-sdk/declaration';
-import { listEmptyMethods } from './render.js';
+import { listOpenMethods } from './render.js';
 
 // The route of a handler as genara/nestjs writes it: @Get('/books/:id'), or @Get2(...) where another import took the name.
 const ROUTE = /@(Get|Post|Put|Patch|Delete|Options|Head)\d*\(('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\)/;
@@ -22,7 +22,7 @@ function readHandlers(controller: string): Map<string, string> {
 
 /**
  * The method that stands for each endpoint, by the file of its class. The controller next to it says so; an endpoint
- * without a route, which a workload has, is found by its own name if only one class has an empty method of that name.
+ * without a route, which a workload has, is found by its own name if only one class has an open method of that name.
  */
 export function nameHandlers(endpoints: ResolvedEndpoint[], files: Map<string, string>, controllers: Map<string, string>): Map<string, Map<string, string>> {
   const result = new Map([...files.keys()].map((path) => [path, new Map<string, string>()]));
@@ -34,7 +34,7 @@ export function nameHandlers(endpoints: ResolvedEndpoint[], files: Map<string, s
       continue;
     }
     const name = TYPESCRIPT.methodName(endpoint.name, 'handle');
-    const owners = [...files].filter(([path, source]) => ![...routes.get(path)!.values()].includes(name) && listEmptyMethods(source).some((member) => member.name === name));
+    const owners = [...files].filter(([path, source]) => ![...routes.get(path)!.values()].includes(name) && listOpenMethods(source).some((member) => member.name === name));
     if (owners.length === 1) result.get(owners[0]![0])!.set(endpoint.id, name);
   }
   return result;

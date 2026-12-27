@@ -10,7 +10,7 @@ datasource db {
 }
 /// History of the specification: one row per change of an element, with state or delta. history-service writes it.
 model EntityVersion {
-  id String @id
+  id String @id @default(uuid(7))
   project_id String
   entity_type String
   entity_id String
@@ -26,7 +26,7 @@ model EntityVersion {
   correlation_id String?
   event_id String?
   diff Json?
-  created_at DateTime
+  created_at DateTime @default(now())
 
   @@unique([project_id, entity_type, entity_id, version])
   @@unique([event_id])

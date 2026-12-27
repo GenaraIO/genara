@@ -5,8 +5,9 @@ import type { CreateFunction } from '../../dto/create-function.dto';
 import type { DeleteQuery } from '../../dto/delete-query.dto';
 import type { FunctionQuery } from '../../dto/function-query.dto';
 import type { FunctionView } from '../../dto/function-view.dto';
+import type { SuccessResult } from '../../dto/success-result.dto';
 import type { UpdateFunction } from '../../dto/update-function.dto';
-import { RecordService } from '../../history-service/record/record.service';
+import { RecordService } from '../../history-local/record/record.service';
 import { LocalDbPrismaService } from '../../local-db.prisma.service';
 import { ProjectDbPrismaService } from '../../project-db.prisma.service';
 
@@ -44,7 +45,7 @@ export class FunctionsService {
     projectId: string,
     id: string,
     query: DeleteQuery,
-  ): Promise<FunctionView> {
+  ): Promise<SuccessResult> {
     return callCore('DELETE', ['project-service', projectId, 'functions', id], { query });
   }
 

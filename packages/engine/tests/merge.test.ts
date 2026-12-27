@@ -26,6 +26,20 @@ describe('mergeLines', () => {
     expect(mergeLines('a', 'a\n', 'b')).toEqual({ content: 'b\n', clashes: [] });
   });
 
+  it('keeps the imports both sides added at one place, each line once', () => {
+    const add = (...lines: string[]): string => text('import { a } from "./a";', ...lines, 'b();');
+    const [core, dto] = ["import { callCore } from '../core';", "import type { Dto } from '../dto';"];
+    expect(mergeLines(add(), add(core), add(dto))).toEqual({ content: add(core, dto), clashes: [] });
+    expect(mergeLines(add(), add(core), add(core, dto))).toEqual({ content: add(core, dto), clashes: [] });
+    expect(mergeLines(add(), add('from app.core import call'), add('from app.dto import Dto, Page'))).toEqual({ content: add('from app.core import call', 'from app.dto import Dto, Page'), clashes: [] });
+    expect(mergeLines(add(), add('import com.shop.Core;'), add('import com.shop.Dto;')).clashes).toEqual([]);
+    // One name from two places, the start of a longer import, or anything beside the imports: a person settles it.
+    expect(mergeLines(add(), add("import { Dto } from './mine';"), add(dto)).clashes).toHaveLength(1);
+    expect(mergeLines(add(), add('import com.shop.Dto;'), add('import com.other.Dto;')).clashes).toHaveLength(1);
+    expect(mergeLines(add(), add('import {', '  callCore,', "} from '../core';"), add(dto)).clashes).toHaveLength(1);
+    expect(mergeLines(add(), add(core, 'start();'), add(dto)).clashes).toHaveLength(1);
+  });
+
   it('keeps a body written into an empty block whose signature the render changed', () => {
     const base = text('class A {', '  async get(id: string): Promise<B> {}', '', '  async list(): Promise<B[]> {}', '}');
     const mine = base.replace('Promise<B> {}', 'Promise<B> {\n    return this.find(id);\n  }');

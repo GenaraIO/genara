@@ -1,4 +1,4 @@
-import { IsArray, IsObject, ValidateNested } from 'class-validator';
+import { IsArray, IsObject, ValidateNested, IsString, ValidateIf, IsDate } from 'class-validator';
 import { ToolAccessView } from './tool-access-view.dto';
 import { Type } from 'class-transformer';
 
@@ -9,9 +9,17 @@ export class ExternalToolView {
   @IsObject({ each: true })
   @ValidateNested({ each: true })
   access: ToolAccessView[];
-  id: unknown;
-  name: unknown;
-  description: unknown;
-  createdAt: unknown;
-  updatedAt: unknown;
+  @IsString()
+  id: string;
+  @IsString()
+  name: string;
+  @IsString()
+  @ValidateIf((_object, value) => value !== null)
+  description: string | null;
+  @Type(() => Date)
+  @IsDate()
+  createdAt: Date;
+  @Type(() => Date)
+  @IsDate()
+  updatedAt: Date;
 }

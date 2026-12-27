@@ -19,12 +19,14 @@ import {
 } from '../../dto/connection-revoke-all-view.dto';
 import { ConnectionSetManyView } from '../../dto/connection-set-many-view.dto';
 import { ConnectionView } from '../../dto/connection-view.dto';
+import { CreateConnectionResult } from '../../dto/create-connection-result.dto';
 import { CreateConnection } from '../../dto/create-connection.dto';
 import { DeleteQuery } from '../../dto/delete-query.dto';
 import { GrantAllConnections } from '../../dto/grant-all-connections.dto';
 import { RevokeAllConnections } from '../../dto/revoke-all-connections.dto';
 import { ServiceDependency } from '../../dto/service-dependency.dto';
 import { SetManyConnections } from '../../dto/set-many-connections.dto';
+import { SuccessResult } from '../../dto/success-result.dto';
 import { ConnectionsService } from './connections.service';
 
 @Controller('project-service')
@@ -32,10 +34,11 @@ export class ConnectionsController {
   constructor(private readonly connections: ConnectionsService) {}
 
   @Post('/:projectId/connections')
+  @HttpCode(200)
   createConnection(
     @Param('projectId') projectId: string,
     @Body() body: CreateConnection,
-  ): Promise<ConnectionView> {
+  ): Promise<CreateConnectionResult> {
     return this.connections.createConnection(projectId, body);
   }
 
@@ -88,7 +91,7 @@ export class ConnectionsController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
     @Query() query: DeleteQuery,
-  ): Promise<ConnectionView> {
+  ): Promise<SuccessResult> {
     return this.connections.deleteConnection(projectId, id, query);
   }
 

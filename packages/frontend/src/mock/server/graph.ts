@@ -1,4 +1,3 @@
-import * as Y from "yjs";
 import type { ZodType } from "zod";
 import { connectionIdOf, refKey, type ElementRef as ModelRef } from "@genara-io/model";
 import {
@@ -19,7 +18,6 @@ import type { ExternalToolResponse } from "@core/schemas/external-tool";
 import type { ResourceResponse } from "@core/schemas/resource";
 // Not the barrels: they re-export the canvas and dialogs, which a server route must not load.
 import { orientPair } from "@/features/graph/pairs";
-import { EDGES_KEY, NODES_KEY } from "@/features/flow/doc";
 import { findProject, nextId, now, state, type MockConnection, type MockFlow } from "./store";
 import type { MockRequest, MockResponse } from "./handle";
 
@@ -472,31 +470,12 @@ function viewFlow(slug: string, flow: MockFlow, labels: ReturnType<typeof labels
   };
 }
 
-// The canvas state as the server builds it: a fresh document with the nodes and edges maps.
-function canvasState(flow: MockFlow): string {
-  const doc = new Y.Doc();
-  doc.clientID = 1;
-  const nodes = doc.getMap<Y.Map<unknown>>(NODES_KEY);
-  for (const node of flow.nodes) {
-    const map = new Y.Map<unknown>();
-    nodes.set(node.key, map);
-    map.set("ref", node.ref);
-    map.set("position", node.position);
-  }
-  const edges = doc.getMap<Y.Map<unknown>>(EDGES_KEY);
-  for (const edge of flow.edges) {
-    const map = new Y.Map<unknown>();
-    edges.set(edge.key, map);
-    map.set("connectionId", edge.connectionId);
-    map.set("fromNode", edge.fromNode);
-    map.set("toNode", edge.toNode);
-  }
-  const update = Y.encodeStateAsUpdate(doc);
-  doc.destroy();
-  let binary = "";
-  for (const byte of update) binary += String.fromCharCode(byte);
-  return btoa(binary);
-}
+/** The saved canvas as the server answers it: boxes and arrows by their key. */
+const readCanvas = (flow: MockFlow) => ({
+  nodes: Object.fromEntries(flow.nodes.map((node) => [node.key, { ref: { type: node.ref.type, id: node.ref.id, ...(node.ref.endpointKey ? { endpointKey: node.ref.endpointKey } : {}) }, position: node.position }])),
+  edges: Object.fromEntries(flow.edges.map((edge) => [edge.key, { connectionId: edge.connectionId, fromNode: edge.fromNode, toNode: edge.toNode }])),
+  version: flow.version,
+});
 
 function palette(slug: string, sources: GraphSources): FlowPalette {
   const serviceName = new Map(servicesOf(slug).map((service) => [service.id, service.name]));
@@ -575,7 +554,7 @@ function handleFlows({ method, body }: MockRequest, slug: string, rest: string[]
 
   const flow = list.find((entry) => entry.id === id);
   if (!flow) return fail(404, "ERR_FLOW_NOT_FOUND");
-  if (nested === "state" && method === "GET") return ok({ state: canvasState(flow) });
+  if (nested === "canvas" && method === "GET") return ok(readCanvas(flow));
   if (nested === "canvas" && method === "PUT") return saveCanvas(slug, flow, body);
   if (nested === "layout" && method === "POST") {
     layout(flow);

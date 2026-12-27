@@ -5,6 +5,7 @@ import {
 import { getDb } from '../../db';
 import { recordVersion, transact } from '../../history';
 import { dropCollectionReferences, hasCollectionReference } from '../../modeling/collections';
+import { databaseKinds, enumKinds } from '../../modeling/enum-values';
 import { buildCollectionView } from '../../modeling/views';
 import { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { collectionBodySchema, createCollectionRequestSchema } from '../../schemas/collection';
@@ -28,10 +29,10 @@ export async function checkCollectionShape(db: Pick<Tx, 'database' | 'databaseCo
     db.enumDefinition.findMany({ where: { project_id: projectId }, select: { id: true, name: true, kind: true, members: true } }),
   ]);
   const issues = collectionIssues(ownId, shape as Collection, {
-    databases: Object.fromEntries(databases.map((row) => [row.id, { engine: row.engine as DatabaseEngine, kind: row.kind as DatabaseKind }])),
+    databases: Object.fromEntries(databases.map((row) => [row.id, { engine: row.engine as DatabaseEngine, kind: databaseKinds.toValue(row.kind) }])),
     collections: Object.fromEntries([...collections.map((row) => [row.id, { databaseId: row.database_id, name: row.name }] as const), [ownId, shape]]),
     tables: Object.fromEntries(tables.map((row) => [row.id, row])),
-    enums: Object.fromEntries(enumRows.map((row) => [row.id, { name: row.name, kind: row.kind as EnumDefinition['kind'], members: row.members as EnumDefinition['members'] }])),
+    enums: Object.fromEntries(enumRows.map((row) => [row.id, { name: row.name, kind: enumKinds.toValue(row.kind), members: row.members as EnumDefinition['members'] }])),
   });
   if (issues.length === 0) return null;
   if (issues.some(([, message]) => message === COLLECTION_ISSUES.nameTaken)) return failure(409, 'ERR_COLLECTION_NAME_TAKEN');

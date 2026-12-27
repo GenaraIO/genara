@@ -2,9 +2,8 @@ import * as Y from "yjs";
 import type { ElementRefRequest, FlowPosition } from "@core/schemas/flow";
 import { ELEMENT_TYPES, refKey } from "@genara-io/model";
 
-// Must mirror packages/core's buildCanvasState, or the canvas cannot read the state it is served.
-export const NODES_KEY = "nodes";
-export const EDGES_KEY = "edges";
+const NODES_KEY = "nodes";
+const EDGES_KEY = "edges";
 
 export const nodesMap = (doc: Y.Doc): Y.Map<Y.Map<unknown>> => doc.getMap<Y.Map<unknown>>(NODES_KEY);
 export const edgesMap = (doc: Y.Doc): Y.Map<Y.Map<unknown>> => doc.getMap<Y.Map<unknown>>(EDGES_KEY);
@@ -49,17 +48,12 @@ export function createOwnUndo(doc: Y.Doc): Y.UndoManager {
   return new Y.UndoManager([nodesMap(doc), edgesMap(doc)]);
 }
 
-export function docFromState(state: Uint8Array): Y.Doc {
-  const doc = new Y.Doc();
-  Y.applyUpdate(doc, state);
-  return doc;
-}
-
+/** The keys of boxes and arrows stay: saved again, the canvas changes only where somebody changed it. */
 export function docFromCanvas(canvas: FlowCanvasBody): Y.Doc {
   const doc = new Y.Doc();
-  insertStep(doc, {
-    nodes: Object.entries(canvas.nodes).map(([key, { ref, position }]) => ({ key, ref, position: position ?? { x: 0, y: 0 } })),
-    edges: Object.values(canvas.edges),
+  doc.transact(() => {
+    for (const [key, { ref, position }] of Object.entries(canvas.nodes)) setNode(doc, key, ref, position ?? { x: 0, y: 0 });
+    for (const [key, edge] of Object.entries(canvas.edges)) setEdge(doc, key, edge);
   });
   return doc;
 }
@@ -84,6 +78,14 @@ function setNode(doc: Y.Doc, key: string, ref: ElementRef, position: FlowPositio
   nodesMap(doc).set(key, map);
   map.set("ref", { ...ref });
   map.set("position", round(position));
+}
+
+function setEdge(doc: Y.Doc, key: string, { fromNode, toNode, connectionId }: FlowCanvasBody["edges"][string]): void {
+  const map = new Y.Map<unknown>();
+  edgesMap(doc).set(key, map);
+  map.set("fromNode", fromNode);
+  map.set("toNode", toNode);
+  if (connectionId) map.set("connectionId", connectionId);
 }
 
 export function addNode(doc: Y.Doc, ref: ElementRef, position: FlowPosition): string {
@@ -120,12 +122,7 @@ export function addEdge(doc: Y.Doc, fromNode: string, toNode: string): string | 
     if (edge.get("fromNode") === fromNode && edge.get("toNode") === toNode) return null;
   }
   const key = crypto.randomUUID();
-  const map = new Y.Map<unknown>();
-  doc.transact(() => {
-    edgesMap(doc).set(key, map);
-    map.set("fromNode", fromNode);
-    map.set("toNode", toNode);
-  });
+  doc.transact(() => setEdge(doc, key, { fromNode, toNode }));
   return key;
 }
 

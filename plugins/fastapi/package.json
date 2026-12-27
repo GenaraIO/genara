@@ -1,6 +1,6 @@
 {
   "name": "@genara/fastapi",
-  "version": "1.22.0",
+  "version": "1.26.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,8 +15,9 @@
   "devDependencies": {
     "@genara-io/engine": "workspace:^",
     "@genara-io/plugin-testing": "workspace:^",
-    "@types/bun": "latest",
     "@genara/pydantic": "workspace:*",
-    "@genara/sqlmodel": "workspace:*"
+    "@genara/sqlmodel": "workspace:*",
+    "@types/bun": "latest",
+    "jose": "^6.3.1"
   }
 }

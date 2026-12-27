@@ -1,8 +1,13 @@
-import { IsString } from 'class-validator';
+import { IsString, IsObject, ValidateNested } from 'class-validator';
+import { ElementRef } from './element-ref.dto';
+import { Type } from 'class-transformer';
 
 
 export class RevokeAllConnections {
-  from: unknown;
   @IsString()
   serviceId: string;
+  @Type(() => ElementRef)
+  @IsObject()
+  @ValidateNested()
+  from: ElementRef;
 }

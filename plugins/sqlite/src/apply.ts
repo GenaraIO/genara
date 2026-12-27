@@ -2,7 +2,7 @@ import { assertListColumnsServed, buildDatabaseFiles, definePlugin, mergeConfig,
 import type { Enums } from './enums.js';
 import { MIGRATION_LOCK, buildMigrateDockerfile, buildMigrateScript, groupDir, migrationsDir } from './files.js';
 import { renderMigration } from './migration.js';
-import { buildMigrationName, renderTransition } from './transition.js';
+import { buildMigrationName, readLosses, renderTransition } from './transition.js';
 
 const PLUGIN_ID = 'genara/sqlite';
 const PRISMA = 'genara/prisma';
@@ -27,7 +27,10 @@ export default definePlugin({
         continue;
       }
       const sql = renderTransition(group.databaseIds, ctx.before.tables ?? {}, ctx.specData.tables ?? {}, (ctx.before as { enums?: Enums }).enums ?? {}, enumsNow);
-      if (sql !== '') await ctx.workspace.write(`${folder}/${buildMigrationName(ctx.specData.updatedAt, sql)}/migration.sql`, sql);
+      if (sql === '') continue;
+      const path = `${folder}/${buildMigrationName(ctx.specData.updatedAt, sql)}/migration.sql`;
+      await ctx.workspace.write(path, sql);
+      for (const loss of readLosses(sql)) ctx.log('warn', `${path}: ${loss} Copy what you need above that statement before the migration runs.`);
     }
   },
 

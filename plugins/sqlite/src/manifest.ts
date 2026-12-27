@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/sqlite',
-  version: '0.7.0',
+  version: '0.9.0',
   displayName: 'SQLite',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',

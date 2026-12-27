@@ -200,5 +200,5 @@ export const dataTypeResponseSchema = z.looseObject({
 
 export const dataTypeListResponseSchema = z.array(dataTypeResponseSchema);
 
-// id -> names of the services referencing it.
-export const dataTypeReferencesResponseSchema = z.record(z.string(), z.array(z.string()));
+// Which services and types use each data type of the project.
+export const dataTypeReferencesResponseSchema = z.array(z.object({ dataTypeId: z.string(), usedBy: z.array(z.string()) }));

@@ -30,12 +30,12 @@ describe('project routes', () => {
     expect(list.total).toBe(1);
     expect(list.data[0]!.slug).toBe('my-shop');
 
-    expect((await call('GET', 'project/by-slug/my-shop')).body).toEqual({ projectId: project.id, slug: 'my-shop' });
-    expect((await call('GET', 'project/by-slug/none')).status).toBe(404);
+    expect((await call('GET', 'project-local/by-slug/my-shop')).body).toEqual({ projectId: project.id, slug: 'my-shop' });
+    expect((await call('GET', 'project-local/by-slug/none')).status).toBe(404);
     expect(((await call('GET', `project/${project.id}`)).body as { name: string }).name).toBe('My Shop');
 
-    const renamed = await call('PATCH', `project/${project.id}`, { name: 'Shop', slug: 'shop' });
-    expect((renamed.body as { slug: string }).slug).toBe('shop');
+    expect(await call('PATCH', `project/${project.id}`, { name: 'Shop' })).toMatchObject({ status: 200, body: { name: 'Shop', slug: 'my-shop' } });
+    expect(await call('PUT', `project-local/${project.id}/slug`, { slug: 'shop' })).toMatchObject({ status: 200, body: { slug: 'shop' } });
   });
 
   it('says in the list how many services and endpoints each project has', async () => {
@@ -58,9 +58,8 @@ describe('project routes', () => {
     await make('list Öl');
     await call('POST', `project/${zebra}/services`, { name: 'api' });
     const now = new Date();
-    const install = (id: string, project_id: string, plugin_id: string, enabled: boolean) => getDb().pluginInstallation.create({ data: { id, project_id, plugin_id, version: '1.0.0', enabled, config: {}, service_ids: [], cron_job_ids: [], database_ids: [], tool_ids: [], created_at: now, updated_at: now } });
-    await install('p1', apple, 'genara/nestjs', true);
-    await install('p2', zebra, 'genara/fastapi', false);
+    const install = (id: string, project_id: string, plugin_id: string) => getDb().pluginInstallation.create({ data: { id, project_id, plugin_id, version: '1.0.0', config: {}, created_at: now, updated_at: now } });
+    await install('p1', apple, 'genara/nestjs');
 
     const list = async (query: string) => (await call('GET', 'project', {}, query)).body as { data: { name: string; pluginIds: string[] }[]; total: number; facets: { pluginIds: string[] } };
     const names = async (query: string) => (await list(query)).data.map((project) => project.name);
@@ -69,10 +68,9 @@ describe('project routes', () => {
     expect(await names('search=list&sort=services')).toEqual(['List zebra', 'LIST Apple', 'list Öl']);
     expect(await names('search=list&sort=name&limit=2&page=2')).toEqual(['List zebra']);
     expect((await list('search=list&limit=2')).total).toBe(3);
-    // A plugin that is switched off counts for nothing.
     expect(await names('plugins=genara/nestjs,genara/fastapi')).toEqual(['LIST Apple']);
     // A pin of the platform names the namespace by its id.
-    await install('p3', zebra, '027bd348-7ed2-4d31-8ab2-e85d5cf965a9/nestjs', true);
+    await install('p3', zebra, '027bd348-7ed2-4d31-8ab2-e85d5cf965a9/nestjs');
     expect(await names('plugins=genara/nestjs&sort=name')).toEqual(['LIST Apple', 'List zebra']);
     expect((await list('search=apple')).data[0]!.pluginIds).toEqual(['genara/nestjs']);
     expect((await list('search=zebra')).facets.pluginIds).toEqual(['027bd348-7ed2-4d31-8ab2-e85d5cf965a9/nestjs', 'genara/nestjs']);
@@ -83,7 +81,7 @@ describe('project routes', () => {
     const billing = await make('Tagged billing');
     const web = await make('Tagged web');
     const tag = (id: string, tags: unknown) => call('PATCH', `project/${id}`, { tags });
-    expect(((await tag(billing, ['Payments', 'payments', 'core'])).body as { tags: string[] }).tags).toEqual(['payments', 'core']);
+    expect(((await tag(billing, ['Payments', 'payments', 'core'])).body as { tags: string[] }).tags).toEqual(['core', 'payments']);
     await tag(web, ['core']);
     // Another change leaves them alone.
     await call('PATCH', `project/${web}`, { description: 'the page' });
@@ -115,9 +113,16 @@ describe('project routes', () => {
     expect((await call('POST', 'project', { name: ' ' })).status).toBe(400);
     const other = (await call('POST', 'project', { name: 'Other' })).body as { id: string };
     expect((await call('POST', 'project', { name: 'Third', slug: 'shop' })).status).toBe(409);
-    expect((await call('PATCH', `project/${other.id}`, { slug: 'shop' })).status).toBe(409);
-    expect((await call('PUT', `project/${other.id}/slug`, { slug: 'Not Valid!' })).status).toBe(400);
-    expect((await call('PUT', `project/${other.id}/slug`, { slug: 'other-2' })).status).toBe(200);
+    expect((await call('PUT', `project-local/${other.id}/slug`, { slug: 'shop' })).status).toBe(409);
+    expect((await call('PUT', `project-local/${other.id}/slug`, { slug: 'Not Valid!' })).status).toBe(400);
+    expect((await call('PUT', `project-local/${other.id}/slug`, { slug: 'other-2' })).status).toBe(200);
+  });
+
+  it('refuses a field a change does not take, the slug among them: it has a route of its own', async () => {
+    const { id } = (await call('POST', 'project', { name: 'Strict' })).body as { id: string };
+    expect(await call('PATCH', `project/${id}`, { name: 'Changed', nope: 1 })).toMatchObject({ status: 400, body: { code: 'ERR_VALIDATION', details: [{ field: 'nope' }] } });
+    expect((await call('PATCH', `project/${id}`, { slug: 'other' })).status).toBe(400);
+    expect((await call('GET', `project/${id}`)).body).toMatchObject({ name: 'Strict', slug: 'strict' });
   });
 
   it('trashes a project, frees its slug, restores it under a free slug and purges it', async () => {
@@ -125,21 +130,23 @@ describe('project routes', () => {
     expect((await call('DELETE', `project/${project.id}`)).status).toBe(200);
     expect((await call('GET', `project/${project.id}`)).status).toBe(404);
     const trash = (await call('GET', 'project/trash')).body as { id: string; slug: string }[];
-    expect(trash.some((entry) => entry.id === project.id)).toBe(true);
+    expect(trash.find((entry) => entry.id === project.id)?.slug).toBe('gone');
 
     await call('POST', 'project', { name: 'Gone' });
     const restored = (await call('POST', `project/${project.id}/restore`)).body as { slug: string };
     expect(restored.slug).toBe('gone-2');
-    expect((await call('POST', `project/${project.id}/restore`)).status).toBe(404);
+    for (const [method, area] of [['POST', 'restore'], ['DELETE', 'purge']] as const)
+      expect(await call(method, `project/${project.id}/${area}`)).toMatchObject({ status: 400, body: { code: 'ERR_PROJECT_NOT_DELETED' } });
 
     await call('DELETE', `project/${project.id}`);
-    expect((await call('DELETE', `project/${project.id}/purge`)).status).toBe(204);
+    expect(await call('DELETE', `project/${project.id}/purge`)).toMatchObject({ status: 200, body: { success: true, purged: true } });
     expect((await call('DELETE', `project/${project.id}/purge`)).status).toBe(404);
   });
 
   it('lists the predefined types and says plainly what no module answers yet', async () => {
     const types = (await call('GET', 'project/predefined-data-types')).body as { name: string }[];
     expect(types.map((entry) => entry.name)).toContain('STRING');
+    expect(Object.keys(types[0]!).sort()).toEqual(['createdAt', 'description', 'label', 'name', 'programmingLanguage', 'sortOrder', 'updatedAt']);
     expect((await call('GET', 'history/other')).status).toBe(501);
     expect((await call('GET', 'project/some-slug/unknown-area')).status).toBe(501);
     expect((await call('PUT', 'project')).status).toBe(501);

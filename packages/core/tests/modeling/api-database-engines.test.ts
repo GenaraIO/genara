@@ -19,10 +19,10 @@ type Database = { id: string; name: string; kind: string; engine?: string };
 let projectId = '';
 let slug = '';
 const path = () => `project/${slug}/databases`;
-const install = (pluginId: string, version: string, enabled: boolean, databaseIds: string[] = []) => {
+const install = (pluginId: string, version: string, databaseIds: string[] = []) => {
   const now = new Date();
   return getDb().pluginInstallation.create({
-    data: { id: `${pluginId}-${projectId}`, project_id: projectId, plugin_id: pluginId, version, enabled, config: {}, service_ids: [], cron_job_ids: [], database_ids: databaseIds, tool_ids: [], created_at: now, updated_at: now },
+    data: { id: `${pluginId}-${projectId}`, project_id: projectId, plugin_id: pluginId, version, config: {}, plugin_installation_database: { create: databaseIds.map((database_id) => ({ database_id })) }, created_at: now, updated_at: now },
   });
 };
 
@@ -34,16 +34,15 @@ beforeAll(async () => {
 });
 
 describe('the engine a database list shows', () => {
-  it('is the legacy one of the kind while no enabled plugin serves the database', async () => {
+  it('is the legacy one of the kind while no installed plugin serves the database', async () => {
     const main = bodyOf<Database>(await call('POST', path(), { name: 'main', kind: 'relational' }));
     expect(main.engine).toBe('postgresql');
-    await install('genara/sqlite', '0.5.0', false);
     expect(bodyOf<Database>(await call('GET', `${path()}/${main.id}`)).engine).toBe('postgresql');
   });
 
-  it('is sqlite once genara/sqlite, a local plugin, is enabled (benchmark: engine postgresql, provider sqlite)', async () => {
+  it('is sqlite once genara/sqlite, a local plugin, is installed (benchmark: engine postgresql, provider sqlite)', async () => {
     await getLocalDb().localPlugin.create({ data: { id: 'local-sqlite', path: join(import.meta.dir, '../../../../plugins/sqlite'), kind: 'directory', plugin_id: 'genara/sqlite', created_at: new Date() } });
-    await getDb().pluginInstallation.update({ where: { id: `genara/sqlite-${projectId}` }, data: { enabled: true } });
+    await install('genara/sqlite', '0.5.0');
     const list = bodyOf<Database[]>(await call('GET', path()));
     expect(list.find((row) => row.name === 'main')).toMatchObject({ kind: 'relational', engine: 'sqlite' });
     expect(bodyOf<Database>(await call('POST', path(), { name: 'fresh', kind: 'relational' })).engine).toBe('sqlite');
@@ -55,7 +54,7 @@ describe('the engine a database list shows', () => {
     const manifest = { id: 'acme/pg', version: '1.2.0', contributes: { persistence: [{ id: 'acme-pg', scope: 'relational', binding: 'database' }] } };
     writeFileSync(join(cached, 'artifact.json'), JSON.stringify({ packageVersion: 1, manifest, bundle: { formatVersion: 1, entry: 'x', files: {} } }));
     const named = bodyOf<Database>(await call('POST', path(), { name: 'named', kind: 'relational' }));
-    await install('acme/pg', '1.2.0', true, [named.id]);
+    await install('acme/pg', '1.2.0', [named.id]);
     const list = bodyOf<Database[]>(await call('GET', path()));
     expect(list.find((row) => row.name === 'named')!.engine).toBe('acme-pg');
     expect(list.find((row) => row.name === 'main')!.engine).toBe('sqlite');

@@ -60,7 +60,7 @@ describe('spec export from the tables', () => {
   it('carries plugin installations as references', async () => {
     const { getDb } = await import('../../src/db');
     const now = new Date();
-    await getDb().pluginInstallation.create({ data: { id: 'pi-1', project_id: projectId, plugin_id: 'genara/monorepo-base', version: '1.9.0', enabled: true, config: {}, service_ids: [], cron_job_ids: [], database_ids: [], tool_ids: [], created_at: now, updated_at: now } });
+    await getDb().pluginInstallation.create({ data: { id: 'pi-1', project_id: projectId, plugin_id: 'genara/monorepo-base', version: '1.9.0', config: {}, created_at: now, updated_at: now } });
     const spec = await buildProjectSpecification(projectId);
     expect(spec.plugins).toEqual([{ id: 'genara/monorepo-base', version: '1.9.0', enabled: true, configuration: {}, serviceIds: [] }]);
   });

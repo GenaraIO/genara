@@ -13,6 +13,7 @@ import { CanDelete } from '../../dto/can-delete.dto';
 import { CreateCronJob } from '../../dto/create-cron-job.dto';
 import { CronJobView } from '../../dto/cron-job-view.dto';
 import { DeleteQuery } from '../../dto/delete-query.dto';
+import { SuccessResult } from '../../dto/success-result.dto';
 import { UpdateCronJob } from '../../dto/update-cron-job.dto';
 import { CronJobsService } from './cron-jobs.service';
 
@@ -55,7 +56,7 @@ export class CronJobsController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
     @Query() query: DeleteQuery,
-  ): Promise<CronJobView> {
+  ): Promise<SuccessResult> {
     return this.cronJobs.deleteCronJob(projectId, id, query);
   }
 

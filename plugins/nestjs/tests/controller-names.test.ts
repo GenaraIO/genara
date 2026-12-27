@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import ts from "typescript";
 
+import { listTargets } from "../src/call-plan";
+import { planCalls } from "../src/resources/calls";
 import { planApp } from "../src/resources/plan-app";
 import { controllerTs, serviceTs } from "../src/resources/render";
 import { buildMinimalModel, SERVICE_ID } from "./_template-helper";
@@ -14,7 +16,7 @@ function renderResource(change: (model: Model) => void): { controller: string; s
   const spec = model as unknown as Parameters<typeof planApp>[0];
   const { resources } = planApp(spec, { name: "User Session", dir: "services/User Session", serviceIds: [SERVICE_ID], grouped: false });
   expect(resources).toHaveLength(1);
-  return { controller: controllerTs(spec, resources[0]!, {}), service: serviceTs(spec, resources[0]!, {}) };
+  return { controller: controllerTs(spec, resources[0]!, {}), service: serviceTs(spec, resources[0]!, {}, { calls: planCalls(spec, listTargets(spec), resources, [], undefined, {}), resources, clients: [] }) };
 }
 
 const renderController = (change: (model: Model) => void): string => renderResource(change).controller;

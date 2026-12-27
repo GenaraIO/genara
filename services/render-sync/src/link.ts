@@ -1,5 +1,7 @@
 import { fetchProjects, type ProjectSummary } from '../../../packages/cli-kit/src/platform';
-import { requireCredentials, readCredentials, readProjectState, writeProjectState } from '../../../packages/core/src/config';
+import { backendOf, findProjectRoot, requireCredentials, readCredentials, readProjectState, writeProjectState } from '../../../packages/core/src/config';
+import { askYesNo } from '../../../packages/cli-kit/src/flags';
+import { runStudioJson } from '../../../packages/cli-kit/src/studio-link';
 import { CliError } from '../../../packages/core/src/errors';
 import { assertTerminal, promptSelect, type PromptInput, type PromptOutput } from '../../../packages/cli-kit/src/prompt';
 
@@ -10,16 +12,24 @@ export function linkCommand(root: string, projectId: string, serviceIds: string[
   const services = serviceIds.length > 0 ? { serviceIds } : {};
   // A project lives local or on the platform, never both: the folder of a local project is not given to another.
   if (current?.backend === 'local') {
-    throw new CliError('conflict_exists', `${root} holds the local project ${current.projectId}`, 'Link the platform project in a folder of its own, or delete .genara here to give this folder to it.');
+    throw new CliError('conflict_exists', `${root} holds the local project ${current.projectId}`, 'Link the platform project in a folder of its own, or move this one to the platform with `genara link --move`.');
   }
   writeProjectState(root, { projectId, backend: 'cloud', ...services, ...(format !== undefined ? { format } : {}) });
   const label = project ? `${project.name || project.slug}${project.slug && project.name ? ` (${project.slug})` : ''}` : projectId;
   console.log(`linked ${root} to project ${label}`);
 }
 
-export type LinkRequest = { ref?: string; serviceIds: string[]; list: boolean; color?: boolean };
+export type LinkRequest = { ref?: string; serviceIds: string[]; list: boolean; color?: boolean; move?: boolean; slug?: string; organization?: string; silent?: boolean };
 
-export type LinkResult = { linked: false; projects: ProjectSummary[] } | { linked: true; projectId: string; slug: string | null; name: string | null; serviceIds: string[] };
+export type LinkResult = { linked: false; projects: ProjectSummary[] } | { linked: true; projectId: string; slug: string | null; name: string | null; serviceIds: string[]; moved?: MovedProject };
+
+/** A project that moved, as `genara studio move-project --json` answers it. */
+export type MovedProject = { id: string; name: string; slug: string; url: string; localProjectId: string; pullChanges: boolean; written: Record<string, number>; skippedPlugins: string[]; migrationNotes: string[] };
+
+type StudioJson = <T>(words: string[]) => Promise<{ code: number; answer: T | null }>;
+
+/** How the move reaches the local project and asks; a test passes its own. */
+export type MoveDeps = { studio?: StudioJson; ask?: (question: string) => Promise<boolean> };
 
 export type LinkStreams = { input?: PromptInput; output?: PromptOutput };
 
@@ -48,11 +58,49 @@ async function pickProject(projects: ProjectSummary[], streams: LinkStreams, col
   return picked;
 }
 
+async function askStudio<T>(words: string[], studio: StudioJson): Promise<T> {
+  const { code, answer } = await studio<T>(words);
+  if (!answer) throw new CliError('error', `local-workspace gave no answer (exit code ${code})`, '`genara doctor` checks the installation.');
+  return answer;
+}
+
+/**
+ * Moves the local project of a folder to the platform: a new project there, the folder linked to it, the local one in
+ * the trash. Without --move it shows what will happen and asks.
+ */
+async function moveLocalProject(projectId: string, request: LinkRequest, { studio = (words) => runStudioJson(words), ask = (question) => askYesNo(question, true) }: MoveDeps): Promise<LinkResult> {
+  requireCredentials();
+  const words = ['move-project', '--project', projectId, ...(request.slug === undefined ? [] : ['--slug', request.slug]), ...(request.organization === undefined ? [] : ['--organization', request.organization])];
+  if (!request.move) {
+    const plan = await askStudio<{ lines: string[] }>([...words, '--plan'], studio);
+    console.log(['This folder holds a local project. It can move to the platform:', '', ...plan.lines, ''].join('\n'));
+    if (!(await ask('Move it? [Y/n] '))) throw new CliError('cancelled', 'nothing moved', 'To render another project of the platform, link it in a folder of its own.');
+  }
+  const { lines, ...moved } = await askStudio<MovedProject & { lines: string[] }>(words, studio);
+  if (!request.silent) for (const line of lines) console.log(line);
+  return { linked: true, projectId: moved.id, slug: moved.slug, name: moved.name, serviceIds: [], moved };
+}
+
+/** The local project `link` is asked to move: with --move that of this folder or one above, else that of this very folder. */
+function findLocalProject(root: string, request: LinkRequest): string | undefined {
+  const folder = request.move ? findProjectRoot(root) : root;
+  const state = folder ? readProjectState(folder) : null;
+  return state && backendOf(state) === 'local' ? state.projectId : undefined;
+}
+
 /**
  * Lists the platform's projects, binds a reference directly, or asks with a picker.
- * Without a terminal and without a reference it never asks.
+ * Without a terminal and without a reference it never asks. In the folder of a local project it moves that one.
  */
-export async function runLink(root: string, request: LinkRequest, streams: LinkStreams = {}): Promise<LinkResult> {
+export async function runLink(root: string, request: LinkRequest, streams: LinkStreams = {}, deps: MoveDeps = {}): Promise<LinkResult> {
+  if (request.move && (request.ref !== undefined || request.list)) throw new CliError('usage', '--move takes the local project of this folder, no other and no list', 'Run `genara link --move` in the folder of the local project.');
+  const local = request.ref === undefined && !request.list ? findLocalProject(root, request) : undefined;
+  if (request.move && local === undefined) throw new CliError('not_linked', 'this folder holds no local project', '`genara link <slug|id>` links it to a project of the platform.');
+  if (local !== undefined) {
+    if (!request.move) assertTerminal('This folder holds a local project. Move it to the platform with `genara link --move`.', streams.input, streams.output);
+    return moveLocalProject(local, request, deps);
+  }
+  if (request.slug !== undefined || request.organization !== undefined) throw new CliError('usage', '--slug and --organization belong to a move', 'Add --move in the folder of a local project.');
   const needsList = (): Promise<ProjectSummary[]> => fetchProjects(requireCredentials());
   if (request.list) return { linked: false, projects: await needsList() };
 

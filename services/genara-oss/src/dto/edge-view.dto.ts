@@ -10,6 +10,7 @@ export class EdgeView {
   fromNode: string;
   @IsString()
   toNode: string;
+  @IsString()
   @ValidateIf((_object, value) => value !== undefined)
-  access?: unknown;
+  access?: string;
 }

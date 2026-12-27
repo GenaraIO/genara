@@ -6,7 +6,7 @@ import type { Answer, Reference, StandardMethod } from './plan.js';
 export type Client = { field: string; models: string };
 
 /** What was written into one service class, a handler each with what it does, and the names of what is still to do there. */
-export type Outcome = { source: string; written: { name: string; kind: StandardMethod['kind'] }[]; open: string[] };
+export type Outcome = { source: string; written: { name: string; kind: StandardMethod['kind']; calls?: string[] }[]; open: string[] };
 
 const NEST = '@nestjs/common';
 // A list answers this many rows when the caller names no limit.
@@ -107,16 +107,24 @@ function buildCheck(name: string, references: Reference[], client: Client): stri
 
 const uniqueBy = <T>(items: T[], key: (item: T) => string): T[] => [...new Map(items.map((item) => [key(item), item])).values()];
 
-// A method without a body, as genara/nestjs leaves it: braces with at most space between them at its end.
-const EMPTY_BODY = /\{\s*\}$/;
+// A method without a body, as genara/nestjs leaves it: braces at its end with nothing between them but the calls it writes,
+// a line each such as `await this.orders.getOrder(id);`. A call of the Prisma client has one name more and does not match.
+const UNWRITTEN_BODY = /\{\s*(?:await this\.(?:[\w$]+\.)?[\w$]+\(.*\);\s*)*\}$/;
+
+// The name of what such a line calls: `orders.getOrder` of the example above.
+const CALL = /await this\.((?:[\w$]+\.)?[\w$]+)\(/g;
+
+/** What the body of an unwritten method calls, as genara/nestjs reads it off the connections. */
+export const listCalls = (method: SourceMember): string[] => [...(UNWRITTEN_BODY.exec(method.text)?.[0] ?? '').matchAll(CALL)].map((call) => call[1]!);
 
 /** The methods of the service classes in a file that nobody has written yet. */
-export const listEmptyMethods = (source: string): SourceMember[] =>
-  readElements(source).flatMap((element) => element.members).filter((member) => member.kind === 'method' && EMPTY_BODY.test(member.text));
+export const listOpenMethods = (source: string): SourceMember[] =>
+  readElements(source).flatMap((element) => element.members).filter((member) => member.kind === 'method' && UNWRITTEN_BODY.test(member.text));
 
 /**
- * The service class of a resource with its standard methods written: each fills the empty one genara/nestjs left under the name
- * `nameOf` finds. Helpers for them follow the methods. `open` names the methods and values that are still to be written.
+ * The service class of a resource with its standard methods written: each fills the open one genara/nestjs left under the name
+ * `nameOf` finds and takes the place of its calls, which stand for a body nobody knows; `written` names them. Helpers follow
+ * the methods. `open` names the methods and values that are still to be written.
  * `up` leads from the folder of the file to src.
  */
 export function writeStandardMethods(source: string, methods: StandardMethod[], client: Client, nameOf: (method: StandardMethod) => string | undefined, up = '..'): Outcome {
@@ -125,17 +133,18 @@ export function writeStandardMethods(source: string, methods: StandardMethod[], 
   const written: Outcome['written'] = [];
   for (const method of methods) {
     const name = nameOf(method);
-    const owner = listEmptyMethods(next).find((member) => member.name === name);
+    const owner = listOpenMethods(next).find((member) => member.name === name);
     // One type is taken from one table only.
     const others = done.filter((other) => other.table.name !== method.table.name);
     const isTaken = method.kind !== 'delete' && others.some((other) => (other.kind !== 'delete' && other.answer.type === method.answer.type) || (isChange(other) && isChange(method) && inputOf(other) === inputOf(method)));
     if (!owner || isTaken) continue;
     // The first parameter, which is the one of the path.
     const id = /\(\s*(\w+)\s*:/.exec(owner.text)?.[1] ?? 'id';
-    const text = owner.text.replace(EMPTY_BODY, () => `{\n${indent(buildBody(method, client, id), '    ').join('\n')}\n  }`);
+    const text = owner.text.replace(UNWRITTEN_BODY, () => `{\n${indent(buildBody(method, client, id), '    ').join('\n')}\n  }`);
     next = next.slice(0, owner.start) + text + next.slice(owner.end);
     done.push(method);
-    written.push({ name: owner.name, kind: method.kind });
+    const calls = listCalls(owner);
+    written.push({ name: owner.name, kind: method.kind, ...(calls.length > 0 ? { calls } : {}) });
   }
   if (done.length === 0) return { source, written, open: listOpen(source) };
 
@@ -162,4 +171,4 @@ export function writeStandardMethods(source: string, methods: StandardMethod[], 
   return { source: next, written, open: listOpen(next) };
 }
 
-const listOpen = (source: string): string[] => listEmptyMethods(source).map((member) => member.name);
+const listOpen = (source: string): string[] => listOpenMethods(source).map((member) => member.name);

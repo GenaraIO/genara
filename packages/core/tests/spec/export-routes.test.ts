@@ -41,7 +41,7 @@ beforeAll(async () => {
 
 describe('generator routes', () => {
   it('plans, runs into the folder, lists the history and reports nothing changed on the second run', async () => {
-    const plan = bodyOf<{ files: { path: string; op: string }[] }>(await call('GET', `project/${projectId}/export/plan`));
+    const plan = bodyOf<{ files: { path: string; op: string }[] }>(await call('GET', `project-local/${projectId}/export/plan`));
     expect(plan.files.map((file) => file.path)).toContain('.gitignore');
     expect(existsSync(join(folder, '.gitignore'))).toBe(false);
 
@@ -65,7 +65,7 @@ describe('generator routes', () => {
     expect((await call('GET', 'generator/exports/missing')).status).toBe(404);
   });
 
-  it('fails a run with a code when no plugin is enabled', async () => {
+  it('fails a run with a code when no plugin is installed', async () => {
     const other = await createTestProject('No Plugins');
     const run = await waitForRun(bodyOf<{ exportId: string }>(await call('POST', `generator/${other.id}/export`)).exportId);
     expect(run.status).toBe('failed');

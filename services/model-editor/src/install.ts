@@ -79,6 +79,6 @@ Examples:
   genara install genara/zod genara/swagger
   genara install genara/helm --config '{"replicas":2}'`,
   );
-  commandFor(program, ['uninstall']).addHelpText('after', '\nThe files a plugin wrote go with the next render. Plugins that build on it stay installed, switched off.\n\nExamples:\n  genara uninstall genara/swagger');
+  commandFor(program, ['uninstall']).addHelpText('after', '\nThe files a plugin wrote go with the next render. Its settings are deleted too: installed again, it starts from the\ndefaults. Plugins that build on it are removed with it; the answer names them in alsoDisabled.\n\nExamples:\n  genara uninstall genara/swagger');
   commandFor(program, ['ls']).addHelpText('after', '\nExamples:\n  genara ls\n  genara ls --json');
 }

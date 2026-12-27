@@ -92,11 +92,6 @@ describe('genara/k3s', () => {
     await runStack(store, stack());
 
     expect(store.read(`${TOFU_ROOT}/variables.tf`)).toContain('PATH to the private key, never its contents');
-    const example = store.read(`${TOFU_ROOT}/terraform.tfvars.example`)!;
-    expect(example).toContain('PATHS AND NAMES ONLY');
-    expect(example).toContain('ssh_private_key_path');
-    // No value is ever filled in for the reader.
-    expect(example).toContain('cluster_name         = ""');
   });
 
   it('names the provider weakness instead of hiding it', async () => {
@@ -107,26 +102,16 @@ describe('genara/k3s', () => {
     expect(variables).toContain('no sudo or privilege-escalation field');
   });
 
-  /** Two artifacts of different natures: an applyable root AND the steps between the applies. */
-  it('writes an ordered genesis document including the waiting step', async () => {
+  it('writes the tofu root and nothing that waits for a person', async () => {
     const store = new MemoryStore();
-    await runStack(store, stack());
-    const genesis = store.read('GENESIS.md')!;
-
-    expect(genesis).toContain('## 3 — Wait');
-    expect(genesis).toContain('There is nothing to type here');
-    // The rule that must survive into generated projects.
-    expect(genesis).toContain('Never unattended');
-    // And the order that costs an afternoon when reversed.
-    expect(genesis).toContain('Unseal first, then judge');
+    const result = await runStack(store, stack());
+    expect(result.rendered.map((file) => file.path).sort()).toEqual(['main.tf', 'nodes.tf', 'outputs.tf', 'variables.tf', 'versions.tf'].map((file) => `${TOFU_ROOT}/${file}`));
   });
 
   it('warns that the cluster name addresses state', async () => {
     const store = new MemoryStore();
     await runStack(store, stack());
     expect(store.read(`${TOFU_ROOT}/variables.tf`)).toContain('ADDRESSES STATE');
-    expect(store.read('GENESIS.md')).toContain('The name that addresses state');
-    expect(store.read('GENESIS.md')).toContain('does not rename what already exists');
   });
 
   it('the generated root passes tofu validate', async () => {
@@ -152,14 +137,15 @@ describe('genara/k3s', () => {
     await assertDeterministic(stack());
   });
 
-  it('rewrites GENESIS.md on a second render when the slug changes', async () => {
+  it('names the cluster after the slug of the project', async () => {
     const store = new MemoryStore();
     await runStack(store, stack());
+    expect(store.read(`${TOFU_ROOT}/variables.tf`)).toContain(`default     = "${MINI_SPEC.slug}"`);
 
     const updated = structuredClone(MINI_SPEC) as ProjectSpecification;
     updated.slug = 'renamed-cluster';
     await runStack(store, { ...stack(), specData: updated });
 
-    expect(store.read('GENESIS.md')).toContain('renamed-cluster');
+    expect(store.read(`${TOFU_ROOT}/variables.tf`)).toContain('default     = "renamed-cluster"');
   });
 });

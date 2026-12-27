@@ -29,7 +29,7 @@ test('the entries of a transaction are numbered in order, and one that changed n
 test('a transaction that rolls back leaves neither the change nor an entry', async () => {
   const now = new Date();
   const failing = transact(async (tx) => {
-    await tx.project.create({ data: { id: 'gone', name: 'Gone', slug: 'gone', created_at: now, updated_at: now } });
+    await tx.project.create({ data: { id: 'gone', name: 'Gone', created_at: now, updated_at: now } });
     recordVersion(tx, entry('b', 'one', 'CREATED'));
     throw new Error('no');
   });

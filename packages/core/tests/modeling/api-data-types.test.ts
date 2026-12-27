@@ -85,12 +85,18 @@ describe('data type routes', () => {
     const used = bodyOf<DataType>(await call('POST', base(), { name: 'Used' }));
     const holder = bodyOf<DataType>(await call('POST', base(), { name: 'Holder', fields: [field('inner', 'Used')] }));
     const endpoint = bodyOf<{ id: string }>(await call('POST', `project/${slug}/services/${serviceId}/endpoints`, { name: 'Take', method: 'POST', path: '/take', bodyDatatypeId: used.id, responseDataTypes: [{ dataTypeId: used.id, httpStatusCode: 200 }] }));
+    await call('POST', base(), { name: 'Derived', baseTypeIds: [used.id] });
+    await call('POST', `project/${slug}/events`, { name: 'UsedSent', payloadDataTypeId: used.id });
+    const both = bodyOf<{ id: string }>(await call('POST', `project/${slug}/functions`, { name: 'convert', serviceId, inputDataTypeId: used.id, outputDataTypeId: used.id }));
+    const one = bodyOf<{ id: string }>(await call('POST', `project/${slug}/functions`, { name: 'store', serviceId, inputDataTypeId: used.id, outputDataTypeId: holder.id }));
 
-    const references = bodyOf<Record<string, string[]>>(await call('GET', `${base()}/references`));
-    expect(references[used.id]?.sort()).toEqual(['Holder', 'api']);
+    const references = bodyOf<{ dataTypeId: string; usedBy: string[] }[]>(await call('GET', `${base()}/references`));
+    expect(references.find((entry) => entry.dataTypeId === used.id)?.usedBy.sort()).toEqual(['Derived', 'Holder', 'UsedSent', 'api', 'convert', 'store']);
+    expect(references.find((entry) => entry.dataTypeId === holder.id)?.usedBy).toEqual(['store']);
 
     const check = bodyOf<{ canDelete: boolean; planHash: string; references: { type: string; items: { label: string }[] }[] }>(await call('GET', `${base()}/${used.id}/can-delete`));
-    expect(check.references.map((group) => group.type)).toEqual(['field', 'endpoint', 'endpoint-response']);
+    expect(check.references.map((group) => group.type)).toEqual(['field', 'endpoint', 'event', 'endpoint-response', 'derived-data-type', 'function']);
+    expect(check.references.at(-1)?.items.map((item) => item.label)).toEqual(['convert', 'store']);
     expect(check.references[0]?.items[0]?.label).toBe('Holder.inner');
     const blocked = await call('DELETE', `${base()}/${used.id}`);
     expect((blocked.body as { code: string }).code).toBe('ERR_DATA_TYPE_IN_USE');
@@ -101,8 +107,11 @@ describe('data type routes', () => {
     expect(bodyOf<DataType>(await call('GET', `${base()}/${holder.id}`)).fields).toHaveLength(0);
     const cut = bodyOf<{ bodyDatatypeId: string | null; responseDataTypes: unknown[] }>(await call('GET', `project/${slug}/services/${serviceId}/endpoints/${endpoint.id}`));
     expect(cut).toMatchObject({ bodyDatatypeId: null, responseDataTypes: [] });
+    const functions = bodyOf<{ id: string }[]>(await call('GET', `project/${slug}/functions`));
+    expect(functions.find((entry) => entry.id === both.id)).toMatchObject({ inputDataTypeId: null, outputDataTypeId: null });
+    expect(functions.find((entry) => entry.id === one.id)).toMatchObject({ inputDataTypeId: null, outputDataTypeId: holder.id });
     const feed = bodyOf<{ entityType: string; action: string }[]>(await call('GET', 'history/feed', {}, `projectId=${projectId}&limit=500`));
-    expect(feed.filter((entry) => entry.action === 'UPDATED').map((entry) => entry.entityType)).toEqual(expect.arrayContaining(['ENDPOINT', 'DATA_TYPE']));
+    expect(feed.filter((entry) => entry.action === 'UPDATED').map((entry) => entry.entityType)).toEqual(expect.arrayContaining(['ENDPOINT', 'DATA_TYPE', 'FUNCTION']));
   });
 
   it('deletes an unused type with a history entry and reads predefined names', async () => {

@@ -12,7 +12,7 @@ const cronJobSchedule = z.string().trim().refine(isCronSchedule, "ERR_CRON_JOB_S
 const cronJobTimezone = z.string().trim().refine(isTimeZone, "ERR_CRON_JOB_TIMEZONE_INVALID");
 
 export const createCronJobSchema = z
-  .object({ name: cronJobName, description: cronJobDescription.optional(), schedule: cronJobSchedule, timezone: cronJobTimezone })
+  .object({ name: cronJobName, description: cronJobDescription.optional(), schedule: cronJobSchedule, timezone: cronJobTimezone.default("UTC") })
   .strict();
 export const updateCronJobSchema = z
   .object({ name: cronJobName.optional(), description: cronJobDescription.optional(), schedule: cronJobSchedule.optional(), timezone: cronJobTimezone.optional() })

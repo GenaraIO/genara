@@ -1,5 +1,6 @@
 import type { Client, InValue } from '@libsql/client';
 import { migrateSpec12To13 } from '@genara-io/model';
+import { hasTable } from './split-db';
 
 // The local database before spec 13 kept workflows, processes and the roles of an endpoint in its own columns. The
 // migration that drops them is plain SQL; what they meant is read before it runs and written into the tables of spec 13
@@ -18,9 +19,6 @@ const json = (value: unknown, fallback: unknown): unknown => {
     return fallback;
   }
 };
-
-const hasTable = async (client: Client, name: string): Promise<boolean> =>
-  (await client.execute({ sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", args: [name] })).rows.length > 0;
 
 const hasColumn = async (client: Client, table: string, column: string): Promise<boolean> =>
   (await client.execute(`PRAGMA table_info("${table}")`)).rows.some((row) => row.name === column);
@@ -50,7 +48,9 @@ function allowListOf(endpoints: Row[]): Record<string, Row> {
 export async function readLegacyProjects(client: Client): Promise<LegacyProject[] | undefined> {
   if (!(await hasTable(client, 'workflow')) || !(await hasTable(client, 'process'))) return undefined;
   const roles = await hasColumn(client, 'endpoint', 'allowed_roles');
-  const projects = (await client.execute('SELECT id, name, slug FROM project')).rows as unknown as Row[];
+  // The short name came with a later migration; an older project goes by its id.
+  const slug = (await hasColumn(client, 'project', 'slug')) ? 'slug' : 'id AS slug';
+  const projects = (await client.execute(`SELECT id, name, ${slug} FROM project`)).rows as unknown as Row[];
   const legacy: LegacyProject[] = [];
   for (const project of projects) {
     const id = String(project.id);
@@ -63,7 +63,8 @@ export async function readLegacyProjects(client: Client): Promise<LegacyProject[
     );
     const processes = await rowsOf(client, 'SELECT id, service_id, name, description FROM process WHERE project_id = ?', id);
     const workflows = await rowsOf(client, 'SELECT id, name, description, elements, connectors FROM workflow WHERE project_id = ?', id);
-    const installations = await rowsOf(client, 'SELECT id, plugin_id, config FROM plugin_installation WHERE project_id = ?', id);
+    // A plugin that was switched off is no longer installed after the update: its groups shape nothing.
+    const installations = await rowsOf(client, 'SELECT id, plugin_id, config FROM plugin_installation WHERE project_id = ? AND enabled', id);
     const spec = {
       id,
       name: project.name,
@@ -90,6 +91,33 @@ export async function readLegacyProjects(client: Client): Promise<LegacyProject[
   return legacy;
 }
 
+/** Holds what was read of spec 12 from before the first migration until it is written as spec 13, should the process end in between. */
+const PENDING = '_genara_spec12';
+
+/** Remembers the projects of a database on spec 12 in the database itself. What an earlier start remembered stays: it read more. */
+export async function rememberLegacyProjects(client: Client): Promise<void> {
+  const projects = await readLegacyProjects(client);
+  if (!projects) return;
+  await client.batch(
+    [
+      `CREATE TABLE IF NOT EXISTS ${PENDING} (project_id TEXT PRIMARY KEY, project TEXT NOT NULL)`,
+      ...projects.map((project) => ({ sql: `INSERT OR IGNORE INTO ${PENDING} (project_id, project) VALUES (?, ?)`, args: [project.id, JSON.stringify(project)] })),
+    ],
+    'write',
+  );
+}
+
+export const hasRememberedProjects = (client: Client): Promise<boolean> => hasTable(client, PENDING);
+
+/** Writes the remembered projects as spec 13, each one once, and forgets them. Returns the log lines. */
+export async function convertRememberedProjects(client: Client): Promise<string[]> {
+  if (!(await hasRememberedProjects(client))) return [];
+  const { rows } = await client.execute(`SELECT project FROM ${PENDING}`);
+  const log = await writeSpec13(client, rows.map((row) => JSON.parse(String(row.project)) as LegacyProject));
+  await client.execute(`DROP TABLE ${PENDING}`);
+  return log;
+}
+
 type Ref = { type: string; id: string; endpointKey?: string };
 type Spec13Parts = {
   connections?: Record<string, { from: Ref; to: Ref; access?: string }>;
@@ -100,7 +128,7 @@ type Spec13Parts = {
 };
 
 /** Writes what spec 13 makes of each project into its tables, after the migration created them. Returns the log lines. */
-export async function writeSpec13(client: Client, projects: LegacyProject[]): Promise<string[]> {
+async function writeSpec13(client: Client, projects: LegacyProject[]): Promise<string[]> {
   const log: string[] = [];
   const now = new Date().toISOString();
   for (const project of projects) {
@@ -110,7 +138,7 @@ export async function writeSpec13(client: Client, projects: LegacyProject[]): Pr
     const statements: { sql: string; args: InValue[] }[] = [];
     for (const [id, actor] of Object.entries(parts.actors ?? {})) {
       statements.push({
-        sql: 'INSERT OR IGNORE INTO actor (id, project_id, name, description, identity_kind, role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        sql: 'INSERT OR IGNORE INTO actor (id, project_id, name, description, identity, role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         args: [id, project.id, actor.name, actor.description ?? null, actor.identity.kind, actor.identity.role ?? null, now, now],
       });
     }
@@ -123,9 +151,10 @@ export async function writeSpec13(client: Client, projects: LegacyProject[]): Pr
     }
     for (const [id, workload] of Object.entries(parts.workloads ?? {})) {
       statements.push({
-        sql: 'INSERT OR IGNORE INTO workload (id, project_id, name, description, service_ids, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        args: [id, project.id, workload.name, workload.description ?? null, JSON.stringify(workload.serviceIds), now, now],
+        sql: 'INSERT OR IGNORE INTO workload (id, project_id, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        args: [id, project.id, workload.name, workload.description ?? null, now, now],
       });
+      for (const serviceId of workload.serviceIds) statements.push({ sql: 'INSERT OR IGNORE INTO workload_service (workload_id, service_id) VALUES (?, ?)', args: [id, serviceId] });
     }
     for (const [id, flow] of Object.entries(parts.flows ?? {})) {
       statements.push({ sql: 'UPDATE flow SET nodes = ?, edges = ? WHERE id = ? AND project_id = ?', args: [JSON.stringify(flow.nodes), JSON.stringify(flow.edges), id, project.id] });
@@ -137,7 +166,8 @@ export async function writeSpec13(client: Client, projects: LegacyProject[]): Pr
         statements.push({ sql: 'UPDATE plugin_installation SET config = ? WHERE id = ?', args: [JSON.stringify(configuration), installation.id] });
       }
     });
-    if (statements.length > 0) await client.batch(statements, 'write');
+    statements.push({ sql: `DELETE FROM ${PENDING} WHERE project_id = ?`, args: [project.id] });
+    await client.batch(statements, 'write');
   }
   return log;
 }

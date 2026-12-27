@@ -5,6 +5,7 @@ import { getDb } from '../../db';
 import { recordVersion, transact } from '../../history';
 import { listDesignHints } from '../../modeling/design-hints';
 import { hasTableReference } from '../../modeling/collections';
+import { databaseKinds, enumKinds } from '../../modeling/enum-values';
 import { buildTableView } from '../../modeling/views';
 import { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { columnSchema, foreignKeySchema, indexSchema, tableDesignDraftSchema } from '../../schemas/table';
@@ -62,9 +63,9 @@ export async function checkTableShape(db: Pick<Tx, 'database' | 'databaseTable' 
     db.enumDefinition.findMany({ where: { project_id: projectId }, select: { id: true, name: true, kind: true, members: true } }),
   ]);
   const issues = tableIssues(ownId, shape as Table, {
-    databases: Object.fromEntries(databases.map((row) => [row.id, { engine: row.engine as DatabaseEngine, kind: row.kind as DatabaseKind }])),
+    databases: Object.fromEntries(databases.map((row) => [row.id, { engine: row.engine as DatabaseEngine, kind: databaseKinds.toValue(row.kind) }])),
     tables: Object.fromEntries(rows.map((row) => [row.id, buildTableView(row) as unknown as Table])),
-    enums: Object.fromEntries(enumRows.map((row) => [row.id, { name: row.name, kind: row.kind as EnumDefinition['kind'], members: row.members as EnumDefinition['members'] }])),
+    enums: Object.fromEntries(enumRows.map((row) => [row.id, { name: row.name, kind: enumKinds.toValue(row.kind), members: row.members as EnumDefinition['members'] }])),
   });
   if (issues.length === 0) return null;
   if (issues.some(([path]) => path[0] === 'name')) return failure(409, 'ERR_TABLE_NAME_TAKEN');
@@ -189,7 +190,7 @@ async function readDesignHints(project: ProjectRow, draft?: z.infer<typeof table
     db.enumDefinition.findMany({ where: { project_id: project.id }, select: { id: true, name: true, kind: true } }),
   ]);
   const tables = rows.map(buildTableView);
-  const hints = listDesignHints(own ? [...tables, own] : tables, enums.map((row) => ({ id: row.id, name: row.name, kind: row.kind as EnumDefinition['kind'] })));
+  const hints = listDesignHints(own ? [...tables, own] : tables, enums.map((row) => ({ id: row.id, name: row.name, kind: enumKinds.toValue(row.kind) })));
   return ok(own ? hints.filter((hint) => hint.tableId === own.id) : hints);
 }
 

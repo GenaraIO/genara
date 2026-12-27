@@ -50,7 +50,8 @@ describe('the split of genara-db', () => {
   test('every row arrives, the model stays whole and the old file is left alone', async () => {
     await writeOldFile();
     await prepareData();
-    expect(await rows('project-db', 'SELECT id, slug FROM project ORDER BY id')).toEqual([['p1', 'p1'], ['p2', 'p2']]);
+    expect(await rows('project-db', 'SELECT id FROM project ORDER BY id')).toEqual([['p1'], ['p2']]);
+    expect(await rows('local-db', 'SELECT project_id, slug FROM project_slug ORDER BY project_id')).toEqual([['p1', 'p1'], ['p2', 'p2']]);
     expect(await rows('project-db', 'SELECT id FROM service ORDER BY id')).toEqual([['s-p1'], ['s-p2']]);
     expect(await rows('history-db', 'SELECT id, state FROM entity_version ORDER BY id')).toEqual(['p1-1', 'p1-2', 'p2-1', 'p2-2'].map((id) => [id, '{"name":"api"}']));
     expect(await rows('local-db', 'SELECT project_id, path FROM project_folder ORDER BY project_id')).toEqual([['p1', '/tmp/shop'], ['p2', "/tmp/it's"]]);

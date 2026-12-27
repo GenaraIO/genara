@@ -1,4 +1,4 @@
-import { IsString, ValidateIf } from 'class-validator';
+import { IsString, ValidateIf, IsArray } from 'class-validator';
 
 
 export class CreateProjectResponse {
@@ -6,8 +6,6 @@ export class CreateProjectResponse {
   architecture: string;
   @IsString()
   createdAt: string;
-  @IsString()
-  updatedAt: string;
   @IsString()
   id: string;
   @IsString()
@@ -17,4 +15,9 @@ export class CreateProjectResponse {
   @IsString()
   @ValidateIf((_object, value) => value !== undefined)
   description?: string;
+  @IsString()
+  updatedAt: string;
+  @IsString({ each: true })
+  @IsArray()
+  tags: string[];
 }

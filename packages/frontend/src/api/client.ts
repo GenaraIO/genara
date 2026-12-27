@@ -26,6 +26,7 @@ export type ServiceUrlKey = Extract<keyof PublicEnv, `${string}_URL`>;
 
 const MOCK_SERVICES: Partial<Record<ServiceUrlKey, string>> = {
   PROJECT_SERVICE_URL: "project",
+  PROJECT_LOCAL_URL: "project-local",
   HISTORY_SERVICE_URL: "history",
   PLUGIN_SERVICE_URL: "plugin",
   CODE_GENERATOR_URL: "generator",
@@ -65,6 +66,9 @@ function serviceClient(key: ServiceUrlKey): AxiosInstance {
 }
 
 export const projectAxios = serviceClient("PROJECT_SERVICE_URL");
+
+// What only a copy on this computer knows of its projects: short names and the folder for new ones.
+export const projectLocalAxios = serviceClient("PROJECT_LOCAL_URL");
 
 export const referenceAxios = serviceClient("PROJECT_SERVICE_URL");
 

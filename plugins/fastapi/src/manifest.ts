@@ -4,12 +4,12 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/fastapi',
-  version: '1.22.0',
+  version: '1.26.0',
   displayName: 'FastAPI',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
   description:
-    'A FastAPI service per spec service: router, Pydantic schemas, app entry point and project files — the Python counterpart of NestJS.',
+    'A FastAPI service per spec service: router, Pydantic schemas, app entry point and project files — the Python counterpart of NestJS. A service with a route for signed-in callers or a role checks the token of every call. A service that calls another one gets a client for it, with the tokens that one asks for. Functions of the model are methods, and a line stands for each connection.',
   vendor: 'Genara',
   category: 'framework',
   docsUrl: 'https://fastapi.tiangolo.com/',
@@ -18,10 +18,14 @@ export const manifestSource = defineManifest({
   ownedPaths: [
     'services/*/requirements.txt',
     'services/*/app/__init__.py',
+    'services/*/app/access_control.py',
     'services/*/app/main.py',
     'services/*/app/config.py',
+    'services/*/app/consumers.py',
+    'services/*/app/functions.py',
     'services/*/app/routes.py',
     'services/*/app/schemas.py',
+    'services/*/app/service_clients/*.py',
     'services/*/.env-example',
     'services/*/.gitignore',
     'services/*/README.md',
@@ -33,6 +37,7 @@ export const manifestSource = defineManifest({
   conflictsWith: ['genara/fastapi-service'],
   target: 'service',
   contributes: {
+    enforcesAccess: ['ROLE', 'AUTHENTICATED'],
     // The whole runtime: no language plugin adds toolchain, images or the builder stage.
     runtime: {
       language: 'python',

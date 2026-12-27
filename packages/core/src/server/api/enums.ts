@@ -4,6 +4,7 @@ import { collectEnumIssues, ENUM_KINDS, namePattern, type EnumDefinition } from 
 import { getDb } from '../../db';
 import { recordVersion, transact } from '../../history';
 import { findBrokenUsages, findEnumUsages, type EnumShape, type EnumUsage } from '../../modeling/enum-usages';
+import { enumKinds } from '../../modeling/enum-values';
 import { buildEnumView } from '../../modeling/views';
 import { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
@@ -30,7 +31,7 @@ const findEnum = (projectId: string, id: string) => getDb().enumDefinition.findF
 // The specification's own rules, so an enum that would fail at export is never stored; a name clash is a 409, the rest a 400.
 export async function checkEnumShape(db: Db, projectId: string, shape: EnumShape, ownId: string): Promise<ApiResponse | null> {
   const others = await db.enumDefinition.findMany({ where: { project_id: projectId, id: { not: ownId } } });
-  const enums = Object.fromEntries(others.map((row) => [row.id, { name: row.name, kind: row.kind as EnumDefinition['kind'], members: row.members as EnumDefinition['members'] }]));
+  const enums = Object.fromEntries(others.map((row) => [row.id, { name: row.name, kind: enumKinds.toValue(row.kind), members: row.members as EnumDefinition['members'] }]));
   const issues = collectEnumIssues(ownId, shape, { enums });
   if (issues.length === 0) return null;
   if (issues.some(([path]) => path[0] === 'name')) return failure(409, 'ERR_ENUM_NAME_TAKEN');
@@ -52,7 +53,7 @@ async function createEnum(project: ProjectRow, request: ApiRequest): Promise<Api
   const now = new Date();
   const row = await transact(async (tx) => {
     const made = await tx.enumDefinition.create({
-      data: { id: randomUUID(), project_id: project.id, name: input.name, description: input.description ?? null, kind: input.kind, members: input.members as Prisma.InputJsonValue, created_at: now, updated_at: now },
+      data: { id: randomUUID(), project_id: project.id, name: input.name, description: input.description ?? null, kind: enumKinds.toMember(input.kind), members: input.members as Prisma.InputJsonValue, created_at: now, updated_at: now },
     });
     recordVersion(tx, { projectId: project.id, entityType: 'ENUM', entityId: made.id, entityName: made.name, action: 'CREATED', state: buildEnumView(made) });
     return made;
@@ -67,7 +68,7 @@ async function updateEnum(project: ProjectRow, id: string, request: ApiRequest):
   const db = getDb();
   const current = await findEnum(project.id, id);
   if (!current) return notFound(NOT_FOUND);
-  const next = { name: input.name ?? current.name, kind: input.kind ?? (current.kind as EnumShape['kind']), members: (input.members ?? current.members) as EnumShape['members'] };
+  const next = { name: input.name ?? current.name, kind: input.kind ?? enumKinds.toValue(current.kind), members: (input.members ?? current.members) as EnumShape['members'] };
   const refused = (await checkEnumShape(db, project.id, next, id)) ?? (await checkEnumUsagesHold(db, project.id, id, next));
   if (refused) return refused;
   const row = await transact(async (tx) => {
@@ -75,7 +76,7 @@ async function updateEnum(project: ProjectRow, id: string, request: ApiRequest):
       where: { id },
       data: {
         name: next.name,
-        kind: next.kind,
+        kind: enumKinds.toMember(next.kind),
         members: next.members as Prisma.InputJsonValue,
         ...(input.description !== undefined ? { description: input.description } : {}),
         updated_at: new Date(),

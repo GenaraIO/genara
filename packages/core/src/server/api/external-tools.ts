@@ -89,11 +89,10 @@ async function updateTool(project: ProjectRow, id: string, request: ApiRequest):
 
 /** What still points at a tool: its connections, the flows that draw them, and the plugin installations that run on it. */
 export async function readToolCanDelete(project: ProjectRow, id: string): Promise<CanDelete> {
-  const [connected, installations] = await Promise.all([
+  const [connected, installed] = await Promise.all([
     findConnectionGroups(project.id, [id]),
-    getDb().pluginInstallation.findMany({ where: { project_id: project.id }, select: { id: true, plugin_id: true, tool_ids: true } }),
+    getDb().pluginInstallation.findMany({ where: { project_id: project.id, plugin_installation_tool: { some: { external_tool_id: id } } }, select: { id: true, plugin_id: true } }),
   ]);
-  const installed = installations.filter((row) => Array.isArray(row.tool_ids) && row.tool_ids.includes(id));
   return buildCanDelete([
     ...connected,
     { type: 'plugin', label: 'Plugins installed on it', items: installed.map((row) => ({ id: row.id, label: row.plugin_id })) },

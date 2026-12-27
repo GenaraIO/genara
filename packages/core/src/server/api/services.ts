@@ -17,6 +17,7 @@ import {
   type ProjectRow,
 } from './support';
 import { cutElements } from './graph-support';
+import { dropServiceFromPlugins } from '../../modeling/plugin-scopes';
 import { dropServiceFromWorkloads } from './workloads';
 
 const NOT_FOUND = 'ERR_SERVICE_NOT_FOUND';
@@ -119,6 +120,7 @@ async function deleteService(project: ProjectRow, id: string, request: ApiReques
     const functions = await tx.serviceFunction.findMany({ where: { service_id: id }, select: { id: true, name: true } });
     await cutElements(tx, project.id, [...endpoints.map((endpoint) => endpoint.id), ...functions.map((fn) => fn.id)]);
     await dropServiceFromWorkloads(tx, project.id, id);
+    await dropServiceFromPlugins(tx, project.id, id);
     for (const endpoint of endpoints) {
       recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: endpoint.id, entityName: endpoint.name, action: 'DELETED', state: null });
     }
@@ -131,12 +133,12 @@ async function deleteService(project: ProjectRow, id: string, request: ApiReques
   return ok({ success: true });
 }
 
-// A copy with endpoints, functions, relations and variable links; connections and flows name the original by id and stay with it.
+// A copy with endpoints, functions and variable links; connections and flows name the original by id and stay with it.
 async function duplicateService(project: ProjectRow, id: string): Promise<ApiResponse> {
   const db = getDb();
   const source = await db.service.findFirst({
     where: { id, project_id: project.id },
-    include: { endpoint: { include: { endpoint_response_association: true } }, service_function: true, relation: true, variable_service_association: true },
+    include: { endpoint: { include: { endpoint_response_association: true } }, service_function: true, variable_service_association: true },
   });
   if (!source) return notFound(NOT_FOUND);
   const [services, tools, functions] = await Promise.all([
@@ -185,7 +187,6 @@ async function duplicateService(project: ProjectRow, id: string): Promise<ApiRes
         },
       });
     }
-    if (source.relation.length > 0) await tx.relation.createMany({ data: source.relation.map((relation) => ({ ...relation, id: randomUUID(), service_id: made.id, created_at: now, updated_at: now })) });
     if (source.variable_service_association.length > 0) {
       await tx.variableServiceAssociation.createMany({
         data: source.variable_service_association.map((link) => ({

@@ -9,6 +9,9 @@ const ROUTE = /@(Get|Post|Put|Patch|Delete|Options|Head)\d*\(\s*(?:'([^']*)'|"([
 // A controller decorator, aliased or not, with no argument or one quoted prefix, e.g. @Controller() or @Controller2('orders').
 const CONTROLLER = /@Controller\d*\(\s*(?:'([^']*)'|"([^"]*)")?\s*\)/;
 
+// The decorator that opens a route of an app with an access check, aliased or not: @Public() or @Public2().
+const PUBLIC = /@Public\d*\(\)/;
+
 // The spec's predefined types as the constructor @ApiResponse names.
 const SCALARS: Record<string, string> = { STRING: 'String', NUMBER: 'Number', INTEGER: 'Number', BOOLEAN: 'Boolean', DATE: 'Date' };
 
@@ -39,6 +42,10 @@ export function indexRoutes(source: string): Map<string, string[]> {
   return byRoute;
 }
 
+/** The members a caller without a token may reach. */
+const collectPublicMembers = (source: string): Set<string> =>
+  new Set(readElements(source).flatMap((element) => (element.kind === 'class' ? element.members : [])).filter((member) => PUBLIC.test(member.text)).map((member) => member.id));
+
 const buildPath = (ep: ResolvedEndpoint): string => ep.path.map((segment) => ('text' in segment ? segment.text : `:${segment.param}`)).join('/');
 
 /** `../dto` from src/orders/orders.controller.ts, `./dto` from src/x.controller.ts. */
@@ -47,8 +54,8 @@ export function buildDtoImportPath(controllerPath: string, unit: AppUnit): strin
   return depth === 0 ? './dto' : `${'../'.repeat(depth)}dto`;
 }
 
-/** `@ApiOperation` with the spec name and one `@ApiResponse` per status on every route of an app's controllers. */
-export async function decorateControllers(ctx: PluginContext, unit: AppUnit): Promise<void> {
+/** `@ApiOperation` with the spec name, one `@ApiResponse` per status and, where a checked app asks for a token, `@ApiBearerAuth` on every route. */
+export async function decorateControllers(ctx: PluginContext, unit: AppUnit, isChecked = false): Promise<void> {
   // The routes of a workload start with the name of their service.
   const endpoints = unit.serviceIds.flatMap((serviceId) => {
     const prefix = unit.grouped ? HELPERS.kebab(ctx.specData.services[serviceId]?.name ?? '') : '';
@@ -72,6 +79,8 @@ export async function decorateControllers(ctx: PluginContext, unit: AppUnit): Pr
     const source = await ctx.workspace.read(path);
     if (source === null) continue;
     const byRoute = indexRoutes(source);
+    const open = collectPublicMembers(source);
+    let hasTokenRoute = false;
     const scopes: Record<string, Scope> = {};
     const statuses = new Set<number>();
     const dtos = new Set<string>();
@@ -79,6 +88,10 @@ export async function decorateControllers(ctx: PluginContext, unit: AppUnit): Pr
       const memberId = byRoute.get(normalizeRoute(ep.method, prefix, buildPath(ep)))?.shift();
       if (memberId === undefined) continue;
       const scope: Scope = { routed: true, operation: `{ operationId: ${JSON.stringify(ep.name)} }` };
+      if (isChecked && !open.has(memberId)) {
+        scope.asksForToken = true;
+        hasTokenRoute = true;
+      }
       const responses: ResolvedResponse[] = [...(ep.success === undefined ? [] : [ep.success]), ...ep.others];
       for (const { status, dataType, isArray } of responses) {
         const scalar = dataType.isPredefined ? SCALARS[dataType.name.toUpperCase()] : undefined;
@@ -100,12 +113,13 @@ export async function decorateControllers(ctx: PluginContext, unit: AppUnit): Pr
         when: { [`has${status}`]: true },
         decorator: `@ApiResponse({response${status}})`,
       })),
+      { target: 'endpoint' as const, when: { asksForToken: true }, decorator: '@ApiBearerAuth()' },
       { target: 'endpoint' as const, when: { routed: true }, decorator: '@ApiOperation({operation})' },
     ]);
     if (decorated.applied.length === 0) continue;
 
     // No `imports` on the contributions: mergeImports would re-sort every import of a file genara/nestjs owns.
-    const names = statuses.size > 0 ? 'ApiOperation, ApiResponse' : 'ApiOperation';
+    const names = [...(hasTokenRoute ? ['ApiBearerAuth'] : []), 'ApiOperation', ...(statuses.size > 0 ? ['ApiResponse'] : [])].join(', ');
     let woven = addImport(decorated.source, `import { ${names} } from '@nestjs/swagger';`);
     const dtoPath = buildDtoImportPath(path, unit);
     for (const name of [...dtos].sort()) {

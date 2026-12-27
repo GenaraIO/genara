@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { writeProjectState } from '../../../packages/core/src/config';
-import { runLocalOnce } from '../src/run';
+import { listDataLosses, runLocalOnce } from '../src/run';
 import { describeLocalProject } from '../src/watch';
 
 // A local project pulls through local-workspace, which renders it from the local database; the lines are those of a cloud pull.
@@ -62,6 +62,21 @@ describe('a pull of a local project', () => {
     expect(failed.error).toMatchObject({ code: 'render_failed', message: 'genara/nestjs@9.9.9: not found' });
     const silent = await capture(() => runLocalOnce(localRoot(), async () => ({ code: 1, answer: null })));
     expect(silent.error).toMatchObject({ code: 'render_failed' });
+  });
+});
+
+describe('listDataLosses', () => {
+  it('names what a new migration drops, and stays silent for every other file', () => {
+    const loss = 'You are about to drop the column `email` on the `users` table. All the data in the column will be lost.';
+    const files: Record<string, string> = {
+      'databases/app/migrations/2_step/migration.sql': `/*\n  Warnings:\n\n  - ${loss}\n\n*/\n-- AlterTable\n`,
+      'databases/app/migrations/3_step/migration.sql': `-- AlterTable\n  - ${loss}\n`,
+      'docs/notes.sql': `/*\n  Warnings:\n\n  - ${loss}\n\n*/\n`,
+    };
+    const read = (path: string) => files[path] ?? null;
+    expect(listDataLosses([...Object.keys(files), 'databases/app/migrations/4_gone/migration.sql'], read)).toEqual([
+      `warning: databases/app/migrations/2_step/migration.sql: ${loss} Copy what you need above that statement before the migration runs.`,
+    ]);
   });
 });
 

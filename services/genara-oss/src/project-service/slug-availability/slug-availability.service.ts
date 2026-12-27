@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { callCore } from '../../call-core';
 import type { SlugAvailabilityQuery } from '../../dto/slug-availability-query.dto';
+import type { SlugAvailability } from '../../dto/slug-availability.dto';
 import { LocalDbPrismaService } from '../../local-db.prisma.service';
 import { ProjectDbPrismaService } from '../../project-db.prisma.service';
 
@@ -11,7 +12,7 @@ export class SlugAvailabilityService {
   async checkSlugAvailability(
     projectId: string,
     query: SlugAvailabilityQuery,
-  ): Promise<unknown> {
+  ): Promise<SlugAvailability> {
     return callCore('GET', ['project-service', projectId, 'slug-availability'], { query });
   }
 }

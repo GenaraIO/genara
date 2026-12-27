@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getDb } from '../../db';
 import { recordVersion, transact } from '../../history';
 import { buildEnvironmentVariableSnapshot, buildEnvironmentVariableView } from '../../modeling/views';
+import { toVariableKindMember } from '../../modeling/enum-values';
 import { keepsValue, mergeServiceIds, resolveStoredKind, type VariableKind } from '../../modeling/variables';
 import type { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { envFileNameSchema, envKeySchema, envKindSchema, envValueSchema } from '../../schemas/environment-variable';
@@ -112,7 +113,7 @@ async function createVariable(project: ProjectRow, request: ApiRequest): Promise
     const id = randomUUID();
     await tx.environmentVariables.create({
       data: {
-        id, project_id: project.id, key: input.key, value: keeps ? input.value : null, kind: stored.kind, masked: stored.masked, file_name: stored.fileName,
+        id, project_id: project.id, key: input.key, value: keeps ? input.value : null, kind: toVariableKindMember(stored.kind), masked: stored.masked, file_name: stored.fileName,
         applies_to_future_services: input.appliesToFutureServices, created_at: now, updated_at: now,
       },
     });
@@ -168,7 +169,7 @@ async function updateVariable(project: ProjectRow, id: string, request: ApiReque
         ...(input.key !== undefined ? { key: input.key } : {}),
         // A masked variable, a secret and a file keep no value; only a plain one takes what was sent.
         ...(!keeps ? { value: null } : input.value !== undefined ? { value: input.value } : {}),
-        ...(stored ? { kind: stored.kind, masked: stored.masked, file_name: stored.fileName } : {}),
+        ...(stored ? { kind: toVariableKindMember(stored.kind), masked: stored.masked, file_name: stored.fileName } : {}),
         ...(input.appliesToFutureServices !== undefined ? { applies_to_future_services: input.appliesToFutureServices } : {}),
         updated_at: now,
       },
@@ -206,7 +207,7 @@ async function importVariables(project: ProjectRow, request: ApiRequest): Promis
       const keeps = keepsValue(stored);
       const existing = await tx.environmentVariables.findFirst({ where: { project_id: project.id, key: entry.key }, select: { id: true } });
       const id = existing?.id ?? randomUUID();
-      const columns = { value: keeps ? entry.value : null, kind: stored.kind, masked: stored.masked, file_name: stored.fileName, applies_to_future_services: entry.appliesToFutureServices, updated_at: now };
+      const columns = { value: keeps ? entry.value : null, kind: toVariableKindMember(stored.kind), masked: stored.masked, file_name: stored.fileName, applies_to_future_services: entry.appliesToFutureServices, updated_at: now };
       if (existing) {
         await tx.variableServiceAssociation.deleteMany({ where: { variable_id: id } });
         await tx.environmentVariables.update({ where: { id }, data: columns });

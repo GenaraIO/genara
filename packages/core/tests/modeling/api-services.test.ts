@@ -96,7 +96,7 @@ describe('service routes', () => {
 
   it('gives a new service the variables flagged for future services', async () => {
     const now = new Date();
-    const variable = await getDb().environmentVariables.create({ data: { id: crypto.randomUUID(), project_id: projectId, key: 'LOG_LEVEL', kind: 'plaintext', value: 'info', applies_to_future_services: true, created_at: now, updated_at: now } });
+    const variable = await getDb().environmentVariables.create({ data: { id: crypto.randomUUID(), project_id: projectId, key: 'LOG_LEVEL', kind: 'Plaintext', value: 'info', applies_to_future_services: true, created_at: now, updated_at: now } });
     const service = bodyOf<Service>(await call('POST', `project/${slug}/services`, { name: 'with-vars' }));
     const links = await getDb().variableServiceAssociation.findMany({ where: { service_id: service.id } });
     expect(links.map((link) => link.variable_id)).toEqual([variable.id]);

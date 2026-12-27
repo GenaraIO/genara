@@ -16,7 +16,7 @@ import { handleLocalRoutes } from './local-routes';
 import { handlePluginRoutes } from './plugin-routes';
 import { handleProjectExport } from './project-export-routes';
 import { handleProjectPlugins } from './project-plugin-routes';
-import { handleProjectRoot } from './projects';
+import { handleLocalProjectRoot, handleProjectRoot } from './projects';
 import { handleRuleSets } from './rule-sets';
 import { handleSearch } from './search';
 import { handleServices } from './services';
@@ -46,14 +46,16 @@ const AREA_HANDLERS: Record<string, AreaHandler> = {
   actors: handleActors,
   workloads: handleWorkloads,
   plugins: handleProjectPlugins,
-  export: handleProjectExport,
 };
 
+// The same under project-local: rendering into the folder of this computer.
+const LOCAL_AREA_HANDLERS: Record<string, AreaHandler> = { export: handleProjectExport };
+
 // The areas under project/<slug or id>/ that a module answers; the project is resolved once for all of them.
-async function handleProjectArea(request: ApiRequest): Promise<ApiResponse | null> {
+async function handleProjectArea(request: ApiRequest, handlers: Record<string, AreaHandler>): Promise<ApiResponse | null> {
   const [key, area, ...rest] = request.segments;
   // Own keys only, so a path segment like "constructor" is no area.
-  const handler = area && Object.hasOwn(AREA_HANDLERS, area) ? AREA_HANDLERS[area] : undefined;
+  const handler = area && Object.hasOwn(handlers, area) ? handlers[area] : undefined;
   if (!key || !handler) return null;
   const project = await findLiveProject(key);
   if (!project) return notFound('ERR_PROJECT_NOT_FOUND');
@@ -68,7 +70,8 @@ export async function handleApiRequest(request: ApiRequest): Promise<ApiResponse
   const [named, ...segments] = request.segments;
   const service = named?.replace(/-service$/, '');
   const scoped = { ...request, segments };
-  if (service === 'project') return (await handleProjectRoot(scoped)) ?? (await handleProjectArea(scoped)) ?? notAvailable();
+  if (service === 'project') return (await handleProjectRoot(scoped)) ?? (await handleProjectArea(scoped, AREA_HANDLERS)) ?? notAvailable();
+  if (service === 'project-local') return (await handleLocalProjectRoot(scoped)) ?? (await handleProjectArea(scoped, LOCAL_AREA_HANDLERS)) ?? notAvailable();
   if (service === 'history') return (await handleHistory(scoped)) ?? notAvailable();
   if (service === 'local') return (await handleLocalRoutes(scoped)) ?? notAvailable();
   if (service === 'plugin') return (await handlePluginRoutes(scoped)) ?? notAvailable();

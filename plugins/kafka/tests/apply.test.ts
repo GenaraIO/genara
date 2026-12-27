@@ -57,6 +57,77 @@ describe('genara/kafka', () => {
     expect(env).toContain('KAFKA_GROUP_ID=audit-api');
   });
 
+  it('has a typed method per event it sends and types what it reads', async () => {
+    const store = new MemoryStore();
+    await runStack(store, stack());
+    const service = store.read(`${SERVICE}/src/kafka.service.ts`)!;
+    expect(service).toContain("import type { Invoice } from './dto/invoice.dto';");
+    expect(service).toContain("export type EventPayloads = {\n  'invoice.created': Invoice;\n};");
+    expect(service).toContain("async sendAuditLogged(payload: string, key?: string): Promise<void> {\n    await this.publish('audit.logged', payload, key);");
+    expect(service).toContain('on<Topic extends (typeof CONSUMED_TOPICS)[number]>(topic: Topic, handler: KafkaHandler<EventPayloads[Topic]>): void {');
+  });
+
+  it('is called by the methods the model connects, and hands what it reads to theirs', async () => {
+    const input = stack();
+    const spec = withEvents();
+    spec.functions['p-audit'] = { ...spec.functions['p-audit']!, inputDataTypeId: 'dt-invoice' };
+    input.specData = scoped(spec, []);
+    const store = new MemoryStore();
+    expect((await runStack(store, input)).errors).toEqual([]);
+
+    expect(store.read('services/billing-api/src/invoices/invoices.service.ts')).toContain('    await this.kafka.sendInvoiceCreated(body);\n');
+    // The payload is a text, and the function holds one text only.
+    expect(store.read(`${SERVICE}/src/audit-api/audit-api.service.ts`)).toContain('await this.kafka.sendAuditLogged(invoiceNumber);');
+    const handlers = store.read(`${SERVICE}/src/kafka/kafka-handlers.ts`)!;
+    expect(handlers).toContain("this.kafka.on('invoice.created', async (payload) => {\n      await this.auditApi.record(await readClass(Invoice, payload));\n    });");
+    expect(store.read(`${SERVICE}/src/app.module.ts`)).toMatch(/providers: \[[^\]]*KafkaHandlers[^\]]*KafkaService/); // both, in this order, within the brackets
+    expect(store.read(`${SERVICE}/README.md`)).toContain('`src/kafka/kafka-handlers.ts` hands each event this app receives');
+    // It only sends: the type of the payload is imported for that alone.
+    const sender = store.read('services/billing-api/src/kafka.service.ts')!;
+    expect(sender).toContain("import type { Invoice } from './dto/invoice.dto';");
+    expect(sender).toContain('async sendInvoiceCreated(payload: Invoice, key?: string): Promise<void> {');
+    expect(sender).toContain('export type EventPayloads = {};');
+    expect(store.read('services/billing-api/src/kafka/kafka-handlers.ts')).toBeNull();
+  });
+
+  it('does not send an event from the method that event starts, whose circle would never end', async () => {
+    const input = stack();
+    const spec = withEvents();
+    const newest = { id: 'back', createdAt: '2026-02-01T00:00:00.000Z', updatedAt: '2026-02-01T00:00:00.000Z', from: { type: 'function', id: 'p-audit' }, to: { type: 'event', id: 'ev-created' } };
+    input.specData = scoped({ ...spec, connections: { ...spec.connections, back: newest } }, []);
+    const store = new MemoryStore();
+    const result = await runStack(store, input);
+    expect(result.errors).toEqual([]);
+
+    const audit = store.read(`${SERVICE}/src/audit-api/audit-api.service.ts`)!;
+    expect(audit).toContain('sendAuditLogged');
+    expect(audit).not.toContain('sendInvoiceCreated');
+    expect(store.read(`${SERVICE}/src/kafka/kafka-handlers.ts`)).toContain("this.kafka.on('invoice.created'");
+    // The method to send it is there for a call written by hand.
+    expect(store.read(`${SERVICE}/src/kafka.service.ts`)).toContain('async sendInvoiceCreated(');
+    expect(Object.values(result.reports).flatMap((report) => report.log).join('\n')).toContain('warn: audit-api: no line stands for "record" of audit-api -> event "invoice.created"');
+  });
+
+  it('imports nothing a handler does not use', async () => {
+    const store = new MemoryStore();
+    await runStack(store, stack());
+    const handlers = store.read(`${SERVICE}/src/kafka/kafka-handlers.ts`)!;
+    expect(handlers).toContain("this.kafka.on('invoice.created', async () => {\n      await this.auditApi.record();\n    });");
+    expect(handlers).not.toContain('plainToInstance');
+    expect(handlers).not.toContain('Invoice }');
+  });
+
+  it('leaves the methods of an app outside its scope without its calls', async () => {
+    const input = stack();
+    const spec = scoped(withEvents(), []) as { plugins: object[] };
+    spec.plugins.push({ id: 'genara/kafka', version: manifest.version, enabled: true, configuration: { options: {}, rules: {} }, serviceIds: ['svc-audit'] });
+    input.specData = spec as never;
+    const store = new MemoryStore();
+    expect((await runStack(store, input)).errors).toEqual([]);
+    expect(store.read('services/billing-api/src/invoices/invoices.service.ts')).not.toContain('kafka');
+    expect(store.read(`${SERVICE}/src/audit-api/audit-api.service.ts`)).toContain('sendAuditLogged');
+  });
+
   it('writes nothing for a service no event arrow touches', async () => {
     const store = new MemoryStore();
     const input = stack();

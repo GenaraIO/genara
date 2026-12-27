@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { callCore } from '../../call-core';
 import type { CanDelete } from '../../dto/can-delete.dto';
+import type { CollectionView } from '../../dto/collection-view.dto';
 import type { CreateCollection } from '../../dto/create-collection.dto';
 import type { DeleteQuery } from '../../dto/delete-query.dto';
 import type { ReplaceCollection } from '../../dto/replace-collection.dto';
-import { RecordService } from '../../history-service/record/record.service';
+import { RecordService } from '../../history-local/record/record.service';
 import { LocalDbPrismaService } from '../../local-db.prisma.service';
 import { ProjectDbPrismaService } from '../../project-db.prisma.service';
 
@@ -16,14 +17,14 @@ export class CollectionsService {
     private readonly projectDbPrisma: ProjectDbPrismaService,
   ) {}
 
-  async listCollections(projectId: string): Promise<unknown> {
+  async listCollections(projectId: string): Promise<CollectionView[]> {
     return callCore('GET', ['project-service', projectId, 'collections']);
   }
 
   async createCollection(
     projectId: string,
     body: CreateCollection,
-  ): Promise<unknown> {
+  ): Promise<CollectionView> {
     return callCore('POST', ['project-service', projectId, 'collections'], { body });
   }
 
@@ -31,7 +32,7 @@ export class CollectionsService {
     projectId: string,
     id: string,
     body: ReplaceCollection,
-  ): Promise<unknown> {
+  ): Promise<CollectionView> {
     return callCore('PUT', ['project-service', projectId, 'collections', id], { body });
   }
 
@@ -39,11 +40,11 @@ export class CollectionsService {
     projectId: string,
     id: string,
     query: DeleteQuery,
-  ): Promise<unknown> {
+  ): Promise<CollectionView> {
     return callCore('DELETE', ['project-service', projectId, 'collections', id], { query });
   }
 
-  async getCollection(projectId: string, id: string): Promise<unknown> {
+  async getCollection(projectId: string, id: string): Promise<CollectionView> {
     return callCore('GET', ['project-service', projectId, 'collections', id]);
   }
 

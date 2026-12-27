@@ -16,8 +16,8 @@ const QUERY_PART = /\?.*$/;
 // The project lookup and the project itself: without them a project page shows no frame at all.
 const isFrameCall = (method: string, segments: string[]) => {
   const [service, first] = segments;
-  if (service !== "project") return false;
-  return first === "by-slug" || (method === "GET" && segments.length === 2);
+  if (service === "project-local") return first === "by-slug";
+  return service === "project" && method === "GET" && segments.length === 2;
 };
 
 function parseBody(data: unknown): Record<string, unknown> {

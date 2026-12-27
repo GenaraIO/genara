@@ -12,11 +12,12 @@ interface RemovePluginModalProps {
   plugin: Plugin;
   /** Names of data types whose declaration style this plugin provides — they lose it. */
   affectedDataTypes?: string[];
-  /** Enabled plugins that build on this one; each is turned off with it unless unticked. */
+  /** Enabled plugins that build on this one; each is removed with it unless unticked. */
   dependents?: Plugin[];
   isRemoving?: boolean;
   onCancel: () => void;
-  onConfirm: (choice: { alsoDisable: string[]; keep: string[] }) => void;
+  /** Called with the ids of the dependents that stay. */
+  onConfirm: (keep: string[]) => void;
 }
 
 export default function RemovePluginModal({
@@ -32,17 +33,14 @@ export default function RemovePluginModal({
   const { manifest, installation } = plugin;
   const paths = activePaths(manifest, installation.config.options);
   const [kept, setKept] = useState<Set<string>>(new Set());
-  const toggle = (id: string, turnOff: boolean) =>
+  const toggle = (id: string, isRemoved: boolean) =>
     setKept((current) => {
       const next = new Set(current);
-      if (turnOff) next.delete(id);
+      if (isRemoved) next.delete(id);
       else next.add(id);
       return next;
     });
-  const confirm = () => {
-    const ids = dependents.map((dependent) => dependent.manifest.id);
-    onConfirm({ alsoDisable: ids.filter((id) => !kept.has(id)), keep: ids.filter((id) => kept.has(id)) });
-  };
+  const confirm = () => onConfirm(dependents.map((dependent) => dependent.manifest.id).filter((id) => kept.has(id)));
 
   const dialog = useModalDialog(onCancel);
 
@@ -133,7 +131,7 @@ export default function RemovePluginModal({
           )}
 
           <p className={styles.note}>
-            {t.rich("remove.settingsKept", {
+            {t.rich("remove.settingsLost", {
               name: () => <span className={styles.pluginName}>{manifest.displayName}</span>,
             })}
           </p>

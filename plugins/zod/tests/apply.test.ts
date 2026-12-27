@@ -8,6 +8,7 @@ import manifestJson from '../plugin.json';
 import module from '../src/apply';
 import nestManifestJson from '@genara/nestjs/plugin.json';
 import nestModule from '@genara/nestjs/src/apply';
+import { buildClientSpec } from '@genara/nestjs/tests/client-fixture';
 import { threeServiceSpec } from '@genara/nestjs/tests/fixture';
 
 const load = (raw: unknown): PluginManifestV2 => {
@@ -46,6 +47,16 @@ describe('genara/zod', () => {
 
     // The other type keeps the template default (class-validator classes).
     expect(store.read('services/billing-api/src/dto/invoice.dto.ts')).toContain('export class Invoice {');
+  });
+
+  it('reads the answer of another service with the schema of its type', async () => {
+    const spec = buildClientSpec((entry) => void ((entry.dataTypes['dt-shipment'] as { declarationStyle?: string }).declarationStyle = 'zod'));
+    const store = new MemoryStore();
+    expect((await runStack(store, { ...stack(), specData: spec })).errors).toEqual([]);
+    const client = store.read('services/Billing Service/src/service-clients/orders.client.ts')!;
+    expect(client).toContain('return readSchema(shipmentSchema, answer);');
+    expect(client).toContain('return readSchemaList(shipmentSchema, answer);');
+    expect(store.read('services/Billing Service/src/service-clients/call-service.ts')).not.toContain('class-transformer');
   });
 
   it('a schema style brings the validation pipe with it', async () => {

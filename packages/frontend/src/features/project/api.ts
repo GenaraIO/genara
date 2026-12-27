@@ -1,4 +1,4 @@
-import { historyAxios, projectAxios } from "@/api/client";
+import { historyAxios, projectAxios, projectLocalAxios } from "@/api/client";
 import { API_ENDPOINTS } from "@core/utils/constants";
 import { apiErrorStatus } from "@/utils/apiError";
 import type {
@@ -16,8 +16,6 @@ import {
   DuplicateProjectInput,
   duplicateProjectResponseSchema,
   duplicateProjectSchema,
-  importProjectResponseSchema,
-  type ImportedProject,
   ProjectUpdateInput,
   findProjectsResponseSchema,
   projectResponseSchema,
@@ -37,14 +35,8 @@ export const createProject = async (input: CreateProjectInput): Promise<ProjectR
   return parseResponse(projectResponseSchema, data, "POST /projects");
 };
 
-// Not projectSchema: the service validates the whole specification, caps and references included.
-export const importProject = async (payload: unknown): Promise<ImportedProject> => {
-  const { data } = await projectAxios.post(API_ENDPOINTS.PROJECT.IMPORT, payload);
-  return parseResponse(importProjectResponseSchema, data, "POST /projects/import");
-};
-
 export const getProjectBySlug = async (slug: string): Promise<ProjectBySlug> => {
-  const { data } = await projectAxios.get(API_ENDPOINTS.PROJECT.BY_SLUG(slug));
+  const { data } = await projectLocalAxios.get(API_ENDPOINTS.PROJECT_LOCAL.BY_SLUG(slug));
   return parseResponse(projectBySlugSchema, data, "GET /projects/by-slug");
 };
 
@@ -133,7 +125,7 @@ export const checkSlugAvailability = async (
 
 /** Where a new project goes unless the person names a folder: <folderRoot>/<slug>. */
 export const getProjectDefaults = async (): Promise<{ folderRoot: string }> => {
-  const { data } = await projectAxios.get(API_ENDPOINTS.PROJECT.DEFAULTS);
+  const { data } = await projectLocalAxios.get(API_ENDPOINTS.PROJECT_LOCAL.DEFAULTS);
   return parseResponse(projectDefaultsSchema, data, "GET /projects/defaults");
 };
 
@@ -175,7 +167,7 @@ const randomHex = (bytes: number) =>
   Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 const putSlug = async (projectId: string, slug: string): Promise<void> => {
-  await projectAxios.put(API_ENDPOINTS.PROJECT.SLUG(projectId), { slug });
+  await projectLocalAxios.put(API_ENDPOINTS.PROJECT_LOCAL.SLUG(projectId), { slug });
 };
 
 // A trashed project keeps its history and takes a random suffix, so the name is free again; false when no suffix was free.

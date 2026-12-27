@@ -6,5 +6,6 @@ export class ConnectionSetManyView {
   created: number;
   @IsInt()
   changed: number;
-  removed: unknown;
+  @IsInt()
+  removed: number;
 }

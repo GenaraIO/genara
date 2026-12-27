@@ -4,8 +4,8 @@ import { CliError, parseRetryAfter } from '../../core/src/errors';
 
 export const DEFAULT_API_BASE = process.env.GENARA_API_BASE ?? 'https://app.genara.io';
 
-/** How long a call to the platform may take before the command gives up: GENARA_TIMEOUT seconds, 60 by default. */
-export const platformTimeout = (): number => Math.max(1, Number(process.env.GENARA_TIMEOUT) || 60) * 1000;
+/** How long a call to the platform may take before the command gives up: GENARA_TIMEOUT seconds. A render of a large project takes about a minute, so 240 by default. */
+export const platformTimeout = (): number => Math.max(1, Number(process.env.GENARA_TIMEOUT) || 240) * 1000;
 
 /**
  * A line on stderr while a call takes longer than a second, so a slow network does not look like a frozen command:
@@ -34,7 +34,7 @@ export async function platformFetch(url: string, init: RequestInit, what: string
     return await fetcher(url, { ...init, signal: init.signal ?? AbortSignal.timeout(limit) });
   } catch (error) {
     if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError') && !init.signal) {
-      throw new CliError('network', `the platform did not answer within ${limit / 1000} s (${what})`, 'Check the connection and run it again; GENARA_TIMEOUT=120 waits longer.');
+      throw new CliError('network', `the platform did not answer within ${limit / 1000} s (${what})`, 'Check the connection and run it again; GENARA_TIMEOUT=600 waits longer.');
     }
     throw error;
   } finally {
@@ -55,6 +55,18 @@ export type SyncResult = SyncResponse;
 
 /** Raw bodies past this length are cut; a JSON body is parsed whole first, so the cut never breaks it. */
 const MAX_RAW_BODY_CHARS = 300;
+
+// Accepts a line that opens with an error name, as "TypeError: x", "Error [ERR_X]: x" or "FATAL ERROR: x"; no stack or source line.
+const ERROR_LINE = /^(?:FATAL ERROR|[\w.]*Error(?: \[\w+\])?): /;
+
+/** Why a render crashed: how it ended and the line of stderr that names the error, else the last one. */
+const pickCrashReason = (params: unknown): string[] => {
+  const { crashed, stderr } = (params ?? {}) as { crashed?: unknown; stderr?: unknown };
+  if (typeof crashed !== 'string') return [];
+  const lines = typeof stderr === 'string' ? stderr.split('\n').map((line) => line.trim()).filter((line) => line !== '' && !line.startsWith('Node.js v')) : [];
+  const reason = lines.find((line) => ERROR_LINE.test(line)) ?? lines.at(-1);
+  return [reason ? `${crashed}: ${reason.slice(0, MAX_RAW_BODY_CHARS)}` : crashed];
+};
 
 /** The plugin lines of a failed render that say what went wrong, as `plugin: line`. */
 const collectRenderErrors = (params: unknown): string[] => {
@@ -78,7 +90,7 @@ export function formatErrorBody(text: string): { code: string | null; text: stri
   const { code, detail, message, params } = body as { code?: unknown; detail?: unknown; message?: unknown; params?: unknown };
   const extra = [detail, message].find((value): value is string => typeof value === 'string' && value !== code);
   if (typeof code !== 'string') return { code: null, text: extra ?? raw };
-  const lines = [extra ? `${code}: ${extra}` : code, ...collectRenderErrors(params)];
+  const lines = [extra ? `${code}: ${extra}` : code, ...collectRenderErrors(params), ...pickCrashReason(params)];
   return { code, text: lines.join('\n  ') };
 }
 
@@ -87,7 +99,7 @@ export function pickErrorHint(what: string, status: number, code: string | null)
   if (status === 429) return 'The platform allows only a few syncs in a short time. Wait a few minutes, then run `genara run`.';
   if (code === 'ERR_PROJECT_NOT_FOUND') return 'Check the link with `genara link --list` and the platform address.';
   if (code === 'ERR_EXPORT_ACCESS_UNENFORCED') return 'A service has access rules that no plugin enforces. Install a plugin that enforces access rules, or remove these rules.';
-  if (code === 'ERR_RENDER_FAILED') return 'A plugin failed on the current spec; the lines above name it. Fix the project on the platform, the next change syncs again.';
+  if (code === 'ERR_RENDER_FAILED') return 'A plugin failed on the current spec; the lines above say why. Fix the project on the platform or update its plugins with `genara install <plugin>`, the next change syncs again.';
   if (code === 'ERR_VALIDATION' && what === 'sync') return 'The platform refused .genara/spec.json, the base of the last sync. Delete that file and run again; the next sync starts over.';
   return null;
 }
@@ -255,12 +267,18 @@ export async function fetchProject(credentials: Credentials, projectId: string):
   return project;
 }
 
+// Short names, folders and runs into a folder: only a copy on this computer has them.
+const LOCAL_ONLY = new Set(['project-local', 'history-local']);
+
 /**
  * One call to the project API of the platform, in the shape of the local API: the same segments, the answer not thrown,
  * so that a refusal reads the same either way. Local paths start with `project`; the platform serves them under projectRoot.
  */
 export async function callPlatformProjectApi(credentials: Credentials, request: { method: string; segments: string[]; query?: Record<string, string>; body?: unknown }): Promise<{ status: number; body: unknown }> {
   const [first = '', ...rest] = request.segments;
+  if (LOCAL_ONLY.has(first)) {
+    throw new CliError('usage', 'this works only for a project kept on this computer, the platform has no such call', 'Run it inside a local project, or start one with `genara init <name>`.');
+  }
   // The project root already names the service, as the model (project-service) or the UI (project) calls it. Every other
   // backend of the model (history-service …) hangs under the front door at its own name.
   const isProject = first === 'project' || first === 'project-service';

@@ -1,4 +1,4 @@
-import { IsString, ValidateIf } from 'class-validator';
+import { IsString, ValidateIf, IsArray, IsInt } from 'class-validator';
 
 
 export class FindProjectResponseData {
@@ -17,4 +17,14 @@ export class FindProjectResponseData {
   createdAt: string;
   @IsString()
   updatedAt: string;
+  @IsString({ each: true })
+  @IsArray()
+  tags: string[];
+  @IsInt()
+  serviceCount: number;
+  @IsInt()
+  endpointCount: number;
+  @IsString({ each: true })
+  @IsArray()
+  pluginIds: string[];
 }

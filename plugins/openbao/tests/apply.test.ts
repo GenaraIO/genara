@@ -28,11 +28,11 @@ const load = (raw: unknown): PluginManifestV2 => {
 import { mergeConfig } from '@genara-io/plugin-sdk';
 
 // A double for genara/opentofu (not in this repository): this plugin only reads the forge root's
-// versions.tf and GENESIS-CHECKLISTE.md and expects gitlab.tf to exist while the forge part is on.
+// versions.tf and expects gitlab.tf to exist while the forge part is on.
 const gitlabManifestJson = {
   manifestVersion: 2, id: 'genara/opentofu', version: '1.14.0', displayName: 'opentofu', description: 'test double', vendor: 'Genara',
   engines: { genara: '^2.1.0' }, main: 'src/apply.ts', target: 'project',
-  ownedPaths: ['deployment-config/state/versions.tf', 'deployment-config/state/gitlab.tf', 'deployment-config/state/GENESIS-CHECKLISTE.md'],
+  ownedPaths: ['deployment-config/state/versions.tf', 'deployment-config/state/gitlab.tf'],
   contributes: { options: [{ kind: 'boolean', key: 'forge', label: 'GitLab as code', description: 'test double', default: true }] },
 };
 const gitlabModule: StackInput['plugins'][number]['module'] = {
@@ -41,7 +41,6 @@ const gitlabModule: StackInput['plugins'][number]['module'] = {
     if (mergeConfig(load(gitlabManifestJson), reference?.configuration as never).options.forge === false) return;
     await ctx.workspace.write(`${STATE_ROOT}/versions.tf`, 'terraform {\n  required_providers {\n    gitlab = { source = "gitlabhq/gitlab" }\n  }\n}\n');
     await ctx.workspace.write(`${STATE_ROOT}/gitlab.tf`, '# test double\n');
-    await ctx.workspace.write(`${STATE_ROOT}/GENESIS-CHECKLISTE.md`, '# Genesis checklist\n\n| access token | `TF_VAR_gitlab_token` |\n');
   },
 };
 
@@ -163,7 +162,7 @@ secretDelivery:
 
   it('delivers the pull secret through ESO and declares its KV path and role on the OpenTofu side', async () => {
     const store = new MemoryStore();
-    await runStack(store, stack({ registryPull: true }));
+    const result = await runStack(store, stack({ registryPull: true }));
 
     const template = store.read('deployment-config/app/templates/registry-pull.yaml')!;
     expect(template).toContain('name: openbao-registry-pull');
@@ -176,7 +175,7 @@ secretDelivery:
 
     const declaration = JSON.parse(store.read('deployment-config/state/service-secrets.json')!);
     expect(declaration['registry-pull']).toEqual({ namespace: 'billing', keys: ['dockerconfigjson'] });
-    expect(store.read('deployment-config/state/GENESIS-CHECKLISTE.md')).toContain('registry-pull/dockerconfigjson');
+    expect(result.reports[manifest.id]!.log.join('\n')).toContain('registry-pull: dockerconfigjson comes from TF_VAR_secret_values');
   });
 
   it('renders the pull secret objects and the workloads reference it, with the real helm binary', async () => {
@@ -214,7 +213,6 @@ secretDelivery:
     expect(store.read('deployment-config/app/values-secrets.yaml')).toContain(
       '  billing-api:\n    - { key: APP_KEY_PATH, fileName: "private_key", path: "/etc/billing-api-secrets/private_key" }',
     );
-    expect(store.read('deployment-config/state/GENESIS-CHECKLISTE.md')).toContain('secret_values.<service>.<file name>');
 
     const root = mkdtempSync(join(tmpdir(), 'openbao-helm-'));
     try {
@@ -347,26 +345,6 @@ secretDelivery:
     expect(once.split('hashicorp/vault').length - 1).toBe(1);
   });
 
-  it('names the unattended-init rule and the orphan rule in the checklist', async () => {
-    const store = new MemoryStore();
-    await runStack(store, stack());
-    const checklist = store.read(`${STATE_ROOT}/GENESIS-CHECKLISTE.md`)!;
-
-    expect(checklist).toContain('never unattended');
-    expect(checklist).toContain('secret/backend/billing-api');
-    // A KV path addresses state: it is never deleted implicitly.
-    expect(checklist).toContain('not** deleted');
-    expect(checklist).toContain('migration, not a rename');
-  });
-
-  it('shares one checklist with the forge plugin', async () => {
-    const store = new MemoryStore();
-    await runStack(store, stack({ gitlab: true }));
-    const checklist = store.read(`${STATE_ROOT}/GENESIS-CHECKLISTE.md`)!;
-    expect(checklist).toContain('TF_VAR_gitlab_token');
-    expect(checklist).toContain('## Secrets (genara/openbao)');
-  });
-
   it('brings its own versions.tf when genara/opentofu has its forge part switched off', async () => {
     const store = new MemoryStore();
     const result = await runStack(store, stack({ gitlab: true, forgeOff: true }));
@@ -389,7 +367,6 @@ secretDelivery:
     const values = store.read('deployment-config/app/values-secrets.yaml')!;
     expect(values).toContain('secretPaths:\n  billing-api:\n    API_TOKEN: { remoteKey: "oidc-clients/billing-api", remoteProperty: "clientSecret" }');
     expect(store.read(`${STATE_ROOT}/openbao.tf`)).toContain('path "secret/data/${path}"');
-    expect(store.read(`${STATE_ROOT}/GENESIS-CHECKLISTE.md`)).toContain('`secret/oidc-clients/billing-api` property `clientSecret`');
   });
 
   it('writes no secretPaths without the option, and no readPaths in the declaration', async () => {

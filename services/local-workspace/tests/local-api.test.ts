@@ -52,4 +52,10 @@ for await (const line of createInterface({ input: process.stdin })) {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('reports the message of a process that ended before its message arrived', async () => {
+    // The background process holds stderr and writes to it after its parent is gone.
+    const link = openLocalApi({ word: 'studio', command: ['sh', '-c', '(sleep 0.2; echo gone >&2) & exit 3'], location: 'sh' });
+    await expect(link.call({ method: 'GET', segments: ['a'] })).rejects.toThrow('gone');
+  });
 });

@@ -10,6 +10,7 @@ import {
   getPluginVersionManifest,
   getPluginVersions,
   getPlugins,
+  removePlugin,
   updatePlugin,
   updateVersionStatus,
 } from "./api";
@@ -168,7 +169,13 @@ export function usePluginMutations(projectId: string) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: qk.plugins(projectId) }),
   });
 
-  return { update };
+  const remove = useMutation({
+    mutationFn: (vars: { pluginId: string; keep: string[] }) =>
+      removePlugin(projectId, vars.pluginId, vars.keep),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: qk.plugins(projectId) }),
+  });
+
+  return { update, remove };
 }
 
 /**

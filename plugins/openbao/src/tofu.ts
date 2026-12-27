@@ -186,39 +186,3 @@ export const STANDALONE_VERSIONS_TF = `terraform {
 ${VAULT_PROVIDER_ENTRY}  }
 }
 `;
-
-// Secrets another tree owns: this root only reads them, so a person or another root has to put the value there.
-const buildExternalPaths = (paths: SecretPaths): string => {
-  const lines = Object.keys(paths)
-    .sort()
-    .flatMap((service) => Object.keys(paths[service]!).sort().map((env) => `- \`secret/${paths[service]![env]!.remoteKey}\` property \`${paths[service]![env]!.remoteProperty}\` — ${service} reads ${env} from here; this root never writes it`));
-  return lines.length === 0 ? '' : `\n\nRead from another tree (option secretPaths):\n\n${lines.join('\n')}`;
-};
-
-export const CHECKLIST_ENTRY = (graph: Graph, registryPull = false, paths: SecretPaths = {}): string => `
-## Secrets (genara/openbao)
-
-| Seed | Destination | Why no code can produce it |
-| --- | --- | --- |
-| unseal shares / recovery keys | held by people, never a file | \`operator init\` and unseal are never unattended, not even from a provisioner |
-| the transit root token | the operator's hands | while it exists the supported path is a re-issue, not break-glass |
-| \`openbao_address\` | \`TF_VAR_openbao_address\` | a cluster fact |
-| externally-owned secret values | \`TF_VAR_secret_values\` | a third-party key has no generator; anything left out is generated instead. A file variable (a PEM) is such a value: set \`secret_values.<service>.<file name>\` |
-${registryPull ? '| `registry-pull/dockerconfigjson` | `TF_VAR_secret_values` | a registry login has no generator; a generated value would be a pull secret that logs in nowhere |\n' : ''}
-### KV paths address STATE
-
-${
-  Object.keys(declarationOf(graph, registryPull, paths)).length === 0
-    ? '_No service in this specification declares a secret._'
-    : Object.entries(declarationOf(graph, registryPull, paths))
-        .map(([service, config]) => `- \`secret/backend/${service}\` — ${config.keys.join(', ') || 'no generated key'}`)
-        .join('\n')
-}${buildExternalPaths(paths)}
-
-If a service or a secret disappears from the specification, the KV path is **not** deleted. A
-deleted secret is not regenerable, and the generator cannot know whether the value in it mattered.
-It becomes an orphan that a person decides about — the same trade the chart makes for databases.
-
-Renaming a service in the specification does not move its KV path. The new name gets a new,
-empty path; the old one keeps the values. That is a migration, not a rename.
-`;

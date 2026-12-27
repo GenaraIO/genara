@@ -5,14 +5,15 @@ import {
   DATA_VIEW_TSX,
   buildCliMainTs,
   buildFolder,
-  buildHomeFallbackTsx,
   buildLayoutTsx,
   buildPageTsx,
   buildRoutePath,
   buildRouteTs,
-  NEXT_CONFIG,
+  buildNextConfig,
 } from './render.js';
+import { ACCESS_TS, TOKEN_PROVIDER } from './access.js';
 import { locateMethods, type Method } from './locate.js';
+import { listRouteAccess } from './route-access.js';
 
 type Spec = PluginContext['specData'];
 
@@ -76,7 +77,11 @@ export default definePlugin({
     };
     await ctx.workspace.mergeJson(at('package.json'), { ...PACKAGE_PATCH, scripts: buildScripts });
     await ctx.workspace.mergeJson(at('tsconfig.json'), TSCONFIG_PATCH);
-    await ctx.workspace.write(at('next.config.mjs'), NEXT_CONFIG);
+    // genara/nestjs decides whether the app checks its callers; its guards run for controllers only, not for pages and route handlers.
+    const isChecked = (await ctx.workspace.read(at(`src/${TOKEN_PROVIDER.module}.ts`))) !== null;
+    const access = isChecked ? new Map(app.serviceIds.flatMap((id) => [...listRouteAccess(ctx, id)])) : undefined;
+    await ctx.workspace.write(at('next.config.mjs'), buildNextConfig(isChecked));
+    if (isChecked) await ctx.workspace.write(at('src/server/access.ts'), ACCESS_TS);
     const ignored = (await ctx.workspace.read(at('.gitignore'))) ?? '';
     const missing = IGNORED.filter((line) => !ignored.split('\n').includes(line));
     // Trailing newlines of an existing file collapse to exactly one before the Next block is appended.
@@ -94,12 +99,12 @@ export default definePlugin({
       ? (methods.get(ui.id!) ?? []).filter((method) => method.endpoint.method === 'GET' && !ASSET_PATH.test(method.endpoint.path))
       : [];
     await ctx.workspace.write(at('src/app/layout.tsx'), buildLayoutTsx(title, pages));
-    const hasHome = pages.some((method) => buildRoutePath(method.endpoint.path) === '');
-    if (!hasHome) await ctx.workspace.write(at('src/app/page.tsx'), buildHomeFallbackTsx(title));
     for (const method of pages) {
       const routePath = buildRoutePath(method.endpoint.path);
-      await ctx.workspace.write(at(`src/app/${routePath === '' ? '' : `${routePath}/`}page.tsx`), buildPageTsx(method));
+      await ctx.workspace.write(at(`src/app/${routePath === '' ? '' : `${routePath}/`}page.tsx`), buildPageTsx(method, access?.get(method.endpoint.id!)));
     }
+    const guarded = pages.filter((method) => (access?.get(method.endpoint.id!)?.kind ?? 'public') !== 'public');
+    if (guarded.length > 0) ctx.log('warn', `${guarded.map((method) => method.endpoint.path).join(', ')}: these pages ask for a token, and a browser sends none by itself; put a proxy in front that signs the user in and adds the Authorization header`);
 
     let routeCount = 0;
     const used = [...pages];
@@ -111,7 +116,7 @@ export default definePlugin({
       for (const method of routed) byPath.set(method.endpoint.path, [...(byPath.get(method.endpoint.path) ?? []), method]);
       for (const [path, onPath] of [...byPath].sort(([left], [right]) => left.localeCompare(right))) {
         const routePath = buildRoutePath(path);
-        await ctx.workspace.write(at(`src/app/api/${buildFolder(service)}/${routePath === '' ? '' : `${routePath}/`}route.ts`), buildRouteTs(onPath));
+        await ctx.workspace.write(at(`src/app/api/${buildFolder(service)}/${routePath === '' ? '' : `${routePath}/`}route.ts`), buildRouteTs(onPath, access));
         routeCount += 1;
       }
     }
@@ -121,7 +126,7 @@ export default definePlugin({
     const classes = new Map([...used, ...commands].map(({ module, className }) => [module, { module, className }]));
     await ctx.workspace.write(at('src/server/app.ts'), buildAppTs(
       Object.values(spec.databases ?? {}).map((database) => database.name).sort(),
-      [...classes.values()].sort((left, right) => left.module.localeCompare(right.module)),
+      [...classes.values(), ...(isChecked ? [TOKEN_PROVIDER] : [])].sort((left, right) => left.module.localeCompare(right.module)),
     ));
     ctx.log('info', `${pages.length} page(s), ${routeCount} route(s), ${commands.length} command(s)`);
   },

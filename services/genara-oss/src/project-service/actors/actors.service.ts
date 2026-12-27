@@ -4,8 +4,9 @@ import type { ActorView } from '../../dto/actor-view.dto';
 import type { CanDelete } from '../../dto/can-delete.dto';
 import type { CreateActor } from '../../dto/create-actor.dto';
 import type { DeleteQuery } from '../../dto/delete-query.dto';
+import type { SuccessResult } from '../../dto/success-result.dto';
 import type { UpdateActor } from '../../dto/update-actor.dto';
-import { RecordService } from '../../history-service/record/record.service';
+import { RecordService } from '../../history-local/record/record.service';
 import { LocalDbPrismaService } from '../../local-db.prisma.service';
 import { ProjectDbPrismaService } from '../../project-db.prisma.service';
 
@@ -37,7 +38,7 @@ export class ActorsService {
     projectId: string,
     id: string,
     query: DeleteQuery,
-  ): Promise<ActorView> {
+  ): Promise<SuccessResult> {
     return callCore('DELETE', ['project-service', projectId, 'actors', id], { query });
   }
 

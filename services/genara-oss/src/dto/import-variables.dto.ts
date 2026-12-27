@@ -1,7 +1,12 @@
-import { IsArray } from 'class-validator';
+import { IsArray, IsObject, ValidateNested } from 'class-validator';
+import { VariableImportEntry } from './variable-import-entry.dto';
+import { Type } from 'class-transformer';
 
 
 export class ImportVariables {
+  @Type(() => VariableImportEntry)
   @IsArray()
-  variables: unknown[];
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  variables: VariableImportEntry[];
 }

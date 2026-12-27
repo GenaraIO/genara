@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { diffRenders, isPinnedAs, matchesOwnedPath, MemoryStore, renderProject, SPEC_SNAPSHOT_PATH, transitionProject, type FileStore, type FileTree, type LoadedPlugin } from '@genara-io/engine';
+import { diffRenders, isPinnedAs, matchesOwnedPath, MemoryStore, renderProject, SPEC_SNAPSHOT_PATH, transitionProject, type FileStore, type FileTree, type LoadedPlugin, type RenderProjectInput, type RenderProjectResult } from '@genara-io/engine';
 import { linkNodeModules, loadPluginsFrom } from '@genara-io/engine/runtime';
 import { migrateSpec12To13, type ProjectSpecification } from '@genara-io/model';
 import { collectPluginWarnings, type PluginWarning } from '../plugins/plugin-warnings';
@@ -134,6 +134,20 @@ function hasAppended(store: FileStore, plugins: LoadedPlugin[]): boolean {
   return patterns.length > 0 && store.list().some((file) => patterns.some((pattern) => matchesOwnedPath(pattern, file)));
 }
 
+/** The spec as its plugins read it: a platform pin (`<namespace id>/nestjs`) under the id the plugin knows itself by, as the platform renders it. */
+const renamePins = (spec: ProjectSpecification, plugins: LoadedPlugin[]): ProjectSpecification => ({
+  ...spec,
+  plugins: spec.plugins?.map((entry) => ({ ...entry, id: plugins.find((plugin) => isPinnedAs(plugin, entry.id))?.manifest.id ?? entry.id })),
+});
+
+/** One render of a spec with platform pins; the snapshot it writes keeps those pins. */
+async function renderPinned(store: FileStore, request: RenderProjectInput): Promise<RenderProjectResult> {
+  const result = await renderProject(store, { ...request, specData: renamePins(request.specData, request.plugins) });
+  const snapshot = result.errors.length === 0 ? store.read(SPEC_SNAPSHOT_PATH) : null;
+  if (snapshot !== null) store.write(SPEC_SNAPSHOT_PATH, JSON.stringify({ ...(JSON.parse(snapshot) as ProjectSpecification), plugins: request.specData.plugins }));
+  return result;
+}
+
 type Appended = { files: { path: string; content: string }[]; errors: string[]; logs: Record<string, string[]> };
 
 /** What the plugins append for the step to this spec, such as SQL migrations, as the platform's sync does; an existing file stays. */
@@ -141,7 +155,8 @@ async function readTransition(store: FileStore, previous: ProjectSpecification |
   const before = previous && hasAppended(store, plugins) ? previous : null;
   // A step is named by updatedAt, which a model edit leaves as it is: the time of this sync keeps the steps in order.
   const stamp = new Date(Math.max(Date.now(), new Date(String(specData.updatedAt)).getTime() || 0));
-  const result = await transitionProject({ before, specData: before ? { ...specData, updatedAt: stamp } : specData, plugins, serviceIds });
+  const now = renamePins(before ? { ...specData, updatedAt: stamp } : specData, plugins);
+  const result = await transitionProject({ before: before && renamePins(before, plugins), specData: now, plugins, serviceIds });
   return { files: result.files.filter((file) => store.read(file.path) === null), errors: result.errors, logs: collectLogs(result.reports) };
 }
 
@@ -154,7 +169,7 @@ export async function renderCommand(options: RenderOptions): Promise<RenderResul
   const loaded = await resolveSpecPlugins(options, collectPins(read.spec));
   if (loaded.errors.length > 0) return { ...empty, errors: loaded.errors, messages: loaded.messages };
   const store = new DiskStore(options.out);
-  const result = await renderProject(store, { specData: read.spec, plugins: loaded.plugins, serviceIds: options.services });
+  const result = await renderPinned(store, { specData: read.spec, plugins: loaded.plugins, serviceIds: options.services });
   // Like the platform's export: the render plus what a transition from nothing appends (the first migration).
   const appended = result.errors.length === 0 ? await readTransition(store, null, read.spec, loaded.plugins, options.services) : { files: [], errors: [], logs: {} };
   for (const file of appended.files) store.write(file.path, file.content);
@@ -167,7 +182,7 @@ type TreeRender = { tree: FileTree | null; errors: string[]; logs: Record<string
 // One render into memory, as a file tree.
 async function renderTree(specData: ProjectSpecification, plugins: LoadedPlugin[], serviceIds: string[] | undefined): Promise<TreeRender & { serviceIds: string[] }> {
   const store = new MemoryStore();
-  const result = await renderProject(store, { specData, plugins, serviceIds });
+  const result = await renderPinned(store, { specData, plugins, serviceIds });
   const logs = collectLogs(result.reports);
   const owners = new Map(result.rendered.map((file) => [file.path, file.pluginId]));
   if (result.errors.length > 0) return { tree: null, errors: result.errors, logs, serviceIds: result.serviceIds, owners };
@@ -387,7 +402,7 @@ export async function renderDevCommand(options: DevRenderOptions): Promise<DevRe
   const loaded = await resolveSpecPlugins({ nodeModules: options.nodeModules, localPlugins }, wanted, pinsOf(spec));
   if (loaded.errors.length > 0) return { ...empty, errors: loaded.errors, messages: [...messages, ...loaded.messages] };
   const store = new MemoryStore();
-  const result = await renderProject(store, { specData: spec, plugins: loaded.plugins });
+  const result = await renderPinned(store, { specData: spec, plugins: loaded.plugins });
   const appended = result.errors.length === 0 ? await readTransition(store, null, spec, loaded.plugins) : { files: [], errors: [], logs: {} };
   for (const file of appended.files) store.write(file.path, file.content);
   const logs = mergeLogs(collectLogs(result.reports), appended.logs);

@@ -17,8 +17,9 @@ export async function runLogin(flags: Flags): Promise<void> {
 
 export async function runLinkCommand(flags: Flags): Promise<void> {
   assertCommandLine();
-  const list = flags.list === true || (isJson(flags) && readFlag(flags, 'project') === undefined);
-  const result = await runLink(process.cwd(), { ref: readFlag(flags, 'project'), serviceIds: readList(flags, 'service') ?? [], list, color: isColor(flags) });
+  const move = flags.move === true;
+  const list = flags.list === true || (isJson(flags) && !move && readFlag(flags, 'project') === undefined);
+  const result = await runLink(process.cwd(), { ref: readFlag(flags, 'project'), serviceIds: readList(flags, 'service') ?? [], list, color: isColor(flags), move, slug: readFlag(flags, 'slug'), organization: readFlag(flags, 'organization'), silent: isJson(flags) });
   if (!result.linked) printOutput(flags, result, result.projects.length > 0 ? formatProjectLines(result.projects) : ['no projects'], { data: true });
   else printOutput(flags, result, []);
 }

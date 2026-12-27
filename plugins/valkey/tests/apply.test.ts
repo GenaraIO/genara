@@ -176,12 +176,6 @@ describe('genara/valkey', () => {
     expect(yaml).toContain('command: ["valkey-server", "--aclfile", "/acl/users.acl", "--appendonly", "no", "--save", ""]');
   });
 
-  it('appends its section to the checklist once', async () => {
-    const store = new MemoryStore();
-    await runStack(store, stack(withTool(false)));
-    expect(store.read(`${CHART_ROOT}/GENESIS-CHECKLISTE.md`)!.split('## Valkey (genara/valkey)').length).toBe(2);
-  });
-
   it('refuses an endpoint key Valkey does not have', async () => {
     const specData = connect(withTool(false), [ep('e-1'), tool('t-kv', 'grpc')]);
     const result = await runStack(new MemoryStore(), stack(specData as unknown as ProjectSpecification));

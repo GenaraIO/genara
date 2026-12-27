@@ -1,8 +1,7 @@
 # Constitution
 
 The principles below are non-negotiable for this project. Every plan, review and change is
-measured against them. Generated once by `genara/constitution-md`; from now on this file is
-yours — edit it, Genara will not touch it again.
+measured against them.
 
 ## Core principles
 
@@ -31,17 +30,9 @@ weakened to make something work; an exception is written down with its reason.
 Prefer what already exists over what you would build. Every added dependency, layer or
 configuration knob has to justify its cost.
 
-## Constraints
-
-<!-- Technology, performance or compliance constraints that bind this project. -->
-
-## Workflow
-
-<!-- How changes are proposed, reviewed and released; which checks gate a merge. -->
-
 ## Governance
 
 This constitution takes precedence over other conventions. Amending it needs a written reason
 and a version bump below; reviews check changes against it.
 
-**Version**: 1.0.0 | **Ratified**: <!-- YYYY-MM-DD --> | **Last amended**: <!-- YYYY-MM-DD -->
+**Version**: 1.0.0

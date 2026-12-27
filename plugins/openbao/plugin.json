@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/openbao",
-  "version": "1.24.0",
+  "version": "1.25.0",
   "displayName": "OpenBao",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -20,7 +20,6 @@
     "deployment-config/state/openbao-providers.tf",
     "deployment-config/app/templates/secrets.yaml",
     "deployment-config/app/values-secrets.yaml",
-    "deployment-config/state/GENESIS-CHECKLISTE.md",
     "deployment-config/state/versions.tf",
     "deployment-config/app/templates/registry-pull.yaml"
   ],
@@ -55,7 +54,7 @@
         "kind": "boolean",
         "key": "registryPull",
         "label": "Registry pull secret from OpenBao",
-        "description": "Delivers the image pull secret through External Secrets instead of a hand-made one: a registry-pull service account and SecretStore, the ExternalSecret that builds the dockerconfigjson, and the token Role the operator needs. The KV entry secret/backend/registry-pull (dockerconfigjson) is a value only a person can supply, see the state checklist.",
+        "description": "Delivers the image pull secret through External Secrets instead of a hand-made one: a registry-pull service account and SecretStore, the ExternalSecret that builds the dockerconfigjson, and the token Role the operator needs. The KV entry secret/backend/registry-pull (dockerconfigjson) is a value only a person can supply, through TF_VAR_secret_values.",
         "default": false
       },
       {

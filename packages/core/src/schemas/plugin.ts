@@ -44,6 +44,7 @@ export const semverSchema = z
 
 export const updatePluginSchema = z
   .object({
+    // The old switch: false removes the plugin, true says nothing new. Older clients still send it.
     enabled: z.boolean("ERR_PLUGIN_CONFIG_INVALID").optional(),
     version: semverSchema.optional(),
     serviceIds: z
@@ -65,11 +66,14 @@ export const updatePluginSchema = z
     config: pluginConfigSchema.optional(),
     // Keyed by service id; each entry replaces that service's override, an empty one clears it.
     serviceConfig: z.record(z.string().min(1, "ERR_PLUGIN_SERVICE_SCOPE_INVALID"), pluginConfigSchema).optional(),
-    // On removal: each plugin that builds on this one is either turned off with it or kept.
+    // Only with `enabled: false`: what happens to each plugin that builds on this one.
     alsoDisable: z.array(z.string().min(1, "ERR_PLUGIN_CONFIG_INVALID")).max(200, "ERR_PLUGIN_CONFIG_INVALID").optional(),
     keep: z.array(z.string().min(1, "ERR_PLUGIN_CONFIG_INVALID")).max(200, "ERR_PLUGIN_CONFIG_INVALID").optional(),
   })
   .strict();
+
+// The plugins that build on the removed one and stay all the same.
+export const removePluginQuerySchema = z.object({ keep: z.array(z.string().min(1)).max(200) });
 
 export type PluginOptionValue = z.infer<typeof pluginOptionValueSchema>;
 export type PluginConfigPatch = z.infer<typeof pluginConfigSchema>;

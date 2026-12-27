@@ -121,6 +121,27 @@ function mergeFilledBlock(base: string, mine: string, theirs: string): string | 
   return theirs.slice(0, theirs.lastIndexOf('{}') + 1) + mine.slice(head.length);
 }
 
+// One whole import on a line, as TypeScript, Python and Java write it; not the first line of one that goes on below.
+const IMPORT_LINE = /^\s*(import|from)\s.*[^\s{(\\,]\s*$/;
+// The names a TypeScript import brings, in front of its `from`.
+const IMPORTED_BEFORE = /^\s*import\s+(.+?)\s+from\s/;
+// The names a Python import brings, behind `from x import`; else the last word of the line.
+const IMPORTED_BEHIND = /^\s*from\s+\S+\s+import\s+(.+)$|([\p{L}\p{N}_$*]+)['";\s]*$/u;
+
+const readImported = (line: string): string[] => {
+  const before = IMPORTED_BEFORE.exec(line)?.[1];
+  const behind = before === undefined ? IMPORTED_BEHIND.exec(line) : null;
+  return readWords(before ?? behind?.[1] ?? behind?.[2] ?? '').words.filter((word) => !['{', '}', ',', '*', 'as', 'type'].includes(word));
+};
+
+/** Imports both sides added at one place: both are kept, unless they bring the same name from two places. Null for anything else. */
+function mergeImports(base: string[], mine: string[], theirs: string[]): string[] | null {
+  if (base.length > 0 || ![...mine, ...theirs].every((line) => IMPORT_LINE.test(line) && line.endsWith('\n'))) return null;
+  const added = theirs.filter((line) => !mine.includes(line));
+  const names = new Set(mine.flatMap(readImported));
+  return added.some((line) => readImported(line).some((name) => names.has(name))) ? null : [...mine, ...added];
+}
+
 // The line an earlier render left where a body was missing, in any language: a throw, a raise or an answer 501, and `void args;`.
 const PLACEHOLDER = /^\s*(void \w+;|.*not.?implemented.*)$/i;
 // What may stand beside it: an empty line or a comment.
@@ -199,7 +220,7 @@ export function mergeLines(before: string, current: string, theirs: string): Mer
     else if (rendered.trim() === '' && isPlaceholderOnly(baseLines.slice(start, end))) content.push(...mineText);
     else {
       const old = baseLines.slice(start, end).join('');
-      const merged = mergeSpace(old, ours, rendered) ?? mergeFilledBlock(old, ours, rendered);
+      const merged = mergeImports(baseLines.slice(start, end), mineText, theirText)?.join('') ?? mergeSpace(old, ours, rendered) ?? mergeFilledBlock(old, ours, rendered);
       if (merged !== null) content.push(...linesOf(merged));
       else {
         const clash = { start: content.length, base: baseLines.slice(start, end), mine: mineText, theirs: theirText };

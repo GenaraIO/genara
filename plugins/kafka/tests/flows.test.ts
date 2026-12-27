@@ -2,7 +2,8 @@ import { describe, expect, it } from 'bun:test';
 import type { ProjectSpecification } from '@genara-io/model';
 import { actor, connectionsOf, ep, ev, fn } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
-import { topicsOf } from '../src/flows';
+import { nameEventMethods } from '../src/event-methods';
+import { listAppEvents, listTopics } from '../src/flows';
 
 const stamps = { createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
 
@@ -31,15 +32,29 @@ export function withEvents(): ProjectSpecification {
   return spec;
 }
 
-describe('topicsOf', () => {
-  it('names the events a service sends and the ones it receives, as its connections draw them', () => {
+describe('listAppEvents', () => {
+  it('names the events an app sends and the ones it receives, as its connections draw them', () => {
     const spec = withEvents();
+    const api = listAppEvents(spec, ['svc-api']);
+    const audit = listAppEvents(spec, ['svc-audit']);
 
-    expect(topicsOf(spec, 'svc-api')).toEqual({ published: ['invoice.created'], consumed: [] });
-    expect(topicsOf(spec, 'svc-audit')).toEqual({ published: ['audit.logged'], consumed: ['invoice.created'] });
+    expect(api.published).toEqual([expect.objectContaining({ topic: 'invoice.created', send: 'sendInvoiceCreated' })]);
+    expect(api.published[0]!.payload?.name).toBe('Invoice');
+    expect(api.consumed).toEqual([]);
+    expect(listTopics(audit.published)).toEqual(['audit.logged']);
+    expect(listTopics(audit.consumed)).toEqual(['invoice.created']);
   });
 
   it('is empty for a service no connection touches', () => {
-    expect(topicsOf(withEvents(), 'svc-other')).toEqual({ published: [], consumed: [] });
+    expect(listAppEvents(withEvents(), ['svc-other'])).toEqual({ published: [], consumed: [] });
+  });
+});
+
+describe('nameEventMethods', () => {
+  it('gives every event a method, and an older one keeps its name', () => {
+    const event = (day: number, name: string) => ({ name, createdAt: new Date(Date.UTC(2026, 0, day)) });
+    const events = { b: event(1, 'order.placed'), c: event(2, 'order-placed') };
+    expect([...nameEventMethods({ events } as never)]).toEqual([['b', 'sendOrderPlaced'], ['c', 'sendOrderPlaced2']]);
+    expect([...nameEventMethods({ events: { a: event(3, 'order placed'), ...events } } as never)]).toEqual([['b', 'sendOrderPlaced'], ['c', 'sendOrderPlaced2'], ['a', 'sendOrderPlaced3']]);
   });
 });

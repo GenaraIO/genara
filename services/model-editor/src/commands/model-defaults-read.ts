@@ -15,7 +15,7 @@ export function register(program: Command): void {
       print(
         await call({
         method: "GET",
-        path: `/project-service/defaults`,
+        path: `/project-local/defaults`,
       }),
       );
     });

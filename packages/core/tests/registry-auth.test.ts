@@ -88,16 +88,25 @@ describe('trusted publishing with GENARA_OIDC_TOKEN', () => {
     await publishRegistryArtifact({ id: 'genara/x', version: '1.0.1' }, {});
 
     expect(calls.map((call) => call.url)).toEqual(['https://registry.test/oidc/token', 'https://registry.test/publish', 'https://registry.test/publish']);
-    expect(JSON.parse(calls[0]!.body!)).toEqual({ token: 'ci.id.token' });
+    expect(JSON.parse(calls[0]!.body!)).toEqual({ token: 'ci.id.token', namespace: 'genara' });
     expect(calls[0]!.headers.authorization).toBeUndefined();
     expect(calls[1]!.headers.authorization).toBe('Bearer genara_pat_short');
+  });
+
+  test('the namespace is everything before the name, and a second one in the same run is refused without a request', async () => {
+    await publishRegistryArtifact({ id: 'acme/platform/x', version: '1.0.0' }, {});
+    expect(JSON.parse(calls[0]!.body!)).toEqual({ token: 'ci.id.token', namespace: 'acme/platform' });
+
+    calls.length = 0;
+    await expect(publishRegistryArtifact({ id: 'genara/x', version: '1.0.0' }, {})).rejects.toMatchObject({ code: 'ERR_REGISTRY_REJECTED', message: expect.stringContaining('acme/platform') });
+    expect(calls).toHaveLength(0);
   });
 
   test('a publish token close to expiry is traded again', async () => {
     exchangeAnswer = () => Response.json({ token: 'genara_pat_short', expiresAt: new Date(Date.now() + 30_000).toISOString() }, { status: 201 });
 
-    await exchangeOidcToken('ci.id.token');
-    await exchangeOidcToken('ci.id.token');
+    await exchangeOidcToken('ci.id.token', 'genara');
+    await exchangeOidcToken('ci.id.token', 'genara');
 
     expect(calls.filter((call) => call.url.endsWith('/oidc/token'))).toHaveLength(2);
   });
@@ -105,7 +114,7 @@ describe('trusted publishing with GENARA_OIDC_TOKEN', () => {
   test('an exchange answer without a token is a bad answer', async () => {
     exchangeAnswer = () => Response.json({}, { status: 201 });
 
-    await expect(exchangeOidcToken('ci.id.token')).rejects.toMatchObject({ code: 'ERR_REGISTRY_BAD_ANSWER' });
+    await expect(exchangeOidcToken('ci.id.token', 'genara')).rejects.toMatchObject({ code: 'ERR_REGISTRY_BAD_ANSWER' });
   });
 
   test('a refused exchange surfaces as a registry refusal', async () => {
@@ -123,13 +132,13 @@ describe('trusted publishing with GENARA_OIDC_TOKEN', () => {
     expect(revokes).toHaveLength(1);
     expect(JSON.parse(revokes[0]!.body!)).toEqual({ token: 'genara_pat_short' });
     expect(revokes[0]!.headers.authorization).toBeUndefined();
-    await exchangeOidcToken('ci.id.token');
+    await exchangeOidcToken('ci.id.token', 'genara');
     expect(calls.filter((call) => call.url.endsWith('/oidc/token'))).toHaveLength(2);
   });
 
   test('a failed revoke is no error: the token runs out on its own', async () => {
     revokeAnswer = () => Response.json({ code: 'ERR_TOO_MANY_REQUESTS' }, { status: 429 });
-    await exchangeOidcToken('ci.id.token');
+    await exchangeOidcToken('ci.id.token', 'genara');
 
     await expect(revokeExchangedToken()).resolves.toBeUndefined();
   });

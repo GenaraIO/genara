@@ -2,6 +2,7 @@
 
 export type PublicEnv = {
   PROJECT_SERVICE_URL: string;
+  PROJECT_LOCAL_URL: string;
   CODE_GENERATOR_URL: string;
   HISTORY_SERVICE_URL: string;
   PLUGIN_SERVICE_URL: string;
@@ -15,6 +16,7 @@ export type PublicEnv = {
 // One program, one origin: every service is a route of this app.
 const LOCAL_FALLBACKS = {
   PROJECT_SERVICE_URL: "/api/project",
+  PROJECT_LOCAL_URL: "/api/project-local",
   CODE_GENERATOR_URL: "/api/generator",
   HISTORY_SERVICE_URL: "/api/history",
   PLUGIN_SERVICE_URL: "/api/plugin",
@@ -23,6 +25,7 @@ const LOCAL_FALLBACKS = {
 // Without these a mock-mode request reaches a real port and answers with login HTML.
 const MOCK_FALLBACKS: Record<keyof typeof LOCAL_FALLBACKS, string> = {
   PROJECT_SERVICE_URL: "/mock-api/project",
+  PROJECT_LOCAL_URL: "/mock-api/project-local",
   CODE_GENERATOR_URL: "/mock-api/generator",
   HISTORY_SERVICE_URL: "/mock-api/history",
   PLUGIN_SERVICE_URL: "/mock-api/plugin",
@@ -56,6 +59,7 @@ function resolve(source: string, raw: Partial<Record<string, unknown>>): PublicE
 
   return {
     PROJECT_SERVICE_URL: url("PROJECT_SERVICE_URL"),
+    PROJECT_LOCAL_URL: url("PROJECT_LOCAL_URL"),
     CODE_GENERATOR_URL: url("CODE_GENERATOR_URL"),
     HISTORY_SERVICE_URL: url("HISTORY_SERVICE_URL"),
     PLUGIN_SERVICE_URL: url("PLUGIN_SERVICE_URL"),
@@ -110,6 +114,7 @@ export function getTracePropagationTargets(): string[] {
   const env = getPublicEnv();
   const urls = [
     env.PROJECT_SERVICE_URL,
+    env.PROJECT_LOCAL_URL,
     env.CODE_GENERATOR_URL,
     env.HISTORY_SERVICE_URL,
     env.PLUGIN_SERVICE_URL,

@@ -7,6 +7,7 @@ import { register as registerInit } from './commands/init.js';
 import { register as registerStudio } from './commands/studio.js';
 import { register as registerStudioApi } from './commands/studio-api.js';
 import { register as registerStudioChanges } from './commands/studio-changes.js';
+import { register as registerStudioMoveProject } from './commands/studio-move-project.js';
 import { register as registerStudioRenderProject } from './commands/studio-render-project.js';
 
 /**
@@ -67,6 +68,7 @@ export function buildProgram(): Command {
   registerStudio(program);
   registerStudioApi(program);
   registerStudioChanges(program);
+  registerStudioMoveProject(program);
   registerStudioRenderProject(program);
 
   setup(program);

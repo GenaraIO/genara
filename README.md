@@ -119,6 +119,7 @@ module, and modules call each other as plain functions. There is no network betw
 | What | Where | Override |
 | --- | --- | --- |
 | Databases: the model, its history, what only this computer knows | `project-db.db`, `history-db.db`, `local-db.db` in `~/.genara/data/` | `GENARA_DATA_DIR` |
+| The databases as they were before an update of genara changed them, the newest three | `~/.genara/data/backups/<time>/` | `GENARA_DATA_DIR` |
 | Projects made in the UI | `~/Genara/<project>/` with a `.genara/` folder | `GENARA_PROJECTS_DIR` |
 | Projects made with `genara init` | `./<project>/` in the current directory | `--folder` |
 | Plugin cache, platform login | `~/.genara/` | `GENARA_HOME` |
@@ -347,7 +348,7 @@ The SDK packages live beside the app in this repository and are built first by `
 | Path | What it is |
 | --- | --- |
 | `packages/declaration` | `@genara-io/declaration`: model declarations, constraints and language profiles. |
-| `packages/plugin-sdk` | `@genara-io/plugin-sdk`: the plugin SDK. [Writing a plugin](packages/plugin-sdk/AUTHORING.md). |
+| `packages/plugin-sdk` | `@genara-io/plugin-sdk`: the plugin SDK. [Writing a plugin](packages/plugin-sdk/AUTHORING.md), [plugin guide](docs/PLUGIN-GUIDE.md). |
 | `packages/engine` | `@genara-io/engine`: the generation kernel and plugin loader the hosts run. |
 | `packages/plugin-testing` | `@genara-io/plugin-testing`: the test harness and `MINI_SPEC`. |
 | `packages/model` | `@genara-io/model`: the project specification, schemas and types. |

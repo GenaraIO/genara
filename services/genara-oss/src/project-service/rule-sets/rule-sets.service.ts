@@ -6,7 +6,7 @@ import type { CreateRuleSet } from '../../dto/create-rule-set.dto';
 import type { RuleSetFieldsView } from '../../dto/rule-set-fields-view.dto';
 import type { RuleSetView } from '../../dto/rule-set-view.dto';
 import type { UpdateRuleSet } from '../../dto/update-rule-set.dto';
-import { RecordService } from '../../history-service/record/record.service';
+import { RecordService } from '../../history-local/record/record.service';
 import { LocalDbPrismaService } from '../../local-db.prisma.service';
 import { ProjectDbPrismaService } from '../../project-db.prisma.service';
 
@@ -33,7 +33,7 @@ export class RuleSetsService {
     return callCore('GET', ['project-service', projectId, 'rule-sets', id]);
   }
 
-  async deleteRuleSet(projectId: string, id: string): Promise<string> {
+  async deleteRuleSet(projectId: string, id: string): Promise<void> {
     return callCore('DELETE', ['project-service', projectId, 'rule-sets', id]);
   }
 

@@ -9,12 +9,15 @@ export type ChartWorkload = AppWorkload;
 /** A database with whether a migrations plugin built its migrate image, and which one: Prisma's, goose's, Alembic's or the psql one of genara/postgresql. */
 export type ChartDatabase = PhysicalResource & { migrate: boolean; runner: 'prisma' | 'goose' | 'alembic' | 'psql' };
 export type PostgresSettings = { backup: boolean; backupHour: number; retentionDays: number; certificates: 'cnpg' | 'openbao'; version: string };
+/** What the options say about the platform the chart runs on; undefined is not set. */
+export type PlatformSettings = Partial<Record<'imageRegistry' | 'imagePullSecret' | 'gatewayName' | 'gatewayNamespace' | 'otlpEndpoint', string>>;
 export type ChartModel = Omit<Graph, 'workloads' | 'databases'> & {
   /** What building the app graph merged that a person should see. */
   warnings: string[];
   workloads: ChartWorkload[];
   databases: ChartDatabase[];
   postgres: PostgresSettings;
+  platform: PlatformSettings;
 };
 
 const intOption = (value: unknown, fallback: number, min: number, max: number): number =>
@@ -41,6 +44,17 @@ function postgresSettingsOf(ctx: PluginContext): PostgresSettings {
     retentionDays: intOption(options.postgresBackupRetentionDays, 30, 1, 3650),
     certificates: options.postgresCertificates === 'openbao' ? 'openbao' : 'cnpg',
     version: readPostgresVersion(ctx),
+  };
+}
+
+function readPlatformSettings(ctx: PluginContext): PlatformSettings {
+  const read = (key: keyof PlatformSettings): string | undefined => String(ctx.config.options[key] ?? '').trim() || undefined;
+  return {
+    imageRegistry: read('imageRegistry'),
+    imagePullSecret: read('imagePullSecret'),
+    gatewayName: read('gatewayName'),
+    gatewayNamespace: read('gatewayNamespace'),
+    otlpEndpoint: read('otlpEndpoint'),
   };
 }
 
@@ -72,6 +86,7 @@ export function chartModelOf(ctx: PluginContext, graph: Omit<Graph, 'workloads'>
       runner: goose.has(database.name) ? 'goose' : alembic.has(database.name) ? 'alembic' : psql.has(database.name) ? 'psql' : 'prisma',
     })),
     postgres: postgresSettingsOf(ctx),
+    platform: readPlatformSettings(ctx),
   };
 }
 

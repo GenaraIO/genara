@@ -7,10 +7,11 @@ import type { FlowConnection } from '../../dto/flow-connection.dto';
 import type { FlowConnectionsView } from '../../dto/flow-connections-view.dto';
 import type { FlowLayoutView } from '../../dto/flow-layout-view.dto';
 import type { FlowPaletteView } from '../../dto/flow-palette-view.dto';
-import type { FlowStateView } from '../../dto/flow-state-view.dto';
 import type { FlowView } from '../../dto/flow-view.dto';
+import type { SavedFlowCanvas } from '../../dto/saved-flow-canvas.dto';
+import type { SuccessResult } from '../../dto/success-result.dto';
 import type { UpdateFlow } from '../../dto/update-flow.dto';
-import { RecordService } from '../../history-service/record/record.service';
+import { RecordService } from '../../history-local/record/record.service';
 import { LocalDbPrismaService } from '../../local-db.prisma.service';
 import { ProjectDbPrismaService } from '../../project-db.prisma.service';
 
@@ -46,12 +47,8 @@ export class FlowsService {
     return callCore('GET', ['project-service', projectId, 'flows', id]);
   }
 
-  async deleteFlow(projectId: string, id: string): Promise<FlowView> {
+  async deleteFlow(projectId: string, id: string): Promise<SuccessResult> {
     return callCore('DELETE', ['project-service', projectId, 'flows', id]);
-  }
-
-  async readFlowState(projectId: string, id: string): Promise<FlowStateView> {
-    return callCore('GET', ['project-service', projectId, 'flows', id, 'state']);
   }
 
   async getFlowCanvas(projectId: string, id: string): Promise<FlowCanvasView> {
@@ -62,7 +59,7 @@ export class FlowsService {
     projectId: string,
     id: string,
     body: FlowCanvas,
-  ): Promise<FlowCanvasView> {
+  ): Promise<SavedFlowCanvas> {
     return callCore('PUT', ['project-service', projectId, 'flows', id, 'canvas'], { body });
   }
 

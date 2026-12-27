@@ -72,7 +72,6 @@ function DuplicateProjectContent({ project }: { project: ProjectResponse }) {
   const [flows, setFlows] = useState(true);
   const [variables, setVariables] = useState(true);
   const [variableValues, setVariableValues] = useState(true);
-  const [repository, setRepository] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const busy = duplicate.isPending;
 
@@ -89,7 +88,7 @@ function DuplicateProjectContent({ project }: { project: ProjectResponse }) {
       slug,
       flows,
       variables: !variables ? "none" : variableValues ? "values" : "keys",
-      repository,
+      repository: false,
     };
     const result = validate(duplicateProjectSchema, input);
     if (!result.success) {
@@ -201,13 +200,6 @@ function DuplicateProjectContent({ project }: { project: ProjectResponse }) {
                 </ul>
               )}
             </Option>
-            <Option
-              label={t("dup.repository")}
-              detail={t("dup.repositoryDetail")}
-              checked={repository}
-              disabled={busy}
-              onChange={setRepository}
-            />
           </ul>
         </div>
       </Modal.Body>

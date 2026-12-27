@@ -32,6 +32,18 @@ export interface StudioChangesArgs {
   project?: string;
 }
 
+/** The input of `studio move-project`. */
+export interface StudioMoveProjectArgs {
+  /** local project, slug or id */
+  project?: string;
+  /** slug on the platform (default the next free one) */
+  slug?: string;
+  /** slug or id of the organization that owns the project (default you) */
+  organization?: string;
+  /** show what would be created and send nothing */
+  plan?: boolean;
+}
+
 /** The input of `studio render-project`. */
 export interface StudioRenderProjectArgs {
   /** local project, slug or id */

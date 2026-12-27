@@ -6,6 +6,7 @@ import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
 import { injectClients } from '../src/sqlite/apply-sqlite';
+import { renderSchema } from '../src/sqlite/schema';
 import nestManifestJson from '@genara/nestjs/plugin.json';
 import nestModule from '@genara/nestjs/src/apply';
 import sqliteManifestJson from '@genara/sqlite/plugin.json';
@@ -177,6 +178,21 @@ describe('genara/prisma with genara/sqlite', () => {
     await (sqliteModule as unknown as { transition: (ctx: unknown) => Promise<void> }).transition({ specData: { ...withTable, tables }, before: null, plugins, workspace });
     for (const [owner, action] of [['visits', 'RESTRICT'], ['door_keys', 'CASCADE'], ['lamps', 'SET NULL']])
       expect(sql).toContain(`"${owner}_room_id_fkey" FOREIGN KEY ("room_id") REFERENCES "rooms" ("id") ON DELETE ${action}`);
+  });
+
+  it('lets the client fill an id the model gives a PostgreSQL uuid generator, in a text column too', () => {
+    const columns = [
+      { id: 'c-id', name: 'id', type: 'text', primaryKey: true, default: 'gen_random_uuid()' },
+      { id: 'c-ref', name: 'ref', type: 'uuid', default: 'gen_random_uuid()' },
+      { id: 'c-at', name: 'created_at', type: 'timestamptz', default: 'now()' },
+    ];
+    const tables = { audit: { databaseId: 'db', name: 'audit', columns, foreignKeys: [] } } as unknown as Parameters<typeof renderSchema>[1];
+    const databases = { db: { name: 'audit-db', engine: 'postgresql', kind: 'relational' } } as unknown as Parameters<typeof renderSchema>[2];
+    const schema = renderSchema(['db'], tables, databases);
+    expect(schema).toContain('  id String @id @default(uuid())\n');
+    expect(schema).toContain('  ref String @default(uuid())\n');
+    expect(schema).toContain('  created_at DateTime @default(now())\n');
+    expect(schema).not.toContain('gen_random_uuid');
   });
 
   it('writes the same files twice', async () => {

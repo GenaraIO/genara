@@ -8,10 +8,11 @@ export class ConnectionRevokeAllView {
   created: number;
   @IsInt()
   existing: number;
-  removed: unknown;
   @Type(() => ConnectionView)
   @IsArray()
   @IsObject({ each: true })
   @ValidateNested({ each: true })
   connections: ConnectionView[];
+  @IsInt()
+  removed: number;
 }

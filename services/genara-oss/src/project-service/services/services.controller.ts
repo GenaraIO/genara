@@ -14,8 +14,10 @@ import { CreateEndpoint } from '../../dto/create-endpoint.dto';
 import { CreateService } from '../../dto/create-service.dto';
 import { DeleteQuery } from '../../dto/delete-query.dto';
 import { EndpointView } from '../../dto/endpoint-view.dto';
+import { FlowView } from '../../dto/flow-view.dto';
 import { ServiceDuplicateView } from '../../dto/service-duplicate-view.dto';
 import { ServiceView } from '../../dto/service-view.dto';
+import { SuccessResult } from '../../dto/success-result.dto';
 import { UpdateEndpoint } from '../../dto/update-endpoint.dto';
 import { UpdateService } from '../../dto/update-service.dto';
 import { ServicesService } from './services.service';
@@ -42,7 +44,7 @@ export class ServicesController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
     @Query() query: DeleteQuery,
-  ): Promise<ServiceView> {
+  ): Promise<SuccessResult> {
     return this.services.deleteService(projectId, id, query);
   }
 
@@ -102,7 +104,7 @@ export class ServicesController {
     @Param('serviceId') serviceId: string,
     @Param('id') id: string,
     @Query() query: DeleteQuery,
-  ): Promise<EndpointView> {
+  ): Promise<SuccessResult> {
     return this.services.deleteEndpoint(projectId, serviceId, id, query);
   }
 
@@ -139,7 +141,7 @@ export class ServicesController {
     @Param('projectId') projectId: string,
     @Param('serviceId') serviceId: string,
     @Param('id') id: string,
-  ): Promise<unknown> {
+  ): Promise<FlowView[]> {
     return this.services.endpointLineage(projectId, serviceId, id);
   }
 }

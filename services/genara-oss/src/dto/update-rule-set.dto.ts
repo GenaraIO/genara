@@ -1,4 +1,6 @@
-import { IsString, ValidateIf, IsArray } from 'class-validator';
+import { IsString, ValidateIf, IsArray, IsObject, ValidateNested } from 'class-validator';
+import { FieldConstraints } from './field-constraints.dto';
+import { Type } from 'class-transformer';
 
 
 export class UpdateRuleSet {
@@ -11,10 +13,13 @@ export class UpdateRuleSet {
   @IsString()
   @ValidateIf((_object, value) => value !== undefined)
   description?: string;
-  @ValidateIf((_object, value) => value !== undefined)
-  constraints?: unknown;
   @IsString({ each: true })
   @IsArray()
   @ValidateIf((_object, value) => value !== undefined)
   suggestFor?: string[];
+  @Type(() => FieldConstraints)
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject()
+  @ValidateNested()
+  constraints?: FieldConstraints;
 }

@@ -72,6 +72,8 @@ describe('genara/nextjs', () => {
   it('turns a GET endpoint of the UI service into a page that calls the service in-process', async () => {
     const store = await render();
     const page = store.read('services/app/src/app/projects/[projectId]/page.tsx')!;
+    // No endpoint answers at /, so there is no page there.
+    expect(store.read('services/app/src/app/page.tsx')).toBeNull();
     expect(page).toContain("from '../../../server/app'");
     expect(page).toContain("from '../../../web-frontend/projects/projects.service'");
     expect(page).toContain('getService<ProjectsService>("web-frontend/projects/projects.service")');

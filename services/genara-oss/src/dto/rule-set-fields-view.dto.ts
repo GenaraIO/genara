@@ -1,6 +1,7 @@
-import { IsArray, IsObject, ValidateNested, IsString } from 'class-validator';
+import { IsArray, IsObject, ValidateNested, IsString, ValidateIf, IsDate } from 'class-validator';
 import { RuleSetUsageView } from './rule-set-usage-view.dto';
 import { Type } from 'class-transformer';
+import { FieldConstraints } from './field-constraints.dto';
 
 
 export class RuleSetFieldsView {
@@ -9,15 +10,28 @@ export class RuleSetFieldsView {
   @IsObject({ each: true })
   @ValidateNested({ each: true })
   usedBy: RuleSetUsageView[];
-  id: unknown;
-  projectId: unknown;
-  name: unknown;
-  fieldType: unknown;
-  description: unknown;
-  constraints: unknown;
+  @IsString()
+  id: string;
+  @IsString()
+  projectId: string;
+  @IsString()
+  name: string;
+  @IsString()
+  fieldType: string;
+  @IsString()
+  @ValidateIf((_object, value) => value !== null)
+  description: string | null;
+  @Type(() => FieldConstraints)
+  @IsObject()
+  @ValidateNested()
+  constraints: FieldConstraints;
   @IsString({ each: true })
   @IsArray()
   suggestFor: string[];
-  createdAt: unknown;
-  updatedAt: unknown;
+  @Type(() => Date)
+  @IsDate()
+  createdAt: Date;
+  @Type(() => Date)
+  @IsDate()
+  updatedAt: Date;
 }

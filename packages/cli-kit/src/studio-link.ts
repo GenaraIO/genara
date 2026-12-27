@@ -44,7 +44,8 @@ export function openLocalApi(studio: FoundExtension = requireStudio()): Resource
     const error = new CliError('error', `local-workspace stopped: ${errors.trim() || 'no message'}`, 'Run `genara studio --help` to check the installation.');
     for (const entry of waiting.splice(0)) entry.reject(error);
   };
-  child.once('exit', fail);
+  // Not on exit: what the process wrote last may still be on its way then.
+  child.once('close', fail);
   child.once('error', fail);
   return {
     call: (request) =>
@@ -53,7 +54,7 @@ export function openLocalApi(studio: FoundExtension = requireStudio()): Resource
         child.stdin.write(`${JSON.stringify(request)}\n`);
       }),
     close: () => {
-      child.removeListener('exit', fail);
+      child.removeListener('close', fail);
       child.stdin.end();
     },
   };

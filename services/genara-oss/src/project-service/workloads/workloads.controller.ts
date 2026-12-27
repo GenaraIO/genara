@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 
 import { CreateWorkload } from '../../dto/create-workload.dto';
+import { SuccessResult } from '../../dto/success-result.dto';
 import { UpdateWorkload } from '../../dto/update-workload.dto';
 import { WorkloadView } from '../../dto/workload-view.dto';
 import { WorkloadsService } from './workloads.service';
@@ -53,7 +54,7 @@ export class WorkloadsController {
   deleteWorkload(
     @Param('projectId') projectId: string,
     @Param('id') id: string,
-  ): Promise<WorkloadView> {
+  ): Promise<SuccessResult> {
     return this.workloads.deleteWorkload(projectId, id);
   }
 }

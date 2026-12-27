@@ -4,7 +4,7 @@ import type { CanDelete } from '../../dto/can-delete.dto';
 import type { CreateExternalTool } from '../../dto/create-external-tool.dto';
 import type { ExternalToolView } from '../../dto/external-tool-view.dto';
 import type { UpdateExternalTool } from '../../dto/update-external-tool.dto';
-import { RecordService } from '../../history-service/record/record.service';
+import { RecordService } from '../../history-local/record/record.service';
 import { LocalDbPrismaService } from '../../local-db.prisma.service';
 import { ProjectDbPrismaService } from '../../project-db.prisma.service';
 

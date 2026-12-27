@@ -1,4 +1,6 @@
-import { IsString, ValidateIf, IsArray } from 'class-validator';
+import { IsString, ValidateIf, IsArray, IsObject, ValidateNested } from 'class-validator';
+import { EnumMember } from './enum-member.dto';
+import { Type } from 'class-transformer';
 
 
 export class UpdateEnum {
@@ -11,7 +13,10 @@ export class UpdateEnum {
   @IsString()
   @ValidateIf((_object, value) => value !== undefined)
   kind?: string;
+  @Type(() => EnumMember)
   @IsArray()
   @ValidateIf((_object, value) => value !== undefined)
-  members?: unknown[];
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  members?: EnumMember[];
 }

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { SIGNED_IN_ACTOR_NAME, WORLD_ACTOR_NAME, connectionIdOf, effectiveAccess, pairAllowed, ONE_WAY_TYPES, type AccessLevel, type EffectiveAccess, type ElementRef } from '@genara-io/model';
 import { recordVersion, transact } from '../../history';
 import { cutGraph, fromRef, readAccess, readFlowGraph, toRef, viewRef, type ConnectionRow, type FlowGraph, type Labelled, type RefLabels } from '../../modeling/flow-graph';
-import { buildFlowSnapshot } from '../../modeling/views';
+import { buildFlowSnapshot, buildWorkloadView, includeServices } from '../../modeling/views';
 import type { Prisma, PrismaClient } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 
 export type Db = PrismaClient | Prisma.TransactionClient;
@@ -19,7 +19,7 @@ export async function readRefLabels(db: Db, projectId: string): Promise<RefLabel
     db.cronJob.findMany({ where, select: { id: true, name: true, schedule: true, timezone: true } }),
     db.database.findMany({ where, select: { id: true, name: true } }),
     db.externalTool.findMany({ where, select: { id: true, name: true } }),
-    db.actor.findMany({ where, select: { id: true, name: true, identity_kind: true, role: true } }),
+    db.actor.findMany({ where, select: { id: true, name: true, identity: true, role: true } }),
     db.service.findMany({ where, select: { id: true, name: true } }),
   ]);
   const refs = new Map<string, Labelled>();
@@ -29,7 +29,7 @@ export async function readRefLabels(db: Db, projectId: string): Promise<RefLabel
   for (const row of cronJobs) refs.set(`cronJob:${row.id}`, { label: row.name, detail: `${row.schedule} · ${row.timezone}` });
   for (const row of databases) refs.set(`database:${row.id}`, { label: row.name, detail: 'Database' });
   for (const row of tools) refs.set(`externalTool:${row.id}`, { label: row.name, detail: 'Tool' });
-  for (const row of actors) refs.set(`actor:${row.id}`, { label: row.name, detail: row.identity_kind === 'role' ? `Role ${row.role}` : row.identity_kind === 'public' ? 'Anyone' : 'Any signed-in caller' });
+  for (const row of actors) refs.set(`actor:${row.id}`, { label: row.name, detail: row.identity === 'role' ? `Role ${row.role}` : row.identity === 'public' ? 'Anyone' : 'Any signed-in caller' });
   return { refs, services: new Map(services.map((row) => [row.id, row.name])) };
 }
 
@@ -121,7 +121,7 @@ export async function upsertConnection(tx: Prisma.TransactionClient, projectId: 
   if (existing) {
     const current = existing.access === 'read' ? 'read' : 'readwrite';
     if (!level || level === current || (!exact && ACCESS_RANK[level] < ACCESS_RANK[current])) return { row: existing, created: false, changed: false };
-    const row = await tx.connection.update({ where: { id }, data: { access: level === 'readwrite' ? null : level, updated_at: new Date() } });
+    const row = await tx.connection.update({ where: { project_id_id: { project_id: projectId, id } }, data: { access: level === 'readwrite' ? null : level, updated_at: new Date() } });
     recordVersion(tx, { projectId, entityType: 'CONNECTION', entityId: id, entityName: id, action: 'UPDATED', state: connectionSnapshot(row) });
     return { row, created: false, changed: true };
   }
@@ -144,19 +144,17 @@ export async function upsertConnection(tx: Prisma.TransactionClient, projectId: 
 export async function ensureBuiltInActors(db: Db, projectId: string): Promise<void> {
   const now = new Date();
   for (const [name, kind] of [[WORLD_ACTOR_NAME, 'public'], [SIGNED_IN_ACTOR_NAME, 'authenticated']] as const) {
-    if (await db.actor.findFirst({ where: { project_id: projectId, identity_kind: kind }, select: { id: true } })) continue;
+    if (await db.actor.findFirst({ where: { project_id: projectId, identity: kind }, select: { id: true } })) continue;
     await db.actor.upsert({
       where: { project_id_name: { project_id: projectId, name } },
-      create: { id: randomUUID(), project_id: projectId, name, identity_kind: kind, created_at: now, updated_at: now },
+      create: { id: randomUUID(), project_id: projectId, name, identity: kind, created_at: now, updated_at: now },
       update: {},
     });
   }
 }
 
-const identityOf = (row: { identity_kind: string; role: string | null }) =>
-  row.identity_kind === 'role' ? { kind: 'role' as const, role: row.role ?? '' } : { kind: row.identity_kind === 'public' ? ('public' as const) : ('authenticated' as const) };
-
-const readServiceIds = (value: unknown): string[] => (Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []);
+const identityOf = (row: { identity: string; role: string | null }) =>
+  row.identity === 'role' ? { kind: 'role' as const, role: row.role ?? '' } : { kind: row.identity === 'public' ? ('public' as const) : ('authenticated' as const) };
 
 /** What the connections grant, derived as the plugins read it at render, with the flow names. */
 export async function readProjectAccess(db: Db, projectId: string): Promise<EffectiveAccess & { flowNames: Record<string, string> }> {
@@ -166,8 +164,8 @@ export async function readProjectAccess(db: Db, projectId: string): Promise<Effe
     readProjectFlows(db, projectId),
     db.endpoint.findMany({ where, select: { id: true, service_id: true } }),
     db.serviceFunction.findMany({ where, select: { id: true, service_id: true } }),
-    db.actor.findMany({ where, select: { id: true, name: true, identity_kind: true, role: true } }),
-    db.workload.findMany({ where, select: { id: true, name: true, service_ids: true } }),
+    db.actor.findMany({ where, select: { id: true, name: true, identity: true, role: true } }),
+    db.workload.findMany({ where, include: includeServices }),
     db.database.findMany({ where, select: { id: true } }),
     db.externalTool.findMany({ where, select: { id: true } }),
     db.event.findMany({ where, select: { id: true } }),
@@ -180,7 +178,7 @@ export async function readProjectAccess(db: Db, projectId: string): Promise<Effe
     endpoints: Object.fromEntries(endpoints.map((row) => [row.id, { serviceId: row.service_id }])),
     functions: Object.fromEntries(functions.map((row) => [row.id, { serviceId: row.service_id }])),
     actors: Object.fromEntries(actors.map((row) => [row.id, { name: row.name, identity: identityOf(row) }])),
-    workloads: Object.fromEntries(workloads.map((row) => [row.id, { name: row.name, serviceIds: readServiceIds(row.service_ids) }])),
+    workloads: Object.fromEntries(workloads.map((row) => [row.id, { name: row.name, serviceIds: buildWorkloadView(row).serviceIds }])),
     databases: present(databases),
     externalTools: present(tools),
     events: present(events),

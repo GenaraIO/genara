@@ -4,7 +4,8 @@ import { MemoryStore } from '@genara-io/engine';
 import { assertDeterministic, connect, ep, fn, runStack, type StackInput, stubSpec, tool, workloadsOf } from '@genara-io/plugin-testing';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
-import { closesCycle, readCalls } from '../src/group/calls';
+import { closesCycle } from '../src/call-plan';
+import { readCalls } from '../src/group/calls';
 import { threeServiceSpec } from './fixture';
 
 type Spec = StackInput['specData'];
@@ -47,6 +48,7 @@ describe('genara/nestjs with the services of a workload in one app', () => {
       'services/app/src/billing-api/customers/customers.service.ts',
       'services/app/src/billing-api/invoices/invoices.service.ts',
       'services/app/src/reporting/refresh/refresh.service.ts',
+      'services/app/src/reporting/reporting/reporting.service.ts',
       'services/app/src/web-frontend/web-frontend/web-frontend.controller.ts',
       'services/app/src/web-frontend/web-frontend/web-frontend.service.ts',
     ]);
@@ -88,14 +90,21 @@ describe('genara/nestjs with the services of a workload in one app', () => {
     const appModule = (await render(same)).store.read('services/app/src/app.module.ts')!;
     expect(appModule).toContain("import { InvoicesService } from './billing-api/invoices/invoices.service';");
     expect(appModule).toContain("import { InvoicesService as InvoicesService2 } from './reporting/invoices/invoices.service';");
-    expect(appModule).toContain('InvoicesService2, WebFrontendService]');
+    expect(appModule).toContain('InvoicesService2, ReportingService, WebFrontendService]');
   });
 
-  it('makes a route of an endpoint a service outside calls, and names the calls that need a client', async () => {
+  it('makes a route of an endpoint a service outside calls, which gets a class for the call', async () => {
     const { store, log } = await render(buildSpec([{ name: 'core', serviceIds: ['svc-api', 'svc-report'] }]));
     expect(store.read('services/core/src/billing-api/invoices/invoices.controller.ts')).toContain('InvoicesController');
-    expect(log.join('\n')).toMatch(/warn: core: calls into or out of the workload .*web-frontend -> \w+ \/\S* of billing-api/);
-    expect(store.read('services/web-frontend/src/web-frontend/web-frontend.controller.ts')).not.toBeNull();
+    const client = store.read('services/web-frontend/src/service-clients/billing-api.client.ts');
+    expect(client).toContain("urlKey: 'CORE_URL'");
+    expect(client).toContain('path: path`/billing-api/invoices`');
+    expect(log.join('\n')).not.toContain('HTTP client');
+  });
+
+  it('names the calls of a service it does not write', async () => {
+    const { log } = await render(buildSpec([{ name: 'core', serviceIds: ['svc-api', 'svc-report'] }], ['svc-api', 'svc-report']));
+    expect(log.join('\n')).toMatch(/warn: core: these calls come from services this plugin does not write.*web-frontend -> \w+ \/\S* of billing-api/);
   });
 
   it('writes nothing for a service outside its scope, also none of the files every app gets', async () => {
@@ -122,11 +131,11 @@ describe('genara/nestjs with the services of a workload in one app', () => {
 describe('the calls of a workload', () => {
   it('routes what an actor or a tool calls and keeps a call inside one service out', () => {
     const spec = connect({ ...threeServiceSpec(), externalTools: { 't-hook': { name: 'hook' } } as never, connections: {} }, [tool('t-hook'), ep('e-1')], [ep('e-web'), ep('e-refresh')], [ep('e-refresh'), ep('e-refresh')], [fn('p-1'), ep('e-refresh')]);
-    expect(readCalls(spec, new Set(ALL))).toEqual({ routed: new Set(['e-1']), direct: [['e-web', 'e-refresh']], leaving: [] });
+    expect(readCalls(spec, new Set(ALL))).toEqual({ routed: new Set(['e-1']), leaving: [] });
   });
 
   it('survives a spec without connections, endpoints or functions', () => {
-    expect(readCalls({} as never, new Set())).toEqual({ routed: new Set(), direct: [], leaving: [] });
+    expect(readCalls({} as never, new Set())).toEqual({ routed: new Set(), leaving: [] });
   });
 
   it('finds a way back, also over one it has seen before', () => {

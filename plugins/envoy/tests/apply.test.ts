@@ -107,7 +107,6 @@ describe('genara/envoy', () => {
     // /customers/:id is public under /customers; POST /invoices has no connection from World, GET /invoices has.
     expect(values).toContain('    billing-api: ["/customers", "/invoices"]');
     expect(store.read(EDGE_TEMPLATE)).toContain('kind: ConfigMap');
-    expect(store.read(`${CHART_ROOT}/GENESIS-CHECKLISTE.md`)).toContain('## Front door (genara/envoy)');
   });
 
   it('takes the connection cap from its option', async () => {
@@ -193,6 +192,25 @@ describe('genara/envoy', () => {
     expect(rendered.out).toContain('disabled: true');
     expect(rendered.out).toContain('request_headers_to_remove: [cookie]');
     expect(rendered.out).not.toContain('status: 403');
+  }, 30_000);
+
+  it('shows its certificate to the workloads in edge.mtlsBackends and checks theirs', async () => {
+    if (!helmAvailable()) throw new Error('helm is not on PATH');
+    const store = new MemoryStore();
+    await runStack(store, stack());
+    const plain = helm(store, BASE);
+    expect(plain.code).toBe(0);
+    expect(plain.out).not.toContain('name: spire_agent');
+    expect(plain.out).toContain('# Plain HTTP to the workload');
+
+    const rendered = helm(store, [...BASE, '--set', 'edge.mtlsBackends={billing-api}']);
+    expect(rendered.code).toBe(0);
+    expect(rendered.out).toContain('node: { id: edge-proxy, cluster: edge-proxy }');
+    expect(rendered.out).toContain('- name: spire_agent');
+    expect(rendered.out).toContain('exact: "spiffe://example.internal/ns/billing/sa/billing-api"');
+    expect(rendered.out).toContain('name: "spiffe://example.internal/ns/billing/sa/edge-proxy"');
+    expect(rendered.out).not.toContain('# Plain HTTP to the workload');
+    expect(rendered.out).not.toContain('- name: authorizer');
   }, 30_000);
 
   it('serves the catchAll workload at /, public, when its service config says so', async () => {
@@ -310,15 +328,13 @@ describe('genara/envoy', () => {
     expect(helm(store, [...BASE, ...OTLP('http://collector.obs.svc')]).out).toContain('port: "4318"');
   }, 30_000);
 
-  it('renders no tracing without a real endpoint, and refuses one it cannot reach', async () => {
+  it('renders no tracing without an endpoint, and refuses one it cannot reach', async () => {
     if (!helmAvailable()) throw new Error('helm is not on PATH');
     const store = new MemoryStore();
     await runStack(store, stack());
 
     expect(helm(store, BASE).out).not.toContain('tracing:');
-    const placeholder = helm(store, [...BASE, ...OTLP('REPLACE_ME_OTLP_ENDPOINT')]);
-    expect(placeholder.code).toBe(0);
-    expect(placeholder.out).not.toContain('otel_collector');
+    expect(helm(store, BASE).out).not.toContain('otel_collector');
 
     const tls = helm(store, [...BASE, ...OTLP('https://collector.obs.svc:4318')]);
     expect(tls.code).not.toBe(0);

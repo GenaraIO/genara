@@ -1,5 +1,5 @@
 import type { PluginContext } from '@genara-io/plugin-sdk';
-import type { FieldConstraints } from '@genara-io/plugin-sdk/declaration';
+import type { EnumDefinition, FieldConstraints } from '@genara-io/plugin-sdk/declaration';
 
 // The slice of the specification this plugin reads. Narrow on purpose: the SDK test harness hands
 // plugins a plain object, and every field below is optional in some spec version.
@@ -19,6 +19,9 @@ export type SpecField = {
   isNullable?: boolean;
   isArray?: boolean;
   constraints?: FieldConstraints;
+  enumId?: string;
+  enumValues?: (string | number)[];
+  inheritedFrom?: string;
 };
 
 export type SpecEndpoint = {
@@ -40,6 +43,7 @@ export type Spec = {
   services: Record<string, SpecService>;
   dataTypes: Record<string, SpecDataType>;
   fields: Record<string, SpecField>;
+  enums: Record<string, EnumDefinition>;
   endpoints: Record<string, SpecEndpoint>;
   endpointResponseDataTypeAssociations: Record<
     string,
@@ -58,6 +62,7 @@ export const readSpec = (ctx: PluginContext): Spec => {
     services: raw.services ?? {},
     dataTypes: raw.dataTypes ?? {},
     fields: raw.fields ?? {},
+    enums: raw.enums ?? {},
     endpoints: raw.endpoints ?? {},
     endpointResponseDataTypeAssociations: raw.endpointResponseDataTypeAssociations ?? {},
     variables: raw.variables ?? {},

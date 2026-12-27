@@ -1,11 +1,6 @@
 /**
- * The OpenTofu root for machine and cluster, plus the ordered genesis document.
- *
- * The most important thing the source of this plugin teaches is not a resource shape: it is that
- * the bring-up of this platform is deliberately a SEQUENCE OF STEPS WITH A HUMAN IN THE LOOP, not
- * one continuous apply. So two artifacts of different natures come out of here — a declarative
- * root that can be applied, and a checklist that says what has to happen between the applies.
- * Generating only the first would misrepresent the second as automatic.
+ * The OpenTofu root for machine and cluster. The bring-up around it is a sequence of steps with a
+ * human in the loop, not one apply; those steps stand in KONZEPT.md, not in the rendered repository.
  */
 
 export const TOFU_ROOT = 'operator-config/remote-server';
@@ -36,7 +31,7 @@ export const VERSIONS_TF = `terraform {
 }
 `;
 
-export const VARIABLES_TF = `variable "cluster_name" {
+export const VARIABLES_TF = (slug: string): string => `variable "cluster_name" {
   description = <<-EOT
     Names the cluster, and therefore the kubeconfig context.
 
@@ -44,6 +39,7 @@ export const VARIABLES_TF = `variable "cluster_name" {
     other, and the one that disappears does so without a message. Change it only as a migration.
   EOT
   type        = string
+  default     = ${JSON.stringify(slug)}
 }
 
 variable "server_ip" {
@@ -209,7 +205,7 @@ resource "k3s_server" "this" {
     # No CNI at first boot, on purpose. The network policy model this project's generated policies
     # are written against belongs to the CNI, so the default one must never come up first and start
     # carrying traffic without policy enforcement. Nodes stay NotReady until the CNI is installed —
-    # that is step 2 in GENESIS.md, not a fault.
+    # that is expected, not a fault.
     flannel-backend        = "none"
     disable-network-policy = true
 
@@ -239,102 +235,4 @@ export const OUTPUTS_TF = `output "kubeconfig" {
 output "cluster_name" {
   value = var.cluster_name
 }
-`;
-
-export const TFVARS_EXAMPLE = `# Copy to terraform.tfvars and fill in. PATHS AND NAMES ONLY — never a key, never a token.
-#
-# Files carrying real values (*.auto.tfvars) stay out of version control. That is not a style rule:
-# a secret committed once is committed forever, in every clone and every mirror.
-
-cluster_name         = ""
-server_ip            = ""
-ssh_private_key_path = "~/.ssh/id_ed25519"
-
-# ssh_user = "root"   # see the variable's own description before changing this
-
-# agent_nodes = {
-#   worker-1 = { host = "" }
-# }
-`;
-
-export const CHECKLIST_MD = (project: string, slug: string): string => `# Genesis — ${project}
-
-The bring-up is an ORDERED SEQUENCE WITH A HUMAN IN IT, not one apply. This document is the half
-of the work that code cannot do; \`${TOFU_ROOT}/\` is the half it can.
-
-Steps that are waiting are numbered too. A step that looks missing usually means "wait here", and
-skipping it is how the next step fails for a reason that points somewhere else entirely.
-
-## 0 — Before anything
-
-| Seed | Why no code can produce it |
-| --- | --- |
-| SSH keypair for the node | it is yours; only its PATH ever appears in configuration |
-| the node itself | ordered from a provider, by a person |
-| DNS for the base domain | delegated by a person, and it has to propagate |
-
-Fill in \`terraform.tfvars\` from \`terraform.tfvars.example\`. Names and paths only.
-
-## 1 — Host and cluster
-
-\`\`\`sh
-cd ${TOFU_ROOT}
-tofu init
-tofu apply
-\`\`\`
-
-The kernel limits are applied BEFORE k3s starts, and the dependency in \`main.tf\` enforces that
-order. It matters: the kubelet tries to start its CSI plugin watcher exactly once, and if it fails
-there it never retries. Applying the limits afterwards does not fix a running node — it has to be
-restarted.
-
-## 2 — Network
-
-The cluster comes up with no CNI on purpose (\`flannel-backend = none\`,
-\`disable-network-policy\`). The network layer this platform's policies are written against is
-installed now. Until it is, nodes stay NotReady — that is expected, not a fault.
-
-## 3 — Wait
-
-Nodes become Ready, the CNI settles, certificates are issued. There is nothing to type here. This
-step has a number because leaving it out makes step 4 fail with an error about certificates that
-has nothing to do with certificates.
-
-## 4 — Secret storage: initialise and unseal
-
-**Never unattended.** Not from a pipeline, not from a provisioner, not from generated code.
-
-\`operator init\` prints the unseal shares and the recovery keys exactly once. A person has to see
-them and confirm they are stored, before anything else proceeds. Generated code produces the
-INSTRUCTION to do this — never the call itself.
-
-Keep the transit root token. While it exists, the supported route is to re-issue from it; the
-unauthenticated root-generation endpoints are disabled by default in current versions, so throwing
-the token away turns a routine step into a break-glass procedure.
-
-## 5 — Identity provider
-
-Bring up the identity provider and create the first human account, then assign it a group. A fresh
-account has no permissions until it is in a group — a login that succeeds and can then do nothing
-is this step being incomplete, not a broken cluster.
-
-## 6 — GitOps
-
-Register the repository and its credentials. See
-\`deployment-config/argocd/GENESIS-CHECKLISTE.md\` for the name that must match in four places
-(\`${slug}\`), and \`deployment-config/state/GENESIS-CHECKLISTE.md\` for the token.
-
-## 7 — Verify, do not assume
-
-Measure the cluster before declaring it up. Every claim about something being deployed, synced or
-healthy is worth exactly as much as the command that showed it.
-
-Note the order of the last two, because getting it backwards costs an afternoon: if secret storage
-is sealed, the identity provider cannot serve its own certificate, and the login path fails with
-what looks like a certificate problem. Unseal first, then judge.
-
-## The name that addresses state
-
-\`cluster_name\` names the kubeconfig context. Two clusters with one name means one entry silently
-replaces the other. Renaming after the fact does not rename what already exists.
 `;

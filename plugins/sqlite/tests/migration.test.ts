@@ -90,6 +90,7 @@ describe('renderMigration', () => {
       name: 'audit',
       columns: [
         { id: 'c-id', name: 'id', type: 'uuid', primaryKey: true, default: 'gen_random_uuid()' },
+        { id: 'c-ref', name: 'ref', type: 'text', default: 'gen_random_uuid()' },
         { id: 'c-at', name: 'at', type: 'timestamptz', default: 'CURRENT_TIMESTAMP' },
       ],
       foreignKeys: [],
@@ -97,6 +98,7 @@ describe('renderMigration', () => {
     const sql = renderMigration(['db-order'], { 't-audit': table });
     expect(sql).not.toContain('gen_random_uuid');
     expect(sql).toContain('"id" TEXT NOT NULL PRIMARY KEY,');
+    expect(sql).toContain('"ref" TEXT NOT NULL,');
     expect(sql).toContain('"at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP');
   });
 

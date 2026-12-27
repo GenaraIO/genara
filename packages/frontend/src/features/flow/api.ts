@@ -4,16 +4,15 @@ import { assertSaveApplied } from "@/api/checkSaved";
 import { parseResponse } from "@/api/parseResponse";
 import {
   createFlowSchema,
+  flowCanvasResponseSchema,
   flowCanvasResultSchema,
   flowResponseSchema,
-  flowStateResponseSchema,
   flowsResponseSchema,
   updateFlowSchema,
   type CreateFlowRequest,
   type FlowResponse,
   type UpdateFlowRequest,
 } from "@core/schemas/flow";
-import { base64ToBytes } from "./base64";
 import type { FlowCanvasBody } from "./doc";
 
 export const getFlows = async (projectId: string): Promise<FlowResponse[]> => {
@@ -21,10 +20,10 @@ export const getFlows = async (projectId: string): Promise<FlowResponse[]> => {
   return parseResponse(flowsResponseSchema, data, "GET /flows");
 };
 
-export const getFlowState = async (projectId: string, id: string): Promise<Uint8Array> => {
-  const { data } = await projectAxios.get(API_ENDPOINTS.FLOWS.STATE(projectId, id));
-  const parsed = parseResponse(flowStateResponseSchema, data, "GET /flows/:id/state");
-  return base64ToBytes(parsed.state);
+export const getFlowCanvas = async (projectId: string, id: string): Promise<FlowCanvasBody> => {
+  const { data } = await projectAxios.get(API_ENDPOINTS.FLOWS.CANVAS(projectId, id));
+  const { nodes, edges } = parseResponse(flowCanvasResponseSchema, data, "GET /flows/:id/canvas");
+  return { nodes, edges };
 };
 
 /** Saves the canvas; the server creates the connections its new edges stand for and says how many. */

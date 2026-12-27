@@ -82,7 +82,8 @@ export const getDataTypeReferences = async (
 ): Promise<Record<string, string[]>> => {
   const { data } = await projectAxios.get(API_ENDPOINTS.DATA_TYPES.REFERENCES(projectId));
   if (data === null || data === undefined) return {};
-  return parseResponse(dataTypeReferencesResponseSchema, data, "GET /data-types/references");
+  const usages = parseResponse(dataTypeReferencesResponseSchema, data, "GET /data-types/references");
+  return Object.fromEntries(usages.map(({ dataTypeId, usedBy }) => [dataTypeId, usedBy]));
 };
 
 export const getDataTypeCanDelete = async (

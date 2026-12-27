@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/valkey',
-  version: '0.14.1',
+  version: '0.15.2',
   displayName: 'Valkey',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -17,7 +17,6 @@ export const manifestSource = defineManifest({
   ownedPaths: [
     'deployment-config/app/templates/tools-valkey.yaml',
     'deployment-config/tools/*.valkey.acl.sh',
-    'deployment-config/app/GENESIS-CHECKLISTE.md',
     'services/*/src/*.valkey.service.ts',
     'services/*/.env-example',
     'services/*/package.json',
@@ -27,7 +26,7 @@ export const manifestSource = defineManifest({
     'genara/helm': '^1.30.0',
   },
   // Soft: the clients go into the NestJS apps; a project without NestJS still gets the tool.
-  extends: { 'genara/nestjs': '>=0.7.0 <0.19.0' },
+  extends: { 'genara/nestjs': '>=0.7.0 <0.23.0' },
   compatibleWith: {},
   conflictsWith: ['genara/valkey-nestjs', 'genara/redis'],
   target: 'project',
@@ -65,7 +64,7 @@ export const manifestSource = defineManifest({
         kind: 'text',
         key: 'memory',
         label: 'Memory',
-        description: 'The memory the container requests and is limited to; Valkey keeps its data in memory, so size it for the data set.',
+        description: 'The memory the container requests and is limited to; Valkey keeps its data in memory, so size it for the data set. No maxmemory is set: a full container is restarted by the kernel.',
         default: '256Mi',
         // A Kubernetes memory quantity: a positive whole number and a binary unit.
         pattern: '[1-9][0-9]*(Mi|Gi|Ti)',

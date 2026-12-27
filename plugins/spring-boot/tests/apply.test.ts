@@ -48,11 +48,9 @@ describe('genara/spring-boot', () => {
     expect(files).toContain(`${ROOT}/src/main/resources/application.yml`);
   });
 
-  it('maps each endpoint to an empty method with its route and operation id, and imports only what they name', async () => {
+  it('maps each endpoint to an empty method with its route, and imports only what they name', async () => {
     const controller = (await render()).read(`${SOURCES}/web/BillingApiController.java`)!;
-    expect(controller).toContain('@Operation(operationId = "listInvoices")');
-    expect(controller).toContain('@Operation(operationId = "createInvoice")');
-    expect(controller).toContain('@Operation(operationId = "getCustomer")');
+    expect(controller.match(/@(Get|Post)Mapping\(.*\)/g)).toHaveLength(3);
     expect(controller).toContain('  public void listInvoices() {\n  }\n');
     expect(controller).not.toMatch(/ResponseStatusException|HttpStatus|BigDecimal|java\.util/);
     expect(controller).toContain('import jakarta.validation.Valid;');
@@ -112,11 +110,12 @@ describe('genara/spring-boot', () => {
     expect(store.list().some((path) => path.startsWith('services/billing-api/'))).toBe(false);
   });
 
-  it('refuses unknown JSON fields, keeps errors free of internals and leaves the API docs off', async () => {
+  it('refuses unknown JSON fields, keeps errors free of internals and leaves the API document to genara/openapi', async () => {
     const yaml = (await render()).read(`${ROOT}/src/main/resources/application.yml`)!;
-    expect(yaml).toContain('    deserialization:\n      fail-on-unknown-properties: true\n');
+    expect(yaml).toContain('    deserialization:\n      fail-on-unknown-properties: true\n      accept-float-as-int: false\n');
     expect(yaml).toContain('    include-stacktrace: never\n    include-message: never\n');
-    expect(yaml).toContain('  api-docs:\n    enabled: ${SWAGGER_ENABLED:false}\n  swagger-ui:\n    enabled: ${SWAGGER_ENABLED:false}\n');
+    const store = await render();
+    for (const path of store.list()) expect(store.read(path)).not.toMatch(/springdoc|swagger/i);
   });
 
   it('keeps a lone carriage return out of the env example and the Javadoc', async () => {

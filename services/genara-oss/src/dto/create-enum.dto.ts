@@ -1,4 +1,6 @@
-import { IsString, ValidateIf, IsArray } from 'class-validator';
+import { IsString, ValidateIf, IsArray, IsObject, ValidateNested } from 'class-validator';
+import { EnumMember } from './enum-member.dto';
+import { Type } from 'class-transformer';
 
 
 export class CreateEnum {
@@ -9,6 +11,9 @@ export class CreateEnum {
   description?: string;
   @IsString()
   kind: string;
+  @Type(() => EnumMember)
   @IsArray()
-  members: unknown[];
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  members: EnumMember[];
 }

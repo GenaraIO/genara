@@ -36,7 +36,7 @@ export const qk = {
   pluginMaintainer: (pluginId: string) => ["plugins", "maintainer", pluginId] as const,
   pluginVersionManifest: (pluginId: string, version: string) => ["plugins", "manifest", pluginId, version] as const,
   flows: (projectId: ProjectId) => ["flows", projectId] as const,
-  flowState: (projectId: ProjectId, id: string) => ["flows", projectId, id, "state"] as const,
+  flowCanvas: (projectId: ProjectId, id: string) => ["flows", projectId, id, "canvas"] as const,
   // Outside the "flows" prefix: invalidating these must not refetch an open canvas state.
   flowPalette: (projectId: ProjectId) => ["flowPalette", projectId] as const,
   // Every connection list (all, of an element, of a flow) sits under this prefix.

@@ -347,12 +347,9 @@ const MOCK_INSTALLATIONS_BY_MANIFEST_ID: Record<string, PluginInstallation[]> = 
     classValidator.installation,
     eslint.installation,
     openApi.installation,
-    prettier.installation,
   ],
   "mobile-bff": [
     eslint.installation,
-    prettier.installation,
-    { ...classValidator.installation, enabled: false, updatedAt: null },
     { ...openApi.installation, serviceIds: ["mock-svc-004"] },
   ],
 };

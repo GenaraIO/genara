@@ -32,7 +32,7 @@ function buildDefault(column: Column, use: EnumUse | undefined): string {
   if (value === undefined) return '';
   if (use?.enumName !== undefined && findDefaultMember(use, value) !== undefined) return ` DEFAULT '${(QUOTED_TEXT.exec(value)?.[1] ?? value).replaceAll("'", "''")}'`;
   if (value === 'now()') return ' DEFAULT CURRENT_TIMESTAMP';
-  if (column.type === 'uuid' && POSTGRES_UUID_DEFAULT.test(value)) return '';
+  if ((column.type === 'uuid' || column.type === 'text') && POSTGRES_UUID_DEFAULT.test(value)) return '';
   return ` DEFAULT ${value}`;
 }
 

@@ -55,6 +55,7 @@ describe('collectSettings', () => {
     services: {},
     dataTypes: {},
     fields: {},
+    enums: {},
     endpoints: {},
     endpointResponseDataTypeAssociations: {},
     variables: Object.fromEntries(kinds.map((kind, index) => [`v${index}`, { name: 'token', ...(kind === undefined ? {} : { kind }) }])),

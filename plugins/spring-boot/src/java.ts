@@ -31,6 +31,14 @@ export const buildMemberName = (name: string, fallback = 'value'): string => {
   return guard(words.map((word, index) => (index === 0 ? word : capitalize(word))).join(''), fallback);
 };
 
+// Methods every object has: no component of a record may have the name of one (JLS 8.10.1).
+const RESERVED_COMPONENTS = new Set(['clone', 'finalize', 'getClass', 'hashCode', 'notify', 'notifyAll', 'toString', 'wait']);
+
+export const buildComponentName = (name: string, fallback?: string): string => {
+  const member = buildMemberName(name, fallback);
+  return RESERVED_COMPONENTS.has(member) ? `${member}_` : member;
+};
+
 /** One package segment: lower-case letters and digits only. */
 export const buildPackageSegment = (name: string): string => guard(splitWords(name).join(''), 'service');
 

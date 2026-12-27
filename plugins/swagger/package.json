@@ -1,6 +1,6 @@
 {
   "name": "@genara/swagger",
-  "version": "1.25.0",
+  "version": "1.27.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,6 +15,7 @@
     "@genara-io/engine": "workspace:^",
     "@genara-io/plugin-testing": "workspace:^",
     "@types/bun": "latest",
-    "@genara/nestjs": "workspace:*"
+    "@genara/nestjs": "workspace:*",
+    "@nestjs/swagger": "^12.1.1"
   }
 }

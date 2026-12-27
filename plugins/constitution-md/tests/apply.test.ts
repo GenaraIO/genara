@@ -36,6 +36,11 @@ describe('genara/constitution-md', () => {
     expect(other.read(CONSTITUTION_PATH)).toBe(CONSTITUTION);
   });
 
+  it('holds text only: no empty section and no comment that waits for a value', () => {
+    expect(CONSTITUTION).not.toContain('<!--');
+    for (const section of CONSTITUTION.split('\n## ').slice(1)) expect(section.split('\n').slice(1).join('').trim()).not.toBe('');
+  });
+
   it('is deterministic', async () => {
     await assertDeterministic(stack());
   });

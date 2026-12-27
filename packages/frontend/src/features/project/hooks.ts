@@ -5,7 +5,6 @@ import { qk } from "@/api/queryKeys";
 import {
   createProject,
   duplicateProject,
-  importProject,
   deleteProject,
   getTrash,
   getProjectDefaults,
@@ -284,11 +283,6 @@ export function useProjectMutations() {
     onSuccess: invalidate,
   });
 
-  const importFromPlan = useMutation({
-    mutationFn: (payload: unknown) => importProject(payload),
-    onSuccess: invalidate,
-  });
-
   const remove = useMutation({
     mutationFn: (id: string) => deleteProject(id),
     onSuccess: invalidate,
@@ -315,5 +309,5 @@ export function useProjectMutations() {
     onSuccess: invalidate,
   });
 
-  return { create, duplicate, importFromPlan, remove, update, changeSlug, restore, purge };
+  return { create, duplicate, remove, update, changeSlug, restore, purge };
 }

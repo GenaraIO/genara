@@ -1,15 +1,27 @@
-import { ValidateIf } from 'class-validator';
+import { IsBoolean, IsDate, IsString, IsOptional, IsInt } from 'class-validator';
+import { Type } from 'class-transformer';
 
 
 export class EndpointViewResponseDataType {
-  isPredefinedDataType: unknown;
-  isArray: unknown;
-  createdAt: unknown;
-  updatedAt: unknown;
-  @ValidateIf((_object, value) => value !== undefined)
-  dataTypeId?: unknown;
-  id: unknown;
-  projectId: unknown;
-  endpointId: unknown;
-  httpStatusCode: unknown;
+  @IsBoolean()
+  isPredefinedDataType: boolean;
+  @IsBoolean()
+  isArray: boolean;
+  @Type(() => Date)
+  @IsDate()
+  createdAt: Date;
+  @Type(() => Date)
+  @IsDate()
+  updatedAt: Date;
+  @IsString()
+  @IsOptional()
+  dataTypeId?: string | null;
+  @IsString()
+  id: string;
+  @IsString()
+  projectId: string;
+  @IsString()
+  endpointId: string;
+  @IsInt()
+  httpStatusCode: number;
 }

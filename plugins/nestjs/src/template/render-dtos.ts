@@ -39,16 +39,19 @@ export const renderDtos = ({
   serviceId,
   model,
   plugins = {},
+  more = [],
 }: {
   serviceId: string;
   model: ProjectSpecification;
   plugins?: PluginInput;
+  /** Data types the service needs beyond its own endpoints and events. */
+  more?: string[];
 }) => {
   assertInputVersion(plugins);
   model = dropDanglingVariables(model);
   const service = model.services[serviceId]!;
   const api = new ProjectSpecificationAPI(model);
-  const dtoDataTypes = collectDtoDataTypes(api, api.dataTypeProvider.findByService(serviceId));
+  const dtoDataTypes = collectDtoDataTypes(api, { ...api.dataTypeProvider.findByService(serviceId), ...Object.fromEntries(more.map((id) => [id, api.dataTypeProvider.get(id)])) });
   return Folder(t`${kebabCase(service.name)}`, [
     Folder(t`src`, [
       // Only the condition matters: the plugin writes the pipe itself.

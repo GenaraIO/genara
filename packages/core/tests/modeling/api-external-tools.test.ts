@@ -64,7 +64,7 @@ describe('external tool routes', () => {
     const tool = bodyOf<Tool>(await call('POST', base(), { name: 'runner' }));
     const now = new Date();
     const install = await getDb().pluginInstallation.create({
-      data: { id: crypto.randomUUID(), project_id: projectId, plugin_id: 'io.example.plugin', config: {}, service_ids: [], cron_job_ids: [], database_ids: [], tool_ids: [tool.id], created_at: now, updated_at: now },
+      data: { id: crypto.randomUUID(), project_id: projectId, plugin_id: 'io.example.plugin', config: {}, plugin_installation_tool: { create: [{ external_tool_id: tool.id }] }, created_at: now, updated_at: now },
     });
     const check = bodyOf<{ canDelete: boolean; references: { type: string; items: { label: string }[] }[] }>(await call('GET', `${base()}/${tool.id}/can-delete`));
     expect(check.canDelete).toBe(false);

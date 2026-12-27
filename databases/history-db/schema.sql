@@ -16,7 +16,7 @@ CREATE TABLE "entity_version" (
     "correlation_id" TEXT,
     "event_id" TEXT,
     "diff" JSONB,
-    "created_at" DATETIME NOT NULL
+    "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- CreateIndex

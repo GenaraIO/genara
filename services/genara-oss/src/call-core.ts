@@ -17,7 +17,7 @@ export const useCore = (entrance: Core): void => {
 export async function callCore<T>(method: string, segments: string[], input: Input = {}): Promise<T> {
   if (!core) throw new ServiceUnavailableException('These services run inside the web app: start them with `genara studio`.');
   const query = new URLSearchParams();
-  for (const [name, value] of Object.entries(input.query ?? {})) if (value !== undefined) query.set(name, String(value));
+  for (const [name, value] of Object.entries(input.query ?? {})) for (const one of [value].flat()) if (one !== undefined) query.append(name, String(one));
   const answer = await core({ method, segments, query, body: { ...input.body } });
   if (answer.status >= 400) throw new HttpException((answer.body ?? {}) as Record<string, unknown>, answer.status);
   return (answer.bytes ?? answer.redirect ?? answer.body) as T;

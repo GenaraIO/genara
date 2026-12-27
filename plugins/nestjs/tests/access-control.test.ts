@@ -1,15 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { MemoryStore } from '@genara-io/engine';
 import { parseManifestV2 } from '@genara-io/plugin-sdk';
 import { assertDeterministic, runStack, type StackInput, stubSpec, workloadsOf } from '@genara-io/plugin-testing';
-import { exportJWK, generateKeyPair, SignJWT, UnsecuredJWT } from 'jose';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
+import { CASES, type Issuer, nameStatuses, readStatuses, startIssuer } from './access-cases';
 import { buildAccessSpec } from './access-fixture';
+import { callApp, callTogether, type Door, startDoor } from './issuer-door';
+import { type RunningApp, startApp } from './running-app';
 
 const parsed = parseManifestV2(manifestJson);
 if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
@@ -99,6 +98,11 @@ describe('genara/nestjs access check as written', () => {
     expect(store.read('services/shop/src/orders/orders/orders.controller.ts')).not.toContain('markPaid');
   });
 
+  it('knows a service in a workload by the name of the workload, which its tokens carry', async () => {
+    const { store } = await render({ ...buildAccessSpec(), workloads: workloadsOf([{ name: 'back office', serviceIds: ['billing', 'catalog'] }]) } as never);
+    expect(store.read(CONTROLLER)).toMatch(/@AllowCallers\(\{ services: \['back-office'\] \}\)\n\s+markPaid\(/);
+  });
+
   it('keeps its folder free of a resource with the same name', async () => {
     const { store } = await render(
       buildAccessSpec((spec) => {
@@ -114,113 +118,99 @@ describe('genara/nestjs access check as written', () => {
 });
 
 describe('genara/nestjs access check in the running app', () => {
-  const issuer = 'https://id.example.com';
-  // Below the plugin, so the app finds the packages of the plugin.
-  const folder = mkdtempSync(join(import.meta.dir, '..', '.access-app-'));
-  let jwks: Server;
-  let app: ReturnType<typeof Bun.spawn>;
-  let base = '';
-  let tokens: Record<string, string | undefined>;
+  let issuer: Issuer;
+  let app: RunningApp;
 
   beforeAll(async () => {
-    const [good, foreign] = await Promise.all([generateKeyPair('ES256'), generateKeyPair('ES256')]);
-    const key = { ...(await exportJWK(good.publicKey)), kid: 'k1', alg: 'ES256', use: 'sig' };
-    jwks = createServer((_request, response) => void response.setHeader('content-type', 'application/json').end(JSON.stringify({ keys: [key] })));
-    await new Promise<void>((resolve) => jwks.listen(0, resolve));
-
-    const { store } = await render();
-    for (const path of store.list().filter((entry) => entry.startsWith('services/orders/'))) {
-      const target = join(folder, path.slice('services/orders/'.length));
-      mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, store.read(path)!);
-    }
-
-    const port = await new Promise<number>((resolve) => {
-      const probe = createServer().listen(0, () => {
-        const free = (probe.address() as AddressInfo).port;
-        probe.close(() => resolve(free));
-      });
-    });
-    app = Bun.spawn([process.execPath, 'src/main.ts'], {
-      cwd: folder,
-      env: { PATH: process.env.PATH, PORT: String(port), AUTH_ISSUER: issuer, AUTH_JWKS_URL: `http://localhost:${(jwks.address() as AddressInfo).port}/jwks` },
-      stdout: 'pipe',
-      stderr: 'pipe',
-    });
-    base = `http://localhost:${port}`;
-    for (let i = 0; i < 100 && !(await fetch(`${base}/health`).then((answer) => answer.ok, () => false)); i++) await Bun.sleep(100);
-
-    const sign = (claims: Record<string, unknown>, { exp = '5m', key: signer = good.privateKey }: { exp?: string | number | null; key?: CryptoKey } = {}): Promise<string> => {
-      const token = new SignJWT({ iss: issuer, aud: 'orders', sub: 'u1', ...claims }).setProtectedHeader({ alg: 'ES256', kid: 'k1' }).setIssuedAt();
-      return (exp === null ? token : token.setExpirationTime(exp)).sign(signer);
-    };
-    const past = Math.floor(Date.now() / 1000) - 3600;
-    tokens = {
-      none: undefined,
-      user: await sign({ roles: ['customer'], client_id: 'shop-app' }),
-      admin: await sign({ roles: ['admin'] }),
-      billing: await sign({ sub: 'billing-service', client_id: 'billing-service' }),
-      'another service': await sign({ sub: 'catalog', client_id: 'catalog' }),
-      'user of billing': await sign({ client_id: 'billing-service' }),
-      'user named billing': await sign({ sub: 'billing-service', client_id: 'shop-app' }),
-      'roles as text': await sign({ roles: 'admin' }),
-      expired: await sign({ roles: ['admin'] }, { exp: past }),
-      'without exp': await sign({ roles: ['admin'] }, { exp: null }),
-      'without sub': await sign({ roles: ['admin'], sub: undefined }),
-      'wrong issuer': await sign({ roles: ['admin'], iss: 'https://evil.example.com' }),
-      'wrong audience': await sign({ roles: ['admin'], aud: 'billing-service' }),
-      'foreign key': await sign({ roles: ['admin'] }, { key: foreign.privateKey }),
-      'alg none': new UnsecuredJWT({ roles: ['admin'] }).setIssuer(issuer).setAudience('orders').setSubject('u1').setExpirationTime('5m').encode(),
-      'no token at all': 'nonsense',
-    };
+    issuer = await startIssuer();
+    app = await startApp((await render()).store, 'orders', issuer.env);
   }, 30_000);
 
   afterAll(async () => {
-    app?.kill();
-    await app?.exited;
-    jwks?.close();
-    rmSync(folder, { recursive: true, force: true });
+    await app?.stop();
+    issuer?.stop();
   });
 
-  // public, signed in, admin, billing, admin or billing, nobody, tool only
-  const ROUTES = ['GET /products', 'GET /orders', 'DELETE /orders/1', 'PUT /orders/1/paid', 'GET /orders/export', 'GET /orders/unused', 'PUT /orders/hook'];
-  const REFUSED = [200, 401, 401, 401, 401, 401, 401];
-
-  it.each([
-    ['none', REFUSED],
-    ['user', [200, 200, 403, 403, 403, 403, 403]],
-    ['admin', [200, 200, 200, 403, 200, 403, 403]],
-    ['billing', [200, 200, 403, 200, 200, 403, 403]],
-    ['another service', [200, 200, 403, 403, 403, 403, 403]],
-    ['user of billing', [200, 200, 403, 403, 403, 403, 403]],
-    ['user named billing', [200, 200, 403, 403, 403, 403, 403]],
-    ['roles as text', [200, 200, 403, 403, 403, 403, 403]],
-    ['expired', REFUSED],
-    ['without exp', REFUSED],
-    ['without sub', REFUSED],
-    ['wrong issuer', REFUSED],
-    ['wrong audience', REFUSED],
-    ['foreign key', REFUSED],
-    ['alg none', REFUSED],
-    ['no token at all', REFUSED],
-  ])('%s', async (name, expected) => {
-    const token = tokens[name];
-    const statuses = await Promise.all(
-      ROUTES.map(async (route) => {
-        const [method, path] = route.split(' ') as [string, string];
-        return (await fetch(`${base}${path}`, { method, headers: token === undefined ? {} : { authorization: `Bearer ${token}` } })).status;
-      }),
-    );
-    expect(Object.fromEntries(ROUTES.map((route, index) => [route, statuses[index]]))).toEqual(Object.fromEntries(ROUTES.map((route, index) => [route, expected[index]!])));
+  it.each(CASES)('%s', async (name, expected) => {
+    expect(await readStatuses(app.base, issuer.tokens[name])).toEqual(nameStatuses(expected));
   });
 
   it('keeps the health routes open', async () => {
-    expect((await fetch(`${base}/health`)).status).toBe(200);
-    expect((await fetch(`${base}/ready`)).status).toBe(200);
+    expect((await fetch(`${app.base}/health`)).status).toBe(200);
+    expect((await fetch(`${app.base}/ready`)).status).toBe(200);
   });
 
   it('does not start without the address of the keys', async () => {
-    const process_ = Bun.spawn([process.execPath, 'src/main.ts'], { cwd: folder, env: { PATH: process.env.PATH, PORT: '0', AUTH_ISSUER: issuer }, stdout: 'pipe', stderr: 'pipe' });
+    const process_ = Bun.spawn([process.execPath, 'src/main.ts'], { cwd: app.folder, env: { PATH: process.env.PATH, PORT: '0', AUTH_ISSUER: issuer.env.AUTH_ISSUER }, stdout: 'pipe', stderr: 'pipe' });
     expect(await process_.exited).not.toBe(0);
+  });
+
+  describe('while the keys load', () => {
+    let door: Door;
+    let lonely: RunningApp;
+
+    beforeAll(async () => {
+      door = await startDoor(issuer);
+      lonely = await startApp((await render()).store, 'orders', door.env);
+    }, 30_000);
+
+    afterAll(async () => {
+      await lonely?.stop();
+      door?.stop();
+    });
+
+    it('answers 503 while the issuer is away, and 401 for what no key could make valid', async () => {
+      door.isAway = true;
+      expect(await callTogether(lonely.base, issuer.tokens.admin)).toEqual([503]);
+      expect(await callApp(lonely.base, undefined)).toBe(401);
+      expect(await callApp(lonely.base, 'nonsense')).toBe(401);
+      expect((await fetch(`${lonely.base}/products`)).status).toBe(200);
+      Object.assign(door, { isAway: false, loads: 0 });
+      await Bun.sleep(1100);
+      expect(await callTogether(lonely.base, issuer.tokens.admin)).toEqual([200]);
+      expect(door.loads).toBe(1);
+    });
+
+    it('asks an issuer that is away at most once in a second', async () => {
+      const { IssuerKeys } = (await import(join(app.folder, 'src/access-control/issuer-keys.ts'))) as { IssuerKeys: new (url: string, options: object) => { getKey(header: object): Promise<unknown> } };
+      let now = 0;
+      let asked = 0;
+      const refuse = () => Promise.reject(new Error(`away ${++asked}`));
+      const keys = new IssuerKeys(door.env.AUTH_JWKS_URL, { now: () => now, fetch: refuse });
+      const load = () => Promise.all(Array.from({ length: 20 }, () => keys.getKey({ alg: 'ES256', kid: 'k1' }).then(() => 'found', (error: Error) => error.message)));
+      const away = new Set(['The issuer of the tokens does not answer']);
+      for (const [time, count] of [[0, 1], [999, 1], [1000, 2], [1500, 2], [2000, 3]] as const) {
+        now = time;
+        expect(new Set(await load())).toEqual(away);
+        expect(asked).toBe(count);
+      }
+    });
+
+    it('lets every request wait for the keys another one loads', async () => {
+      const { IssuerKeys } = (await import(join(app.folder, 'src/access-control/issuer-keys.ts'))) as { IssuerKeys: new (url: string, options: object) => { getKey(header: object): Promise<unknown> } };
+      let now = 0;
+      const load = (count: number, header: object): Promise<string[]> =>
+        Promise.all(Array.from({ length: count }, () => keys.getKey(header).then(() => 'found', (error: Error) => error.message)));
+      const keys = new IssuerKeys(door.env.AUTH_JWKS_URL, { now: () => now });
+      const known = { alg: 'ES256', kid: 'k1' };
+      const added = { alg: 'RS256', kid: 'k2' };
+      Object.assign(door, { isAway: false, ids: ['k1'], loads: 0 });
+      expect(new Set(await load(20, known))).toEqual(new Set(['found']));
+      expect(door.loads).toBe(1);
+      // The library loads again for an unknown key at most every 30 seconds.
+      expect(new Set(await load(20, added))).toEqual(new Set(['no matching key']));
+      expect(door.loads).toBe(1);
+      now = 31_000;
+      door.ids.push('k2');
+      expect(new Set(await load(20, added))).toEqual(new Set(['found']));
+      expect(door.loads).toBe(2);
+      now = 62_000;
+      expect(new Set(await load(20, { alg: 'RS256', kid: 'made up' }))).toEqual(new Set(['no matching key']));
+      expect(door.loads).toBe(3);
+      now = 93_000;
+      door.isAway = true;
+      expect(await load(1, added)).toEqual(['found']);
+      expect(new Set(await load(20, { alg: 'RS256', kid: 'made up' }))).toEqual(new Set(['no matching key']));
+    });
   });
 });

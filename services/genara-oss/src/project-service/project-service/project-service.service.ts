@@ -8,7 +8,7 @@ import type { FindProject } from '../../dto/find-project.dto';
 import type { GetProjectResponse } from '../../dto/get-project-response.dto';
 import type { UpdateProjectRequest } from '../../dto/update-project-request.dto';
 import type { UpdateProjectResponse } from '../../dto/update-project-response.dto';
-import { RecordService } from '../../history-service/record/record.service';
+import { RecordService } from '../../history-local/record/record.service';
 import { LocalDbPrismaService } from '../../local-db.prisma.service';
 import { ProjectDbPrismaService } from '../../project-db.prisma.service';
 

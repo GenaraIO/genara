@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { ChangesService } from '../../project-service/changes/changes.service';
 import { refusePage } from '../../refuse-page';
 
-import { ChangesService } from '../../history-service/changes/changes.service';
 import {
   DataTypesService,
 } from '../../project-service/data-types/data-types.service';

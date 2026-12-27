@@ -6,13 +6,15 @@ import type { ConnectionQuery } from '../../dto/connection-query.dto';
 import type { ConnectionRevokeAllView } from '../../dto/connection-revoke-all-view.dto';
 import type { ConnectionSetManyView } from '../../dto/connection-set-many-view.dto';
 import type { ConnectionView } from '../../dto/connection-view.dto';
+import type { CreateConnectionResult } from '../../dto/create-connection-result.dto';
 import type { CreateConnection } from '../../dto/create-connection.dto';
 import type { DeleteQuery } from '../../dto/delete-query.dto';
 import type { GrantAllConnections } from '../../dto/grant-all-connections.dto';
 import type { RevokeAllConnections } from '../../dto/revoke-all-connections.dto';
 import type { ServiceDependency } from '../../dto/service-dependency.dto';
 import type { SetManyConnections } from '../../dto/set-many-connections.dto';
-import { RecordService } from '../../history-service/record/record.service';
+import type { SuccessResult } from '../../dto/success-result.dto';
+import { RecordService } from '../../history-local/record/record.service';
 import { LocalDbPrismaService } from '../../local-db.prisma.service';
 import { ProjectDbPrismaService } from '../../project-db.prisma.service';
 
@@ -27,7 +29,7 @@ export class ConnectionsService {
   async createConnection(
     projectId: string,
     body: CreateConnection,
-  ): Promise<ConnectionView> {
+  ): Promise<CreateConnectionResult> {
     return callCore('POST', ['project-service', projectId, 'connections'], { body });
   }
 
@@ -69,7 +71,7 @@ export class ConnectionsService {
     projectId: string,
     id: string,
     query: DeleteQuery,
-  ): Promise<ConnectionView> {
+  ): Promise<SuccessResult> {
     return callCore('DELETE', ['project-service', projectId, 'connections', id], { query });
   }
 

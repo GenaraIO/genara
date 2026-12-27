@@ -47,7 +47,6 @@ export const flowResponseSchema = z.object({
 });
 
 export const flowsResponseSchema = z.array(flowResponseSchema);
-export const flowStateResponseSchema = z.object({ state: z.string() });
 
 export type FlowResponse = z.infer<typeof flowResponseSchema>;
 export type FlowNodeResponse = z.infer<typeof flowNodeSchema>;
@@ -79,6 +78,13 @@ export const flowCanvasSchema = z
   })
   .strict();
 export type FlowCanvasRequest = z.infer<typeof flowCanvasSchema>;
+
+/** The saved canvas as the server answers it. */
+export const flowCanvasResponseSchema = z.object({
+  nodes: z.record(z.string(), z.object({ ref: elementRefSchema, position: flowPositionSchema.optional() })),
+  edges: z.record(z.string(), z.object({ fromNode: z.string(), toNode: z.string(), connectionId: z.string().optional() })),
+  version: z.number(),
+});
 
 export const flowCanvasResultSchema = z.object({ success: z.literal(true), version: z.number().optional(), createdConnections: z.number() });
 

@@ -29,7 +29,7 @@ beforeAll(async () => {
   await prepareData();
   const project = await createTestProject('Dev Render');
   const now = new Date();
-  await getDb().pluginInstallation.create({ data: { id: 'pi-dev', project_id: project.id, plugin_id: 'genara/monorepo-base', version: '1.9.0', enabled: true, config: {}, service_ids: [], cron_job_ids: [], database_ids: [], tool_ids: [], created_at: now, updated_at: now } });
+  await getDb().pluginInstallation.create({ data: { id: 'pi-dev', project_id: project.id, plugin_id: 'genara/monorepo-base', version: '1.9.0', config: {}, created_at: now, updated_at: now } });
   const spec = await buildProjectSpecification(project.id);
   // The spec pins an older version than the folder holds: the plugin in development wins all the same.
   spec.plugins = (spec.plugins ?? []).map((entry) => ({ ...entry, version: '1.0.0' }));
@@ -70,6 +70,26 @@ describe('plugin dev renders', () => {
     const empty = join(dir, 'empty');
     mkdirSync(empty);
     expect((await renderDevCommand({ spec: specFile, dirs: [empty], out: join(dir, 'never'), localPlugins: none })).errors[0]).toStartWith(`${empty} holds no plugin`);
+  });
+
+  it('shows the plugins a platform pin under their own id, and keeps the pin in the written specification', async () => {
+    const reading = join(dir, 'reading', 'monorepo-base');
+    cpSync(BASE, reading, { recursive: true });
+    const manifestFile = join(reading, 'plugin.json');
+    writeFileSync(manifestFile, JSON.stringify({ ...JSON.parse(readFileSync(manifestFile, 'utf8')), appendPaths: ['steps/**'] }));
+    // The plugin writes the ids it reads in the spec, in its render and in the step it appends.
+    const apply = join(reading, 'src/apply.ts');
+    const source = readFileSync(apply, 'utf8').replace("'.gitignore', GITIGNORE", "'.gitignore', readIds(ctx.specData)").replace('  async apply(ctx) {', "  transition: (ctx) => ctx.workspace.write('steps/first.txt', readIds(ctx.specData)),\n  async apply(ctx) {");
+    writeFileSync(apply, `${source}\nconst readIds = (spec: unknown): string => (spec as { plugins: { id: string }[] }).plugins.map((entry) => entry.id).join();\n`);
+    const pin = '0b6f3c3e-8a51-4c47-9d2a-5f4e8c1b7a20/monorepo-base';
+    const spec = JSON.parse(readFileSync(specFile, 'utf8')) as { plugins: { id: string }[] };
+    const platformSpec = join(dir, 'platform-spec.json');
+    writeFileSync(platformSpec, JSON.stringify({ ...spec, plugins: spec.plugins.map((entry) => ({ ...entry, id: pin })) }));
+    const out = join(dir, 'platform-out');
+    expect((await renderDevCommand({ spec: platformSpec, dirs: [reading], out, localPlugins: none })).errors).toEqual([]);
+    expect(readFileSync(join(out, '.gitignore'), 'utf8').trim()).toBe('genara/monorepo-base');
+    expect(readFileSync(join(out, 'steps/first.txt'), 'utf8').trim()).toBe('genara/monorepo-base');
+    expect((JSON.parse(readFileSync(join(out, '.genara/spec.json'), 'utf8')) as typeof spec).plugins.map((entry) => entry.id)).toEqual([pin]);
   });
 
   it('gives a platform pin the version of the folder', () => {

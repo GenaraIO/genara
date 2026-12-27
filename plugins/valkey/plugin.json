@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/valkey",
-  "version": "0.14.1",
+  "version": "0.15.2",
   "displayName": "Valkey",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -17,7 +17,6 @@
   "ownedPaths": [
     "deployment-config/app/templates/tools-valkey.yaml",
     "deployment-config/tools/*.valkey.acl.sh",
-    "deployment-config/app/GENESIS-CHECKLISTE.md",
     "services/*/src/*.valkey.service.ts",
     "services/*/.env-example",
     "services/*/package.json",
@@ -27,7 +26,7 @@
     "genara/helm": "^1.30.0"
   },
   "extends": {
-    "genara/nestjs": ">=0.7.0 <0.19.0"
+    "genara/nestjs": ">=0.7.0 <0.23.0"
   },
   "compatibleWith": {},
   "conflictsWith": [
@@ -76,7 +75,7 @@
         "kind": "text",
         "key": "memory",
         "label": "Memory",
-        "description": "The memory the container requests and is limited to; Valkey keeps its data in memory, so size it for the data set.",
+        "description": "The memory the container requests and is limited to; Valkey keeps its data in memory, so size it for the data set. No maxmemory is set: a full container is restarted by the kernel.",
         "default": "256Mi",
         "pattern": "[1-9][0-9]*(Mi|Gi|Ti)",
         "maxLength": 12,

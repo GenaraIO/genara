@@ -11,7 +11,7 @@ import {
   VALUES_YAML,
   WORKLOADS_YAML,
 } from './chart.js';
-import { CHECKLIST_MD, GUARANTEES_MD, STATEFUL_MD } from './docs.js';
+import { GUARANTEES_MD, STATEFUL_MD } from './docs.js';
 
 const GITLAB_CI = 'genara/gitlab-ci-yml';
 const OPENBAO_SECRETS = 'genara/openbao';
@@ -37,7 +37,7 @@ const deployJob = (name: string): string => `
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
     - test -n "$IMAGE_DIGEST" || { echo "IMAGE_DIGEST missing — the manifest stage sets it"; exit 1; }
-    - test -n "$DIGEST_PUSH_TOKEN" || { echo "DIGEST_PUSH_TOKEN missing (a project access token with write_repository, see ${CHART_ROOT}/GENESIS-CHECKLISTE.md)"; exit 1; }
+    - test -n "$DIGEST_PUSH_TOKEN" || { echo "DIGEST_PUSH_TOKEN missing (a masked, protected CI variable with a project access token that has write_repository)"; exit 1; }
     - git clone --depth 1 --branch "$CI_DEFAULT_BRANCH" "https://oauth2:$DIGEST_PUSH_TOKEN@$CI_SERVER_HOST/$CI_PROJECT_PATH.git" repo
     - cd repo/${CHART_ROOT}
     - git config user.name "gitlab-ci"
@@ -61,8 +61,6 @@ const deployJob = (name: string): string => `
 `;
 
 async function writeChart(ctx: PluginContext, chart: ChartModel): Promise<void> {
-  await ctx.workspace.write(`${CHART_ROOT}/GENESIS-CHECKLISTE.md`, CHECKLIST_MD(chart));
-
   await ctx.workspace.write(`${CHART_ROOT}/values.yaml`, VALUES_YAML(chart));
   await ctx.workspace.write(`${CHART_ROOT}/STATEFUL.md`, STATEFUL_MD(chart));
 
@@ -124,6 +122,10 @@ export default definePlugin({
     }
 
     const chart = chartModelOf(ctx, graph);
+    if (!chart.platform.imageRegistry) ctx.log('warn', 'option imageRegistry is not set: the chart names its images without a registry');
+    if (!chart.platform.gatewayName && graph.workloads.some((workload) => workload.exposed)) {
+      ctx.log('warn', 'option gatewayName is not set: the chart renders no route, so nothing outside the cluster reaches the project');
+    }
     await writeChart(ctx, chart);
 
     if (!ctx.plugins.has(GITLAB_CI)) return;

@@ -2,7 +2,7 @@ import { type AppUnit, type DatabaseFile, HELPERS, inUnit, type PluginContext, r
 import { buildWayUp, listServiceFiles } from '../service-files.js';
 import { nameHandlers } from './handlers.js';
 import { planMethod, type StandardMethod } from './plan.js';
-import { listEmptyMethods, writeStandardMethods, type Client, type Outcome } from './render.js';
+import { listCalls, listOpenMethods, writeStandardMethods, type Client, type Outcome } from './render.js';
 
 /** The database files an app reaches, each with the client its services hold for it. */
 export type StandardSource = { file: DatabaseFile; client: Client };
@@ -16,13 +16,13 @@ const formatRoute = (endpoint: ResolvedEndpoint, prefix = ''): string => `${endp
 
 type FileOutcome = { path: string; written: Outcome['written']; open: string[] };
 
-const NOTE = `${TITLE}
+const buildNote = (hasCalls: boolean): string => `${TITLE}
 
 The methods that only create, list, get, update or delete the rows of a table are written; the list of endpoints says where.
 An unknown id, in the path or in the body, answers 404. A list is sorted by \`created_at\` where the table has it, then by
 the id, which is by creation too; a page has 20 entries without a \`limit\`. They know what the model says and no other
 rule: put yours into them, a pull keeps your edits. What is listed one by one below is yours to write and is an empty
-method until then.
+method until then${hasCalls ? ', or one that only makes its calls' : ''}.
 `;
 
 /** The fields a caller has to send to each create: a method that sets one itself does not take it out of the body. */
@@ -32,6 +32,18 @@ export function describeCreates(methods: StandardMethod[], prefixOf: (endpoint: 
   return `
 The caller has to send these fields to a create, even one its method then sets itself. Such a field belongs out of the
 body: \`readonly\` at the field of the resource in the model file, or no field of the body's data type.
+
+${lines.join('\n')}
+`;
+}
+
+/** The written methods the model connects with others: when to call them, and with what, no table says. */
+export function describeLeftOut(outcomes: FileOutcome[]): string {
+  const lines = outcomes.flatMap(({ path, written }) => written.flatMap(({ name, calls }) => (calls ? [`- \`${name}\` in \`${path}\`: ${calls.map((call) => `\`${call}\``).join(', ')}`] : [])));
+  if (lines.length === 0) return '';
+  return `
+These written methods only work on their table. The model connects them with calls that are not in them, yours to add; the
+class already holds what they call:
 
 ${lines.join('\n')}
 `;
@@ -64,6 +76,7 @@ export async function applyStandardMethods(ctx: PluginContext, unit: AppUnit, so
   const spec = ctx.specData;
   const outcomes: FileOutcome[] = [];
   const planned: StandardMethod[] = [];
+  let hasCalls = false;
   const prefixes = new Map<string, string>();
   for (const serviceId of unit.serviceIds) {
     const service = spec.services[serviceId];
@@ -84,7 +97,7 @@ export async function applyStandardMethods(ctx: PluginContext, unit: AppUnit, so
     }
     const handlers = nameHandlers(endpoints, files, controllers);
     for (const [path, source] of files) {
-      const outcome: FileOutcome = { path: path.slice(inUnit(unit, '').length), written: [], open: listEmptyMethods(source).map((member) => member.name) };
+      const outcome: FileOutcome = { path: path.slice(inUnit(unit, '').length), written: [], open: listOpenMethods(source).map((member) => member.name) };
       let next = source;
       for (const { client, methods } of plans) {
         const result = writeStandardMethods(next, methods, client, ({ endpoint }) => handlers.get(path)?.get(endpoint.id), buildWayUp(unit, path));
@@ -92,6 +105,7 @@ export async function applyStandardMethods(ctx: PluginContext, unit: AppUnit, so
         outcome.written.push(...result.written);
         outcome.open = result.open;
       }
+      hasCalls ||= listOpenMethods(next).some((method) => listCalls(method).length > 0);
       if (next !== source) await ctx.workspace.write(path, next);
       outcomes.push(outcome);
     }
@@ -100,10 +114,12 @@ export async function applyStandardMethods(ctx: PluginContext, unit: AppUnit, so
   const [written, open] = [outcomes.flatMap((outcome) => outcome.written).length, outcomes.flatMap((outcome) => outcome.open).length];
   if (written === 0) return;
   ctx.log('info', `${inUnit(unit, 'src')}: ${written} standard methods are written (create, list, get, update, delete), ${open === 0 ? 'none is' : `${open} ${open === 1 ? 'is' : 'are'}`} yours to write; ${inUnit(unit, 'README.md')} names them`);
+  const leftOut = outcomes.flatMap((outcome) => outcome.written).filter(({ calls }) => calls).length;
+  if (leftOut > 0) ctx.log('info', `${inUnit(unit, 'src')}: ${leftOut} of them ${leftOut === 1 ? 'does' : 'do'} not make the calls the model connects ${leftOut === 1 ? 'it' : 'them'} with; ${inUnit(unit, 'README.md')} names the calls`);
   const readmePath = inUnit(unit, 'README.md');
   const readme = await ctx.workspace.read(readmePath);
   if (readme === null || readme.includes(TITLE)) return;
   const at = readme.indexOf('## Endpoints');
-  const note = NOTE + describeCreates(planned, (endpoint) => prefixes.get(endpoint.id) ?? '');
+  const note = buildNote(hasCalls) + describeCreates(planned, (endpoint) => prefixes.get(endpoint.id) ?? '') + describeLeftOut(outcomes);
   await ctx.workspace.write(readmePath, at === -1 ? `${readme.trimEnd()}\n\n${note}` : `${readme.slice(0, at)}${note}\n${shortenEndpoints(readme.slice(at), outcomes)}`);
 }

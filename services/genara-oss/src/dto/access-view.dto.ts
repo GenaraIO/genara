@@ -6,10 +6,11 @@ import { Type } from 'class-transformer';
 export class AccessView {
   @IsString()
   serviceId: string;
-  level: unknown;
   @Type(() => AccessViewFlow)
   @IsArray()
   @IsObject({ each: true })
   @ValidateNested({ each: true })
   flows: AccessViewFlow[];
+  @IsString()
+  level: string;
 }

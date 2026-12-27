@@ -18,6 +18,8 @@ const { setRegistryFetch } = await import('../../src/plugins/registry');
 type Row = { id: string; version: string; path: string; artifactId: string; local?: boolean };
 type Installation = { pluginId: string; pluginPath: string; enabled: boolean; version: string; config: { options: Record<string, unknown> }; alsoEnabled?: string[] };
 
+// Plugins the registry offers besides, once a test needs them.
+const more: { id: string; dependencies?: Record<string, string>; conflictsWith?: string[] }[] = [];
 let registryDown = false;
 const requested: string[] = [];
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -27,7 +29,8 @@ const fakeRegistry = async (input: string): Promise<Response> => {
   if (registryDown) throw new Error('offline');
   // Nobody is signed in here, so every read goes to /public; the fake answers the same rows either way.
   const route = input.replace('https://registry.test', '').replace(/^\/public(?=\/)/, '');
-  if (route === '/catalog') return json([{ id: 'acme/remote-only', path: 'acme/remote-only', artifactId: 'acme/remote-only', version: '2.0.0', vendor: 'Acme', description: 'x', dependencies: {} }]);
+  if (route === '/catalog') return json([{ id: 'acme/remote-only', path: 'acme/remote-only', artifactId: 'acme/remote-only', version: '2.0.0', vendor: 'Acme', description: 'x', dependencies: {} }, ...more.map((row) => ({ path: row.id, artifactId: row.id, version: '1.0.0', vendor: 'Acme', description: 'x', dependencies: {}, target: 'project', ...row }))]);
+  if (more.some((row) => route === `/artifacts/${row.id}`)) return json([{ version: '1.0.0', publishedAt: '2026-01-01T00:00:00.000Z', yanked: false }]);
   if (route === '/artifacts/acme/remote-only') return json([{ version: '2.0.0', publishedAt: '2026-01-01T00:00:00.000Z', yanked: false }, { version: '1.0.0', publishedAt: '2025-01-01T00:00:00.000Z', yanked: true }]);
   return json({ code: 'nope' }, 404);
 };
@@ -107,32 +110,64 @@ describe('project plugin installation', () => {
     process.env.GENARA_REGISTRY_URL = 'https://registry.test';
   });
 
-  it('removes an enabled base and switches off what builds on it, and a disabled plugin alone', async () => {
-    const on = bodyOf<Installation>(await call('PATCH', project('plugins/genara/typescript'), { enabled: true }));
-    const base = bodyOf<Installation[]>(await call('GET', project('plugins'))).find((row) => row.enabled && row.pluginPath !== 'genara/typescript')!.pluginId;
-    const removed = await call('DELETE', project(`plugins/${base}`));
-    expect(removed.status).toBe(200);
-    expect(bodyOf<{ alsoDisabled: string[] }>(removed).alsoDisabled).toContain(on.pluginId);
-    const rows = bodyOf<Installation[]>(await call('GET', project('plugins')));
-    expect(rows.some((row) => row.pluginId === base)).toBe(false);
-    expect(rows.find((row) => row.pluginPath === 'genara/typescript')?.enabled).toBe(false);
-    expect(bodyOf<{ alsoDisabled: string[] }>(await call('DELETE', project('plugins/genara/typescript'))).alsoDisabled).toEqual([]);
-    expect((await call('DELETE', project('plugins/genara/typescript'))).status).toBe(404);
+  it('removes a base with everything that builds on it, settings included, except what keep names', async () => {
+    more.push({ id: 'acme/base' }, { id: 'acme/mid', dependencies: { 'acme/base': '^1.0.0' } }, { id: 'acme/top', dependencies: { 'acme/mid': '^1.0.0' } });
+    const own = (await createTestProject('Plugin removal')).slug;
+    const route = (path: string) => `project/${own}/plugins/${path}`;
+    const list = async () => bodyOf<Installation[]>(await call('GET', route(''))).map((row) => row.pluginId).sort();
+    expect(bodyOf<Installation>(await call('PATCH', route('acme/top'), {})).alsoEnabled).toEqual(['acme/mid', 'acme/base']);
+
+    const kept = await call('DELETE', route('acme/base'), {}, 'keep=acme/top&keep=acme/mid');
+    expect(kept.status).toBe(200);
+    expect(kept.body).toEqual({ pluginId: 'acme/base', version: '1.0.0', alsoDisabled: [] });
+    expect(await list()).toEqual(['acme/mid', 'acme/top']);
+
+    await call('PATCH', route('acme/base'), {});
+    expect(bodyOf<{ alsoDisabled: string[] }>(await call('DELETE', route('acme/base'), {}, 'keep=acme/top')).alsoDisabled).toEqual(['acme/mid']);
+    expect(await list()).toEqual(['acme/top']);
+
+    // A plugin that stays without its base keeps working on its own settings; a new version of it brings the base back.
+    expect(bodyOf<Installation>(await call('PATCH', route('acme/top'), { config: {} })).alsoEnabled).toBeUndefined();
+    expect(bodyOf<Installation>(await call('PATCH', route('acme/top'), { version: '1.0.0' })).alsoEnabled).toEqual(['acme/mid', 'acme/base']);
+    expect(bodyOf<{ alsoDisabled: string[] }>(await call('DELETE', route('acme/base'))).alsoDisabled).toEqual(['acme/mid', 'acme/top']);
+    expect(await list()).toEqual([]);
+    expect((await call('DELETE', route('acme/base'))).status).toBe(404);
+    expect((await call('DELETE', route('acme/base'), {}, 'keep=')).body).toMatchObject({ code: 'ERR_PLUGIN_CONFIG_INVALID' });
+  });
+
+  it('refuses what an installed plugin conflicts with, and leaves such a one out of an update', async () => {
+    more.push({ id: 'acme/rival', conflictsWith: ['acme/base'] });
+    const own = (await createTestProject('Plugin conflicts')).slug;
+    const route = (path: string) => `project/${own}/plugins/${path}`;
+    await call('PATCH', route('acme/mid'), {});
+    expect((await call('PATCH', route('acme/rival'), {})).body).toMatchObject({ code: 'ERR_PLUGIN_CONFLICT', params: { conflictsWith: 'acme/base' } });
+    await call('DELETE', route('acme/base'), {}, 'keep=acme/mid');
+    expect((await call('PATCH', route('acme/rival'), {})).status).toBe(200);
+    const updated = await call('PATCH', route('acme/mid'), { version: '1.0.0' });
+    expect(updated.status).toBe(200);
+    expect(bodyOf<Installation>(updated).alsoEnabled).toBeUndefined();
+    await call('DELETE', route('acme/mid'));
+    expect((await call('PATCH', route('acme/mid'), {})).body).toMatchObject({ code: 'ERR_PLUGIN_DEPENDENCY_CONFLICT', params: { conflictsWith: 'acme/rival' } });
   });
 });
 
-describe('enabled left out', () => {
-  it('switches a fresh install on with its dependencies, honours enabled false and keeps an existing state', async () => {
-    const own = (await createTestProject('Plugin defaults')).slug;
+describe('the old switch', () => {
+  it('installs without enabled, removes with enabled false once every dependent is named, and changes nothing with true', async () => {
+    const own = (await createTestProject('Plugin switch')).slug;
     const route = (path: string) => `project/${own}/plugins/${path}`;
     const fresh = bodyOf<Installation>(await call('PATCH', route('genara/typescript'), {}));
     expect(fresh).toMatchObject({ pluginPath: 'genara/typescript', enabled: true });
-    expect(fresh.alsoEnabled?.length).toBeGreaterThan(0);
-    expect(bodyOf<Installation>(await call('PATCH', route('genara/typescript'), {})).enabled).toBe(true);
+    const base = fresh.alsoEnabled![0]!;
+    expect((await call('PATCH', route('genara/typescript'), { enabled: true })).body).toMatchObject({ enabled: true });
 
-    const other = (await createTestProject('Plugin defaults off')).slug;
-    const otherRoute = (path: string) => `project/${other}/plugins/${path}`;
-    expect(bodyOf<Installation>(await call('PATCH', otherRoute('genara/monorepo-base'), { enabled: false })).enabled).toBe(false);
-    expect(bodyOf<Installation>(await call('PATCH', otherRoute('genara/monorepo-base'), {})).enabled).toBe(false);
+    expect((await call('PATCH', route(base), { enabled: false })).body).toMatchObject({ code: 'ERR_PLUGIN_DEPENDENCY_REQUIRED_BY', params: { requiredBy: ['genara/typescript'] } });
+    const off = await call('PATCH', route(base), { enabled: false, alsoDisable: ['genara/typescript'] });
+    expect(off.body).toMatchObject({ pluginId: base, enabled: false });
+    expect(bodyOf<Installation[]>(await call('GET', route('')))).toEqual([]);
+    expect((await call('PATCH', route(base), { enabled: false })).status).toBe(404);
+
+    await call('PATCH', route('genara/typescript'), {});
+    expect((await call('PATCH', route(base), { enabled: false, keep: ['genara/typescript'] })).status).toBe(200);
+    expect(bodyOf<Installation[]>(await call('GET', route(''))).map((row) => row.pluginId)).toEqual(['genara/typescript']);
   });
 });

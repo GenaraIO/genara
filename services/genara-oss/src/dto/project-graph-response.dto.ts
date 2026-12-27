@@ -30,6 +30,8 @@ export class ProjectGraphResponse {
   @IsString()
   architecture: string;
   @IsString()
+  id: string;
+  @IsString()
   @ValidateIf((_object, value) => value !== undefined)
   deletedAt?: string;
   @Type(() => ServiceRecord)
@@ -37,8 +39,6 @@ export class ProjectGraphResponse {
   @IsObject({ each: true })
   @ValidateNested({ each: true })
   services: ServiceRecord[];
-  @IsString()
-  id: string;
   @Type(() => DataTypeRecord)
   @IsArray()
   @IsObject({ each: true })
@@ -99,4 +99,7 @@ export class ProjectGraphResponse {
   @IsObject({ each: true })
   @ValidateNested({ each: true })
   pluginInstallations: PluginInstallationRow[];
+  @IsString({ each: true })
+  @IsArray()
+  tags: string[];
 }

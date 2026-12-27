@@ -8,17 +8,16 @@ export type InitProjectResult = { id: string; name: string; slug: string; folder
 
 /** Renders one local project, found by slug or id, into its folder; this process loads the plugins. */
 export async function renderLocalProject(project: string, options: RenderToFolderOptions): Promise<RenderToFolderResult> {
-  const db = await openLocalDb();
-  const row = await db.project.findFirst({ where: { OR: [{ slug: project }, { id: project }], deleted_at: null } });
-  if (!row) throw new CliError('not_found', `no project called ${project}`, 'It must be a local project: list them with `genara model projects list`, or create one with `genara init <name>`.');
+  const projectId = await findLocalProjectId(project);
   const { renderProjectToFolder } = await import('../../../packages/core/src/spec/render');
-  return renderProjectToFolder(row.id, resolveOptionPaths(options));
+  return renderProjectToFolder(projectId, resolveOptionPaths(options));
 }
 
 /** The id of a local project, found by slug or id. */
 export async function findLocalProjectId(project: string): Promise<string> {
   const db = await openLocalDb();
-  const row = await db.project.findFirst({ where: { OR: [{ slug: project }, { id: project }], deleted_at: null }, select: { id: true } });
+  const { findProjectIdBySlug } = await import('../../../packages/core/src/project-slugs');
+  const row = await db.project.findFirst({ where: { id: { in: [(await findProjectIdBySlug(project)) ?? project, project] }, deleted_at: null }, select: { id: true } });
   if (!row) throw new CliError('not_found', `no project called ${project}`, 'It must be a local project: list them with `genara model projects list`, or create one with `genara init <name>`.');
   return row.id;
 }
@@ -67,7 +66,8 @@ export async function prepareFolderProject(cwd: string): Promise<FolderProject |
   if (!root || !state || backendOf(state) !== 'local') return null;
   const db = await openLocalDb();
   const row = await db.project.findFirst({ where: { id: state.projectId, deleted_at: null } });
-  if (row) return { slug: row.slug, name: row.name };
+  const { readProjectSlug } = await import('../../../packages/core/src/project-slugs');
+  if (row) return { slug: await readProjectSlug(row.id), name: row.name };
   const spec = readFolderSpec(root);
   if (!spec) return null;
   const { importProjectSpecification } = await import('../../../packages/core/src/spec/import');

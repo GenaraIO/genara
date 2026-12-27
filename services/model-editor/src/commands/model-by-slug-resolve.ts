@@ -16,7 +16,7 @@ export function register(program: Command): void {
       print(
         await call({
         method: "GET",
-        path: `/project-service/by-slug/${encodeURIComponent(String(args["slug"]))}`,
+        path: `/project-local/by-slug/${encodeURIComponent(String(args["slug"]))}`,
       }),
       );
     });

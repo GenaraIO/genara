@@ -2,52 +2,50 @@ import { kebabCase, pascalCase } from '@genara-io/genarajs';
 import type { PluginContext, ResolvedDataType, ResolvedEndpoint } from '@genara-io/plugin-sdk';
 import { TYPESCRIPT } from '@genara-io/plugin-sdk/declaration';
 import { createTypeScriptWriter, type TypeScriptWriter } from '@genara-io/plugin-sdk/writer';
-import { buildDtoNames, buildRoutePath, httpCodeOf, listPathNames, methodMap, PARAMETERS } from '../template/controller.js';
+import { buildDtoNames, buildRoutePath, httpCodeOf, listParameters, methodMap, PARAMETERS } from '../template/controller.js';
 import { declarationFor } from '../template/declaration.js';
 import type { PluginInput } from '../template/plugin-input.js';
 import { typeName } from '../readme.js';
-import type { AccessPlan, RouteAccess } from '../access-control.js';
+import type { AccessPlan } from '../access-control.js';
+import type { RouteAccess } from '../route-access.js';
+import type { ServiceClient } from '../service-clients.js';
+import { type AppCalls, buildKey, type EventClient, findCallees, formatCall, listKeys } from './calls.js';
+import { bindInput, formatBinding, listFunctionValues, PLAIN_INPUT, type ServiceFunction } from './functions.js';
 import type { PlacedResource } from './plan-app.js';
+import { listEndpointValues, type Value } from './values.js';
 
 type Spec = PluginContext['specData'];
 type Parameter = { name: string; type: string; decorator: string };
 
 const NEST = '@nestjs/common';
+const DECORATORS = Object.fromEntries(PARAMETERS.map(([slot, nest]) => [slot, nest])) as Record<(typeof PARAMETERS)[number][0], string>;
 
 /** The way from the folder of a resource up to src. */
 const buildWayUp = (resource: PlacedResource): string => resource.dir.split('/').map(() => '..').join('/');
 
-const buildDtoModule = (type: ResolvedDataType, up: string): string => `${up}/dto/${kebabCase(type.name)().toString()}.dto`;
+export const buildDtoModule = (type: ResolvedDataType, up: string): string => `${up}/dto/${kebabCase(type.name)().toString()}.dto`;
 
 /** The name of a type in this file, imported from its DTO file. A class is imported as a value: decorators need it at runtime. */
-function useType(file: TypeScriptWriter, type: ResolvedDataType, plugins: PluginInput, onlyType: boolean, up: string): string {
+export function useType(file: TypeScriptWriter, type: ResolvedDataType, plugins: PluginInput, onlyType: boolean, up: string): string {
   if (type.isPredefined) return typeName(type);
   const isClass = declarationFor(type.id, plugins).validation === 'class-validator';
   return file.use(buildDtoModule(type, up), pascalCase(type.name)().toString(), isClass && !onlyType ? {} : { form: 'type' });
 }
 
 /** The parameters of an endpoint, the same names for the handler and the method of the service. */
-function buildParameters(file: TypeScriptWriter, endpoint: ResolvedEndpoint, plugins: PluginInput, onlyType: boolean, up: string): Parameter[] {
-  const taken = new Set<string>(PARAMETERS.map(([, , name]) => name));
-  const named = listPathNames(endpoint).map((name) => ({
-    name: TYPESCRIPT.uniqueName(TYPESCRIPT.parameterName(name, 'param'), taken),
-    type: 'string',
-    decorator: onlyType ? '' : `@${file.use(NEST, 'Param')}(${TYPESCRIPT.stringLiteral(name)})`,
-  }));
-  const typed = PARAMETERS.flatMap(([slot, nest, name]) => {
-    const type = endpoint.inputs[slot];
-    if (type === undefined) return [];
+export function buildParameters(file: TypeScriptWriter, endpoint: ResolvedEndpoint, plugins: PluginInput, onlyType: boolean, up: string): Parameter[] {
+  return listParameters(endpoint).map(({ name, source, slot, type }) => {
+    if (slot === undefined || type === undefined) return { name, type: 'string', decorator: onlyType ? '' : `@${file.use(NEST, 'Param')}(${TYPESCRIPT.stringLiteral(source)})` };
     const annotation = useType(file, type, plugins, onlyType, up);
-    if (onlyType) return [{ name, type: annotation, decorator: '' }];
+    if (onlyType) return { name, type: annotation, decorator: '' };
     // The global ValidationPipe reads classes only: a schema goes to a pipe at the parameter.
     const [, schema] = type.isPredefined ? [] : buildDtoNames(type, plugins);
     const pipe = schema === undefined ? '' : `new ${file.use(`${up}/pipes/schema-validation.pipe`, 'SchemaValidationPipe')}(${file.use(buildDtoModule(type, up), schema)})`;
-    return [{ name, type: annotation, decorator: `@${file.use(NEST, nest)}(${pipe})` }];
+    return { name, type: annotation, decorator: `@${file.use(NEST, DECORATORS[slot])}(${pipe})` };
   });
-  return [...named, ...typed];
 }
 
-function buildReturnType(file: TypeScriptWriter, spec: Spec, endpoint: ResolvedEndpoint, plugins: PluginInput, onlyType: boolean, up: string): string {
+export function buildReturnType(file: TypeScriptWriter, spec: Spec, endpoint: ResolvedEndpoint, plugins: PluginInput, onlyType: boolean, up: string): string {
   if (httpCodeOf(spec, endpoint) === 204) return 'void';
   // Without a data type the model says nothing about the body.
   if (endpoint.success === undefined) return 'unknown';
@@ -102,36 +100,82 @@ export function controllerTs(spec: Spec, resource: PlacedResource, plugins: Plug
   return `${imports}\nimport { ${resource.service} } from './${resource.folder}.service';${body}`;
 }
 
-/** The constructor parameters for the services its endpoints call. */
-function buildInjections(file: TypeScriptWriter, resource: PlacedResource, up: string): string[] {
-  const taken = new Set(resource.handlers.values());
-  return resource.callees.map(({ resource: callee, isCyclic }) => {
-    const type = file.use(`${up}/${callee.dir}/${callee.folder}.service`, callee.service);
-    const name = TYPESCRIPT.uniqueName(callee.field, taken);
-    if (!isCyclic) return `private readonly ${name}: ${type}`;
-    return `@${file.use(NEST, 'Inject')}(${file.use(NEST, 'forwardRef')}(() => ${type})) private readonly ${name}: Relation<${type}>`;
+/** What the service classes of an app call, and the clients they can take. */
+export type AppLinks = { calls: AppCalls; resources: PlacedResource[]; clients: ServiceClient[]; events?: EventClient };
+
+/** The constructor parameters for what its methods call, and the property that holds each. */
+function buildInjections(file: TypeScriptWriter, resource: PlacedResource, up: string, { calls, resources, clients, events }: AppLinks): { parameters: string[]; fields: Map<object, string> } {
+  const callees = new Map(resource.callees.map((callee) => [callee.resource.dir, callee]));
+  const owners = new Set<object>(listKeys(resource).flatMap((key) => findCallees(calls, key).map(({ owner }) => owner)));
+  const taken = new Set([...resource.handlers.values(), ...resource.functions.map(({ method }) => method)]);
+  const fields = new Map<object, string>();
+  // Named whether it is called or not: a new connection then renames no property the code already uses.
+  const name = (owner: object, field: string): string => {
+    fields.set(owner, TYPESCRIPT.uniqueName(field, taken));
+    return fields.get(owner)!;
+  };
+  const inside = resources.filter(({ dir }) => dir !== resource.dir).flatMap((other) => {
+    const field = name(other, other.field);
+    const callee = callees.get(other.dir);
+    if (callee === undefined) return [];
+    const type = file.use(`${up}/${other.dir}/${other.folder}.service`, other.service);
+    if (!callee.isCyclic) return [`private readonly ${field}: ${type}`];
+    return [`@${file.use(NEST, 'Inject')}(${file.use(NEST, 'forwardRef')}(() => ${type})) private readonly ${field}: Relation<${type}>`];
   });
+  const outside = clients.flatMap((client) => {
+    const field = name(client, client.field);
+    return owners.has(client) ? [`private readonly ${field}: ${file.use(`${up}/service-clients/${client.file}.client`, client.className)}`] : [];
+  });
+  const sent = events && owners.has(events) ? [`private readonly ${name(events, events.field)}: ${file.use(`${up}/${events.module}`, events.className)}`] : [];
+  return { parameters: [...inside, ...outside, ...sent], fields };
 }
 
-/** A method per endpoint with its parameters and its answer; the body is empty, so there is nothing to take out before writing it. */
-export function serviceTs(spec: Spec, resource: PlacedResource, plugins: PluginInput): string {
+/** The head of a function: the fields of its input by name, so a call stays right when a field is added or moved. */
+function buildFunctionHead(file: TypeScriptWriter, spec: Spec, entry: ServiceFunction, plugins: PluginInput, up: string): [string, string[], string] {
+  const { method, input, output } = entry;
+  const answer = `): Promise<${output ? useType(file, output, plugins, true, up) : 'void'}> {`;
+  if (!input) return [`async ${method}(`, [], answer];
+  const type = useType(file, input, plugins, true, up);
+  const fields = bindInput(spec, input, plugins);
+  return fields ? [`async ${method}({ `, fields.map(formatBinding), ` }: ${type}${answer}`] : [`async ${method}(`, [`${PLAIN_INPUT}: ${type}`], answer];
+}
+
+/**
+ * A method per endpoint and per function with what it takes and answers. The body holds a line per connection to another
+ * endpoint, function or event; without one it is empty, so there is nothing to take out before writing it.
+ */
+export function serviceTs(spec: Spec, resource: PlacedResource, plugins: PluginInput, links: AppLinks): string {
   const up = buildWayUp(resource);
   const isCyclic = resource.callees.some((callee) => callee.isCyclic);
   const file = startFile(resource.endpoints, [resource.service, ...(isCyclic ? ['Relation'] : [])], plugins, spec, true, up);
-  const injections = buildInjections(file, resource, up);
+  for (const type of resource.functions.flatMap(({ input, output }) => [input, output])) if (type) useType(file, type, plugins, true, up);
+  const { parameters: injections, fields } = buildInjections(file, resource, up, links);
   if (isCyclic) {
     file.line('// The classes import each other: a bare class as the type would be read before it is there.');
     file.line('type Relation<T> = T;');
     file.line();
   }
+  const writeMethod = (key: string, [head, items, tail]: [string, string[], string], values: Value[]): void => {
+    const callees = findCallees(links.calls, key);
+    file.wrap(head, items, callees.length === 0 ? `${tail}}` : tail);
+    if (callees.length === 0) return;
+    file.indent(() => callees.forEach(({ owner, method, buildArguments }) => file.line(formatCall(fields.get(owner), method, buildArguments(values)))));
+    file.line('}');
+  };
+  const methods = [
+    ...resource.endpoints.map((endpoint) => () => {
+      const parameters = buildParameters(file, endpoint, plugins, true, up);
+      writeMethod(buildKey('endpoint', endpoint.id), [`async ${resource.handlers.get(endpoint)!}(`, parameters.map((parameter) => `${parameter.name}: ${parameter.type}`), `): Promise<${buildReturnType(file, spec, endpoint, plugins, true, up)}> {`], listEndpointValues(spec, endpoint));
+    }),
+    ...resource.functions.map((entry) => () => writeMethod(buildKey('function', entry.id), buildFunctionHead(file, spec, entry, plugins, up), listFunctionValues(spec, entry, plugins))),
+  ];
   file.line(`@${file.use(NEST, 'Injectable')}()`);
   file.line(`export class ${resource.service} {`);
   file.indent(() => {
     if (injections.length > 0) file.wrap('constructor(', injections, ') {}');
-    resource.endpoints.forEach((endpoint, index) => {
-      const parameters = buildParameters(file, endpoint, plugins, true, up);
+    methods.forEach((write, index) => {
       if (index > 0 || injections.length > 0) file.line();
-      file.wrap(`async ${resource.handlers.get(endpoint)!}(`, parameters.map((parameter) => `${parameter.name}: ${parameter.type}`), `): Promise<${buildReturnType(file, spec, endpoint, plugins, true, up)}> {}`);
+      write();
     });
   });
   file.line('}');
@@ -139,10 +183,11 @@ export function serviceTs(spec: Spec, resource: PlacedResource, plugins: PluginI
 }
 
 // One module: every service can take any other one, and what a plugin registers here reaches them all.
-export const appModuleTs = (resources: PlacedResource[], isAccessChecked: boolean): string => {
+/** `own` are the modules this plugin wrote into the app, `handlers` what receives its events, by class and file. */
+export const appModuleTs = (resources: PlacedResource[], own: [string, string][], handlers: [string, string][] = []): string => {
   // Two services of a workload may both have a resource of one name: the second class gets an alias.
-  const taken = new Set(['AppModule', 'Module', 'AccessControlModule']);
-  const lines: string[] = isAccessChecked ? [`import { AccessControlModule } from './access-control/access-control.module';`] : [];
+  const taken = new Set(['AppModule', 'Module', ...own.map(([name]) => name)]);
+  const lines: string[] = own.map(([name, module]) => `import { ${name} } from './${module}';`);
   const useClass = (name: string, module: string): string => {
     const alias = TYPESCRIPT.uniqueName(name, taken);
     lines.push(`import { ${name === alias ? name : `${name} as ${alias}`} } from './${module}';`);
@@ -155,10 +200,11 @@ export const appModuleTs = (resources: PlacedResource[], isAccessChecked: boolea
     if (resource.routes.length > 0) controllers.push(useClass(resource.controller, `${base}.controller`));
     providers.push(useClass(resource.service, `${base}.service`));
   }
+  for (const [name, module] of handlers) providers.push(useClass(name, module));
   return `import { Module } from '@nestjs/common';
 ${lines.map((line) => `${line}\n`).join('')}
 @Module({
-  imports: [${isAccessChecked ? 'AccessControlModule' : ''}],
+  imports: [${own.map(([name]) => name).join(', ')}],
   controllers: [${controllers.join(', ')}],
   providers: [${providers.join(', ')}],
 })

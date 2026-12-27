@@ -6,7 +6,8 @@ import type { DeleteQuery } from '../../dto/delete-query.dto';
 import type { DesignHintDraft } from '../../dto/design-hint-draft.dto';
 import type { DesignHint } from '../../dto/design-hint.dto';
 import type { ReplaceTable } from '../../dto/replace-table.dto';
-import { RecordService } from '../../history-service/record/record.service';
+import type { TableView } from '../../dto/table-view.dto';
+import { RecordService } from '../../history-local/record/record.service';
 import { LocalDbPrismaService } from '../../local-db.prisma.service';
 import { ProjectDbPrismaService } from '../../project-db.prisma.service';
 
@@ -18,11 +19,11 @@ export class TablesService {
     private readonly projectDbPrisma: ProjectDbPrismaService,
   ) {}
 
-  async listTables(projectId: string): Promise<unknown> {
+  async listTables(projectId: string): Promise<TableView[]> {
     return callCore('GET', ['project-service', projectId, 'tables']);
   }
 
-  async createTable(projectId: string, body: CreateTable): Promise<unknown> {
+  async createTable(projectId: string, body: CreateTable): Promise<TableView> {
     return callCore('POST', ['project-service', projectId, 'tables'], { body });
   }
 
@@ -41,11 +42,11 @@ export class TablesService {
     projectId: string,
     id: string,
     query: DeleteQuery,
-  ): Promise<unknown> {
+  ): Promise<TableView> {
     return callCore('DELETE', ['project-service', projectId, 'tables', id], { query });
   }
 
-  async getTable(projectId: string, id: string): Promise<unknown> {
+  async getTable(projectId: string, id: string): Promise<TableView> {
     return callCore('GET', ['project-service', projectId, 'tables', id]);
   }
 
@@ -53,7 +54,7 @@ export class TablesService {
     projectId: string,
     id: string,
     body: ReplaceTable,
-  ): Promise<unknown> {
+  ): Promise<TableView> {
     return callCore('PUT', ['project-service', projectId, 'tables', id], { body });
   }
 

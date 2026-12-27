@@ -14,6 +14,7 @@ import { CreateTable } from '../../dto/create-table.dto';
 import { DeleteQuery } from '../../dto/delete-query.dto';
 import { DesignHint } from '../../dto/design-hint.dto';
 import { ReplaceTable } from '../../dto/replace-table.dto';
+import { TableView } from '../../dto/table-view.dto';
 import { TablesService } from './tables.service';
 
 @Controller('project-service')
@@ -21,7 +22,7 @@ export class TablesController {
   constructor(private readonly tables: TablesService) {}
 
   @Get('/:projectId/tables')
-  listTables(@Param('projectId') projectId: string): Promise<unknown> {
+  listTables(@Param('projectId') projectId: string): Promise<TableView[]> {
     return this.tables.listTables(projectId);
   }
 
@@ -29,7 +30,7 @@ export class TablesController {
   createTable(
     @Param('projectId') projectId: string,
     @Body() body: CreateTable,
-  ): Promise<unknown> {
+  ): Promise<TableView> {
     return this.tables.createTable(projectId, body);
   }
 
@@ -45,7 +46,7 @@ export class TablesController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
     @Query() query: DeleteQuery,
-  ): Promise<unknown> {
+  ): Promise<TableView> {
     return this.tables.deleteTable(projectId, id, query);
   }
 
@@ -53,7 +54,7 @@ export class TablesController {
   getTable(
     @Param('projectId') projectId: string,
     @Param('id') id: string,
-  ): Promise<unknown> {
+  ): Promise<TableView> {
     return this.tables.getTable(projectId, id);
   }
 
@@ -62,7 +63,7 @@ export class TablesController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
     @Body() body: ReplaceTable,
-  ): Promise<unknown> {
+  ): Promise<TableView> {
     return this.tables.replaceTable(projectId, id, body);
   }
 

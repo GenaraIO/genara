@@ -47,7 +47,7 @@ const POSTGRES_UUID_DEFAULT = /^(?:\w+\.)?(?:gen_random_uuid|uuid_generate_v4)\(
 function buildDefault(column: Column, soleUuidKey: boolean): string {
   const value = column.default;
   if (value === undefined) return soleUuidKey ? ' @default(uuid())' : '';
-  if (column.type === 'uuid' && POSTGRES_UUID_DEFAULT.test(value)) return ' @default(uuid())';
+  if ((column.type === 'uuid' || column.type === 'text') && POSTGRES_UUID_DEFAULT.test(value)) return ' @default(uuid())';
   if (value === 'now()') return ' @default(now())';
   if (column.type === 'boolean' && (value === 'true' || value === 'false')) return ` @default(${value})`;
   if (['integer', 'bigint', 'decimal'].includes(column.type) && NUMBER_LITERAL.test(value)) return ` @default(${value})`;

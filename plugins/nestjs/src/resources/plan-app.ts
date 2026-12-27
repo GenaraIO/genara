@@ -1,5 +1,7 @@
 import { type AppUnit, HELPERS, type PluginContext, type ResolvedEndpoint } from '@genara-io/plugin-sdk';
-import { closesCycle, readCalls } from '../group/calls.js';
+import { closesCycle, listTargets } from '../call-plan.js';
+import { readCalls } from '../group/calls.js';
+import { listKeys } from './calls.js';
 import { listResources, pickServiceFolder, type Resource } from './resources.js';
 
 type Spec = PluginContext['specData'];
@@ -12,44 +14,46 @@ export type PlacedResource = Resource & {
   prefix: string;
   /** The endpoints with a route; in a workload the others are methods for its services only. */
   routes: ResolvedEndpoint[];
-  /** The service classes of other resources its endpoints call; `isCyclic` when they lead back here. */
+  /** The service classes of other resources its methods call; `isCyclic` when they lead back here. */
   callees: { resource: PlacedResource; isCyclic: boolean }[];
 };
 
-export type AppPlan = { resources: PlacedResource[]; leaving: string[] };
+/** `leaving`: the calls into or out of a workload, with the id of the calling service. */
+export type AppPlan = { resources: PlacedResource[]; leaving: { caller: string; text: string }[] };
 
 const formatRoute = (spec: Spec, endpointId: string): string => {
   const endpoint = spec.endpoints[endpointId]!;
   return `${endpoint.method} ${endpoint.path} of ${spec.services[endpoint.serviceId]?.name}`;
 };
 
-/** Every resource of an app: those of its one service, or of all services of a workload, each in the folder of its service. */
-export function planApp(spec: Spec, unit: AppUnit): AppPlan {
-  if (!unit.grouped) {
-    const resources = listResources(spec, unit.serviceIds[0]!).map((resource) => ({ ...resource, dir: resource.folder, prefix: '', routes: resource.endpoints, callees: [] }));
-    return { resources, leaving: [] };
+type Unlinked = Omit<PlacedResource, 'callees'>;
+
+/** The resources with the ones each calls, which its service class takes in the constructor. */
+function linkResources(resources: Unlinked[], targets: Map<string, string[]>): PlacedResource[] {
+  const linked: PlacedResource[] = resources.map((resource) => ({ ...resource, callees: [] }));
+  const byKey = new Map(linked.flatMap((resource) => listKeys(resource).map((key) => [key, resource.dir] as const)));
+  const calls = new Map(linked.map((resource) => [resource.dir, new Set(listKeys(resource).flatMap((key) => targets.get(key) ?? []).flatMap((key) => byKey.get(key) ?? []).filter((dir) => dir !== resource.dir))]));
+  for (const resource of linked) {
+    resource.callees = linked.filter((other) => calls.get(resource.dir)!.has(other.dir)).map((other) => ({ resource: other, isCyclic: closesCycle(calls, resource.dir, other.dir) }));
   }
-  const { routed, direct, leaving } = readCalls(spec, new Set(unit.serviceIds));
+  return linked;
+}
+
+/** Every resource of an app: those of its one service, or of all services of a workload, each in the folder of its service. */
+export function planApp(spec: Spec, unit: AppUnit, targets = listTargets(spec)): AppPlan {
+  if (!unit.grouped) {
+    const resources = listResources(spec, unit.serviceIds[0]!).map((resource) => ({ ...resource, dir: resource.folder, prefix: '', routes: resource.endpoints }));
+    return { resources: linkResources(resources, targets), leaving: [] };
+  }
+  const { routed, leaving } = readCalls(spec, new Set(unit.serviceIds));
   const services = unit.serviceIds.map((id) => ({ id, name: spec.services[id]!.name })).sort((left, right) => left.name.localeCompare(right.name));
-  const resources: PlacedResource[] = services.flatMap(({ id, name }) =>
+  const resources = services.flatMap(({ id, name }) =>
     listResources(spec, id).map((resource) => ({
       ...resource,
       dir: `${pickServiceFolder(name)}/${resource.folder}`,
       prefix: HELPERS.kebab(name),
       routes: resource.endpoints.filter((endpoint) => routed.has(endpoint.id)),
-      callees: [],
     })),
   );
-
-  const byEndpoint = new Map(resources.flatMap((resource) => resource.endpoints.map((endpoint) => [endpoint.id, resource] as const)));
-  const calls = new Map<string, Set<string>>();
-  for (const [from, to] of direct) {
-    const [caller, callee] = [byEndpoint.get(from)!, byEndpoint.get(to)!];
-    calls.set(caller.dir, (calls.get(caller.dir) ?? new Set()).add(callee.dir));
-  }
-  for (const resource of resources) {
-    const targets = calls.get(resource.dir) ?? new Set();
-    resource.callees = resources.filter((other) => targets.has(other.dir)).map((other) => ({ resource: other, isCyclic: closesCycle(calls, resource.dir, other.dir) }));
-  }
-  return { resources, leaving: leaving.map(([caller, endpointId]) => `${spec.services[caller]?.name} -> ${formatRoute(spec, endpointId)}`) };
+  return { resources: linkResources(resources, targets), leaving: leaving.map(([caller, endpointId]) => ({ caller, text: `${spec.services[caller]?.name} -> ${formatRoute(spec, endpointId)}` })) };
 }

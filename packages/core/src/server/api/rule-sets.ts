@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../../db';
 import { recordVersion, transact } from '../../history';
-import { buildDataTypeView, buildRuleSetSnapshot, buildRuleSetView, type RuleSetUsageView } from '../../modeling/views';
+import { buildDataTypeView, buildRuleSetSnapshot, buildRuleSetView, includeSuggestions, type RuleSetRow, type RuleSetUsageView } from '../../modeling/views';
 import { Prisma, type RuleSet } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { attachRuleSetFieldsSchema, createRuleSetSchema, updateRuleSetSchema } from '../../schemas/rule-set';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
@@ -20,7 +20,7 @@ const compareText = (a: string, b: string): number => a.localeCompare(b, undefin
 const sameText = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 // Field names compare case-insensitively, so they are stored lower-case and once.
-const normalizeSuggestFor = (names: string[]): string[] => [...new Set(names.map((name) => name.trim().toLowerCase()))];
+export const buildSuggestionRows = (names: string[]) => ({ create: [...new Set(names.map((name) => name.trim().toLowerCase()))].map((name) => ({ field_name: name })) });
 
 /** The set's rules under the field's own: the field's keyword wins where both have one. */
 export function mergeRuleSetConstraints(setConstraints: Prisma.JsonValue, own: Prisma.JsonValue): Prisma.InputJsonValue | typeof Prisma.DbNull {
@@ -28,7 +28,7 @@ export function mergeRuleSetConstraints(setConstraints: Prisma.JsonValue, own: P
   return Object.keys(merged).length > 0 ? (merged as Prisma.InputJsonValue) : Prisma.DbNull;
 }
 
-const findRuleSet = (projectId: string, id: string) => getDb().ruleSet.findFirst({ where: { id, project_id: projectId } });
+const findRuleSet = (projectId: string, id: string) => getDb().ruleSet.findFirst({ where: { id, project_id: projectId }, include: includeSuggestions });
 
 // Unique per project regardless of case; the database cannot index lower(name), so the names are read.
 async function findNameClash(db: Db, projectId: string, name: string, exceptId?: string): Promise<boolean> {
@@ -49,7 +49,7 @@ const buildUsage = (rows: FollowerRow[]): RuleSetUsageView[] =>
     .map((row) => ({ fieldId: row.id, fieldName: row.name, dataTypeId: row.parent_data_type_id, dataTypeName: row.data_type.name }))
     .sort((a, b) => compareText(a.dataTypeName, b.dataTypeName) || compareText(a.fieldName, b.fieldName));
 
-async function readView(db: Db, row: RuleSet) {
+async function readView(db: Db, row: RuleSetRow) {
   return buildRuleSetView(row, buildUsage(await readFollowers(db, row.project_id, [row.id])));
 }
 
@@ -72,7 +72,7 @@ export async function releaseRuleSetFollowers(tx: Tx, projectId: string, set: Pi
 
 async function listRuleSets(project: ProjectRow): Promise<ApiResponse> {
   const db = getDb();
-  const [rows, followers] = await Promise.all([db.ruleSet.findMany({ where: { project_id: project.id } }), db.field.findMany({
+  const [rows, followers] = await Promise.all([db.ruleSet.findMany({ where: { project_id: project.id }, include: includeSuggestions }), db.field.findMany({
     where: { project_id: project.id, rule_set_id: { not: null } },
     select: { id: true, name: true, rule_set_id: true, parent_data_type_id: true, data_type: { select: { name: true } } },
   })]);
@@ -91,8 +91,9 @@ async function createRuleSet(project: ProjectRow, request: ApiRequest): Promise<
     const set = await tx.ruleSet.create({
       data: {
         id: randomUUID(), project_id: project.id, name, field_type: fieldType, description: description || null,
-        constraints: constraints as Prisma.InputJsonValue, suggest_for: normalizeSuggestFor(suggestFor ?? []), created_at: now, updated_at: now,
+        constraints: constraints as Prisma.InputJsonValue, rule_set_suggestion: buildSuggestionRows(suggestFor ?? []), created_at: now, updated_at: now,
       },
+      include: includeSuggestions,
     });
     recordVersion(tx, { projectId: project.id, entityType: 'RULE_SET', entityId: set.id, entityName: name, action: 'CREATED', state: buildRuleSetSnapshot(set) });
     return set;
@@ -118,9 +119,10 @@ async function updateRuleSet(project: ProjectRow, id: string, request: ApiReques
         ...(fieldType !== undefined ? { field_type: fieldType } : {}),
         ...(description !== undefined ? { description: description || null } : {}),
         ...(constraints !== undefined ? { constraints: constraints as Prisma.InputJsonValue } : {}),
-        ...(suggestFor !== undefined ? { suggest_for: normalizeSuggestFor(suggestFor) } : {}),
+        ...(suggestFor !== undefined ? { rule_set_suggestion: { deleteMany: {}, ...buildSuggestionRows(suggestFor) } } : {}),
         updated_at: new Date(),
       },
+      include: includeSuggestions,
     });
     recordVersion(tx, { projectId: project.id, entityType: 'RULE_SET', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildRuleSetSnapshot(updated) });
     return updated;

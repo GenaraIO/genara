@@ -144,7 +144,8 @@ In a project folder (or below one) the web app opens on that folder's project:
 
 A project lives in the local database or on the platform, never in both, and nothing syncs between them. A copy from
 one to the other is a project of its own: `genara init --from-spec <spec.json> --folder <new folder>` makes a local one
-from a platform project's `.genara/spec.json`, with new ids.
+from a platform project's `.genara/spec.json`, with new ids. The other way is a move: [`genara link`](#link) in the
+folder of a local project.
 
 A local render (the export of the web app, `genara pull` of a local project) links its folder: a folder without
 `.genara/project.json` gets one with `backend: local`.
@@ -211,13 +212,31 @@ genara link shop                 # bind a slug or an id, no question
 genara link shop svc-1 svc-2     # sync only these services
 ```
 
+In the folder of a local project, `link` offers to move that project to the platform:
+
+```sh
+genara link                                        # shows what will happen, asks Move it? [Y/n]
+genara link --move                                 # moves it without a question, for scripts and agents
+genara link --move --organization acme --slug shop # owned by an organization, with a slug of your choice
+```
+
+- The platform gets a new project with ids of its own. The folder is linked to it, and the files stay as they are.
+- The local project goes to the trash with its history. `genara model projects restore --backend local --project <id>` brings it
+  back, with a folder of its own.
+- Plain values of environment variables go along. Values of secret and file variables are never stored in a project; enter them on
+  the platform.
+- `link` refuses the move while the model has changes that are not in the folder (run `genara pull` first), and when an installed
+  plugin is not published in that version.
+- When the platform refuses the project, nothing local changes. It takes up to 8 MB.
+- A token needs the scope `project-service:write`.
+
 The picker needs a terminal.
 Use the arrow keys and Enter. Type to filter. Press Esc, Ctrl-C, or `q` on an empty filter to quit.
 Without a terminal and without a project, `link` ends with exit code 2.
 
 Agent: run `genara link --list --json`, then `genara link <slug>`.
 The list is `{"linked":false,"projects":[{"id","name","slug"}]}`.
-A bound project answers `{"linked":true,"projectId","slug","name","serviceIds"}`.
+A bound project answers `{"linked":true,"projectId","slug","name","serviceIds"}`; after a move, `moved` holds `url`, `localProjectId` and `written` (counts).
 
 ### pull
 
@@ -326,12 +345,15 @@ genara install genara/nestjs                              # the latest version, 
 genara install genara/nestjs@0.13.0 --services orders     # a version and a scope
 genara install genara/prisma --databases shop
 genara install genara/helm --config '{"replicas":2}'       # options; genara plugin show genara/helm lists them
-genara uninstall genara/swagger
+genara uninstall genara/swagger                           # with its settings and the plugins that build on it
 genara ls                                                 # what the project has installed
 ```
 
 `install` on an installed plugin changes it: the version and the options named now, the rest stays. Further options:
 `--cron-jobs`, `--tools`, `--service-config`, `--project`. `genara plugin list` shows the catalog.
+
+`uninstall` deletes the settings too: installed again, the plugin starts from the defaults. The answer names the plugins
+removed with it in `alsoDisabled`.
 
 ### plugin show
 
@@ -388,10 +410,16 @@ A published version keeps its icon; a new icon needs a new version.
 
 A CI job can publish without a stored token. The job hands its OIDC identity token to the CLI as
 `GENARA_OIDC_TOKEN`. The CLI trades it at `POST /oidc/token` for a publish token that lasts 15 minutes.
+The request body is `{ "token": "<identity token>", "namespace": "<namespace>" }`. Both fields are required.
 `GENARA_REGISTRY_TOKEN` wins when both are set.
 
-- The namespace owner first registers the CI project as trusted publisher. It names the project ID, the owner ID,
-  the pipeline file and the branch (default `refs/heads/main`, protected).
+- The namespace owner first registers the CI project as trusted publisher. It names the repository
+  (`owner/repository` or `group/project`), the pipeline file and the branch (default `refs/heads/main`, protected).
+- The registry looks up the IDs of a public repository and checks those, so a rename changes nothing.
+  A private repository goes by its name until the first run. Without a run the entry expires after 48 hours.
+- The namespace is the part of the plugin ID before the name, such as `genara` for `genara/zod`. Only its own
+  publishers count. The CLI reads it from `plugin.json`.
+- One job publishes to one namespace. Plugins of a second namespace need a job of their own.
 - Only GitHub Actions and gitlab.com work, only on their hosted runners.
 - The token audience is the registry host, `registry.genara.io`.
 - The publish token may only publish. Reads go to `/public`, so only listed plugins count as already published.
@@ -659,9 +687,9 @@ project folder a command needs both. A project.json without `backend` predates i
 | --- | --- |
 | `GENARA_PAT` | Personal access token for the platform. Wins over the stored login. |
 | `GENARA_API_BASE` | Address of the platform. Default `https://app.genara.io`. |
-| `GENARA_TIMEOUT` | Seconds a call to the platform may take before the command ends with exit code 5. Default 60. A call that takes longer than a second shows a waiting line in the terminal. |
+| `GENARA_TIMEOUT` | Seconds a call to the platform may take before the command ends with exit code 5. Default 240. A call that takes longer than a second shows a waiting line in the terminal. |
 | `GENARA_HOME` | Folder for the login, plugin cache and trust list. Default `~/.genara`. |
-| `GENARA_DATA_DIR` | Folder of the database. |
+| `GENARA_DATA_DIR` | Folder of the database. A new version of genara may change the database at its first start; `backups/` in this folder keeps the three newest copies from before. |
 | `GENARA_PROJECTS_DIR` | Folder for projects made in the web app. `init` uses the current directory. |
 | `GENARA_REGISTRY_URL`, `GENARA_REGISTRY_TOKEN` | Plugin registry and its token; without the token the login credentials apply. |
 | `GENARA_OIDC_TOKEN` | CI identity token for trusted publishing; traded for a 15-minute publish token. Ignored when `GENARA_REGISTRY_TOKEN` is set. |

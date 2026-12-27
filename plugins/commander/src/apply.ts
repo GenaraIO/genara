@@ -1,5 +1,5 @@
-import { definePlugin, type PluginContext, type ServiceGroup } from '@genara-io/plugin-sdk';
-import { buildApps, parseContext, parseShape, parseVariants, type AppModel } from './model.js';
+import { definePlugin, type PluginContext } from '@genara-io/plugin-sdk';
+import { buildApps, parseContext, parseVariants, parseWords, type AppModel } from './model.js';
 import {
   firstWords,
   hasWordBins,
@@ -33,15 +33,14 @@ export default definePlugin({
   async apply(ctx) {
     // Unlike a server framework, an empty scope means no command line service: every service would be wrong.
     const scope = referenceOf(ctx)?.serviceIds ?? [];
-    const clients = (ctx.config.options.clients ?? []) as ServiceGroup[];
     const prefix = String(ctx.config.options.binPrefix ?? '');
     const dispatcher = String(ctx.config.options.dispatcher ?? '');
     const variants = parseVariants((ctx.config.options.variants ?? []) as string[]);
     // The workloads of the spec: each one in scope is one app with the commands of its services.
     const groups = Object.values(ctx.specData.workloads ?? {}).map((workload) => ({ name: workload.name, serviceIds: workload.serviceIds }));
-    const shape = parseShape((ctx.config.options.exclude ?? []) as string[], (ctx.config.options.commands ?? []) as string[]);
+    const renamed = parseWords((ctx.config.options.commands ?? []) as string[]);
     const context = parseContext((ctx.config.options.context ?? []) as string[]);
-    for (const app of buildApps(ctx.specData, scope, clients, variants, groups, shape, context)) {
+    for (const app of buildApps(ctx.specData, scope, variants, groups, renamed, context)) {
       const at = (path: string): string => `${app.dir}/${path}`;
       await ctx.workspace.mergeJson(at('package.json'), renderPackageJson(app, prefix, dispatcher) as never);
       await ctx.workspace.write(at('tsconfig.json'), renderTsconfig());

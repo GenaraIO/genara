@@ -114,6 +114,7 @@ describe('cron job routes', () => {
   it('refuses a taken name, a bad schedule and zone, and an unknown job', async () => {
     await call('POST', base(), { name: 'hourly', schedule: '0 * * * *', timezone: 'UTC' });
     expect((await call('POST', base(), { name: 'hourly', schedule: '0 * * * *', timezone: 'UTC' })).body).toMatchObject({ code: 'ERR_CRON_JOB_NAME_EXISTS' });
+    expect((await call('POST', base(), { name: 'no zone', schedule: '0 * * * *' })).body).toMatchObject({ timezone: 'UTC' });
     const badSchedule = await call('POST', base(), { name: 'bad', schedule: 'every day', timezone: 'UTC' });
     expect(badSchedule.body).toMatchObject({ details: [{ field: 'schedule', code: 'ERR_CRON_JOB_SCHEDULE_INVALID' }] });
     expect((await call('POST', base(), { name: 'bad', schedule: '0 * * * *', timezone: 'Mars/Base' })).status).toBe(400);

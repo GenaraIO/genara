@@ -1,6 +1,7 @@
 import { Body, Controller, Param, Post } from '@nestjs/common';
 
 import { DuplicateProject } from '../../dto/duplicate-project.dto';
+import { DuplicatedProject } from '../../dto/duplicated-project.dto';
 import { DuplicateService } from './duplicate.service';
 
 @Controller('project-service')
@@ -11,7 +12,7 @@ export class DuplicateController {
   duplicateProject(
     @Param('projectId') projectId: string,
     @Body() body: DuplicateProject,
-  ): Promise<unknown> {
+  ): Promise<DuplicatedProject> {
     return this.duplicate.duplicateProject(projectId, body);
   }
 }

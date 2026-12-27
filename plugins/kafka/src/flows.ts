@@ -1,19 +1,24 @@
-import { eventSidesOf, type PluginContext } from '@genara-io/plugin-sdk';
+import { eventSidesOf, type PluginContext, resolveDataType, type ResolvedDataType } from '@genara-io/plugin-sdk';
+import { nameEventMethods, sortByCreation } from './event-methods.js';
 
-export type ServiceTopics = { published: string[]; consumed: string[] };
+/** An event an app sends or reads: the topic has its name, `send` is the method that sends it. */
+export type AppEvent = { topic: string; send: string; payload?: ResolvedDataType };
+
+export type AppEvents = { published: AppEvent[]; consumed: AppEvent[] };
 
 /**
- * The topics of one service, one per event name: a connection from its endpoint or function into an event publishes it,
- * one from an event into its endpoint or function consumes it. Sorted, so a render is stable.
+ * The events of the services of one app, the oldest first: a connection from an endpoint or function of theirs into an
+ * event publishes it, one from an event into one of theirs consumes it.
  */
-export function topicsOf(spec: PluginContext['specData'], serviceId: string): ServiceTopics {
-  const published = new Set<string>();
-  const consumed = new Set<string>();
-  for (const [eventId, { senders, receivers }] of eventSidesOf(spec)) {
-    const name = spec.events?.[eventId]?.name;
-    if (!name) continue;
-    if (senders.has(serviceId)) published.add(name);
-    if (receivers.has(serviceId)) consumed.add(name);
-  }
-  return { published: [...published].sort(), consumed: [...consumed].sort() };
+export function listAppEvents(spec: PluginContext['specData'], serviceIds: string[]): AppEvents {
+  const sides = eventSidesOf(spec);
+  const methods = nameEventMethods(spec);
+  const listEvents = (side: 'senders' | 'receivers'): AppEvent[] =>
+    sortByCreation(spec.events)
+      .filter(([id, { name }]) => name && serviceIds.some((serviceId) => sides.get(id)?.[side].has(serviceId)))
+      .map(([id, { name, payloadDataTypeId }]) => ({ topic: name, send: methods.get(id)!, payload: resolveDataType(spec, payloadDataTypeId) }));
+  return { published: listEvents('senders'), consumed: listEvents('receivers') };
 }
+
+/** The topics of events, each once and sorted, so a render is stable. */
+export const listTopics = (events: AppEvent[]): string[] => [...new Set(events.map(({ topic }) => topic))].sort();

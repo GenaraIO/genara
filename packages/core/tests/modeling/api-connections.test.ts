@@ -2,7 +2,6 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import * as Y from 'yjs';
 import { connectionIdOf } from '@genara-io/model';
 import { useDataDir } from '../use-data-dir';
 
@@ -195,10 +194,6 @@ describe('flows', () => {
     expect((await call('PUT', `project/${slug}/flows/${flow.id}/canvas`, { nodes, edges: {}, version: 0 })).body).toMatchObject({ code: 'ERR_FLOW_CHANGED' });
     expect((await call('PUT', `project/${slug}/flows/${flow.id}/canvas`, { nodes, edges: { e: { fromNode: 'b', toNode: 'a' } } })).body).toMatchObject({ code: 'ERR_FLOW_EDGE_INVALID' });
     expect((await call('PUT', `project/${slug}/flows/${flow.id}/canvas`, { nodes: { x: { ref: ep('gone') } }, edges: {} })).body).toMatchObject({ code: 'ERR_FLOW_NODE_MISSING' });
-    const state = bodyOf<{ state: string }>(await call('GET', `project/${slug}/flows/${flow.id}/state`));
-    const doc = new Y.Doc();
-    Y.applyUpdate(doc, Buffer.from(state.state, 'base64'));
-    expect([...doc.getMap('nodes').keys()].sort()).toEqual(['a', 'b']);
   });
 
   it('renames, refuses a taken name, lays out, restores and deletes a flow without taking access away', async () => {
@@ -259,7 +254,7 @@ describe('workloads', () => {
     const made = await call('POST', `project/${slug}/workloads`, { name: 'core', serviceIds: [api, web] });
     expect(made.status).toBe(201);
     const core = bodyOf<Workload>(made);
-    expect(core.serviceIds).toEqual([api, web]);
+    expect(core.serviceIds).toEqual([api, web].sort());
     expect((await call('POST', `project/${slug}/workloads`, { name: 'edge', serviceIds: [web] })).body).toMatchObject({ code: 'ERR_WORKLOAD_SERVICE_TAKEN' });
     expect((await call('POST', `project/${slug}/workloads`, { name: 'Edge App', serviceIds: [web] })).status).toBe(400);
     expect((await call('POST', `project/${slug}/workloads`, { name: 'edge', serviceIds: [] })).status).toBe(400);

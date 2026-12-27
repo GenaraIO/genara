@@ -182,4 +182,25 @@ describe('the plugin', () => {
     expect(result.files[0]!.content).toContain('ALTER COLUMN "note" SET NOT NULL');
     expect((await step(specOf(before), specOf(before, later))).files).toEqual([]);
   });
+
+  it('says what a step loses for good: on top of the migration and as a warning of the pull', async () => {
+    const result = await step(specOf(before), specOf({ 't-users': table('users', [column('phone', { nullable: true })]) } as never, new Date('2026-11-26T09:30:00.000Z')));
+    expect(result.errors).toEqual([]);
+    const [migration] = result.files;
+    const losses = [
+      'You are about to drop the `activity` table. If the table is not empty, all the data it contains will be lost.',
+      'You are about to drop the `orders` table. If the table is not empty, all the data it contains will be lost.',
+      'You are about to drop the column `email` on the `users` table. All the data in the column will be lost.',
+      'You are about to drop the column `nick` on the `users` table. All the data in the column will be lost.',
+    ];
+    expect(migration!.content).toStartWith(`/*\n  Warnings:\n\n${losses.map((loss) => `  - ${loss}\n`).join('')}\n*/\n`);
+    expect(result.reports[manifestJson.id]!.log).toEqual(losses.map((loss) => `warn: ${migration!.path}: ${loss} Copy what you need above that statement before the migration runs.`));
+  });
+
+  it('warns of nothing when a column or a table is only renamed or added', async () => {
+    const renamed = { ...before, 't-users': { ...before['t-users'], name: 'people', columns: [...before['t-users'].columns.map((each) => (each.id === 'c-email' ? { ...each, name: 'mail' } : each)), { id: 'c-extra', name: 'extra', type: 'text', nullable: true }] } } as unknown as Record<string, Table>;
+    const result = await step(specOf(before), specOf(renamed, new Date('2026-11-26T09:30:00.000Z')));
+    expect(result.files[0]!.content).not.toContain('Warnings:');
+    expect(result.reports[manifestJson.id]!.log).toEqual([]);
+  });
 });

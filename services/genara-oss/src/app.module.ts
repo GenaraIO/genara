@@ -1,12 +1,10 @@
 import { Module } from '@nestjs/common';
 import { HealthModule } from './health/health.module';
-import { ChangesController } from './history-service/changes/changes.controller';
-import { ChangesService } from './history-service/changes/changes.service';
+import { RecordService } from './history-local/record/record.service';
 import { FeedController } from './history-service/feed/feed.controller';
 import { FeedService } from './history-service/feed/feed.service';
 import { HistoryController } from './history-service/history/history.controller';
 import { HistoryService } from './history-service/history/history.service';
-import { RecordService } from './history-service/record/record.service';
 import { VersionController } from './history-service/version/version.controller';
 import { VersionService } from './history-service/version/version.service';
 import { VersionsController } from './history-service/versions/versions.controller';
@@ -24,11 +22,18 @@ import { PublishController } from './plugin-service/publish/publish.controller';
 import { PublishService } from './plugin-service/publish/publish.service';
 import { RegistryService } from './plugin-service/registry/registry.service';
 import { PrismaErrorModule } from './prisma-error.filter';
+import { BySlugController } from './project-local/by-slug/by-slug.controller';
+import { BySlugService } from './project-local/by-slug/by-slug.service';
+import { DefaultsController } from './project-local/defaults/defaults.controller';
+import { DefaultsService } from './project-local/defaults/defaults.service';
+import { ExportController } from './project-local/export/export.controller';
+import { ExportService } from './project-local/export/export.service';
+import { SlugController } from './project-local/slug/slug.controller';
+import { SlugService } from './project-local/slug/slug.service';
 import { ActorsController } from './project-service/actors/actors.controller';
 import { ActorsService } from './project-service/actors/actors.service';
-import { ByAddressController } from './project-service/by-address/by-address.controller';
-import { ByAddressService } from './project-service/by-address/by-address.service';
-import { BySlugService } from './project-service/by-slug/by-slug.service';
+import { ChangesController } from './project-service/changes/changes.controller';
+import { ChangesService } from './project-service/changes/changes.service';
 import { CollectionsController } from './project-service/collections/collections.controller';
 import { CollectionsService } from './project-service/collections/collections.service';
 import { ConnectionsController } from './project-service/connections/connections.controller';
@@ -39,14 +44,12 @@ import { DataTypesController } from './project-service/data-types/data-types.con
 import { DataTypesService } from './project-service/data-types/data-types.service';
 import { DatabasesController } from './project-service/databases/databases.controller';
 import { DatabasesService } from './project-service/databases/databases.service';
-import { DefaultsService } from './project-service/defaults/defaults.service';
 import { DuplicateController } from './project-service/duplicate/duplicate.controller';
 import { DuplicateService } from './project-service/duplicate/duplicate.service';
 import { EnumsController } from './project-service/enums/enums.controller';
 import { EnumsService } from './project-service/enums/enums.service';
 import { EventsController } from './project-service/events/events.controller';
 import { EventsService } from './project-service/events/events.service';
-import { ExportService } from './project-service/export/export.service';
 import { ExternalToolsController } from './project-service/external-tools/external-tools.controller';
 import { ExternalToolsService } from './project-service/external-tools/external-tools.service';
 import { FlowsController } from './project-service/flows/flows.controller';
@@ -55,7 +58,6 @@ import { FunctionsController } from './project-service/functions/functions.contr
 import { FunctionsService } from './project-service/functions/functions.service';
 import { GraphController } from './project-service/graph/graph.controller';
 import { GraphService } from './project-service/graph/graph.service';
-import { ImportService } from './project-service/import/import.service';
 import { PluginsController as PluginsController2 } from './project-service/plugins/plugins.controller';
 import { PluginsService as PluginsService2 } from './project-service/plugins/plugins.service';
 import { PredefinedDataTypesController } from './project-service/predefined-data-types/predefined-data-types.controller';
@@ -73,7 +75,6 @@ import { SearchService } from './project-service/search/search.service';
 import { ServicesController } from './project-service/services/services.controller';
 import { ServicesService } from './project-service/services/services.service';
 import { SlugAvailabilityService } from './project-service/slug-availability/slug-availability.service';
-import { SlugService } from './project-service/slug/slug.service';
 import { TablesController } from './project-service/tables/tables.controller';
 import { TablesService } from './project-service/tables/tables.service';
 import { TrashController } from './project-service/trash/trash.controller';
@@ -91,7 +92,7 @@ import { UiServiceService } from './ui-service/ui-service/ui-service.service';
 
 @Module({
   imports: [HealthModule, PersistenceModule, PrismaErrorModule],
-  controllers: [ChangesController, FeedController, HistoryController, VersionController, VersionsController, PluginsController, ArtifactsController, CatalogController, ContributionsController, PublishController, ActorsController, ByAddressController, CollectionsController, ConnectionsController, CronJobsController, DataTypesController, DatabasesController, DuplicateController, EnumsController, EventsController, ExternalToolsController, FlowsController, FunctionsController, GraphController, PluginsController2, PredefinedDataTypesController, PurgeController, RestoreController, RuleSetsController, SearchController, ServicesController, TablesController, TrashController, VariablesController, WorkloadsController, ProjectServiceController, ProjectController, ProjectsController, UiServiceController],
-  providers: [ChangesService, FeedService, HistoryService, RecordService, VersionService, VersionsService, PluginsService, ArtifactsService, CatalogService, ContributionsService, PublishService, RegistryService, ActorsService, ByAddressService, BySlugService, CollectionsService, ConnectionsService, CronJobsService, DataTypesService, DatabasesService, DefaultsService, DuplicateService, EnumsService, EventsService, ExportService, ExternalToolsService, FlowsService, FunctionsService, GraphService, ImportService, PluginsService2, PredefinedDataTypesService, PurgeService, RestoreService, RuleSetsService, SearchService, ServicesService, SlugService, SlugAvailabilityService, TablesService, TrashService, VariablesService, WorkloadsService, ProjectServiceService, ProjectService, ProjectsService, UiServiceService],
+  controllers: [FeedController, HistoryController, VersionController, VersionsController, PluginsController, ArtifactsController, CatalogController, ContributionsController, PublishController, BySlugController, DefaultsController, ExportController, SlugController, ActorsController, ChangesController, CollectionsController, ConnectionsController, CronJobsController, DataTypesController, DatabasesController, DuplicateController, EnumsController, EventsController, ExternalToolsController, FlowsController, FunctionsController, GraphController, PluginsController2, PredefinedDataTypesController, PurgeController, RestoreController, RuleSetsController, SearchController, ServicesController, TablesController, TrashController, VariablesController, WorkloadsController, ProjectServiceController, ProjectController, ProjectsController, UiServiceController],
+  providers: [RecordService, FeedService, HistoryService, VersionService, VersionsService, PluginsService, ArtifactsService, CatalogService, ContributionsService, PublishService, RegistryService, BySlugService, DefaultsService, ExportService, SlugService, ActorsService, ChangesService, CollectionsService, ConnectionsService, CronJobsService, DataTypesService, DatabasesService, DuplicateService, EnumsService, EventsService, ExternalToolsService, FlowsService, FunctionsService, GraphService, PluginsService2, PredefinedDataTypesService, PurgeService, RestoreService, RuleSetsService, SearchService, ServicesService, SlugAvailabilityService, TablesService, TrashService, VariablesService, WorkloadsService, ProjectServiceService, ProjectService, ProjectsService, UiServiceService],
 })
 export class AppModule {}

@@ -1,11 +1,17 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { platformFetch, showWaiting } from '../src/platform';
+import { platformFetch, platformTimeout, showWaiting } from '../src/platform';
 
 afterEach(() => {
   delete process.env.GENARA_TIMEOUT;
 });
 
 describe('calls to the platform', () => {
+  it('wait long enough for the render of a large project, and as long as GENARA_TIMEOUT says', () => {
+    expect(platformTimeout()).toBe(240_000);
+    process.env.GENARA_TIMEOUT = '30';
+    expect(platformTimeout()).toBe(30_000);
+  });
+
   it('give up after GENARA_TIMEOUT seconds with a network error', async () => {
     process.env.GENARA_TIMEOUT = '1';
     const hang = ((_url: string, init: RequestInit) => new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(init.signal?.reason)))) as unknown as typeof fetch;

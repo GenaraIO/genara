@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
 import {
@@ -12,6 +12,9 @@ import manifestJson from '../plugin.json';
 import module from '../src/apply';
 import nestManifestJson from '@genara/nestjs/plugin.json';
 import nestModule from '@genara/nestjs/src/apply';
+import { type Issuer, startIssuer } from '../../nestjs/tests/access-cases';
+import { buildAccessSpec } from '../../nestjs/tests/access-fixture';
+import { type RunningApp, startApp } from '../../nestjs/tests/running-app';
 
 const load = (raw: unknown): PluginManifestV2 => {
   const parsed = parseManifestV2(raw);
@@ -135,5 +138,69 @@ describe('genara/swagger', () => {
   it('is deterministic (mandatory)', async () => {
     await assertDeterministic(stack());
     await assertDeterministic(stack(undefined, RESPONSE_SPEC));
+  });
+});
+
+describe('genara/swagger in an app with an access check', () => {
+  const render = async (name: string): Promise<{ setup: string; controllers: string }> => {
+    const store = new MemoryStore();
+    const result = await runStack(store, stack(undefined, buildAccessSpec() as typeof MINI_SPEC));
+    expect(result.errors).toEqual([]);
+    const root = `services/${name}/src/`;
+    const controllers = store.list().filter((path) => path.startsWith(root) && path.endsWith('.controller.ts')).map((path) => store.read(path)!);
+    return { setup: store.read(`${root}swagger.ts`)!, controllers: controllers.join('\n') };
+  };
+
+  it('lets the page send a token, and marks the routes that ask for one', async () => {
+    const { setup, controllers } = await render('orders');
+    expect(setup).toContain('    .addBearerAuth()\n    .build();');
+    // Six of the seven routes of the fixture; the seventh is public.
+    expect(controllers.match(/@ApiBearerAuth\(\)/g)).toHaveLength(6);
+    // The public route: its decorators up to the method name hold no token.
+    expect(/@ApiOperation\(\{ operationId: "listProducts" \}\)[\s\S]*?listProducts\(/.exec(controllers)![0]).not.toContain('ApiBearerAuth');
+  });
+
+  it('leaves an app without a check as it was', async () => {
+    const { setup, controllers } = await render('catalog');
+    expect(setup).not.toContain('addBearerAuth');
+    expect(controllers).not.toContain('ApiBearerAuth');
+  });
+});
+
+describe('the document of a running app', () => {
+  // The script of the page holds the whole document; Express takes a path in any case and with two slashes.
+  const DOCUMENT = ['/docs-json', '/docs-yaml', '/docs/swagger-ui-init.js', '/DOCS-JSON', '//docs-json'];
+  let issuer: Issuer;
+  let checked: RunningApp;
+  let open: RunningApp;
+
+  beforeAll(async () => {
+    const store = new MemoryStore();
+    expect((await runStack(store, stack(undefined, buildAccessSpec() as typeof MINI_SPEC))).errors).toEqual([]);
+    issuer = await startIssuer();
+    [checked, open] = await Promise.all([startApp(store, 'orders', issuer.env), startApp(store, 'catalog', {})]);
+  }, 60_000);
+  afterAll(async () => {
+    issuer?.stop();
+    await Promise.all([checked?.stop(), open?.stop()]);
+  });
+
+  const read = async (app: RunningApp, token?: string) =>
+    Promise.all(
+      DOCUMENT.map(async (path) => {
+        const answer = await fetch(app.base + path, { headers: token === undefined ? {} : { authorization: `Bearer ${token}` } });
+        return [answer.status, (await answer.text()).includes('operationId')];
+      }),
+    );
+  const all = (status: number, isShown: boolean) => DOCUMENT.map(() => [status, isShown]);
+
+  it('goes to a caller with a valid token only, by every way it leaves the app', async () => {
+    expect(await read(checked)).toEqual(all(401, false));
+    expect(await read(checked, 'no token')).toEqual(all(401, false));
+    expect(await read(checked, issuer.tokens['user'])).toEqual(all(200, true));
+  });
+
+  it('goes to anyone in an app that checks no callers', async () => {
+    expect(await read(open)).toEqual(all(200, true));
   });
 });

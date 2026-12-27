@@ -28,7 +28,6 @@ Dieses Plugin erzeugt alle drei aus EINEM Schlüssel. Die Fehlerklasse verschwin
 - Schreibt die Äquivalente von `deployment-config/state/{service-secrets.tf, oidc.tf}`:
   `random_password`, `vault_kv_secret_v2`, Lese-Policy pro Service und Policy an die K8s-Auth-Rolle.
 - ÄNDERT (wenn helm-chart da ist) dessen `values.yaml`: `workloads[].secrets` mit `remoteKey`, aus demselben Schlüssel abgeleitet.
-- Schreibt `deployment-config/state/GENESIS-CHECKLISTE.md`.
 
 ## Stateful (META-TEMPLATE §5.1) — die wichtigste Eigenschaft
 
@@ -42,12 +41,20 @@ KV-Pfade und Policy-Namen tragen den stabilen Spec-Schlüssel.
 Ein Umbenennen in der Spec erzeugt einen Migrations-Hinweis (alter Pfad, neuer Pfad, was verwaisen würde).
 Es entsteht nicht still ein neues KV neben dem alten.
 
-## Der imperative Rest (§5.3)
+## Was von außen kommt (§5.3)
 
-Das sind `bao operator init`, Shamir-Shares, Recovery-Keys und der Transit-Root-Token, die Genesis-Seeds aus `secrets.md`.
-Die Checkliste benennt jeden von außen zuzuführenden Wert.
-Zusätzlich gilt die Hausregel wörtlich: **`bao operator init`/Unseal nie unbeaufsichtigt**. Das gilt auch für generierten Code.
-Das Plugin erzeugt die Anweisung an den Menschen, nie den Aufruf.
+Das Plugin schreibt keine Aufgabenliste ins Repo (Raphael, 2026-12-27). Diese Werte liefert ein Mensch:
+
+- **Unseal-Shares und Recovery-Keys:** Menschen halten sie, nie eine Datei.
+  **`bao operator init` und Unseal laufen nie unbeaufsichtigt**, auch nicht aus einem Provisioner.
+- **Transit-Root-Token:** Solange es existiert, ist die Neuausstellung der Weg, nicht Break-Glass.
+- **`openbao_address`:** kommt als `TF_VAR_openbao_address`.
+- **Fremde Secret-Werte:** kommen als `TF_VAR_secret_values`. Was dort fehlt, erzeugt der Apply als Zufallswert.
+  Eine Datei-Variable (zum Beispiel ein PEM) steht unter `secret_values.<service>.<Dateiname>`.
+- **`registry-pull/dockerconfigjson`:** kommt ebenfalls als `TF_VAR_secret_values`. Ein erzeugter Wert meldet sich nirgends an.
+- **Pfade aus der Option `secretPaths`:** Ein anderer State-Root schreibt sie. Dieser liest sie nur.
+
+Ein Umbenennen eines Service verschiebt seinen KV-Pfad nicht. Der neue Name bekommt einen neuen Pfad, der alte behält die Werte.
 
 ## Spec-Treiber
 

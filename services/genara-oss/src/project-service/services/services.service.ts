@@ -5,11 +5,13 @@ import type { CreateEndpoint } from '../../dto/create-endpoint.dto';
 import type { CreateService } from '../../dto/create-service.dto';
 import type { DeleteQuery } from '../../dto/delete-query.dto';
 import type { EndpointView } from '../../dto/endpoint-view.dto';
+import type { FlowView } from '../../dto/flow-view.dto';
 import type { ServiceDuplicateView } from '../../dto/service-duplicate-view.dto';
 import type { ServiceView } from '../../dto/service-view.dto';
+import type { SuccessResult } from '../../dto/success-result.dto';
 import type { UpdateEndpoint } from '../../dto/update-endpoint.dto';
 import type { UpdateService } from '../../dto/update-service.dto';
-import { RecordService } from '../../history-service/record/record.service';
+import { RecordService } from '../../history-local/record/record.service';
 import { LocalDbPrismaService } from '../../local-db.prisma.service';
 import { ProjectDbPrismaService } from '../../project-db.prisma.service';
 
@@ -36,7 +38,7 @@ export class ServicesService {
     projectId: string,
     id: string,
     query: DeleteQuery,
-  ): Promise<ServiceView> {
+  ): Promise<SuccessResult> {
     return callCore('DELETE', ['project-service', projectId, 'services', id], { query });
   }
 
@@ -83,7 +85,7 @@ export class ServicesService {
     serviceId: string,
     id: string,
     query: DeleteQuery,
-  ): Promise<EndpointView> {
+  ): Promise<SuccessResult> {
     return callCore('DELETE', ['project-service', projectId, 'services', serviceId, 'endpoints', id], { query });
   }
 
@@ -116,7 +118,7 @@ export class ServicesService {
     projectId: string,
     serviceId: string,
     id: string,
-  ): Promise<unknown> {
+  ): Promise<FlowView[]> {
     return callCore('GET', ['project-service', projectId, 'services', serviceId, 'endpoints', id, 'lineage']);
   }
 }

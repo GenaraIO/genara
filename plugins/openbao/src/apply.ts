@@ -9,7 +9,6 @@ import {
   type DeliveryMode,
 } from './chart.js';
 import {
-  CHECKLIST_ENTRY,
   declarationOf,
   DECLARATION_PATH,
   OPENBAO_PROVIDERS_TF,
@@ -111,21 +110,6 @@ export default definePlugin({
       if (extended !== versions) await ctx.workspace.write(versionsPath, extended);
     }
 
-    // One checklist for the state root, appended to rather than replaced: two checklists is how
-    // one of them stops being read.
-    const checklistPath = `${STATE_ROOT}/GENESIS-CHECKLISTE.md`;
-    const existing = await ctx.workspace.read(checklistPath);
-    const entry = CHECKLIST_ENTRY(graph, registryPull, paths);
-    // Matched without the plugin's name: this file is written once, and its heading read io.genara.openbao until 2026-12.
-    if (existing === null) {
-      await ctx.workspace.write(
-        checklistPath,
-        `# Genesis checklist — state root\n\nValues this configuration NAMES and cannot produce.\n${entry}`,
-      );
-    } else if (!existing.includes('## Secrets (')) {
-      await ctx.workspace.write(checklistPath, existing + entry);
-    }
-
     for (const workload of graph.workloads) {
       if (workload.secrets.length === 0) continue;
       ctx.log(
@@ -133,5 +117,6 @@ export default definePlugin({
         `${workload.name}: ${workload.secrets.join(', ')} — KV property, env var and chart entry are the same strings`,
       );
     }
+    if (registryPull) ctx.log('info', 'registry-pull: dockerconfigjson comes from TF_VAR_secret_values; without it the apply generates a value that logs in nowhere');
   },
 });

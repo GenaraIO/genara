@@ -2,6 +2,7 @@
 
 > How to build a plugin for plugin model v2.
 > The concept behind it is in the internal notes `KONZEPT.md`, which ship with the monorepo only.
+> What a plugin has to do to work with the others is in the [plugin guide](../../docs/PLUGIN-GUIDE.md), with checklists.
 
 ## Folder layout
 

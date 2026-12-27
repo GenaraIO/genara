@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { z, type ZodType } from 'zod';
 import { getDb } from '../../db';
+import { findProjectIdBySlug, listProjectSlugs, readProjectSlug } from '../../project-slugs';
 import { readConnectionGroups } from './graph-support';
 import type { ApiRequest, ApiResponse } from './respond';
 
@@ -42,16 +43,23 @@ export function validateBody<T>(schema: ZodType<T>, body: unknown, code = 'ERR_V
   return { response: { status: 400, body: { statusCode: 400, code, details } } };
 }
 
+/** What a project is read with: its tags. */
+export const includeTags = { project_tag: { select: { tag: true }, orderBy: { tag: 'asc' } } } as const;
+
 /**
  * A path segment names a project by slug or id, or by its name when only one project has it, case ignored: as
  * `genara model --project` takes it. Live projects, or those in the trash.
  */
 export async function findProjectByKey(key: string, deleted = false) {
   const live = deleted ? { not: null } : null;
-  const exact = await getDb().project.findFirst({ where: { OR: [{ slug: key }, { id: key }], deleted_at: live } });
-  if (exact) return exact;
+  const bySlug = await findProjectIdBySlug(key);
+  const exact = await getDb().project.findFirst({ where: { id: { in: bySlug ? [bySlug, key] : [key] }, deleted_at: live }, include: includeTags });
+  if (exact) return { ...exact, slug: await readProjectSlug(exact.id) };
   const wanted = key.toLowerCase();
-  const named = (await getDb().project.findMany({ where: { deleted_at: live } })).filter((row) => row.slug.toLowerCase() === wanted || row.name.toLowerCase() === wanted);
+  const slugs = await listProjectSlugs();
+  const named = (await getDb().project.findMany({ where: { deleted_at: live }, include: includeTags }))
+    .map((row) => ({ ...row, slug: slugs.get(row.id) ?? row.id }))
+    .filter((row) => row.slug.toLowerCase() === wanted || row.name.toLowerCase() === wanted);
   return named.length === 1 ? named[0]! : null;
 }
 

@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/prisma",
-  "version": "4.28.1",
+  "version": "4.31.0",
   "displayName": "Prisma",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -42,9 +42,9 @@
   ],
   "dependencies": {},
   "extends": {
-    "genara/nestjs": ">=0.7.0 <0.19.0",
+    "genara/nestjs": ">=0.7.0 <0.23.0",
     "genara/postgresql": "^2.17.0",
-    "genara/sqlite": ">=0.1.0 <0.8.0",
+    "genara/sqlite": ">=0.1.0 <0.10.0",
     "genara/gitlab-ci-yml": "^1.7.0"
   },
   "compatibleWith": {},

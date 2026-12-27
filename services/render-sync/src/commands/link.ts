@@ -7,16 +7,22 @@ import { link } from '../handlers/link.js';
 export function register(program: Command): void {
   commandFor(program, ["link"])
     .description("choose the platform project this folder renders")
-    .addHelpText('after', "\nWrites .genara/project.json with the project and the services this folder renders, if named. genara run and genara watch then pull its renders, genara model edits it. Once per folder; the folder of a local project is refused, since a project lives local or on the platform. --list shows the projects.\n\nExamples:\n  genara link\n  genara link --list --json\n  genara link shop\n  genara link shop svc-1 svc-2")
+    .addHelpText('after', "\nWrites .genara/project.json; genara pull, watch and model then work on that project. In the folder of a local project it offers to move it: a new project on the platform, the folder linked to it, the local one in the trash. --move does so without a question.\n\nExamples:\n  genara link\n  genara link --list --json\n  genara link shop\n  genara link shop svc-1 svc-2\n  genara link --move --organization acme")
     .argument("[project]", "project slug or id")
     .argument("[service]", "service ids this folder renders, comma-separated")
     .option("--list", "list the projects instead")
+    .option("--move", "move the local project of this folder to the platform, without a question")
+    .option("--slug <slug>", "with a move, the slug on the platform (default the next free one)")
+    .option("--organization <organization>", "with a move, slug or id of the organization that owns the project (default you)")
     .action(async (...values: unknown[]) => {
       const options = (values[2] ?? {}) as Record<string, unknown>;
       const args = {
       "project": values[0],
       "service": values[1],
       "list": options["list"],
+      "move": options["move"],
+      "slug": options["slug"],
+      "organization": options["organization"],
       } as LinkArgs;
       await link(args);
     });

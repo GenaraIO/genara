@@ -43,7 +43,7 @@ export default function PluginDialogs({
   const { data: tools = [] } = useExternalTools(projectId);
   const { data: databaseRows = [] } = useResources(projectId, "databases");
   const { data: dataTypes = [] } = useDataTypes(projectId);
-  const { save, isPendingFor } = actions;
+  const { save, remove, isPendingFor } = actions;
 
   const scopeServices = useMemo(
     () =>
@@ -95,10 +95,10 @@ export default function PluginDialogs({
           dependents={enabledDependentsOf(catalog, removalPlugin.manifest.id)}
           isRemoving={isPendingFor(removalPlugin.manifest.id)}
           onCancel={onCloseRemoval}
-          onConfirm={async (choice) => {
-            const ok = await save(
+          onConfirm={async (keep) => {
+            const ok = await remove(
               removalPlugin.manifest.id,
-              { enabled: false, ...choice },
+              keep,
               t("dialogs.removed", { name: removalPlugin.manifest.displayName ?? removalPlugin.manifest.id }),
             );
             if (ok) {

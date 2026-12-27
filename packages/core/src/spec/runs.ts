@@ -63,7 +63,7 @@ function buildLog(result: RenderToFolderResult, pluginVersions: Record<string, s
 }
 
 async function readPinnedVersions(projectId: string): Promise<Record<string, string>> {
-  const rows = await getDb().pluginInstallation.findMany({ where: { project_id: projectId, enabled: true } });
+  const rows = await getDb().pluginInstallation.findMany({ where: { project_id: projectId } });
   return Object.fromEntries(rows.map((row) => [row.plugin_id, row.version]));
 }
 

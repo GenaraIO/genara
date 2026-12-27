@@ -1,7 +1,11 @@
 import { resolveServiceEndpoints, type PathSegment, type ResolvedDataType, type ResolvedEndpoint, type ResolvedResponse } from '@genara-io/plugin-sdk';
 import { formatPythonDocstring, formatPythonString, PYTHON, PYTHON_VOCABULARY } from '@genara-io/plugin-sdk/declaration';
 import { createPythonWriter, type PythonWriter } from '@genara-io/plugin-sdk/writer';
+import { writeAccessOption } from './access-control';
+import { type Calls, listNeeds, writeCalls } from './calls.js';
+import type { RouteAccess } from './route-access.js';
 import type { Spec } from './spec';
+import { listRouteValues } from './values.js';
 
 // The forward direction of the spec-importer's FastAPI adapter: every slot is written in the one
 // form the importer reads back into the same slot.
@@ -16,10 +20,23 @@ const SLOTS = [
   { slot: 'body', parameter: 'body' },
 ] as const;
 
-/** A handler parameter: a plain `str` without a class, the model itself without a marker. */
-type Parameter = { name: string; className?: string; marker?: Marker };
+/** A handler parameter: a plain `str` without a class, the model itself without a marker; `argument` goes into the marker. */
+export type Parameter = {
+  name: string;
+  className?: string;
+  marker?: Marker;
+  argument?: string;
+  /** The part of the request a data type stands for. */
+  slot?: 'path' | (typeof SLOTS)[number]['slot'];
+  /** The name in the path of the model, where the parameter is a text of it. */
+  source?: string;
+};
 
-type RoutePlan = { endpoint: ResolvedEndpoint; functionName: string; method: string; route: string; parameters: Parameter[] };
+/** FastAPI reads a header `trace_id` as `trace-id` unless told not to; the clients send the name the model has. */
+const keepUnderscores = (dataType: ResolvedDataType): Pick<Parameter, 'argument'> =>
+  dataType.fields.some((field) => field.name.includes('_')) ? { argument: 'convert_underscores=False' } : {};
+
+export type RoutePlan = { endpoint: ResolvedEndpoint; functionName: string; method: string; route: string; parameters: Parameter[] };
 
 // The APIRouter decorator per spec method; anything else has no FastAPI route.
 const METHODS: Readonly<Record<string, string>> = {
@@ -42,8 +59,7 @@ function pickMethod(endpoint: ResolvedEndpoint): string {
  * `customers/:id` -> `/customers/{id}` plus the names, made valid and distinct as Python parameters:
  * `:a-b` next to `:a_b`, or a repeated `:x`, gets the numbered form.
  */
-export function buildRoutePath(path: PathSegment[]): { route: string; names: string[] } {
-  const taken = new Set<string>();
+export function buildRoutePath(path: PathSegment[], taken = new Set<string>()): { route: string; names: string[] } {
   const names: string[] = [];
   const segments = path.map((segment) => {
     if ('text' in segment) return segment.text;
@@ -66,18 +82,19 @@ const readClassName = (dataType: ResolvedDataType | undefined): string | undefin
 function planPathParameters(endpoint: ResolvedEndpoint, names: string[], taken: Set<string>): Parameter[] {
   const model = readClassName(endpoint.inputs.path);
   const covered = new Set(model === undefined ? [] : endpoint.inputs.path!.fields.map((field) => PYTHON.propertyName(field.name)));
-  const parameters: Parameter[] = names.filter((name) => !covered.has(name)).map((name) => ({ name }));
+  const sources = endpoint.path.flatMap((segment) => ('text' in segment ? [] : [segment.param]));
+  const parameters: Parameter[] = names.map((name, index) => ({ name, source: sources[index]! })).filter(({ name }) => !covered.has(name));
   if (model === undefined) return parameters;
-  return [...parameters, { name: PYTHON.uniqueName('path', taken), className: model, marker: 'Depends' }];
+  return [...parameters, { name: PYTHON.uniqueName('path', taken), className: model, marker: 'Depends', slot: 'path' }];
 }
 
-function planSlotParameters(endpoint: ResolvedEndpoint, taken: Set<string>): Parameter[] {
-  const parameters: Parameter[] = [];
+function planSlotParameters(endpoint: ResolvedEndpoint, taken: Set<string>): (Parameter & { slot: NonNullable<Parameter['slot']> })[] {
+  const parameters: (Parameter & { slot: NonNullable<Parameter['slot']> })[] = [];
   for (const slot of SLOTS) {
     const className = readClassName(endpoint.inputs[slot.slot]);
     if (className === undefined) continue;
     const marker = 'marker' in slot ? slot.marker : undefined;
-    parameters.push({ name: PYTHON.uniqueName(slot.parameter, taken), className, ...(marker ? { marker } : {}) });
+    parameters.push({ slot: slot.slot, name: PYTHON.uniqueName(slot.parameter, taken), className, ...(marker ? { marker } : {}), ...(marker === 'Header' ? keepUnderscores(endpoint.inputs[slot.slot]!) : {}) });
   }
   return parameters;
 }
@@ -96,7 +113,7 @@ function writeParameter(parameter: Parameter, file: PythonWriter): string {
   if (parameter.marker === 'Depends') file.use('typing', 'Annotated');
   const typeName = file.use('app.schemas', parameter.className);
   if (parameter.marker === undefined) return `${parameter.name}: ${typeName}`;
-  return `${parameter.name}: ${file.use('typing', 'Annotated')}[${typeName}, ${file.use('fastapi', parameter.marker)}()]`;
+  return `${parameter.name}: ${file.use('typing', 'Annotated')}[${typeName}, ${file.use('fastapi', parameter.marker)}(${parameter.argument ?? ''})]`;
 }
 
 // An import of the vocabulary, "from datetime import datetime": the module and the name.
@@ -110,12 +127,33 @@ function writePredefined(name: string, file: PythonWriter): string | undefined {
   return parsed === null ? mapping.type : file.use(parsed[1]!, parsed[2]!);
 }
 
-function writeResponse(response: ResolvedResponse | undefined, file: PythonWriter): string | undefined {
-  if (response === undefined) return undefined;
-  const className = readClassName(response.dataType);
-  const name = response.dataType.isPredefined ? writePredefined(response.dataType.name, file) : className === undefined ? undefined : file.use('app.schemas', className);
-  if (name === undefined) return undefined;
-  return response.isArray ? `list[${name}]` : name;
+/** The Python name of a data type, with its import; undefined for a predefined one Python has none for. */
+export const writeDataType = (dataType: ResolvedDataType, file: PythonWriter): string | undefined =>
+  dataType.isPredefined ? writePredefined(dataType.name, file) : file.use('app.schemas', PYTHON.typeName(dataType.name));
+
+export function writeResponse(response: ResolvedResponse | undefined, file: PythonWriter): string | undefined {
+  const name = response && writeDataType(response.dataType, file);
+  return name === undefined || !response?.isArray ? name : `list[${name}]`;
+}
+
+/** The names of the handlers of a service, given over all its endpoints. */
+export function listHandlerNames(endpoints: ResolvedEndpoint[], used = new Set<string>(['router'])): Map<ResolvedEndpoint, string> {
+  return new Map(endpoints.map((endpoint) => [endpoint, PYTHON.uniqueName(PYTHON.functionName(endpoint.name, 'route'), used)]));
+}
+
+/** What a client passes to an endpoint: the parameters of its method, a value per name in the path, and the other slots. */
+export function planCall(endpoint: ResolvedEndpoint): { parameters: Parameter[]; pathValues: string[]; slots: { slot: string; name: string }[] } {
+  const taken = new Set(['self']);
+  const { names } = buildRoutePath(endpoint.path, taken);
+  const path = planPathParameters(endpoint, names, taken);
+  const model = path.find((parameter) => parameter.marker === 'Depends')?.name;
+  const plain = new Set(path.filter((parameter) => parameter.name !== model).map((parameter) => parameter.name));
+  const slots = planSlotParameters(endpoint, taken);
+  return {
+    parameters: [...path, ...slots],
+    pathValues: names.map((name) => (plain.has(name) ? name : `${model}.${name}`)),
+    slots: slots.map((parameter) => ({ slot: parameter.slot, name: parameter.name })),
+  };
 }
 
 /** The success response is the return type; every other status with a model goes into `responses=`. */
@@ -133,30 +171,44 @@ function writeResponses(endpoint: ResolvedEndpoint, file: PythonWriter): { retur
   return { returns: returns ?? 'None', options };
 }
 
-function writeRoute(plan: RoutePlan, file: PythonWriter): void {
+/** `calls` puts what the handler calls behind its own parameters, and a line per call into its body. */
+function writeRoute(plan: RoutePlan, file: PythonWriter, access: RouteAccess | undefined, calls: Calls | undefined): void {
   const { endpoint, functionName, method, route } = plan;
-  const parameters = plan.parameters.map((parameter) => writeParameter(parameter, file));
+  const key = `endpoint:${endpoint.id}`;
+  const fields = calls?.routeFields.get(plan);
+  const parameters = [
+    ...plan.parameters.map((parameter) => writeParameter(parameter, file)),
+    ...(calls ? listNeeds(calls, key).map((dependency) => `${fields!.get(dependency)}: ${dependency.write(file)}`) : []),
+  ];
   const { returns, options } = writeResponses(endpoint, file);
+  const allowed = access && writeAccessOption(access, file);
+  if (allowed !== undefined) options.unshift(allowed);
 
   file.line().line();
   file.wrap(`@router.${method}(`, [formatPythonString(route), `operation_id=${formatPythonString(endpoint.name)}`, ...options], ')');
   file.wrap(`async def ${functionName}(`, parameters, `) -> ${returns}:`);
   file.indent(() => {
-    // A docstring is a whole body in Python: the handler is empty and nothing has to go before the code comes.
+    // A docstring is a whole body in Python: a handler without calls is empty and nothing has to go before the code comes.
     file.line(formatPythonDocstring(endpoint.description || `Serves ${endpoint.method} ${route}.`, ''));
+    if (!calls) return;
+    // A parameter can have the name of another handler, which it then hides.
+    const bound = new Set([...plan.parameters.map(({ name }) => name), ...fields!.values()]);
+    writeCalls(file, calls, key, listRouteValues(calls.typing, plan), { depth: 1, fields: fields!, bound, nameRoute: (callee) => (bound.has(callee.functionName) ? undefined : callee.functionName) });
   });
 }
 
-/** `app/routes.py`: one handler per endpoint, empty but for its docstring. */
-export function renderRoutes(spec: Spec, serviceId: string): string {
-  const used = new Set<string>(['router']);
-  const plans = resolveServiceEndpoints(spec, serviceId).map((endpoint) =>
-    planRoute(endpoint, PYTHON.uniqueName(PYTHON.functionName(endpoint.name, 'route'), used)),
-  );
+/** The handlers of a service, one per endpoint. */
+export const planRoutes = (spec: Spec, serviceId: string): RoutePlan[] => [...listHandlerNames(resolveServiceEndpoints(spec, serviceId))].map(([endpoint, name]) => planRoute(endpoint, name));
 
+/** `app/routes.py`: one handler per endpoint with a docstring and its calls; `access` says who may call each, in a service that checks it. */
+export function renderRoutes(plans: RoutePlan[], access?: ReadonlyMap<string, RouteAccess>, calls?: Calls): string {
   // A handler or parameter named like an import would shadow it; the import gives way.
-  const file = createPythonWriter().declare(...used, ...plans.flatMap((plan) => plan.parameters.map((parameter) => parameter.name)));
+  const names = plans.flatMap((plan) => [
+    ...plan.parameters.map((parameter) => parameter.name),
+    ...(calls ? listNeeds(calls, `endpoint:${plan.endpoint.id}`).map((dependency) => calls.routeFields.get(plan)!.get(dependency)!) : []),
+  ]);
+  const file = createPythonWriter().declare('router', ...plans.map((plan) => plan.functionName), ...names);
   file.line(`router = ${file.use('fastapi', 'APIRouter')}()`);
-  for (const plan of plans) writeRoute(plan, file);
+  for (const plan of plans) writeRoute(plan, file, access?.get(plan.endpoint.id), calls);
   return file.toString();
 }

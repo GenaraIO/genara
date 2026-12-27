@@ -48,7 +48,7 @@ describe('the initial value of a plugin option', () => {
     const project = await createTestProject('Old');
     const now = new Date();
     await getDb().pluginInstallation.create({
-      data: { id: 'old-nestjs', project_id: project.id, plugin_id: PLUGIN, version: '0.12.0', enabled: false, config: {}, service_ids: [], cron_job_ids: [], database_ids: [], tool_ids: [], created_at: now, updated_at: now },
+      data: { id: 'old-nestjs', project_id: project.id, plugin_id: PLUGIN, version: '0.12.0', config: {}, created_at: now, updated_at: now },
     });
     expect(await optionsOf(project.slug, { enabled: true })).toEqual({});
     expect(await optionsOf(project.slug, { config: { options: { readiness: false } } })).toEqual({ readiness: false });

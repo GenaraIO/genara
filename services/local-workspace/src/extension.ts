@@ -12,14 +12,15 @@ import { openBrowser } from '../../../packages/cli-kit/src/browser';
 import { assertFolderFree, readFolderProject, resolveProjectFolder } from '../../../packages/core/src/project-folder';
 import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
 import { serveApiLines } from './local-api';
-import { backendOf, findProjectRoot, readCredentials, readProjectState, type Credentials } from '../../../packages/core/src/config';
+import { backendOf, findProjectRoot, readCredentials, readProjectState, requireCredentials, type Credentials } from '../../../packages/core/src/config';
 import { DEFAULT_API_BASE, fetchProject } from '../../../packages/cli-kit/src/platform';
 import { findLocalProjectId, importLocalProject, initLocalProject, prepareFolderProject, renderLocalProject } from './local-project';
 import { watchProjectChanges } from '../../../packages/core/src/sync/changes';
+import { formatMoved, moveProject, planMove, type MovePlan } from './move';
 import { findAppDir, findBuiltServer, findNodeBinary, linkExternals, useBuiltApp } from './server-process';
 
 // The local side of Genara: the web app, the local database, and local projects. The other extensions reach the
-// database through the hidden commands `studio api` and `studio render-project`, so only this package carries it.
+// database through the hidden commands `studio api`, `studio render-project` and `studio move-project`, so only this package carries it.
 
 /** The address a person opens: a wildcard host is reached on localhost. */
 export const studioAddress = (host: string, port: string): string => `http://${['0.0.0.0', '::', ''].includes(host) ? 'localhost' : host.includes(':') ? `[${host}]` : host}:${port}`;
@@ -58,7 +59,7 @@ export const isPortFree = (host: string, port: number): Promise<boolean> =>
 /** Whether a Genara Studio answers at the address: its project API names the folder new projects go into. */
 export async function isGenaraStudio(url: string): Promise<boolean> {
   try {
-    const answer = await fetch(`${url}/api/project/defaults`, { signal: AbortSignal.timeout(2000) });
+    const answer = await fetch(`${url}/api/project-local/defaults`, { signal: AbortSignal.timeout(2000) });
     const body = (await answer.json()) as { folderRoot?: unknown };
     return answer.ok && typeof body.folderRoot === 'string';
   } catch {
@@ -207,6 +208,31 @@ export function formatCreated(project: { name: string; slug: string; folder: str
     '  genara pull                          the code, into the folder',
     '  genara studio                        all of it in the web app',
   ];
+}
+
+/** What is about to leave the computer, shown before the question. */
+export const formatMovePlan = (plan: MovePlan, apiBase: string): string[] => [
+  `  Project    ${plan.name}${plan.slug ? ` (slug ${plan.slug})` : ''}`,
+  `  Folder     ${plan.folder}`,
+  `  Owner      ${plan.organization?.handle ?? 'you'}`,
+  `  Platform   ${apiBase}`,
+  ...(plan.emptyVariables.length > 0 ? [`  Values to enter there: ${plan.emptyVariables.join(', ')}`] : []),
+  '  The local project goes to the trash. Its history does not come along.',
+];
+
+export async function runMoveProject(flags: Flags): Promise<void> {
+  useBuiltApp();
+  const project = readFlag(flags, 'project');
+  if (!project) throw new CliError('usage', 'studio move-project needs --project <slug>');
+  const credentials = requireCredentials();
+  const plan = await planMove({ project, slug: readFlag(flags, 'slug'), organization: readFlag(flags, 'organization') }, credentials);
+  if (flags.plan === true) {
+    const lines = formatMovePlan(plan, credentials.apiBase);
+    printOutput(flags, { name: plan.name, folder: plan.folder, lines }, lines);
+    return;
+  }
+  const result = await moveProject(credentials, plan);
+  printOutput(flags, { ...result, lines: formatMoved(result) }, formatMoved(result));
 }
 
 export async function runApi(): Promise<void> {

@@ -10,6 +10,7 @@ import {
 
 import { CanDelete } from '../../dto/can-delete.dto';
 import { CreateEnum } from '../../dto/create-enum.dto';
+import { EnumView } from '../../dto/enum-view.dto';
 import { UpdateEnum } from '../../dto/update-enum.dto';
 import { EnumsService } from './enums.service';
 
@@ -18,7 +19,7 @@ export class EnumsController {
   constructor(private readonly enums: EnumsService) {}
 
   @Get('/:projectId/enums')
-  listEnums(@Param('projectId') projectId: string): Promise<unknown> {
+  listEnums(@Param('projectId') projectId: string): Promise<EnumView[]> {
     return this.enums.listEnums(projectId);
   }
 
@@ -26,7 +27,7 @@ export class EnumsController {
   createEnum(
     @Param('projectId') projectId: string,
     @Body() body: CreateEnum,
-  ): Promise<unknown> {
+  ): Promise<EnumView> {
     return this.enums.createEnum(projectId, body);
   }
 
@@ -34,7 +35,7 @@ export class EnumsController {
   getEnum(
     @Param('projectId') projectId: string,
     @Param('id') id: string,
-  ): Promise<unknown> {
+  ): Promise<EnumView> {
     return this.enums.getEnum(projectId, id);
   }
 
@@ -42,7 +43,7 @@ export class EnumsController {
   deleteEnum(
     @Param('projectId') projectId: string,
     @Param('id') id: string,
-  ): Promise<unknown> {
+  ): Promise<EnumView> {
     return this.enums.deleteEnum(projectId, id);
   }
 
@@ -51,7 +52,7 @@ export class EnumsController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
     @Body() body: UpdateEnum,
-  ): Promise<unknown> {
+  ): Promise<EnumView> {
     return this.enums.updateEnum(projectId, id, body);
   }
 

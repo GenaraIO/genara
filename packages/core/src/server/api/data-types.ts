@@ -3,7 +3,8 @@ import { collectEnumFieldIssues, detectInheritanceCycle, type EnumDefinition } f
 import { getDb } from '../../db';
 import { recordVersion, transact } from '../../history';
 import { isPredefinedType, PREDEFINED_TYPES } from '../../modeling/predefined';
-import { buildDataTypeView, buildEndpointView } from '../../modeling/views';
+import { enumKinds } from '../../modeling/enum-values';
+import { buildDataTypeView, buildEndpointView, buildFunctionView } from '../../modeling/views';
 import { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { createDataTypeRequestSchema, updateDataTypeSchema, type DataTypeField } from '../../schemas/data-type';
 import { created, notFound, ok, refused, type ApiRequest, type ApiResponse } from './respond';
@@ -47,7 +48,7 @@ async function findBrokenEnumFields(projectId: string, fields: DataTypeField[]):
   const named = fields.filter((field) => field.enumId || field.enumValues);
   if (named.length === 0) return null;
   const rows = await getDb().enumDefinition.findMany({ where: { project_id: projectId }, select: { id: true, name: true, kind: true, members: true } });
-  const enums = Object.fromEntries(rows.map((row) => [row.id, { name: row.name, kind: row.kind as EnumDefinition['kind'], members: row.members as EnumDefinition['members'] }]));
+  const enums = Object.fromEntries(rows.map((row) => [row.id, { name: row.name, kind: enumKinds.toValue(row.kind), members: row.members as EnumDefinition['members'] }]));
   const broken = named.filter(
     (field) =>
       collectEnumFieldIssues(
@@ -88,11 +89,6 @@ async function syncFields(tx: Tx, projectId: string, parentId: string, fields: D
   }
   const ruleSetIds = [...new Set(fields.flatMap((field) => (field.ruleSetId ? [field.ruleSetId] : [])))];
   if (ruleSetIds.length > 0 && (await tx.ruleSet.count({ where: { project_id: projectId, id: { in: ruleSetIds } } })) !== ruleSetIds.length) return failure(400, 'ERR_RULE_SET_NOT_FOUND');
-  // A relation gives each side a name for the other; a field of that name would make the specification invalid.
-  const relations = await tx.relation.findMany({ where: { project_id: projectId, OR: [{ from_data_type_id: parentId }, { to_data_type_id: parentId }] } });
-  const taken = new Set(relations.flatMap((row) => [...(row.from_data_type_id === parentId ? [row.from_field_name] : []), ...(row.to_data_type_id === parentId ? [row.to_field_name] : [])]));
-  const clash = fields.findIndex((field) => taken.has(field.name));
-  if (clash >= 0) return refused(`fields.${clash}.name`, 'ERR_FIELD_NAME_DUPLICATE');
   await tx.field.deleteMany({ where: { parent_data_type_id: parentId, name: { notIn: fields.map((field) => field.name) } } });
   const base = Date.now();
   for (const [index, { field, type }] of resolved.entries()) {
@@ -154,12 +150,16 @@ async function listDataTypes(project: ProjectRow): Promise<ApiResponse> {
   return ok(rows.map(buildDataTypeView));
 }
 
-// For each data type the names of what uses it: services through their endpoints, and types through their fields.
+// For each data type the names of what uses it: services through their endpoints, types through their fields or their base, events through their payload, functions through what they take and give.
 async function readReferences(project: ProjectRow): Promise<ApiResponse> {
   const db = getDb();
-  const [endpoints, fields] = await Promise.all([
+  const [types, endpoints, fields, events, derivations, functions] = await Promise.all([
+    db.dataType.findMany({ where: { project_id: project.id }, select: { id: true } }),
     db.endpoint.findMany({ where: { project_id: project.id }, include: { service: { select: { name: true } }, endpoint_response_association: { select: { data_type_id: true } } } }),
     db.field.findMany({ where: { project_id: project.id }, select: { data_type_id: true, parent_data_type_id: true, data_type: { select: { name: true } } } }),
+    db.event.findMany({ where: { project_id: project.id }, select: { name: true, payload_data_type_id: true } }),
+    db.derivation.findMany({ where: { project_id: project.id }, select: { base_data_type_id: true, data_type: { select: { name: true } } } }),
+    db.serviceFunction.findMany({ where: { project_id: project.id }, select: { name: true, input_data_type_id: true, output_data_type_id: true } }),
   ]);
   const usage: Record<string, Set<string>> = {};
   for (const endpoint of endpoints) {
@@ -169,7 +169,12 @@ async function readReferences(project: ProjectRow): Promise<ApiResponse> {
   for (const field of fields) {
     if (field.parent_data_type_id !== field.data_type_id) (usage[field.data_type_id] ??= new Set()).add(field.data_type.name);
   }
-  return ok(Object.fromEntries(Object.entries(usage).map(([id, names]) => [id, [...names]])));
+  for (const event of events) (usage[event.payload_data_type_id] ??= new Set()).add(event.name);
+  for (const derivation of derivations) (usage[derivation.base_data_type_id] ??= new Set()).add(derivation.data_type.name);
+  for (const row of functions) for (const id of [row.input_data_type_id, row.output_data_type_id]) if (id) (usage[id] ??= new Set()).add(row.name);
+  // Only the project's own types have an id; a predefined one goes by its name and is used everywhere.
+  const own = new Set(types.map((row) => row.id));
+  return ok(Object.entries(usage).filter(([id]) => own.has(id)).map(([id, names]) => ({ dataTypeId: id, usedBy: [...names] })));
 }
 
 async function createDataType(project: ProjectRow, request: ApiRequest): Promise<ApiResponse> {
@@ -231,16 +236,19 @@ async function updateDataType(project: ProjectRow, id: string, request: ApiReque
   return 'status' in outcome ? outcome : ok(buildDataTypeView(outcome));
 }
 
+const findFunctionsUsing = (db: Tx, projectId: string, id: string) =>
+  db.serviceFunction.findMany({ where: { project_id: projectId, OR: [{ input_data_type_id: id }, { output_data_type_id: id }] }, orderBy: { created_at: 'asc' } });
+
 // Covers every key that can point at a data type; a type's own bases do not block it, its derivation rows go with it.
 async function readCanDelete(project: ProjectRow, id: string): Promise<CanDelete> {
   const db = getDb();
-  const [fields, endpoints, events, responses, derived, relations] = await Promise.all([
+  const [fields, endpoints, events, responses, derived, functions] = await Promise.all([
     db.field.findMany({ where: { project_id: project.id, data_type_id: id, is_predefined_data_type: false, parent_data_type_id: { not: id } }, select: { id: true, name: true, data_type: { select: { name: true } } } }),
     db.endpoint.findMany({ where: { project_id: project.id, OR: ENDPOINT_COLUMNS.map((column) => ({ [column]: id })) }, select: { id: true, name: true, method: true, path: true } }),
     db.event.findMany({ where: { project_id: project.id, payload_data_type_id: id }, select: { id: true, name: true } }),
     db.endpointResponseAssociation.findMany({ where: { project_id: project.id, data_type_id: id }, select: { endpoint: { select: { id: true, name: true, method: true, path: true } } } }),
     db.derivation.findMany({ where: { project_id: project.id, base_data_type_id: id }, select: { data_type: { select: { id: true, name: true } } } }),
-    db.relation.findMany({ where: { project_id: project.id, OR: [{ from_data_type_id: id }, { to_data_type_id: id }] }, include: { data_type: { select: { name: true } }, data_type_by_to_data_type_id: { select: { name: true } } } }),
+    findFunctionsUsing(db, project.id, id),
   ]);
   const connected = await findConnectionGroups(project.id, events.map((event) => event.id));
   const describeEndpoint = (row: { name: string; method: string; path: string }) => `${row.method} ${row.path} (${row.name})`;
@@ -250,18 +258,26 @@ async function readCanDelete(project: ProjectRow, id: string): Promise<CanDelete
     { type: 'event', label: 'Events', items: events.map((row) => ({ id: row.id, label: row.name })) },
     { type: 'endpoint-response', label: 'Endpoint responses', items: responses.map((row) => ({ id: row.endpoint.id, label: describeEndpoint(row.endpoint) })) },
     { type: 'derived-data-type', label: 'Data types derived from this one', items: derived.map((row) => ({ id: row.data_type.id, label: row.data_type.name })) },
-    { type: 'relation', label: 'Relations', items: relations.map((row) => ({ id: row.id, label: `${row.data_type.name}.${row.from_field_name} → ${row.data_type_by_to_data_type_id.name}.${row.to_field_name}` })) },
+    { type: 'function', label: 'Functions', items: functions.map((row) => ({ id: row.id, label: row.name })) },
     ...connected,
   ]);
 }
 
-// Cuts every reference, then deletes the type: events with this payload go, fields of other types and endpoint links are cut, each change written to the history.
+// Cuts every reference, then deletes the type: events with this payload go, fields of other types and the links of endpoints and functions are cut, each change written to the history.
 async function deleteCuttingReferences(projectId: string, id: string, name: string): Promise<void> {
   await transact(async (tx) => {
     const events = await tx.event.findMany({ where: { project_id: projectId, payload_data_type_id: id }, select: { id: true, name: true } });
     await cutElements(tx, projectId, events.map((event) => event.id));
     for (const event of events) recordVersion(tx, { projectId, entityType: 'EVENT', entityId: event.id, entityName: event.name, action: 'DELETED', state: null });
     await tx.event.deleteMany({ where: { project_id: projectId, payload_data_type_id: id } });
+
+    for (const fn of await findFunctionsUsing(tx, projectId, id)) {
+      const saved = await tx.serviceFunction.update({
+        where: { id: fn.id },
+        data: { ...(fn.input_data_type_id === id ? { input_data_type_id: null } : {}), ...(fn.output_data_type_id === id ? { output_data_type_id: null } : {}), updated_at: new Date() },
+      });
+      recordVersion(tx, { projectId, entityType: 'FUNCTION', entityId: fn.id, entityName: fn.name, action: 'UPDATED', state: buildFunctionView(saved) });
+    }
 
     const cutFields = await tx.field.findMany({ where: { project_id: projectId, data_type_id: id, parent_data_type_id: { not: id } }, select: { parent_data_type_id: true } });
     await tx.field.deleteMany({ where: { project_id: projectId, data_type_id: id, parent_data_type_id: { not: id } } });

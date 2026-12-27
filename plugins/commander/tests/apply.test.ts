@@ -4,7 +4,7 @@ import { describe, expect, test } from 'bun:test';
 import type { Command } from 'commander';
 import { MemoryStore } from '@genara-io/engine';
 import { assertDeterministic, runStack, workloadsOf } from '@genara-io/plugin-testing';
-import { SPEC, stack } from './fixture';
+import { connect, SPEC, stack } from './fixture';
 
 const render = async (specData = SPEC) => {
   const store = new MemoryStore();
@@ -40,11 +40,11 @@ describe('a command line service', () => {
   test('an empty scope writes no command line service', async () => {
     const store = await render({ ...SPEC, plugins: [{ ...(SPEC.plugins as unknown as object[])[0]!, serviceIds: [] }] as never });
     expect(store.read('services/tool-cli/package.json')).toBeNull();
-    expect(store.read('services/shop-cli/package.json')).not.toBeNull();
+    expect(store.read('services/shop-cli/package.json')).toBeNull();
   });
 });
 
-describe('a REST client group', () => {
+describe('a service whose function calls another service', () => {
   test('maps collection, item and action routes to nouns and verbs', async () => {
     const store = await render();
     const files = store.list().filter((path) => path.startsWith('services/shop-cli/src/commands/')).sort();
@@ -69,7 +69,7 @@ describe('a REST client group', () => {
   });
 
   test('a prefix gives one executable per first word', async () => {
-    const plugins = [{ ...(SPEC.plugins as unknown as object[])[0]!, configuration: { rules: {}, options: { clients: [{ name: 'shop-cli', serviceIds: ['api'] }], binPrefix: 'shop' } } }];
+    const plugins = [{ ...(SPEC.plugins as unknown as object[])[0]!, configuration: { rules: {}, options: { binPrefix: 'shop' } } }];
     const store = await render({ ...SPEC, plugins } as never);
     expect(JSON.parse(store.read('services/shop-cli/package.json')!).bin).toEqual({ 'shop-orders': 'dist/bin/orders.js', 'shop-shops': 'dist/bin/shops.js' });
     expect(store.read('services/shop-cli/src/bin/orders.ts')).toContain('await run(["orders", ...process.argv.slice(2)]);');
@@ -78,7 +78,7 @@ describe('a REST client group', () => {
 
 describe('options', () => {
   test('the dispatcher is the prefix itself; a variant is a second client under one more word', async () => {
-    const options = { clients: [{ name: 'shop-cli', serviceIds: ['api'] }], binPrefix: 'shop', dispatcher: 'tool-cli', variants: ['shop-cloud=shop-cli:cloud'] };
+    const options = { binPrefix: 'shop', dispatcher: 'tool-cli', variants: ['shop-cloud=shop-cli:cloud'] };
     const plugins = [{ ...(SPEC.plugins as unknown as object[])[0]!, configuration: { rules: {}, options } }];
     const store = await render({ ...SPEC, plugins } as never);
     expect(JSON.parse(store.read('services/tool-cli/package.json')!).bin).toEqual({ shop: 'dist/main.js' });
@@ -90,8 +90,8 @@ describe('options', () => {
     expect(store.read('services/shop-cloud/src/transport.ts')).toContain('SHOP_CLOUD_API_URL');
   });
 
-  test('a variant named as its group puts the group itself under the word; the other variants are unchanged', async () => {
-    const options = { clients: [{ name: 'shop-cli', serviceIds: ['api'] }], binPrefix: 'shop', dispatcher: 'tool-cli', variants: ['shop-cli=shop-cli:local', 'shop-cloud=shop-cli:cloud'] };
+  test('a variant named as its client puts that client under the word; the other variants are unchanged', async () => {
+    const options = { binPrefix: 'shop', dispatcher: 'tool-cli', variants: ['shop-cli=shop-cli:local', 'shop-cloud=shop-cli:cloud'] };
     const plugins = [{ ...(SPEC.plugins as unknown as object[])[0]!, configuration: { rules: {}, options } }];
     const store = await render({ ...SPEC, plugins } as never);
     expect(JSON.parse(store.read('services/shop-cli/package.json')!).bin).toEqual({ 'shop-local': 'dist/bin/local.js' });
@@ -108,7 +108,7 @@ describe('workloads', () => {
       workloads: workloadsOf(groups),
       services: { ...SPEC.services, srv: { id: 'srv', name: 'tool-serve', baseUrl: '/tool-serve', createdAt: at, updatedAt: at }, own: { id: 'own', name: 'tool-extra', baseUrl: '/tool-extra', createdAt: at, updatedAt: at } },
       endpoints: { ...SPEC.endpoints, s1: { id: 's1', serviceId: 'srv', name: 'genara serve', method: 'POST', path: '/serve', description: 'Serves the app.' }, o1: { id: 'o1', serviceId: 'own', name: 'genara extra', method: 'POST', path: '/extra', description: 'An extension.' } },
-      plugins: [{ ...(SPEC.plugins as unknown as object[])[0]!, serviceIds: ['cli', 'srv', 'own'], configuration: { rules: {}, options: { clients: [{ name: 'shop-cli', serviceIds: ['api'] }], ...options } } }],
+      plugins: [{ ...(SPEC.plugins as unknown as object[])[0]!, serviceIds: ['cli', 'shop', 'srv', 'own'], configuration: { rules: {}, options: { ...options } } }],
     }) as never;
 
   test('the services of a workload are one app with the commands of all of them; the rest stay apps of their own', async () => {
@@ -240,29 +240,43 @@ describe('the groups of a client', () => {
   });
 });
 
-describe('the shape of a client', () => {
-  test('leaves endpoints out and puts others under the words it names', async () => {
-    const { buildApps, parseShape } = await import('../src/model');
-    const spec = {
-      services: { api: { id: 'api', name: 'shop-service', baseUrl: '/shop-service' } },
-      endpoints: {
-        a: { id: 'a', serviceId: 'api', name: 'listOrders', method: 'GET', path: '/:shopId/orders' },
-        b: { id: 'b', serviceId: 'api', name: 'discardOrderDraft', method: 'DELETE', path: '/:shopId/orders/:id/draft' },
-        c: { id: 'c', serviceId: 'api', name: 'duplicateShop', method: 'POST', path: '/:shopId/duplicate' },
-      },
-      dataTypes: {},
-      fields: {},
-    } as never;
-    const shape = parseShape(['discardOrderDraft'], ['shop-service:duplicateShop=shops duplicate']);
-    const [app] = buildApps(spec, [], [{ name: 'cli', serviceIds: ['api'] }], [], [], shape);
-    expect(app!.commands.map((command) => command.words.join(' ')).sort()).toEqual(['orders list', 'shops duplicate']);
-    expect(app!.commands.find((command) => command.words[0] === 'shops')!.file).toBe('shops-duplicate');
+describe('the calls of a client', () => {
+  const endpoint = (id: string, serviceId: string, name: string, method: string, path: string) => ({ [id]: { id, serviceId, name, method, path } });
+  const spec = {
+    services: { cli: { id: 'cli', name: 'cli' }, other: { id: 'other', name: 'other-cli' }, api: { id: 'api', name: 'shop-service', baseUrl: '/shop-service' }, bill: { id: 'bill', name: 'billing-service' } },
+    endpoints: {
+      ...endpoint('own', 'cli', 'sync', 'POST', '/sync'),
+      ...endpoint('app', 'other', 'pack', 'POST', '/pack'),
+      ...endpoint('a', 'api', 'listOrders', 'GET', '/:shopId/orders'),
+      ...endpoint('b', 'api', 'discardOrderDraft', 'DELETE', '/:shopId/orders/:id/draft'),
+      ...endpoint('c', 'api', 'duplicateShop', 'POST', '/:shopId/duplicate'),
+      ...endpoint('d', 'bill', 'listInvoices', 'GET', '/invoices'),
+    },
+    functions: { f: { id: 'f', serviceId: 'cli', name: 'Shop as commands' }, g: { id: 'g', serviceId: 'api', name: 'count' } },
+    dataTypes: {},
+    fields: {},
+  };
+  const wordsOf = async (connections: object, renamed: string[] = []) => {
+    const { buildApps, parseWords } = await import('../src/model');
+    const apps = buildApps({ ...spec, connections } as never, ['cli', 'other'], [], [], parseWords(renamed));
+    return Object.fromEntries(apps.map((app) => [app.name, app.commands.map((command) => command.words.join(' '))]));
+  };
+
+  test('are the endpoints its function is connected with, the service with most of them first, others under the words an option names', async () => {
+    expect(await wordsOf(connect('f', ['a', 'c', 'd']), ['shop-service:duplicateShop=shops duplicate', 'nothing'])).toEqual({ cli: ['sync', 'shops duplicate', 'orders list', 'invoices list'], 'other-cli': ['pack'] });
+    expect(await wordsOf(connect('f', ['d', 'a']))).toMatchObject({ cli: ['sync', 'invoices list', 'orders list'] });
+  });
+
+  test('are never another app in scope, nor what a command or the function of another service calls', async () => {
+    const fromCommand = { x: { id: 'x', from: { type: 'endpoint', id: 'own' }, to: { type: 'endpoint', id: 'a' } } };
+    expect(await wordsOf({ ...(connect('f', ['app']) as object), ...(connect('g', ['d']) as object), ...fromCommand })).toEqual({ cli: ['sync'], 'other-cli': ['pack'] });
+    expect(await wordsOf({})).toEqual({ cli: ['sync'], 'other-cli': ['pack'] });
   });
 });
 
 describe('help that needs no second look', () => {
   const setup = (options: object, extra: object = {}) =>
-    render({ ...SPEC, ...extra, plugins: [{ ...(SPEC.plugins as unknown as object[])[0]!, configuration: { rules: {}, options: { clients: [{ name: 'shop-cli', serviceIds: ['api'] }], ...options } } }] } as never);
+    render({ ...SPEC, ...extra, plugins: [{ ...(SPEC.plugins as unknown as object[])[0]!, configuration: { rules: {}, options: { ...options } } }] } as never);
 
   const load = async (store: MemoryStore, app: string, use: (program: { buildProgram: () => Command; run: (argv: string[]) => Promise<void> }, dir: string) => Promise<void>) => {
     const dir = mkdtempSync(join(import.meta.dir, '.app-'));
@@ -310,10 +324,13 @@ describe('help that needs no second look', () => {
     });
   });
 
-  test('a service in scope with the name of a client adds its own commands to it; one with the words of a call replaces it', async () => {
-    const services = { ...SPEC.services, cli: { ...(SPEC.services as Record<string, object>).cli, name: 'shop-cli' } };
-    const endpoints = { ...SPEC.endpoints, e2: { id: 'e2', serviceId: 'cli', name: 'cancel', method: 'POST', path: '/orders/cancel', description: 'Asks first, then cancels.' } };
-    const store = await setup({}, { services, endpoints });
+  test('the own commands of a service join its calls; one with the words of a call replaces it', async () => {
+    const endpoints = {
+      ...SPEC.endpoints,
+      e1: { ...(SPEC.endpoints as Record<string, object>).e1, serviceId: 'shop' },
+      e2: { id: 'e2', serviceId: 'shop', name: 'cancel', method: 'POST', path: '/orders/cancel', description: 'Asks first, then cancels.' },
+    };
+    const store = await setup({}, { endpoints });
     expect(store.read('services/shop-cli/src/commands/plugin-pack.ts')).toContain("from '../handlers/plugin-pack.js'");
     expect(store.read('services/shop-cli/src/commands/orders-cancel.ts')).toContain("from '../handlers/orders-cancel.js'");
     expect(store.read('services/shop-cli/src/commands/orders-get.ts')).toContain("from '../transport.js'");

@@ -1,4 +1,7 @@
-import { IsString, ValidateIf, IsArray } from 'class-validator';
+import { IsString, ValidateIf, IsArray, IsObject, ValidateNested } from 'class-validator';
+import { DesignHintColumn } from './design-hint-column.dto';
+import { Type } from 'class-transformer';
+import { DesignHintForeignKey } from './design-hint-foreign-key.dto';
 
 
 export class DesignHintDraft {
@@ -7,8 +10,14 @@ export class DesignHintDraft {
   id?: string;
   @IsString()
   name: string;
+  @Type(() => DesignHintColumn)
   @IsArray()
-  columns: unknown[];
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  columns: DesignHintColumn[];
+  @Type(() => DesignHintForeignKey)
   @IsArray()
-  foreignKeys: unknown[];
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  foreignKeys: DesignHintForeignKey[];
 }

@@ -5,21 +5,21 @@ import { workloadsOf } from '@genara-io/plugin-testing';
 import { threeServiceSpec } from '../../nestjs/tests/fixture';
 import { listPluginIds, loadPlugin } from './catalog';
 
-// Whole projects with nearly every plugin at once: what comes out has to be right, or a person has to take it out again.
+// Whole projects with nearly every plugin at once, genara/openapi or genara/swagger, which exclude each other: what comes out has to be right, or a person has to take it out again.
 type Project = { without: string[]; scopes?: Record<string, string[]>; workload?: boolean };
 
 const PYTHON = ['fastapi', 'pydantic', 'sqlalchemy', 'sqlmodel'];
 const PROJECTS: Record<string, Project> = {
   'a service each in TypeScript, Python and Java': {
-    without: ['nextjs', 'sqlite', 'usage', 'commander', 'sqlmodel', 'valibot', 'class-validator', 'biome', 'mongodb', 'mongoose', 'k3s'],
+    without: ['nextjs', 'sqlite', 'usage', 'commander', 'sqlmodel', 'valibot', 'class-validator', 'biome', 'mongodb', 'mongoose', 'k3s', 'swagger'],
     scopes: { nestjs: ['svc-api'], fastapi: ['svc-report'], pydantic: ['svc-report'], sqlalchemy: ['svc-report'], 'spring-boot': ['svc-web'] },
   },
   'one workload of three services': {
-    without: [...PYTHON, 'spring-boot', 'commander', 'usage', 'nextjs', 'valibot', 'class-validator', 'biome', 'postgresql', 'mongodb', 'mongoose', 'k3s'],
+    without: [...PYTHON, 'spring-boot', 'commander', 'usage', 'nextjs', 'valibot', 'class-validator', 'biome', 'postgresql', 'mongodb', 'mongoose', 'k3s', 'swagger'],
     workload: true,
   },
   'servers next to a command line': {
-    without: [...PYTHON, 'spring-boot', 'nextjs', 'zod', 'valibot', 'prettier', 'sqlite', 'k3s'],
+    without: [...PYTHON, 'spring-boot', 'nextjs', 'zod', 'valibot', 'prettier', 'sqlite', 'k3s', 'openapi'],
     scopes: { nestjs: ['svc-api', 'svc-web'], commander: ['svc-report'] },
   },
 };

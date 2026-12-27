@@ -34,11 +34,20 @@ export class RuleSetsController {
     return this.ruleSets.createRuleSet(projectId, body);
   }
 
+  @Get('/:projectId/rule-sets/:id')
+  getRuleSet(
+    @Param('projectId') projectId: string,
+    @Param('id') id: string,
+  ): Promise<RuleSetView> {
+    return this.ruleSets.getRuleSet(projectId, id);
+  }
+
   @Delete('/:projectId/rule-sets/:id')
+  @HttpCode(204)
   deleteRuleSet(
     @Param('projectId') projectId: string,
     @Param('id') id: string,
-  ): Promise<string> {
+  ): Promise<void> {
     return this.ruleSets.deleteRuleSet(projectId, id);
   }
 

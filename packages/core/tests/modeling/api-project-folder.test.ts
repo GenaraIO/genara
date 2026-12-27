@@ -19,7 +19,7 @@ beforeAll(async () => {
 
 describe('the folder of a project made in the web app', () => {
   it('names the default root, and puts a project there under its slug unless asked otherwise', async () => {
-    expect(bodyOf<{ folderRoot: string }>(await call('GET', 'project/defaults'))).toEqual({ folderRoot: join(dir, 'projects') });
+    expect(bodyOf<{ folderRoot: string }>(await call('GET', 'project-local/defaults'))).toEqual({ folderRoot: join(dir, 'projects') });
     const made = bodyOf<Project>(await call('POST', 'project', { name: 'Shop', architecture: 'microservice' }));
     expect(made.folder).toBe(join(dir, 'projects', 'shop'));
     expect(existsSync(join(made.folder, '.genara', 'project.json'))).toBe(true);

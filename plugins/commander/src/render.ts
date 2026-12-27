@@ -264,7 +264,7 @@ export function renderSetup(app: AppModel): string {
   return `import type { Command } from 'commander';
 
 /**
- * Runs once every command is registered: add global options, hooks and help here${client ? ', and set the transport with setDefaultTransport from ./transport.js when the API is not reached over HTTP' : ''}.
+ * Runs once every command is registered.${client ? ' The API is reached over HTTP unless setDefaultTransport from ./transport.js sets another transport.' : ''}
  */
 export function setup(program: Command): void {}
 

@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/pgvector',
-  version: '0.15.0',
+  version: '0.16.2',
   displayName: 'pgvector',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -17,7 +17,6 @@ export const manifestSource = defineManifest({
   ownedPaths: [
     'deployment-config/app/templates/tools-pgvector.yaml',
     'deployment-config/tools/*.pgvector.sql',
-    'deployment-config/app/GENESIS-CHECKLISTE.md',
     'services/*/src/*.pgvector.service.ts',
     'services/*/.env-example',
     'services/*/package.json',
@@ -27,7 +26,7 @@ export const manifestSource = defineManifest({
     'genara/helm': '^1.30.0',
   },
   // Soft: the clients go into the NestJS apps; a project without NestJS still gets the tool.
-  extends: { 'genara/nestjs': '>=0.7.0 <0.19.0' },
+  extends: { 'genara/nestjs': '>=0.7.0 <0.23.0' },
   compatibleWith: {},
   conflictsWith: ['genara/pgvector-nestjs'],
   target: 'project',
@@ -76,7 +75,7 @@ export const manifestSource = defineManifest({
         kind: 'number',
         key: 'dimension',
         label: 'Dimension',
-        description: 'How many numbers each vector holds, fixed by the embedding model. At most 2000 for vector and 4000 for halfvec, the limits of an index.',
+        description: 'How many numbers each vector holds, fixed by the embedding model. At most 2000 for vector and 4000 for halfvec, the limits of an index. The init script runs once, on an empty volume: a later change of dimension, type, metric or index needs a migration of the table or a new volume.',
         default: 1536,
         min: 1,
         max: 4000,

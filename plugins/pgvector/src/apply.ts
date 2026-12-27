@@ -257,15 +257,6 @@ ${policyYaml(tool, graph)}`;
 export const TOOLS_YAML = (tools: ToolRef[], settings: ToolSettings, graph: Graph): string =>
   `# Written by ${PLUGIN_ID} for the tools it is installed on; one block per tool.\n${tools.map((tool) => toolYaml(tool, settings, graph)).join('---\n')}`;
 
-export const CHECKLIST_ENTRY = `
-## pgvector (${PLUGIN_ID})
-
-- [ ] Create the Secret \`<tool>-credentials\` with the key \`password\` in the project namespace before the first sync: it is the superuser password. The chart writes none.
-- [ ] The init script runs once, on the first start of an empty volume. A change of dimension, type, metric or index later needs a migration of your own, or a new volume.
-- [ ] The container runs as uid 999 with every capability dropped and the volume's group set to 999. The image's own entrypoint supports this, but it is not measured on a cluster yet.
-- [ ] A query has to use the operator of the chosen metric (<=> cosine, <-> L2, <#> inner product, <+> L1) to hit the index.
-`;
-
 export default definePlugin({
   async apply(ctx) {
     const tools = selectTools(ctx.specData, PLUGIN_ID);
@@ -279,12 +270,7 @@ export default definePlugin({
     // The same script as a plain file: tools that run beside this plugin read it instead of rebuilding it.
     for (const tool of tools) await ctx.workspace.write(initSqlPath(tool.name), `${initSql(settings)}\n`);
     for (const tool of tools) ctx.log('info', `${tool.name}: pgvector ${settings.image}, ${settings.vectorType}(${settings.dimension}), ${settings.index}, volume ${settings.storage}`);
-
-    const checklistPath = `${CHART_ROOT}/GENESIS-CHECKLISTE.md`;
-    const checklist = await ctx.workspace.read(checklistPath);
-    if (checklist !== null && !checklist.includes(`## pgvector (${PLUGIN_ID})`)) {
-      await ctx.workspace.write(checklistPath, checklist + CHECKLIST_ENTRY);
-    }
+    for (const tool of tools) ctx.log('info', `${tool.name}: starts once the Secret ${tool.name}-credentials (key password, the superuser password) is in the namespace; the chart does not write it`);
 
     if (ctx.plugins.has('genara/nestjs')) await writeClients(ctx);
   },

@@ -1,13 +1,18 @@
-import { IsArray, IsObject, ValidateNested } from 'class-validator';
-import { NodeView } from './node-view.dto';
+import { IsInt, IsDate, IsArray, IsObject, ValidateNested, IsString } from 'class-validator';
 import { Type } from 'class-transformer';
+import { NodeView } from './node-view.dto';
 import { EdgeView } from './edge-view.dto';
 
 
 export class FlowView {
-  version: unknown;
-  createdAt: unknown;
-  updatedAt: unknown;
+  @IsInt()
+  version: number;
+  @Type(() => Date)
+  @IsDate()
+  createdAt: Date;
+  @Type(() => Date)
+  @IsDate()
+  updatedAt: Date;
   @Type(() => NodeView)
   @IsArray()
   @IsObject({ each: true })
@@ -18,7 +23,10 @@ export class FlowView {
   @IsObject({ each: true })
   @ValidateNested({ each: true })
   edges: EdgeView[];
-  id: unknown;
-  name: unknown;
-  description: unknown;
+  @IsString()
+  id: string;
+  @IsString()
+  name: string;
+  @IsString()
+  description: string;
 }

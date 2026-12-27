@@ -2,10 +2,12 @@
 
 It is one program with these services, each in the folder of its name below `src/`, and its routes start with that name:
 
+- history-local: Records a change of the model as a version in history-db. The services of the local program call it directly, there is no message queue.
 - history-service: The history of the model: every write of project-service is recorded as a version in history-db. Lists the feed, shows one version and restores an old state.
 - local-service: What only this computer knows: the local plugins on disk and the folder of each project. It keeps both in local-db, apart from the model, so nothing of the installation travels with it.
 - plugin-service: Proxy in front of the public plugin registry that genara.io operates. The genara-cli and the UI query catalog, artifacts and versions here and publish here. The service forwards to the registry.
-- project-service: The specification of a project and its meta information: name, slug, folder, search, plugin installations, render runs, and every element (services, endpoints, data types, enums, events, functions, tables, collections, variables, external tools, databases, cron jobs, actors, connections, flows, workloads); writes to project-db.
+- project-local: What only the local program needs of a project: finding it by its short name, changing that name, the folder new projects go to, and rendering into a folder of this computer with its runs.
+- project-service: The specification of a project and its meta information: name, search, plugin installations, the live stream of changes, and every element (services, endpoints, data types, enums, events, functions, tables, collections, variables, external tools, databases, cron jobs, actors, connections, flows, workloads); writes to project-db.
 - ui-service: Starts the website on localhost with genara studio and serves the frontend. The frontend calls the specification services directly, without an intermediate layer.
 
 ## What is there
@@ -40,7 +42,7 @@ A query that breaks a `unique` column or a reference answers 409, an update or d
 the log of the server then names the query and the reason.
 
 - history-db: the class `HistoryDbPrismaService` in `src/history-db.prisma.service.ts`, address in `HISTORY_DB_DATABASE_URL`. In a service `this.historyDbPrisma.<model>`, with the models `entityVersion`
-- local-db: the class `LocalDbPrismaService` in `src/local-db.prisma.service.ts`, address in `LOCAL_DB_DATABASE_URL`. In a service `this.localDbPrisma.<model>`, with the models `localPlugin`, `projectFolder`
+- local-db: the class `LocalDbPrismaService` in `src/local-db.prisma.service.ts`, address in `LOCAL_DB_DATABASE_URL`. In a service `this.localDbPrisma.<model>`, with the models `localPlugin`, `projectFolder`, `projectSlug`
 - project-db: the class `ProjectDbPrismaService` in `src/project-db.prisma.service.ts`, address in `PROJECT_DB_DATABASE_URL`. In a service `this.projectDbPrisma.<model>`, with the models named like the tables in camelCase, such as `actor`, `connection`, `cronJob`
 
 The delete of a row others refer to answers 409. `on-delete=` at the column in the model changes it: `cascade` deletes those
@@ -54,9 +56,9 @@ from this folder.
 
 The data types are those of the model, a class each in `src/dto/<name>.dto.ts` with the checks.
 
-`src/history-service/changes/changes.service.ts`
+`src/history-local/record/record.service.ts`
 
-- `GET /history-service/:projectId/changes/stream`: `changesStream(projectId: string)` answers 200. stream every saved change of a project as server-sent events
+- no route, no connection from outside reaches it: `record2(body: RecordHistory)` answers 201 with `RecordHistoryResult`. record a change of the model; the project-service calls this on every save
 
 `src/history-service/feed/feed.service.ts`
 
@@ -65,10 +67,6 @@ The data types are those of the model, a class each in `src/dto/<name>.dto.ts` w
 `src/history-service/history/history.service.ts`
 
 - `POST /history-service/:projectId/history/:entityType/:entityId/restore`: `restore(params: HistoryRestorePath, body: HistoryRestoreBody)` answers 200 with `HistoryRestoreResponse`. bring an element back to an earlier version; the restore is itself a new version
-
-`src/history-service/record/record.service.ts`
-
-- no route, no connection from outside reaches it: `record2(body: RecordHistory)` answers 201 with `RecordHistoryResult`. record a change of the model; the project-service calls this on every save
 
 `src/history-service/version/version.service.ts`
 
@@ -106,6 +104,26 @@ The data types are those of the model, a class each in `src/dto/<name>.dto.ts` w
 
 - no route, no connection from outside reaches it: `readRegistryStatus()` answers 200 with `RegistryStatus`. The address of the public registry this installation asks.
 
+`src/project-local/by-slug/by-slug.service.ts`
+
+- `GET /project-local/by-slug/:slug`: `resolveProjectSlug(slug: string)` answers 200 with `ProjectSlugRef`. The id of the project with this slug, for the pages of the web app.
+
+`src/project-local/defaults/defaults.service.ts`
+
+- `GET /project-local/defaults`: `readProjectDefaults()` answers 200 with `ProjectDefaults`. The folder new projects are placed in.
+
+`src/project-local/export/export.service.ts`
+
+- `POST /project-local/:projectId/export`: `startExport(projectId: string)` answers 201 with `string`. Renders the project into its folder on this computer and keeps the run.
+- `POST /project-local/:projectId/export/instant`: `runInstantExport(projectId: string)` answers 200 with `string`. Renders the project and answers with the result at once.
+- `GET /project-local/:projectId/export/plan`: `readRenderPlan(projectId: string)` answers 200 with `string`. What a render would write, change and delete; nothing is written.
+- `GET /project-local/:projectId/export/runs`: `listExportRuns(projectId: string)` answers 200 with `RunRecord[]`. The render runs of the project, newest first.
+- `GET /project-local/:projectId/export/runs/:runId`: `getExportRun(projectId: string, runId: string)` answers 200 with `RunRecord`. One render run.
+
+`src/project-local/slug/slug.service.ts`
+
+- `PUT /project-local/:projectId/slug`: `changeProjectSlug(projectId: string, body: ChangeProjectSlug)` answers 200 with `GetProjectResponse`. Gives a project a new slug.
+
 `src/project-service/actors/actors.service.ts`
 
 - `POST /project-service/:projectId/actors`: `createActor(projectId: string, body: CreateActor)` answers 201 with `ActorView`. create an actor: a role that callers hold
@@ -117,7 +135,7 @@ World (anyone) and Signed in (anyone signed in) come with every project; the oth
 - `PATCH /project-service/:projectId/actors/:id`: `updateActor(projectId: string, id: string, body: UpdateActor)` answers 200 with `ActorView`. change an actor
 
 World and Signed in keep their names. The change goes into the project history, so you can restore it.
-- `DELETE /project-service/:projectId/actors/:id`: `deleteActor(projectId: string, id: string, query: DeleteQuery)` answers 200 with `ActorView`. delete an actor
+- `DELETE /project-service/:projectId/actors/:id`: `deleteActor(projectId: string, id: string, query: DeleteQuery)` answers 200 with `SuccessResult`. delete an actor
 
 With cascade and the planHash of its can-delete check, its connections go too. World and Signed in stay. The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/actors/:id`: `getActor(projectId: string, id: string)` answers 200 with `ActorView`. show an actor
@@ -125,32 +143,28 @@ With cascade and the planHash of its can-delete check, its connections go too. W
 
 Lists the connections and flows that still use it.
 
-`src/project-service/by-address/by-address.service.ts`
+`src/project-service/changes/changes.service.ts`
 
-- `GET /project-service/by-address/:handle/:slug`: `resolveAddress(handle: string, slug: string)` answers 200. find the id of a project from its address: the owner's handle and the slug
-
-`src/project-service/by-slug/by-slug.service.ts`
-
-- no route, no connection from outside reaches it: `resolveProjectSlug(slug: string)` answers 200 with `ProjectSlugRef`. The id of the project with this slug, for the pages of the web app.
+- `GET /project-service/:projectId/changes/stream`: `changesStream(projectId: string)` answers 200. stream every saved change of a project as server-sent events
 
 `src/project-service/collections/collections.service.ts`
 
-- `GET /project-service/:projectId/collections`: `listCollections(projectId: string)` answers 200. list the document collections
-- `POST /project-service/:projectId/collections`: `createCollection(projectId: string, body: CreateCollection)` answers 201. create a document collection
+- `GET /project-service/:projectId/collections`: `listCollections(projectId: string)` answers 200 with `CollectionView[]`. list the document collections
+- `POST /project-service/:projectId/collections`: `createCollection(projectId: string, body: CreateCollection)` answers 201 with `CollectionView`. create a document collection
 
 The change goes into the project history, so you can restore it.
-- `PUT /project-service/:projectId/collections/:id`: `replaceCollection(projectId: string, id: string, body: ReplaceCollection)` answers 200. replace a document collection with a new definition
+- `PUT /project-service/:projectId/collections/:id`: `replaceCollection(projectId: string, id: string, body: ReplaceCollection)` answers 200 with `CollectionView`. replace a document collection with a new definition
 
 The change goes into the project history, so you can restore it.
-- `DELETE /project-service/:projectId/collections/:id`: `deleteCollection(projectId: string, id: string, query: DeleteQuery)` answers 200. delete a document collection
+- `DELETE /project-service/:projectId/collections/:id`: `deleteCollection(projectId: string, id: string, query: DeleteQuery)` answers 200 with `CollectionView`. delete a document collection
 
 The change goes into the project history, so you can restore it.
-- `GET /project-service/:projectId/collections/:id`: `getCollection(projectId: string, id: string)` answers 200. show a document collection
+- `GET /project-service/:projectId/collections/:id`: `getCollection(projectId: string, id: string)` answers 200 with `CollectionView`. show a document collection
 - `GET /project-service/:projectId/collections/:id/can-delete`: `canDeleteCollection(projectId: string, id: string)` answers 200 with `CanDelete`. say whether a collection can be deleted, and what still uses it
 
 `src/project-service/connections/connections.service.ts`
 
-- `POST /project-service/:projectId/connections`: `createConnection(projectId: string, body: CreateConnection)` answers 201 with `ConnectionView`. connect a caller to what it calls, reads or writes
+- `POST /project-service/:projectId/connections`: `createConnection(projectId: string, body: CreateConnection)` answers 200 with `CreateConnectionResult`. connect a caller to what it calls, reads or writes
 
 A connection is the only thing that grants access. One that exists is found, a one-way pair given backwards is turned. The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/connections`: `listConnections(projectId: string, query: ConnectionQuery)` answers 200 with `ConnectionView[]`. list the connections of the project
@@ -168,7 +182,7 @@ Refused while flows draw them, unless cascade and the planHash of the refusal co
 - `POST /project-service/:projectId/connections/grant-all`: `grantAllConnections(projectId: string, body: GrantAllConnections)` answers 200 with `ConnectionGrantAllView`. connect a caller to every endpoint and function of a service
 
 As the service is now: what it gets later is not granted. The change goes into the project history, so you can restore it.
-- `DELETE /project-service/:projectId/connections/:id`: `deleteConnection(projectId: string, id: string, query: DeleteQuery)` answers 200 with `ConnectionView`. delete a connection
+- `DELETE /project-service/:projectId/connections/:id`: `deleteConnection(projectId: string, id: string, query: DeleteQuery)` answers 200 with `SuccessResult`. delete a connection
 
 Its access ends. Refused while flows draw it, unless cascade and the planHash of its can-delete check come along. The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/connections/:id`: `getConnection(projectId: string, id: string)` answers 200 with `ConnectionView`. show a connection
@@ -186,7 +200,7 @@ The change goes into the project history, so you can restore it.
 - `PATCH /project-service/:projectId/cron-jobs/:id`: `updateCronJob(projectId: string, id: string, body: UpdateCronJob)` answers 200 with `CronJobView`. change a cron job
 
 The change goes into the project history, so you can restore it.
-- `DELETE /project-service/:projectId/cron-jobs/:id`: `deleteCronJob(projectId: string, id: string, query: DeleteQuery)` answers 200 with `CronJobView`. delete a cron job
+- `DELETE /project-service/:projectId/cron-jobs/:id`: `deleteCronJob(projectId: string, id: string, query: DeleteQuery)` answers 200 with `SuccessResult`. delete a cron job
 
 The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/cron-jobs/:id/can-delete`: `canDeleteCronJob(projectId: string, id: string)` answers 200 with `CanDelete`. check whether a cron job can be deleted
@@ -199,9 +213,9 @@ Lists the connections, flows and plugins that still use it.
 
 The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/data-types`: `listDataTypes(projectId: string)` answers 200 with `DataTypeView[]`. list the data types, with their fields
-- `GET /project-service/:projectId/data-types/references`: `dataTypeReferences(projectId: string)` answers 200. show where each data type is used
+- `GET /project-service/:projectId/data-types/references`: `dataTypeReferences(projectId: string)` answers 200 with `DataTypeUsage[]`. show where each data type is used
 - `GET /project-service/:projectId/data-types/:id`: `getDataType(projectId: string, id: string)` answers 200 with `DataTypeView`. show a data type
-- `DELETE /project-service/:projectId/data-types/:id`: `deleteDataType(projectId: string, id: string, query: DeleteQuery)` answers 200 with `DataTypeView`. delete a data type
+- `DELETE /project-service/:projectId/data-types/:id`: `deleteDataType(projectId: string, id: string, query: DeleteQuery)` answers 200 with `SuccessResult`. delete a data type
 
 The change goes into the project history, so you can restore it.
 - `PATCH /project-service/:projectId/data-types/:id`: `updateDataType(projectId: string, id: string, body: UpdateDataType)` answers 200 with `DataTypeView`. change a data type
@@ -228,27 +242,23 @@ The change goes into the project history, so you can restore it.
 The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/databases/:id/can-delete`: `canDeleteDatabase(projectId: string, id: string)` answers 200 with `CanDelete`. say whether a database can be deleted, and what still uses it
 
-`src/project-service/defaults/defaults.service.ts`
-
-- no route, no connection from outside reaches it: `readProjectDefaults()` answers 200 with `ProjectDefaults`. The folder new projects are placed in.
-
 `src/project-service/duplicate/duplicate.service.ts`
 
-- `POST /project-service/:projectId/duplicate`: `duplicateProject(projectId: string, body: DuplicateProject)` answers 201. copy a project; the copy belongs to you
+- `POST /project-service/:projectId/duplicate`: `duplicateProject(projectId: string, body: DuplicateProject)` answers 201 with `DuplicatedProject`. copy a project; the copy belongs to you
 
 Owners and admins may copy a project. Choose whether flows, variables, the repository and the members come along.
 
 `src/project-service/enums/enums.service.ts`
 
-- `GET /project-service/:projectId/enums`: `listEnums(projectId: string)` answers 200. list the enums
-- `POST /project-service/:projectId/enums`: `createEnum(projectId: string, body: CreateEnum)` answers 201. create an enum
+- `GET /project-service/:projectId/enums`: `listEnums(projectId: string)` answers 200 with `EnumView[]`. list the enums
+- `POST /project-service/:projectId/enums`: `createEnum(projectId: string, body: CreateEnum)` answers 201 with `EnumView`. create an enum
 
 The change goes into the project history, so you can restore it.
-- `GET /project-service/:projectId/enums/:id`: `getEnum(projectId: string, id: string)` answers 200. show an enum
-- `DELETE /project-service/:projectId/enums/:id`: `deleteEnum(projectId: string, id: string)` answers 200. delete an enum
+- `GET /project-service/:projectId/enums/:id`: `getEnum(projectId: string, id: string)` answers 200 with `EnumView`. show an enum
+- `DELETE /project-service/:projectId/enums/:id`: `deleteEnum(projectId: string, id: string)` answers 200 with `EnumView`. delete an enum
 
 The change goes into the project history, so you can restore it.
-- `PATCH /project-service/:projectId/enums/:id`: `updateEnum(projectId: string, id: string, body: UpdateEnum)` answers 200. change an enum
+- `PATCH /project-service/:projectId/enums/:id`: `updateEnum(projectId: string, id: string, body: UpdateEnum)` answers 200 with `EnumView`. change an enum
 
 The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/enums/:id/can-delete`: `canDeleteEnum(projectId: string, id: string)` answers 200 with `CanDelete`. check whether an enum can be deleted
@@ -262,7 +272,7 @@ Lists the fields and columns that still use it.
 The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/events`: `listEvents(projectId: string)` answers 200 with `EventView[]`. list the events
 - `GET /project-service/:projectId/events/:id`: `getEvent(projectId: string, id: string)` answers 200 with `EventView`. show an event
-- `DELETE /project-service/:projectId/events/:id`: `deleteEvent(projectId: string, id: string, query: DeleteQuery)` answers 200 with `EventView`. delete an event
+- `DELETE /project-service/:projectId/events/:id`: `deleteEvent(projectId: string, id: string, query: DeleteQuery)` answers 200 with `SuccessResult`. delete an event
 
 The change goes into the project history, so you can restore it.
 - `PATCH /project-service/:projectId/events/:id`: `updateEvent(projectId: string, id: string, body: UpdateEvent)` answers 200 with `EventView`. change an event
@@ -271,14 +281,6 @@ The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/events/:id/can-delete`: `canDeleteEvent(projectId: string, id: string)` answers 200 with `CanDelete`. check whether an event can be deleted
 
 Lists what still uses it.
-
-`src/project-service/export/export.service.ts`
-
-- no route, no connection from outside reaches it: `startExport(projectId: string)` answers 201 with `string`. Renders the project into its folder on this computer and keeps the run.
-- no route, no connection from outside reaches it: `runInstantExport(projectId: string)` answers 200 with `string`. Renders the project and answers with the result at once.
-- no route, no connection from outside reaches it: `readRenderPlan(projectId: string)` answers 200 with `string`. What a render would write, change and delete; nothing is written.
-- no route, no connection from outside reaches it: `listExportRuns(projectId: string)` answers 200 with `RunRecord[]`. The render runs of the project, newest first.
-- no route, no connection from outside reaches it: `getExportRun(projectId: string, runId: string)` answers 200 with `RunRecord`. One render run.
 
 `src/project-service/external-tools/external-tools.service.ts`
 
@@ -293,7 +295,7 @@ The change goes into the project history, so you can restore it.
 
 The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/external-tools/:id`: `getExternalTool(projectId: string, id: string)` answers 200 with `ExternalToolView`. show an external tool
-- no route, no connection from outside reaches it: `canDeleteExternalTool(projectId: string, id: string)` answers 200 with `CanDelete`. What still points at an external tool, before it is deleted.
+- `GET /project-service/:projectId/external-tools/:id/can-delete`: `canDeleteExternalTool(projectId: string, id: string)` answers 200 with `CanDelete`. What still points at an external tool, before it is deleted.
 
 `src/project-service/flows/flows.service.ts`
 
@@ -308,14 +310,13 @@ The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/flows/:id`: `getFlow(projectId: string, id: string)` answers 200 with `FlowView`. show a flow
 
 Its nodes and the edges between them, each edge with its connection.
-- `DELETE /project-service/:projectId/flows/:id`: `deleteFlow(projectId: string, id: string)` answers 200 with `FlowView`. delete a flow
+- `DELETE /project-service/:projectId/flows/:id`: `deleteFlow(projectId: string, id: string)` answers 200 with `SuccessResult`. delete a flow
 
 Its connections stay. The change goes into the project history, so you can restore it.
-- no route, no connection from outside reaches it: `readFlowState(projectId: string, id: string)` answers 200 with `FlowStateView`. The drawing of a flow as the canvas of the web app reads it.
 - `GET /project-service/:projectId/flows/:id/canvas`: `getFlowCanvas(projectId: string, id: string)` answers 200 with `FlowCanvasView`. show the canvas of a flow
 
 As JSON, with the version a save must name.
-- `PUT /project-service/:projectId/flows/:id/canvas`: `saveFlowCanvas(projectId: string, id: string, body: FlowCanvas)` answers 200 with `FlowCanvasView`. save the canvas of a flow
+- `PUT /project-service/:projectId/flows/:id/canvas`: `saveFlowCanvas(projectId: string, id: string, body: FlowCanvas)` answers 200 with `SavedFlowCanvas`. save the canvas of a flow
 
 An edge between two nodes without a connection creates it. Name the version you read; if someone saved in between, it is refused. The change goes into the project history, so you can restore it.
 - `POST /project-service/:projectId/flows/:id/layout`: `layoutFlow(projectId: string, id: string)` answers 200 with `FlowLayoutView`. place the nodes of a flow anew, layer by layer
@@ -337,7 +338,7 @@ Code of a service that others may call, with the data type it takes and the one 
 - `PATCH /project-service/:projectId/functions/:id`: `updateFunction(projectId: string, id: string, body: UpdateFunction)` answers 200 with `FunctionView`. change a function
 
 The change goes into the project history, so you can restore it.
-- `DELETE /project-service/:projectId/functions/:id`: `deleteFunction(projectId: string, id: string, query: DeleteQuery)` answers 200 with `FunctionView`. delete a function
+- `DELETE /project-service/:projectId/functions/:id`: `deleteFunction(projectId: string, id: string, query: DeleteQuery)` answers 200 with `SuccessResult`. delete a function
 
 With cascade and the planHash of its can-delete check, its connections go too. The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/functions/:id`: `getFunction(projectId: string, id: string)` answers 200 with `FunctionView`. show a function
@@ -351,29 +352,25 @@ Lists the connections and flows that still use it.
 
 Everything a render reads, in one answer.
 
-`src/project-service/import/import.service.ts`
-
-- no route, no connection from outside reaches it: `applyImport(body: ImportProject)` answers 201. create a project from a scanned repository
-
-Takes the specification `genara cloud import scan` answers, with every service, data type and endpoint it found.
-
 `src/project-service/plugins/plugins.service.ts`
 
-- `GET /project-service/:projectId/plugins`: `pluginsOverview(projectId: string)` answers 200. list the plugins installed in the project
+- `GET /project-service/:projectId/plugins`: `pluginsOverview(projectId: string)` answers 200 with `StoredInstallation[]`. list the plugins installed in the project
 
-With version, whether each is on, its options and the services it renders. The plugins there are to install: `genara plugin list`.
-- `DELETE /project-service/:projectId/plugins/:namespace/:name`: `removePlugin(params: PluginParams)` answers 200. remove a plugin from the project
-- `PATCH /project-service/:projectId/plugins/:namespace/:name`: `updatePlugin(params: PluginParams, body: UpdatePlugin)` answers 200. install, switch on or off, or configure a plugin in the project
+With version, options and the services it renders. The plugins there are to install: `genara plugin list`.
+- `DELETE /project-service/:projectId/plugins/:namespace/:name`: `removePlugin(params: PluginParams, query: RemovePluginQuery)` answers 200 with `RemovedPlugin`. remove a plugin from the project
 
-Version, options and on/off.
+Its settings go with it, and so do the plugins that build on it, except those named with keep.
+- `PATCH /project-service/:projectId/plugins/:namespace/:name`: `updatePlugin(params: PluginParams, body: UpdatePlugin)` answers 200 with `PluginInstallation`. install or configure a plugin in the project
+
+Version, options and scope.
 
 `src/project-service/predefined-data-types/predefined-data-types.service.ts`
 
-- `GET /project-service/predefined-data-types`: `predefinedDataTypes2()` answers 200. list the built-in field types (STRING, INTEGER …)
+- `GET /project-service/predefined-data-types`: `predefinedDataTypes2()` answers 200 with `PredefinedDataType[]`. list the built-in field types (STRING, INTEGER …)
 
 `src/project-service/purge/purge.service.ts`
 
-- `DELETE /project-service/:projectId/purge`: `purgeProject(projectId: string)` answers 200. delete a project from the trash for good
+- `DELETE /project-service/:projectId/purge`: `purgeProject(projectId: string)` answers 200 with `PurgedProject`. delete a project from the trash for good
 
 This cannot be undone.
 
@@ -385,8 +382,8 @@ This cannot be undone.
 
 - `GET /project-service/:projectId/rule-sets`: `listRuleSets(projectId: string)` answers 200 with `RuleSetView[]`. list the rule sets
 - `POST /project-service/:projectId/rule-sets`: `createRuleSet(projectId: string, body: CreateRuleSet)` answers 201 with `RuleSetView`. create a rule set: constraints for fields of one type
-- no route, no connection from outside reaches it: `getRuleSet(projectId: string, id: string)` answers 200 with `RuleSetView`. One rule set with the fields that use it.
-- `DELETE /project-service/:projectId/rule-sets/:id`: `deleteRuleSet(projectId: string, id: string)` answers 200 with `string`. delete a rule set
+- `GET /project-service/:projectId/rule-sets/:id`: `getRuleSet(projectId: string, id: string)` answers 200 with `RuleSetView`. One rule set with the fields that use it.
+- `DELETE /project-service/:projectId/rule-sets/:id`: `deleteRuleSet(projectId: string, id: string)` answers 204 with `string`. delete a rule set
 - `PATCH /project-service/:projectId/rule-sets/:id`: `updateRuleSet(projectId: string, id: string, body: UpdateRuleSet)` answers 200 with `RuleSetView`. change a rule set
 - `GET /project-service/:projectId/rule-sets/:id/can-delete`: `canDeleteRuleSet(projectId: string, id: string)` answers 200 with `CanDelete`. say whether a rule set can be deleted, and which fields use it
 - `POST /project-service/:projectId/rule-sets/:id/fields`: `attachRuleSetFields(projectId: string, id: string, body: AttachRuleSetFields)` answers 200 with `RuleSetFieldsView`. apply a rule set to fields of data types
@@ -394,7 +391,7 @@ This cannot be undone.
 
 `src/project-service/search/search.service.ts`
 
-- `GET /project-service/:projectId/search`: `search2(projectId: string, query: SearchQuery)` answers 200. search the names of everything in a project
+- `GET /project-service/:projectId/search`: `search2(projectId: string, query: SearchQuery)` answers 200 with `SearchResult[]`. search the names of everything in a project
 
 `src/project-service/services/services.service.ts`
 
@@ -402,7 +399,7 @@ This cannot be undone.
 
 The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/services`: `listServices(projectId: string)` answers 200 with `ServiceView[]`. list the services
-- `DELETE /project-service/:projectId/services/:id`: `deleteService(projectId: string, id: string, query: DeleteQuery)` answers 200 with `ServiceView`. delete a service
+- `DELETE /project-service/:projectId/services/:id`: `deleteService(projectId: string, id: string, query: DeleteQuery)` answers 200 with `SuccessResult`. delete a service
 
 The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/services/:id`: `getService(projectId: string, id: string)` answers 200 with `ServiceView`. show a service
@@ -417,7 +414,7 @@ The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/services/:id/can-delete`: `canDeleteService(projectId: string, id: string)` answers 200 with `CanDelete`. check whether a service can be deleted
 
 Lists what still uses it.
-- `DELETE /project-service/:projectId/services/:serviceId/endpoints/:id`: `deleteEndpoint(projectId: string, serviceId: string, id: string, query: DeleteQuery)` answers 200 with `EndpointView`. delete an endpoint
+- `DELETE /project-service/:projectId/services/:serviceId/endpoints/:id`: `deleteEndpoint(projectId: string, serviceId: string, id: string, query: DeleteQuery)` answers 200 with `SuccessResult`. delete an endpoint
 
 The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/services/:serviceId/endpoints/:id`: `getEndpoint(projectId: string, serviceId: string, id: string)` answers 200 with `EndpointView`. show an endpoint
@@ -427,29 +424,25 @@ The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/services/:serviceId/endpoints/:id/can-delete`: `canDeleteEndpoint(projectId: string, serviceId: string, id: string)` answers 200 with `CanDelete`. check whether an endpoint can be deleted
 
 Lists what still uses it.
-- `GET /project-service/:projectId/services/:serviceId/endpoints/:id/lineage`: `endpointLineage(projectId: string, serviceId: string, id: string)` answers 200. list the flows that show an endpoint
-
-`src/project-service/slug/slug.service.ts`
-
-- no route, no connection from outside reaches it: `changeProjectSlug(projectId: string, body: ChangeProjectSlug)` answers 200 with `GetProjectResponse`. Gives a project a new slug.
+- `GET /project-service/:projectId/services/:serviceId/endpoints/:id/lineage`: `endpointLineage(projectId: string, serviceId: string, id: string)` answers 200 with `FlowView[]`. list the flows that show an endpoint
 
 `src/project-service/slug-availability/slug-availability.service.ts`
 
-- no route, no connection from outside reaches it: `checkSlugAvailability(projectId: string, query: SlugAvailabilityQuery)` answers 200. say whether a slug is free for this project
+- no route, no connection from outside reaches it: `checkSlugAvailability(projectId: string, query: SlugAvailabilityQuery)` answers 200 with `SlugAvailability`. say whether a slug is free for this project
 
 `src/project-service/tables/tables.service.ts`
 
-- `GET /project-service/:projectId/tables`: `listTables(projectId: string)` answers 200. list the tables
-- `POST /project-service/:projectId/tables`: `createTable(projectId: string, body: CreateTable)` answers 201. create a table
+- `GET /project-service/:projectId/tables`: `listTables(projectId: string)` answers 200 with `TableView[]`. list the tables
+- `POST /project-service/:projectId/tables`: `createTable(projectId: string, body: CreateTable)` answers 201 with `TableView`. create a table
 
 The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/tables/design-hints`: `listTableDesignHints(projectId: string)` answers 200 with `DesignHint[]`. list design hints for the tables of the project, such as a missing index
 - no route, no connection from outside reaches it: `checkTableDesignHints(projectId: string, body: DesignHintDraft)` answers 200 with `DesignHint[]`. list design hints for a table before it is saved
-- `DELETE /project-service/:projectId/tables/:id`: `deleteTable(projectId: string, id: string, query: DeleteQuery)` answers 200. delete a table
+- `DELETE /project-service/:projectId/tables/:id`: `deleteTable(projectId: string, id: string, query: DeleteQuery)` answers 200 with `TableView`. delete a table
 
 The change goes into the project history, so you can restore it.
-- `GET /project-service/:projectId/tables/:id`: `getTable(projectId: string, id: string)` answers 200. show a table
-- `PUT /project-service/:projectId/tables/:id`: `replaceTable(projectId: string, id: string, body: ReplaceTable)` answers 200. replace a table with a new definition
+- `GET /project-service/:projectId/tables/:id`: `getTable(projectId: string, id: string)` answers 200 with `TableView`. show a table
+- `PUT /project-service/:projectId/tables/:id`: `replaceTable(projectId: string, id: string, body: ReplaceTable)` answers 200 with `TableView`. replace a table with a new definition
 
 The change goes into the project history, so you can restore it.
 - `GET /project-service/:projectId/tables/:id/can-delete`: `canDeleteTable(projectId: string, id: string)` answers 200 with `CanDelete`. say whether a table can be deleted, and what still uses it
@@ -466,7 +459,7 @@ The change goes into the project history, so you can restore it.
 
 Takes the names only, never the values.
 - `GET /project-service/:projectId/variables/:id`: `getVariable(projectId: string, id: string)` answers 200 with `VariableView`. show an environment variable
-- `DELETE /project-service/:projectId/variables/:id`: `deleteVariable(projectId: string, id: string)` answers 200 with `VariableView`. delete an environment variable
+- `DELETE /project-service/:projectId/variables/:id`: `deleteVariable(projectId: string, id: string)` answers 200 with `SuccessResult`. delete an environment variable
 - `PATCH /project-service/:projectId/variables/:id`: `updateVariable(projectId: string, id: string, body: UpdateVariable)` answers 200 with `VariableView`. change an environment variable
 
 `src/project-service/workloads/workloads.service.ts`
@@ -481,7 +474,7 @@ The change goes into the project history, so you can restore it.
 - `PATCH /project-service/:projectId/workloads/:id`: `updateWorkload(projectId: string, id: string, body: UpdateWorkload)` answers 200 with `WorkloadView`. change a workload or its services
 
 The change goes into the project history, so you can restore it.
-- `DELETE /project-service/:projectId/workloads/:id`: `deleteWorkload(projectId: string, id: string)` answers 200 with `WorkloadView`. delete a workload
+- `DELETE /project-service/:projectId/workloads/:id`: `deleteWorkload(projectId: string, id: string)` answers 200 with `SuccessResult`. delete a workload
 
 Its services stay and run on their own. The change goes into the project history, so you can restore it.
 

@@ -212,3 +212,69 @@ test('the folder of a local project is not linked to a platform project: a proje
   expect(() => linkCommand(root, 'cloud-1', ['svc-1'])).toThrow('holds the local project local-1');
   expect(readProjectState(root)).toEqual({ projectId: 'local-1', backend: 'local' });
 });
+
+const movedAnswer = { id: 'cloud-1', name: 'Shop', slug: 'shop', url: 'https://app.genara.io/projects', localProjectId: 'local-1', pullChanges: false, written: {}, skippedPlugins: [], migrationNotes: [], lines: ['Moved Shop'] };
+const makeStudio = () => {
+  const calls: string[][] = [];
+  const studio = async (words: string[]) => (calls.push(words), { code: 0, answer: (words.includes('--plan') ? { lines: ['  Project    Shop'] } : movedAnswer) as never });
+  return { calls, studio };
+};
+const makeLocalFolder = (): string => {
+  const root = fresh();
+  writeProjectState(root, { projectId: 'local-1', backend: 'local' });
+  return root;
+};
+
+test('in the folder of a local project it shows the move, asks, and moves after a yes', async () => {
+  signIn();
+  const log = spyOn(console, 'log').mockImplementation(() => {});
+  const { calls, studio } = makeStudio();
+
+  const result = await runLink(makeLocalFolder(), { serviceIds: [], list: false }, makeTerminal(), { studio, ask: async () => true });
+
+  expect(calls).toEqual([['move-project', '--project', 'local-1', '--plan'], ['move-project', '--project', 'local-1']]);
+  expect(log.mock.calls.flat().join('\n')).toContain('Moved Shop');
+  const { lines: _, ...moved } = movedAnswer;
+  expect(result).toEqual({ linked: true, projectId: 'cloud-1', slug: 'shop', name: 'Shop', serviceIds: [], moved });
+});
+
+test('a no moves nothing', async () => {
+  signIn();
+  spyOn(console, 'log').mockImplementation(() => {});
+  const { calls, studio } = makeStudio();
+
+  await expect(runLink(makeLocalFolder(), { serviceIds: [], list: false }, makeTerminal(), { studio, ask: async () => false })).rejects.toMatchObject({ code: 'cancelled' });
+  expect(calls).toHaveLength(1);
+});
+
+test('--move asks nothing, needs no terminal and finds the project from a folder below', async () => {
+  signIn();
+  const log = spyOn(console, 'log').mockImplementation(() => {});
+  log.mockClear();
+  const { calls, studio } = makeStudio();
+  const below = path.join(makeLocalFolder(), 'src');
+
+  await runLink(below, { serviceIds: [], list: false, move: true, slug: 'store', organization: 'acme', silent: true }, {}, { studio });
+
+  expect(calls).toEqual([['move-project', '--project', 'local-1', '--slug', 'store', '--organization', 'acme']]);
+  expect(log).not.toHaveBeenCalled();
+});
+
+test('without a terminal a local project moves only with --move', async () => {
+  signIn();
+  const { input, output } = makeTerminal();
+  input.isTTY = false;
+  const { calls, studio } = makeStudio();
+
+  await expect(runLink(makeLocalFolder(), { serviceIds: [], list: false }, { input, output }, { studio })).rejects.toMatchObject({ code: 'no_terminal', hint: expect.stringContaining('--move') });
+  expect(calls).toEqual([]);
+});
+
+test('--move is refused with a project, a list, or no local project, and its options without it', async () => {
+  signIn();
+  await expect(runLink(makeLocalFolder(), { ref: 'shop', serviceIds: [], list: false, move: true })).rejects.toMatchObject({ code: 'usage' });
+  await expect(runLink(makeLocalFolder(), { serviceIds: [], list: true, move: true })).rejects.toMatchObject({ code: 'usage' });
+  await expect(runLink(fresh(), { serviceIds: [], list: false, move: true })).rejects.toMatchObject({ code: 'not_linked' });
+  await expect(runLink(fresh(), { ref: 'shop', serviceIds: [], list: false, slug: 'store' })).rejects.toMatchObject({ code: 'usage' });
+  await expect(runLink(makeLocalFolder(), { serviceIds: [], list: false, move: true }, {}, { studio: async () => ({ code: 1, answer: null }) })).rejects.toMatchObject({ code: 'error' });
+});

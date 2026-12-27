@@ -5,6 +5,9 @@ import { recordVersion, toSnapshot, transact, type Snapshot } from '../../histor
 import { buildDataTypeView, buildEndpointView, buildServiceView } from '../../modeling/views';
 import type { EntityVersion } from '../../../../../services/genara-oss/prisma/history-db/generated/prisma/client';
 import { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
+import { HTTP_METHODS } from '../../utils/constants';
+import { dropServiceFromPlugins } from '../../modeling/plugin-scopes';
+import { dropServiceFromWorkloads } from './workloads';
 import { restoreVersionSchema } from '../../schemas/common';
 import { modelingRestorers, readModelingSnapshot } from './history-modeling';
 import { conflict, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
@@ -108,6 +111,8 @@ async function readVersion(project: ProjectRow, query: URLSearchParams): Promise
 
 async function restoreService(tx: Tx, project: ProjectRow, id: string, state: Snapshot | null): Promise<ApiResponse | null> {
   if (state === null) {
+    await dropServiceFromWorkloads(tx, project.id, id);
+    await dropServiceFromPlugins(tx, project.id, id);
     await tx.service.deleteMany({ where: { id, project_id: project.id } });
     return null;
   }
@@ -136,7 +141,7 @@ async function restoreEndpoint(tx: Tx, project: ProjectRow, id: string, state: S
   }
   const serviceId = readText(state.serviceId) ?? '';
   if (!(await tx.service.findFirst({ where: { id: serviceId, project_id: project.id }, select: { id: true } }))) return notFound('ERR_SERVICE_NOT_FOUND');
-  const method = readText(state.method) ?? 'GET';
+  const method = HTTP_METHODS.find((known) => known === state.method) ?? 'GET';
   const path = readText(state.path) ?? '/';
   if (await tx.endpoint.findFirst({ where: { service_id: serviceId, method, path, id: { not: id } }, select: { id: true } })) return conflict('path', 'ERR_CONFLICT', { method, path });
   const responses = (Array.isArray(state.responseDataTypes) ? state.responseDataTypes : []) as Snapshot[];
@@ -228,8 +233,8 @@ async function restoreDataType(tx: Tx, project: ProjectRow, id: string, state: S
 }
 
 // What the entity looks like now, as the history keeps it; null when it is gone.
-async function readSnapshot(tx: Tx, type: string, id: string): Promise<Snapshot | null> {
-  const modeled = await readModelingSnapshot(tx, type, id);
+async function readSnapshot(tx: Tx, projectId: string, type: string, id: string): Promise<Snapshot | null> {
+  const modeled = await readModelingSnapshot(tx, projectId, type, id);
   if (modeled !== undefined) return modeled;
   if (type === 'SERVICE') {
     const row = await tx.service.findUnique({ where: { id } });
@@ -263,7 +268,7 @@ async function restoreVersion(project: ProjectRow, entityType: string, entityId:
   const refusal = await transact(async (tx) => {
     const refused = await restorer(tx, project, entityId, state);
     if (refused) return refused;
-    const now = await readSnapshot(tx, entityType, entityId);
+    const now = await readSnapshot(tx, project.id, entityType, entityId);
     const name = readText(now?.name) ?? readText(state?.name) ?? row.entity_name ?? entityType.toLowerCase();
     recordVersion(tx, { projectId: project.id, entityType, entityId, entityName: name, action: 'REVERTED', state: now, revertedToVersion: target });
     return null;

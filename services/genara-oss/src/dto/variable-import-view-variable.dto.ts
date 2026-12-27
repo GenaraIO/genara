@@ -1,19 +1,32 @@
-import { IsArray, ValidateIf, IsString } from 'class-validator';
+import { IsBoolean, IsString, IsArray, IsDate, IsOptional, ValidateIf } from 'class-validator';
+import { Type } from 'class-transformer';
 
 
 export class VariableImportViewVariable {
-  masked: unknown;
-  appliesToFutureServices: unknown;
-  @IsArray()
-  serviceIds: unknown[];
-  overrides: unknown;
-  createdAt: unknown;
-  updatedAt: unknown;
-  @ValidateIf((_object, value) => value !== undefined)
-  fileName?: unknown;
-  id: unknown;
-  key: unknown;
-  value: unknown;
+  @IsBoolean()
+  masked: boolean;
+  @IsBoolean()
+  appliesToFutureServices: boolean;
   @IsString()
   kind: string;
+  @IsString({ each: true })
+  @IsArray()
+  serviceIds: string[];
+  overrides: unknown;
+  @Type(() => Date)
+  @IsDate()
+  createdAt: Date;
+  @Type(() => Date)
+  @IsDate()
+  updatedAt: Date;
+  @IsString()
+  @IsOptional()
+  fileName?: string | null;
+  @IsString()
+  id: string;
+  @IsString()
+  key: string;
+  @IsString()
+  @ValidateIf((_object, value) => value !== null)
+  value: string | null;
 }

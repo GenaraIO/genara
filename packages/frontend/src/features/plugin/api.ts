@@ -146,22 +146,25 @@ export const updatePlugin = async (
   pluginId: string,
   input: UpdatePluginRequest,
 ): Promise<PluginInstallation> => {
-  const parsed = updatePluginSchema.parse(input);
-  // Toward the backend every plugin is named by its pin.
-  const payload = {
-    ...parsed,
-    ...(parsed.alsoDisable ? { alsoDisable: parsed.alsoDisable.map(pinOf) } : {}),
-    ...(parsed.keep ? { keep: parsed.keep.map(pinOf) } : {}),
-  };
   const { data } = await projectAxios.patch<PluginInstallation>(
     API_ENDPOINTS.PLUGINS.ONE(projectId, pinOf(pluginId)),
-    payload,
+    updatePluginSchema.parse(input),
   );
   return {
     ...data,
     pluginId: pathOf(data.pluginId),
     ...(data.alsoEnabled ? { alsoEnabled: data.alsoEnabled.map(pathOf) } : {}),
   };
+};
+
+// Plugins that build on it go with it, except the ones named in `keep`.
+export const removePlugin = async (
+  projectId: string,
+  pluginId: string,
+  keep: string[] = [],
+): Promise<void> => {
+  const params = new URLSearchParams(keep.map((id) => ["keep", pinOf(id)]));
+  await projectAxios.delete(API_ENDPOINTS.PLUGINS.ONE(projectId, pinOf(pluginId)), { params });
 };
 
 // Rendered against the demonstration specification, not against a project.

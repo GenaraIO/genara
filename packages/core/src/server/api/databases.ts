@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { DATABASE_ENGINES, DatabaseSchema, resolveKind, type CollectionField, type DatabaseEngine, type DatabaseKind, type Table } from '@genara-io/model';
+import { DATABASE_ENGINES, DatabaseSchema, resolveKind, type CollectionField, type DatabaseEngine, type DatabaseKind, type DocumentValidation, type Table } from '@genara-io/model';
 import { getDb } from '../../db';
 import { recordVersion, transact } from '../../history';
 import { dropCollectionReferences } from '../../modeling/collections';
+import { databaseKinds, documentValidations } from '../../modeling/enum-values';
+import { dropDatabaseFromPlugins } from '../../modeling/plugin-scopes';
 import { buildCollectionView, buildDatabaseSnapshot, buildTableView } from '../../modeling/views';
 import { Prisma, type Database } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { accessLevelSchema, resourceBodySchema, type AccessLevel } from '../../schemas/resource';
@@ -44,14 +46,14 @@ async function readDatabaseAccess(projectId: string): Promise<Map<string, Access
   return byDatabase;
 }
 
-// What the UI lists: the engine of the enabled plugin that serves it (else the legacy one of the kind), the content counts and the access the connections grant.
+// What the UI lists: the engine of the installed plugin that serves it (else the legacy one of the kind), the content counts and the access the connections grant.
 function buildDatabaseView(row: Database, counts: Awaited<ReturnType<typeof readCounts>>, access: AccessView[] = []) {
-  const kind = resolveKind({ kind: row.kind as DatabaseKind, engine: row.engine as DatabaseEngine });
+  const kind = resolveKind({ kind: databaseKinds.toValue(row.kind), engine: row.engine as DatabaseEngine });
   const base = { id: row.id, name: row.name, description: row.description, createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(), access };
   const tables = counts.tables.get(row.id) ?? 0;
   const engine = pickEngine(counts.installed, { id: row.id, kind });
   if (kind === 'relational') return { ...base, kind, engine: engine ?? 'postgresql', tables };
-  if (kind === 'collection') return { ...base, kind, engine: engine ?? 'mongodb', validation: row.validation ?? DEFAULT_VALIDATION, tables, collections: counts.collections.get(row.id) ?? 0 };
+  if (kind === 'collection') return { ...base, kind, engine: engine ?? 'mongodb', validation: row.validation ? documentValidations.toValue(row.validation) : DEFAULT_VALIDATION, tables, collections: counts.collections.get(row.id) ?? 0 };
   return engine ? { ...base, kind, engine } : { ...base, kind };
 }
 
@@ -60,8 +62,10 @@ async function readView(row: Database): Promise<ReturnType<typeof buildDatabaseV
   return buildDatabaseView(row, counts, access.get(row.id) ?? []);
 }
 
-const readKindColumns = (kind: DatabaseKind, validation: string | undefined) =>
-  kind === 'collection' ? { kind, engine: 'mongodb', validation: validation ?? DEFAULT_VALIDATION } : { kind, engine: 'postgresql' };
+const readKindColumns = (kind: DatabaseKind, validation: DocumentValidation | undefined) => ({
+  kind: databaseKinds.toMember(kind),
+  ...(kind === 'collection' ? { engine: 'mongodb', validation: documentValidations.toMember(validation ?? DEFAULT_VALIDATION) } : { engine: 'postgresql' }),
+});
 
 // The name rule of the specification, so a name that would fail at export is never stored.
 const isValidName = (name: string): boolean => DatabaseSchema.shape.name.safeParse(name).success;
@@ -111,7 +115,7 @@ async function updateDatabase(project: ProjectRow, id: string, request: ApiReque
   const { name, description, validation } = parsed.value;
   const current = await findDatabase(project.id, id);
   if (!current) return notFound(NOT_FOUND);
-  if (validation !== undefined && resolveKind({ kind: current.kind as DatabaseKind }) !== 'collection') return failure(400, 'ERR_DATABASE_OPTION_INVALID');
+  if (validation !== undefined && databaseKinds.toValue(current.kind) !== 'collection') return failure(400, 'ERR_DATABASE_OPTION_INVALID');
   if (name !== undefined) {
     if (!isValidName(name)) return failure(400, 'ERR_RESOURCE_NAME_INVALID');
     if (await findNameClash(project.id, name, id)) return failure(409, 'ERR_DATABASE_NAME_TAKEN');
@@ -119,7 +123,7 @@ async function updateDatabase(project: ProjectRow, id: string, request: ApiReque
   const row = await transact(async (tx) => {
     const updated = await tx.database.update({
       where: { id },
-      data: { ...(name !== undefined ? { name } : {}), ...(description !== undefined ? { description } : {}), ...(validation !== undefined ? { validation } : {}), updated_at: new Date() },
+      data: { ...(name !== undefined ? { name } : {}), ...(description !== undefined ? { description } : {}), ...(validation !== undefined ? { validation: documentValidations.toMember(validation) } : {}), updated_at: new Date() },
     });
     recordVersion(tx, { projectId: project.id, entityType: 'DATABASE', entityId: id, entityName: updated.name, action: 'UPDATED', state: buildDatabaseSnapshot(updated) });
     return updated;
@@ -186,6 +190,7 @@ async function deleteDatabase(project: ProjectRow, id: string, request: ApiReque
     await tx.databaseTable.deleteMany({ where: { project_id: project.id, database_id: id } });
     await tx.databaseCollection.deleteMany({ where: { project_id: project.id, database_id: id } });
     recordVersion(tx, { projectId: project.id, entityType: 'DATABASE', entityId: id, entityName: database.name, action: 'DELETED', state: null });
+    await dropDatabaseFromPlugins(tx, id);
     await tx.database.delete({ where: { id } });
   });
   return ok(view);

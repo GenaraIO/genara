@@ -2,7 +2,7 @@ import { assertListColumnsServed, buildDatabaseFiles, definePlugin, mergeConfig,
 import type { Enums } from './enums.js';
 import { MIGRATION_LOCK, buildMigrateDockerfile, buildMigrateScript, buildPipeline, groupDir } from './files.js';
 import { renderMigration } from './migration.js';
-import { buildMigrationName, renderTransition } from './transition.js';
+import { buildMigrationName, readLosses, renderTransition } from './transition.js';
 import { PLUGIN_ID, pickVersion, readMajor, readSpecVersion } from './versions.js';
 const PRISMA = 'genara/prisma';
 const GITLAB_CI = 'genara/gitlab-ci-yml';
@@ -45,7 +45,10 @@ export default definePlugin({
         continue;
       }
       const sql = renderTransition(group.databaseIds, ctx.before.tables ?? {}, ctx.specData.tables ?? {}, readEnums(ctx.before), readEnums(ctx.specData));
-      if (sql !== '') await ctx.workspace.write(`${folder}/${buildMigrationName(ctx.specData.updatedAt, sql)}/migration.sql`, sql);
+      if (sql === '') continue;
+      const path = `${folder}/${buildMigrationName(ctx.specData.updatedAt, sql)}/migration.sql`;
+      await ctx.workspace.write(path, sql);
+      for (const loss of readLosses(sql)) ctx.log('warn', `${path}: ${loss} Copy what you need above that statement before the migration runs.`);
     }
   },
 

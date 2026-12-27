@@ -310,9 +310,9 @@ function dedupe(commands: { command: CommandModel; endpoint: Endpoint }[]): Comm
   });
 }
 
-export type ClientGroup = { name: string; serviceIds: string[] };
+export type AppGroup = { name: string; serviceIds: string[] };
 
-/** A copy of a client group's app under another name, its commands under one more word: `name=group:word`. */
+/** A copy of a client's app under another name, its commands under one more word: `name=group:word`. */
 export type Variant = { name: string; group: string; word: string };
 
 export function parseVariants(entries: string[]): Variant[] {
@@ -331,25 +331,35 @@ function lead(commands: CommandModel[], word: string): CommandModel[] {
 }
 
 /**
- * How a client's commands differ from what the endpoints give: endpoints left out (a draft of the live editor means
- * nothing on a command line) and endpoints under other words (`duplicateProject=projects duplicate`). An endpoint is
- * named by its name, or `service:name` when two services share it.
+ * The endpoints whose command has other words than its path gives (`duplicateProject=projects duplicate`), by their
+ * name, or `service:name` when two services share it.
  */
-export type ClientShape = { exclude: string[]; commands: Record<string, string[]> };
-
-export function parseShape(exclude: string[], commands: string[]): ClientShape {
+export function parseWords(entries: string[]): Record<string, string[]> {
   const words: Record<string, string[]> = {};
-  for (const entry of commands) {
+  for (const entry of entries) {
+    // Everything before the first = is the endpoint, everything after it the words; an entry without = is skipped.
     const match = /^([^=]+)=(.+)$/.exec(entry.trim());
     if (match) words[match[1]!.trim()] = match[2]!.trim().split(/\s+/);
   }
-  return { exclude: exclude.map((entry) => entry.trim()), commands: words };
+  return words;
 }
 
-const named = (keys: Record<string, unknown> | string[], service: string, endpoint: string): string | undefined => {
-  const list = Array.isArray(keys) ? keys : Object.keys(keys);
-  return [`${service}:${endpoint}`, endpoint].find((key) => list.includes(key));
-};
+/**
+ * The endpoints a client calls: those the functions of its services are connected with. An endpoint of another app in
+ * scope is a command line itself, not a REST route. A connection from an endpoint is a call in its handler, no command.
+ */
+function findCalled(spec: Spec, serviceIds: string[], scope: string[]): Endpoint[] {
+  const functions = new Set(Object.entries(spec.functions ?? {}).flatMap(([id, entry]) => (serviceIds.includes(entry.serviceId) ? [id] : [])));
+  const targets = new Set(Object.values(spec.connections ?? {}).flatMap(({ from, to }) => (from.type === 'function' && functions.has(from.id) && to.type === 'endpoint' ? [to.id] : [])));
+  const called = new Map<string, Endpoint[]>();
+  for (const [id, service] of Object.entries(spec.services ?? {})) {
+    if (scope.includes(id)) continue;
+    const endpoints = endpointsOf(spec, [id]).filter((endpoint) => targets.has(endpoint.id ?? ''));
+    if (endpoints.length > 0) called.set(service.name, endpoints);
+  }
+  // The service most commands go to leads the help, and its commands keep their words when two would share them.
+  return [...called].sort(([left, some], [right, others]) => others.length - some.length || left.localeCompare(right)).flatMap(([, endpoints]) => endpoints);
+}
 
 /** A command under other words: its file, symbol and args type follow the words. */
 function reword(command: CommandModel, words: string[]): CommandModel {
@@ -367,7 +377,7 @@ const withContext = (command: CommandModel, context: Record<string, string>): Co
   options: command.options.map((input) => (context[input.flag] && input.kind === 'string' && !input.array ? { ...input, env: context[input.flag]! } : input)),
 });
 
-/** An app of your own commands and a client of the same name are one app; a command of your own replaces a call of the same words. */
+/** The own commands of an app and its calls are one app; a command of your own replaces a call of the same words. */
 function joinByName(apps: AppModel[]): AppModel[] {
   return apps.flatMap((app) => {
     const twin = apps.find((other) => other !== app && other.name === app.name);
@@ -380,11 +390,10 @@ function joinByName(apps: AppModel[]): AppModel[] {
 }
 
 /**
- * The apps of one run: each command line service in scope with its own endpoints, then each client group and its variants.
- * A group of services in scope is one app named after the group with the commands of all its services. A service sits in
- * one group only (the SDK refuses a list that names one twice); a service outside the scope is ignored.
+ * The apps of one run: each command line service in scope with its own endpoints and the calls of its functions, then
+ * the variants. A group of services in scope is one app named after the group with the commands of all its services.
  */
-export function buildApps(spec: Spec, scope: string[], clients: ClientGroup[], variants: Variant[] = [], groups: ClientGroup[] = [], shape: ClientShape = { exclude: [], commands: {} }, context: Record<string, string> = {}): AppModel[] {
+export function buildApps(spec: Spec, scope: string[], variants: Variant[] = [], groups: AppGroup[] = [], renamed: Record<string, string[]> = {}, context: Record<string, string> = {}): AppModel[] {
   const services = spec.services ?? {};
   const byName = (left: string, right: string): number => (services[left]?.name ?? '').localeCompare(services[right]?.name ?? '');
   const inScope = [...scope].filter((id) => services[id]).sort(byName);
@@ -402,27 +411,23 @@ export function buildApps(spec: Spec, scope: string[], clients: ClientGroup[], v
     const endpoints = endpointsOf(spec, unit.ids);
     apps.push({ name: unit.name, dir: `services/${unit.name}`, mode: 'commands', commands: dedupe(endpoints.map((endpoint) => ({ endpoint, command: buildOwnCommand(spec, endpoint) }))) });
   }
-  for (const group of [...clients].sort((left, right) => left.name.localeCompare(right.name))) {
-    // In the order the group names them: the first service's commands lead the help.
-    const members = group.serviceIds.filter((id) => services[id]);
-    if (members.length === 0) continue;
-    const commands = members.flatMap((id) =>
-      endpointsOf(spec, [id])
-        .filter((endpoint) => named(shape.exclude, services[id]!.name, endpoint.name) === undefined)
-        .map((endpoint) => {
-          const command = buildClientCommand(spec, endpoint, services[id]!.name, services[id]!.baseUrl ?? `/${services[id]!.name}`);
-          const key = named(shape.commands, services[id]!.name, endpoint.name);
-          return { endpoint, command: key ? reword(command, shape.commands[key]!) : command };
-        }),
+  for (const { name, ids } of units) {
+    const called = findCalled(spec, ids, inScope);
+    if (called.length === 0) continue;
+    const commands = dedupe(
+      called.map((endpoint) => {
+        const service = services[endpoint.serviceId]!;
+        const command = buildClientCommand(spec, endpoint, service.name, service.baseUrl ?? `/${service.name}`);
+        const words = renamed[`${service.name}:${endpoint.name}`] ?? renamed[endpoint.name];
+        return { endpoint, command: words ? reword(command, words) : command };
+      }),
     );
-    const name = kebab(group.name);
-    const deduped = dedupe(commands);
-    apps.push({ name, dir: `services/${name}`, mode: 'client', commands: deduped, groups: describeGroups(deduped) });
+    apps.push({ name, dir: `services/${name}`, mode: 'client', commands, groups: describeGroups(commands) });
   }
-  // A variant is a client of the same services, told apart by its word: a service may sit in one group only.
+  // A variant is a client of the same services, told apart by its word.
   const clientApps = apps.filter((app) => app.mode === 'client');
-  // A variant named as its own group puts the group itself under the word (cli-edit-local=cli-edit-local:local gives
-  // `local services list`); the other variants still lead the commands as the group has them.
+  // A variant named as its own client puts that client under the word (cli-edit-local=cli-edit-local:local gives
+  // `local services list`); the other variants still lead the commands as the client has them.
   const sorted = [...variants].sort((left, right) => left.name.localeCompare(right.name));
   for (const variant of sorted.filter((entry) => entry.name !== entry.group)) {
     const base = clientApps.find((app) => app.name === variant.group);

@@ -4,8 +4,9 @@ import type { CanDelete } from '../../dto/can-delete.dto';
 import type { CreateCronJob } from '../../dto/create-cron-job.dto';
 import type { CronJobView } from '../../dto/cron-job-view.dto';
 import type { DeleteQuery } from '../../dto/delete-query.dto';
+import type { SuccessResult } from '../../dto/success-result.dto';
 import type { UpdateCronJob } from '../../dto/update-cron-job.dto';
-import { RecordService } from '../../history-service/record/record.service';
+import { RecordService } from '../../history-local/record/record.service';
 import { LocalDbPrismaService } from '../../local-db.prisma.service';
 import { ProjectDbPrismaService } from '../../project-db.prisma.service';
 
@@ -44,7 +45,7 @@ export class CronJobsService {
     projectId: string,
     id: string,
     query: DeleteQuery,
-  ): Promise<CronJobView> {
+  ): Promise<SuccessResult> {
     return callCore('DELETE', ['project-service', projectId, 'cron-jobs', id], { query });
   }
 

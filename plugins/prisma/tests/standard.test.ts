@@ -142,6 +142,23 @@ describe('the code of the standard methods', () => {
     expect(source.endsWith('}\n')).toBe(true);
   });
 
+  it('takes the place of the calls in a method, and names them', () => {
+    const calls = '{\n    await this.checkStock();\n    await this.kafka.sendArticleCreated({ id: body.title });\n  }';
+    const source = CLASS.replace('(body: Input): Promise<Article> {}', () => `(body: Input): Promise<Article> ${calls}`).replace('(id: string): Promise<Article> {}', () => `(id: string): Promise<Article> ${calls}`);
+    const outcome = write(source, spec);
+    expect(outcome.written).toEqual([{ name: 'createArticle', kind: 'create', calls: ['checkStock', 'kafka.sendArticleCreated'] }, { name: 'getArticle', kind: 'get' }]);
+    expect(outcome.open).toEqual(['publishArticle']);
+    expect(outcome.source.split('sendArticleCreated')).toHaveLength(2);
+    expect(outcome.source).toContain('const row = await this.db.articles.create({ data: fromInput(body) });');
+  });
+
+  it('leaves a method alone that does more than its calls', () => {
+    const own = '{\n    await this.checkStock();\n    return this.build(body);\n  }';
+    const { source, written } = write(CLASS.replace('(body: Input): Promise<Article> {}', () => `(body: Input): Promise<Article> ${own}`), spec);
+    expect(written.map(({ name }) => name)).toEqual(['getArticle']);
+    expect(source).toContain(own);
+  });
+
   it('writes nothing into a class whose methods are written', () => {
     const { source } = write(CLASS, spec);
     expect(write(source, spec)).toEqual({ source, written: [], open: ['publishArticle'] });
@@ -236,6 +253,22 @@ describe('genara/prisma beside genara/nestjs', () => {
     expect(Object.values(result.reports).flatMap((report) => report.log).some((line) => line.includes('services/billing-api/src: 2 standard methods are written'))).toBe(true);
     expect(store.read('services/billing-api/prisma/billing-api/schema.prisma')).toContain('@id @default(uuid(7))');
     await assertDeterministic(buildInput());
+  });
+
+  it('writes them where the model has calls too, and says which calls are not in them', async () => {
+    const input = buildInput();
+    input.specData = { ...input.specData, connections: { ...input.specData!.connections, ...connectionsOf([ep('create-customer'), ep('ban-customer')], [ep('delete-customer'), ep('ban-customer')], [ep('ban-customer'), ep('e-1')]) } } as never;
+    const store = new MemoryStore();
+    const result = await runStack(store, input);
+    expect(result.errors).toEqual([]);
+    const source = store.read(SERVICE)!;
+    expect(source).not.toContain('this.banCustomer(');
+    expect(source).toContain('await this.billingApiPrisma.customers.delete({ where: { id } });');
+    expect(source).toContain('await this.invoices.listInvoices();');
+    const readme = store.read('services/billing-api/README.md')!;
+    expect(readme).toContain('- `createCustomer` in `src/customers/customers.service.ts`: `banCustomer`\n- `deleteCustomer` in');
+    expect(readme).toContain('method until then, or one that only makes its calls.');
+    expect(Object.values(result.reports).flatMap((report) => report.log).join('\n')).toContain('2 of them do not make the calls the model connects them with');
   });
 
   it('writes them for every service of a workload, each with the client of the databases it reaches', async () => {

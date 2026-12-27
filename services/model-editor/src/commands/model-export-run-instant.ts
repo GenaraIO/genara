@@ -18,7 +18,7 @@ export function register(program: Command): void {
       print(
         await call({
         method: "POST",
-        path: `/project-service/${encodeURIComponent(String(args["project"]))}/export/instant`,
+        path: `/project-local/${encodeURIComponent(String(args["project"]))}/export/instant`,
         body: args["data"],
       }),
       );

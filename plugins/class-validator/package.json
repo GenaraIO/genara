@@ -1,6 +1,6 @@
 {
   "name": "@genara/class-validator",
-  "version": "1.25.3",
+  "version": "1.25.7",
   "private": true,
   "type": "module",
   "scripts": {

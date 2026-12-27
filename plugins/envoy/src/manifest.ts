@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/envoy',
-  version: '0.22.0',
+  version: '0.24.0',
   displayName: 'Front door (Envoy)',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -17,7 +17,6 @@ export const manifestSource = defineManifest({
   ownedPaths: [
     'deployment-config/app/templates/edge-proxy.yaml',
     'deployment-config/app/values-edge.yaml',
-    'deployment-config/app/GENESIS-CHECKLISTE.md',
   ],
   dependencies: {
     'genara/helm': '^1.23.0',

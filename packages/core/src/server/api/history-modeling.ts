@@ -2,13 +2,15 @@ import { placeMissingPositions, type CollectionField, type EnumDefinition, type 
 import { toSnapshot, type Snapshot } from '../../history';
 import { hasCollectionReference, hasTableReference } from '../../modeling/collections';
 import { findEnumUsages, type EnumShape } from '../../modeling/enum-usages';
+import { databaseKinds, documentValidations, enumKinds } from '../../modeling/enum-values';
+import { dropDatabaseFromPlugins } from '../../modeling/plugin-scopes';
 import {
   buildActorView, buildCollectionView, buildCronJobView, buildDatabaseSnapshot, buildEnumView, buildEventView, buildFunctionView, buildTableView, buildWorkloadView,
 } from '../../modeling/views';
-import { buildExternalToolSnapshot, buildRuleSetSnapshot } from '../../modeling/views';
+import { buildExternalToolSnapshot, buildRuleSetSnapshot, includeServices, includeSuggestions } from '../../modeling/views';
 import { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { readToolCanDelete } from './external-tools';
-import { releaseRuleSetFollowers } from './rule-sets';
+import { buildSuggestionRows, releaseRuleSetFollowers } from './rule-sets';
 import { checkCollectionShape } from './collections';
 import { checkEnumShape, checkEnumUsagesHold } from './enums';
 import { notFound, type ApiResponse } from './respond';
@@ -67,13 +69,13 @@ async function restoreConnection(tx: Tx, project: ProjectRow, id: string, state:
     from_type: from.type, from_id: from.id, from_endpoint_key: from.endpointKey ?? null, to_type: to.type, to_id: to.id, to_endpoint_key: to.endpointKey ?? null,
     access: to.type === 'database' && state.access === 'read' ? 'read' : null, updated_at: now,
   };
-  await tx.connection.upsert({ where: { id }, update: data, create: { id, project_id: project.id, ...data, created_at: now } });
+  await tx.connection.upsert({ where: { project_id_id: { project_id: project.id, id } }, update: data, create: { id, project_id: project.id, ...data, created_at: now } });
   return null;
 }
 
 async function restoreActor(tx: Tx, project: ProjectRow, id: string, state: Snapshot | null): Promise<ApiResponse | null> {
   const current = await tx.actor.findFirst({ where: { id, project_id: project.id } });
-  if (current && BUILT_IN_ACTOR_KINDS.includes(current.identity_kind)) return failure(409, 'ERR_ACTOR_BUILT_IN');
+  if (current && BUILT_IN_ACTOR_KINDS.includes(current.identity)) return failure(409, 'ERR_ACTOR_BUILT_IN');
   if (state === null) {
     await cutElements(tx, project.id, [id]);
     await tx.actor.deleteMany({ where: { id, project_id: project.id } });
@@ -84,7 +86,7 @@ async function restoreActor(tx: Tx, project: ProjectRow, id: string, state: Snap
   if (others.some((other) => other.name.trim().toLowerCase() === name.trim().toLowerCase())) return failure(409, 'ERR_ACTOR_NAME_EXISTS');
   const identity = (state.identity ?? {}) as { role?: unknown };
   const now = new Date();
-  const data = { name, description: readText(state.description), identity_kind: 'role', role: readText(identity.role) ?? name.trim(), updated_at: now };
+  const data = { name, description: readText(state.description), identity: 'role', role: readText(identity.role) ?? name.trim(), updated_at: now };
   await tx.actor.upsert({ where: { id }, update: data, create: { id, project_id: project.id, ...data, created_at: now } });
   return null;
 }
@@ -99,12 +101,17 @@ async function restoreWorkload(tx: Tx, project: ProjectRow, id: string, state: S
   if (await tx.workload.findFirst({ where: { project_id: project.id, name, id: { not: id } }, select: { id: true } })) return failure(409, 'ERR_WORKLOAD_NAME_EXISTS');
   const wanted = readList(state.serviceIds).filter((value): value is string => typeof value === 'string');
   const live = new Set((await tx.service.findMany({ where: { project_id: project.id, id: { in: wanted } }, select: { id: true } })).map((row) => row.id));
-  const taken = new Set((await tx.workload.findMany({ where: { project_id: project.id, id: { not: id } } })).flatMap((row) => buildWorkloadView(row).serviceIds));
-  const serviceIds = wanted.filter((serviceId) => live.has(serviceId) && !taken.has(serviceId));
+  const taken = new Set((await tx.workloadService.findMany({ where: { service_id: { in: wanted }, workload_id: { not: id } }, select: { service_id: true } })).map((row) => row.service_id));
+  const serviceIds = [...new Set(wanted)].filter((serviceId) => live.has(serviceId) && !taken.has(serviceId));
   if (serviceIds.length === 0) return failure(409, 'ERR_WORKLOAD_SERVICES_REQUIRED');
   const now = new Date();
-  const data = { name, description: readText(state.description), service_ids: serviceIds, updated_at: now };
-  await tx.workload.upsert({ where: { id }, update: data, create: { id, project_id: project.id, ...data, created_at: now } });
+  const data = { name, description: readText(state.description), updated_at: now };
+  const services = { create: serviceIds.map((serviceId) => ({ service_id: serviceId })) };
+  await tx.workload.upsert({
+    where: { id },
+    update: { ...data, workload_service: { deleteMany: {}, ...services } },
+    create: { id, project_id: project.id, ...data, workload_service: services, created_at: now },
+  });
   return null;
 }
 
@@ -143,11 +150,11 @@ async function restoreEnum(tx: Tx, project: ProjectRow, id: string, state: Snaps
     await tx.enumDefinition.deleteMany({ where: { id, project_id: project.id } });
     return null;
   }
-  const shape: EnumShape = { name: readText(state.name) ?? 'enum', kind: (readText(state.kind) ?? 'string') as EnumDefinition['kind'], members: readList(state.members) as EnumDefinition['members'] };
+  const shape: EnumShape = { name: readText(state.name) ?? 'enum', kind: state.kind === 'number' ? 'number' : 'string', members: readList(state.members) as EnumDefinition['members'] };
   const refused = (await checkEnumShape(tx, project.id, shape, id)) ?? (await checkEnumUsagesHold(tx, project.id, id, shape));
   if (refused) return refused;
   const now = new Date();
-  const data = { name: shape.name, description: readText(state.description), kind: shape.kind, members: shape.members as Prisma.InputJsonValue, updated_at: now };
+  const data = { name: shape.name, description: readText(state.description), kind: enumKinds.toMember(shape.kind), members: shape.members as Prisma.InputJsonValue, updated_at: now };
   await tx.enumDefinition.upsert({ where: { id }, update: data, create: { id, project_id: project.id, ...data, created_at: now } });
   return null;
 }
@@ -156,6 +163,7 @@ async function restoreDatabase(tx: Tx, project: ProjectRow, id: string, state: S
   if (state === null) {
     const [tables, collections] = await Promise.all([tx.databaseTable.count({ where: { database_id: id } }), tx.databaseCollection.count({ where: { database_id: id } })]);
     if (tables + collections > 0) return failure(409, 'ERR_DATABASE_IN_USE');
+    await dropDatabaseFromPlugins(tx, id);
     await tx.database.deleteMany({ where: { id, project_id: project.id } });
     return null;
   }
@@ -163,8 +171,8 @@ async function restoreDatabase(tx: Tx, project: ProjectRow, id: string, state: S
   if (await tx.database.findFirst({ where: { project_id: project.id, name, id: { not: id } }, select: { id: true } })) return failure(409, 'ERR_DATABASE_NAME_TAKEN');
   const now = new Date();
   const data = {
-    name, description: readText(state.description), kind: readText(state.kind) ?? 'relational', engine: readText(state.engine) ?? 'postgresql',
-    validation: readText(state.validation), updated_at: now,
+    name, description: readText(state.description), kind: databaseKinds.findMember(state.kind) ?? 'Relational', engine: readText(state.engine) ?? 'postgresql',
+    validation: documentValidations.findMember(state.validation) ?? null, updated_at: now,
   };
   await tx.database.upsert({ where: { id }, update: data, create: { id, project_id: project.id, ...data, created_at: now } });
   return null;
@@ -265,8 +273,13 @@ async function restoreRuleSet(tx: Tx, project: ProjectRow, id: string, state: Sn
   // The fields that follow the set were checked against its type, so a changed type would leave them on a set that does not fit.
   if (current && current.field_type.trim().toLowerCase() !== fieldType.trim().toLowerCase() && (await tx.field.count({ where: { project_id: project.id, rule_set_id: id } })) > 0) return failure(409, 'ERR_RULE_SET_IN_USE');
   const now = new Date();
-  const data = { name, field_type: fieldType, description: readText(state.description), constraints: readJson(state.constraints, {}), suggest_for: readJson(state.suggestFor, []), updated_at: now };
-  await tx.ruleSet.upsert({ where: { id }, update: data, create: { id, project_id: project.id, ...data, created_at: now } });
+  const data = { name, field_type: fieldType, description: readText(state.description), constraints: readJson(state.constraints, {}), updated_at: now };
+  const suggestions = buildSuggestionRows(readList(state.suggestFor).filter((value): value is string => typeof value === 'string'));
+  await tx.ruleSet.upsert({
+    where: { id },
+    update: { ...data, rule_set_suggestion: { deleteMany: {}, ...suggestions } },
+    create: { id, project_id: project.id, ...data, rule_set_suggestion: suggestions, created_at: now },
+  });
   return null;
 }
 
@@ -308,21 +321,21 @@ export const modelingRestorers: Record<string, Restorer> = {
 };
 
 /** What the entity looks like now, as the history keeps it; undefined when the type is not one of these. */
-export async function readModelingSnapshot(tx: Tx, type: string, id: string): Promise<Snapshot | null | undefined> {
+export async function readModelingSnapshot(tx: Tx, projectId: string, type: string, id: string): Promise<Snapshot | null | undefined> {
   const wrap = <T>(row: T | null, build: (row: T) => unknown): Snapshot | null => (row ? toSnapshot(build(row)) : null);
   switch (type) {
     case 'FUNCTION':
     case 'PROCESS': return wrap(await tx.serviceFunction.findUnique({ where: { id } }), buildFunctionView);
-    case 'CONNECTION': return wrap(await tx.connection.findUnique({ where: { id } }), connectionSnapshot);
+    case 'CONNECTION': return wrap(await tx.connection.findFirst({ where: { id, project_id: projectId } }), connectionSnapshot);
     case 'ACTOR': return wrap(await tx.actor.findUnique({ where: { id } }), buildActorView);
-    case 'WORKLOAD': return wrap(await tx.workload.findUnique({ where: { id } }), buildWorkloadView);
+    case 'WORKLOAD': return wrap(await tx.workload.findUnique({ where: { id }, include: includeServices }), buildWorkloadView);
     case 'CRON_JOB': return wrap(await tx.cronJob.findUnique({ where: { id } }), buildCronJobView);
     case 'EVENT': return wrap(await tx.event.findUnique({ where: { id } }), buildEventView);
     case 'ENUM': return wrap(await tx.enumDefinition.findUnique({ where: { id } }), buildEnumView);
     case 'DATABASE': return wrap(await tx.database.findUnique({ where: { id } }), buildDatabaseSnapshot);
     case 'TABLE': return wrap(await tx.databaseTable.findUnique({ where: { id } }), buildTableView);
     case 'COLLECTION': return wrap(await tx.databaseCollection.findUnique({ where: { id } }), buildCollectionView);
-    case 'RULE_SET': return wrap(await tx.ruleSet.findUnique({ where: { id } }), buildRuleSetSnapshot);
+    case 'RULE_SET': return wrap(await tx.ruleSet.findUnique({ where: { id }, include: includeSuggestions }), buildRuleSetSnapshot);
     case 'EXTERNAL_TOOL': return wrap(await tx.externalTool.findUnique({ where: { id } }), buildExternalToolSnapshot);
     case 'FLOW': return wrap(await tx.flow.findUnique({ where: { id } }), buildFlowSnapshot);
     default: return undefined;

@@ -65,17 +65,34 @@ export function printPlan(result: Applied, diffs: FileDiff[], hints: string[] = 
   return { changed, written, deleted, merged, conflicts, dryRun: true, diffs };
 }
 
+// A new SQL migration of any plugin, and one line of the block it opens with when it loses data (the form of Prisma).
+const MIGRATION_FILE = /\/migrations\/[^/]+\/migration\.sql$/;
+const LOSS_LINE = /^  - (You are about to drop .+)$/gm;
+
+/** What the new migrations drop for good. The platform sends no plugin logs, so the files themselves say it. */
+export function listDataLosses(created: string[], read: (path: string) => string | null): string[] {
+  return created
+    .filter((path) => MIGRATION_FILE.test(path))
+    .flatMap((path) => {
+      const sql = read(path) ?? '';
+      const block = sql.startsWith('/*\n  Warnings:\n') ? sql.slice(0, sql.indexOf('*/')) : '';
+      return [...block.matchAll(LOSS_LINE)].map((match) => `warning: ${path}: ${match[1]} Copy what you need above that statement before the migration runs.`);
+    });
+}
+
 /** One sync of a cloud project: the server diffs the spec of the last sync against the current one, the edits land on disk (syncFolder of the engine). */
 export async function runOnce(root: string, options: PullOptions = {}): Promise<RunOutcome> {
   const credentials = requireCredentials();
   const state = requirePlatformProject(root);
   const overlay = options.dryRun ? new OverlayStore(new DiskStore(root)) : undefined;
+  const store = overlay ?? new DiskStore(root);
   const result = await syncFolder({
     root,
-    store: overlay,
+    store,
     requestSync: (previousSpec) => fetchSync(credentials, state.platformProjectId, previousSpec, state.serviceIds),
     format: readFormatSetup(root),
   });
+  for (const line of listDataLosses(result.created, (path) => store.read(path))) console.log(line);
   return overlay ? printPlan(result, overlay.listDiffs(), formatHints(result)) : printOutcome(result, formatHints(result));
 }
 

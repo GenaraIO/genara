@@ -2,7 +2,8 @@ import { afterAll, describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildRoutePath, renderRoutes } from '../src/routes';
+import type { RouteAccess } from '../src/route-access';
+import { buildRoutePath, planRoutes, renderRoutes as renderPlans } from '../src/routes';
 import { collectServiceTypes } from '../src/schemas';
 import type { Spec, SpecEndpoint } from '../src/spec';
 import { findPython, runRuff } from './python';
@@ -27,6 +28,7 @@ const buildSpec = (endpoints: Record<string, SpecEndpoint>, responses: Spec['end
     'dt-list': { name: 'list' },
   },
   fields: { 'f-1': { name: 'title', parentDataTypeId: 'dt-upload', dataTypeId: 'dt-string', isRequired: true } },
+  enums: {},
   endpoints,
   endpointResponseDataTypeAssociations: responses,
   variables: {},
@@ -58,6 +60,8 @@ class APIRouter:
 
     get = post = put = patch = delete = options = head = _route
 `;
+
+const renderRoutes = (spec: Spec, serviceId: string, access?: ReadonlyMap<string, RouteAccess>): string => renderPlans(planRoutes(spec, serviceId), access);
 
 const root = mkdtempSync(join(tmpdir(), 'fastapi-routes-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));

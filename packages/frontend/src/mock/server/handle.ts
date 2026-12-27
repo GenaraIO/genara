@@ -432,7 +432,7 @@ function handleDataTypes(
 
   if (id === "references") {
     if (method !== "GET") return notHandled();
-    return ok(MOCK_DATA_TYPE_REFERENCES[slug] ?? {});
+    return ok(Object.entries(MOCK_DATA_TYPE_REFERENCES[slug] ?? {}).map(([dataTypeId, usedBy]) => ({ dataTypeId, usedBy })));
   }
 
   if (id && action === "can-delete") {
@@ -906,7 +906,7 @@ function handleHistoryService({
 }
 
 function handlePlugins(
-  { method, body }: MockRequest,
+  { method, body, query }: MockRequest,
   slug: string,
   rest: string[],
 ): MockResponse {
@@ -919,7 +919,19 @@ function handlePlugins(
     return ok(installations);
   }
 
-  const index = installations.findIndex((entry) => entry.pluginId === pluginId);
+  const listed = MOCK_CATALOG.find((entry) => entry.artifactId === pluginId);
+  let index = installations.findIndex((entry) => entry.pluginId === pluginId);
+  if (index === -1 && listed && method === "PATCH") {
+    index = installations.length;
+    installations.push({
+      pluginId,
+      enabled: true,
+      version: listed.version,
+      serviceIds: [],
+      config: { options: {}, rules: {} },
+      updatedAt: now(),
+    });
+  }
   if (index === -1) return notFound();
 
   if (method === "PUT" || method === "PATCH") {
@@ -927,8 +939,6 @@ function handlePlugins(
     const patch = (body.config ?? {}) as { options?: object; rules?: object };
     installations[index] = {
       ...installation,
-      enabled:
-        typeof body.enabled === "boolean" ? body.enabled : installation.enabled,
       serviceIds: Array.isArray(body.serviceIds)
         ? (body.serviceIds as string[])
         : installation.serviceIds,
@@ -942,7 +952,32 @@ function handlePlugins(
     return ok(installations[index]);
   }
 
+  if (method === "DELETE") {
+    const [removed] = installations.splice(index, 1);
+    const alsoDisabled = listMockDependents(pluginId, installations, query.getAll("keep"));
+    state.plugins[slug] = installations.filter((entry) => !alsoDisabled.includes(entry.pluginId));
+    return ok({ pluginId, version: removed!.version, alsoDisabled });
+  }
+
   return notHandled();
+}
+
+/** The pins of the installed plugins that build on a plugin, over any number of steps, without the kept ones. */
+function listMockDependents(
+  pin: string,
+  installed: readonly { pluginId: string }[],
+  keep: string[],
+): string[] {
+  const gone = new Set([pin]);
+  for (const lost of gone) {
+    const lostId = MOCK_CATALOG.find((row) => row.artifactId === lost)?.id ?? lost;
+    for (const { pluginId } of installed) {
+      const needs = MOCK_CATALOG.find((row) => row.artifactId === pluginId)?.dependencies ?? {};
+      if (lostId in needs && !keep.includes(pluginId)) gone.add(pluginId);
+    }
+  }
+  gone.delete(pin);
+  return [...gone];
 }
 
 function handlePlugin({ method, segments }: MockRequest): MockResponse {
@@ -1002,18 +1037,29 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // When each project went to the trash; the retention clock starts there.
 const trashedAt = new Map<string, string>();
 
+// project-local: the short names of the projects.
+function handleProjectLocal(request: MockRequest): MockResponse {
+  const [key, area] = request.segments;
+  if (key === "by-slug" && request.method === "GET") {
+    const project = state.projects.find((entry) => entry.slug === area);
+    if (!project) return { status: 404, body: { code: "ERR_PROJECT_NOT_FOUND" } };
+    return ok({ projectId: project.id, slug: project.slug });
+  }
+  if (key && area === "slug" && request.method === "PUT") {
+    const project = findProject(key);
+    if (!project) return notFound();
+    const next = asString(request.body.slug);
+    if (slugTaken(next, project)) return { status: 409, body: { code: "ERR_OWNERSHIP_SLUG_TAKEN" } };
+    return updateProject(project, { slug: next });
+  }
+  return notHandled();
+}
+
 function handleProject(request: MockRequest): MockResponse {
   const [key, area, ...rest] = request.segments;
 
   if (!key) return handleProjects(request);
   if (key === "predefined-data-types") return ok(PREDEFINED_DATA_TYPES);
-
-  if (key === "by-slug" && request.method === "GET") {
-    const [projectSlug] = [area];
-    const project = state.projects.find((entry) => entry.slug === projectSlug);
-    if (!project) return { status: 404, body: { code: "ERR_PROJECT_NOT_FOUND" } };
-    return ok({ projectId: project.id, slug: project.slug });
-  }
 
   if (key === "trash" && request.method === "GET") {
     return ok(
@@ -1062,13 +1108,6 @@ function handleProject(request: MockRequest): MockResponse {
     state.deletedProjects = state.deletedProjects.filter((entry) => entry !== project);
     state.projects.push(project);
     return ok(project);
-  }
-  if (area === "slug" && request.method === "PUT") {
-    const project = findProject(key);
-    if (!project) return notFound();
-    const next = asString(request.body.slug);
-    if (slugTaken(next, project)) return { status: 409, body: { code: "ERR_OWNERSHIP_SLUG_TAKEN" } };
-    return updateProject(project, { slug: next });
   }
   if (area === "slug-availability" && request.method === "GET") {
     const project = findProject(key);
@@ -1242,6 +1281,7 @@ export function handleMockRequest(request: MockRequest): MockResponse {
 
   if (service === "history") return handleHistoryService(scoped);
   if (service === "project") return handleProject(scoped);
+  if (service === "project-local") return handleProjectLocal(scoped);
   if (service === "plugin") return handlePlugin(scoped);
 
   return notHandled();

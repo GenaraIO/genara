@@ -157,6 +157,13 @@ function helm(store: MemoryStore, args: string[]): { code: number; out: string }
   }
 }
 
+// The warnings of this plugin without the level in front.
+const readWarnings = (result: Awaited<ReturnType<typeof runStack>>): string[] =>
+  result.reports[manifest.id]!.log.filter((line) => line.startsWith('warn: ')).map((line) => line.slice('warn: '.length));
+
+type Container = { name: string; securityContext: { readOnlyRootFilesystem: boolean }; volumeMounts: { name: string; mountPath: string }[] };
+type Deployment = { metadata: { name: string }; spec: { template: { spec: { containers: Container[]; volumes: { name: string; emptyDir?: object }[] } } } };
+
 describe('genara/helm', () => {
   it('derives one workload per service, with a port and a namespace from the slug', async () => {
     const store = new MemoryStore();
@@ -411,7 +418,6 @@ describe('genara/helm', () => {
     const stateful = store.read(`${CHART_ROOT}/STATEFUL.md`)!;
     expect(stateful).toContain('helm.sh/resource-policy: keep');
     expect(stateful).toContain('orphaned');
-    expect(store.read(`${CHART_ROOT}/GENESIS-CHECKLISTE.md`)).toContain('trustDomain');
   });
 
   it('appends a deploy job that commits the digest into image-digests.yaml', async () => {
@@ -425,7 +431,6 @@ describe('genara/helm', () => {
     expect(store.read('services/billing-api/.gitlab-ci.yml')!.split(':deploy:digest":').length - 1).toBe(1);
     expect(pipeline).toContain('sed -i "s|^  billing-api:.*|  billing-api: \\"$IMAGE_DIGEST\\"|" image-digests.yaml');
     expect(pipeline).toContain('git commit -m "deploy(billing-api): $IMAGE_DIGEST"');
-    expect(store.read(`${CHART_ROOT}/GENESIS-CHECKLISTE.md`)).toContain('DIGEST_PUSH_TOKEN');
     // The generator never ships the digest file: CI is its only owner.
     expect(store.read(`${CHART_ROOT}/image-digests.yaml`)).toBeNull();
   });
@@ -515,6 +520,14 @@ describe('genara/helm', () => {
     expect(rendered.out).toContain('kind: ClusterSPIFFEID');
     expect(rendered.out).toContain('spiffe://example.internal/ns/{{ .PodMeta.Namespace }}');
     expect(rendered.out).toContain('BILLING_API_URL');
+    const deployments = rendered.out.split('\n---\n').filter((part) => part.includes('\nkind: Deployment\n')).map((part) => Bun.YAML.parse(part) as Deployment);
+    expect(deployments.length).toBeGreaterThan(1);
+    for (const { metadata, spec } of deployments) {
+      const app = spec.template.spec.containers.find(({ name }) => name === metadata.name)!;
+      expect(app.securityContext.readOnlyRootFilesystem).toBe(true);
+      expect(app.volumeMounts).toContainEqual({ name: 'tmp', mountPath: '/tmp' });
+      expect(spec.template.spec.volumes).toContainEqual({ name: 'tmp', emptyDir: {} });
+    }
     expect(rendered.out).toContain('https://billing-api.billing.svc.cluster.local:3000');
     expect(rendered.out).toContain('hostnames:');
     expect(rendered.out).toContain('web-frontend.example.test');
@@ -531,7 +544,7 @@ describe('genara/helm', () => {
     const store = new MemoryStore();
     await runStack(store, stack());
 
-    const rendered = helm(store, ['template', 'billing', '--set', 'trustDomain=example.internal']);
+    const rendered = helm(store, ['template', 'billing', '--set', 'trustDomain=example.internal', '--set', 'gateway.name=platform']);
     expect(rendered.code).not.toBe(0);
     expect(rendered.out).toContain('domain is empty');
     // 3.9s on the CI runner, see the timeout above.
@@ -678,7 +691,7 @@ describe('genara/helm', () => {
     await assertDeterministic(stack({ prisma: true, chartOptions: { postgresBackup: true, postgresCertificates: 'openbao' } }));
   });
 
-  it('labels the namespace as an OTLP client only when globalEnv names a real OTLP endpoint', async () => {
+  it('labels the namespace as an OTLP client only when globalEnv names an OTLP endpoint', async () => {
     if (!helmAvailable()) throw new Error('helm is not on PATH');
     const store = new MemoryStore();
     await runStack(store, stack());
@@ -688,10 +701,6 @@ describe('genara/helm', () => {
     expect(plain.code).toBe(0);
     expect(plain.out).toContain('genara.io/gateway-ingress: "true"');
     expect(plain.out).not.toContain('genara.io/otlp-client');
-
-    const placeholder = helm(store, [...base, '--set', 'globalEnv.OTEL_EXPORTER_OTLP_ENDPOINT=REPLACE_ME_otlp']);
-    expect(placeholder.code).toBe(0);
-    expect(placeholder.out).not.toContain('genara.io/otlp-client');
 
     const observed = helm(store, [...base, '--set', 'globalEnv.OTEL_EXPORTER_OTLP_ENDPOINT=http://otel.observability.svc.cluster.local:4318']);
     expect(observed.code).toBe(0);
@@ -802,35 +811,47 @@ describe('genara/helm', () => {
     expect(store.read(`${CHART_ROOT}/values.yaml`)).toContain('- name: reporting');
   });
 
-  it('always rewrites GENESIS-CHECKLISTE.md, even when nothing else changed', async () => {
+  it('takes registry, pull secret, gateway and collector from its options', async () => {
+    if (!helmAvailable()) throw new Error('helm is not on PATH');
     const store = new MemoryStore();
-    await runStack(store, stack());
-    store.write(`${CHART_ROOT}/GENESIS-CHECKLISTE.md`, '# hand-edited\n');
+    const chartOptions = { imageRegistry: 'registry.example.test/acme', imagePullSecret: 'pull', gatewayName: 'platform', gatewayNamespace: 'gateway', otlpEndpoint: 'http://otel.observability.svc.cluster.local:4318' };
+    const result = await runStack(store, stack({ chartOptions }));
+    expect(result.errors).toEqual([]);
+    expect(readWarnings(result).filter((line) => line.startsWith('option '))).toEqual([]);
 
+    const rendered = helm(store, ['template', 'billing', '--set', 'domain=example.test', '--set', 'trustDomain=example.internal']);
+    expect(rendered.code).toBe(0);
+    expect(rendered.out).toContain('image: "registry.example.test/acme/billing-api:latest"');
+    expect(rendered.out).toContain('imagePullSecrets:\n        - name: pull');
+    expect(rendered.out).toContain('- name: platform\n      namespace: gateway\n      sectionName: https');
+    expect(rendered.out).toContain('- name: OTEL_EXPORTER_OTLP_ENDPOINT\n              value: "http://otel.observability.svc.cluster.local:4318"');
+    expect(rendered.out).toContain('genara.io/otlp-client: "true"');
+  }, 30_000);
+
+  it('leaves out what an option gives no value for, and names the option', async () => {
+    if (!helmAvailable()) throw new Error('helm is not on PATH');
+    const store = new MemoryStore();
+    const result = await runStack(store, stack());
+    expect(readWarnings(result).filter((line) => line.startsWith('option ')).map((line) => line.split(' ')[1])).toEqual(['imageRegistry', 'gatewayName']);
+    const values = store.read(`${CHART_ROOT}/values.yaml`)!;
+    expect(values).toContain('\nimage:\n  tag: latest\n  pullPolicy: Always\n\n#');
+    expect(values).toContain('\ngateway:\n  tls: true\n\n#');
+    for (const key of ['registry:', 'imagePullSecret:', 'globalEnv:', 'extraPorts:']) expect(values).not.toContain(key);
+
+    const rendered = helm(store, ['template', 'billing', '--set', 'trustDomain=example.internal']);
+    expect(rendered.code).toBe(0);
+    expect(rendered.out).not.toContain('kind: HTTPRoute');
+    // A gateway in the namespace of the project needs no namespace on the reference.
+    const local = helm(store, ['template', 'billing', '--set', 'domain=example.test', '--set', 'trustDomain=example.internal', '--set', 'gateway.name=own']);
+    expect(local.out).toContain('- name: own\n      sectionName: https');
+  }, 30_000);
+
+  it('does not ask for a gateway when no workload is exposed', async () => {
     const specData = twoServiceSpec();
-    specData.description = 'Updated.';
-    await runStack(store, stack({ specData }));
-
-    expect(store.read(`${CHART_ROOT}/GENESIS-CHECKLISTE.md`)).not.toBe('# hand-edited\n');
-    expect(store.read(`${CHART_ROOT}/GENESIS-CHECKLISTE.md`)).toContain('trustDomain');
-  });
-
-  it('lists the platform steps for the project database in the checklist, and only with a database', async () => {
-    const without = new MemoryStore();
-    await runStack(without, stack());
-    expect(without.read(`${CHART_ROOT}/GENESIS-CHECKLISTE.md`)).not.toContain('Platform steps for the project database');
-
-    const withDb = new MemoryStore();
-    await runStack(withDb, stack({ prisma: true }));
-    const checklist = withDb.read(`${CHART_ROOT}/GENESIS-CHECKLISTE.md`)!;
-    expect(checklist).toContain('Platform steps for the project database');
-    expect(checklist).toContain('global.extraAppDataNamespaces');
-    expect(checklist).toContain('extra_data_namespaces');
-    expect(checklist).toContain('Set `postgres.certificates: openbao`');
-
-    const openbao = new MemoryStore();
-    await runStack(openbao, stack({ prisma: true, chartOptions: { postgresCertificates: 'openbao' } }));
-    expect(openbao.read(`${CHART_ROOT}/GENESIS-CHECKLISTE.md`)).toContain('so all three rows apply');
+    specData.endpoints = {};
+    specData.connections = {};
+    const result = await runStack(new MemoryStore(), stack({ specData }));
+    expect(readWarnings(result).some((line) => line.includes('gatewayName'))).toBe(false);
   });
 
   it('always rewrites values.yaml, even when nothing spec-relevant changed', async () => {

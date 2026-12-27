@@ -35,6 +35,41 @@ Dieses Plugin macht daraus Compiler-Output.
   ESO-Secrets-Verkabelung, HTTPRoutes, Postgres-Apps und Migration-Jobs.
 - ÄNDERT (wenn gitlab-ci da ist): `services/<name>/.gitlab-ci.yml` um den Deploy-Job.
 
+## Optionen statt Handarbeit (seit 1.52.0)
+
+| Option | Ohne Wert |
+| --- | --- |
+| `imageRegistry` | Die Images stehen ohne Registry im Chart. Das Plugin warnt. |
+| `gatewayName`, `gatewayNamespace` | Das Chart rendert keine Route. Das Plugin warnt, wenn ein Service von außen erreichbar sein soll. |
+| `imagePullSecret` | Die Pods haben kein `imagePullSecrets`. |
+| `otlpEndpoint` | Kein Service sendet Telemetrie. |
+
+Ein leerer Wert steht nicht mehr in `values.yaml`, und das Chart schreibt keine Aufgabenliste mehr (Raphael, 2026-12-27).
+`domain` und `trustDomain` bleiben leer: `genara/argocd` gibt sie beim Sync mit.
+Zusätzliche TCP-Ports liest das Chart weiter aus `extraPorts: { <workload>: [{ name, port }] }` einer eigenen Values-Datei.
+
+## Was von außen kommt
+
+- **`DIGEST_PUSH_TOKEN`:** Projekt-Token mit `write_repository`, als maskierte und geschützte CI-Variable.
+  Der Deploy-Job schreibt damit den Digest in `image-digests.yaml`. Dieser Commit ist der Rollout.
+- **Pull-Secret:** Das `dockerconfigjson`-Secret muss im Namespace des Projekts liegen, bevor der erste Pod startet.
+- **Werte der Secrets:** Sie liegen unter `secret/backend/<service>`. Der Property-Name ist der Name der Umgebungsvariable.
+
+Die Datenbank des Projekts liegt außerhalb der Daten-Namespaces der Plattform. Drei Einstellungen müssen den Namespace kennen:
+
+| Einstellung | Ort | Ohne sie |
+| --- | --- | --- |
+| `global.extraAppDataNamespaces` | Plattform-Chart `common-argocd` | Der CloudNativePG-Operator erreicht die Instanz nicht (`Instance Status Extraction Error`). |
+| `extra_data_namespaces` | Plattform-Root `deployment-state` | Die OpenBao-Rolle `cnpg` lehnt das Server-Zertifikat ab (`common name … not allowed by this role`). |
+| Secret `pki-root-trust` | Namespace des Projekts, angelegt durch `extra_data_namespaces` | Der Cluster prüft keine Client-Zertifikate. |
+
+**Falle:** Mit `postgresCertificates: cnpg` scheitert der Login der Services mit `certificate verify failed`.
+Die `DATABASE_URL` nutzt `sslmode=verify-full` gegen das SPIFFE-Bundle. Darin fehlt die eigene CA von CloudNativePG.
+Setze deshalb `postgresCertificates: openbao` und erledige die drei Einstellungen vor dem ersten Deploy.
+
+Der Slug ist Namespace, Präfix jeder `ClusterSPIFFEID`, Teil jedes KV-Pfads und Schlüssel in ArgoCD.
+Ein Umbenennen ist eine Migration: Namespace, KV-Einträge und Sync-Historie ziehen nicht mit.
+
 ## Spec-Treiber
 
 `services`, `endpoints` (exposedAt-Ableitung), `variables`/Secrets-Deklarationen, `plugins[]`,

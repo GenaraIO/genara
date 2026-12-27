@@ -28,24 +28,49 @@ const tagsOf = (ctx: PluginContext, unit: AppUnit): string[] => {
 
 const quote = (value: string): string => JSON.stringify(value);
 
-function renderSetup(ctx: PluginContext, unit: AppUnit, name: string, description: string, exposeUi: unknown): string {
+const CHECK_IMPORTS = `import { type INestApplication, UnauthorizedException } from '@nestjs/common';
+import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host.js';
+import { AuthenticationError } from '@nestjs/authentication';
+`;
+
+const CHECK_READER = `/** Lets a caller with a valid token go on; the routes of the document are no controllers, so no guard asks for one. */
+async function checkReader(app: INestApplication, request: unknown): Promise<void> {
+  const result = await app
+    .get(TokenProvider, { strict: false })
+    .authenticate(new ExecutionContextHost([request]))
+    .catch((error: unknown) => {
+      // An issuer that does not answer stays an error of its own: no fault of the caller.
+      throw error instanceof AuthenticationError ? new UnauthorizedException(error.message) : error;
+    });
+  if (!result) throw new UnauthorizedException('The document asks for a token');
+}
+
+`;
+
+const CHECKED_DOCUMENT = `    // Runs wherever the document leaves the app: JSON, YAML and the script of the page, which holds all of it.
+    patchDocumentOnRequest: async (request, _response, document) => {
+      await checkReader(app, request);
+      return document;
+    },
+`;
+
+function renderSetup(ctx: PluginContext, unit: AppUnit, name: string, description: string, exposeUi: unknown, isChecked: boolean): string {
   const ui = exposeUi !== false;
   const tags = tagsOf(ctx, unit);
 
-  return `import type { INestApplication } from '@nestjs/common';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-
+  return `${isChecked ? CHECK_IMPORTS : "import type { INestApplication } from '@nestjs/common';\n"}import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+${isChecked ? "import { TokenProvider } from './access-control/token.provider';\n" : ''}
 // Where the document is mounted. The machine-readable form is always served at
 // \`\${SWAGGER_PATH}-json\`; \`ui\` only decides whether the browser page exists too — a UI on an
 // internal service is an extra surface, so it is a declared option, not a given.
 export const SWAGGER_PATH = 'docs';
 
-export function setupSwagger(app: INestApplication): void {
+${isChecked ? CHECK_READER : ''}export function setupSwagger(app: INestApplication): void {
   const config = new DocumentBuilder()
     .setTitle(${quote(name)})
     .setDescription(${quote(description)})
     .setVersion('1.0')
-${tags.map((tag) => `    .addTag(${quote(tag)})\n`).join('')}    .build();
+${tags.map((tag) => `    .addTag(${quote(tag)})\n`).join('')}${isChecked ? '    .addBearerAuth()\n' : ''}    .build();
 
   // A factory, not a document: Nest builds the spec lazily on first request, so startup does not
   // pay for it (docs.nestjs.com/openapi/introduction).
@@ -53,7 +78,7 @@ ${tags.map((tag) => `    .addTag(${quote(tag)})\n`).join('')}    .build();
     // \`ui\`, not the deprecated \`swaggerUiEnabled\` — checked against the current NestJS OpenAPI
     // docs, not from memory. Disabling the UI leaves the JSON/YAML definitions reachable.
     ui: ${ui},
-  });
+${isChecked ? CHECKED_DOCUMENT : ''}  });
 }
 `;
 }
@@ -76,7 +101,9 @@ export default definePlugin({
         throw new Error(`genara/nestjs left no ${mainPath} to weave into`);
       }
 
-      await ctx.workspace.write(inUnit(unit, 'src/swagger.ts'), renderSetup(ctx, unit, name, description, optionsFor(ctx, own, unit).exposeUi));
+      // genara/nestjs writes this file into an app that asks its callers for a token.
+      const isChecked = (await ctx.workspace.read(inUnit(unit, 'src/access-control/token.provider.ts'))) !== null;
+      await ctx.workspace.write(inUnit(unit, 'src/swagger.ts'), renderSetup(ctx, unit, name, description, optionsFor(ctx, own, unit).exposeUi, isChecked));
 
       // Not gated: genara/nestjs rewrites package.json fresh every render (unconditional),
       // so re-merging the dependency has to happen every time too.
@@ -102,7 +129,7 @@ export default definePlugin({
 
       if (woven !== main) await ctx.workspace.write(mainPath, woven);
 
-      await decorateControllers(ctx, unit);
+      await decorateControllers(ctx, unit, isChecked);
     }
   },
 });

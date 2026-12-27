@@ -10,12 +10,11 @@ import { toast } from "@/store/toastStore";
 import { apiErrorMessage } from "@/utils/apiError";
 import { refreshElements } from "@/api/refreshElements";
 import type { CreateFlowRequest, FlowPosition, FlowResponse, UpdateFlowRequest } from "@core/schemas/flow";
-import { createFlow, deleteFlow, getFlowState, getFlows, saveFlowCanvas, updateFlow } from "./api";
+import { createFlow, deleteFlow, getFlowCanvas, getFlows, saveFlowCanvas, updateFlow } from "./api";
 import { arrangeFlow, isUntouched } from "./arrange";
 import {
   createOwnUndo,
   docFromCanvas,
-  docFromState,
   graphOf,
   insertStep,
   mergeNodes,
@@ -148,9 +147,9 @@ const say = (createdConnections: number) =>
 export function useFlowDoc(projectId: string, flowId: string | undefined) {
   const queryClient = useQueryClient();
   const query = useQuery({
-    queryKey: qk.flowState(projectId, flowId ?? ""),
-    queryFn: flowId ? () => getFlowState(projectId, flowId) : skipToken,
-    // The canvas edits this state locally; a refetch would fight the user's own drag.
+    queryKey: qk.flowCanvas(projectId, flowId ?? ""),
+    queryFn: flowId ? () => getFlowCanvas(projectId, flowId) : skipToken,
+    // The canvas edits its copy locally; a refetch would fight the user's own drag.
     staleTime: Infinity,
     // Opened again, it shows what is stored then.
     gcTime: 0,
@@ -162,7 +161,7 @@ export function useFlowDoc(projectId: string, flowId: string | undefined) {
   const { docRef, setIsUnsaved, ...canvas } = useCanvasDoc(
     query.data,
     () => {
-      const doc = docFromState(query.data!);
+      const doc = docFromCanvas(query.data!);
       // A flow nobody has arranged opens as the connections graph would draw it. That is no edit: nothing is unsaved by it.
       const saved = graphOf(doc);
       const inPlace = isUntouched(saved);
@@ -198,7 +197,7 @@ export function useFlowDoc(projectId: string, flowId: string | undefined) {
     setIsDiscarding(true);
     try {
       sow(flowId, undefined);
-      await queryClient.resetQueries({ queryKey: qk.flowState(projectId, flowId) });
+      await queryClient.resetQueries({ queryKey: qk.flowCanvas(projectId, flowId) });
     } catch (e) {
       toast.error(apiErrorMessage(e, "ERR_CLIENT_FLOW_DISCARD_FAILED"));
     } finally {

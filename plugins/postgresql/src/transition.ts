@@ -4,6 +4,7 @@ import type { Enums } from './enums.js';
 import { buildColumnDefinition, buildCreateEnum, planSchema, quote, quoteList, quoteText, type PlannedColumn, type PlannedTable } from './migration.js';
 
 type Tables = Record<string, Table>;
+type LossTable = { name: string; columns: { id: string; name: string }[] };
 type Pair = { id: string; before: PlannedTable; now: PlannedTable };
 
 // Every non-digit of an ISO timestamp goes, so 2026-11-25T08:00:00.000Z keeps its digits in order.
@@ -46,6 +47,25 @@ function buildColumnChanges(table: string, before: PlannedColumn, now: PlannedCo
 }
 
 const buildComment = (target: string, comment: string | undefined): string => `COMMENT ON ${target} IS ${comment === undefined ? 'NULL' : quoteText(comment)};`;
+
+/** What a step loses for good, in the words of Prisma: a table or a column that is gone takes its data along. */
+function listLosses(before: ReadonlyMap<string, LossTable>, now: ReadonlyMap<string, LossTable>): string[] {
+  return [...before].flatMap(([id, table]) => {
+    const next = now.get(id);
+    if (next === undefined) return [`You are about to drop the \`${table.name}\` table. If the table is not empty, all the data it contains will be lost.`];
+    return table.columns
+      .filter((column) => !next.columns.some((each) => each.id === column.id))
+      .map((column) => `You are about to drop the column \`${column.name}\` on the \`${table.name}\` table. All the data in the column will be lost.`);
+  });
+}
+
+// The block Prisma puts on top of a migration that loses data; `genara pull` reads it too.
+const buildWarnings = (losses: string[]): string => (losses.length === 0 ? '' : `/*\n  Warnings:\n\n${losses.map((loss) => `  - ${loss}\n`).join('')}\n*/\n`);
+
+// One line of that block.
+const WARNING = /^ {2}- (You are about to drop .+)$/gm;
+
+export const readLosses = (sql: string): string[] => (sql.startsWith('/*\n  Warnings:\n') ? [...sql.slice(0, sql.indexOf('*/')).matchAll(WARNING)].map((match) => match[1]!) : []);
 
 /**
  * The migration that takes a group from the tables of `before` to those of `now`, or an empty string when nothing changed.
@@ -143,5 +163,5 @@ export function renderTransition(databaseIds: readonly string[], before: Tables,
 
   const gone = [...[...retyped].map((name) => `${name}_old`), ...[...old.enumTypes.keys()].filter((name) => !next.enumTypes.has(name))];
   for (const name of gone) blocks.push(`-- DropEnum\nDROP TYPE ${quote(name)};`);
-  return blocks.length === 0 ? '' : `${blocks.join('\n\n')}\n`;
+  return blocks.length === 0 ? '' : `${buildWarnings(listLosses(old.tables, next.tables))}${blocks.join('\n\n')}\n`;
 }

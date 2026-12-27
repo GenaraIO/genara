@@ -63,18 +63,23 @@ export function readOidcToken(): string | null {
 }
 
 // Ends early through revokeExchangedToken; otherwise the publish token runs out after 15 minutes.
-let exchanged: { token: string; expiresAt: number } | null = null;
+let exchanged: { namespace: string; token: string; expiresAt: number } | null = null;
 
 export const clearExchangedToken = (): void => {
   exchanged = null;
 };
 
-/** Trades the CI identity token for a short publish token once per run; a token within a minute of expiry is traded again. */
-export async function exchangeOidcToken(oidcToken: string): Promise<string> {
+/**
+ * Trades the CI identity token for a short publish token of one namespace, once per run; a token within a minute of
+ * expiry is traded again. The registry takes an identity token only once, so a run cannot publish to a second namespace.
+ */
+export async function exchangeOidcToken(oidcToken: string, namespace: string): Promise<string> {
+  if (exchanged && exchanged.namespace !== namespace)
+    throw new RegistryError('ERR_REGISTRY_REJECTED', `This run already publishes to ${exchanged.namespace}, and an identity token counts for one namespace. Publish the plugins of ${namespace} in a job of their own.`);
   if (exchanged && exchanged.expiresAt - Date.now() > 60_000) return exchanged.token;
-  const answer = (await requestRegistry('/oidc/token', { method: 'POST', body: JSON.stringify({ token: oidcToken }) }, {})) as { token?: unknown; expiresAt?: unknown };
+  const answer = (await requestRegistry('/oidc/token', { method: 'POST', body: JSON.stringify({ token: oidcToken, namespace }) }, {})) as { token?: unknown; expiresAt?: unknown };
   if (typeof answer?.token !== 'string' || typeof answer.expiresAt !== 'string') throw new RegistryError('ERR_REGISTRY_BAD_ANSWER', 'The token exchange answered without a token.');
-  exchanged = { token: answer.token, expiresAt: Date.parse(answer.expiresAt) };
+  exchanged = { namespace, token: answer.token, expiresAt: Date.parse(answer.expiresAt) };
   return answer.token;
 }
 
@@ -87,9 +92,12 @@ export async function revokeExchangedToken(): Promise<void> {
 }
 
 /** Credentials for an upload: in CI with an identity token the exchanged publish token, else the read credentials. */
-async function buildPublishAuth(): Promise<Record<string, string>> {
+async function buildPublishAuth(pluginId: string): Promise<Record<string, string>> {
   const oidcToken = readOidcToken();
-  return oidcToken ? { authorization: `Bearer ${await exchangeOidcToken(oidcToken)}` } : buildRegistryAuth();
+  if (!oidcToken) return buildRegistryAuth();
+  // genara/zod publishes to genara, acme/platform/zod to acme/platform.
+  const namespace = pluginId.slice(0, pluginId.lastIndexOf('/'));
+  return { authorization: `Bearer ${await exchangeOidcToken(oidcToken, namespace)}` };
 }
 
 /**
@@ -207,6 +215,6 @@ export async function readRegistryArtifact(pin: string, pluginPath: string, vers
 
 /** Pushes one plugin to the registry; only ever called on an explicit publish. */
 export async function publishRegistryArtifact(manifest: { id: string; version: string }, bundle: unknown, icons: PluginIcons = {}): Promise<{ artifactId: string; path: string; version: string }> {
-  const auth = await buildPublishAuth();
+  const auth = await buildPublishAuth(manifest.id);
   return (await requestRegistry('/publish', { method: 'POST', body: JSON.stringify({ version: manifest.version, manifest, bundle, ...icons }) }, auth)) as { artifactId: string; path: string; version: string };
 }

@@ -44,11 +44,13 @@ describe('the services', () => {
   it('reach the core with the path of their route', async () => {
     const app = await Test.createTestingModule({ imports: [AppModule] }).compile();
     const requests = answerWith({ status: 200, body: {} });
-    await app.get(PluginsService).removePlugin({ projectId: 'p', namespace: 'genara', name: 'zod' });
+    await app.get(PluginsService).removePlugin({ projectId: 'p', namespace: 'genara', name: 'zod' }, { keep: ['genara/openapi', 'genara/prisma'] });
     await app.get(ArtifactsService).artifact({ namespaceId: 'genara', name: 'zod', version: '1.0.0' });
     expect(requests.map(({ method, segments }) => [method, ...segments].join(' '))).toEqual([
       'DELETE project-service p plugins genara zod',
       'GET plugin-service artifacts genara zod 1.0.0',
     ]);
+    // A list is given once per entry.
+    expect(requests[0]!.query.getAll('keep')).toEqual(['genara/openapi', 'genara/prisma']);
   });
 });

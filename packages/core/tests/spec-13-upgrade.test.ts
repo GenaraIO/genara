@@ -41,8 +41,12 @@ test('a database on spec 12 becomes spec 13 on start: connections, actors, workl
       ],
     ],
     [
-      'INSERT INTO plugin_installation (id, project_id, plugin_id, config, service_ids, cron_job_ids, database_ids, tool_ids, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      ['i1', 'p1', 'genara/nestjs', JSON.stringify({ rules: {}, options: { health: true, groups: [{ name: 'core', serviceIds: ['s-user', 's-web'] }] } }), '[]', '[]', '[]', '[]', at, at],
+      'INSERT INTO plugin_installation (id, project_id, plugin_id, enabled, config, service_ids, cron_job_ids, database_ids, tool_ids, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ['i1', 'p1', 'genara/nestjs', 1, JSON.stringify({ rules: {}, options: { health: true, groups: [{ name: 'core', serviceIds: ['s-user', 's-web'] }] } }), '[]', '[]', '[]', '[]', at, at],
+    ],
+    [
+      'INSERT INTO plugin_installation (id, project_id, plugin_id, enabled, config, service_ids, cron_job_ids, database_ids, tool_ids, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ['i-off', 'p1', 'genara/commander', 0, JSON.stringify({ rules: {}, options: { groups: [{ name: 'tools', serviceIds: ['s-web'] }] } }), '["s-web"]', '[]', '[]', '[]', at, at],
     ],
   ];
   for (const [sql, args] of rows) await client.execute({ sql, args: args as never });
@@ -54,8 +58,8 @@ test('a database on spec 12 becomes spec 13 on start: connections, actors, workl
   const all = async (sql: string) => (await after.execute(sql)).rows as unknown as Record<string, unknown>[];
   expect((await all("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('workflow', 'process')"))).toEqual([]);
   expect((await all('SELECT id, name FROM service_function')).map((row) => [row.id, row.name])).toEqual([['p-sync', 'Sync']]);
-  const actors = await all('SELECT name, identity_kind, role FROM actor ORDER BY name');
-  expect(actors.map((row) => [row.name, row.identity_kind, row.role])).toEqual([['Signed in', 'authenticated', null], ['World', 'public', null], ['admin', 'role', 'admin']]);
+  const actors = await all('SELECT name, identity, role FROM actor ORDER BY name');
+  expect(actors.map((row) => [row.name, row.identity, row.role])).toEqual([['Signed in', 'authenticated', null], ['World', 'public', null], ['admin', 'role', 'admin']]);
   const connections = await all('SELECT id, from_type, to_type, to_id FROM connection');
   expect(connections.map((row) => row.id)).toContain(connectionIdOf({ type: 'endpoint', id: 'e-page' }, { type: 'endpoint', id: 'e-me' }));
   // The stored role became a connection from its actor, no flow draws it.
@@ -64,8 +68,12 @@ test('a database on spec 12 becomes spec 13 on start: connections, actors, workl
   expect(Object.keys(JSON.parse(String(flow!.edges))).sort()).toEqual(['k1', 'k2']);
   expect(Object.values(JSON.parse(String(flow!.nodes)) as { ref: { type: string } }[]).map((node) => node.ref.type).sort()).toEqual(['actor', 'endpoint', 'endpoint']);
   expect((await all("SELECT name FROM pragma_table_info('endpoint') WHERE name IN ('deny_all', 'authenticated_access')"))).toEqual([]);
-  expect((await all('SELECT name, service_ids FROM workload')).map((row) => [row.name, JSON.parse(String(row.service_ids))])).toEqual([['core', ['s-user', 's-web']]]);
+  expect((await all('SELECT w.name, s.service_id FROM workload w JOIN workload_service s ON s.workload_id = w.id ORDER BY s.service_id')).map((row) => [row.name, row.service_id])).toEqual([['core', 's-user'], ['core', 's-web']]);
   expect(JSON.parse(String((await all("SELECT config FROM plugin_installation WHERE id = 'i1'"))[0]!.config))).toEqual({ rules: {}, options: { health: true } });
+  // What was switched off is no installation: it goes with the services it had chosen.
+  expect((await all('SELECT id FROM plugin_installation')).map((row) => row.id)).toEqual(['i1']);
+  expect(await all('SELECT service_id FROM plugin_installation_service')).toEqual([]);
+  expect(await all('PRAGMA foreign_key_check')).toEqual([]);
   after.close();
 
   // A second start finds nothing to do.

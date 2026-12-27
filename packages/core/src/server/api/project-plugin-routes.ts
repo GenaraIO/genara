@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import type { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { getDb } from '../../db';
+import { buildScopeCreate, buildScopeUpdate, includeScope, readScope } from '../../modeling/plugin-scopes';
 import { buildArtifactId } from '../../plugins/pins';
 import { listPluginVersions, readCatalog, resolvePluginPath } from '../../plugins/sources';
-import { updatePluginSchema } from '../../schemas/plugin';
+import { removePluginQuerySchema, updatePluginSchema } from '../../schemas/plugin';
 import { failRegistry } from './plugin-routes';
 import { notFound, ok, type ApiRequest, type ApiResponse } from './respond';
 import { failure, validateBody, type ProjectRow } from './support';
@@ -13,21 +14,17 @@ type Row = Awaited<ReturnType<typeof readRows>>[number];
 type CatalogManifest = { id: string; version: string; dependencies?: Record<string, string>; conflictsWith?: string[]; target?: string; contributes?: { options?: { key: string; initial?: unknown }[]; rules?: { id: string }[] } };
 type StoredConfig = { options?: Record<string, unknown>; rules?: Record<string, unknown> };
 
-const readRows = (projectId: string) => getDb().pluginInstallation.findMany({ where: { project_id: projectId }, orderBy: { created_at: 'asc' } });
-
-const readList = (raw: unknown): string[] => (Array.isArray(raw) ? raw.filter((entry): entry is string => typeof entry === 'string') : []);
+const readRows = (projectId: string) => getDb().pluginInstallation.findMany({ where: { project_id: projectId }, include: includeScope, orderBy: { created_at: 'asc' } });
 
 function buildInstallation(row: Row) {
   const config = (row.config ?? {}) as StoredConfig;
   return {
     pluginId: buildArtifactId(row.plugin_id),
     pluginPath: row.plugin_id,
-    enabled: row.enabled,
+    // Every row is an installed plugin; older clients still read the flag.
+    enabled: true,
     config: { options: config.options ?? {}, rules: config.rules ?? {} },
-    serviceIds: readList(row.service_ids),
-    cronJobIds: readList(row.cron_job_ids),
-    databaseIds: readList(row.database_ids),
-    toolIds: readList(row.tool_ids),
+    ...readScope(row),
     serviceConfig: row.service_config ?? {},
     updatedAt: row.updated_at.toISOString(),
     version: row.version,
@@ -61,15 +58,15 @@ const readInitialConfig = (manifest: CatalogManifest, version = manifest.version
 
 const asJson = (value: unknown): Prisma.InputJsonValue => value as Prisma.InputJsonValue;
 
-// Hard dependencies the project has no row for, transitively; an enabled one is not pulled twice.
-function findDependencies(path: string, catalog: Map<string, CatalogManifest>, known: Set<string>): { pulled: CatalogManifest[]; missing: string[] } {
+// Hard dependencies the project has no row for, transitively.
+function findDependencies(path: string, catalog: Map<string, CatalogManifest>, installed: Set<string>): { pulled: CatalogManifest[]; missing: string[] } {
   const pulled: CatalogManifest[] = [];
   const missing: string[] = [];
   const seen = new Set([path]);
   const pending = Object.keys(catalog.get(path)?.dependencies ?? {});
   while (pending.length > 0) {
     const id = pending.shift()!;
-    if (seen.has(id) || known.has(id)) continue;
+    if (seen.has(id) || installed.has(id)) continue;
     seen.add(id);
     const dependency = catalog.get(id);
     if (!dependency) missing.push(id);
@@ -81,13 +78,14 @@ function findDependencies(path: string, catalog: Map<string, CatalogManifest>, k
   return { pulled, missing };
 }
 
-// Every enabled plugin that builds on this one, transitively.
-function findDependents(path: string, catalog: Map<string, CatalogManifest>, enabled: Set<string>): string[] {
+// Every installed plugin that builds on this one, transitively.
+function findDependents(path: string, catalog: Map<string, CatalogManifest>, installed: Iterable<string>): string[] {
+  const ids = [...installed];
   const requiredBy = new Set<string>();
   const pending = [path];
   while (pending.length > 0) {
     const lost = pending.pop()!;
-    for (const id of enabled) {
+    for (const id of ids) {
       if (id === path || requiredBy.has(id) || !(lost in (catalog.get(id)?.dependencies ?? {}))) continue;
       requiredBy.add(id);
       pending.push(id);
@@ -96,18 +94,23 @@ function findDependents(path: string, catalog: Map<string, CatalogManifest>, ena
   return [...requiredBy].sort();
 }
 
+const indexCatalog = (rows: Awaited<ReturnType<typeof readCatalog>>['rows']) => new Map(rows.map((row) => [(row.path ?? row.id) as string, row as unknown as CatalogManifest]));
+
+const conflicts = (left: CatalogManifest, right: CatalogManifest): boolean => (left.conflictsWith ?? []).includes(right.id) || (right.conflictsWith ?? []).includes(left.id);
+
 async function updateInstallation(project: ProjectRow, reference: string, request: ApiRequest): Promise<ApiResponse> {
   const parsed = validateBody(updatePluginSchema, request.body);
   if ('response' in parsed) return parsed.response;
   const input = parsed.value;
+  if (input.enabled === false) return switchOffInstallation(project, reference, input);
   const path = await resolvePluginPath(reference);
   const { rows: catalogRows, registryError } = await readCatalog();
-  const catalog = new Map(catalogRows.map((row) => [(row.path ?? row.id) as string, row as unknown as CatalogManifest]));
+  const catalog = indexCatalog(catalogRows);
   const manifest = catalog.get(path);
   if (!manifest) return registryError ? failRegistry(registryError) : notFound('ERR_PLUGIN_NOT_FOUND');
 
   const db = getDb();
-  const existing = await db.pluginInstallation.findUnique({ where: { project_id_plugin_id: { project_id: project.id, plugin_id: path } } });
+  const existing = await db.pluginInstallation.findUnique({ where: { project_id_plugin_id: { project_id: project.id, plugin_id: path } }, include: includeScope });
   if (input.version && input.version !== existing?.version) {
     const { versions } = await listPluginVersions(path);
     const found = versions.find((row) => row.version === input.version);
@@ -125,32 +128,21 @@ async function updateInstallation(project: ProjectRow, reference: string, reques
   if (databaseIds === null) return failure(400, 'ERR_PLUGIN_DATABASE_SCOPE_INVALID');
   if (toolIds === null) return failure(400, 'ERR_PLUGIN_TOOL_SCOPE_INVALID');
 
-  const rows = await readRows(project.id);
-  const installed = new Set(rows.map((row) => row.plugin_id));
-  const enabled = new Set(rows.filter((row) => row.enabled).map((row) => row.plugin_id));
-  const wasEnabled = existing?.enabled ?? false;
-  // A fresh install without `enabled` switches the plugin on; an existing one keeps its state.
-  const willBeEnabled = input.enabled ?? (existing ? wasEnabled : true);
-
   let pulled: CatalogManifest[] = [];
-  if (willBeEnabled) {
-    const found = findDependencies(path, catalog, wasEnabled ? installed : enabled);
-    if (found.missing.length > 0 && !wasEnabled) return failure(400, 'ERR_PLUGIN_DEPENDENCY_MISSING', { pluginId: path, missing: found.missing });
-    pulled = found.pulled;
-    const active = [...enabled].map((id) => catalog.get(id)).filter((entry): entry is CatalogManifest => entry !== undefined);
-    const clash = pulled.map((dependency) => active.find((entry) => (entry.conflictsWith ?? []).includes(dependency.id) || (dependency.conflictsWith ?? []).includes(entry.id))).find((entry) => entry !== undefined);
-    if (clash && !wasEnabled) return failure(400, 'ERR_PLUGIN_DEPENDENCY_CONFLICT', { pluginId: path, conflictsWith: clash.id });
-    if (!wasEnabled) {
-      const rival = active.find((entry) => (entry.conflictsWith ?? []).includes(path) || (manifest.conflictsWith ?? []).includes(entry.id));
+  // A new plugin brings its dependencies along; a new version of one brings what the release gained.
+  if (!existing || input.version !== undefined) {
+    const installed = new Set((await readRows(project.id)).map((row) => row.plugin_id));
+    const active = [...installed].map((id) => catalog.get(id)).filter((entry): entry is CatalogManifest => entry !== undefined);
+    const findClash = (candidate: CatalogManifest) => active.find((entry) => entry.id !== path && conflicts(entry, candidate));
+    const found = findDependencies(path, catalog, installed);
+    if (!existing) {
+      if (found.missing.length > 0) return failure(400, 'ERR_PLUGIN_DEPENDENCY_MISSING', { pluginId: path, missing: found.missing });
+      const clash = found.pulled.map(findClash).find((entry) => entry !== undefined);
+      if (clash) return failure(400, 'ERR_PLUGIN_DEPENDENCY_CONFLICT', { pluginId: path, conflictsWith: clash.id });
+      const rival = findClash(manifest);
       if (rival) return failure(400, 'ERR_PLUGIN_CONFLICT', { pluginId: path, conflictsWith: rival.id });
     }
-  }
-  let alsoDisable: string[] = [];
-  if (!willBeEnabled && wasEnabled) {
-    const requiredBy = findDependents(path, catalog, enabled);
-    alsoDisable = (input.alsoDisable ?? []).filter((id) => requiredBy.includes(id));
-    const decided = new Set([...alsoDisable, ...(input.keep ?? [])]);
-    if (requiredBy.some((id) => !decided.has(id))) return failure(400, 'ERR_PLUGIN_DEPENDENCY_REQUIRED_BY', { pluginId: path, requiredBy });
+    pulled = found.pulled.filter((dependency) => !findClash(dependency));
   }
 
   const config = mergeConfig(manifest, existing ? existing.config : readInitialConfig(manifest, input.version), input.config);
@@ -162,61 +154,71 @@ async function updateInstallation(project: ProjectRow, reference: string, reques
   }
 
   const now = new Date();
-  const scope = serviceIds ?? readList(existing?.service_ids);
+  const scope = serviceIds ?? (existing ? readScope(existing).serviceIds : []);
   const saved = await db.$transaction(async (tx) => {
-    for (const id of alsoDisable) await tx.pluginInstallation.updateMany({ where: { project_id: project.id, plugin_id: id }, data: { enabled: false, updated_at: now } });
     for (const dependency of pulled) {
       await tx.pluginInstallation.upsert({
         where: { project_id_plugin_id: { project_id: project.id, plugin_id: dependency.id } },
-        create: { id: crypto.randomUUID(), project_id: project.id, plugin_id: dependency.id, version: dependency.version, enabled: true, config: asJson(readInitialConfig(dependency)), service_ids: asJson((dependency.target ?? 'service') === 'service' ? scope : []), cron_job_ids: [], database_ids: [], tool_ids: [], created_at: now, updated_at: now },
-        update: { enabled: true, updated_at: now },
+        create: { id: crypto.randomUUID(), project_id: project.id, plugin_id: dependency.id, version: dependency.version, config: asJson(readInitialConfig(dependency)), ...buildScopeCreate({ serviceIds: (dependency.target ?? 'service') === 'service' ? scope : [] }), created_at: now, updated_at: now },
+        update: {},
       });
     }
     return tx.pluginInstallation.upsert({
       where: { project_id_plugin_id: { project_id: project.id, plugin_id: path } },
-      create: { id: crypto.randomUUID(), project_id: project.id, plugin_id: path, version: input.version ?? manifest.version, enabled: willBeEnabled, config: asJson(config), service_ids: asJson(serviceIds ?? []), cron_job_ids: asJson(cronJobIds ?? []), database_ids: asJson(databaseIds ?? []), tool_ids: asJson(toolIds ?? []), service_config: asJson(serviceConfig), created_at: now, updated_at: now },
+      create: { id: crypto.randomUUID(), project_id: project.id, plugin_id: path, version: input.version ?? manifest.version, config: asJson(config), ...buildScopeCreate({ serviceIds, cronJobIds, databaseIds, toolIds }), service_config: asJson(serviceConfig), created_at: now, updated_at: now },
       update: {
-        enabled: willBeEnabled,
         config: asJson(config),
         service_config: asJson(serviceConfig),
         updated_at: now,
         ...(input.version ? { version: input.version } : {}),
-        ...(serviceIds ? { service_ids: asJson(serviceIds) } : {}),
-        ...(cronJobIds ? { cron_job_ids: asJson(cronJobIds) } : {}),
-        ...(databaseIds ? { database_ids: asJson(databaseIds) } : {}),
-        ...(toolIds ? { tool_ids: asJson(toolIds) } : {}),
+        ...buildScopeUpdate({ serviceIds, cronJobIds, databaseIds, toolIds }),
       },
+      include: includeScope,
     });
   });
   const view = buildInstallation(saved);
   return ok(pulled.length > 0 ? { ...view, alsoEnabled: pulled.map((dependency) => buildArtifactId(dependency.id)) } : view);
 }
 
-// An enabled plugin takes every plugin that builds on it along: they stay installed, disabled.
-async function removeInstallation(project: ProjectRow, reference: string): Promise<ApiResponse> {
+async function findInstalled(project: ProjectRow, reference: string) {
   const path = await resolvePluginPath(reference);
-  const db = getDb();
-  const where = { project_id_plugin_id: { project_id: project.id, plugin_id: path } };
-  const existing = await db.pluginInstallation.findUnique({ where });
-  if (!existing) return notFound('ERR_PLUGIN_NOT_FOUND');
-  let alsoDisabled: string[] = [];
-  if (existing.enabled) {
-    const { rows: catalogRows } = await readCatalog();
-    const catalog = new Map(catalogRows.map((row) => [(row.path ?? row.id) as string, row as unknown as CatalogManifest]));
-    alsoDisabled = findDependents(path, catalog, new Set((await readRows(project.id)).filter((row) => row.enabled).map((row) => row.plugin_id)));
-  }
-  const now = new Date();
-  await db.$transaction(async (tx) => {
-    for (const id of alsoDisabled) await tx.pluginInstallation.updateMany({ where: { project_id: project.id, plugin_id: id }, data: { enabled: false, updated_at: now } });
-    await tx.pluginInstallation.delete({ where });
-  });
-  return ok({ pluginId: buildArtifactId(path), version: existing.version, alsoDisabled: alsoDisabled.map(buildArtifactId) });
+  const rows = await readRows(project.id);
+  const row = rows.find((entry) => entry.plugin_id === path);
+  if (!row) return null;
+  return { row, requiredBy: findDependents(path, indexCatalog((await readCatalog()).rows), rows.map((entry) => entry.plugin_id)) };
 }
 
-/** The installations of one project: list, install or enable, configure, pin a version, scope. */
+const deleteRows = (project: ProjectRow, ids: string[]) => getDb().pluginInstallation.deleteMany({ where: { project_id: project.id, plugin_id: { in: ids } } });
+
+const resolvePaths = async (references: string[]): Promise<Set<string>> => new Set(await Promise.all(references.map(resolvePluginPath)));
+
+// Every plugin that builds on it goes along, except the ones to keep.
+async function removeInstallation(project: ProjectRow, reference: string, request: ApiRequest): Promise<ApiResponse> {
+  const query = removePluginQuerySchema.safeParse({ keep: request.query.getAll('keep') });
+  if (!query.success) return failure(400, 'ERR_PLUGIN_CONFIG_INVALID');
+  const found = await findInstalled(project, reference);
+  if (!found) return notFound('ERR_PLUGIN_NOT_FOUND');
+  const keep = await resolvePaths(query.data.keep);
+  const alsoDisabled = found.requiredBy.filter((id) => !keep.has(id));
+  await deleteRows(project, [found.row.plugin_id, ...alsoDisabled]);
+  return ok({ pluginId: buildArtifactId(found.row.plugin_id), version: found.row.version, alsoDisabled: alsoDisabled.map(buildArtifactId) });
+}
+
+// The old switch, still sent by open tabs and older clients: off is a removal, and every dependent has to be named.
+async function switchOffInstallation(project: ProjectRow, reference: string, input: UpdateInput): Promise<ApiResponse> {
+  const found = await findInstalled(project, reference);
+  if (!found) return notFound('ERR_PLUGIN_NOT_FOUND');
+  const { row, requiredBy } = found;
+  const [alsoDisable, keep] = await Promise.all([resolvePaths(input.alsoDisable ?? []), resolvePaths(input.keep ?? [])]);
+  if (requiredBy.some((id) => !alsoDisable.has(id) && !keep.has(id))) return failure(400, 'ERR_PLUGIN_DEPENDENCY_REQUIRED_BY', { pluginId: row.plugin_id, requiredBy });
+  await deleteRows(project, [row.plugin_id, ...requiredBy.filter((id) => alsoDisable.has(id))]);
+  return ok({ ...buildInstallation(row), enabled: false });
+}
+
+/** The installations of one project: list, install, configure, pin a version, scope, remove. */
 export async function handleProjectPlugins(request: ApiRequest, project: ProjectRow): Promise<ApiResponse | null> {
   if (request.segments.length === 0) return request.method === 'GET' ? ok((await readRows(project.id)).map(buildInstallation)) : null;
   if (request.segments.length === 2 && (request.method === 'PATCH' || request.method === 'PUT')) return updateInstallation(project, request.segments.join('/'), request);
-  if (request.segments.length === 2 && request.method === 'DELETE') return removeInstallation(project, request.segments.join('/'));
+  if (request.segments.length === 2 && request.method === 'DELETE') return removeInstallation(project, request.segments.join('/'), request);
   return null;
 }

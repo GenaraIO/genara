@@ -26,7 +26,7 @@ let folder = '';
 
 async function install(pluginPath: string, version: string, project = projectId): Promise<void> {
   const now = new Date();
-  await getDb().pluginInstallation.create({ data: { id: `pi-${project}-${pluginPath}`, project_id: project, plugin_id: pluginPath, version, enabled: true, config: {}, service_ids: [], cron_job_ids: [], database_ids: [], tool_ids: [], created_at: now, updated_at: now } });
+  await getDb().pluginInstallation.create({ data: { id: `pi-${project}-${pluginPath}`, project_id: project, plugin_id: pluginPath, version, config: {}, created_at: now, updated_at: now } });
 }
 
 beforeAll(async () => {

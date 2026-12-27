@@ -8,6 +8,7 @@ import {
   Post,
 } from '@nestjs/common';
 
+import { CanDelete } from '../../dto/can-delete.dto';
 import { CreateExternalTool } from '../../dto/create-external-tool.dto';
 import { ExternalToolView } from '../../dto/external-tool-view.dto';
 import { UpdateExternalTool } from '../../dto/update-external-tool.dto';
@@ -55,5 +56,13 @@ export class ExternalToolsController {
     @Param('id') id: string,
   ): Promise<ExternalToolView> {
     return this.externalTools.getExternalTool(projectId, id);
+  }
+
+  @Get('/:projectId/external-tools/:id/can-delete')
+  canDeleteExternalTool(
+    @Param('projectId') projectId: string,
+    @Param('id') id: string,
+  ): Promise<CanDelete> {
+    return this.externalTools.canDeleteExternalTool(projectId, id);
   }
 }

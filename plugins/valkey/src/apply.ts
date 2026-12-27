@@ -203,14 +203,6 @@ ${policyYaml(tool, graph)}`;
 export const TOOLS_YAML = (tools: ToolRef[], settings: ToolSettings, graph: Graph): string =>
   `# Written by ${PLUGIN_ID} for the tools it is installed on; one block per tool.\n${tools.map((tool) => toolYaml(tool, settings, graph)).join('---\n')}`;
 
-export const CHECKLIST_ENTRY = `
-## Valkey (${PLUGIN_ID})
-
-- [ ] Every service an arrow connects to this tool is its own Valkey user. Create the Secret \`<tool>-<service>-credentials\` with the key \`password\` in the project namespace for each of them before the first sync; the chart writes none. The user \`default\` is off. A pod starts only once its Secrets exist; the password is hashed (SHA-256) into the ACL file at start, so the file holds no plain value. There is no TLS here, and only the services an arrow connects can reach port 6379 through the network policy this plugin writes.
-- [ ] The memory limit is also the limit of the data set. \`maxmemory\` is not set, so a full container is restarted by the kernel; raise \`memory\` for real use or add an eviction policy in your own configuration.
-- [ ] \`persistence\` on keeps an append-only file on the volume; the volume is the only copy, back it up like any stateful volume of the chart (see STATEFUL.md).
-`;
-
 export default definePlugin({
   async apply(ctx) {
     const tools = selectTools(ctx.specData, PLUGIN_ID);
@@ -224,11 +216,9 @@ export default definePlugin({
     // The same script as a plain file: tools that run beside this plugin read it instead of rebuilding the users.
     for (const tool of tools) await ctx.workspace.write(aclScriptPath(tool.name), `${aclScript(clientsOf(tool, graph))}\n`);
     for (const tool of tools) ctx.log('info', `${tool.name}: Valkey ${settings.image}, volume ${settings.storage}`);
-
-    const checklistPath = `${CHART_ROOT}/GENESIS-CHECKLISTE.md`;
-    const checklist = await ctx.workspace.read(checklistPath);
-    if (checklist !== null && !checklist.includes(`## Valkey (${PLUGIN_ID})`)) {
-      await ctx.workspace.write(checklistPath, checklist + CHECKLIST_ENTRY);
+    for (const tool of tools) {
+      const secrets = clientsOf(tool, graph).map((service) => secretName(tool.name, service));
+      if (secrets.length > 0) ctx.log('info', `${tool.name}: starts once ${secrets.join(', ')} (key password each) are Secrets in the namespace; the chart does not write them`);
     }
 
     if (ctx.plugins.has('genara/nestjs')) await writeClients(ctx);

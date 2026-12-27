@@ -4,8 +4,9 @@ import type { CanDelete } from '../../dto/can-delete.dto';
 import type { CreateEvent } from '../../dto/create-event.dto';
 import type { DeleteQuery } from '../../dto/delete-query.dto';
 import type { EventView } from '../../dto/event-view.dto';
+import type { SuccessResult } from '../../dto/success-result.dto';
 import type { UpdateEvent } from '../../dto/update-event.dto';
-import { RecordService } from '../../history-service/record/record.service';
+import { RecordService } from '../../history-local/record/record.service';
 import { LocalDbPrismaService } from '../../local-db.prisma.service';
 import { ProjectDbPrismaService } from '../../project-db.prisma.service';
 
@@ -33,7 +34,7 @@ export class EventsService {
     projectId: string,
     id: string,
     query: DeleteQuery,
-  ): Promise<EventView> {
+  ): Promise<SuccessResult> {
     return callCore('DELETE', ['project-service', projectId, 'events', id], { query });
   }
 

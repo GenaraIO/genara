@@ -75,6 +75,9 @@ export const projectUpdateSchema = importIdentitySchema
   .extend(projectTagsSchema.shape)
   .partial();
 
+// What PATCH takes, its values checked by the route: any other field is refused, the slug has a route of its own.
+export const projectPatchSchema = z.strictObject({ name: z.string().optional(), description: z.string().optional(), tags: z.unknown().optional() });
+
 export type ProjectUpdateInput = z.infer<typeof projectUpdateSchema>;
 
 export const slugAvailabilitySchema = z.object({ available: z.boolean() });
@@ -128,28 +131,6 @@ export const duplicateProjectResponseSchema = projectResponseSchema;
 
 // Loose and open: a note code this build does not know yet is shown by its code, not dropped.
 // Only `code` is certain; a future note need not be about a table.
-export const importNoteSchema = z.looseObject({
-  code: z.string(),
-  database: z.string().optional(),
-  table: z.string().optional(),
-  column: z.string().optional(),
-  type: z.string().optional(),
-  columns: z.array(z.string()).optional(),
-  targetTable: z.string().optional(),
-  kind: z.string().optional(),
-  name: z.string().optional(),
-  what: z.string().optional(),
-  missing: z.string().optional(),
-});
-
-export type ImportNote = z.infer<typeof importNoteSchema>;
-
-export const importProjectResponseSchema = projectResponseSchema.extend({
-  notes: z.array(importNoteSchema).default([]),
-});
-
-export type ImportedProject = z.infer<typeof importProjectResponseSchema>;
-
 export const trashedProjectSchema = z.looseObject({
   id: z.string(),
   name: z.string(),

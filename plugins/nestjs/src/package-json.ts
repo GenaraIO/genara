@@ -36,13 +36,16 @@ const FIXED = {
   },
 };
 
-// Only an app with a route to check has them.
-const ACCESS_CONTROL = {
+/** Only an app with a route to check has them. */
+export const ACCESS_PACKAGES = {
   "@nestjs/authentication": "^1.1.0",
   "@nestjs/authorization": "^1.0.0",
 };
 
-export const packageJson = (name: string, description?: string, isAccessChecked = false): string => {
+/** Only an app that gets tokens for other services has it. */
+export const TOKEN_PACKAGES = { "@badgateway/oauth2-client": "^3.4.0" };
+
+export const packageJson = (name: string, description?: string, more: Record<string, string> = {}): string => {
   const pkg = {
     name,
     version: FIXED.version,
@@ -51,7 +54,7 @@ export const packageJson = (name: string, description?: string, isAccessChecked 
     private: FIXED.private,
     license: FIXED.license,
     scripts: FIXED.scripts,
-    dependencies: isAccessChecked ? { ...ACCESS_CONTROL, ...FIXED.dependencies } : FIXED.dependencies,
+    dependencies: { ...more, ...FIXED.dependencies },
     devDependencies: FIXED.devDependencies,
   };
   return `${JSON.stringify(pkg, null, 2)}\n`;

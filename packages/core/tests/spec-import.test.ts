@@ -66,7 +66,9 @@ test('a specification comes back from the tables as it went in, under its new id
     Object.fromEntries(Object.entries(record ?? {}).map(([id, row]) => [id, { from: row.from, to: row.to, access: row.access === 'read' ? 'read' : 'readwrite' }]));
   expect(ends(back.connections as never)).toEqual(ends(expected.connections));
   expect(pick(back.actors as never, ['name', 'identity'])).toEqual(pick(expected.actors, ['name', 'identity']));
-  expect(back.plugins).toEqual(expected.plugins);
+  // Which services a plugin covers is a set: the tables keep no order of it.
+  const inOrder = (plugins: Record<string, unknown>[]) => plugins.map((plugin) => ({ ...plugin, ...Object.fromEntries(['serviceIds', 'cronJobIds', 'databaseIds', 'toolIds'].filter((key) => plugin[key]).map((key) => [key, [...(plugin[key] as string[])].sort()])) }));
+  expect(inOrder(back.plugins)).toEqual(inOrder(expected.plugins));
 }, 60_000);
 
 test('a second import is a second copy, in a folder of its own', async () => {
@@ -76,14 +78,14 @@ test('a second import is a second copy, in a folder of its own', async () => {
   await expect(importProjectSpecification(original, { folder: join(dir, 'again') })).rejects.toThrow('belongs to project');
 });
 
-test('relations and answers with a predefined type come back as they went in, and the model around them stays valid', async () => {
+test('answers with a predefined type come back as they went in, and the relations of an older specification are left out', async () => {
   const at = '2026-12-01T00:00:00.000Z';
   const id = (n: number) => `11111111-1111-4111-8111-${String(n).padStart(12, '0')}`;
   const base = (n: number) => ({ id: id(n), projectId: id(0), createdAt: at, updatedAt: at });
   const text = { id: 'STRING', projectId: id(0), name: 'STRING', isPredefined: true, createdAt: at, updatedAt: at };
   const spec = {
     ...original,
-    id: id(0), name: 'Shop', slug: 'relation-shop',
+    id: id(0), name: 'Shop', slug: 'answer-shop',
     ...Object.fromEntries(['variables', 'variableServiceAssociations', 'derivations', 'fields', 'events', 'tables', 'enums', 'functions', 'cronJobs', 'flows', 'connections', 'actors', 'workloads', 'collections', 'databases', 'externalTools', 'ruleSets'].map((kind) => [kind, {}])),
     plugins: [],
     services: { [id(1)]: { ...base(1), name: 'orders', description: 'orders' } },
@@ -100,28 +102,29 @@ test('relations and answers with a predefined type come back as they went in, an
   const back = async () => JSON.parse(JSON.stringify(await buildProjectSpecificationFromDb(project.id)));
   const shift = (value: unknown) => JSON.parse(JSON.stringify(value).replace(/00000000-0000-4000-8000-(\d{12})/g, (_, n: string) => `00000000-0000-4000-8000-${String(Number(n) + 500).padStart(12, '0')}`));
   const first = await back();
-  expect(first.relations).toEqual(shift(expected.relations));
+  expect(first.relations).toBeUndefined();
   expect(first.endpointResponseDataTypeAssociations).toEqual(shift(expected.endpointResponseDataTypeAssociations));
   expect(first.dataTypes.STRING.isPredefined).toBe(true);
 
   const { handleApiRequest } = await import('../src/server/api/router');
   const call = (method: string, path: string, body: Record<string, unknown> = {}, query = '') => handleApiRequest({ method, segments: ['project', project.id, ...path.split('/')], query: new URLSearchParams(query), body });
-  const [customer, order] = Object.values(first.dataTypes as Record<string, { id: string; name: string }>).filter((type) => type.name !== 'STRING').sort((a, b) => a.name.localeCompare(b.name));
-  // A field named like the relation's side would make the whole specification invalid.
-  const field = (name: string) => ({ fields: [{ name, type: 'STRING', isRequired: true, isArray: false }] });
-  expect(JSON.stringify((await call('PATCH', `data-types/${customer!.id}`, field('orders'))).body)).toContain('ERR_FIELD_NAME_DUPLICATE');
-  expect((await call('PATCH', `data-types/${customer!.id}`, field('email'))).status).toBe(200);
-  // A copy of the service has the relation and the answers too.
+  // A copy of the service has the answers too.
   const [service] = Object.keys(first.services);
   expect((await call('POST', `services/${service}/duplicate`)).status).toBe(201);
   const doubled = await back();
-  expect(Object.values(doubled.relations)).toHaveLength(2);
   expect(Object.values(doubled.endpointResponseDataTypeAssociations as Record<string, { dataTypeId: string }>).filter((row) => row.dataTypeId === 'STRING')).toHaveLength(2);
-  // Deleting a type names the relations it takes along.
-  const check = (await call('GET', `data-types/${order!.id}/can-delete`)).body as { planHash: string; references: { type: string; items: { label: string }[] }[] };
-  expect(check.references.find((group) => group.type === 'relation')?.items.map((item) => item.label)).toEqual(['Customer.orders → Order.customer', 'Customer.orders → Order.customer']);
-  expect((await call('DELETE', `data-types/${order!.id}`, {}, `cascade=true&plan=${check.planHash}`)).status).toBe(200);
+  const order = Object.values(first.dataTypes as Record<string, { id: string; name: string }>).find((type) => type.name === 'Order')!;
+  const check = (await call('GET', `data-types/${order.id}/can-delete`)).body as { planHash: string };
+  expect((await call('DELETE', `data-types/${order.id}`, {}, `cascade=true&plan=${check.planHash}`)).status).toBe(200);
   const after = await back();
-  expect(after.relations).toBeUndefined();
   expect(Object.values(after.endpointResponseDataTypeAssociations as Record<string, { dataTypeId: string }>).map((row) => row.dataTypeId)).toEqual(['STRING', 'STRING']);
 });
+
+test('a plugin that is switched off, or whose services are all missing, is not installed', async () => {
+  const [service] = Object.keys(original.services);
+  const entry = (id: string, more: Record<string, unknown>) => ({ id: `genara/${id}`, version: '1.0.0', enabled: true, configuration: {}, serviceIds: [], ...more });
+  const plugins = [entry('off', { enabled: false }), entry('lost', { serviceIds: ['gone'] }), entry('some', { serviceIds: [service, 'gone'] }), entry('all', {}), entry('job', { cronJobIds: ['gone'] })];
+  const project = await importProjectSpecification({ ...original, plugins }, { folder: join(dir, 'switched-off') });
+  const back = await buildProjectSpecificationFromDb(project.id);
+  expect(back.plugins?.map((plugin) => [plugin.id, plugin.enabled, plugin.serviceIds.length])).toEqual([['genara/some', true, 1], ['genara/all', true, 0], ['genara/job', true, 0]]);
+}, 60_000);

@@ -21,13 +21,13 @@ function collectFiles(root: string): RenderedFile[] {
   return files.sort((left, right) => left.path.localeCompare(right.path));
 }
 
-/** The files of the data types one service uses, by their path in the app: src/dto/*.dto.ts and, for a schema, src/pipes. */
-export async function renderDtoFiles(ctx: PluginContext, serviceId: string, plugins: PluginInput): Promise<RenderedFile[]> {
+/** The files of the data types one service uses and of those in `more`, by their path in the app: src/dto/*.dto.ts and, for a schema, src/pipes. */
+export async function renderDtoFiles(ctx: PluginContext, serviceId: string, plugins: PluginInput, more: string[] = []): Promise<RenderedFile[]> {
   // The frozen template types its model against spec 13.x (kind masked); it reads no `kind` of ours.
   const model = ctx.specData as unknown as Parameters<typeof renderDtos>[0]['model'];
   const scratch = mkdtempSync(join(tmpdir(), 'nestjs-dtos-'));
   try {
-    await renderDtos({ serviceId, model, plugins }).writeToDisk(scratch);
+    await renderDtos({ serviceId, model, plugins, more }).writeToDisk(scratch);
     const [folder] = readdirSync(scratch);
     return folder === undefined ? [] : collectFiles(join(scratch, folder));
   } finally {

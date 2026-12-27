@@ -34,7 +34,7 @@ test('building the project table anew takes no row of the project along', async 
 
   const after = createClient({ url: process.env.PROJECT_DB_DATABASE_URL! });
   const rows = async (sql: string) => (await after.execute(sql)).rows.map((row) => Object.values(row));
-  expect(await rows('SELECT id, name, tags FROM project')).toEqual([['p', 'Shop', '[]']]);
+  expect(await rows('SELECT id, name FROM project')).toEqual([['p', 'Shop']]);
   expect(await rows('SELECT id FROM service')).toEqual([['s']]);
   expect(await rows('SELECT id FROM endpoint')).toEqual([['e']]);
   expect(await rows('SELECT id, data_type_id, is_predefined_data_type FROM endpoint_response_association')).toEqual([['r', 't', 0]]);

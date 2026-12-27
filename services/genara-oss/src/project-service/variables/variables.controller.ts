@@ -11,6 +11,7 @@ import {
 
 import { CreateVariable } from '../../dto/create-variable.dto';
 import { ImportVariables } from '../../dto/import-variables.dto';
+import { SuccessResult } from '../../dto/success-result.dto';
 import { UpdateVariable } from '../../dto/update-variable.dto';
 import { VariableImportView } from '../../dto/variable-import-view.dto';
 import { VariableView } from '../../dto/variable-view.dto';
@@ -56,7 +57,7 @@ export class VariablesController {
   deleteVariable(
     @Param('projectId') projectId: string,
     @Param('id') id: string,
-  ): Promise<VariableView> {
+  ): Promise<SuccessResult> {
     return this.variables.deleteVariable(projectId, id);
   }
 

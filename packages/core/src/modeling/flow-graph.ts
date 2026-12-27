@@ -1,4 +1,3 @@
-import * as Y from 'yjs';
 import { ELEMENT_TYPES, connectionIdOf, refKey, type AccessLevel, type ElementRef, type ElementType } from '@genara-io/model';
 
 export type FlowNodeFields = { ref: ElementRef; position?: { x: number; y: number } };
@@ -180,24 +179,4 @@ export function buildServiceDependencies(connections: ConnectionRow[], labels: R
     byPair.set(`${from}>${to}`, entry);
   }
   return [...byPair.values()];
-}
-
-// A fixed client id, so two encodings of one flow agree.
-const STATE_CLIENT_ID = 1;
-
-/** The flow as the editor's shared document, base64: one map per node and edge, field by field. */
-export function buildCanvasState(graph: FlowGraph): string {
-  const doc = new Y.Doc();
-  doc.clientID = STATE_CLIENT_ID;
-  for (const [key, entries] of [['nodes', graph.nodes], ['edges', graph.edges]] as const) {
-    const target = doc.getMap<Y.Map<unknown>>(key);
-    for (const [id, fields] of Object.entries(entries)) {
-      const map = new Y.Map<unknown>();
-      target.set(id, map);
-      for (const [field, value] of Object.entries(fields)) map.set(field, value);
-    }
-  }
-  const state = Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64');
-  doc.destroy();
-  return state;
 }

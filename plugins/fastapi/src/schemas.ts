@@ -1,4 +1,4 @@
-import { declarationStyleRef, resolveServiceEndpoints, type PluginManifestV2 } from '@genara-io/plugin-sdk';
+import { declarationStyleRef, resolveServiceEndpoints, type PluginManifestV2, type ResolvedEndpoint } from '@genara-io/plugin-sdk';
 import {
   declarationConstraintMappings,
   declarationImports,
@@ -13,9 +13,11 @@ import {
   resolveDeclaration,
   resolveRenderedTypeId,
   resolveType,
+  type ModelDeclarationSpec,
   type PreviewField,
   type PreviewStyleRef,
 } from '@genara-io/plugin-sdk/declaration';
+import { planEnums, renderEnumClass } from './enums';
 import type { Spec } from './spec';
 
 /** FastAPI reads every body through Pydantic, so a style that cannot render Python falls back here. */
@@ -73,10 +75,10 @@ const collectChildren = (spec: Spec, dataTypeId: string): string[] =>
     .filter((field) => field.parentDataTypeId === dataTypeId && isProjectType(spec, field.dataTypeId))
     .map((field) => field.dataTypeId);
 
-/** Every project type the service's routes name, directly or through a field. */
-export function collectServiceTypes(spec: Spec, serviceId: string): string[] {
+/** Every project type the service's routes name, directly or through a field; of a `called` route what a client sends and reads. */
+export function collectServiceTypes(spec: Spec, serviceId: string, called: ResolvedEndpoint[] = []): string[] {
   const roots: string[] = [];
-  for (const { inputs, success, others } of resolveServiceEndpoints(spec, serviceId)) {
+  for (const { inputs, success, others } of [...resolveServiceEndpoints(spec, serviceId), ...called.map((endpoint) => ({ ...endpoint, others: [] }))]) {
     const responses = [...(success === undefined ? [] : [success]), ...others].sort((left, right) => left.status - right.status);
     for (const dataType of [inputs.body, inputs.query, inputs.path, inputs.headers, inputs.form, ...responses.map((response) => response.dataType)]) {
       if (dataType !== undefined && !dataType.isPredefined) roots.push(dataType.id);
@@ -117,9 +119,9 @@ export function orderTypes(spec: Spec, roots: string[]): { order: string[]; cycl
 }
 
 /** Types FastAPI reads as path, query, header or form models — which it only does for a Pydantic BaseModel. */
-export function collectParameterModels(spec: Spec, serviceId: string): Set<string> {
+export function collectParameterModels(spec: Spec, serviceId: string, called: ResolvedEndpoint[] = []): Set<string> {
   const ids = new Set<string>();
-  for (const { inputs } of resolveServiceEndpoints(spec, serviceId)) {
+  for (const { inputs } of [...resolveServiceEndpoints(spec, serviceId), ...called]) {
     for (const dataType of [inputs.path, inputs.query, inputs.headers, inputs.form]) {
       if (dataType !== undefined) ids.add(dataType.id);
     }
@@ -127,32 +129,50 @@ export function collectParameterModels(spec: Spec, serviceId: string): Set<strin
   return ids;
 }
 
-/** `app/schemas.py`: one declaration per type, each in its own style, imports merged on top. */
-export function renderSchemas(spec: Spec, serviceId: string, manifests: readonly PluginManifestV2[]): string {
-  const { order, cyclic } = orderTypes(spec, collectServiceTypes(spec, serviceId));
-  const parameterModels = collectParameterModels(spec, serviceId);
+/** How a data type is written in Python: the style, and the language with it. */
+export function pickDeclaration(spec: Spec, id: string, manifests: readonly PluginManifestV2[], parameterModels: ReadonlySet<string>): NonNullable<ReturnType<typeof resolveDeclaration>> & { declaration: ModelDeclarationSpec } {
+  const dataType = spec.dataTypes[id]!;
+  const own = pickStyle(dataType, manifests);
+  // A dataclass as `Annotated[X, Query()]` reads as ONE parameter named after the argument.
+  const style = parameterModels.has(id) && own.style !== FALLBACK.style ? FALLBACK : own;
+  const resolved = resolveDeclaration(style, manifests, PYTHON_LANGUAGE);
+  if (resolved === undefined) throw new Error(`no Python declaration renders data type "${dataType.name}"`);
+  const declaration = resolved.spec.id === FALLBACK.style && resolved.spec.aliasTemplate === undefined ? { ...resolved.spec, ...PYDANTIC_ALIAS } : resolved.spec;
+  return { ...resolved, declaration };
+}
+
+/** `app/schemas.py`: the enums, then one declaration per type, each in its own style, imports merged on top; `more` are the types of functions and events. */
+export function renderSchemas(spec: Spec, serviceId: string, manifests: readonly PluginManifestV2[], called: ResolvedEndpoint[] = [], more: string[] = []): string {
+  const { order, cyclic } = orderTypes(spec, [...collectServiceTypes(spec, serviceId, called), ...more]);
+  const parameterModels = collectParameterModels(spec, serviceId, called);
   const imports = new Set<string>();
   const blocks: string[] = [];
+  const enums = planEnums(spec);
+  const usedEnums = new Set<string>();
 
   for (const id of order) {
     const dataType = spec.dataTypes[id]!;
-    const own = pickStyle(dataType, manifests);
-    // A dataclass as `Annotated[X, Query()]` reads as ONE parameter named after the argument.
-    const style = parameterModels.has(id) && own.style !== FALLBACK.style ? FALLBACK : own;
-    const resolved = resolveDeclaration(style, manifests, PYTHON_LANGUAGE);
-    if (resolved === undefined) throw new Error(`no Python declaration renders data type "${dataType.name}"`);
-
-    const { profile } = resolved;
-    const declaration = resolved.spec.id === FALLBACK.style && resolved.spec.aliasTemplate === undefined ? { ...resolved.spec, ...PYDANTIC_ALIAS } : resolved.spec;
+    const { profile, declaration } = pickDeclaration(spec, id, manifests, parameterModels);
     const vocabulary = declarationVocabulary(profile, manifests);
     const constraintMappings = declarationConstraintMappings(profile, manifests);
     const target = declaration.strategy ? profile.target(declaration.strategy) : profile.target();
 
-    const fields: PreviewField[] = Object.values(spec.fields)
-      .filter((field) => field.parentDataTypeId === id)
-      .map((field) => ({
+    // Known to the vocabulary like any other type; `opaque`, since the values are the whole rule and a length says nothing more.
+    const useEnum = (fieldId: string): string | undefined => {
+      // The fields of an enum type are its members and have no type.
+      const plan = declaration.kind === 'enum' ? undefined : enums.get(fieldId);
+      if (plan === undefined) return undefined;
+      const type = `enum ${plan.className}`;
+      vocabulary.set(type, { id: type, label: plan.className, semantics: 'opaque', source: 'genara/fastapi', mappings: { [PYTHON_LANGUAGE]: { type: plan.className } } });
+      usedEnums.add(plan.className);
+      return type;
+    };
+
+    const fields: PreviewField[] = Object.entries(spec.fields)
+      .filter(([, field]) => field.parentDataTypeId === id)
+      .map(([fieldId, field]) => ({
         name: field.name,
-        type: readTypeName(spec, field.dataTypeId),
+        type: useEnum(fieldId) ?? readTypeName(spec, field.dataTypeId),
         isArray: field.isArray === true,
         isRequired: field.isRequired,
         ...(field.isNullable === true ? { isNullable: true } : {}),
@@ -188,6 +208,11 @@ export function renderSchemas(spec: Spec, serviceId: string, manifests: readonly
       renderModelDeclaration(declaration, dataType.name, fields, vocabulary, profile, constraintMappings),
     );
   }
+
+  const plans = [...new Map([...enums.values()].map((plan) => [plan.className, plan])).values()].filter((plan) => usedEnums.has(plan.className)).sort((left, right) => left.className.localeCompare(right.className));
+  const classes = plans.map(renderEnumClass);
+  for (const { statement } of classes) imports.add(statement);
+  blocks.unshift(...classes.map(({ text }) => text));
 
   // A cycle cannot be ordered; deferred annotations let each class name the other.
   if (cyclic) imports.add('from __future__ import annotations');

@@ -35,7 +35,7 @@ const nestDouble = double(nestManifestJson, async (ctx) => {
 });
 const fastapiDouble = double(fastapiManifestJson);
 
-// Membership is all the Dockerfile plugin reads; the real prisma plugin's files are not needed.
+// Like the real plugin it writes nothing for a service that reaches no database: here only billing-api has one.
 const prismaDouble: LoadedPlugin = {
   manifest: load({
     manifestVersion: 2,
@@ -50,7 +50,13 @@ const prismaDouble: LoadedPlugin = {
     ownedPaths: ['**'],
     target: 'service',
   }),
-  module: { apply: async () => {} },
+  module: {
+    apply: async (ctx) => {
+      if (ctx.serviceId !== 's1') return;
+      await ctx.workspace.write('services/billing-api/prisma/schema.prisma', '');
+      await ctx.workspace.write('services/billing-api/prisma.config.ts', '');
+    },
+  },
 };
 
 const specData: Partial<ProjectSpecification> = {
@@ -117,7 +123,7 @@ describe('genara/dockerfile', () => {
     expect(store.read('services/.gitlab-ci-service-base.yml')).toBeNull();
   });
 
-  it('copies prisma schema and config into the image when genara/prisma is in the stack', async () => {
+  it('copies prisma schema and config into the image of a service that has them', async () => {
     const store = new MemoryStore();
     const result = await runStack(store, stack({ prisma: true }));
     expect(result.errors).toEqual([]);
@@ -125,6 +131,14 @@ describe('genara/dockerfile', () => {
     expect(dockerfile).toContain('COPY prisma ./prisma');
     expect(dockerfile).toContain('COPY package.json prisma.config.ts ./');
     expect(dockerfile).not.toContain('RUN ');
+  });
+
+  it('leaves prisma out of the image of a service genara/prisma wrote nothing for', async () => {
+    const store = new MemoryStore();
+    await runStack(store, stack({ prisma: true }));
+    const dockerfile = store.read('services/worker/Dockerfile')!;
+    expect(dockerfile).not.toContain('prisma');
+    expect(dockerfile).toContain('COPY package.json ./');
   });
 
   it('leaves prisma out of the image without the prisma plugin', async () => {

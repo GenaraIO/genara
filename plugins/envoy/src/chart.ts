@@ -25,6 +25,8 @@ edge:
   # Empty = <namespace>.<domain>, resolved at render time. A genesis value when the project has
   # its own name.
   host: ""
+  # Workloads that serve HTTPS with their certificate from SPIRE; Envoy shows them its own. Set by genara/spire.
+  mtlsBackends: []
   # More host names that reach the same origin; the plugin's hosts option. The chart's HTTPRoute
   # lists them next to edge.host and the Envoy virtual host answers to them.
   hosts: [${settings.hosts.map((host) => JSON.stringify(host)).join(', ')}]
@@ -36,8 +38,8 @@ edge:
   # platform validated with \`envoy --mode validate\` against this image line.
   image: envoyproxy/envoy:distroless-v1.39.0
   maxDownstreamConnections: ${settings.maxConnections}
-  # CIDRs whose X-Forwarded-For entries are believed — the gateway's pods. Genesis value: empty
-  # means the direct peer counts as the client. See GENESIS-CHECKLISTE.md.
+  # CIDRs whose X-Forwarded-For entries are believed — the gateway's pods. Empty means the direct
+  # peer counts as the client.
   trustedCidrs: []
   # Per exposed workload, relative to its own prefix: the paths World (the public actor) may call.
   # Everything else under /<workload> is refused with 403 until \`edge.authz\` is set by an
@@ -69,13 +71,12 @@ export const EDGE_YAML = `{{- $root := . }}
 {{- $authzSpiffe := $authz.spiffeId | default (ternary (printf "spiffe://%s/ns/%s/sa/%s" $root.Values.trustDomain $authzNs ($authz.app | default "")) "" (not (empty $authz.app))) }}
 {{- $withAuthz := and $authzHost $authz.port }}
 {{- $host := $e.host | default (printf "%s.%s" $root.Values.namespace $root.Values.domain) }}
-{{- /* Tracing follows globalEnv.OTEL_EXPORTER_OTLP_ENDPOINT alone: no endpoint (or its placeholder), no spans. */}}
+{{- /* Tracing follows globalEnv.OTEL_EXPORTER_OTLP_ENDPOINT alone: no endpoint, no spans. */}}
 {{- $otlp := (.Values.globalEnv | default dict).OTEL_EXPORTER_OTLP_ENDPOINT | default "" }}
-{{- $withTracing := and $otlp (not (hasPrefix "REPLACE_ME" $otlp)) }}
 {{- $otlpHost := "" }}
 {{- $otlpPort := 4318 }}
 {{- $otlpNamespace := "" }}
-{{- if $withTracing }}
+{{- if $otlp }}
 {{- $url := urlParse $otlp }}
 {{- if ne $url.scheme "http" }}
 {{- fail (printf "globalEnv.OTEL_EXPORTER_OTLP_ENDPOINT: %q — the front door exports plain OTLP/HTTP (http://<host>:<port>)" $otlp) }}
@@ -97,8 +98,8 @@ metadata:
   name: {{ $e.frontDoor }}
   namespace: {{ $root.Values.namespace }}
 ---
-# Its own SVID: the authorizer reads the mTLS peer as the actor. The hop to the backends does not
-# use it: that hop is plain HTTP with no peer binding.
+# Its own SVID: the authorizer reads the mTLS peer as the actor. The hop to the backends uses it
+# for the workloads in edge.mtlsBackends only: to the others that hop is plain HTTP with no peer binding.
 apiVersion: spire.spiffe.io/v1alpha1
 kind: ClusterSPIFFEID
 metadata:
@@ -219,6 +220,8 @@ metadata:
   namespace: {{ $root.Values.namespace }}
 data:
   envoy.yaml: |
+    # Envoy refuses certificates over SDS without a node.
+    node: { id: {{ $e.frontDoor }}, cluster: {{ $e.frontDoor }} }
     admin:
       address:
         socket_address: { address: 127.0.0.1, port_value: 9901 }
@@ -269,7 +272,7 @@ data:
                     # made on prefixes, and an un-normalised path would slip past it.
                     normalize_path: true
                     merge_slashes: true
-                    {{- if $withTracing }}
+                    {{- if $otlp }}
                     # Continues an incoming W3C traceparent. always_on: the collector decides what is
                     # kept; following the browser's sampled flag here drops traces of failed requests.
                     tracing:
@@ -415,7 +418,7 @@ data:
                         typed_config:
                           "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
       clusters:
-        {{- if $withTracing }}
+        {{- if $otlp }}
         # Plain HTTP: the platform collector serves OTLP without TLS; the namespace label
         # genara.io/otlp-client admits this namespace on its side.
         - name: otel_collector
@@ -432,7 +435,8 @@ data:
                           address: {{ $otlpHost }}
                           port_value: {{ $otlpPort }}
         {{- end }}
-        {{- if $withAuthz }}
+        {{- $mtls := $e.mtlsBackends | default list }}
+        {{- if or $withAuthz $mtls }}
         - name: spire_agent
           connect_timeout: 1s
           type: STATIC
@@ -448,6 +452,8 @@ data:
                   - endpoint:
                       address:
                         pipe: { path: /spiffe-workload-api/agent.sock }
+        {{- end }}
+        {{- if $withAuthz }}
         - name: authorizer
           connect_timeout: 2s
           type: STRICT_DNS
@@ -495,7 +501,9 @@ data:
           {{- end }}
         {{- end }}
         {{- range $w := $roots }}
+        {{- if not (has $w.name $mtls) }}
         # Plain HTTP to the workload's Service, with no peer binding: Cilium's mutual auth is off.
+        {{- end }}
         - name: backend_{{ $w.name }}
           connect_timeout: 2s
           type: STRICT_DNS
@@ -509,8 +517,40 @@ data:
                         socket_address:
                           address: {{ $w.name }}.{{ $root.Values.namespace }}.svc.cluster.local
                           port_value: {{ $w.port }}
+          {{- if has $w.name $mtls }}
+          # mTLS: the workload reads the peer as the front door, and only this workload's identity is accepted.
+          transport_socket:
+            name: envoy.transport_sockets.tls
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+              common_tls_context:
+                tls_certificate_sds_secret_configs:
+                  - name: "spiffe://{{ $root.Values.trustDomain }}/ns/{{ $root.Values.namespace }}/sa/{{ $e.frontDoor }}"
+                    sds_config:
+                      resource_api_version: V3
+                      api_config_source:
+                        api_type: GRPC
+                        transport_api_version: V3
+                        grpc_services:
+                          - envoy_grpc: { cluster_name: spire_agent }
+                combined_validation_context:
+                  default_validation_context:
+                    match_typed_subject_alt_names:
+                      - san_type: URI
+                        matcher:
+                          exact: "spiffe://{{ $root.Values.trustDomain }}/ns/{{ $root.Values.namespace }}/sa/{{ $w.name }}"
+                  validation_context_sds_secret_config:
+                    name: "spiffe://{{ $root.Values.trustDomain }}"
+                    sds_config:
+                      resource_api_version: V3
+                      api_config_source:
+                        api_type: GRPC
+                        transport_api_version: V3
+                        grpc_services:
+                          - envoy_grpc: { cluster_name: spire_agent }
+          {{- end }}
         {{- end }}
-{{- if $withTracing }}
+{{- if $otlp }}
 ---
 # The collector's namespace is fail-closed on our side too: without this egress the spans are
 # dropped silently. Additive to the front door's own policy; any pod there on the OTLP port.
@@ -532,19 +572,4 @@ spec:
             - { port: "{{ $otlpPort }}", protocol: TCP }
 {{- end }}
 {{- end }}
-`;
-
-export const CHECKLIST_ENTRY = `
-## Front door (genara/envoy)
-
-| Value | Goes to | Must equal |
-| --- | --- | --- |
-| \`edge.trustedCidrs\` | \`values-edge.yaml\` | the CIDR(s) of the platform gateway's pods; only their X-Forwarded-For entries are believed |
-| \`edge.host\` | \`values-edge.yaml\` | the public host of this project; empty renders <namespace>.<domain> |
-| \`edge.hosts\` | \`values-edge.yaml\` | more host names for the same origin, from the plugin's hosts option |
-| \`edge.authz\` | an authorization plugin's values file | app (a workload of this chart) or host, plus port and path of the authorizer; absent, every non-public path answers 403 |
-
-Tracing follows \`globalEnv.OTEL_EXPORTER_OTLP_ENDPOINT\` in \`values.yaml\` alone. Set it to the in-cluster collector, \`http://<service>.<namespace>.svc.cluster.local:4318\`. The front door then sends spans there and opens its egress to that namespace. The platform collector accepts spans only from a namespace with the label \`genara.io/otlp-client: "true"\`.
-
-The hop from the front door to a backend is plain HTTP, with no peer binding.
 `;

@@ -11,8 +11,10 @@ import {
 
 import { CanDelete } from '../../dto/can-delete.dto';
 import { CreateDataType } from '../../dto/create-data-type.dto';
+import { DataTypeUsage } from '../../dto/data-type-usage.dto';
 import { DataTypeView } from '../../dto/data-type-view.dto';
 import { DeleteQuery } from '../../dto/delete-query.dto';
+import { SuccessResult } from '../../dto/success-result.dto';
 import { UpdateDataType } from '../../dto/update-data-type.dto';
 import { DataTypesService } from './data-types.service';
 
@@ -36,7 +38,9 @@ export class DataTypesController {
   }
 
   @Get('/:projectId/data-types/references')
-  dataTypeReferences(@Param('projectId') projectId: string): Promise<unknown> {
+  dataTypeReferences(
+    @Param('projectId') projectId: string,
+  ): Promise<DataTypeUsage[]> {
     return this.dataTypes.dataTypeReferences(projectId);
   }
 
@@ -53,7 +57,7 @@ export class DataTypesController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
     @Query() query: DeleteQuery,
-  ): Promise<DataTypeView> {
+  ): Promise<SuccessResult> {
     return this.dataTypes.deleteDataType(projectId, id, query);
   }
 

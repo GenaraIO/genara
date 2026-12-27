@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/helm",
-  "version": "1.51.1",
+  "version": "1.53.2",
   "displayName": "Helm Chart",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -25,13 +25,12 @@
     "deployment-config/app/templates/migration-jobs.yaml",
     "deployment-config/app/GUARANTEES.md",
     "deployment-config/app/STATEFUL.md",
-    "deployment-config/app/GENESIS-CHECKLISTE.md",
     "services/*/.gitlab-ci.yml",
     "jobs/*/.gitlab-ci.yml",
     "ci/*.gitlab-ci.yml"
   ],
   "dependencies": {},
-  "extends": { "genara/nestjs": ">=0.7.0 <0.19.0",
+  "extends": { "genara/nestjs": ">=0.7.0 <0.23.0",
     "genara/prisma": "^4.0.0",
     "genara/dockerfile": "^1.0.0",
     "genara/gitlab-ci-yml": "^1.0.0",
@@ -44,6 +43,56 @@
   "target": "project",
   "contributes": {
     "options": [
+      {
+        "kind": "text",
+        "key": "imageRegistry",
+        "label": "Image registry",
+        "description": "Registry path the images of the services lie under, without a trailing slash; the chart appends /<service>. With genara/gitlab-ci-yml it is the container registry path of the GitLab project. Empty names the images without a registry.",
+        "default": "",
+        "pattern": "([A-Za-z0-9.-]+(:[0-9]+)?(/[a-z0-9._-]+)*)?",
+        "maxLength": 200,
+        "placeholder": "registry.gitlab.com/acme/billing"
+      },
+      {
+        "kind": "text",
+        "key": "imagePullSecret",
+        "label": "Image pull secret",
+        "description": "Name of the dockerconfigjson Secret in the project namespace the services pull their images with. Empty for a public registry, or when genara/openbao delivers the secret (option registryPull).",
+        "default": "",
+        "pattern": "([a-z0-9]([a-z0-9-]*[a-z0-9])?)?",
+        "maxLength": 63,
+        "placeholder": "registry-pull"
+      },
+      {
+        "kind": "text",
+        "key": "gatewayName",
+        "label": "Gateway",
+        "description": "Name of the Gateway of the platform (Gateway API) the routes of the project attach to. Empty renders no route: nothing outside the cluster reaches the project.",
+        "default": "",
+        "pattern": "([a-z0-9]([a-z0-9-]*[a-z0-9])?)?",
+        "maxLength": 63,
+        "placeholder": "platform"
+      },
+      {
+        "kind": "text",
+        "key": "gatewayNamespace",
+        "label": "Gateway namespace",
+        "description": "Namespace of that Gateway. Empty means the namespace of the project.",
+        "default": "",
+        "pattern": "([a-z0-9]([a-z0-9-]*[a-z0-9])?)?",
+        "maxLength": 63,
+        "placeholder": "gateway"
+      },
+      {
+        "kind": "text",
+        "key": "otlpEndpoint",
+        "label": "OTLP endpoint",
+        "description": "Address of the OpenTelemetry collector, handed to every service as OTEL_EXPORTER_OTLP_ENDPOINT. With genara/envoy it has to be plain http to a host of the cluster, <service>.<namespace>.svc. Empty sends no telemetry.",
+        "default": "",
+        "pattern": "(https?://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._/-]*)?)?",
+        "maxLength": 200,
+        "placeholder": "http://otel-collector.observability.svc.cluster.local:4318"
+      },
       {
         "kind": "number",
         "key": "basePort",
@@ -91,7 +140,7 @@
         "kind": "enum",
         "key": "postgresCertificates",
         "label": "PostgreSQL server certificates",
-        "description": "cnpg: CloudNativePG creates and rotates its own CA, as before. openbao: cert-manager issues the server and replication certificates from the ClusterIssuer openbao-cnpg and the cluster trusts the client CA in the secret pki-root-trust, so clients verify against the platform CA.",
+        "description": "cnpg: CloudNativePG creates and rotates its own CA, as before. openbao: cert-manager issues the server and replication certificates from the ClusterIssuer openbao-cnpg and the cluster trusts the client CA in the secret pki-root-trust, so clients verify against the platform CA. With cnpg the login of a service fails: it checks the server against the SPIFFE bundle (sslmode=verify-full), which does not hold CloudNativePG's own CA.",
         "default": "cnpg",
         "values": [
           {

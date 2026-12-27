@@ -3,6 +3,7 @@ import { getDb } from '../../db';
 import { recordVersion, transact } from '../../history';
 import { isPredefinedType } from '../../modeling/predefined';
 import { buildEndpointView } from '../../modeling/views';
+import type { HttpMethod } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { createEndpointSchema, updateEndpointSchema, type ResponseDataType } from '../../schemas/endpoint';
 import { conflict, created, notFound, ok, refused, type ApiRequest, type ApiResponse } from './respond';
 import { readFlowViews } from './flows';
@@ -15,7 +16,7 @@ const PARAMETER_FIELDS = ['queryParamDatatypeId', 'pathParamDatatypeId', 'bodyDa
 
 type Payload = {
   name?: string;
-  method?: string;
+  method?: HttpMethod;
   path?: string;
   description?: string;
   responseBody?: { dataTypeId?: string };

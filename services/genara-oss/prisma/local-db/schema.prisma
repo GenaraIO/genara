@@ -31,3 +31,13 @@ model ProjectFolder {
   @@map("project_folder")
 }
 
+/// The short name of a project on this computer. The shared project table does not hold it, elsewhere the owner of the project gives it.
+model ProjectSlug {
+  project_id String @id
+  /// Stands in the address of the project, unique on this computer.
+  slug String
+
+  @@unique([slug])
+  @@map("project_slug")
+}
+

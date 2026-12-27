@@ -13,7 +13,8 @@
 # no environment, protected ref required; main is protected by branch protection.
 # The job trades GitHub's OIDC token (audience registry.genara.io) at /oidc/token for a 15-minute publish token
 # and ends it at /oidc/token/revoke when the step exits.
-# There is no fallback: when the trade fails, the publish job fails.
+# The trade names the namespace (genara): only its own trusted publishers count.
+# There is no fallback: when the trade is refused, the publish job fails.
 name: Publish plugins to the catalog
 
 on:
@@ -42,6 +43,8 @@ concurrency:
 env:
   # Set explicitly, so a changed default never publishes somewhere else.
   REGISTRY: https://registry.genara.io
+  # Every plugin of this repository is genara/<name>; the trade names the namespace it publishes to.
+  NAMESPACE: genara
 
 jobs:
   build:
@@ -130,10 +133,16 @@ jobs:
         run: |
           set -euo pipefail
           # Trusted publishing: a fresh GitHub OIDC token per attempt, traded for a publish token that lasts 15 minutes.
+          # Exit 2 is a 400: the registry does not know the shape of the body yet. A refused identity is a 401, exit 1.
           trade() {
             [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || return 1
-            curl -fsS -H "authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=${REGISTRY#https://}" \
-              | jq -c '{token: .value}' | curl -fsS -X POST -H 'content-type: application/json' --data-binary @- "$REGISTRY/oidc/token" | jq -re .token
+            answer=$(curl -fsS -H "authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=${REGISTRY#https://}" \
+              | jq -c --arg namespace "$NAMESPACE" '{token: .value, namespace: $namespace}' \
+              | curl -sS -w '\n%{http_code}' -X POST -H 'content-type: application/json' --data-binary @- "$REGISTRY/oidc/token") || return 1
+            status=$(printf '%s' "$answer" | tail -n 1)
+            [ "$status" != 400 ] || return 2
+            [ "$status" = 201 ] || return 1
+            printf '%s' "$answer" | sed '$d' | jq -re .token
           }
           # A traded token ends itself before the next attempt and when the step exits, also after a failure.
           traded=
@@ -146,12 +155,19 @@ jobs:
           trap revoke EXIT
           sign_in() {
             revoke
-            TOKEN=$(trade) || return 1
+            TOKEN=$(trade) || return $?
             echo "::add-mask::$TOKEN"; traded=$TOKEN
             auth="authorization: Bearer $TOKEN"
           }
           for attempt in $(seq 1 30); do
-            sign_in || { echo "::error::Trusted publishing failed on attempt $attempt: no publish token from $REGISTRY/oidc/token."; exit 1; }
+            signed=0
+            sign_in || signed=$?
+            if [ "$signed" = 2 ]; then
+              echo "the registry does not take the trade with a namespace yet, attempt $attempt/30, next in 60 s"
+              sleep 60
+              continue
+            fi
+            [ "$signed" = 0 ] || { echo "::error::Trusted publishing failed on attempt $attempt: no publish token from $REGISTRY/oidc/token."; exit 1; }
             # The publish token may only write, so it reads the public catalog.
             curl -fsS -H "$auth" "$REGISTRY/public/catalog" | jq -r '.[] | "\(.path // .id)@\(.version)"' > live.txt
             failed=0 waiting=0
@@ -174,5 +190,5 @@ jobs:
             echo "plugin-service still runs the old SDK, attempt $((attempt + 1))/30 in 60 s"
             sleep 60
           done
-          echo "::error::plugin-service still lacks the new manifest fields after 30 attempts"
+          echo "::error::the registry still runs the old version after 30 attempts"
           exit 1

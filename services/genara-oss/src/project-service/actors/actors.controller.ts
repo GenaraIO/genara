@@ -13,6 +13,7 @@ import { ActorView } from '../../dto/actor-view.dto';
 import { CanDelete } from '../../dto/can-delete.dto';
 import { CreateActor } from '../../dto/create-actor.dto';
 import { DeleteQuery } from '../../dto/delete-query.dto';
+import { SuccessResult } from '../../dto/success-result.dto';
 import { UpdateActor } from '../../dto/update-actor.dto';
 import { ActorsService } from './actors.service';
 
@@ -47,7 +48,7 @@ export class ActorsController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
     @Query() query: DeleteQuery,
-  ): Promise<ActorView> {
+  ): Promise<SuccessResult> {
     return this.actors.deleteActor(projectId, id, query);
   }
 

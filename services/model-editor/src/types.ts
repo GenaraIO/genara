@@ -668,42 +668,6 @@ export interface ModelEventsCanDeleteArgs {
   project: string;
 }
 
-/** The input of `model export start`. */
-export interface ModelExportStartArgs {
-  /** id of the project */
-  project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
-}
-
-/** The input of `model export run-instant`. */
-export interface ModelExportRunInstantArgs {
-  /** id of the project */
-  project: string;
-  /** The request body as JSON, or @file with it. */
-  data?: unknown;
-}
-
-/** The input of `model plan read-render`. */
-export interface ModelPlanReadRenderArgs {
-  /** id of the project */
-  project: string;
-}
-
-/** The input of `model export list-runs`. */
-export interface ModelExportListRunsArgs {
-  /** id of the project */
-  project: string;
-}
-
-/** The input of `model export get`. */
-export interface ModelExportGetArgs {
-  /** id of the run */
-  run: string;
-  /** id of the project */
-  project: string;
-}
-
 /** The input of `model external-tools list`. */
 export interface ModelExternalToolsListArgs {
   /** id of the project */
@@ -830,14 +794,6 @@ export interface ModelFlowsLayoutArgs {
   project: string;
   /** The request body as JSON, or @file with it. */
   data?: unknown;
-}
-
-/** The input of `model flows read-state`. */
-export interface ModelFlowsReadStateArgs {
-  /** id of the flow */
-  id: string;
-  /** id of the project */
-  project: string;
 }
 
 /** The input of `model flows palette`. */
@@ -1216,13 +1172,6 @@ export interface ModelEndpointsLineageArgs {
   service: string;
 }
 
-/** The input of `model slug change`. */
-export interface ModelSlugChangeArgs {
-  /** id of the project */
-  project: string;
-  slug: string;
-}
-
 /** The input of `model tables list`. */
 export interface ModelTablesListArgs {
   /** id of the project */
@@ -1423,11 +1372,54 @@ export interface ModelWorkloadsUpdateArgs {
   serviceIds?: string[];
 }
 
-/** The input of `model projects resolve`. */
-export interface ModelProjectsResolveArgs {
-  /** handle */
-  handle: string;
-  /** slug */
+/** The input of `model predefined-data-types list`. */
+export interface ModelPredefinedDataTypesListArgs {
+}
+
+/** The input of `model projects trash`. */
+export interface ModelProjectsTrashArgs {
+}
+
+/** The input of `model export start`. */
+export interface ModelExportStartArgs {
+  /** id of the project */
+  project: string;
+  /** The request body as JSON, or @file with it. */
+  data?: unknown;
+}
+
+/** The input of `model export run-instant`. */
+export interface ModelExportRunInstantArgs {
+  /** id of the project */
+  project: string;
+  /** The request body as JSON, or @file with it. */
+  data?: unknown;
+}
+
+/** The input of `model plan read-render`. */
+export interface ModelPlanReadRenderArgs {
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `model export list-runs`. */
+export interface ModelExportListRunsArgs {
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `model export get`. */
+export interface ModelExportGetArgs {
+  /** id of the run */
+  run: string;
+  /** id of the project */
+  project: string;
+}
+
+/** The input of `model slug change`. */
+export interface ModelSlugChangeArgs {
+  /** id of the project */
+  project: string;
   slug: string;
 }
 
@@ -1439,14 +1431,6 @@ export interface ModelBySlugResolveArgs {
 
 /** The input of `model defaults read`. */
 export interface ModelDefaultsReadArgs {
-}
-
-/** The input of `model predefined-data-types list`. */
-export interface ModelPredefinedDataTypesListArgs {
-}
-
-/** The input of `model projects trash`. */
-export interface ModelProjectsTrashArgs {
 }
 
 /** The input of `model history restore`. */

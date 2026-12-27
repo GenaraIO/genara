@@ -1,6 +1,6 @@
 {
   "name": "@genara/nestjs",
-  "version": "0.18.0",
+  "version": "0.22.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,6 +13,7 @@
     "typescript": "^5.7.3"
   },
   "devDependencies": {
+    "@badgateway/oauth2-client": "^3.4.0",
     "@genara-io/engine": "workspace:^",
     "@genara-io/plugin-testing": "workspace:^",
     "@nestjs/authentication": "^1.1.0",

@@ -4,6 +4,8 @@ import { connectionIdOf, migrateSpec12To13, type ProjectSpecification } from '@g
 import { linkFolderToLocalProject, readProjectState, writeProjectState } from '../config';
 import { getDb } from '../db';
 import { saveProjectFolder } from '../project-folder-db';
+import { databaseKinds, documentValidations, enumKinds, toVariableKindMember } from '../modeling/enum-values';
+import { forgetProjectSlug, saveProjectSlug } from '../project-slugs';
 import { pickFreeSlug } from '../projects';
 import { assertFolderFree } from '../project-folder';
 
@@ -71,6 +73,16 @@ function rederiveConnectionIds<T extends Spec>(spec: T): T {
   return { ...spec, connections, flows };
 }
 
+type Plugin = NonNullable<Spec['plugins']>[number];
+
+// Keeps letters, digits and dashes; everything else of the plugin's id, such as the slash, becomes a dash.
+const buildInstallationId = (projectId: string, index: number, pluginId: string): string => `${projectId}-${index}-${pluginId}`.replace(/[^A-Za-z0-9-]/g, '-');
+
+/** The named elements the specification really has, each once. */
+const pickPresent = (ids: string[] | undefined, elements: Record<string, unknown> | undefined): string[] => [...new Set(ids ?? [])].filter((id) => Object.hasOwn(elements ?? {}, id));
+
+const losesScope = (ids: string[] | undefined, elements: Record<string, unknown> | undefined): boolean => (ids ?? []).length > 0 && pickPresent(ids, elements).length === 0;
+
 export type ImportOptions = {
   folder: string;
   name?: string;
@@ -108,15 +120,18 @@ export async function importProjectSpecification(given: Spec, options: ImportOpt
   const fields = values(spec.fields).filter((field) => !field.inheritedFrom && own.has(field.parentDataTypeId));
 
   await saveProjectFolder(id, folder);
+  await saveProjectSlug(id, slug);
   await db.$transaction(async (tx) => {
-    await tx.project.create({ data: { id, name, slug, description: spec.description || null, created_at: now, updated_at: now } });
+    await tx.project.create({ data: { id, name, description: spec.description || null, created_at: now, updated_at: now } });
     if (dataTypes.length) await tx.dataType.createMany({ data: dataTypes.map((row) => ({ ...stamp(row), name: row.name, description: row.description || null, declaration_style: row.declarationStyle ?? null, declaration_style_plugin: row.declarationStylePlugin ?? null })) });
     const derivations = values(spec.derivations);
     if (derivations.length) await tx.derivation.createMany({ data: derivations.map((row) => ({ ...stamp(row), data_type_id: row.dataTypeId, base_data_type_id: row.baseDataTypeId, position: row.position ?? 0 })) });
     const ruleSets = values(spec.ruleSets);
-    if (ruleSets.length) await tx.ruleSet.createMany({ data: ruleSets.map((row) => ({ ...stamp(row), name: row.name, field_type: row.fieldType, description: row.description ?? null, constraints: json(row.constraints, {}), suggest_for: json(row.suggestFor, []) })) });
+    if (ruleSets.length) await tx.ruleSet.createMany({ data: ruleSets.map((row) => ({ ...stamp(row), name: row.name, field_type: row.fieldType, description: row.description ?? null, constraints: json(row.constraints, {}) })) });
+    const suggestions = ruleSets.flatMap((row) => [...new Set(row.suggestFor ?? [])].map((name) => ({ rule_set_id: row.id!, field_name: name })));
+    if (suggestions.length) await tx.ruleSetSuggestion.createMany({ data: suggestions });
     const enums = values(spec.enums);
-    if (enums.length) await tx.enumDefinition.createMany({ data: enums.map((row) => ({ ...stamp(row), name: row.name, description: row.description ?? null, kind: row.kind, members: json(row.members, []) })) });
+    if (enums.length) await tx.enumDefinition.createMany({ data: enums.map((row) => ({ ...stamp(row), name: row.name, description: row.description ?? null, kind: enumKinds.toMember(row.kind), members: json(row.members, []) })) });
     if (fields.length)
       await tx.field.createMany({
         data: fields.map((row) => ({
@@ -156,23 +171,10 @@ export async function importProjectSpecification(given: Spec, options: ImportOpt
       });
     const responses = values(spec.endpointResponseDataTypeAssociations);
     if (responses.length) await tx.endpointResponseAssociation.createMany({ data: responses.map((row) => ({ ...stamp(row), http_status_code: row.httpStatusCode, endpoint_id: row.endpointId, data_type_id: row.dataTypeId ?? null, is_predefined_data_type: row.dataTypeId !== undefined && !own.has(row.dataTypeId), is_array: row.isArray === true })) });
-    const relations = Object.entries(spec.relations ?? {});
-    if (relations.length)
-      await tx.relation.createMany({
-        data: relations.map(([relationId, row]) => ({
-          ...stamp({ ...row, id: relationId }),
-          service_id: row.serviceId,
-          description: row.description || null,
-          from_data_type_id: row.from.dataTypeId, from_field_name: row.from.fieldName, from_optional: row.from.optional === true,
-          to_data_type_id: row.to.dataTypeId, to_field_name: row.to.fieldName, to_optional: row.to.optional === true,
-          cardinality: row.cardinality,
-          on_delete: row.onDelete ?? null,
-        })),
-      });
     const events = values(spec.events);
     if (events.length) await tx.event.createMany({ data: events.map((row) => ({ ...stamp(row), name: row.name, description: row.description || null, payload_data_type_id: row.payloadDataTypeId })) });
     const databases = values(spec.databases);
-    if (databases.length) await tx.database.createMany({ data: databases.map((row) => ({ ...stamp(row), name: row.name, description: row.description ?? null, engine: row.engine ?? 'postgresql', kind: row.kind ?? 'relational', validation: row.validation ?? null })) });
+    if (databases.length) await tx.database.createMany({ data: databases.map((row) => ({ ...stamp(row), name: row.name, description: row.description ?? null, engine: row.engine ?? 'postgresql', kind: databaseKinds.toMember(row.kind ?? 'relational'), validation: row.validation ? documentValidations.toMember(row.validation) : null })) });
     const tables = values(spec.tables);
     if (tables.length) await tx.databaseTable.createMany({ data: tables.map((row) => ({ ...stamp(row), database_id: row.databaseId, name: row.name, description: row.description ?? null, columns: json(row.columns, []), foreign_keys: json(row.foreignKeys, []), indexes: json(row.indexes, []) })) });
     const collections = values(spec.collections);
@@ -203,36 +205,48 @@ export async function importProjectSpecification(given: Spec, options: ImportOpt
       await tx.actor.createMany({
         data: actors.map(([actorId, row]) => ({
           ...stamp({ ...row, id: actorId }),
-          name: row.name, description: row.description ?? null, identity_kind: row.identity.kind, role: row.identity.kind === 'role' ? row.identity.role : null,
+          name: row.name, description: row.description ?? null, identity: row.identity.kind, role: row.identity.kind === 'role' ? row.identity.role : null,
         })),
       });
     const workloads = Object.entries(spec.workloads ?? {});
-    if (workloads.length) await tx.workload.createMany({ data: workloads.map(([workloadId, row]) => ({ ...stamp({ ...row, id: workloadId }), name: row.name, description: row.description ?? null, service_ids: json(row.serviceIds, []) })) });
+    if (workloads.length) await tx.workload.createMany({ data: workloads.map(([workloadId, row]) => ({ ...stamp({ ...row, id: workloadId }), name: row.name, description: row.description ?? null })) });
+    const workloadServices = workloads.flatMap(([workloadId, row]) => pickPresent(row.serviceIds, spec.services).map((serviceId) => ({ workload_id: workloadId, service_id: serviceId })));
+    if (workloadServices.length) await tx.workloadService.createMany({ data: workloadServices });
     const variables = values(spec.variables);
-    if (variables.length) await tx.environmentVariables.createMany({ data: variables.map((row) => ({ ...stamp(row), key: row.name, value: row.value || null, kind: row.kind ?? 'plaintext', file_name: row.fileName ?? null, applies_to_future_services: true })) });
+    if (variables.length) await tx.environmentVariables.createMany({ data: variables.map((row) => ({ ...stamp(row), key: row.name, value: row.value || null, kind: toVariableKindMember(row.kind ?? 'plaintext'), file_name: row.fileName ?? null, applies_to_future_services: true })) });
     const associations = values(spec.variableServiceAssociations);
     if (associations.length) await tx.variableServiceAssociation.createMany({ data: associations.map((row) => ({ ...stamp(row), service_id: row.serviceId, variable_id: row.variableId, override_value: row.overrideValue ?? null })) });
-    const plugins = spec.plugins ?? [];
+    // No service and no database means all of them: a plugin whose chosen ones are all gone stays out, as one that is switched off does.
+    const plugins = (spec.plugins ?? []).filter((plugin) => plugin.enabled && !losesScope(plugin.serviceIds, spec.services) && !losesScope(plugin.databaseIds, spec.databases));
     if (plugins.length)
       await tx.pluginInstallation.createMany({
         data: plugins.map((plugin, index) => ({
-          id: `${id}-${index}-${plugin.id}`.replace(/[^A-Za-z0-9-]/g, '-'),
+          id: buildInstallationId(id, index, plugin.id),
           project_id: id,
           plugin_id: plugin.id,
           version: plugin.version,
-          enabled: plugin.enabled,
           config: json(plugin.configuration, {}),
-          service_ids: json(plugin.serviceIds, []),
           service_config: json(plugin.serviceConfiguration, {}),
           refinements: json(plugin.refinements, []),
-          cron_job_ids: json(plugin.cronJobIds, []),
-          database_ids: json(plugin.databaseIds, []),
-          tool_ids: json(plugin.toolIds, []),
           // The export lists installations by creation time: one millisecond apart keeps the specification's order.
           created_at: new Date(now.getTime() + index),
           updated_at: new Date(now.getTime() + index),
         })),
       });
+    const scoped = <Row>(pick: (plugin: Plugin) => string[], build: (pluginId: string, elementId: string) => Row): Row[] =>
+      plugins.flatMap((plugin, index) => pick(plugin).map((elementId) => build(buildInstallationId(id, index, plugin.id), elementId)));
+    const pluginServices = scoped((plugin) => pickPresent(plugin.serviceIds, spec.services), (plugin_installation_id, service_id) => ({ plugin_installation_id, service_id }));
+    if (pluginServices.length) await tx.pluginInstallationService.createMany({ data: pluginServices });
+    const pluginCronJobs = scoped((plugin) => pickPresent(plugin.cronJobIds, spec.cronJobs), (plugin_installation_id, cron_job_id) => ({ plugin_installation_id, cron_job_id }));
+    if (pluginCronJobs.length) await tx.pluginInstallationCronJob.createMany({ data: pluginCronJobs });
+    const pluginDatabases = scoped((plugin) => pickPresent(plugin.databaseIds, spec.databases), (plugin_installation_id, database_id) => ({ plugin_installation_id, database_id }));
+    if (pluginDatabases.length) await tx.pluginInstallationDatabase.createMany({ data: pluginDatabases });
+    const pluginTools = scoped((plugin) => pickPresent(plugin.toolIds, spec.externalTools), (plugin_installation_id, external_tool_id) => ({ plugin_installation_id, external_tool_id }));
+    if (pluginTools.length) await tx.pluginInstallationTool.createMany({ data: pluginTools });
+  }).catch(async (error: unknown) => {
+    // The name stays free for the next try.
+    await forgetProjectSlug(id);
+    throw error;
   });
   if (options.replacing) writeProjectState(folder, { ...readProjectState(folder), projectId: id, backend: 'local' });
   else linkFolderToLocalProject(folder, id);

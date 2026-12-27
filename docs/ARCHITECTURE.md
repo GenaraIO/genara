@@ -22,16 +22,22 @@ The core program genara (@genara-io/cli) and the extensions installed with it: h
 | POST | `/status` | — | — |
 | POST | `/version` | — | — |
 
+### history-local
+
+Records a change of the model as a version in history-db. The services of the local program call it directly, there is no message queue.
+
+| Method | Path | Body | Responds with |
+| --- | --- | --- | --- |
+| POST | `/record` | RecordHistory | 201 RecordHistoryResult |
+
 ### history-service
 
 The history of the model: every write of project-service is recorded as a version in history-db. Lists the feed, shows one version and restores an old state.
 
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |
-| GET | `/:projectId/changes/stream` | — | — |
 | POST | `/:projectId/history/:entityType/:entityId/restore` | HistoryRestoreBody | 200 HistoryRestoreResponse |
 | GET | `/feed` | — | 200 HistoryListFeedResponse[] |
-| POST | `/record` | RecordHistory | 201 RecordHistoryResult |
 | GET | `/version` | — | 200 HistoryListVersionsResponse |
 | GET | `/versions` | — | 200 HistoryListVersionsResponse[] |
 
@@ -98,9 +104,24 @@ Proxy in front of the public plugin registry that genara.io operates. The genara
 | POST | `/publish` | PublishArtifact | 201 PublishedVersion |
 | GET | `/registry/status` | — | 200 RegistryStatus |
 
+### project-local
+
+What only the local program needs of a project: finding it by its short name, changing that name, the folder new projects go to, and rendering into a folder of this computer with its runs.
+
+| Method | Path | Body | Responds with |
+| --- | --- | --- | --- |
+| POST | `/:projectId/export` | — | 201 STRING |
+| POST | `/:projectId/export/instant` | — | 200 STRING |
+| GET | `/:projectId/export/plan` | — | 200 STRING |
+| GET | `/:projectId/export/runs` | — | 200 RunRecord[] |
+| GET | `/:projectId/export/runs/:runId` | — | 200 RunRecord |
+| PUT | `/:projectId/slug` | ChangeProjectSlug | 200 GetProjectResponse |
+| GET | `/by-slug/:slug` | — | 200 ProjectSlugRef |
+| GET | `/defaults` | — | 200 ProjectDefaults |
+
 ### project-service
 
-The specification of a project and its meta information: name, slug, folder, search, plugin installations, render runs, and every element (services, endpoints, data types, enums, events, functions, tables, collections, variables, external tools, databases, cron jobs, actors, connections, flows, workloads); writes to project-db.
+The specification of a project and its meta information: name, search, plugin installations, the live stream of changes, and every element (services, endpoints, data types, enums, events, functions, tables, collections, variables, external tools, databases, cron jobs, actors, connections, flows, workloads); writes to project-db.
 
 | Method | Path | Body | Responds with |
 | --- | --- | --- | --- |
@@ -111,19 +132,20 @@ The specification of a project and its meta information: name, slug, folder, sea
 | PATCH | `/:projectId` | UpdateProjectRequest | 200 UpdateProjectResponse |
 | GET | `/:projectId/actors` | — | 200 ActorView[] |
 | POST | `/:projectId/actors` | CreateActor | 201 ActorView |
-| DELETE | `/:projectId/actors/:id` | — | 200 ActorView |
+| DELETE | `/:projectId/actors/:id` | — | 200 SuccessResult |
 | GET | `/:projectId/actors/:id` | — | 200 ActorView |
 | PATCH | `/:projectId/actors/:id` | UpdateActor | 200 ActorView |
 | GET | `/:projectId/actors/:id/can-delete` | — | 200 CanDelete |
-| GET | `/:projectId/collections` | — | — |
-| POST | `/:projectId/collections` | CreateCollection | — |
-| DELETE | `/:projectId/collections/:id` | — | — |
-| GET | `/:projectId/collections/:id` | — | — |
-| PUT | `/:projectId/collections/:id` | ReplaceCollection | — |
+| GET | `/:projectId/changes/stream` | — | — |
+| GET | `/:projectId/collections` | — | 200 CollectionView[] |
+| POST | `/:projectId/collections` | CreateCollection | 201 CollectionView |
+| DELETE | `/:projectId/collections/:id` | — | 200 CollectionView |
+| GET | `/:projectId/collections/:id` | — | 200 CollectionView |
+| PUT | `/:projectId/collections/:id` | ReplaceCollection | 200 CollectionView |
 | GET | `/:projectId/collections/:id/can-delete` | — | 200 CanDelete |
 | GET | `/:projectId/connections` | — | 200 ConnectionView[] |
-| POST | `/:projectId/connections` | CreateConnection | 201 ConnectionView |
-| DELETE | `/:projectId/connections/:id` | — | 200 ConnectionView |
+| POST | `/:projectId/connections` | CreateConnection | 200 CreateConnectionResult, 201 CreateConnectionResult |
+| DELETE | `/:projectId/connections/:id` | — | 200 SuccessResult |
 | GET | `/:projectId/connections/:id` | — | 200 ConnectionView |
 | GET | `/:projectId/connections/:id/can-delete` | — | 200 CanDelete |
 | POST | `/:projectId/connections/grant-all` | GrantAllConnections | 200 ConnectionGrantAllView |
@@ -132,41 +154,36 @@ The specification of a project and its meta information: name, slug, folder, sea
 | POST | `/:projectId/connections/set-many` | SetManyConnections | 200 ConnectionSetManyView |
 | GET | `/:projectId/cron-jobs` | — | 200 CronJobView[] |
 | POST | `/:projectId/cron-jobs` | CreateCronJob | 201 CronJobView |
-| DELETE | `/:projectId/cron-jobs/:id` | — | 200 CronJobView |
+| DELETE | `/:projectId/cron-jobs/:id` | — | 200 SuccessResult |
 | GET | `/:projectId/cron-jobs/:id` | — | 200 CronJobView |
 | PATCH | `/:projectId/cron-jobs/:id` | UpdateCronJob | 200 CronJobView |
 | GET | `/:projectId/cron-jobs/:id/can-delete` | — | 200 CanDelete |
 | GET | `/:projectId/data-types` | — | 200 DataTypeView[] |
 | POST | `/:projectId/data-types` | CreateDataType | 201 DataTypeView |
-| DELETE | `/:projectId/data-types/:id` | — | 200 DataTypeView |
+| DELETE | `/:projectId/data-types/:id` | — | 200 SuccessResult |
 | GET | `/:projectId/data-types/:id` | — | 200 DataTypeView |
 | PATCH | `/:projectId/data-types/:id` | UpdateDataType | 200 DataTypeView |
 | GET | `/:projectId/data-types/:id/can-delete` | — | 200 CanDelete |
-| GET | `/:projectId/data-types/references` | — | — |
+| GET | `/:projectId/data-types/references` | — | 200 DataTypeUsage[] |
 | GET | `/:projectId/databases` | — | 200 DatabaseView[] |
 | POST | `/:projectId/databases` | CreateDatabase | 201 DatabaseView |
 | DELETE | `/:projectId/databases/:id` | — | 200 DatabaseView |
 | GET | `/:projectId/databases/:id` | — | 200 DatabaseView |
 | PATCH | `/:projectId/databases/:id` | UpdateDatabase | 200 DatabaseView |
 | GET | `/:projectId/databases/:id/can-delete` | — | 200 CanDelete |
-| POST | `/:projectId/duplicate` | DuplicateProject | — |
-| GET | `/:projectId/enums` | — | — |
-| POST | `/:projectId/enums` | CreateEnum | — |
-| DELETE | `/:projectId/enums/:id` | — | — |
-| GET | `/:projectId/enums/:id` | — | — |
-| PATCH | `/:projectId/enums/:id` | UpdateEnum | — |
+| POST | `/:projectId/duplicate` | DuplicateProject | 201 DuplicatedProject |
+| GET | `/:projectId/enums` | — | 200 EnumView[] |
+| POST | `/:projectId/enums` | CreateEnum | 201 EnumView |
+| DELETE | `/:projectId/enums/:id` | — | 200 EnumView |
+| GET | `/:projectId/enums/:id` | — | 200 EnumView |
+| PATCH | `/:projectId/enums/:id` | UpdateEnum | 200 EnumView |
 | GET | `/:projectId/enums/:id/can-delete` | — | 200 CanDelete |
 | GET | `/:projectId/events` | — | 200 EventView[] |
 | POST | `/:projectId/events` | CreateEvent | 201 EventView |
-| DELETE | `/:projectId/events/:id` | — | 200 EventView |
+| DELETE | `/:projectId/events/:id` | — | 200 SuccessResult |
 | GET | `/:projectId/events/:id` | — | 200 EventView |
 | PATCH | `/:projectId/events/:id` | UpdateEvent | 200 EventView |
 | GET | `/:projectId/events/:id/can-delete` | — | 200 CanDelete |
-| POST | `/:projectId/export` | — | 201 STRING |
-| POST | `/:projectId/export/instant` | — | 200 STRING |
-| GET | `/:projectId/export/plan` | — | 200 STRING |
-| GET | `/:projectId/export/runs` | — | 200 RunRecord[] |
-| GET | `/:projectId/export/runs/:runId` | — | 200 RunRecord |
 | GET | `/:projectId/external-tools` | — | 200 ExternalToolView[] |
 | POST | `/:projectId/external-tools` | CreateExternalTool | 201 ExternalToolView |
 | DELETE | `/:projectId/external-tools/:id` | — | 200 ExternalToolView |
@@ -175,77 +192,71 @@ The specification of a project and its meta information: name, slug, folder, sea
 | GET | `/:projectId/external-tools/:id/can-delete` | — | 200 CanDelete |
 | GET | `/:projectId/flows` | — | 200 FlowView[] |
 | POST | `/:projectId/flows` | CreateFlow | 201 FlowView |
-| DELETE | `/:projectId/flows/:id` | — | 200 FlowView |
+| DELETE | `/:projectId/flows/:id` | — | 200 SuccessResult |
 | GET | `/:projectId/flows/:id` | — | 200 FlowView |
 | PATCH | `/:projectId/flows/:id` | UpdateFlow | 200 FlowView |
 | GET | `/:projectId/flows/:id/canvas` | — | 200 FlowCanvasView |
-| PUT | `/:projectId/flows/:id/canvas` | FlowCanvas | 200 FlowCanvasView |
+| PUT | `/:projectId/flows/:id/canvas` | FlowCanvas | 200 SavedFlowCanvas |
 | POST | `/:projectId/flows/:id/connections` | FlowConnection | 200 FlowConnectionsView |
 | DELETE | `/:projectId/flows/:id/connections/:connectionId` | — | 200 FlowConnectionsView |
 | POST | `/:projectId/flows/:id/layout` | — | 200 FlowLayoutView |
-| GET | `/:projectId/flows/:id/state` | — | 200 FlowStateView |
 | GET | `/:projectId/flows/palette` | — | 200 FlowPaletteView |
 | GET | `/:projectId/functions` | — | 200 FunctionView[] |
 | POST | `/:projectId/functions` | CreateFunction | 201 FunctionView |
-| DELETE | `/:projectId/functions/:id` | — | 200 FunctionView |
+| DELETE | `/:projectId/functions/:id` | — | 200 SuccessResult |
 | GET | `/:projectId/functions/:id` | — | 200 FunctionView |
 | PATCH | `/:projectId/functions/:id` | UpdateFunction | 200 FunctionView |
 | GET | `/:projectId/functions/:id/can-delete` | — | 200 CanDelete |
 | GET | `/:projectId/graph` | — | 200 ProjectGraphResponse |
-| GET | `/:projectId/plugins` | — | — |
-| DELETE | `/:projectId/plugins/:namespace/:name` | — | — |
-| PATCH | `/:projectId/plugins/:namespace/:name` | UpdatePlugin | — |
-| DELETE | `/:projectId/purge` | — | — |
+| GET | `/:projectId/plugins` | — | 200 StoredInstallation[] |
+| DELETE | `/:projectId/plugins/:namespace/:name` | — | 200 RemovedPlugin |
+| PATCH | `/:projectId/plugins/:namespace/:name` | UpdatePlugin | 200 PluginInstallation |
+| DELETE | `/:projectId/purge` | — | 200 PurgedProject |
 | POST | `/:projectId/restore` | — | — |
 | GET | `/:projectId/rule-sets` | — | 200 RuleSetView[] |
 | POST | `/:projectId/rule-sets` | CreateRuleSet | 201 RuleSetView |
-| DELETE | `/:projectId/rule-sets/:id` | — | 200 STRING |
+| DELETE | `/:projectId/rule-sets/:id` | — | 204 STRING |
 | GET | `/:projectId/rule-sets/:id` | — | 200 RuleSetView |
 | PATCH | `/:projectId/rule-sets/:id` | UpdateRuleSet | 200 RuleSetView |
 | GET | `/:projectId/rule-sets/:id/can-delete` | — | 200 CanDelete |
 | POST | `/:projectId/rule-sets/:id/fields` | AttachRuleSetFields | 200 RuleSetFieldsView |
 | DELETE | `/:projectId/rule-sets/:id/fields/:fieldId` | — | 200 RuleSetFieldsView |
-| GET | `/:projectId/search` | — | — |
+| GET | `/:projectId/search` | — | 200 SearchResult[] |
 | GET | `/:projectId/services` | — | 200 ServiceView[] |
 | POST | `/:projectId/services` | CreateService | 201 ServiceView |
-| DELETE | `/:projectId/services/:id` | — | 200 ServiceView |
+| DELETE | `/:projectId/services/:id` | — | 200 SuccessResult |
 | GET | `/:projectId/services/:id` | — | 200 ServiceView |
 | PATCH | `/:projectId/services/:id` | UpdateService | 200 ServiceView |
 | GET | `/:projectId/services/:id/can-delete` | — | 200 CanDelete |
 | POST | `/:projectId/services/:id/duplicate` | — | 201 ServiceDuplicateView |
 | GET | `/:projectId/services/:serviceId/endpoints` | — | 200 EndpointView[] |
 | POST | `/:projectId/services/:serviceId/endpoints` | CreateEndpoint | 201 EndpointView |
-| DELETE | `/:projectId/services/:serviceId/endpoints/:id` | — | 200 EndpointView |
+| DELETE | `/:projectId/services/:serviceId/endpoints/:id` | — | 200 SuccessResult |
 | GET | `/:projectId/services/:serviceId/endpoints/:id` | — | 200 EndpointView |
 | PATCH | `/:projectId/services/:serviceId/endpoints/:id` | UpdateEndpoint | 200 EndpointView |
 | GET | `/:projectId/services/:serviceId/endpoints/:id/can-delete` | — | 200 CanDelete |
-| GET | `/:projectId/services/:serviceId/endpoints/:id/lineage` | — | — |
-| PUT | `/:projectId/slug` | ChangeProjectSlug | 200 GetProjectResponse |
-| GET | `/:projectId/slug-availability` | — | — |
-| GET | `/:projectId/tables` | — | — |
-| POST | `/:projectId/tables` | CreateTable | — |
-| DELETE | `/:projectId/tables/:id` | — | — |
-| GET | `/:projectId/tables/:id` | — | — |
-| PUT | `/:projectId/tables/:id` | ReplaceTable | — |
+| GET | `/:projectId/services/:serviceId/endpoints/:id/lineage` | — | 200 FlowView[] |
+| GET | `/:projectId/slug-availability` | — | 200 SlugAvailability |
+| GET | `/:projectId/tables` | — | 200 TableView[] |
+| POST | `/:projectId/tables` | CreateTable | 201 TableView |
+| DELETE | `/:projectId/tables/:id` | — | 200 TableView |
+| GET | `/:projectId/tables/:id` | — | 200 TableView |
+| PUT | `/:projectId/tables/:id` | ReplaceTable | 200 TableView |
 | GET | `/:projectId/tables/:id/can-delete` | — | 200 CanDelete |
 | GET | `/:projectId/tables/design-hints` | — | 200 DesignHint[] |
 | POST | `/:projectId/tables/design-hints` | DesignHintDraft | 200 DesignHint[] |
 | GET | `/:projectId/variables` | — | 200 VariableView[] |
 | POST | `/:projectId/variables` | CreateVariable | 201 VariableView |
-| DELETE | `/:projectId/variables/:id` | — | 200 VariableView |
+| DELETE | `/:projectId/variables/:id` | — | 200 SuccessResult |
 | GET | `/:projectId/variables/:id` | — | 200 VariableView |
 | PATCH | `/:projectId/variables/:id` | UpdateVariable | 200 VariableView |
 | POST | `/:projectId/variables/import` | ImportVariables | 200 VariableImportView |
 | GET | `/:projectId/workloads` | — | 200 WorkloadView[] |
 | POST | `/:projectId/workloads` | CreateWorkload | 201 WorkloadView |
-| DELETE | `/:projectId/workloads/:id` | — | 200 WorkloadView |
+| DELETE | `/:projectId/workloads/:id` | — | 200 SuccessResult |
 | GET | `/:projectId/workloads/:id` | — | 200 WorkloadView |
 | PATCH | `/:projectId/workloads/:id` | UpdateWorkload | 200 WorkloadView |
-| GET | `/by-address/:handle/:slug` | — | — |
-| GET | `/by-slug/:slug` | — | 200 ProjectSlugRef |
-| GET | `/defaults` | — | 200 ProjectDefaults |
-| POST | `/import` | ImportProject | — |
-| GET | `/predefined-data-types` | — | — |
+| GET | `/predefined-data-types` | — | 200 PredefinedDataType[] |
 | GET | `/trash` | — | — |
 
 ### render-sync
@@ -257,7 +268,7 @@ The extension @genara-io/render-sync: the renders of a project in its folder. Si
 | POST | `/conflicts` | ConflictsArgs | — |
 | POST | `/link` | LinkArgs | — |
 | POST | `/login` | LoginArgs | — |
-| POST | `/pull` | — | — |
+| POST | `/pull` | PullArgs | — |
 | POST | `/resolve` | ResolveArgs | — |
 | POST | `/watch` | — | — |
 
@@ -312,7 +323,7 @@ Read from the answer of the API in packages/core
 | Field | Type | Required |
 | --- | --- | --- |
 | flows | AccessViewFlow[] | yes |
-| level | UNKNOWN | yes |
+| level | STRING | yes |
 | serviceId | STRING | yes |
 
 ### AccessViewFlow
@@ -331,12 +342,12 @@ Read from the answer of the API in packages/core
 | Field | Type | Required |
 | --- | --- | --- |
 | builtIn | BOOLEAN | yes |
-| createdAt | UNKNOWN | yes |
-| description | UNKNOWN | yes |
-| id | UNKNOWN | yes |
+| createdAt | DATE | yes |
+| description | STRING | yes |
+| id | STRING | yes |
 | identity | ActorViewIdentity | yes |
-| name | UNKNOWN | yes |
-| updatedAt | UNKNOWN | yes |
+| name | STRING | yes |
+| updatedAt | DATE | yes |
 
 ### ActorViewIdentity
 
@@ -345,7 +356,7 @@ Read from the answer of the API in packages/core
 | Field | Type | Required |
 | --- | --- | --- |
 | kind | STRING | yes |
-| role | UNKNOWN | yes |
+| role | STRING | no |
 
 ### AnyBundle
 
@@ -425,6 +436,63 @@ Read from the answer of the API in packages/core
 | --- | --- | --- |
 | slug | STRING | yes |
 
+### CollectionField
+
+A field of a collection; an object holds fields of its own.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| default | STRING | no |
+| enum | STRING[] | no |
+| enumId | STRING | no |
+| enumValues | UNKNOWN[] | no |
+| fields | CollectionField[] | no |
+| items | STRING | no |
+| max | INTEGER | no |
+| name | STRING | yes |
+| optional | BOOLEAN | no |
+| reference | FieldReference | no |
+| type | STRING | yes |
+| unique | BOOLEAN | no |
+
+### CollectionIndex
+
+An index of a collection.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| expireAfterSeconds | DOUBLE | no |
+| keys | CollectionIndexKey[] | yes |
+| kind | STRING | yes |
+| name | STRING | yes |
+| partial | BOOLEAN | no |
+
+### CollectionIndexKey
+
+A field of an index and its direction, 1 or -1.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| direction | INTEGER | yes |
+| field | STRING | yes |
+
+### CollectionView
+
+A collection with its fields and indexes.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| createdAt | DATE | yes |
+| databaseId | STRING | yes |
+| dataTypeId | STRING | yes |
+| description | STRING | yes |
+| fields | CollectionField[] | yes |
+| id | STRING | yes |
+| indexes | CollectionIndex[] | yes |
+| name | STRING | yes |
+| timestamps | BOOLEAN | yes |
+| updatedAt | DATE | yes |
+
 ### CompletionArgs
 
 Read from the answer of the API in packages/core
@@ -471,7 +539,7 @@ Read from the answer of the API in packages/core
 | connections | ConnectionView[] | yes |
 | created | INTEGER | yes |
 | existing | INTEGER | yes |
-| removed | UNKNOWN | yes |
+| removed | INTEGER | yes |
 
 ### ConnectionSetManyView
 
@@ -481,7 +549,7 @@ Read from the answer of the API in packages/core
 | --- | --- | --- |
 | changed | INTEGER | yes |
 | created | INTEGER | yes |
-| removed | UNKNOWN | yes |
+| removed | INTEGER | yes |
 
 ### ConnectionView
 
@@ -489,12 +557,12 @@ Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| access | UNKNOWN | no |
+| access | STRING | no |
 | createdAt | STRING | yes |
 | flows | ConnectionViewFlow[] | yes |
-| from | UNKNOWN | yes |
+| from | ElementRefView | yes |
 | id | STRING | yes |
-| to | UNKNOWN | yes |
+| to | ElementRefView | yes |
 | updatedAt | STRING | yes |
 
 ### ConnectionViewFlow
@@ -581,8 +649,8 @@ what CreateCollection takes as its request body
 | databaseId | STRING | yes |
 | dataTypeId | STRING | no |
 | description | STRING | no |
-| fields | UNKNOWN[] | yes |
-| indexes | UNKNOWN[] | yes |
+| fields | CollectionField[] | yes |
+| indexes | CollectionIndex[] | yes |
 | name | STRING | yes |
 | timestamps | BOOLEAN | yes |
 
@@ -594,8 +662,17 @@ what createConnection takes as its request body
 | --- | --- | --- |
 | access | STRING | no |
 | flowId | STRING | no |
-| from | UNKNOWN | yes |
-| to | UNKNOWN | yes |
+| from | ElementRef | yes |
+| to | ElementRef | yes |
+
+### CreateConnectionResult
+
+The connection between the two elements, and whether this call made it.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| connection | ConnectionView | yes |
+| created | BOOLEAN | yes |
 
 ### CreateCronJob
 
@@ -701,7 +778,7 @@ what CreateEnum takes as its request body
 | --- | --- | --- |
 | description | STRING | no |
 | kind | STRING | yes |
-| members | UNKNOWN[] | yes |
+| members | EnumMember[] | yes |
 | name | STRING | yes |
 
 ### CreateEvent
@@ -769,6 +846,7 @@ Source: services/project-service/src/dto/create-project.dto.ts
 | id | STRING | yes |
 | name | STRING | yes |
 | slug | STRING | yes |
+| tags | STRING[] | yes |
 | updatedAt | STRING | yes |
 
 ### CreateRuleSet
@@ -777,7 +855,7 @@ what CreateRuleSet takes as its request body
 
 | Field | Type | Required |
 | --- | --- | --- |
-| constraints | UNKNOWN | yes |
+| constraints | FieldConstraints | yes |
 | description | STRING | no |
 | fieldType | STRING | yes |
 | name | STRING | yes |
@@ -799,11 +877,11 @@ what CreateTable takes as its request body
 
 | Field | Type | Required |
 | --- | --- | --- |
-| columns | UNKNOWN[] | yes |
+| columns | TableColumn[] | yes |
 | databaseId | STRING | yes |
 | description | STRING | no |
-| foreignKeys | UNKNOWN[] | no |
-| indexes | UNKNOWN[] | no |
+| foreignKeys | TableForeignKey[] | no |
+| indexes | TableIndex[] | no |
 | name | STRING | yes |
 
 ### CreateVariable
@@ -837,14 +915,14 @@ Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| createdAt | UNKNOWN | yes |
-| description | UNKNOWN | yes |
-| id | UNKNOWN | yes |
-| name | UNKNOWN | yes |
-| projectId | UNKNOWN | yes |
-| schedule | UNKNOWN | yes |
-| timezone | UNKNOWN | yes |
-| updatedAt | UNKNOWN | yes |
+| createdAt | DATE | yes |
+| description | STRING | yes |
+| id | STRING | yes |
+| name | STRING | yes |
+| projectId | STRING | yes |
+| schedule | STRING | yes |
+| timezone | STRING | yes |
+| updatedAt | DATE | yes |
 
 ### DatabaseView
 
@@ -853,16 +931,16 @@ Read from the answer of the API in packages/core
 | Field | Type | Required |
 | --- | --- | --- |
 | access | AccessView[] | yes |
-| collections | UNKNOWN | no |
-| createdAt | UNKNOWN | yes |
-| description | UNKNOWN | yes |
+| collections | INTEGER | no |
+| createdAt | DATE | yes |
+| description | STRING | yes |
 | engine | STRING | no |
-| id | UNKNOWN | yes |
-| kind | UNKNOWN | yes |
-| name | UNKNOWN | yes |
-| tables | UNKNOWN | no |
-| updatedAt | UNKNOWN | yes |
-| validation | UNKNOWN | no |
+| id | STRING | yes |
+| kind | STRING | yes |
+| name | STRING | yes |
+| tables | INTEGER | no |
+| updatedAt | DATE | yes |
+| validation | STRING | no |
 
 ### DataTypeContribution
 
@@ -905,22 +983,31 @@ Return type, derived by the TypeScript compiler from services/project-service �
 | projectId | STRING | yes |
 | updatedAt | STRING | yes |
 
+### DataTypeUsage
+
+Where one data type is used.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| dataTypeId | STRING | yes |
+| usedBy | STRING[] | yes |
+
 ### DataTypeView
 
 Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| baseTypeIds | UNKNOWN[] | yes |
-| createdAt | UNKNOWN | yes |
-| declarationStyle | UNKNOWN | yes |
-| declarationStylePlugin | UNKNOWN | yes |
-| description | UNKNOWN | yes |
+| baseTypeIds | STRING[] | yes |
+| createdAt | DATE | yes |
+| declarationStyle | STRING | yes |
+| declarationStylePlugin | STRING | yes |
+| description | STRING | yes |
 | fields | DataTypeViewField[] | yes |
-| id | UNKNOWN | yes |
-| name | UNKNOWN | yes |
-| projectId | UNKNOWN | yes |
-| updatedAt | UNKNOWN | yes |
+| id | STRING | yes |
+| name | STRING | yes |
+| projectId | STRING | yes |
+| updatedAt | DATE | yes |
 
 ### DataTypeViewField
 
@@ -928,23 +1015,23 @@ Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| constraints | UNKNOWN | yes |
-| createdAt | UNKNOWN | yes |
-| dataTypeId | UNKNOWN | yes |
-| dataTypePlugin | UNKNOWN | yes |
-| description | UNKNOWN | yes |
-| enumId | UNKNOWN | yes |
-| enumValues | UNKNOWN | yes |
-| id | UNKNOWN | yes |
-| isArray | UNKNOWN | yes |
-| isNullable | UNKNOWN | yes |
-| isPredefinedDataType | UNKNOWN | yes |
-| isRequired | UNKNOWN | yes |
-| name | UNKNOWN | yes |
-| parentDataTypeId | UNKNOWN | yes |
-| projectId | UNKNOWN | yes |
-| ruleSetId | UNKNOWN | yes |
-| updatedAt | UNKNOWN | yes |
+| constraints | FieldConstraints | yes |
+| createdAt | DATE | yes |
+| dataTypeId | STRING | yes |
+| dataTypePlugin | STRING | yes |
+| description | STRING | yes |
+| enumId | STRING | yes |
+| enumValues | UNKNOWN[] | yes |
+| id | STRING | yes |
+| isArray | BOOLEAN | yes |
+| isNullable | BOOLEAN | yes |
+| isPredefinedDataType | BOOLEAN | yes |
+| isRequired | BOOLEAN | yes |
+| name | STRING | yes |
+| parentDataTypeId | STRING | yes |
+| projectId | STRING | yes |
+| ruleSetId | STRING | yes |
+| updatedAt | DATE | yes |
 
 ### Declaration
 
@@ -1049,16 +1136,53 @@ Read from the answer of the API in packages/core
 | tableId | STRING | yes |
 | tableName | STRING | yes |
 
+### DesignHintColumn
+
+A column of a table that is checked before it is saved.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| enumId | STRING | no |
+| id | STRING | yes |
+| listType | STRING | no |
+| name | STRING | yes |
+| primaryKey | BOOLEAN | no |
+| type | STRING | yes |
+
 ### DesignHintDraft
 
 what DesignHintDraft takes as its request body
 
 | Field | Type | Required |
 | --- | --- | --- |
-| columns | UNKNOWN[] | yes |
-| foreignKeys | UNKNOWN[] | yes |
+| columns | DesignHintColumn[] | yes |
+| foreignKeys | DesignHintForeignKey[] | yes |
 | id | STRING | no |
 | name | STRING | yes |
+
+### DesignHintForeignKey
+
+A foreign key of a table that is checked before it is saved.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| columnIds | STRING[] | yes |
+| targetTableId | STRING | yes |
+
+### DuplicatedProject
+
+The copy of a project.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| architecture | STRING | yes |
+| createdAt | DATE | yes |
+| description | STRING | yes |
+| id | STRING | yes |
+| name | STRING | yes |
+| slug | STRING | yes |
+| tags | STRING[] | yes |
+| updatedAt | DATE | yes |
 
 ### DuplicateProject
 
@@ -1080,11 +1204,35 @@ Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| access | UNKNOWN | no |
+| access | STRING | no |
 | connectionId | STRING | yes |
 | fromNode | STRING | yes |
 | key | STRING | yes |
 | toNode | STRING | yes |
+
+### ElementRef
+
+An element at one end of a connection: its kind and id; endpointKey names one operation of an external tool.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| endpointKey | STRING | no |
+| id | STRING | yes |
+| type | STRING | yes |
+
+### ElementRefView
+
+An element at one end of a connection, with the label it is shown by.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| detail | STRING | no |
+| endpointKey | STRING | no |
+| id | STRING | yes |
+| label | STRING | yes |
+| missing | BOOLEAN | no |
+| serviceId | STRING | no |
+| type | STRING | yes |
 
 ### EndpointBodyRef
 
@@ -1136,21 +1284,21 @@ Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| bodyDatatypeId | UNKNOWN | yes |
-| createdAt | UNKNOWN | yes |
-| description | UNKNOWN | yes |
-| formDatatypeId | UNKNOWN | yes |
-| headerDatatypeId | UNKNOWN | yes |
-| id | UNKNOWN | yes |
-| method | UNKNOWN | yes |
-| name | UNKNOWN | yes |
-| path | UNKNOWN | yes |
-| pathParamDatatypeId | UNKNOWN | yes |
-| projectId | UNKNOWN | yes |
-| queryParamDatatypeId | UNKNOWN | yes |
+| bodyDatatypeId | STRING | yes |
+| createdAt | DATE | yes |
+| description | STRING | yes |
+| formDatatypeId | STRING | yes |
+| headerDatatypeId | STRING | yes |
+| id | STRING | yes |
+| method | STRING | yes |
+| name | STRING | yes |
+| path | STRING | yes |
+| pathParamDatatypeId | STRING | yes |
+| projectId | STRING | yes |
+| queryParamDatatypeId | STRING | yes |
 | responseDataTypes | EndpointViewResponseDataType[] | yes |
-| serviceId | UNKNOWN | yes |
-| updatedAt | UNKNOWN | yes |
+| serviceId | STRING | yes |
+| updatedAt | DATE | yes |
 
 ### EndpointViewResponseDataType
 
@@ -1158,15 +1306,39 @@ Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| createdAt | UNKNOWN | yes |
-| dataTypeId | UNKNOWN | no |
-| endpointId | UNKNOWN | yes |
-| httpStatusCode | UNKNOWN | yes |
-| id | UNKNOWN | yes |
-| isArray | UNKNOWN | yes |
-| isPredefinedDataType | UNKNOWN | yes |
-| projectId | UNKNOWN | yes |
-| updatedAt | UNKNOWN | yes |
+| createdAt | DATE | yes |
+| dataTypeId | STRING | no |
+| endpointId | STRING | yes |
+| httpStatusCode | INTEGER | yes |
+| id | STRING | yes |
+| isArray | BOOLEAN | yes |
+| isPredefinedDataType | BOOLEAN | yes |
+| projectId | STRING | yes |
+| updatedAt | DATE | yes |
+
+### EnumMember
+
+One value of an enum.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| description | STRING | no |
+| name | STRING | yes |
+| value | UNKNOWN | yes |
+
+### EnumView
+
+An enum with its values.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| createdAt | DATE | yes |
+| description | STRING | yes |
+| id | STRING | yes |
+| kind | STRING | yes |
+| members | EnumMember[] | yes |
+| name | STRING | yes |
+| updatedAt | DATE | yes |
 
 ### EnvironmentVariableRow
 
@@ -1203,13 +1375,13 @@ Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| createdAt | UNKNOWN | yes |
-| description | UNKNOWN | yes |
-| id | UNKNOWN | yes |
-| name | UNKNOWN | yes |
-| payloadDataTypeId | UNKNOWN | yes |
-| projectId | UNKNOWN | yes |
-| updatedAt | UNKNOWN | yes |
+| createdAt | DATE | yes |
+| description | STRING | yes |
+| id | STRING | yes |
+| name | STRING | yes |
+| payloadDataTypeId | STRING | yes |
+| projectId | STRING | yes |
+| updatedAt | DATE | yes |
 
 ### ExtensionInstallArgs
 
@@ -1250,11 +1422,42 @@ Read from the answer of the API in packages/core
 | Field | Type | Required |
 | --- | --- | --- |
 | access | ToolAccessView[] | yes |
-| createdAt | UNKNOWN | yes |
-| description | UNKNOWN | yes |
-| id | UNKNOWN | yes |
-| name | UNKNOWN | yes |
-| updatedAt | UNKNOWN | yes |
+| createdAt | DATE | yes |
+| description | STRING | yes |
+| id | STRING | yes |
+| name | STRING | yes |
+| updatedAt | DATE | yes |
+
+### FieldConstraints
+
+The rules of a field or a rule set.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| endsWith | STRING | no |
+| exclusiveMaximum | DOUBLE | no |
+| exclusiveMinimum | DOUBLE | no |
+| format | STRING | no |
+| includes | STRING | no |
+| maximum | DOUBLE | no |
+| maxItems | INTEGER | no |
+| maxLength | INTEGER | no |
+| minimum | DOUBLE | no |
+| minItems | INTEGER | no |
+| minLength | INTEGER | no |
+| multipleOf | DOUBLE | no |
+| pattern | STRING | no |
+| startsWith | STRING | no |
+| uniqueItems | BOOLEAN | no |
+
+### FieldReference
+
+The collection or table a field points at.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| kind | STRING | yes |
+| targetId | STRING | yes |
 
 ### FieldRow
 
@@ -1320,9 +1523,13 @@ Source: services/project-service/src/dto/find-project.dto.ts
 | architecture | STRING | yes |
 | createdAt | STRING | yes |
 | description | STRING | no |
+| endpointCount | INTEGER | yes |
 | id | STRING | yes |
 | name | STRING | yes |
+| pluginIds | STRING[] | yes |
+| serviceCount | INTEGER | yes |
 | slug | STRING | yes |
+| tags | STRING[] | yes |
 | updatedAt | STRING | yes |
 
 ### FlowCanvas
@@ -1352,8 +1559,8 @@ what addFlowConnection takes as its request body: a connection by id, or its two
 | Field | Type | Required |
 | --- | --- | --- |
 | connectionId | STRING | no |
-| from | UNKNOWN | no |
-| to | UNKNOWN | no |
+| from | ElementRef | no |
+| to | ElementRef | no |
 
 ### FlowConnectionsView
 
@@ -1370,14 +1577,14 @@ Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| createdAt | UNKNOWN | yes |
-| description | UNKNOWN | yes |
+| createdAt | DATE | yes |
+| description | STRING | yes |
 | edges | EdgeView[] | yes |
-| id | UNKNOWN | yes |
-| name | UNKNOWN | yes |
+| id | STRING | yes |
+| name | STRING | yes |
 | nodes | NodeView[] | yes |
-| updatedAt | UNKNOWN | yes |
-| version | UNKNOWN | yes |
+| updatedAt | DATE | yes |
+| version | INTEGER | yes |
 
 ### FlowLayoutView
 
@@ -1385,14 +1592,14 @@ Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| createdAt | UNKNOWN | yes |
-| description | UNKNOWN | yes |
+| createdAt | DATE | yes |
+| description | STRING | yes |
 | edges | EdgeView[] | yes |
-| id | UNKNOWN | yes |
-| name | UNKNOWN | yes |
+| id | STRING | yes |
+| name | STRING | yes |
 | nodes | NodeView[] | yes |
-| updatedAt | UNKNOWN | yes |
-| version | UNKNOWN | yes |
+| updatedAt | DATE | yes |
+| version | INTEGER | yes |
 
 ### FlowPaletteView
 
@@ -1509,14 +1716,14 @@ Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| createdAt | UNKNOWN | yes |
-| description | UNKNOWN | yes |
+| createdAt | DATE | yes |
+| description | STRING | yes |
 | edges | EdgeView[] | yes |
-| id | UNKNOWN | yes |
-| name | UNKNOWN | yes |
+| id | STRING | yes |
+| name | STRING | yes |
 | nodes | NodeView[] | yes |
-| updatedAt | UNKNOWN | yes |
-| version | UNKNOWN | yes |
+| updatedAt | DATE | yes |
+| version | INTEGER | yes |
 
 ### FunctionQuery
 
@@ -1532,15 +1739,15 @@ Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| createdAt | UNKNOWN | yes |
-| description | UNKNOWN | yes |
-| id | UNKNOWN | yes |
-| inputDataTypeId | UNKNOWN | yes |
-| name | UNKNOWN | yes |
-| outputDataTypeId | UNKNOWN | yes |
-| projectId | UNKNOWN | yes |
-| serviceId | UNKNOWN | yes |
-| updatedAt | UNKNOWN | yes |
+| createdAt | DATE | yes |
+| description | STRING | yes |
+| id | STRING | yes |
+| inputDataTypeId | STRING | yes |
+| name | STRING | yes |
+| outputDataTypeId | STRING | yes |
+| projectId | STRING | yes |
+| serviceId | STRING | yes |
+| updatedAt | DATE | yes |
 
 ### GetProjectResponse
 
@@ -1554,6 +1761,7 @@ Source: services/project-service/src/dto/get-project.dto.ts
 | id | STRING | yes |
 | name | STRING | yes |
 | slug | STRING | yes |
+| tags | STRING[] | yes |
 | updatedAt | STRING | yes |
 
 ### GrantAllConnections
@@ -1563,7 +1771,7 @@ what grantAllConnections takes as its request body
 | Field | Type | Required |
 | --- | --- | --- |
 | flowId | STRING | no |
-| from | UNKNOWN | yes |
+| from | ElementRef | yes |
 | serviceId | STRING | yes |
 
 ### HelpArgs
@@ -1615,12 +1823,19 @@ Return type, derived by the TypeScript compiler from services/history-service �
 | --- | --- | --- |
 | action | STRING | yes |
 | actorId | STRING | no |
+| correlationId | STRING | no |
 | createdAt | STRING | yes |
+| delta | UNKNOWN | no |
+| diff | UNKNOWN | no |
 | entityId | STRING | yes |
+| entityName | STRING | no |
 | entityType | STRING | yes |
+| eventId | STRING | no |
 | id | STRING | yes |
+| kind | STRING | no |
 | personalAccessToken | STRING | no |
 | projectId | STRING | yes |
+| revertedToVersion | INTEGER | no |
 | state | UNKNOWN | no |
 | version | DOUBLE | yes |
 
@@ -1701,7 +1916,7 @@ what ImportVariables takes as its request body
 
 | Field | Type | Required |
 | --- | --- | --- |
-| variables | UNKNOWN[] | yes |
+| variables | VariableImportEntry[] | yes |
 
 ### InitArgs
 
@@ -1825,7 +2040,7 @@ Read from the answer of the API in packages/core
 | --- | --- | --- |
 | key | STRING | yes |
 | position | NodeViewPosition | yes |
-| ref | UNKNOWN | yes |
+| ref | ElementRefView | yes |
 
 ### NodeViewPosition
 
@@ -1881,6 +2096,26 @@ What genara plugin dev takes: the plugins in development, the specification, the
 | out | STRING | no |
 | port | STRING | no |
 | spec | STRING | no |
+
+### PluginInstallation
+
+An installed plugin after a change, with the plugins that were installed with it.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| alsoEnabled | STRING[] | no |
+| config | UpdatePluginConfig | yes |
+| cronJobIds | STRING[] | yes |
+| databaseIds | STRING[] | yes |
+| enabled | BOOLEAN | yes |
+| pluginId | STRING | yes |
+| pluginPath | STRING | no |
+| refinements | PluginRefinement[] | no |
+| serviceConfig | UNKNOWN | no |
+| serviceIds | STRING[] | yes |
+| toolIds | STRING[] | yes |
+| updatedAt | STRING | no |
+| version | STRING | yes |
 
 ### PluginInstallationRow
 
@@ -1981,6 +2216,15 @@ Source: services/project-service/src/plugins/dto/plugin-params.dto.ts
 | namespace | STRING | yes |
 | projectId | STRING | yes |
 
+### PluginRefinement
+
+A field the plugin gives a narrower type.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| fieldId | STRING | yes |
+| type | STRING | yes |
+
 ### PluginRule
 
 Return type, derived by the TypeScript compiler from services/plugin-service
@@ -2000,6 +2244,20 @@ The arguments of `genara plugin show`.
 | Field | Type | Required |
 | --- | --- | --- |
 | plugin | STRING | yes |
+
+### PredefinedDataType
+
+A type every project has from the start.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| createdAt | DATE | yes |
+| description | STRING | yes |
+| label | STRING | yes |
+| name | STRING | yes |
+| programmingLanguage | STRING | yes |
+| sortOrder | INTEGER | yes |
+| updatedAt | DATE | yes |
 
 ### PredefinedDataTypeResponse
 
@@ -2060,6 +2318,7 @@ Project with all rows from projectGraphInclude (services/project-service/src/pro
 | processes | ProcessRecord[] | yes |
 | services | ServiceRecord[] | yes |
 | slug | STRING | yes |
+| tags | STRING[] | yes |
 | updatedAt | STRING | yes |
 | variables | EnvironmentVariableRow[] | yes |
 | variableServiceAssociations | VariableServiceAssociationRow[] | yes |
@@ -2132,6 +2391,24 @@ Return type, derived by the TypeScript compiler from services/plugin-service
 | publishedAt | STRING | yes |
 | version | STRING | yes |
 
+### PullArgs
+
+The input of `pull`.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| dryRun | BOOLEAN | no |
+
+### PurgedProject
+
+A project that is gone for good.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| message | STRING | no |
+| purged | BOOLEAN | no |
+| success | BOOLEAN | yes |
+
 ### PurgeProjectParams
 
 Source: services/history-service/src/dto/purge-project.dto.ts
@@ -2203,6 +2480,24 @@ Read from the answer of the API in packages/core
 | --- | --- | --- |
 | url | STRING | yes |
 
+### RemovedPlugin
+
+A plugin that was removed, with those that needed it.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| alsoDisabled | STRING[] | yes |
+| pluginId | STRING | yes |
+| version | STRING | yes |
+
+### RemovePluginQuery
+
+what RemovePluginQuery takes as its query
+
+| Field | Type | Required |
+| --- | --- | --- |
+| keep | STRING[] | no |
+
 ### ReplaceCollection
 
 what ReplaceCollection takes as its request body
@@ -2211,8 +2506,8 @@ what ReplaceCollection takes as its request body
 | --- | --- | --- |
 | dataTypeId | STRING | no |
 | description | STRING | no |
-| fields | UNKNOWN[] | yes |
-| indexes | UNKNOWN[] | yes |
+| fields | CollectionField[] | yes |
+| indexes | CollectionIndex[] | yes |
 | name | STRING | yes |
 | timestamps | BOOLEAN | yes |
 
@@ -2222,10 +2517,10 @@ what ReplaceTable takes as its request body
 
 | Field | Type | Required |
 | --- | --- | --- |
-| columns | UNKNOWN[] | no |
+| columns | TableColumn[] | no |
 | description | STRING | no |
-| foreignKeys | UNKNOWN[] | no |
-| indexes | UNKNOWN[] | no |
+| foreignKeys | TableForeignKey[] | no |
+| indexes | TableIndex[] | no |
 | name | STRING | no |
 
 ### ResolveArgs
@@ -2255,7 +2550,7 @@ what revokeAllConnections takes as its request body
 
 | Field | Type | Required |
 | --- | --- | --- |
-| from | UNKNOWN | yes |
+| from | ElementRef | yes |
 | serviceId | STRING | yes |
 
 ### RuleSetFieldsView
@@ -2264,15 +2559,15 @@ Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| constraints | UNKNOWN | yes |
-| createdAt | UNKNOWN | yes |
-| description | UNKNOWN | yes |
-| fieldType | UNKNOWN | yes |
-| id | UNKNOWN | yes |
-| name | UNKNOWN | yes |
-| projectId | UNKNOWN | yes |
+| constraints | FieldConstraints | yes |
+| createdAt | DATE | yes |
+| description | STRING | yes |
+| fieldType | STRING | yes |
+| id | STRING | yes |
+| name | STRING | yes |
+| projectId | STRING | yes |
 | suggestFor | STRING[] | yes |
-| updatedAt | UNKNOWN | yes |
+| updatedAt | DATE | yes |
 | usedBy | RuleSetUsageView[] | yes |
 
 ### RuleSetUsageView
@@ -2292,15 +2587,15 @@ Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| constraints | UNKNOWN | yes |
-| createdAt | UNKNOWN | yes |
-| description | UNKNOWN | yes |
-| fieldType | UNKNOWN | yes |
-| id | UNKNOWN | yes |
-| name | UNKNOWN | yes |
-| projectId | UNKNOWN | yes |
+| constraints | FieldConstraints | yes |
+| createdAt | DATE | yes |
+| description | STRING | yes |
+| fieldType | STRING | yes |
+| id | STRING | yes |
+| name | STRING | yes |
+| projectId | STRING | yes |
 | suggestFor | STRING[] | yes |
-| updatedAt | UNKNOWN | yes |
+| updatedAt | DATE | yes |
 | usedBy | RuleSetUsageView[] | yes |
 
 ### RunLogLine
@@ -2349,6 +2644,16 @@ Read from the answer of the API in packages/core
 | phase | STRING | yes |
 | status | STRING | yes |
 
+### SavedFlowCanvas
+
+A saved drawing: its new version and how many connections it made.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| createdConnections | INTEGER | yes |
+| success | BOOLEAN | yes |
+| version | INTEGER | no |
+
 ### ScanRepository
 
 what ScanRepository takes as its request body
@@ -2369,6 +2674,18 @@ Source: services/project-service/src/search/dto/search-query.dto.ts
 | excludeDescription | BOOLEAN | no |
 | q | STRING | no |
 | scope | STRING | no |
+
+### SearchResult
+
+A hit of the search.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| id | STRING | yes |
+| serviceId | STRING | no |
+| subtitle | STRING | no |
+| title | STRING | yes |
+| type | STRING | yes |
 
 ### ServiceDependency
 
@@ -2396,13 +2713,13 @@ Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| baseUrl | UNKNOWN | yes |
-| createdAt | UNKNOWN | yes |
-| description | UNKNOWN | yes |
-| id | UNKNOWN | yes |
-| name | UNKNOWN | yes |
-| projectId | UNKNOWN | yes |
-| updatedAt | UNKNOWN | yes |
+| baseUrl | STRING | yes |
+| createdAt | DATE | yes |
+| description | STRING | yes |
+| id | STRING | yes |
+| name | STRING | yes |
+| projectId | STRING | yes |
+| updatedAt | DATE | yes |
 
 ### ServiceRecord
 
@@ -2424,13 +2741,23 @@ Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| baseUrl | UNKNOWN | yes |
-| createdAt | UNKNOWN | yes |
-| description | UNKNOWN | yes |
-| id | UNKNOWN | yes |
-| name | UNKNOWN | yes |
-| projectId | UNKNOWN | yes |
-| updatedAt | UNKNOWN | yes |
+| baseUrl | STRING | yes |
+| createdAt | DATE | yes |
+| description | STRING | yes |
+| id | STRING | yes |
+| name | STRING | yes |
+| projectId | STRING | yes |
+| updatedAt | DATE | yes |
+
+### SetConnection
+
+One connection to make or to change.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| access | STRING | no |
+| from | ElementRef | yes |
+| to | ElementRef | yes |
 
 ### SetManyConnections
 
@@ -2439,7 +2766,15 @@ what setManyConnections takes as its request body: the changes of one save
 | Field | Type | Required |
 | --- | --- | --- |
 | remove | STRING[] | no |
-| set | UNKNOWN[] | no |
+| set | SetConnection[] | no |
+
+### SlugAvailability
+
+Whether a short name is still free.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| available | BOOLEAN | yes |
 
 ### SlugAvailabilityQuery
 
@@ -2457,9 +2792,15 @@ Return type, derived by the TypeScript compiler from services/project-service
 | Field | Type | Required |
 | --- | --- | --- |
 | config | UpdatePluginConfig | yes |
+| cronJobIds | STRING[] | yes |
+| databaseIds | STRING[] | yes |
 | enabled | BOOLEAN | yes |
 | pluginId | STRING | yes |
+| pluginPath | STRING | no |
+| refinements | PluginRefinement[] | no |
+| serviceConfig | UNKNOWN | no |
 | serviceIds | STRING[] | yes |
+| toolIds | STRING[] | yes |
 | updatedAt | STRING | yes |
 | version | STRING | yes |
 
@@ -2490,6 +2831,77 @@ The arguments of `genara studio render-project`.
 | plugins | STRING | no |
 | project | STRING | no |
 | services | STRING[] | no |
+
+### SuccessResult
+
+Answer of a change that has nothing more to say.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| success | BOOLEAN | yes |
+
+### TableColumn
+
+A column of a table.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| default | STRING | no |
+| description | STRING | no |
+| enumId | STRING | no |
+| enumValues | UNKNOWN[] | no |
+| id | STRING | yes |
+| listType | STRING | no |
+| name | STRING | yes |
+| nullable | BOOLEAN | no |
+| primaryKey | BOOLEAN | no |
+| type | STRING | yes |
+
+### TableForeignKey
+
+Columns of a table that name a row of another one.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| columnIds | STRING[] | yes |
+| onDelete | STRING | no |
+| targetColumnIds | STRING[] | yes |
+| targetTableId | STRING | yes |
+
+### TableIndex
+
+An index of a table.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| columns | TableIndexColumn[] | yes |
+| name | STRING | no |
+| unique | BOOLEAN | yes |
+
+### TableIndexColumn
+
+A column of an index.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| columnId | STRING | yes |
+| direction | STRING | no |
+
+### TableView
+
+A table with its columns, foreign keys and indexes.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| columns | TableColumn[] | yes |
+| createdAt | DATE | yes |
+| databaseId | STRING | yes |
+| description | STRING | yes |
+| foreignKeys | TableForeignKey[] | yes |
+| id | STRING | yes |
+| indexes | TableIndex[] | yes |
+| name | STRING | yes |
+| updatedAt | DATE | yes |
 
 ### ToolAccessView
 
@@ -2633,7 +3045,7 @@ what UpdateEnum takes as its request body
 | --- | --- | --- |
 | description | STRING | no |
 | kind | STRING | no |
-| members | UNKNOWN[] | no |
+| members | EnumMember[] | no |
 | name | STRING | no |
 
 ### UpdateEvent
@@ -2726,11 +3138,13 @@ Source: services/project-service/src/dto/update-project.dto.ts
 
 | Field | Type | Required |
 | --- | --- | --- |
+| architecture | STRING | yes |
 | createdAt | STRING | yes |
 | description | STRING | no |
 | id | STRING | yes |
 | name | STRING | yes |
 | slug | STRING | yes |
+| tags | STRING[] | yes |
 | updatedAt | STRING | yes |
 
 ### UpdateRuleSet
@@ -2739,7 +3153,7 @@ what UpdateRuleSet takes as its request body
 
 | Field | Type | Required |
 | --- | --- | --- |
-| constraints | UNKNOWN | no |
+| constraints | FieldConstraints | no |
 | description | STRING | no |
 | fieldType | STRING | no |
 | name | STRING | no |
@@ -2780,6 +3194,21 @@ what updateWorkload takes as its request body
 | name | STRING | no |
 | serviceIds | STRING[] | no |
 
+### VariableImportEntry
+
+One variable of an import.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| appliesToFutureServices | BOOLEAN | no |
+| fileName | STRING | no |
+| key | STRING | yes |
+| kind | STRING | no |
+| masked | BOOLEAN | no |
+| overrides | UNKNOWN | no |
+| serviceIds | STRING[] | no |
+| value | STRING | no |
+
 ### VariableImportView
 
 Read from the answer of the API in packages/core
@@ -2796,17 +3225,17 @@ Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| appliesToFutureServices | UNKNOWN | yes |
-| createdAt | UNKNOWN | yes |
-| fileName | UNKNOWN | no |
-| id | UNKNOWN | yes |
-| key | UNKNOWN | yes |
+| appliesToFutureServices | BOOLEAN | yes |
+| createdAt | DATE | yes |
+| fileName | STRING | no |
+| id | STRING | yes |
+| key | STRING | yes |
 | kind | STRING | yes |
-| masked | UNKNOWN | yes |
+| masked | BOOLEAN | yes |
 | overrides | UNKNOWN | yes |
-| serviceIds | UNKNOWN[] | yes |
-| updatedAt | UNKNOWN | yes |
-| value | UNKNOWN | yes |
+| serviceIds | STRING[] | yes |
+| updatedAt | DATE | yes |
+| value | STRING | yes |
 
 ### VariableRecord
 
@@ -2844,17 +3273,17 @@ Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| appliesToFutureServices | UNKNOWN | yes |
-| createdAt | UNKNOWN | yes |
-| fileName | UNKNOWN | no |
-| id | UNKNOWN | yes |
-| key | UNKNOWN | yes |
+| appliesToFutureServices | BOOLEAN | yes |
+| createdAt | DATE | yes |
+| fileName | STRING | no |
+| id | STRING | yes |
+| key | STRING | yes |
 | kind | STRING | yes |
-| masked | UNKNOWN | yes |
+| masked | BOOLEAN | yes |
 | overrides | UNKNOWN | yes |
-| serviceIds | UNKNOWN[] | yes |
-| updatedAt | UNKNOWN | yes |
-| value | UNKNOWN | yes |
+| serviceIds | STRING[] | yes |
+| updatedAt | DATE | yes |
+| value | STRING | yes |
 
 ### WorkflowRow
 
@@ -2877,12 +3306,12 @@ Read from the answer of the API in packages/core
 
 | Field | Type | Required |
 | --- | --- | --- |
-| createdAt | UNKNOWN | yes |
-| description | UNKNOWN | yes |
-| id | UNKNOWN | yes |
-| name | UNKNOWN | yes |
-| serviceIds | UNKNOWN | yes |
-| updatedAt | UNKNOWN | yes |
+| createdAt | DATE | yes |
+| description | STRING | yes |
+| id | STRING | yes |
+| name | STRING | yes |
+| serviceIds | STRING[] | yes |
+| updatedAt | DATE | yes |
 
 ## Who calls whom
 
@@ -2892,19 +3321,22 @@ flowchart LR
   localWorkspace[local-workspace] --> pluginService[plugin-service]
   localWorkspace[local-workspace] --> projectService[project-service]
   localWorkspace[local-workspace] --> uiService[ui-service]
+  modelEditor[model-editor] --> historyService[history-service]
   modelEditor[model-editor] --> localWorkspace[local-workspace]
   modelEditor[model-editor] --> pluginService[plugin-service]
+  modelEditor[model-editor] --> projectLocal[project-local]
   modelEditor[model-editor] --> projectService[project-service]
   pluginAuthoring[plugin-authoring] --> localService[local-service]
   pluginAuthoring[plugin-authoring] --> pluginService[plugin-service]
-  projectService[project-service] --> historyService[history-service]
+  projectLocal[project-local] --> pluginService[plugin-service]
+  projectService[project-service] --> historyLocal[history-local]
   projectService[project-service] --> pluginService[plugin-service]
-  renderSync[render-sync] --> historyService[history-service]
   renderSync[render-sync] --> localWorkspace[local-workspace]
   renderSync[render-sync] --> pluginService[plugin-service]
   renderSync[render-sync] --> projectService[project-service]
   uiService[ui-service] --> historyService[history-service]
   uiService[ui-service] --> pluginService[plugin-service]
+  uiService[ui-service] --> projectLocal[project-local]
   uiService[ui-service] --> projectService[project-service]
 ```
 
@@ -2990,10 +3422,6 @@ A caller whose token carries one of these roles may call the endpoint. "any vali
 | project-service | GET | `/:projectId/events/:id/can-delete` | anyone (public) |
 | project-service | GET | `/:projectId/events/:id` | anyone (public) |
 | project-service | GET | `/:projectId/events` | anyone (public) |
-| project-service | GET | `/:projectId/export/plan` | nobody (closed) |
-| project-service | GET | `/:projectId/export/runs/:runId` | nobody (closed) |
-| project-service | GET | `/:projectId/export/runs` | nobody (closed) |
-| project-service | GET | `/:projectId/external-tools/:id/can-delete` | nobody (closed) |
 | project-service | GET | `/:projectId/external-tools/:id` | anyone (public) |
 | project-service | GET | `/:projectId/external-tools` | anyone (public) |
 | project-service | GET | `/:projectId/flows/:id/canvas` | anyone (public) |
@@ -3006,7 +3434,6 @@ A caller whose token carries one of these roles may call the endpoint. "any vali
 | project-service | GET | `/:projectId/graph` | anyone (public) |
 | project-service | GET | `/:projectId/plugins` | anyone (public) |
 | project-service | GET | `/:projectId/rule-sets/:id/can-delete` | anyone (public) |
-| project-service | GET | `/:projectId/rule-sets/:id` | nobody (closed) |
 | project-service | GET | `/:projectId/rule-sets` | anyone (public) |
 | project-service | GET | `/:projectId/search` | anyone (public) |
 | project-service | GET | `/:projectId/services/:id/can-delete` | anyone (public) |
@@ -3026,7 +3453,6 @@ A caller whose token carries one of these roles may call the endpoint. "any vali
 | project-service | GET | `/:projectId/workloads` | anyone (public) |
 | project-service | GET | `/:projectId` | anyone (public) |
 | project-service | GET | `/` | anyone (public) |
-| project-service | GET | `/by-address/:handle/:slug` | anyone (public) |
 | project-service | GET | `/predefined-data-types` | anyone (public) |
 | project-service | GET | `/trash` | anyone (public) |
 | project-service | PATCH | `/:projectId/actors/:id` | anyone (public) |
@@ -3053,7 +3479,6 @@ A caller whose token carries one of these roles may call the endpoint. "any vali
 | project-service | POST | `/:projectId/duplicate` | anyone (public) |
 | project-service | POST | `/:projectId/enums` | anyone (public) |
 | project-service | POST | `/:projectId/events` | anyone (public) |
-| project-service | POST | `/:projectId/export` | nobody (closed) |
 | project-service | POST | `/:projectId/external-tools` | anyone (public) |
 | project-service | POST | `/:projectId/flows/:id/layout` | anyone (public) |
 | project-service | POST | `/:projectId/flows` | anyone (public) |

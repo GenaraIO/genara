@@ -49,11 +49,21 @@ describe('the enum plan copies agree', () => {
   });
 });
 
-// These copies are whole files: genara/prisma has to name tables, relations and enums exactly as the SQL of the database plugin does.
+// These copies are whole files. genara/prisma has to name tables, relations and enums exactly as the SQL of the database plugin does.
 const FILE_COPIES: [string, string][] = [
   ['sqlite/src/enums.ts', 'prisma/src/sqlite/enums.ts'],
   ['sqlite/src/plan.ts', 'prisma/src/sqlite/plan.ts'],
   ['postgresql/src/enums.ts', 'prisma/src/postgres/enums.ts'],
+  // Every framework reads the callers of a route the same way, or a service would let in whom another refuses.
+  ...['fastapi', 'nextjs', 'spring-boot'].map((name): [string, string] => ['nestjs/src/route-access.ts', `${name}/src/route-access.ts`]),
+  // genara/nestjs writes the calls of the methods genara/kafka writes.
+  ['nestjs/src/event-methods.ts', 'kafka/src/event-methods.ts'],
+  // Every framework writes the same calls for the same connections.
+  ...['nestjs', 'spring-boot'].map((name): [string, string] => ['fastapi/src/call-plan.ts', `${name}/src/call-plan.ts`]),
+  // A NestJS project that changes from genara/swagger to genara/openapi keeps its controllers as they are.
+  ...['add-import.ts', 'decorate.ts'].map((name): [string, string] => [`swagger/src/${name}`, `openapi/src/${name}`]),
+  ['fastapi/src/service-check.ts', 'spring-boot/src/service-check.ts'],
+  ['fastapi/src/service-calls.ts', 'spring-boot/src/service-calls.ts'],
 ];
 
 describe('the copied files agree', () => {

@@ -156,8 +156,9 @@ export default definePlugin({
       }
       const { runtime } = found;
       const at = (path: string): string => `${app.dir}/${path}`;
-      // Prisma is a TypeScript ORM; its schema and config only exist in the apps of one service (a group's app copies no Prisma files, as before).
-      const extraCopies = ctx.plugins.has(PRISMA) && runtime.language === 'typescript' && !app.grouped ? PRISMA_COPIES : [];
+      // genara/prisma ran before and writes these files only for a service that reaches a database; a group's app copies none.
+      const hasPrisma = ctx.plugins.has(PRISMA) && !app.grouped && (await ctx.workspace.exists(at('prisma.config.ts')));
+      const extraCopies = hasPrisma ? PRISMA_COPIES : [];
       await ctx.workspace.write(at('Dockerfile'), renderDockerfile(runtime.container, extraCopies));
       await ctx.workspace.write(at('.dockerignore'), `${runtime.container.ignore.join('\n')}\n`);
 

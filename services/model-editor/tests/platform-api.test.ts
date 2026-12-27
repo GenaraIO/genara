@@ -39,3 +39,9 @@ test('sends a call of another service of the model to its own path under the fro
   await callPlatformProjectApi(credentials, { method: 'GET', segments: ['history-service', 'feed'], query: { projectId: 'p-1' } });
   expect(seen.at(-1)!.path).toBe('/api/history-service/feed?projectId=p-1');
 });
+
+test('a call only the local model answers is refused with the way to a local project, nothing is sent', async () => {
+  for (const service of ['project-local', 'history-local']) {
+    await expect(callPlatformProjectApi(credentials, { method: 'GET', segments: [service, 'defaults'] })).rejects.toThrow('only for a project kept on this computer');
+  }
+});

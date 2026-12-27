@@ -1,5 +1,5 @@
 import { buildGraph, definePlugin, type PluginContext, type Workload } from '@genara-io/plugin-sdk';
-import { CHART_ROOT, CHECKLIST_ENTRY, EDGE_TEMPLATE, EDGE_VALUES, EDGE_VALUES_YAML, EDGE_YAML, FRONT_DOOR } from './chart.js';
+import { EDGE_TEMPLATE, EDGE_VALUES, EDGE_VALUES_YAML, EDGE_YAML, FRONT_DOOR } from './chart.js';
 import { publicPrefixesOf } from './public.js';
 
 export { EDGE_TEMPLATE, EDGE_VALUES, FRONT_DOOR } from './chart.js';
@@ -84,12 +84,5 @@ export default definePlugin({
         hosts: hostsOf(ctx.config.options.hosts),
       }),
     );
-
-    // genara/helm rewrites its checklist every run; this section has to follow every run.
-    const checklistPath = `${CHART_ROOT}/GENESIS-CHECKLISTE.md`;
-    const checklist = await ctx.workspace.read(checklistPath);
-    if (checklist !== null && !checklist.includes('## Front door (genara/envoy)')) {
-      await ctx.workspace.write(checklistPath, checklist + CHECKLIST_ENTRY);
-    }
   },
 });

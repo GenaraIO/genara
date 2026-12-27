@@ -12,7 +12,7 @@ const isSpecPart = (resource: string | undefined): resource is string => !!resou
 export type RefusalBody = { code?: string; message?: string; error?: string; details?: { field?: string; code?: string }[] };
 export type Explained = { message: string; hint?: string };
 
-const PROJECT_SERVICES = new Set(['project-service', 'history-service', 'plugin-service', 'code-generator-service']);
+const PROJECT_SERVICES = new Set(['project-service', 'project-local', 'history-service', 'history-local', 'plugin-service', 'code-generator-service']);
 
 // Resources kept under a service: services/<id>/endpoints/<id> is about the endpoint, not the service.
 const SERVICE_CHILDREN = new Set(['endpoints']);

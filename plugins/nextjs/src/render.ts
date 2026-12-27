@@ -1,5 +1,7 @@
 import { HELPERS, type PluginContext } from '@genara-io/plugin-sdk';
+import { buildCheck } from './access.js';
 import type { Method, ServiceClass } from './locate.js';
+import type { RouteAccess } from './route-access.js';
 
 type Spec = PluginContext['specData'];
 type Service = Spec['services'][string];
@@ -35,13 +37,14 @@ const countDepth = (routePath: string, base: number): number => base + (routePat
 const buildUp = (levels: number): string => '../'.repeat(levels);
 
 // Pages are server components: they ask the service for its data and show what comes back, or why there is none yet.
-export function buildPageTsx(method: Method): string {
+export function buildPageTsx(method: Method, access?: RouteAccess): string {
+  const check = buildCheck(access, 'await headers()');
   const routePath = buildRoutePath(method.endpoint.path);
   // A page has the parameters of its path and the query, no body and no headers of an API call.
   const args = method.args.map((arg) => (arg.includes('context.params') ? arg.replace('context.params', 'params') : arg.includes('searchParams') ? 'await searchParams' : '{}'));
   const props = ['params', 'searchParams'].filter((prop) => args.some((arg) => arg.includes(`await ${prop}`)));
   const root = buildUp(countDepth(routePath, 1));
-  return `import { getService } from '${root}server/app';
+  return `${check ? `import { headers } from 'next/headers';\nimport { checkCaller } from '${root}server/access';\n` : ''}import { getService } from '${root}server/app';
 ${buildTypeImports([method], root)}import { DataView } from '${buildUp(countDepth(routePath, 1) - 1)}${routePath === '' ? './' : ''}data-view';
 
 export const dynamic = 'force-dynamic';
@@ -50,7 +53,7 @@ export default async function Page(${props.length === 0 ? '' : `{ ${props.join('
   let data: unknown = null;
   let problem: string | null = null;
   try {
-    data = await ${buildCall(method)}(${args.map((arg) => `(${arg}) as never`).join(', ')});
+${check ? `    ${check}\n` : ''}    data = await ${buildCall(method)}(${args.map((arg) => `(${arg}) as never`).join(', ')});
   } catch (error) {
     problem = error instanceof Error ? error.message : String(error);
   }
@@ -72,20 +75,23 @@ async function readBody(request: Request): Promise<unknown> {
 
 `;
 
-export function buildRouteTs(methods: Method[]): string {
+export function buildRouteTs(methods: Method[], access?: ReadonlyMap<string, RouteAccess>): string {
   const first = methods[0]!;
   const routePath = buildRoutePath(first.endpoint.path);
   const root = buildUp(countDepth(routePath, 3));
   const handlers = methods.map((method) => {
     // Only what the method takes: an unused parameter would be one more thing to take out.
-    const reads = method.args.join(' ');
+    const check = buildCheck(access?.get(method.endpoint.id!), 'request.headers');
+    const reads = [...method.args, check ?? ''].join(' ');
+    const call = `${buildCall(method)}(${method.args.map((arg) => `(${arg}) as never`).join(', ')})`;
     const context = reads.includes('context.params') ? 'context: { params: Promise<Record<string, string>> }' : '';
     const request = context !== '' || reads.includes('request') ? `${reads.includes('request') ? 'request' : '_request'}: Request` : '';
     return `export async function ${method.endpoint.method}(${[request, context].filter(Boolean).join(', ')}) {
-  return handle(async () => ${buildCall(method)}(${method.args.map((arg) => `(${arg}) as never`).join(', ')}));
+  return handle(async () => ${check ? `{\n    ${check}\n    return ` : ''}${call}${check ? ';\n  }' : ''});
 }`;
   });
-  return `import { getService } from '${root}server/app';
+  const isChecked = methods.some((method) => buildCheck(access?.get(method.endpoint.id!), '') !== undefined);
+  return `${isChecked ? `import { checkCaller } from '${root}server/access';\n` : ''}import { getService } from '${root}server/app';
 ${buildTypeImports(methods, root)}
 export const dynamic = 'force-dynamic';
 
@@ -95,7 +101,7 @@ async function handle(run: () => Promise<unknown>): Promise<Response> {
     return Response.json((await run()) ?? null);
   } catch (error) {
     const status = typeof (error as { getStatus?: () => number }).getStatus === 'function' ? (error as { getStatus: () => number }).getStatus() : 500;
-    return Response.json({ message: error instanceof Error ? error.message : String(error) }, { status });
+    return Response.json({ message: error instanceof Error ? error.message : String(error) }, { status${isChecked ? ", headers: status === 401 ? { 'www-authenticate': 'Bearer' } : undefined" : ''} });
   }
 }
 
@@ -278,20 +284,11 @@ export function DataView({ data }: { data: unknown }) {
 }
 `;
 
-export const buildHomeFallbackTsx = (title: string): string => `export default function Home() {
-  return (
-    <main>
-      <h1>{${JSON.stringify(title)}}</h1>
-    </main>
-  );
-}
-`;
-
-export const NEXT_CONFIG = `// The Nest app and its database client run as plain Node modules, not bundled by Next.
+export const buildNextConfig = (isChecked: boolean): string => `// The Nest app and its database client run as plain Node modules, not bundled by Next.
 const nextConfig = {
   output: 'standalone',
   serverExternalPackages: [
-    '@nestjs/common',
+${isChecked ? "    '@nestjs/authentication',\n    '@nestjs/authorization',\n" : ''}    '@nestjs/common',
     '@nestjs/core',
     '@nestjs/platform-express',
     '@prisma/client',

@@ -8,10 +8,11 @@ import type { Plugin, UpdatePluginRequest } from "../../types";
 
 export function usePluginSave(projectId: string, catalog: Plugin[]) {
   const t = useT("plugin");
-  const { update } = usePluginMutations(projectId);
+  const { update, remove: removal } = usePluginMutations(projectId);
 
   const isPendingFor = (pluginId: string) =>
-    update.isPending && update.variables?.pluginId === pluginId;
+    (update.isPending && update.variables?.pluginId === pluginId) ||
+    (removal.isPending && removal.variables?.pluginId === pluginId);
 
   const save = async (pluginId: string, data: UpdatePluginRequest, successMessage: string) => {
     try {
@@ -32,7 +33,18 @@ export function usePluginSave(projectId: string, catalog: Plugin[]) {
     }
   };
 
-  return { save, isPendingFor };
+  const remove = async (pluginId: string, keep: string[], successMessage: string) => {
+    try {
+      await removal.mutateAsync({ pluginId, keep });
+      toast.success(successMessage);
+      return true;
+    } catch (e) {
+      toast.error(apiErrorMessage(e, "ERR_CLIENT_PLUGIN_SAVE_FAILED"));
+      return false;
+    }
+  };
+
+  return { save, remove, isPendingFor };
 }
 
 export type PluginSave = ReturnType<typeof usePluginSave>;

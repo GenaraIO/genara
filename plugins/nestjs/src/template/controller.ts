@@ -1,5 +1,5 @@
 import { camelCase, pascalCase } from "@genara-io/genarajs";
-import type { PathSegment, ResolvedEndpoint } from "@genara-io/plugin-sdk";
+import type { PathSegment, ResolvedDataType, ResolvedEndpoint } from "@genara-io/plugin-sdk";
 import { TYPESCRIPT } from "@genara-io/plugin-sdk/declaration";
 import { Method, type DataType, type ProjectSpecificationAPI } from "@genara-io/model";
 
@@ -77,3 +77,15 @@ export const httpCodeOf = (project: Pick<ProjectSpecificationAPI["project"], "en
 /** The names in the path that are parameters of their own: every :name, unless the path has a data type. */
 export const listPathNames = (ep: ResolvedEndpoint): string[] =>
   ep.inputs.path === undefined ? ep.path.flatMap((segment) => ("param" in segment ? [segment.param] : [])) : [];
+
+/**
+ * The parameters of the method of an endpoint, in their order: a text per :name of the path, then its data types.
+ * `source` is the name in the path, or `name` again; `slot` says where a data type stands in the request.
+ */
+export const listParameters = (ep: ResolvedEndpoint): { name: string; source: string; slot?: (typeof PARAMETERS)[number][0]; type?: ResolvedDataType }[] => {
+  const taken = new Set<string>(PARAMETERS.map(([, , name]) => name));
+  return [
+    ...listPathNames(ep).map((source) => ({ name: TYPESCRIPT.uniqueName(TYPESCRIPT.parameterName(source, "param"), taken), source })),
+    ...PARAMETERS.flatMap(([slot, , name]) => (ep.inputs[slot] === undefined ? [] : [{ name, source: name, slot, type: ep.inputs[slot] }])),
+  ];
+};

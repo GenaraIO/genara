@@ -18,6 +18,8 @@ import { FlowConnectionsView } from '../../dto/flow-connections-view.dto';
 import { FlowLayoutView } from '../../dto/flow-layout-view.dto';
 import { FlowPaletteView } from '../../dto/flow-palette-view.dto';
 import { FlowView } from '../../dto/flow-view.dto';
+import { SavedFlowCanvas } from '../../dto/saved-flow-canvas.dto';
+import { SuccessResult } from '../../dto/success-result.dto';
 import { UpdateFlow } from '../../dto/update-flow.dto';
 import { FlowsService } from './flows.service';
 
@@ -64,7 +66,7 @@ export class FlowsController {
   deleteFlow(
     @Param('projectId') projectId: string,
     @Param('id') id: string,
-  ): Promise<FlowView> {
+  ): Promise<SuccessResult> {
     return this.flows.deleteFlow(projectId, id);
   }
 
@@ -81,7 +83,7 @@ export class FlowsController {
     @Param('projectId') projectId: string,
     @Param('id') id: string,
     @Body() body: FlowCanvas,
-  ): Promise<FlowCanvasView> {
+  ): Promise<SavedFlowCanvas> {
     return this.flows.saveFlowCanvas(projectId, id, body);
   }
 

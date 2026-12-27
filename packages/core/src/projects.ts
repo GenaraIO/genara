@@ -5,8 +5,10 @@ import { ensureStateDir } from './config';
 import { assertFolderFree, resolveProjectFolder } from './project-folder';
 import { getDb, getHistoryDb } from './db';
 import { listProjectFolders, readProjectFolder, saveProjectFolder } from './project-folder-db';
+import { forgetProjectSlug, listSlugsStartingWith, saveProjectSlug } from './project-slugs';
+import { architectures, type ArchitectureValue } from './modeling/enum-values';
 
-export type NewProject = { name: string; slug?: string; description?: string; architecture?: string; folder?: string };
+export type NewProject = { name: string; slug?: string; description?: string; architecture?: ArchitectureValue; folder?: string };
 
 // A URL name: lowercase letters and digits joined by single dashes, at most 60 characters; empty names become "project".
 const NON_SLUG_RUN = /[^a-z0-9]+/g;
@@ -20,7 +22,7 @@ export function buildSlug(name: string): string {
 // The first free slug: the plain one, then -2, -3 and so on.
 export async function pickFreeSlug(name: string): Promise<string> {
   const base = buildSlug(name);
-  const taken = new Set((await getDb().project.findMany({ where: { slug: { startsWith: base } }, select: { slug: true } })).map((row) => row.slug));
+  const taken = new Set(await listSlugsStartingWith(base));
   if (!taken.has(base)) return base;
   let counter = 2;
   while (taken.has(`${base}-${counter}`)) counter += 1;
@@ -39,10 +41,18 @@ export async function createProject(input: NewProject) {
   const id = randomUUID();
   await writeFile(resolve(ensureStateDir(folder), 'project.json'), `${JSON.stringify({ projectId: id, backend: 'local' }, null, 2)}\n`);
   await saveProjectFolder(id, folder);
-  const project = await getDb().project.create({
-    data: { id, name: input.name, slug: input.slug ?? (await pickFreeSlug(input.name)), description: input.description || null, ...(input.architecture ? { architecture: input.architecture } : {}), created_at: now, updated_at: now },
-  });
-  return { ...project, folder };
+  const slug = input.slug ?? (await pickFreeSlug(input.name));
+  await saveProjectSlug(id, slug);
+  try {
+    const project = await getDb().project.create({
+      data: { id, name: input.name, description: input.description || null, ...(input.architecture ? { architecture: architectures.toMember(input.architecture) } : {}), created_at: now, updated_at: now },
+    });
+    return { ...project, slug, folder };
+  } catch (error) {
+    // The name stays free for the next try.
+    await forgetProjectSlug(id);
+    throw error;
+  }
 }
 
 export async function listProjectRows() {
