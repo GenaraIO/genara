@@ -40,7 +40,8 @@ A trial is one Harbor task from `../tasks/<task>/` with four steps: `build`, `fi
 ## Run
 
 Build the images first: `images/base` as `genara-bench-base:2`, then `images/bench` as `genara-bench:15`.
-`bench.py` builds the CLI image itself: `genara-bench:oss-<commit>` from a clean worktree of this repo's `HEAD`, once per commit.
+`bench.py` builds the CLI image itself: `genara-bench:oss-<commit>` from a clean worktree of this repo's `HEAD`.
+`<commit>` is the last commit that changed Genara OSS outside `benchmarks/`, so other commits of a larger repository build no new image.
 It writes that image into the `FROM` line of its task copy. The `FROM` line in `tasks/*/environment/Dockerfile` is only a default.
 `--image <tag>` skips the build and runs on that image.
 Create the model alias from `models/`: `ollama create qwen3.6:35b-a3b-coding-ctx65536-t1.0-pp1.5 -f models/qwen3.6-35b-a3b-coding-ctx65536-t1.0-pp1.5.Modelfile`.

@@ -4,7 +4,7 @@
 #        python bench.py <task> oracle [--short]   reference solution through the same task copy; no model, no meta.json
 #        MODEL=claude-opus-5-6 python bench.py <task> claude-code <seed> [--budget 20]   Anthropic's API instead of Ollama
 # Genara arm: the image's Genara CLI as `genara` (sandbox/genara), no MCP server (2026-12-21).
-# Every trial tests the CLI of this repo's HEAD: bench.py builds genara-bench:oss-<commit> once per commit (2026-12-24).
+# Every trial tests the CLI of this repo's HEAD: bench.py builds genara-bench:oss-<commit> once per commit that changes Genara OSS.
 import argparse, asyncio, json, os, re, secrets, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.error, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,6 +21,8 @@ PROXY_TS = RUNNER.parents[1] / 'agent-token-proxy' / 'src' / 'proxy.ts'
 REPO = RUNNER.parents[2]
 CLI_IMAGE = RUNNER / 'images' / 'genara-cli'
 BASE_IMAGE = 'genara-bench:15'
+# What a commit must touch to need a new image; the benchmark itself is not in it.
+PACKED = ('.', ':!benchmarks')
 OLLAMA = 'http://127.0.0.1:11434'
 PROXY = 'http://127.0.0.1:11435'
 IN_CONTAINER = 'http://host.docker.internal'
@@ -119,11 +121,16 @@ def has_image(image):
     return subprocess.run(['docker', 'image', 'inspect', image], capture_output=True).returncode == 0
 
 
+def read_source():
+    # Genara OSS may be a folder of a larger repository, whose other commits change nothing here. Returns the commit and that folder.
+    return git('log', '-1', '--format=%h', '--', *PACKED), git('rev-parse', '--show-prefix')
+
+
 def ensure_cli_image():
     # The CLI of HEAD, packed from a clean worktree; uncommitted changes are not in it.
-    commit = git('rev-parse', '--short', 'HEAD')
+    commit, folder = read_source()
     image = f'genara-bench:oss-{commit}'
-    if git('status', '--porcelain', '--', 'packages', 'services', 'plugins', 'scripts', 'skills'):
+    if git('status', '--porcelain', '--', *PACKED):
         print(f'warning: uncommitted changes are not tested; {image} holds HEAD only', file=sys.stderr)
     if has_image(image):
         return image
@@ -133,8 +140,8 @@ def ensure_cli_image():
     git('worktree', 'add', '--detach', str(tree), commit)
     try:
         print(f'building {image} from {commit}', file=sys.stderr)
-        subprocess.run(['bun', 'install', '--frozen-lockfile'], cwd=tree, check=True, stdout=subprocess.DEVNULL)
-        subprocess.run([str(CLI_IMAGE / 'pack.sh')], env={**os.environ, 'GENARA_OSS': str(tree)}, check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(['bun', 'install', '--frozen-lockfile'], cwd=tree / folder, check=True, stdout=subprocess.DEVNULL)
+        subprocess.run([str(CLI_IMAGE / 'pack.sh')], env={**os.environ, 'GENARA_OSS': str(tree / folder)}, check=True, stdout=subprocess.DEVNULL)
         subprocess.run(['docker', 'build', '-q', '-t', image, '--build-arg', f'GENARA_OSS_COMMIT={commit}', str(CLI_IMAGE)], check=True, stdout=subprocess.DEVNULL)
     finally:
         git('worktree', 'remove', '--force', str(tree))
