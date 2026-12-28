@@ -4,7 +4,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/openapi',
-  version: '0.3.1',
+  version: '0.3.0',
   displayName: 'OpenAPI',
   icon: 'braces',
   description:

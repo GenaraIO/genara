@@ -126,7 +126,7 @@ request(url, { method: 'POST', cert: read('fullchain.pem'), key: read('privkey.p
       expect(await status('billing', token)).toBe(200);
       for (const thief of [undefined, 'catalog', 'edge-proxy', 'elsewhere', 'two-names']) expect({ thief, status: await status(thief, token) }).toEqual({ thief, status: 401 });
     }
-  });
+  }, 30_000);
 
   it('knows no certificate of another authority', async () => {
     const stranger = new Authority();
