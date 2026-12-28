@@ -7,7 +7,8 @@ import { join, resolve } from 'node:path';
 //   - higher than every version on npm, staged ones included: that one, as set by hand (a new minor, say);
 //   - else the packages are built at the newest version on npm and compared with it (npm diff). When one differs,
 //     the next patch goes out (0.3.0 on npm, a change: 0.3.1); when none does, nothing goes out.
-// A version that waits for its approval holds back the next: approve or reject it first.
+// A version that waits for its approval holds back the next: approve or reject it first. GitHub Actions cannot list those
+// (npm refuses it to a trusted publisher's token), there stage-npm.sh names them when npm refuses the version.
 //
 //   bun scripts/cli-release.ts       builds dist/npm/<service> at the chosen version; prints it, or nothing to release
 // In GitHub Actions it writes version=<version> or version= (nothing) to $GITHUB_OUTPUT.
