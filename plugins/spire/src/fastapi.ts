@@ -221,8 +221,8 @@ export async function writeFastapi(ctx: PluginContext, app: App): Promise<void> 
   await ctx.workspace.write(`${app.dir}/app/spire.py`, buildSpirePy(isChecked));
   await editFile(ctx, `${app.dir}/app/main.py`, [
     ['from app.routes import router\n', 'from app.routes import router\nfrom app.spire import build_server_options\n'],
-    // The port of genara/fastapi stays as it is: only the options behind it are new.
-    ['    uvicorn.run("app.main:app", host="0.0.0.0", port=int(os.environ.get("PORT", "3020")))\n', '    port = int(os.environ.get("PORT", "3020"))\n    uvicorn.run("app.main:app", host="0.0.0.0", port=port, **build_server_options())\n'],
+    // HOST and PORT of genara/fastapi stay as they are: only the options behind them are new.
+    ['        port=int(os.environ.get("PORT") or "3020"),\n    )\n', '        port=int(os.environ.get("PORT") or "3020"),\n        **build_server_options(),\n    )\n'],
   ]);
   if (isChecked) await editFile(ctx, access, buildAccessEdits(app.frontDoor));
   if (clients !== undefined) await writeClients(ctx, app, clients, isChecked);

@@ -41,6 +41,10 @@ The design is `docs/design/connections.md` in this repository; this package is i
   option workloads, actor elements actors (named ones roles), every arrow a connection (a service end written out to its
   endpoints and functions), allowed entries of the stored allow list without an arrow connections too, and every workflow a
   flow with the same keys and positions. Deterministic and idempotent; `isSpec12` tells the two apart.
+- **`plugins[].appliesTo`** (spec 14.0.0): the elements a plugin applies to, `{ type, id, configuration? }`. The types are
+  `service`, `event`, `database`, `cronJob`, `externalTool` and `field`. An empty list means no element.
+- **`migrateSpec13To14(spec)`** writes out what the empty lists of a spec 13 meant. `migrateSpec(spec)` runs every step from
+  12 on.
 - The providers follow: `connectionProvider` (`connect`, `findByElement`, `canDelete` naming the flows, `deleteByElement`),
   `flowProvider` (`draw`, `erase`) and `functionProvider`. Deleting an element deletes its connections and its nodes.
 
@@ -48,8 +52,7 @@ The design is `docs/design/connections.md` in this repository; this package is i
 
 - `databases` is an optional record `{ name, description? }`.
   A database name is also a folder name, a Kubernetes object name and a Postgres name (2-63 chars, `[a-z][a-z0-9-]*`).
-- Spec 9.16.0: optional `externalTools` (`{ name, description? }`, a tool we only run). Spec 9.17.0: optional
-  `plugins[].toolIds`, the external tools a plugin is installed on. Spec 11.0.0: a bucket is an `externalTool` with a plugin
+- Spec 9.16.0: optional `externalTools` (`{ name, description? }`, a tool we only run). Spec 11.0.0: a bucket is an `externalTool` with a plugin
   installed on it; a connection into a tool carries no `access`, the plugin configuration decides.
 - Spec 12.0.0: every table column carries a required `id`; `foreignKeys[]` use `columnIds` and `targetColumnIds`, `indexes[].columns[]` use `columnId`. `findColumn`, `resolveColumnName`, `listColumnNames` and `primaryKeyIdsOf` read them.
 - Spec 12.1.0: `endpointResponseDataTypeAssociations[].dataTypeId` is optional. A response without it answers without a body (204, a redirect); it is no array.

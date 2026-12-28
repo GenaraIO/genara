@@ -57,7 +57,7 @@ describe('genara/repo-readme', () => {
 
   it('lists a group of genara/nestjs once, linked to services/<group>, with its services', async () => {
     const store = new MemoryStore();
-    const grouped = { ...specData, workloads: workloadsOf([{ name: 'app', serviceIds: ['s1', 's2'] }]), plugins: [{ id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] }] } as Partial<ProjectSpecification>;
+    const grouped = { ...specData, workloads: workloadsOf([{ name: 'app', serviceIds: ['s1', 's2'] }]), plugins: [{ id: 'genara/nestjs', version: '0.7.0', configuration: { options: {}, rules: {} }, appliesTo: [{ type: 'service', id: 's1' }, { type: 'service', id: 's2' }] }] } as Partial<ProjectSpecification>;
     const nestjs = { manifest: load(nestManifestJson), module: { apply: async () => {} } };
     expect((await runStack(store, stack({ plugins: [nestjs, { manifest, module }], specData: grouped }))).errors).toEqual([]);
     const readme = store.read('README.md')!;

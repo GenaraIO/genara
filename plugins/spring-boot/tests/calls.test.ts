@@ -18,10 +18,10 @@ const load = (raw: unknown): PluginManifestV2 => {
 
 /** A stand-in for genara/kafka: which frameworks it has a client for is all that counts here. */
 const kafka = (extended: Record<string, string>) => ({
-  manifest: load({ manifestVersion: 2, id: 'genara/kafka', version: '0.20.0', displayName: 'Kafka', description: 'test double', vendor: 'Genara', engines: { genara: '^2.1.0' }, main: 'src/apply.ts', extends: extended }),
+  manifest: load({ manifestVersion: 2, id: 'genara/kafka', version: '0.20.0', displayName: 'Kafka', description: 'test double', vendor: 'Genara', engines: { genara: '^2.1.0' }, main: 'src/apply.ts', target: 'project', appliesTo: ['event'], contributes: { messaging: { name: 'Kafka' } }, extends: extended }),
   module: { apply: async () => undefined },
 });
-const KAFKA = kafka({ 'genara/spring-boot': '>=0.14.0 <0.15.0' });
+const KAFKA = kafka({ 'genara/spring-boot': '>=0.14.0 <1.0.0' });
 
 const buildStack = (specData: Spec, more: StackInput['plugins'] = []): StackInput => ({
   plugins: [{ manifest: load(manifestJson), module }, ...more],

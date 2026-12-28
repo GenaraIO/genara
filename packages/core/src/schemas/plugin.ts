@@ -1,3 +1,4 @@
+import { PLUGIN_ELEMENT_TYPES } from "@genara-io/model";
 import { z } from "zod";
 
 export const RULE_SEVERITIES = ["off", "warn", "error"] as const;
@@ -42,30 +43,24 @@ export const semverSchema = z
   .trim()
   .regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/, "ERR_PLUGIN_VERSION_INVALID");
 
+// A field takes the type the plugin refines it to; every other element takes options and rules of its own.
+export const pluginElementSchema = z.discriminatedUnion(
+  "type",
+  [
+    z.object({ type: z.literal("field"), id: z.string().min(1), config: z.object({ type: z.string().min(1) }).strict() }).strict(),
+    z.object({ type: z.enum(PLUGIN_ELEMENT_TYPES).exclude(["field"]), id: z.string().min(1), config: pluginConfigSchema.optional() }).strict(),
+  ],
+  { error: "ERR_PLUGIN_ELEMENT_INVALID" },
+);
+
 export const updatePluginSchema = z
   .object({
     // The old switch: false removes the plugin, true says nothing new. Older clients still send it.
     enabled: z.boolean("ERR_PLUGIN_CONFIG_INVALID").optional(),
     version: semverSchema.optional(),
-    serviceIds: z
-      .array(z.string().min(1, "ERR_PLUGIN_SERVICE_SCOPE_INVALID"))
-      .max(200, "ERR_PLUGIN_SERVICE_SCOPE_INVALID")
-      .optional(),
-    cronJobIds: z
-      .array(z.string().min(1, "ERR_PLUGIN_CRON_JOB_SCOPE_INVALID"))
-      .max(200, "ERR_PLUGIN_CRON_JOB_SCOPE_INVALID")
-      .optional(),
-    databaseIds: z
-      .array(z.string().min(1, "ERR_PLUGIN_DATABASE_SCOPE_INVALID"))
-      .max(200, "ERR_PLUGIN_DATABASE_SCOPE_INVALID")
-      .optional(),
-    toolIds: z
-      .array(z.string().min(1, "ERR_PLUGIN_TOOL_SCOPE_INVALID"))
-      .max(200, "ERR_PLUGIN_TOOL_SCOPE_INVALID")
-      .optional(),
+    // The whole list of the elements the plugin applies to; what is left out goes.
+    appliesTo: z.array(pluginElementSchema).max(2000, "ERR_PLUGIN_ELEMENT_INVALID").optional(),
     config: pluginConfigSchema.optional(),
-    // Keyed by service id; each entry replaces that service's override, an empty one clears it.
-    serviceConfig: z.record(z.string().min(1, "ERR_PLUGIN_SERVICE_SCOPE_INVALID"), pluginConfigSchema).optional(),
     // Only with `enabled: false`: what happens to each plugin that builds on this one.
     alsoDisable: z.array(z.string().min(1, "ERR_PLUGIN_CONFIG_INVALID")).max(200, "ERR_PLUGIN_CONFIG_INVALID").optional(),
     keep: z.array(z.string().min(1, "ERR_PLUGIN_CONFIG_INVALID")).max(200, "ERR_PLUGIN_CONFIG_INVALID").optional(),

@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/mongoose',
-  version: '0.20.4',
+  version: '0.21.0',
   displayName: 'Mongoose',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -12,7 +12,7 @@ export const manifestSource = defineManifest({
   vendor: 'Genara',
   category: 'persistence',
   docsUrl: 'https://docs.nestjs.com/techniques/mongodb',
-  engines: { genara: '^2.7.0', spec: '^13.0.0' },
+  engines: { genara: '^2.7.0', spec: '^14.0.0' },
   main: 'src/apply.ts',
   ownedPaths: [
     'services/*/src/*/*.schema.ts',
@@ -22,21 +22,20 @@ export const manifestSource = defineManifest({
     'services/*/.env-example',
   ],
   dependencies: {
-    'genara/nestjs': '>=0.7.0 <0.23.0',
+    'genara/nestjs': '>=0.7.0 <0.25.0',
     'genara/mongodb': '^2.17.0',
   },
   extends: {},
   compatibleWith: {},
   conflictsWith: ['genara/monolith-mongodb'],
   target: 'project',
-  scope: ['service', 'database'],
+  appliesTo: ['service', 'database'],
   contributes: {
     detect: { files: ['package.json'], dependencies: ['mongoose', '@nestjs/mongoose'] },
     persistence: [
       {
         id: 'mongodb',
         scope: 'collection',
-        binding: 'database',
         name: 'MongoDB',
         mark: 'Mg',
         description: 'Document collections in MongoDB, reached through Mongoose schema classes registered per database.',

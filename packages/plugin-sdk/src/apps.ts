@@ -1,5 +1,6 @@
 import type { AccessLevel, DatabaseKind } from '@genara-io/model';
 import type { DatabaseGroup, PluginConfig, PluginContext, ServiceGroup } from './context.js';
+import { listElements, pickElementIds, referenceOf } from './elements.js';
 import { mergeConfig } from './manifest-config.js';
 import { HELPERS } from './render/placeholders.js';
 import { databaseLayout, type PhysicalResource, type ResourceUse } from './databases.js';
@@ -25,37 +26,30 @@ export type AppUnit = { name: string; dir: string; serviceIds: string[]; grouped
 const byName = (left: { name: string }, right: { name: string }): number => left.name.localeCompare(right.name);
 const byText = (left: string, right: string): number => left.localeCompare(right);
 
-type SpecReference = { id: string; configuration?: unknown; serviceIds?: string[]; serviceConfiguration?: Record<string, { options?: Record<string, unknown> }> };
-
-/** The entry of a plugin in the spec, found by its path or by its registry pin. */
-export function referenceOf(ctx: Pick<PluginContext, 'specData' | 'plugins'>, pluginId: string): SpecReference | undefined {
-  const artifactId = ctx.plugins.get(pluginId)?.artifactId;
-  return ((ctx.specData.plugins ?? []) as SpecReference[]).find((entry) => entry.id === pluginId || entry.id === artifactId);
+/** Whether a plugin applies to an app: to one of the services in it. */
+export function appliesToUnit(ctx: Pick<PluginContext, 'specData' | 'plugins'>, pluginId: string, unit: Pick<AppUnit, 'serviceIds'>): boolean {
+  const services = listElements(ctx, pluginId, 'service');
+  return unit.serviceIds.some((id) => services.includes(id));
 }
-
-/** An app is in the scope of a plugin when the scope is empty or holds one of its services. */
-export const inScope = (unit: AppUnit, scope: string[] | undefined): boolean => !scope?.length || unit.serviceIds.some((id) => scope.includes(id));
 
 /** The path inside an app. */
 export const inUnit = (unit: Pick<AppUnit, 'dir'>, path: string): string => `${unit.dir}/${path}`;
 
-/** The options of a plugin for one app: the project's, with the override of its service for an app on its own. A workload of several takes the project's. */
-export function optionsFor(ctx: Pick<PluginContext, 'config'>, own: SpecReference | undefined, unit: AppUnit): PluginConfig['options'] {
-  const override = !unit.grouped ? own?.serviceConfiguration?.[unit.serviceIds[0]!]?.options : undefined;
-  return { ...ctx.config.options, ...override } as PluginConfig['options'];
-}
+/** The options of the running plugin for one app: those of its service for an app on its own, the project's for a workload of several. */
+export const optionsFor = (ctx: Pick<PluginContext, 'config' | 'configFor'>, unit: AppUnit): PluginConfig['options'] =>
+  (unit.grouped ? ctx.config : ctx.configFor('service', unit.serviceIds[0]!)).options;
 
 /**
- * The apps of a project: the workloads of the spec, every other service on its own. With genara/nestjs scoped to some
- * services, a workload holds only those; services of another framework stay apps of their own.
+ * The apps of a project: the workloads of the spec, every other service on its own. With genara/nestjs in the project a
+ * workload holds only the services it applies to; services of another framework stay apps of their own.
  */
 export function buildAppUnits(ctx: PluginContext): AppUnit[] {
   // A service is keyed by its id in the spec; a hand-built spec may leave the field out.
   const services: { id: string; name: string }[] = [];
   for (const [key, service] of Object.entries(ctx.specData.services ?? {})) services.push({ id: service.id ?? key, name: service.name });
   services.sort(byName);
-  const scope = referenceOf(ctx, 'genara/nestjs')?.serviceIds;
-  const served = new Set(services.filter((service) => !scope?.length || scope.includes(service.id)).map((service) => service.id));
+  const nestjs = referenceOf(ctx, 'genara/nestjs');
+  const served = new Set(nestjs ? pickElementIds(nestjs, 'service') : services.map((service) => service.id));
   const grouped = new Set<string>();
   const units: AppUnit[] = [];
   for (const workload of Object.values(ctx.specData.workloads ?? {})) {
@@ -73,15 +67,16 @@ export type DatabaseFile = { name: string; databaseIds: string[]; members: strin
 
 /**
  * The files a plugin with a `groups` option over databases (genara/sqlite, genara/postgresql, genara/mongodb) puts the databases of
- * one kind in, relational unless named: each group over the databases that exist, then every other database alone under its own name.
+ * one kind it applies to in, relational unless named: each group over the databases that exist, then every other database alone under its own name.
  * An id the spec no longer has leaves its group, a group left empty is dropped. `services` are the services whose connections reach any
  * database of the file, at the highest level.
  */
 export function buildDatabaseFiles(ctx: Pick<PluginContext, 'specData' | 'plugins'>, pluginId: string, kind: DatabaseKind = 'relational'): DatabaseFile[] {
   const info = ctx.plugins.get(pluginId);
-  const reference = ((ctx.specData.plugins ?? []) as SpecReference[]).find((entry) => entry.id === pluginId || entry.id === info?.artifactId);
+  const reference = referenceOf(ctx, pluginId);
+  const chosen = new Set(pickElementIds(reference, 'database'));
   const configured = (info ? (mergeConfig(info.manifest, reference?.configuration as never).options.groups ?? []) : []) as (ServiceGroup | DatabaseGroup)[];
-  const databases = databaseLayout(ctx.specData, pluginId).filter((database) => (database.kind ?? (database.engine === 'mongodb' ? 'collection' : 'relational')) === kind);
+  const databases = databaseLayout(ctx.specData).filter((database) => chosen.has(database.id) && (database.kind ?? (database.engine === 'mongodb' ? 'collection' : 'relational')) === kind);
   const byId = new Map(databases.map((database) => [database.id, database]));
   const used = new Set<string>();
   const files: DatabaseFile[] = [];

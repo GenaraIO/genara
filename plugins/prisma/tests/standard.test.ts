@@ -10,7 +10,6 @@ import sqliteModule from '@genara/sqlite/src/apply';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
 import { planMethod, type StandardMethod } from '../src/standard/plan';
-import { describeCreates, shortenEndpoints } from '../src/standard/apply-standard';
 import { writeStandardMethods } from '../src/standard/render';
 import { sortIds } from '../src/standard/apply-standard';
 
@@ -176,33 +175,6 @@ describe('the code of the standard methods', () => {
   });
 });
 
-describe('the endpoints in the README', () => {
-  const section = '## Endpoints\n\n`src/a/a.service.ts`\n\n- `POST /a`: `createA(body: A)` answers 201\n- `POST /a/:id/go`: `goA(id: string)` answers 200\n\n`src/b/b.service.ts`\n\n- `GET /b`: `listBs()` answers 200\n\n`src/c/c.service.ts`\n\n- `GET /c`: `reportC()` answers 200\n';
-
-  it('names one by one only what is still to be written', () => {
-    const outcomes = [
-      { path: 'src/a/a.service.ts', written: [{ name: 'createA', kind: 'create' as const }], open: ['goA', 'computeA'] },
-      { path: 'src/b/b.service.ts', written: [{ name: 'listBs', kind: 'list' as const }], open: [] },
-      { path: 'src/c/c.service.ts', written: [], open: ['reportC'] },
-    ];
-    expect(shortenEndpoints(section, outcomes)).toBe(
-      '## Endpoints\n\n`src/a/a.service.ts`: create is written\n\n- `POST /a/:id/go`: `goA(id: string)` answers 200\n- `computeA(row)`: what the answer holds and the row does not\n\n`src/c/c.service.ts`\n\n- `GET /c`: `reportC()` answers 200\n\nComplete, every endpoint is written: `src/b/b.service.ts`\n',
-    );
-  });
-});
-
-describe('the fields of a create in the README', () => {
-  const describePosts = (body: string): string => describeCreates(plan(buildSpec({ ...types, Loose: ['title:STRING?'] }, [{ method: 'POST', path: '/articles', body, answer: 'Article' }, { method: 'GET', path: '/articles/:id', answer: 'Article' }], [table('articles', [uuid, { name: 'title', type: 'text', nullable: true }, { name: 'author_id', type: 'uuid', nullable: true }, { name: 'due', type: 'date', nullable: true }, { name: 'state', type: 'text', default: "'draft'" }])])).flatMap((method) => method ?? []));
-
-  it('names what a caller has to send, not what may be left out', () => {
-    expect(describePosts('Input').trimEnd().split('\n').at(-1)).toBe('- `POST /articles`: `title`, `authorId`');
-  });
-
-  it('is left out when every field may be', () => {
-    expect(describePosts('Loose')).toBe('');
-  });
-});
-
 describe('genara/prisma beside genara/nestjs', () => {
   const at = { createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
   const base = withDatabase(MINI_SPEC, 'svc-api', 'billing-api');
@@ -210,9 +182,9 @@ describe('genara/prisma beside genara/nestjs', () => {
   const endpoint = (id: string, method: string, path: string, more = {}) => [id, { ...at, id, name: id, method, path, serviceId: 'svc-api', ...more }];
   const buildInput = (options: Record<string, unknown> = {}): StackInput => {
     const plugins = [
-      { id: 'genara/nestjs', version: '0.15.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
-      { id: 'genara/sqlite', version: '0.6.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
-      { id: 'genara/prisma', version: '4.27.0', enabled: true, configuration: { options, rules: {} }, serviceIds: [] },
+      { id: 'genara/nestjs', version: '0.15.0', configuration: { options: {}, rules: {} } },
+      { id: 'genara/sqlite', version: '0.6.0', configuration: { options: {}, rules: {} } },
+      { id: 'genara/prisma', version: '4.27.0', configuration: { options, rules: {} } },
     ];
     const answer = (id: string, endpointId: string, httpStatusCode: number, dataTypeId?: string) => [id, { ...at, id, endpointId, httpStatusCode, dataTypeId, isArray: false }];
     return {
@@ -236,7 +208,7 @@ describe('genara/prisma beside genara/nestjs', () => {
   };
   const SERVICE = 'services/billing-api/src/customers/customers.service.ts';
 
-  it('writes them into the classes of genara/nestjs, and the README and the log say which are left', async () => {
+  it('writes them into the classes of genara/nestjs, and the log says how many are left', async () => {
     const store = new MemoryStore();
     const result = await runStack(store, buildInput());
     expect(result.errors).toEqual([]);
@@ -244,13 +216,7 @@ describe('genara/prisma beside genara/nestjs', () => {
     expect(source).toContain('const row = await this.billingApiPrisma.customers.create({ data: fromCustomer(body) });\n    return toCustomerAnswer(row);');
     expect(source).toContain('await this.billingApiPrisma.customers.delete({ where: { id } });');
     expect(source).toMatch(/async banCustomer\(id: string\): Promise<\w+> \{\}/);
-    const readme = store.read('services/billing-api/README.md')!;
-    expect(readme).toContain('`src/customers/customers.service.ts`: create, delete are written\n\n- `GET /customers/:id`: `getCustomer(');
-    expect(readme).not.toContain('`createCustomer(');
-    expect(readme).toContain(': `banCustomer(id: string)` answers 201');
-    expect(readme).toContain("no field of the body's data type.\n\n- `POST /customers`: `displayName`");
-    expect(readme.indexOf('## Written methods')).toBeLessThan(readme.indexOf('## Endpoints'));
-    expect(Object.values(result.reports).flatMap((report) => report.log).some((line) => line.includes('services/billing-api/src: 2 standard methods are written'))).toBe(true);
+    expect(Object.values(result.reports).flatMap((report) => report.log).some((line) => /services\/billing-api\/src: 2 standard methods are written .*; \d+ empty ones in the service classes are yours to write$/.test(line))).toBe(true);
     expect(store.read('services/billing-api/prisma/billing-api/schema.prisma')).toContain('@id @default(uuid(7))');
     await assertDeterministic(buildInput());
   });
@@ -265,10 +231,7 @@ describe('genara/prisma beside genara/nestjs', () => {
     expect(source).not.toContain('this.banCustomer(');
     expect(source).toContain('await this.billingApiPrisma.customers.delete({ where: { id } });');
     expect(source).toContain('await this.invoices.listInvoices();');
-    const readme = store.read('services/billing-api/README.md')!;
-    expect(readme).toContain('- `createCustomer` in `src/customers/customers.service.ts`: `banCustomer`\n- `deleteCustomer` in');
-    expect(readme).toContain('method until then, or one that only makes its calls.');
-    expect(Object.values(result.reports).flatMap((report) => report.log).join('\n')).toContain('2 of them do not make the calls the model connects them with');
+    expect(Object.values(result.reports).flatMap((report) => report.log).join('\n')).toContain('written without the calls the model connects them with, yours to add: createCustomer (banCustomer); deleteCustomer (banCustomer)');
   });
 
   it('writes them for every service of a workload, each with the client of the databases it reaches', async () => {
@@ -294,7 +257,6 @@ describe('genara/prisma beside genara/nestjs', () => {
     const other = store.read('services/app/src/other/customers/customers.service.ts')!;
     expect(other).not.toContain('Prisma');
     expect(other).toMatch(/async otherDelete\(id: string\): Promise<\w+> \{\}/);
-    expect(store.read('services/app/README.md')).toContain('- `POST /billing-api/customers`: `displayName`');
     await assertDeterministic(input);
   });
 

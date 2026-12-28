@@ -295,21 +295,19 @@ const example_spec: ProjectSpecification = {
 
   // Installed plugins, by reference: which plugin at which version with which parameters.
   // Replaces deploymentTechnologyPlugins/infrastructurePlugins, which carried a free-text
-  // name and could express neither a pinned version nor a service scope.
+  // name and could express neither a pinned version nor what it applies to.
   plugins: [
     {
       id: "genara/dockerfile",
       version: "1.0.0",
-      enabled: true,
       configuration: { baseImage: "node:24-slim" },
-      serviceIds: [],
+      appliesTo: [{ type: "service", id: "svc_1" }],
     },
     {
       id: "genara/prisma",
       version: "1.0.0",
-      enabled: true,
       configuration: { provider: "postgresql" },
-      serviceIds: ["svc_1"],
+      appliesTo: [{ type: "service", id: "svc_1" }],
     },
   ],
 

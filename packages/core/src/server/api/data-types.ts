@@ -4,6 +4,7 @@ import { getDb } from '../../db';
 import { recordVersion, transact } from '../../history';
 import { isPredefinedType, PREDEFINED_TYPES } from '../../modeling/predefined';
 import { enumKinds } from '../../modeling/enum-values';
+import { dropLostFields } from '../../modeling/plugin-elements';
 import { buildDataTypeView, buildEndpointView, buildFunctionView } from '../../modeling/views';
 import { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { createDataTypeRequestSchema, updateDataTypeSchema, type DataTypeField } from '../../schemas/data-type';
@@ -90,6 +91,7 @@ async function syncFields(tx: Tx, projectId: string, parentId: string, fields: D
   const ruleSetIds = [...new Set(fields.flatMap((field) => (field.ruleSetId ? [field.ruleSetId] : [])))];
   if (ruleSetIds.length > 0 && (await tx.ruleSet.count({ where: { project_id: projectId, id: { in: ruleSetIds } } })) !== ruleSetIds.length) return failure(400, 'ERR_RULE_SET_NOT_FOUND');
   await tx.field.deleteMany({ where: { parent_data_type_id: parentId, name: { notIn: fields.map((field) => field.name) } } });
+  await dropLostFields(tx, projectId);
   const base = Date.now();
   for (const [index, { field, type }] of resolved.entries()) {
     const now = new Date();
@@ -297,6 +299,7 @@ async function deleteCuttingReferences(projectId: string, id: string, name: stri
     }
     recordVersion(tx, { projectId, entityType: 'DATA_TYPE', entityId: id, entityName: name, action: 'DELETED', state: null });
     await tx.dataType.delete({ where: { id } });
+    await dropLostFields(tx, projectId);
   });
 }
 

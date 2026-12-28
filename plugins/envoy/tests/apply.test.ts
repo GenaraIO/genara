@@ -81,10 +81,8 @@ const withServiceConfig = (options: Record<string, unknown>): ProjectSpecificati
     {
       id: manifest.id,
       version: manifest.version,
-      enabled: true,
       configuration: {},
-      serviceIds: [],
-      serviceConfiguration: { 'svc-api': { options } },
+      appliesTo: [{ type: 'service', id: 'svc-api', configuration: { options } }],
     },
   ] as unknown as ProjectSpecification['plugins'];
   return specData;
@@ -220,10 +218,8 @@ describe('genara/envoy', () => {
       {
         id: manifest.id,
         version: manifest.version,
-        enabled: true,
         configuration: {},
-        serviceIds: [],
-        serviceConfiguration: { 'svc-api': { options: { catchAll: true } } },
+        appliesTo: [{ type: 'service', id: 'svc-api', configuration: { options: { catchAll: true } } }],
       },
     ] as unknown as ProjectSpecification['plugins'];
     const store = new MemoryStore();
@@ -299,7 +295,7 @@ describe('genara/envoy', () => {
   it('refuses a cookie path that is not plain path segments, and ignores one on the catchAll workload', () => {
     const root = { name: 'billing-api', serviceId: 'svc-api' } as Parameters<typeof cookiePrefixesOf>[0][number];
     const config = (cookiePrefixes: unknown) =>
-      ({ 'svc-api': { options: { cookiePrefixes }, rules: {} } }) as unknown as Parameters<typeof cookiePrefixesOf>[1];
+      (() => ({ options: { cookiePrefixes }, rules: {} })) as Parameters<typeof cookiePrefixesOf>[1];
     const logs: string[] = [];
     const log = (_level: 'info' | 'warn', message: string) => void logs.push(message);
 
@@ -307,7 +303,7 @@ describe('genara/envoy', () => {
     expect(cookiePrefixesOf([root], config(['sessions']), 'billing-api', log).size).toBe(0);
     expect(logs[0]).toContain('cookiePrefixes ignored');
     expect(cookiePrefixesOf([root], config('sessions'), undefined, log).size).toBe(0);
-    expect(cookiePrefixesOf([root], {}, undefined, log).size).toBe(0);
+    expect(cookiePrefixesOf([root], () => ({ options: {}, rules: {} }), undefined, log).size).toBe(0);
   });
 
   it('sends spans to the collector globalEnv names, with the egress to its namespace', async () => {
@@ -358,7 +354,7 @@ describe('genara/envoy', () => {
     const specData = withServiceConfig({ catchAll: true });
     specData.services = { ...specData.services, 'svc-web': { ...specData.services['svc-api']!, id: 'svc-web', name: 'billing-web' } };
     specData.endpoints = { ...specData.endpoints, 'e-web': { ...specData.endpoints['e-1']!, id: 'e-web', serviceId: 'svc-web' } };
-    (specData.plugins![0] as { serviceConfiguration: Record<string, unknown> }).serviceConfiguration['svc-web'] = { options: { catchAll: true } };
+    specData.plugins![0]!.appliesTo.push({ type: 'service', id: 'svc-web', configuration: { options: { catchAll: true } } });
     const result = await runStack(new MemoryStore(), { ...stack({ specData }), services: [{ id: 'svc-api' }, { id: 'svc-web' }] });
     expect(JSON.stringify(result.errors)).toContain('only one workload can be served at /');
   });

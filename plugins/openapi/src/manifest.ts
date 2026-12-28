@@ -4,7 +4,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/openapi',
-  version: '0.1.3',
+  version: '0.3.1',
   displayName: 'OpenAPI',
   icon: 'braces',
   description:
@@ -12,7 +12,7 @@ export const manifestSource = defineManifest({
   vendor: 'Genara',
   category: 'api',
   docsUrl: 'https://spec.openapis.org/oas/latest.html',
-  engines: { genara: '^2.7.0', spec: '^13.0.0' },
+  engines: { genara: '^2.7.0', spec: '^14.0.0' },
   main: 'src/apply.ts',
   ownedPaths: [
     'services/*/src/swagger.ts',
@@ -32,15 +32,15 @@ export const manifestSource = defineManifest({
   dependencies: {},
   // Soft: each app is changed after the plugin that writes it. The upper ends are close, since this one replaces parts of their files.
   extends: {
-    'genara/nestjs': '>=0.7.0 <0.23.0',
-    'genara/fastapi': '>=1.24.0 <1.27.0',
-    'genara/gin': '>=0.18.0 <0.21.0',
-    'genara/spring-boot': '>=0.12.0 <0.15.0',
+    'genara/nestjs': '>=0.7.0 <0.25.0',
+    'genara/fastapi': '>=1.24.0 <1.29.0',
+    'genara/gin': '>=0.18.0 <0.23.0',
+    'genara/spring-boot': '>=0.12.0 <0.17.0',
   },
   compatibleWith: {},
   conflictsWith: ['genara/swagger'],
   target: 'project',
-  scope: ['service'],
+  appliesTo: ['service'],
   contributes: {},
 });
 

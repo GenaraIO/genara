@@ -19,7 +19,7 @@ const rootApp = (specData: ProjectSpecification): ProjectSpecification =>
     workloads: workloadsOf([{ name: 'app', serviceIds: Object.keys(specData.services ?? {}) }]),
     plugins: [
       ...((specData as { plugins?: unknown[] }).plugins ?? []),
-      { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
+      { id: 'genara/nestjs', version: '0.7.0', configuration: { options: {}, rules: {} } },
     ],
   }) as ProjectSpecification;
 
@@ -96,7 +96,7 @@ describe('genara/prisma in the whole project as one app', () => {
 
   it('puts the databases of a group of genara/postgresql into one schema and one client', async () => {
     const specData = buildSpec();
-    (specData as { plugins?: unknown[] }).plugins = [{ id: 'genara/postgresql', version: '2.17.0', enabled: true, configuration: { options: { groups: [{ name: 'main', databaseIds: ['d1', 'd2'] }] }, rules: {} }, serviceIds: [] }];
+    (specData as { plugins?: unknown[] }).plugins = [{ id: 'genara/postgresql', version: '2.17.0', configuration: { options: { groups: [{ name: 'main', databaseIds: ['d1', 'd2'] }] }, rules: {} } }];
     const store = await render(specData);
     expect(store.read('services/app/prisma/main/schema.prisma')).toContain('model Users {');
     expect(store.read('services/app/prisma/main/schema.prisma')).toContain('model Orders {');

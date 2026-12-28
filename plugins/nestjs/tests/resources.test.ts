@@ -99,13 +99,9 @@ export class CustomersService {
     await assertDeterministic(stack(SHOP));
   });
 
-  it('leaves out the single controller, the guard and the decorator, and says so in the README', async () => {
+  it('leaves out the single controller, the guard and the decorator', async () => {
     const store = await render(stack(SHOP));
     for (const path of ['billing-api.controller.ts', 'billing-api.service.ts', 'billing-api.guard.ts', 'decorators/cookies-dto.decorator.ts']) expect(store.read(`${APP}/src/${path}`)).toBeNull();
-    const readme = store.read(`${APP}/README.md`)!;
-    // Below the file, a line per endpoint with the method the logic goes into.
-    expect(readme).toMatch(/`src\/invoices\/invoices\.service\.ts`\n\n- `POST [^`]+`: `createInvoice\([^\n]+\n- [^\n]+`searchInvoices\([^\n]+\n- `GET [^`]+`: `getInvoice\(id: string\)` answers 200 with `Invoice`/);
-    expect(readme).not.toContain('billing-api.service.ts');
     // Rules for an agent are no part of a NestJS app.
     expect(store.read(`${APP}/CLAUDE.md`)).toBeNull();
   });

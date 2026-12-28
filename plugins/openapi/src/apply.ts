@@ -1,4 +1,4 @@
-import { type AppUnit, buildAppUnits, buildPathSegments, definePlugin, HELPERS, inScope, type PluginContext, referenceOf } from '@genara-io/plugin-sdk';
+import { appliesToUnit, type AppUnit, buildAppUnits, buildPathSegments, definePlugin, HELPERS, type PluginContext } from '@genara-io/plugin-sdk';
 import { type App, DOCUMENT_PATH, PAGE_PATH } from './edit.js';
 import { isFastapiApp, writeFastapi } from './fastapi.js';
 import { isGinApp, writeGin } from './gin.js';
@@ -33,10 +33,9 @@ async function writeDocument(ctx: PluginContext, app: App): Promise<boolean> {
 
 export default definePlugin({
   async apply(ctx) {
-    const scope = referenceOf(ctx, 'genara/openapi')?.serviceIds;
     const unknown: string[] = [];
     for (const unit of buildAppUnits(ctx)) {
-      if (!inScope(unit, scope)) continue;
+      if (!appliesToUnit(ctx, 'genara/openapi', unit)) continue;
       const taken = listTakenPaths(ctx, unit);
       if (taken.length > 0) {
         ctx.log('warn', `${unit.name}: serves GET ${taken.join(' and ')} itself, so it gets no API document; move that route to another path`);

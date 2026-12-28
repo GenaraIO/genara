@@ -7,8 +7,8 @@ import {
   activePaths,
   activeRuleCount,
   categoryLabel,
+  formatReach,
   manifestRules,
-  scopeLabel,
 } from "../../presentation";
 import type { Plugin } from "../../types";
 import { useT } from "@/i18n";
@@ -68,7 +68,7 @@ export default function PluginCard({
       <div className={styles.meta}>
         <span className={styles.metaItem}>
           <Layers size={13} />
-          {isInstalled ? scopeLabel(installation.serviceIds, totalServices) : t("card.notApplied")}
+          {isInstalled ? formatReach(plugin, totalServices) : t("card.notApplied")}
         </span>
         {rules.length > 0 && (
           <span className={styles.metaItem}>

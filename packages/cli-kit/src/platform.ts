@@ -154,6 +154,9 @@ export const projectRoot = (apiBase: string): string =>
 export const pluginRoot = (apiBase: string): string =>
   process.env.GENARA_PLUGIN_URL?.replace(/\/$/, '') ?? `${apiBase}/api/plugin-service`;
 
+export const permissionRoot = (apiBase: string): string =>
+  process.env.GENARA_PERMISSION_URL?.replace(/\/$/, '') ?? `${apiBase}/api/permission-service`;
+
 /**
  * Redeems the one-time code the loopback page posted for a session (RFC 7636 PKCE). Sending the
  * verifier here is what makes the code worthless to whatever received the loopback POST alone.
@@ -224,7 +227,6 @@ export async function streamChanges(
   }
 }
 
-/** A project as the platform lists it: enough to show and to bind. */
 /** A project of the platform; owner is the namespace that holds it, a person or an organization, with its name. */
 export type ProjectSummary = { id: string; name: string; slug: string; owner?: { id: string; name: string } };
 
@@ -244,6 +246,46 @@ const readProjectRows = (value: unknown): ProjectSummary[] => {
   });
 };
 
+type Row = Record<string, unknown>;
+type ProjectAddress = { namespaceId: string; slug: string; address: string[] };
+
+const isRow = (value: unknown): value is Row & { id: string } => typeof value === 'object' && value !== null && typeof (value as Row).id === 'string';
+const listRows = (answer: unknown): unknown[] => {
+  if (Array.isArray(answer)) return answer;
+  const data = (answer as { data?: unknown } | null | undefined)?.data;
+  return Array.isArray(data) ? data : [answer];
+};
+
+async function fetchAddresses(credentials: Credentials, projectIds: string[]): Promise<Map<string, ProjectAddress>> {
+  const addresses = new Map<string, ProjectAddress>();
+  for (let start = 0; start < projectIds.length; start += PROJECT_PAGE_SIZE) {
+    const body = JSON.stringify({ projectIds: projectIds.slice(start, start + PROJECT_PAGE_SIZE) });
+    const response = await platformFetch(`${permissionRoot(credentials.apiBase)}/projects/addresses`, { method: 'POST', headers: authed(credentials), body }, 'projects');
+    // A platform without this call still sends the slug with the project.
+    if (response.status === 404) return addresses;
+    if (!response.ok) await failed(response, 'project addresses');
+    const { projects } = await readJson<{ projects?: (ProjectAddress & { projectId: string })[] }>(response);
+    for (const { projectId, namespaceId, slug, address } of projects ?? []) addresses.set(projectId, { namespaceId, slug, address });
+  }
+  return addresses;
+}
+
+/** The answer with slug, owner and address at each project that comes without a slug; the slug stands right after the name. */
+export async function completeProjects(credentials: Credentials, answer: unknown): Promise<unknown> {
+  const missing = listRows(answer).flatMap((row) => (isRow(row) && typeof row.slug !== 'string' ? [row.id] : []));
+  if (missing.length === 0) return answer;
+  const addresses = await fetchAddresses(credentials, missing);
+  const complete = (row: unknown): unknown => {
+    const found = isRow(row) && typeof row.slug !== 'string' ? addresses.get(row.id) : undefined;
+    if (found === undefined) return row;
+    const { id, name, slug: _slug, namespaceId: _owner, address: _address, ...rest } = row as Row;
+    return { id, name, slug: found.slug, namespaceId: found.namespaceId, address: found.address, ...rest };
+  };
+  if (Array.isArray(answer)) return answer.map(complete);
+  const { data } = answer as { data?: unknown };
+  return Array.isArray(data) ? { ...(answer as Row), data: data.map(complete) } : complete(answer);
+}
+
 /** Every project the caller can open on the platform, page by page. */
 export async function fetchProjects(credentials: Credentials): Promise<ProjectSummary[]> {
   const projects: ProjectSummary[] = [];
@@ -251,7 +293,7 @@ export async function fetchProjects(credentials: Credentials): Promise<ProjectSu
     const response = await platformFetch(`${projectRoot(credentials.apiBase)}?page=${page}&limit=${PROJECT_PAGE_SIZE}`, { headers: authed(credentials) }, 'projects');
     if (!response.ok) await failed(response, 'project list');
     const body = await readJson<{ total?: unknown }>(response);
-    const rows = readProjectRows(body);
+    const rows = readProjectRows(await completeProjects(credentials, body));
     projects.push(...rows);
     if (rows.length === 0 || projects.length >= Number(body.total ?? 0)) break;
   }
@@ -262,7 +304,7 @@ export async function fetchProjects(credentials: Credentials): Promise<ProjectSu
 export async function fetchProject(credentials: Credentials, projectId: string): Promise<ProjectSummary> {
   const response = await platformFetch(`${projectRoot(credentials.apiBase)}/${encodeURIComponent(projectId)}`, { headers: authed(credentials) }, 'project');
   if (!response.ok) await failed(response, 'project');
-  const [project] = readProjectRows({ data: [await readJson<unknown>(response)] });
+  const [project] = readProjectRows({ data: [await completeProjects(credentials, await readJson<unknown>(response))] });
   if (!project) throw new CliError('http_error', `project ${projectId}: the answer carries no id`);
   return project;
 }

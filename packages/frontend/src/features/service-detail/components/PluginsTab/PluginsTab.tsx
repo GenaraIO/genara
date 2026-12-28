@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Switch } from "@/components/ui";
-import { canDeselect, scopeUpdates, usePluginMutations } from "@/features/plugin";
+import { useElementPlugins } from "@/features/plugin";
 import { translate, useT } from "@/i18n";
 import { toast } from "@/store/toastStore";
 import { apiErrorMessage } from "@/utils/apiError";
@@ -18,9 +18,8 @@ const meta = (row: ServicePluginRow) => `${row.plugin.manifest.vendor} · ${row.
 
 export default function PluginsTab({ view, projectId, projectRef }: Props) {
   const t = useT("serviceDetail");
-  const { update } = usePluginMutations(projectId);
+  const { save, isPending } = useElementPlugins(projectId);
   const { service } = view;
-  const otherServiceIds = view.services.map((entry) => entry.id).filter((id) => id !== service.id);
   const active = view.plugins.filter((row) => row.on);
   const available = view.plugins.filter((row) => !row.on);
 
@@ -28,11 +27,8 @@ export default function PluginsTab({ view, projectId, projectRef }: Props) {
     const selected = view.plugins
       .filter((entry) => (entry.id === row.id ? on : entry.on))
       .map((entry) => entry.id);
-    const { updates } = scopeUpdates({ plugins: view.plugins, selected, serviceId: service.id, otherServiceIds });
     try {
-      for (const scope of updates) {
-        await update.mutateAsync({ pluginId: scope.pluginId, data: { serviceIds: scope.serviceIds } });
-      }
+      await save({ type: "service", id: service.id }, on ? [...selected, ...row.requires] : selected);
       toast.success(
         translate("serviceDetail", on ? "plugins.enabled" : "plugins.disabled", {
           plugin: row.name,
@@ -55,38 +51,32 @@ export default function PluginsTab({ view, projectId, projectRef }: Props) {
           </Link>
         </div>
         <div className={shared.card}>
-          {active.map((row) => {
-            const locked = !canDeselect(row, otherServiceIds);
-            return (
-              <div key={row.id} className={styles.pluginRow} title={row.name}>
-                <span className={styles.pluginMark}>{row.name[0]}</span>
-                <span className={shared.cellStack}>
-                  <span className={styles.pluginName}>{row.name}</span>
-                  <span className={styles.pluginMeta}>{meta(row)}</span>
-                </span>
-                <span className={styles.pluginAdds}>{row.description}</span>
-                <span className={styles.pluginActions}>
-                  {row.update && (
-                    <span className={styles.updateBadge}>{t("plugins.available", { version: row.update })}</span>
-                  )}
-                  <Link href={ROUTES.projectPlugin(projectRef, row.id)} className={shared.link}>
-                    {t("plugins.configure")}
-                  </Link>
-                </span>
-                <span
-                  title={
-                    locked ? t("plugins.locked") : t("plugins.turnOff", { service: service.name })
-                  }>
-                  <Switch
-                    checked
-                    disabled={locked || update.isPending}
-                    aria-label={t("plugins.switch", { plugin: row.name, service: service.name })}
-                    onChange={() => setOn(row, false)}
-                  />
-                </span>
-              </div>
-            );
-          })}
+          {active.map((row) => (
+            <div key={row.id} className={styles.pluginRow} title={row.name}>
+              <span className={styles.pluginMark}>{row.name[0]}</span>
+              <span className={shared.cellStack}>
+                <span className={styles.pluginName}>{row.name}</span>
+                <span className={styles.pluginMeta}>{meta(row)}</span>
+              </span>
+              <span className={styles.pluginAdds}>{row.description}</span>
+              <span className={styles.pluginActions}>
+                {row.update && (
+                  <span className={styles.updateBadge}>{t("plugins.available", { version: row.update })}</span>
+                )}
+                <Link href={ROUTES.projectPlugin(projectRef, row.id)} className={shared.link}>
+                  {t("plugins.configure")}
+                </Link>
+              </span>
+              <span title={t("plugins.turnOff", { service: service.name })}>
+                <Switch
+                  checked
+                  disabled={isPending}
+                  aria-label={t("plugins.switch", { plugin: row.name, service: service.name })}
+                  onChange={() => setOn(row, false)}
+                />
+              </span>
+            </div>
+          ))}
           {active.length === 0 && (
             <p className={styles.quietBlock}>
               {t("plugins.noneActive")}
@@ -97,7 +87,7 @@ export default function PluginsTab({ view, projectId, projectRef }: Props) {
 
       <section className={styles.pluginSection}>
         <div className={styles.sectionHeader}>
-          <h2 className={shared.cardTitle}>{t("plugins.installed")}</h2>
+          <h2 className={shared.cardTitle}>{t("plugins.more")}</h2>
           <span className={shared.cardCount}>{available.length}</span>
         </div>
         {available.length === 0 ? (
@@ -114,7 +104,7 @@ export default function PluginsTab({ view, projectId, projectRef }: Props) {
                 <button
                   type="button"
                   className={`${shared.buttonSmall} ${styles.enableButton}`}
-                  disabled={update.isPending}
+                  disabled={isPending}
                   onClick={() => setOn(row, true)}>
                   <span className={shared.ellipsis}>{t("plugins.enableOn", { service: service.name })}</span>
                 </button>

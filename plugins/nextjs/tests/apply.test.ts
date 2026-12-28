@@ -18,7 +18,7 @@ const rootApp = (specData: ProjectSpecification): ProjectSpecification =>
     workloads: workloadsOf([{ name: 'app', serviceIds: Object.keys(specData.services ?? {}) }]),
     plugins: [
       ...((specData as { plugins?: unknown[] }).plugins ?? []),
-      { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
+      { id: 'genara/nestjs', version: '0.7.0', configuration: { options: {}, rules: {} } },
     ],
   }) as ProjectSpecification;
 

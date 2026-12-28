@@ -154,9 +154,16 @@ describe('genara/fastapi on every slot', () => {
     expect(routes).toContain('@router.head("/", operation_id="2fa")\nasync def route_2fa() -> None:');
   });
 
+  it('listens on HOST and PORT, an empty one counts as none', async () => {
+    const main = (await render(RICH_SPEC)).read('services/billing-api/app/main.py')!;
+    expect(main).toContain('        host=os.environ.get("HOST") or "0.0.0.0",\n        port=int(os.environ.get("PORT") or "3020"),\n    )\n');
+  });
+
   it('writes the service variables, a secret without its value', async () => {
     const env = (await render(RICH_SPEC)).read('services/billing-api/.env-example');
     expect(env).toBe(`PORT=
+
+HOST=
 
 API_KEY=
 
@@ -168,10 +175,12 @@ GREETING="hi there"
 `);
   });
 
-  it('documents every endpoint in the README', async () => {
+  it('keeps the README to what the code does not say: the app, its commands and its environment', async () => {
     const readme = (await render(RICH_SPEC)).read('services/billing-api/README.md')!;
-    expect(readme).toContain('### searchInvoices\nGET invoices/search\n\nPages through "invoices".');
-    expect(readme).toContain('### listInvoices\nGET /invoices');
+    expect(readme.match(/^#+ .*/gm)).toEqual(['# billing-api', '## Run']);
+    expect(readme).toContain('cd services/billing-api\npip install -r requirements.txt\n');
+    expect(readme).toContain('listens on `PORT`, 3020 without it, and on `HOST`, every address without it');
+    expect(readme).not.toContain('searchInvoices');
   });
 
   it('renders a service whose routes name no type', async () => {
@@ -212,8 +221,8 @@ describe('genara/fastapi in a mixed project', () => {
     ({
       ...(RICH_SPEC as unknown as Record<string, unknown>),
       plugins: [
-        { id: 'genara/fastapi', version: '1.0.0', enabled: true, serviceIds: fastapi, configuration: {} },
-        { id: 'genara/nestjs', version: '1.0.0', enabled: true, serviceIds: nest, configuration: {} },
+        { id: 'genara/fastapi', version: '1.0.0', configuration: {}, ...(fastapi.length > 0 ? { appliesTo: fastapi.map((id) => ({ type: 'service', id })) } : {}) },
+        { id: 'genara/nestjs', version: '1.0.0', configuration: {}, ...(nest.length > 0 ? { appliesTo: nest.map((id) => ({ type: 'service', id })) } : {}) },
       ],
     }) as unknown as typeof RICH_SPEC;
 
@@ -236,6 +245,7 @@ describe('genara/fastapi in a mixed project', () => {
       vendor: 'Genara',
       engines: { genara: '^2.1.0' },
       main: 'src/apply.ts',
+      appliesTo: ['service'],
     });
     if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
     const nestDouble: LoadedPlugin = { manifest: parsed.manifest, module: { apply: async () => {} } };

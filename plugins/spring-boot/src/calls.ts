@@ -1,7 +1,7 @@
-import { type AppUnit, buildAppUnits, eventSidesOf, inScope, type PluginContext, referenceOf } from '@genara-io/plugin-sdk';
+import { type AppUnit, buildAppUnits, listServedEvents, listServiceBrokers, listUnservedEvents, type PluginContext } from '@genara-io/plugin-sdk';
 import { breakCircles, type ClosingCall, listTargets } from './call-plan.js';
 import { buildClassCalls, type ClassCalls, findPayload, type Owner, planMethods } from './class-calls.js';
-import { nameEventMethods, PUBLISHER, renderEventHandlers } from './event-handlers.js';
+import { buildPublisher, renderEventHandlers } from './event-handlers.js';
 import { INPUT, listFunctions, renderService } from './functions.js';
 import { listHandlerParameters, type Spec } from './render';
 import type { ServiceClient } from './service-clients';
@@ -10,21 +10,20 @@ import { listEndpointValues, listTypeValues } from './values.js';
 /** What the connections make of a service: the calls in its controller, its other classes by path, and the data types those name. */
 export type ServiceLinks = { controller: ClassCalls; files: [string, string][]; types: string[] };
 
-/** Whether genara/kafka has a client for the app of a service; an older one knows no Spring Boot. */
-const hasKafka = (ctx: PluginContext, app: AppUnit): boolean =>
-  ctx.plugins.get('genara/kafka')?.manifest.extends['genara/spring-boot'] !== undefined && inScope(app, referenceOf(ctx, 'genara/kafka')?.serviceIds);
+const OWN_ID = 'genara/spring-boot';
 
 export function planLinks(ctx: PluginContext, serviceId: string, packageName: string, prefix: string, clients: ServiceClient[]): ServiceLinks {
   const spec = ctx.specData as unknown as Spec;
   const { name } = spec.services[serviceId]!;
   const app = buildAppUnits(ctx).find(({ serviceIds }) => serviceIds.includes(serviceId))!;
-  const sends = hasKafka(ctx, app) && !app.grouped;
+  const brokers = listServiceBrokers(ctx, [serviceId], OWN_ID);
+  const reached = app.grouped ? [] : brokers;
   const functions = listFunctions(spec, serviceId);
-  const { targets, closing } = breakCircles(ctx.specData, listTargets(ctx.specData), ctx.plugins.has('genara/kafka'));
+  const { targets, closing } = breakCircles(ctx.specData, listTargets(ctx.specData), listServedEvents(ctx));
   const controller: Owner = { className: `${prefix}Controller`, folder: 'web' };
   const service: Owner = { className: `${prefix}Service`, folder: 'service' };
-  const publisher = sends ? { owner: PUBLISHER, methods: nameEventMethods(spec, 'send') } : undefined;
-  const methods = planMethods(spec, serviceId, packageName, targets, { clients, controller, service, functions, publisher });
+  const publishers = reached.map((broker) => buildPublisher(spec, broker));
+  const methods = planMethods(spec, serviceId, packageName, targets, { clients, controller, service, functions, publishers });
 
   const endpoints = Object.entries(spec.endpoints).filter(([, endpoint]) => endpoint.serviceId === serviceId);
   const files: [string, string][] = [];
@@ -32,11 +31,15 @@ export function planLinks(ctx: PluginContext, serviceId: string, packageName: st
     const callers = functions.map(({ id, inputId }) => ({ key: `function:${id}`, values: inputId === undefined ? [] : listTypeValues(spec, inputId, INPUT, packageName), locals: [INPUT] }));
     files.push([`service/${service.className}.java`, renderService(spec, name, functions, packageName, service.className, buildClassCalls(spec, packageName, service, methods, callers))]);
   }
-  const handlers = sends ? renderEventHandlers(spec, packageName, methods) : undefined;
-  if (handlers !== undefined) files.push(['kafka/KafkaHandlers.java', handlers]);
+  files.push(...reached.flatMap((broker) => {
+    const handlers = renderEventHandlers(spec, packageName, broker, methods);
+    return handlers ? [handlers] : [];
+  }));
 
-  const events = hasKafka(ctx, app) ? [...eventSidesOf(ctx.specData)].flatMap(([id, { senders, receivers }]) => (senders.has(serviceId) || receivers.has(serviceId) ? [id] : [])) : [];
-  reportLines(ctx, serviceId, app, sends ? [] : events, new Set([...endpoints.map(([id]) => `endpoint:${id}`), ...functions.map(({ id }) => `function:${id}`)]), targets, new Set(methods.callees.keys()), closing);
+  const events = [...new Set(brokers.flatMap(({ published, consumed }) => [...published, ...consumed]))];
+  const unserved = listUnservedEvents(ctx, [serviceId], OWN_ID).map((id) => `"${ctx.specData.events?.[id]?.name}"`).sort();
+  if (unserved.length > 0) ctx.log('warn', `${name}: no code sends or receives the event ${unserved.join(', ')}: choose a plugin with a client for Spring Boot on the event, such as genara/kafka or genara/nats`);
+  reportLines(ctx, serviceId, app, app.grouped ? events : [], new Set([...endpoints.map(([id]) => `endpoint:${id}`), ...functions.map(({ id }) => `function:${id}`)]), targets, new Set(methods.callees.keys()), closing);
   return {
     controller: buildClassCalls(
       spec,
@@ -46,7 +49,7 @@ export function planLinks(ctx: PluginContext, serviceId: string, packageName: st
       endpoints.map(([id, endpoint]) => ({ key: `endpoint:${id}`, values: listEndpointValues(spec, endpoint, packageName), locals: listHandlerParameters(spec, endpoint, packageName).parameters.map(({ local }) => local) })),
     ),
     files,
-    types: [...functions.flatMap(({ inputId, outputId }) => [inputId, outputId]), ...(sends ? events : []).map((id) => findPayload(spec, id))].filter((id) => id !== undefined),
+    types: [...functions.flatMap(({ inputId, outputId }) => [inputId, outputId]), ...(app.grouped ? [] : events).map((id) => findPayload(spec, id))].filter((id) => id !== undefined),
   };
 }
 

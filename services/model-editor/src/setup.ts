@@ -1,10 +1,11 @@
 import { CommanderError, type Command } from 'commander';
 import { BACKENDS, backendOf, findProjectRoot, readProjectState, requireCredentials, type Backend, type Credentials, type ProjectState } from '../../../packages/core/src/config';
 import { CliError } from '../../../packages/core/src/errors';
-import { callPlatformProjectApi, fetchProjects, type ProjectSummary } from '../../../packages/cli-kit/src/platform';
+import { callPlatformProjectApi, completeProjects, fetchProjects, type ProjectSummary } from '../../../packages/cli-kit/src/platform';
 import { openLocalApi, type ResourceLink } from '../../../packages/cli-kit/src/studio-link';
 import { acceptPluginRefs, acceptShortFields, acceptWordAs, addGlobalOptions, apiTransport, currentFlags, defaultProject, printAnswer, refuseEmptyUpdates, report as reportFailure, requireBeforeAction, acceptOptionAlias, refuseOptionAsValue } from '../../../packages/cli-kit/src/commander';
 import { nameOwners, unnamedOwners } from './owners.js';
+import { answersProjects, joinSlugs, readSlugs } from './slugs.js';
 import { setDefaultTransport, setPrinter, type ApiRequest } from './transport.js';
 import { sendWithNames } from '../../../packages/cli-kit/src/names';
 import { expandShortForms } from '../../../packages/cli-kit/src/short-forms';
@@ -80,8 +81,14 @@ export function setup(program: Command): void {
   });
   const send = async (request: ApiRequest): Promise<unknown> => {
     if (backend === undefined) throw noFolder();
-    if (backend === 'local') return local(request);
-    const answer = await cloud(request);
+    if (backend === 'local') {
+      const answer = await local(request);
+      return answersProjects(request.path) ? joinSlugs(answer, readSlugs(await local({ method: 'GET', path: '/project-local/slugs' }))) : answer;
+    }
+    const sent = await cloud(request);
+    // A write that worked is not reported as failed because its slug could not be read.
+    const complete = (): Promise<unknown> => completeProjects(requireCredentials(), sent).catch((error) => (request.method === 'GET' ? Promise.reject(error) : sent));
+    const answer = answersProjects(request.path) ? await complete() : sent;
     if (!currentFlags().json && unnamedOwners(answer).some((id) => !owners.has(id))) await learnOwners(requireCredentials());
     return answer;
   };

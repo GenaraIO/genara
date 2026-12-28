@@ -18,7 +18,7 @@ const stack = (specData: StackInput['specData']): StackInput => ({
   plugins: [{ manifest, module }],
   services: [],
   spec: stubSpec(),
-  specData: { ...specData, plugins: [{ id: 'genara/nestjs', version: manifest.version, enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] }] } as never,
+  specData: { ...specData, plugins: [{ id: 'genara/nestjs', version: manifest.version, configuration: { options: {}, rules: {} } }] } as never,
 });
 
 const render = async (specData: StackInput['specData'] = buildClientSpec()) => {
@@ -36,8 +36,9 @@ describe('genara/nestjs calls to other services as written', () => {
     const orders = store.read(`${BILLING}/src/service-clients/orders.client.ts`)!;
     expect([...orders.matchAll(/^ {2}async (\w+)\(/gm)].map(([, name]) => name)).toEqual(['markPaid', 'exportOrders', 'listShipments', 'createShipment', 'getShipment', 'removeShipment']);
     expect(store.read(`${BILLING}/src/payments/payments.service.ts`)).toContain('constructor(private readonly ordersClient: OrdersClient)');
-    expect(store.read(`${BILLING}/src/dto/shipment.dto.ts`)).toContain('export class Shipment');
-    expect(store.read(`${BILLING}/.env-example`)).toContain('ORDERS_URL=');
+    expect(store.read(`${BILLING}/src/dto/shipment.dto.ts`)).toContain('export interface Shipment {');
+    expect(store.list().filter((path) => path.startsWith(`${BILLING}/src/`) && store.read(path)!.includes("from 'class-"))).toEqual([]);
+    expect(store.read(`${BILLING}/.env-example`)).toMatch(/\nORDERS_TIMEOUT_MS=\n[^]*\nORDERS_URL=\n/); // both keys on lines of their own, without a value
     expect(store.list().filter((path) => path.startsWith('services/orders/src/service-clients/'))).toEqual([]);
   });
 
@@ -54,10 +55,10 @@ describe('genara/nestjs calls to other services as written', () => {
   it('shows a token to an app of another framework when its plugin says it checks callers', async () => {
     const renderWith = async (contributes: { enforcesAccess?: string[] }): Promise<string> => {
       // A stand-in for genara/fastapi: only its id, its scope and what it enforces matter here.
-      const other = parseManifestV2({ manifestVersion: 2, id: 'genara/fastapi', version: '1.23.0', displayName: 'FastAPI', description: 'test double', vendor: 'Genara', engines: { genara: '^2.7.0' }, main: 'src/apply.ts', target: 'service', contributes });
+      const other = parseManifestV2({ manifestVersion: 2, id: 'genara/fastapi', version: '1.23.0', displayName: 'FastAPI', description: 'test double', vendor: 'Genara', engines: { genara: '^2.7.0' }, main: 'src/apply.ts', target: 'service', appliesTo: ['service'], contributes });
       if (!other.ok) throw new Error(other.errors.join('\n'));
       const base = stack(buildClientSpec());
-      const reference = (id: string, serviceIds: string[]) => ({ id, version: '1.0.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds });
+      const reference = (id: string, serviceIds: string[]) => ({ id, version: '1.0.0', configuration: { options: {}, rules: {} }, appliesTo: serviceIds.map((serviceId) => ({ type: 'service', id: serviceId })) });
       const store = new MemoryStore();
       const result = await runStack(store, {
         ...base,
@@ -173,7 +174,6 @@ export class ShipmentsService {
       { ...auth, AUTH_TOKEN_URL: `${id}/token`, AUTH_CLIENT_SECRET: 's3cret', ORDERS_URL: `${orders.base}/`, CATALOG_URL: catalog },
       {
         'src/payments/payments.service.ts': `import { Injectable } from '@nestjs/common';
-import { Shipment } from '../dto/shipment.dto';
 import { OrdersClient } from '../service-clients/orders.client';
 
 @Injectable()
@@ -188,7 +188,7 @@ export class PaymentsService {
     ]);
     const refused = await this.orders.getShipment({ id: '..' }).catch((error: Error) => error.message);
     const locked = await this.orders.getShipment({ id: 'locked' }).catch((error) => ({ status: error.answeredStatus, message: error.message, answer: error.answer }));
-    return { list, one, created, removed: removed === undefined, refused, locked, isRead: one instanceof Shipment && one.sentAt instanceof Date && list[1].sentAt instanceof Date };
+    return { list, one, created, removed: removed === undefined, refused, locked, isRead: one.sentAt instanceof Date && list[1].sentAt instanceof Date };
   }
 }
 `,

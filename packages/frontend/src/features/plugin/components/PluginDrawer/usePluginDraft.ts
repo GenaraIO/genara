@@ -8,14 +8,17 @@ import {
   manifestRules,
   sameOptionValue,
 } from "../../presentation";
-import type { Plugin, PluginDraft, PluginOptionValue, RuleSeverity } from "../../types";
+import type { ListedType } from "../../elements";
+import type { Plugin, PluginDraft, PluginElement, PluginOptionValue, RuleSeverity } from "../../types";
 
-export function usePluginDraft(plugin: Plugin, allServiceIds: string[]) {
-  const [draft, setDraft] = useState<PluginDraft>(() => draftFrom(plugin, allServiceIds));
+/** `base`: what the plugin works on without a change, the stored elements or what a new installation gets. */
+export function usePluginDraft(plugin: Plugin, base: PluginElement[]) {
+  const [draft, setDraft] = useState<PluginDraft>(() => draftFrom(plugin));
+  const elements = draft.elements ?? base;
 
   const isDirty = useMemo(
-    () => hasDraftChanges(draft, plugin.installation, allServiceIds),
-    [draft, plugin.installation, allServiceIds],
+    () => hasDraftChanges(draft, plugin.installation, base),
+    [draft, plugin.installation, base],
   );
 
   const setOption = (key: string, value: PluginOptionValue) =>
@@ -40,14 +43,11 @@ export function usePluginDraft(plugin: Plugin, allServiceIds: string[]) {
       serviceOptions: { ...current.serviceOptions, [serviceId]: {} },
     }));
 
-  const setServiceIds = (serviceIds: string[]) =>
-    setDraft((current) => ({ ...current, serviceIds }));
-
-  const setCronJobIds = (cronJobIds: string[]) => setDraft((current) => ({ ...current, cronJobIds }));
-
-  const setToolIds = (toolIds: string[]) => setDraft((current) => ({ ...current, toolIds }));
-
-  const setDatabaseIds = (databaseIds: string[]) => setDraft((current) => ({ ...current, databaseIds }));
+  const setElementIds = (type: ListedType, ids: string[]) =>
+    setDraft((current) => ({
+      ...current,
+      elements: [...(current.elements ?? base).filter((element) => element.type !== type), ...ids.map((id): PluginElement => ({ type, id }))],
+    }));
 
   // Enabling falls back to "error" for rules the manifest ships disabled.
   const enableAllRules = () =>
@@ -71,21 +71,19 @@ export function usePluginDraft(plugin: Plugin, allServiceIds: string[]) {
 
   // Reset discards unsaved section edits; it does not jump to the manifest defaults.
   const resetRules = () =>
-    setDraft((current) => ({ ...current, rules: draftFrom(plugin, allServiceIds).rules }));
+    setDraft((current) => ({ ...current, rules: draftFrom(plugin).rules }));
 
   const resetOptions = () =>
-    setDraft((current) => ({ ...current, options: draftFrom(plugin, allServiceIds).options }));
+    setDraft((current) => ({ ...current, options: draftFrom(plugin).options }));
 
   return {
     draft,
+    elements,
     isDirty,
-    patch: () => draftPatch(draft, plugin.installation, allServiceIds),
+    patch: () => draftPatch(draft, plugin.installation, base),
     setOption,
     setRule,
-    setServiceIds,
-    setCronJobIds,
-    setToolIds,
-    setDatabaseIds,
+    setElementIds,
     setServiceOption,
     resetService,
     enableAllRules,

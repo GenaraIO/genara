@@ -1,4 +1,5 @@
 import { connectionWarnings, findUnfinishedIn, type ProjectSpecification, type UnfinishedReason } from '@genara-io/model';
+import { findPatternIssue } from '@genara-io/plugin-sdk';
 import type { PluginWarning } from '../plugins/plugin-warnings';
 
 const namesOf = (entries: Record<string, { name: string }> | undefined): Record<string, string> => Object.fromEntries(Object.entries(entries ?? {}).map(([id, entry]) => [id, entry.name]));
@@ -143,5 +144,18 @@ export function findUnusedDataTypes(spec: ProjectSpecification): PluginWarning[]
   return [{ message: `${names.length} ${names.length === 1 ? 'data type is' : 'data types are'} used by nothing, so no request is checked against ${it}: ${listNames(names)}. Name ${it} as the body, query or response of an endpoint, or delete ${it}. In a model file the body of a create is <Resource>Input, made from the fields of the resource; a data type of that name replaces it.` }];
 }
 
+/** The patterns no generated code checks, for not every language runs them alike: without a word any text would pass. */
+export function findUncheckedPatterns(spec: ProjectSpecification): PluginWarning[] {
+  const fieldsByPattern = new Map<string, string[]>();
+  for (const { name, parentDataTypeId, constraints } of Object.values(spec.fields ?? {})) {
+    const pattern = constraints?.pattern;
+    if (pattern === undefined || !findPatternIssue(pattern)) continue;
+    fieldsByPattern.set(pattern, [...(fieldsByPattern.get(pattern) ?? []), `${spec.dataTypes?.[parentDataTypeId]?.name ?? parentDataTypeId}.${name}`]);
+  }
+  return [...fieldsByPattern].sort(([left], [right]) => left.localeCompare(right)).map(([pattern, names]) => ({
+    message: `the code does not check the pattern ${pattern} of ${listNames(names.sort())}, any text passes: ${findPatternIssue(pattern)!.message}. Write the pattern another way, or check the value in the service.`,
+  }));
+}
+
 /** What the model lacks for a useful render, the empty services first: a database connection needs an endpoint. */
-export const findModelWarnings = (spec: ProjectSpecification): PluginWarning[] => [...findEmptyServices(spec), ...findUnreachedDatabases(spec), ...findUnusedElements(spec), ...findUnusedDataTypes(spec), ...findGraphWarnings(spec)];
+export const findModelWarnings = (spec: ProjectSpecification): PluginWarning[] => [...findEmptyServices(spec), ...findUnreachedDatabases(spec), ...findUnusedElements(spec), ...findUnusedDataTypes(spec), ...findUncheckedPatterns(spec), ...findGraphWarnings(spec)];

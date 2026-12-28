@@ -32,7 +32,7 @@ describe('updatePlugin', () => {
   it('sends only what was named, and reads the pins of the answer as paths', async () => {
     rememberPluginId('acme/tools/eslint', 'acme-tools/eslint');
     const requests = recordRequests({ pluginId: 'acme-tools/eslint', enabled: true, alsoEnabled: ['acme/zod'] });
-    expect(await updatePlugin('demo', 'acme/tools/eslint', { serviceIds: [] })).toMatchObject({ pluginId: 'acme/tools/eslint', alsoEnabled: ['acme/zod'] });
-    expect(JSON.parse(requests[0]?.data as string)).toEqual({ serviceIds: [] });
+    expect(await updatePlugin('demo', 'acme/tools/eslint', { appliesTo: [] })).toMatchObject({ pluginId: 'acme/tools/eslint', alsoEnabled: ['acme/zod'] });
+    expect(JSON.parse(requests[0]?.data as string)).toEqual({ appliesTo: [] });
   });
 });

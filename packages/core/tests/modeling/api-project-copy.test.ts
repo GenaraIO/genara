@@ -12,9 +12,9 @@ process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 const { prepareData } = await import('../../src/server/data');
 const { getDb, getHistoryDb } = await import('../../src/db');
 const { buildProjectSpecificationFromDb } = await import('../../src/spec/export');
-const { call, bodyOf } = await import('./api-call');
+const { call, bodyOf, readSlug } = await import('./api-call');
 
-type Project = { id: string; slug: string; name: string; description: string | null; tags: string[]; architecture: string; folder: string };
+type Project = { id: string; name: string; description: string | null; tags: string[]; architecture: string; folder: string };
 type Named = { id: string; name: string };
 type Spec = Record<string, Record<string, Record<string, unknown>>> & { plugins: Record<string, unknown>[] };
 
@@ -35,7 +35,7 @@ beforeAll(async () => {
   await prepareData();
   source = bodyOf<Project>(await call('POST', 'project', { name: 'Shop', description: 'sells', architecture: 'monolith' }));
   await call('PATCH', `project/${source.id}`, { tags: ['web', 'core'] });
-  const base = `project/${source.slug}`;
+  const base = `project/${await readSlug(source.id)}`;
   orders = await make(`${base}/services`, { name: 'orders' });
   const billing = await make(`${base}/services`, { name: 'billing' });
   const status = await make(`${base}/enums`, { name: 'OrderStatus', kind: 'string', members: [{ name: 'OPEN', value: 'open' }] });
@@ -48,7 +48,7 @@ beforeAll(async () => {
   flowId = await make(`${base}/flows`, { name: 'Checkout' });
   await call('POST', `${base}/flows/${flowId}/connections`, { from: { type: 'endpoint', id: list }, to: { type: 'endpoint', id: pay } });
   await make(`${base}/variables`, { key: 'STRIPE_URL', value: 'https://stripe', overrides: { [billing]: 'https://billing' } });
-  await getDb().pluginInstallation.create({ data: { id: 'copied-plugin', project_id: source.id, plugin_id: 'genara/nestjs', version: '1.0.0', config: {}, service_config: { [orders]: { health: true } }, plugin_installation_service: { create: [{ service_id: orders }] }, created_at: new Date(), updated_at: new Date() } });
+  await getDb().pluginInstallation.create({ data: { id: 'copied-plugin', project_id: source.id, plugin_id: 'genara/nestjs', version: '1.0.0', config: {}, plugin_installation_element: { create: [{ element_type: 'service', element_id: orders, config: { options: { health: true } } }] }, created_at: new Date(), updated_at: new Date() } });
 });
 
 describe('a copy of a project', () => {
@@ -56,7 +56,8 @@ describe('a copy of a project', () => {
     const answer = await call('POST', `project/${source.id}/duplicate`, {});
     expect(answer.status).toBe(201);
     const copy = bodyOf<Project>(answer);
-    expect(copy).toMatchObject({ name: 'Shop Copy', slug: 'shop-copy', description: 'sells', architecture: 'monolith' });
+    expect(copy).toMatchObject({ name: 'Shop Copy', description: 'sells', architecture: 'monolith' });
+    expect(await readSlug(copy.id)).toBe('shop-copy');
     expect([...copy.tags].sort()).toEqual(['core', 'web']);
     expect(existsSync(join(dir, 'projects', 'shop-copy', '.genara', 'project.json'))).toBe(true);
 
@@ -74,7 +75,7 @@ describe('a copy of a project', () => {
     const [flow] = Object.values(after.flows!) as { edges: Record<string, { connectionId: string }> }[];
     expect(Object.values(flow!.edges).map((edge) => edge.connectionId)).toEqual([id]);
     const copiedOrders = (Object.values(after.services!) as Named[]).find((row) => row.name === 'orders')!.id;
-    expect(after.plugins).toMatchObject([{ id: 'genara/nestjs', serviceIds: [copiedOrders], serviceConfiguration: { [copiedOrders]: { health: true } } }]);
+    expect(after.plugins).toMatchObject([{ id: 'genara/nestjs', appliesTo: [{ type: 'service', id: copiedOrders, configuration: { options: { health: true } } }] }]);
     // The history of an element comes along and names the copy, never the source.
     const history = await getHistoryDb().entityVersion.findMany({ where: { project_id: copy.id } });
     expect(history.some((row) => row.entity_type === 'SERVICE' && row.entity_id === copiedOrders && row.action === 'CREATED')).toBe(true);
@@ -83,22 +84,23 @@ describe('a copy of a project', () => {
   });
 
   it('leaves out what the person does not want, and keeps the names of the variables without their values', async () => {
-    const bare = bodyOf<Project>(await call('POST', `project/${source.id}/duplicate`, { name: 'Bare', slug: 'bare', flows: false, variables: 'none' }));
+    const bare = bodyOf<Project>(await call('POST', `project/${source.id}/duplicate`, { name: 'Bare', flows: false, variables: 'none' }));
     const spec = await readSpec(bare.id);
-    expect(bare).toMatchObject({ name: 'Bare', slug: 'bare' });
+    expect(bare).toMatchObject({ name: 'Bare' });
+    expect(await readSlug(bare.id)).toBe('bare');
     expect(Object.keys(spec.flows ?? {})).toEqual([]);
     expect(await getDb().environmentVariables.count({ where: { project_id: bare.id } })).toBe(0);
 
     const keys = bodyOf<Project>(await call('POST', `project/${source.id}/duplicate`, { variables: 'keys' }));
-    expect(keys.slug).toBe('shop-copy-2');
+    expect(await readSlug(keys.id)).toBe('shop-copy-2');
     const [variable] = bodyOf<{ key: string; value: string | null }[]>(await call('GET', `project/${keys.id}/variables`));
     expect(variable).toMatchObject({ key: 'STRIPE_URL' });
     expect(JSON.stringify(variable)).not.toContain('https://');
   });
 
-  it('refuses a taken slug and an unknown project, and nothing is left behind', async () => {
+  it('refuses a slug, which has a route of its own, and an unknown project, and nothing is left behind', async () => {
     const before = await getDb().project.count();
-    expect((await call('POST', `project/${source.id}/duplicate`, { slug: 'shop' })).body).toMatchObject({ details: [{ field: 'slug', code: 'ERR_ALREADY_IN_USE' }] });
+    expect((await call('POST', `project/${source.id}/duplicate`, { slug: 'other' })).body).toMatchObject({ details: [{ field: 'slug' }] });
     expect((await call('POST', `project/${source.id}/duplicate`, { variables: 'some' })).status).toBe(400);
     expect((await call('POST', 'project/none/duplicate', {})).status).toBe(404);
     expect(await getDb().project.count()).toBe(before);
@@ -108,7 +110,7 @@ describe('a copy of a project', () => {
 describe('the short name of a project', () => {
   it('is free for the project that has it and for nobody else', async () => {
     const other = bodyOf<Project>(await call('POST', 'project', { name: 'Other' }));
-    const available = async (id: string, slug: string) => (await call('GET', `project/${id}/slug-availability`, {}, `slug=${slug}`)).body;
+    const available = async (id: string, slug: string) => (await call('GET', `project-local/${id}/slug-availability`, {}, `slug=${slug}`)).body;
     expect(await available(other.id, 'shop')).toEqual({ available: false });
     expect(await available(source.id, 'shop')).toEqual({ available: true });
     expect(await available(other.id, 'never-used')).toEqual({ available: true });
@@ -116,16 +118,16 @@ describe('the short name of a project', () => {
 });
 
 describe('deleting a service', () => {
-  it('takes it out of the plugins that name it, and a plugin left without one goes with it', async () => {
+  it('takes it out of the plugins that name it, and a plugin left without one stays installed', async () => {
     const project = bodyOf<Project>(await call('POST', 'project', { name: 'Scoped' }));
     const only = await make(`project/${project.id}/services`, { name: 'only' });
     const second = await make(`project/${project.id}/services`, { name: 'second' });
-    const install = (id: string, services: string[]) => getDb().pluginInstallation.create({ data: { id, project_id: project.id, plugin_id: `genara/${id}`, version: '1.0.0', config: {}, plugin_installation_service: { create: services.map((service_id) => ({ service_id })) }, created_at: new Date(), updated_at: new Date() } });
+    const install = (id: string, services: string[]) => getDb().pluginInstallation.create({ data: { id, project_id: project.id, plugin_id: `genara/${id}`, version: '1.0.0', config: {}, plugin_installation_element: { create: services.map((element_id) => ({ element_type: 'service', element_id })) }, created_at: new Date(), updated_at: new Date() } });
     await install('one', [only]);
     await install('both', [only, second]);
-    await install('every', []);
+    await install('none', []);
     expect((await call('DELETE', `project/${project.id}/services/${only}`)).status).toBe(200);
-    const rows = await getDb().pluginInstallation.findMany({ where: { project_id: project.id }, include: { plugin_installation_service: true }, orderBy: { id: 'asc' } });
-    expect(rows.map((row) => [row.id, row.plugin_installation_service.map((scope) => scope.service_id)])).toEqual([['both', [second]], ['every', []]]);
+    const rows = await getDb().pluginInstallation.findMany({ where: { project_id: project.id }, include: { plugin_installation_element: true }, orderBy: { id: 'asc' } });
+    expect(rows.map((row) => [row.id, row.plugin_installation_element.map((element) => element.element_id)])).toEqual([['both', [second]], ['none', []], ['one', []]]);
   });
 });

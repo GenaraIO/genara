@@ -1,8 +1,9 @@
 import { type AppUnit, HELPERS, type PluginContext, type ResolvedEndpoint, resolveServiceEndpoints } from '@genara-io/plugin-sdk';
 import { TYPESCRIPT } from '@genara-io/plugin-sdk/declaration';
 import { createTypeScriptWriter, type TypeScriptWriter } from '@genara-io/plugin-sdk/writer';
+import { DateFields } from './client-types.js';
 import { buildParameters, buildReturnType, useType } from './resources/render.js';
-import { buildDtoNames, buildHandlerNames, httpCodeOf, listPathNames } from './template/controller.js';
+import { buildDtoNames, buildHandlerNames, buildRoutePath, httpCodeOf, listPathNames } from './template/controller.js';
 import { declarationFor } from './template/declaration.js';
 import type { PluginInput } from './template/plugin-input.js';
 
@@ -32,8 +33,20 @@ export const TOKEN_VARIABLES = [
   { name: 'AUTH_CLIENT_SECRET', description: 'The secret of this app at the token endpoint.', kind: 'secret' as const },
 ];
 
+const buildKeyStart = (app: AppUnit): string => HELPERS.kebab(app.name).toUpperCase().replaceAll('-', '_');
+
 /** The variable with the address of an app, spelled as Helm and Docker Compose spell it. */
-export const buildUrlKey = (app: AppUnit): string => `${HELPERS.kebab(app.name).toUpperCase().replaceAll('-', '_')}_URL`;
+export const buildUrlKey = (app: AppUnit): string => `${buildKeyStart(app)}_URL`;
+
+/** The variable with the time an app has for an answer. */
+export const buildTimeoutKey = (app: AppUnit): string => `${buildKeyStart(app)}_TIMEOUT_MS`;
+
+/** The variables for the calls to other apps that `.env-example` lists: Helm and Docker Compose set the addresses, and every limit has a default. */
+export const listCallVariables = (clients: ServiceClient[]): { name: string; description: string }[] =>
+  [...new Map(clients.map(({ app }) => [app.name, app])).values()].flatMap((app) => [
+    { name: buildUrlKey(app), description: `The address of ${app.name}.` },
+    { name: buildTimeoutKey(app), description: `How long a call to ${app.name} may take, in milliseconds; 10000 without a value.` },
+  ]);
 
 /** The calls that leave an app for a service of another one, a client per service, as the connections say it. */
 export function planServiceClients(spec: Spec, unit: AppUnit, units: AppUnit[], checked: Set<AppUnit>): ServiceClient[] {
@@ -82,13 +95,16 @@ function buildPath(file: TypeScriptWriter, client: ServiceClient, endpoint: Reso
   return `${file.use('./call-service', 'path')}\`/${[...(client.prefix === '' ? [] : [client.prefix]), ...segments].join('/')}\``;
 }
 
-/** What turns the JSON of an answer into its data type: dates are text in JSON, and a class or a schema reads them. */
-function buildReader(file: TypeScriptWriter, endpoint: ResolvedEndpoint, plugins: PluginInput): string | undefined {
+/** What turns the JSON of an answer into its data type: dates are text in JSON. A class or a schema reads them itself. */
+function buildReader(file: TypeScriptWriter, endpoint: ResolvedEndpoint, plugins: PluginInput, dates: DateFields): string | undefined {
   const type = endpoint.success?.dataType;
   if (type === undefined || type.isPredefined) return undefined;
   const { validation } = declarationFor(type.id, plugins);
   if (validation === 'class-validator') return `${file.use('./call-service', 'readClass')}(${useType(file, type, plugins, false, '..')}, answer)`;
-  if (validation !== 'schema') return undefined;
+  if (validation !== 'schema') {
+    const fields = dates.find(type);
+    return fields && `${file.use('./call-service', 'readDates')}(answer, ${fields})`;
+  }
   const schema = file.use(`../dto/${HELPERS.kebab(type.name)}.dto`, buildDtoNames(type, plugins)[1]!);
   return endpoint.success!.isArray ? `${file.use('./call-service', 'readSchemaList')}(${schema}, answer)` : `${file.use('./call-service', 'readSchema')}(${schema}, answer)`;
 }
@@ -99,8 +115,10 @@ function clientTs(spec: Spec, client: ServiceClient, plugins: PluginInput): stri
     buildReturnType(file, spec, endpoint, plugins, false, '..');
     buildParameters(file, endpoint, plugins, true, '..');
   }
-  const target = `{ service: ${TYPESCRIPT.stringLiteral(client.service)}, urlKey: '${buildUrlKey(client.app)}' }`;
-  file.line(`const SERVICE = ${target};`);
+  const dates = new DateFields(spec);
+  const readers = new Map(client.endpoints.map(({ endpoint }) => [endpoint, httpCodeOf(spec, endpoint) === 204 ? undefined : buildReader(file, endpoint, plugins, dates)]));
+  file.wrap('const SERVICE = { ', [`service: ${TYPESCRIPT.stringLiteral(client.service)}`, `urlKey: '${buildUrlKey(client.app)}'`, `timeoutKey: '${buildTimeoutKey(client.app)}'`], ' };');
+  dates.write(file);
   file.line();
   file.line(`/** Calls ${client.service.replaceAll('*/', '')}, only the routes the model connects this app with. */`);
   file.line(`@${file.use('@nestjs/common', 'Injectable')}()`);
@@ -117,17 +135,20 @@ function clientTs(spec: Spec, client: ServiceClient, plugins: PluginInput): stri
       const inputs = ([['query', 'query'], ['headers', 'headers'], ['form', 'formdata'], ['body', 'body']] as const)
         .filter(([slot]) => endpoint.inputs[slot] !== undefined)
         .map(([slot, name]) => (slot === name ? name : `${slot}: ${name}`));
-      const fields = [`method: '${endpoint.method}'`, `path: ${buildPath(file, client, endpoint, named)}`, ...inputs];
+      const signal = TYPESCRIPT.uniqueName('signal', new Set(parameters.map((parameter) => parameter.name)));
+      const route = TYPESCRIPT.stringLiteral(`${client.prefix === '' ? '' : `/${client.prefix}`}${buildRoutePath(endpoint.path)}`);
+      const fields = [`method: '${endpoint.method}'`, `route: ${route}`, `path: ${buildPath(file, client, endpoint, named)}`, ...inputs, signal === 'signal' ? signal : `signal: ${signal}`];
       const answers = httpCodeOf(spec, endpoint) !== 204;
       const type = buildReturnType(file, spec, endpoint, plugins, false, '..');
-      const reader = answers ? buildReader(file, endpoint, plugins) : undefined;
-      file.wrap(`async ${method}(`, parameters.map((parameter) => `${parameter.name}: ${parameter.type}`), `): Promise<${type}> {`);
+      const reader = readers.get(endpoint);
+      file.wrap(`async ${method}(`, [...parameters.map((parameter) => `${parameter.name}: ${parameter.type}`), `${signal}?: AbortSignal`], `): Promise<${type}> {`);
       file.indent(() => {
         const token = client.isChecked ? `, () => this.tokens.getToken('${HELPERS.kebab(client.app.name)}')` : '';
         file.wrap(`${answers ? 'const answer = ' : ''}await ${file.use('./call-service', 'callService')}(SERVICE, { `, fields, ` }${token});`);
         if (!answers) return;
-        const isChanged = reader !== undefined || type === 'unknown';
-        file.line(`return ${reader ?? 'answer'}${isChanged ? (reader?.startsWith('readClass') ? ` as ${type}` : '') : ` as ${type}`};`);
+        // Only a schema says itself what it returns.
+        const isTyped = type === 'unknown' || reader?.startsWith('readSchema') === true;
+        file.line(`return ${reader ?? 'answer'}${isTyped ? '' : ` as ${type}`};`);
       });
       file.line('}');
     });
@@ -136,21 +157,30 @@ function clientTs(spec: Spec, client: ServiceClient, plugins: PluginInput): stri
   return file.toString();
 }
 
-const CALL_SERVICE = `import { HttpException } from '@nestjs/common';
+const CALL_SERVICE = `import { HttpException, Logger } from '@nestjs/common';
 READ_CLASS_IMPORT
-type Service = { service: string; urlKey: string };
+type Service = { service: string; urlKey: string; timeoutKey: string };
 
 type ServiceRequest = {
   method: string;
+  /** The path without its values, for the log: a value may be the id of a person. */
+  route: string;
   path: string;
   query?: object;
   headers?: object;
   form?: object;
   body?: unknown;
+  /** Ends the call before its time is over. */
+  signal?: AbortSignal;
 };
 
 // A service that does not answer must not hold the request that waits for it.
 const TIMEOUT_MS = 10_000;
+
+// The longest a timer can run; one with more time would fire at once.
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
+const logger = new Logger('ServiceClients');
 
 /**
  * A call to another service that failed: \`answeredStatus\` and \`answer\` are what it said, both undefined when it said
@@ -189,16 +219,46 @@ const toPairs = (fields: object): [string, string][] =>
     (Array.isArray(value) ? value : [value]).filter((item) => item !== undefined && item !== null).map((item): [string, string] => [key, toText(item)]),
   );
 
+/** The time a service has for its answer, from its variable. */
+export function readTimeout(key: string): number {
+  const text = process.env[key];
+  if (!text) return TIMEOUT_MS;
+  const timeout = Number(text);
+  if (!Number.isInteger(timeout) || timeout < 1 || timeout > MAX_TIMEOUT_MS) throw new Error(\`\${key} is "\${text}", not a whole number of milliseconds from 1 to \${MAX_TIMEOUT_MS}\`);
+  return timeout;
+}
+
+/** The code of an error, such as ECONNREFUSED: fetch has it in the cause. A call that took too long has the name TimeoutError. */
+function findCode(error: unknown): string {
+  for (let cause = error; cause instanceof Error; cause = cause.cause) {
+    if ('code' in cause && typeof cause.code === 'string') return cause.code;
+  }
+  return error instanceof Error ? error.name : 'unknown';
+}
+
+/** Waits until the signal ends it. The token still arrives then: other calls of the request may wait for the same one. */
+async function waitForToken<T>(getToken: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return getToken();
+  signal.throwIfAborted();
+  let stop = (): void => undefined;
+  const end = new Promise<never>((_resolve, reject) => {
+    stop = () => reject(signal.reason);
+    signal.addEventListener('abort', stop, { once: true });
+  });
+  return Promise.race([getToken(), end]).finally(() => signal.removeEventListener('abort', stop));
+}
+
 /** Sends one request and returns the body of the answer; \`getToken\` is there for a service that asks for a token. */
-export async function callService({ service, urlKey }: Service, request: ServiceRequest, getToken?: () => Promise<string>): Promise<unknown> {
+export async function callService({ service, urlKey, timeoutKey }: Service, request: ServiceRequest, getToken?: () => Promise<string>): Promise<unknown> {
   const base = process.env[urlKey];
   if (!base) throw new Error(\`\${urlKey} is not set: the address of \${service}\`);
+  const timeout = readTimeout(timeoutKey);
   const query = new URLSearchParams(toPairs(request.query ?? {})).toString();
   const headers = new Headers(toPairs(request.headers ?? {}));
   if (request.body !== undefined) headers.set('content-type', 'application/json');
 
   if (getToken) {
-    const token = await getToken().catch((cause: unknown) => {
+    const token = await waitForToken(getToken, request.signal).catch((cause: unknown) => {
       throw new ServiceCallError(service, 'the issuer gave no token for it', undefined, undefined, cause);
     });
     headers.set('authorization', \`Bearer \${token}\`);
@@ -206,6 +266,8 @@ export async function callService({ service, urlKey }: Service, request: Service
 
   // Without the slashes at its end: the path starts with one.
   const address = base.replace(/\\/+$/, '');
+  const limit = AbortSignal.timeout(timeout);
+  const signal = request.signal ? AbortSignal.any([limit, request.signal]) : limit;
   let response: Response;
   let text: string;
   try {
@@ -213,10 +275,15 @@ export async function callService({ service, urlKey }: Service, request: Service
       method: request.method,
       headers,
       body: request.form ? new URLSearchParams(toPairs(request.form)) : request.body === undefined ? undefined : JSON.stringify(request.body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal,
     });
     text = await response.text();
-  } catch (cause) {
+  } catch (error) {
+    // A connection that was cut off only says so: the signal knows why.
+    const cause: unknown = signal.aborted ? signal.reason : error;
+    const code = findCode(cause);
+    // Not for a caller that no longer wants the answer: the service did nothing wrong.
+    if (!request.signal?.aborted || code === 'TimeoutError') logger.error(\`\${service}: no answer to \${request.method} \${request.route}: \${code}\`);
     throw new ServiceCallError(service, \`no answer to \${request.method} \${request.path}\`, undefined, undefined, cause);
   }
 
@@ -230,6 +297,24 @@ export async function callService({ service, urlKey }: Service, request: Service
   }
   if (!response.ok) throw new ServiceCallError(service, \`\${response.status} to \${request.method} \${request.path}\`, response.status, answer);
   return answer;
+}
+`;
+
+const READ_DATES = `
+/** The fields of a type that hold a date, or a type with one. */
+export type DateFields = { [field: string]: true | (() => DateFields) };
+
+const readDate = (value: unknown): unknown => (value === null || value === undefined ? value : Array.isArray(value) ? value.map(readDate) : new Date(value as string));
+
+/** The answer with its dates; a list is read item by item. */
+export function readDates(answer: unknown, fields: DateFields): unknown {
+  if (Array.isArray(answer)) return answer.map((item) => readDates(item, fields));
+  if (typeof answer !== 'object' || answer === null) return answer;
+  const dates = Object.entries(answer).flatMap(([name, value]): [string, unknown][] => {
+    const inner = Object.hasOwn(fields, name) ? fields[name] : undefined;
+    return inner === undefined ? [] : [[name, inner === true ? readDate(value) : readDates(value, inner())]];
+  });
+  return { ...answer, ...Object.fromEntries(dates) };
 }
 `;
 
@@ -331,14 +416,21 @@ ${
 
 function buildModule(clients: ServiceClient[], hasTokens: boolean): string {
   const names = clients.map((client) => client.className);
+  const keys = [...new Set(clients.map((client) => buildTimeoutKey(client.app)))];
   return `import { Module } from '@nestjs/common';
+import { readTimeout } from './call-service';
 ${clients.map((client) => `import { ${client.className} } from './${client.file}.client';\n`).join('')}${hasTokens ? "import { ServiceTokens } from './service-tokens';\n" : ''}
 /** A client per service this app calls. */
 @Module({
   providers: [${[...(hasTokens ? ['ServiceTokens'] : []), ...names].join(', ')}],
   exports: [${names.join(', ')}],
 })
-export class ServiceClientsModule {}
+export class ServiceClientsModule {
+  constructor() {
+    // A wrong time limit stops the app at its start, not the first call that needs it.
+    for (const key of [${keys.map((key) => `'${key}'`).join(', ')}]) readTimeout(key);
+  }
+}
 `;
 }
 
@@ -351,6 +443,7 @@ export function serviceClientFiles(spec: Spec, unit: AppUnit, clients: ServiceCl
   const [readsClass, readsList] = [uses('readClass'), uses('readSchemaList')];
   const shared = [
     CALL_SERVICE.replace('READ_CLASS_IMPORT\n', readsClass ? "import { plainToInstance } from 'class-transformer';\n\n" : '\n'),
+    uses('readDates') ? READ_DATES : '',
     readsClass ? READ_CLASS : '',
     readsList || uses('readSchema') ? READ_SCHEMA : '',
     readsList ? READ_SCHEMA_LIST : '',
@@ -365,7 +458,7 @@ export function serviceClientFiles(spec: Spec, unit: AppUnit, clients: ServiceCl
 
 /** The section of the README about the calls to other services. */
 export function describeClients(unit: AppUnit, clients: ServiceClient[], isCallerKnown: boolean): string {
-  const lines = clients.map((client) => `- \`${client.className}\` calls ${client.service} at \`${buildUrlKey(client.app)}\`: ${client.endpoints.map(({ method }) => `\`${method}()\``).join(', ')}`);
+  const lines = clients.map((client) => `- ${client.service}: its address in \`${buildUrlKey(client.app)}\`, the milliseconds a call may take in \`${buildTimeoutKey(client.app)}\` (10000 without it)`);
   const tokens = `
 A service that checks its callers gets a token from \`AUTH_TOKEN_URL\`, where this app is the client \`${HELPERS.kebab(unit.name)}\`
 with \`AUTH_CLIENT_SECRET\`. ${isCallerKnown ? `While a request with a token is handled, that token is exchanged for one of the other
@@ -375,10 +468,6 @@ request the app shows a token of its own.` : `It is a token of the app itself: i
   return `
 ## Calls to other services
 
-A class per service in \`src/service-clients\`; take it in the constructor of a service.
-
 ${lines.join('\n')}
-
-A failed call throws \`ServiceCallError\` with the status and the body of the answer; a route that lets it through answers 502.
 ${needsTokens(clients) ? tokens : ''}`;
 }

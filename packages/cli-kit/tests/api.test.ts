@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { authRoot, codegenRoot } from '../src/platform';
 
 afterEach(() => {
@@ -56,13 +56,13 @@ test('lists the projects page by page until the total is reached, skipping rows 
   globalThis.fetch = (async (url: string) => {
     urls.push(String(url));
     const page = new URL(String(url)).searchParams.get('page');
-    const rows = page === '1' ? [{ id: 'a', name: 'A', slug: 'a' }, { name: 'no id' }] : [{ id: 'b' }];
+    const rows = page === '1' ? [{ id: 'a', name: 'A', slug: 'a' }, { name: 'no id' }] : [{ id: 'b', slug: 'b' }];
     return new Response(JSON.stringify({ data: rows, total: 2 }));
   }) as unknown as typeof fetch;
   try {
     const projects = await fetchProjects({ apiBase: 'https://app.genara.io', pat: 'genara_pat_ci' });
 
-    expect(projects).toEqual([{ id: 'a', name: 'A', slug: 'a' }, { id: 'b', name: 'b', slug: '' }]);
+    expect(projects).toEqual([{ id: 'a', name: 'A', slug: 'a' }, { id: 'b', name: 'b', slug: 'b' }]);
     expect(urls).toEqual(['https://app.genara.io/api/project-service?page=1&limit=100', 'https://app.genara.io/api/project-service?page=2&limit=100']);
   } finally {
     globalThis.fetch = realFetch;
@@ -105,6 +105,59 @@ test('reads one project by id', async () => {
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+describe('a platform whose projects come without a slug', () => {
+  const realFetch = globalThis.fetch;
+  const credentials = { apiBase: 'https://x', pat: 'genara_pat_ci' };
+  const calls: { url: string; body: unknown }[] = [];
+  const answerWith = (rows: unknown, addresses: () => Response): void => {
+    calls.length = 0;
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      calls.push({ url: String(url), body: init?.body === undefined ? undefined : JSON.parse(String(init.body)) });
+      return String(url).endsWith('/projects/addresses') ? addresses() : Response.json(rows);
+    }) as unknown as typeof fetch;
+  };
+  const shop = { projectId: 'p1', namespaceId: 'n1', slug: 'shop', address: ['ada', 'shop'], memberIds: ['u1'] };
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  test('gets slug and owner from the address call, asked only for the rows without one', async () => {
+    const { fetchProject, fetchProjects } = await import('../src/platform');
+    answerWith({ data: [{ id: 'p1', name: 'Shop' }, { id: 'p2', name: 'Own', slug: 'own' }], total: 2 }, () => Response.json({ projects: [shop] }));
+    expect(await fetchProjects(credentials)).toEqual([{ id: 'p1', name: 'Shop', slug: 'shop', owner: { id: 'n1', name: 'ada' } }, { id: 'p2', name: 'Own', slug: 'own' }]);
+    expect(calls[1]).toEqual({ url: 'https://x/api/permission-service/projects/addresses', body: { projectIds: ['p1'] } });
+
+    answerWith({ id: 'p1', name: 'Shop' }, () => Response.json({ projects: [shop] }));
+    expect((await fetchProject(credentials, 'p1')).slug).toBe('shop');
+  });
+
+  test('completes a list, a page and one project, the slug right after the name', async () => {
+    const { completeProjects } = await import('../src/platform');
+    const row = { id: 'p1', name: 'Shop', tags: [] };
+    const full = { id: 'p1', name: 'Shop', slug: 'shop', namespaceId: 'n1', address: ['ada', 'shop'], tags: [] };
+    answerWith(null, () => Response.json({ projects: [shop] }));
+    expect(await completeProjects(credentials, [row])).toEqual([full]);
+    expect(await completeProjects(credentials, { data: [row], total: 1 })).toEqual({ data: [full], total: 1 });
+    expect(Object.keys((await completeProjects(credentials, row)) as object)).toEqual(['id', 'name', 'slug', 'namespaceId', 'address', 'tags']);
+  });
+
+  test('sends nothing when nothing is missing, and leaves a project without an address as it is', async () => {
+    const { completeProjects } = await import('../src/platform');
+    answerWith(null, () => Response.json({ projects: [] }));
+    for (const answer of [null, { success: true }, [], { id: 'p1', slug: 'shop' }]) expect(await completeProjects(credentials, answer)).toEqual(answer);
+    expect(calls).toEqual([]);
+    expect(await completeProjects(credentials, { id: 'p1', name: 'Shop' })).toEqual({ id: 'p1', name: 'Shop' });
+  });
+
+  test('takes an older platform without the call, and reports every other refusal', async () => {
+    const { completeProjects } = await import('../src/platform');
+    answerWith(null, () => new Response('{}', { status: 404 }));
+    expect(await completeProjects(credentials, { id: 'p1', name: 'Shop' })).toEqual({ id: 'p1', name: 'Shop' });
+    answerWith(null, () => new Response('{"code":"ERR_FORBIDDEN"}', { status: 403 }));
+    await expect(completeProjects(credentials, { id: 'p1', name: 'Shop' })).rejects.toThrow('project addresses failed (403): ERR_FORBIDDEN');
+  });
 });
 
 test('a project answer without an id is an error', async () => {

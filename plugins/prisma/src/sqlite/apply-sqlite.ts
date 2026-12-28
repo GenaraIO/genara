@@ -2,7 +2,6 @@ import { applyModuleRegistration, type AppUnit, type DatabaseFile, HELPERS, inUn
 import { buildWayUp, listServiceFiles } from '../service-files';
 import { applyStandardMethods, sortIds } from '../standard/apply-standard';
 import type { Enums } from './enums';
-import { buildModelName, planGroup, type Link } from './plan';
 import { renderSchema } from './schema';
 
 const pascal = (name: string): string =>
@@ -110,72 +109,18 @@ ${files.map((file) => `import { ${className(file)} } from './${file}.prisma.serv
 export class PersistenceModule {}
 `;
 
-// The property of the client for a table: Prisma lowers the first letter of the model's name.
-const clientModel = (table: string): string => {
-  const model = buildModelName(table);
-  return `${model[0]!.toLowerCase()}${model.slice(1)}`;
-};
-
 const README_TITLE = '## Database';
 
-const isOptional = (link: Link): boolean => link.columns.some((name) => link.ownerTable.columns.find((column) => column.name === name)?.nullable);
-
-// More tables or references than this are told by their rule instead of one by one: a long README is not read.
-const LISTED = 12;
-
-/** What a delete does to the rows that refer to the deleted one: a line per effect with the columns that have it. */
-function describeDeletes(links: Link[]): string {
-  if (links.length > LISTED) {
-    return `The delete of a row others refer to answers 409. \`on-delete=\` at the column in the model changes it: \`cascade\` deletes those
-rows too, \`set-null\` empties the column, which an optional one does without it.
-`;
-  }
-  const list = (wanted: string[]): string =>
-    links
-      // Without an action a required reference refuses the delete and an optional one is cleared, as genara/sqlite writes it.
-      .filter((link) => wanted.includes(link.foreignKey.onDelete ?? (isOptional(link) ? 'SetNull' : 'Restrict')))
-      .map((link) => `\`${link.ownerTable.name}.${link.columns.join(', ')}\``)
-      .sort()
-      .join(', ');
-  const [refused, deleted, cleared] = [list(['Restrict', 'NoAction']), list(['Cascade']), list(['SetNull'])];
-  const effects = [
-    ...(refused ? [`- answers 409 while a row refers to it by ${refused}`] : []),
-    ...(deleted ? [`- deletes the rows that refer to it by ${deleted}`] : []),
-    ...(cleared ? [`- empties ${cleared}`] : []),
-  ];
-  return `The delete of a row others refer to (\`on-delete=cascade\`, \`set-null\` or \`restrict\` at the column in the model changes it):
-
-${effects.join('\n')}
-`;
-}
-
-/** The README with a section on the clients of the app, before its list of endpoints. */
-function addDatabaseNote(readme: string, files: DatabaseFile[], tables: NonNullable<PluginContext['specData']['tables']>, single: boolean): string {
-  const lines = files.map((file) => {
-    const models = Object.values(tables)
-      .filter((table) => file.databaseIds.includes(table.databaseId))
-      .map((table) => `\`${clientModel(table.name)}\``)
-      .sort();
-    return `- ${file.name}: the class \`${className(file.name)}\` in \`src/${file.name}.prisma.service.ts\`, address in \`${envKey(file.name)}\`${single ? ' or `DATABASE_URL`' : ''}. In a service \`this.${fieldName(file.name)}.<model>\`, with the models ${models.length > LISTED ? `named like the tables in camelCase, such as ${models.slice(0, 3).join(', ')}` : models.join(', ')}`;
-  });
-  const links = files.flatMap((file) => planGroup(file.databaseIds, tables).links);
-  const section = `${README_TITLE}
-
-The service holds a Prisma client per database file, one model per table with the usual methods (\`findMany\`,
-\`findUnique\`, \`create\`, \`update\`, \`delete\`, \`count\`) and types. Fields are named like the columns, relations like the
-table they lead to: \`include: { <table>: true }\`, a second one to the same table \`<table>_by_<column>\`. Each client is
-a class of this project that reads its address when it is created; the package \`@prisma/client\` holds no client here.
-A query that breaks a \`unique\` column or a reference answers 409, an update or delete of a missing row 404;
-the log of the server then names the query and the reason.
+/** The section of the README about the database files: where they are and who migrates them. The schema names the models. */
+function describeFiles(files: DatabaseFile[], single: boolean): string {
+  const lines = files.map((file) => `- ${file.name}: a SQLite file, its path in \`${envKey(file.name)}\`${single ? ' or `DATABASE_URL`' : ''}, \`${defaultUrl(file.name)}\` without it`);
+  return `${README_TITLE}
 
 ${lines.join('\n')}
-${links.length === 0 ? '' : `\n${describeDeletes(links)}`}
-\`bun run start:prod\` and \`bun run test\` migrate the file first, \`node dist/src/main\` and \`bun test\` do not;
-\`bun run db:migrate\` does it alone. Change tables in the Genara model and pull: that writes the next migration. Leave \`databases/\` as it is. A relative path in the address counts
-from this folder.
+
+A relative path counts from this folder. \`bun run start:prod\` and \`bun run test\` migrate first, \`bun run db:migrate\` does
+it alone. Change tables in the Genara model and pull: that writes the next migration.
 `;
-  const at = readme.indexOf('## Endpoints');
-  return at === -1 ? `${readme.trimEnd()}\n\n${section}` : `${readme.slice(0, at)}${section}\n${readme.slice(at)}`;
 }
 
 /** The constructor of a service class takes the clients as parameters, after the ones it has; a class without a constructor gets one. */
@@ -276,7 +221,7 @@ export async function applySqlite(ctx: PluginContext, unit: AppUnit, files: Data
   const readmePath = at('README.md');
   const readme = nest && viaPrisma ? await ctx.workspace.read(readmePath) : null;
   if (nest && viaPrisma) for (const file of files) ctx.log('info', `${at('src')}: the services have the client this.${fieldName(file.name)}, address in ${envKey(file.name)}${total === 1 ? ' or DATABASE_URL' : ''}; a broken unique or reference answers 409, a missing row 404`);
-  if (readme !== null && !readme.includes(README_TITLE)) await ctx.workspace.write(readmePath, addDatabaseNote(readme, files, ctx.specData.tables ?? {}, total === 1));
+  if (readme !== null && !readme.includes(README_TITLE)) await ctx.workspace.write(readmePath, `${readme.trimEnd()}\n\n${describeFiles(files, total === 1)}`);
   if (nest) await applyStandardMethods(ctx, unit, files.map((file) => ({ file, client: describeClient(file.name) })));
 
   const envPath = at('.env-example');

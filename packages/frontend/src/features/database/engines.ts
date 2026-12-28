@@ -1,5 +1,6 @@
 import type { DatabaseKind } from "@genara-io/model";
-import type { Plugin, UpdatePluginRequest } from "@/features/plugin";
+import { isEngine, pickEnginePlugin } from "@genara-io/plugin-sdk/element-rules";
+import { listElementIds, listInstalled, planElementUpdates, type ElementUpdate, type Plugin } from "@/features/plugin";
 
 export type EngineOffer = {
   id: string;
@@ -9,7 +10,6 @@ export type EngineOffer = {
   description: string;
   tags: string[];
   pluginId: string;
-  binding: "project" | "database";
   // Names of enabled plugins this engine's plugin cannot run beside; empty when it can be chosen.
   blockedBy: string[];
 };
@@ -58,7 +58,6 @@ function collectOffers(plugins: Plugin[]): { offer: EngineOffer; score: number }
         description: entry.description,
         tags: entry.tags ?? [],
         pluginId: plugin.manifest.id,
-        binding: entry.binding,
         blockedBy,
       };
       return [{ offer, score }];
@@ -86,32 +85,16 @@ export function collectEngines(plugins: Plugin[]): EngineOffer[] {
     .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.name.localeCompare(b.name));
 }
 
-const servesDatabase = (plugin: Plugin, databaseId: string, binding: EngineOffer["binding"]) => {
-  if (binding === "project") return true;
-  const scope = plugin.installation.databaseIds ?? [];
-  return scope.length === 0 || scope.includes(databaseId);
-};
-
-/** The engine a database runs on: the enabled plugin whose offer covers it; a named choice beats "every database". */
+/** The engine a database runs on, picked by the same rule as in the backend. */
 export function findEngine(plugins: Plugin[], database: { id: string; kind: DatabaseKind }): EngineOffer | undefined {
-  const matches = plugins
-    .filter((plugin) => plugin.installation.enabled)
-    .flatMap((plugin) =>
-      (plugin.manifest.contributes?.persistence ?? [])
-        .filter((entry) => entry.scope === database.kind && servesDatabase(plugin, database.id, entry.binding))
-        .map((entry) => ({ plugin, entry })),
-    );
-  const named = matches.find(({ plugin }) => plugin.installation.databaseIds?.includes(database.id));
-  const match = named ?? matches[0];
-  if (!match) return undefined;
-  return collectOffers([match.plugin]).find(({ offer }) => offer.id === match.entry.id && offer.kind === database.kind)?.offer;
+  const plugin = pickEnginePlugin(listInstalled(plugins), database)?.plugin;
+  return plugin && collectOffers([plugin]).find(({ offer }) => offer.kind === database.kind)?.offer;
 }
 
-/** The plugin change that makes `offer` serve a new database, or null when it already does. */
-export function buildEngineBinding(plugin: Plugin, offer: EngineOffer, databaseId: string): UpdatePluginRequest | null {
-  const { enabled, databaseIds = [] } = plugin.installation;
-  if (offer.binding === "project") return enabled ? null : { enabled: true };
-  if (!enabled) return { enabled: true, databaseIds: [databaseId] };
-  if (databaseIds.length === 0 || databaseIds.includes(databaseId)) return null;
-  return { databaseIds: [...databaseIds, databaseId] };
+/** The changes that make a new database run on `offer`: its plugin takes it, and another engine that took it by itself lets go. */
+export function planEngineUpdates(plugins: Plugin[], offer: EngineOffer, databaseId: string): ElementUpdate[] {
+  const serving = plugins.filter((plugin) => plugin.installation.enabled && listElementIds(plugin.installation, "database").includes(databaseId));
+  const isOtherEngine = ({ manifest }: Plugin) => isEngine(manifest) && !(manifest.contributes?.persistence ?? []).some((entry) => entry.scope === offer.kind && entry.id === offer.id);
+  const kept = serving.filter((plugin) => !isOtherEngine(plugin)).map((plugin) => plugin.manifest.id);
+  return planElementUpdates(plugins, { type: "database", id: databaseId }, [...kept, offer.pluginId]);
 }

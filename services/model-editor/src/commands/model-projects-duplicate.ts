@@ -10,7 +10,6 @@ export function register(program: Command): void {
     .addHelpText('after', "\nOwners and admins may copy a project. Choose whether flows, variables, the repository and the members come along.")
     .requiredOption("--project <project>", "id of the project")
     .option("--name <name>", "name of the copy")
-    .option("--slug <slug>", "slug of the copy; made from its name when left out")
     .option("--description <description>", "description of the copy")
     .option("--variables <variables>", "which variables to copy: none, keys or values")
     .option("--repository", "copy the repository settings too")
@@ -21,7 +20,6 @@ export function register(program: Command): void {
       const args = {
       "project": options["project"],
       "name": options["name"],
-      "slug": options["slug"],
       "description": options["description"],
       "variables": options["variables"],
       "repository": options["repository"],
@@ -32,7 +30,7 @@ export function register(program: Command): void {
         await call({
         method: "POST",
         path: `/project-service/${encodeURIComponent(String(args["project"]))}/duplicate`,
-        body: { "name": args["name"], "slug": args["slug"], "description": args["description"], "variables": args["variables"], "repository": args["repository"], "members": args["members"], "flows": args["flows"] },
+        body: { "name": args["name"], "description": args["description"], "variables": args["variables"], "repository": args["repository"], "members": args["members"], "flows": args["flows"] },
       }),
       );
     });

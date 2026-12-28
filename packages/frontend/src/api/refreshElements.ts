@@ -25,6 +25,8 @@ export async function refreshElements(queryClient: QueryClient, projectId: strin
       qk.serviceDependencies(projectId),
       qk.flowPalette(projectId),
       qk.dataTypeReferences(projectId),
+      // A new element joins the plugins that have all others of its type.
+      qk.plugins(projectId),
     ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
     // exact: the canvas states share the prefix, and refetching one would reset an open canvas.
     queryClient.invalidateQueries({ queryKey: qk.flows(projectId), exact: true }),

@@ -36,11 +36,11 @@ function readForgeEnabled(ctx: PluginContext): boolean {
   return mergeConfig(info.manifest, reference?.configuration as never).options.forge !== false;
 }
 
-// The service's own setting first, then the project-wide option, then env.
+// The setting for the service, which falls back to the project's, then env.
 function deliveryModeOf(ctx: PluginContext): (workload: Workload) => DeliveryMode {
   const asMode = (value: unknown): DeliveryMode | undefined => (value === 'env' || value === 'file' ? value : undefined);
   return (workload) =>
-    asMode(ctx.serviceConfig[workload.serviceId]?.options.delivery) ?? asMode(ctx.config.options.delivery) ?? 'env';
+    asMode(ctx.configFor('service', workload.serviceId).options.delivery) ?? 'env';
 }
 
 /**

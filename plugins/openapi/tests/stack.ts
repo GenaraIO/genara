@@ -38,7 +38,7 @@ export const buildStack = (plugins: StackInput['plugins'], specData: NonNullable
   spec: stubSpec(),
   specData: {
     ...specData,
-    plugins: plugins.map(({ manifest }) => ({ id: manifest.id, version: manifest.version, enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] })),
+    plugins: plugins.map(({ manifest }) => ({ id: manifest.id, version: manifest.version, configuration: { options: {}, rules: {} } })),
   } as never,
 });
 

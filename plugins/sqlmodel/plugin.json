@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/sqlmodel",
-  "version": "1.21.0",
+  "version": "1.22.0",
   "displayName": "SQLModel",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -11,7 +11,7 @@
   "docsUrl": "https://sqlmodel.tiangolo.com/",
   "engines": {
     "genara": "^2.7.0",
-    "spec": "^13.0.0"
+    "spec": "^14.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [
@@ -24,6 +24,9 @@
   },
   "conflictsWith": [],
   "target": "service",
+  "appliesTo": [
+    "service"
+  ],
   "contributes": {
     "detect": {
       "files": [

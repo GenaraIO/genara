@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/usage",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "Usage",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -11,7 +11,7 @@
   "docsUrl": "https://usage.jdx.dev/spec/",
   "engines": {
     "genara": "^2.7.0",
-    "spec": "^13.0.0"
+    "spec": "^14.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [
@@ -21,7 +21,7 @@
     "services/*/tests/usage.test.ts"
   ],
   "dependencies": {
-    "genara/commander": ">=0.16.0 <1.0.0"
+    "genara/commander": ">=0.16.0 <0.23.0"
   },
   "extends": {},
   "compatibleWith": {},

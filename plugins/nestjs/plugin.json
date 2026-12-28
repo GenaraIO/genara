@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/nestjs",
-  "version": "0.22.0",
+  "version": "0.24.0",
   "displayName": "NestJS",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -10,7 +10,7 @@
   "category": "framework",
   "engines": {
     "genara": "^2.7.0",
-    "spec": "^13.0.0"
+    "spec": "^14.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [
@@ -37,9 +37,14 @@
     "genara/env-config"
   ],
   "target": "project",
-  "scope": ["service"],
+  "appliesTo": [
+    "service"
+  ],
   "contributes": {
-    "enforcesAccess": ["ROLE", "AUTHENTICATED"],
+    "enforcesAccess": [
+      "ROLE",
+      "AUTHENTICATED"
+    ],
     "runtime": {
       "language": "typescript",
       "detect": {

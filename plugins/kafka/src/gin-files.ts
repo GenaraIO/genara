@@ -311,10 +311,11 @@ github.com/twmb/franz-go v1.22.5/go.mod h1:Qu1uw7FWonC9hwynbBSSsoRY3C4m6PKqJw/CZ
 github.com/twmb/franz-go/pkg/kmsg v1.15.3 h1:fMxHkXdd2WvlwHQ08lpL+roFh0CY+Qd22Ksieur76Nc=
 github.com/twmb/franz-go/pkg/kmsg v1.15.3/go.mod h1:sGkGxKexpRLBThFHJLjjywcyfkK09qB/g+X+wFWZQ/A=`.split('\n');
 
-/** Puts each line where tidy sorts it. None of these modules is in the text yet, so the first letters decide. */
+/** Puts each line where tidy sorts it. One another plugin put there already, such as genara/nats, stays the only one. */
 function insertLines(text: string, additions: string[]): string {
   const lines = text.trimEnd().split('\n');
   for (const addition of additions) {
+    if (lines.includes(addition)) continue;
     const next = lines.findIndex((line) => line > addition);
     lines.splice(next === -1 ? lines.length : next, 0, addition);
   }

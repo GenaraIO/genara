@@ -10,21 +10,21 @@ import DeleteServiceDialog from "../DeleteServiceDialog/DeleteServiceDialog";
 import { Modal, Textbox, useModalDialog, useModalDraft } from "@/components/ui";
 import {
   PluginMark,
-  ServicePluginPicker,
-  appliesToServices,
+  PluginPicker,
   covers,
-  currentSelection,
   filterFrameworkPlugins,
   findServiceFramework,
+  listElementPlugins,
   listFrameworks,
+  listJoiningPlugins,
+  listSelection,
   pickDefaultFramework,
   readLanguage,
-  scopeUpdates,
-  servicePlugins,
-  usePluginMutations,
+  useElementPlugins,
+  useListedElements,
   usePlugins,
 } from "@/features/plugin";
-import { useServiceMutations, useServices } from "../../hooks";
+import { useServiceMutations } from "../../hooks";
 import { translate, useT } from "@/i18n";
 import { toast } from "@/store/toastStore";
 import { apiErrorMessage, apiFieldErrors } from "@/utils/apiError";
@@ -36,8 +36,8 @@ import { fieldLimits } from "@/utils/validation";
 
 const LIMITS = fieldLimits(createServiceSchema.shape);
 
-// Stands in for the id a new service gets; covers() only asks whether a plugin applies to all.
-const NEW_SERVICE_ID = "";
+// Stands in for the id a new service gets.
+const NEW_SERVICE_ID = "new";
 
 interface Props {
   projectId: string;
@@ -65,7 +65,6 @@ export default function ServiceModal({
   const isEdit = Boolean(service);
   const { create: createService, update: updateService } = useServiceMutations(projectId);
   const isSubmitting = createService.isPending || updateService.isPending;
-  const { data: existingServices = [] } = useServices(projectId);
   const buildPluginHref = useBuildPluginHref();
 
   const draft = useModalDraft(`service:${projectId}:${service?.id ?? `new:${initialName}`}`);
@@ -79,89 +78,39 @@ export default function ServiceModal({
 
   const { data: plugins = [], isPending: pluginsPending, isError: pluginsFailed } = usePlugins(projectId);
   const pluginStatus = pluginsFailed ? "unavailable" : pluginsPending ? "loading" : "ready";
-  const { update: updatePlugin } = usePluginMutations(projectId);
-  const scopedPlugins = servicePlugins(plugins);
-  const serviceId = service?.id ?? NEW_SERVICE_ID;
-  const otherServiceIds = existingServices.map((s) => s.id).filter((id) => id !== service?.id);
+  const elementPlugins = useElementPlugins(projectId);
+  const elements = useListedElements(projectId);
+  const servicePlugins = listElementPlugins(plugins, "service");
+  const newService = { type: "service" as const, id: NEW_SERVICE_ID };
 
   const frameworks = listFrameworks(plugins);
-  const initialFramework = service ? findServiceFramework(plugins, service.id)?.id : pickDefaultFramework(plugins);
+  const initialFramework = service ? findServiceFramework(plugins, service.id)?.id : pickDefaultFramework(plugins, listJoiningPlugins(plugins, newService, elements));
   // null until the user touches it: neither choice can be computed before the catalog answers.
   const [pickedFramework, setPickedFramework] = draft.field<string | null>("framework", null);
   const frameworkId = pickedFramework ?? initialFramework;
   const framework = frameworks.find((f) => f.id === frameworkId);
   const { pickable } = filterFrameworkPlugins(plugins, frameworkId);
   const [pickedPlugins, setPickedPlugins] = draft.field<string[] | null>("plugins", null);
-  const selectedPlugins = (pickedPlugins ?? currentSelection(scopedPlugins, service?.id)).filter((id) =>
-    pickable.some((plugin) => plugin.id === id),
-  );
+  const ownPlugins = service ? listSelection(servicePlugins, service.id) : listJoiningPlugins(plugins, newService, elements, frameworkId);
+  const selectedPlugins = (pickedPlugins ?? ownPlugins).filter((id) => pickable.some((plugin) => plugin.id === id));
 
   // An unchanged framework on an existing service leaves plugins the picker hides as they are.
-  const keepHidden = (candidate: string | undefined) =>
-    isEdit && candidate === initialFramework
-      ? scopedPlugins
-          .filter((p) => covers(p, serviceId) && !pickable.some((shown) => shown.id === p.id))
-          .map((p) => p.id)
+  const keepHidden = () =>
+    service && frameworkId === initialFramework
+      ? servicePlugins.filter((p) => covers(p, service.id) && !pickable.some((shown) => shown.id === p.id)).map((p) => p.id)
       : [];
-  const buildSelection = (candidate: string | undefined, picked: string[]) => {
-    const own = filterFrameworkPlugins(plugins, candidate);
-    return [
-      ...new Set([
-        ...(candidate ? [candidate] : []),
-        ...own.required,
-        ...picked.filter((id) => own.pickable.some((p) => p.id === id)),
-        ...keepHidden(candidate),
-      ]),
-    ];
-  };
-  const planScope = (candidate: string | undefined, id: string) =>
-    scopeUpdates({
-      plugins: scopedPlugins,
-      selected: buildSelection(candidate, selectedPlugins),
-      serviceId: id,
-      otherServiceIds,
-    });
-  const frameworkIds = frameworks.map((f) => f.id);
-  const blockedFrameworks = frameworks
-    .filter((f) => planScope(f.id, serviceId).blocked.some((id) => frameworkIds.includes(id)))
-    .map((f) => f.id);
+  const buildSelection = () => [
+    ...new Set([...(frameworkId ? [frameworkId] : []), ...filterFrameworkPlugins(plugins, frameworkId).required, ...selectedPlugins, ...keepHidden()]),
+  ];
 
   const t = useT("service");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  // A framework the project lacks is installed for this service only, its new hard dependencies too.
-  const installFramework = async (id: string) => {
-    if (!framework || framework.enabled) return;
-    const installed = await updatePlugin.mutateAsync({
-      pluginId: framework.id,
-      data: { enabled: true, serviceIds: [id] },
-    });
-    const pulled = (installed?.alsoEnabled ?? []).filter((dependency) =>
-      plugins.some((p) => p.manifest.id === dependency && appliesToServices(p.manifest)),
-    );
-    for (const dependency of pulled) {
-      await updatePlugin.mutateAsync({ pluginId: dependency, data: { serviceIds: [id] } });
-    }
-  };
-
-  // Needs the new service's id; a failure leaves the project's default scope, so report it.
-  const applyPluginScope = async (id: string) => {
-    const { updates } = planScope(frameworkId, id);
-    // Dropping the old framework first: the backend refuses two frameworks on one service, even for a moment.
-    const drops = updates.filter((update) => !update.serviceIds.includes(id));
-    const adds = updates.filter((update) => update.serviceIds.includes(id));
-
+  // Needs the new service's id; a failure leaves what the service got by itself, so report it.
+  const savePlugins = async (id: string) => {
+    if (pluginStatus !== "ready") return;
     try {
-      for (const update of drops) {
-        await updatePlugin.mutateAsync({ pluginId: update.pluginId, data: { serviceIds: update.serviceIds } });
-      }
-      await installFramework(id);
-      for (const update of adds) {
-        await updatePlugin.mutateAsync({
-          pluginId: update.pluginId,
-          data: { serviceIds: update.serviceIds },
-        });
-      }
+      await elementPlugins.save({ type: "service", id }, buildSelection());
     } catch (e) {
       toast.error(apiErrorMessage(e, "ERR_CLIENT_PLUGIN_SAVE_FAILED"));
     }
@@ -181,14 +130,14 @@ export default function ServiceModal({
             baseUrl: baseUrl.trim() || null,
           },
         });
-        await applyPluginScope(service.id);
+        await savePlugins(service.id);
       } else {
         const created = await createService.mutateAsync({
           name: name.trim(),
           description: description.trim() || undefined,
           baseUrl: baseUrl.trim() || undefined,
         });
-        await applyPluginScope(created.id);
+        await savePlugins(created.id);
         onCreated?.(created);
       }
       toast.success(translate("service", isEdit ? "toast.saved" : "toast.created", { name: name.trim() }));
@@ -271,17 +220,15 @@ export default function ServiceModal({
           <FrameworkPicker
             frameworks={frameworks}
             selected={frameworkId}
-            blocked={blockedFrameworks}
             status={pluginStatus}
             disabled={isSubmitting}
             buildPluginHref={buildPluginHref}
             onChange={setPickedFramework}
           />
 
-          <ServicePluginPicker
+          <PluginPicker
             plugins={pickable}
             selected={selectedPlugins}
-            otherServiceIds={otherServiceIds}
             status={pluginStatus}
             disabled={isSubmitting}
             title={

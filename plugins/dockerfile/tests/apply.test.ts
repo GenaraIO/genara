@@ -49,6 +49,7 @@ const prismaDouble: LoadedPlugin = {
     // A double writes whatever its test needs; the kernel checks ownedPaths since plugin-sdk 0.2.1.
     ownedPaths: ['**'],
     target: 'service',
+    appliesTo: ['service'],
   }),
   module: {
     apply: async (ctx) => {
@@ -156,8 +157,8 @@ describe('genara/dockerfile', () => {
     specData: {
       ...specData,
       plugins: [
-        { id: 'genara/nestjs', version: '1.18.0', enabled: true, serviceIds: ['s1'], configuration: {} },
-        { id: 'genara/fastapi', version: '1.2.0', enabled: true, serviceIds: ['s2'], configuration: {} },
+        { id: 'genara/nestjs', version: '1.18.0', configuration: {}, appliesTo: [{ type: 'service', id: 's1' }] },
+        { id: 'genara/fastapi', version: '1.2.0', configuration: {}, appliesTo: [{ type: 'service', id: 's2' }] },
       ],
     } as never,
   });
@@ -185,11 +186,11 @@ describe('genara/dockerfile', () => {
     expect(store.read('services/billing-api/.gitlab-ci.yml')).toContain(':build":');
   });
 
-  it('writes no Dockerfile for a service that no enabled framework plugin renders', async () => {
+  it('writes no Dockerfile for a service that no framework plugin renders', async () => {
     const store = new MemoryStore();
     const base = mixed();
-    const plugins = (base.specData as unknown as { plugins: { enabled: boolean }[] }).plugins;
-    plugins[1]!.enabled = false;
+    const plugins = (base.specData as unknown as { plugins: { appliesTo: unknown[] }[] }).plugins;
+    plugins[1]!.appliesTo = [];
     const result = await runStack(store, base);
     expect(result.errors).toEqual([]);
     expect(store.read('services/worker/Dockerfile')).toBeNull();

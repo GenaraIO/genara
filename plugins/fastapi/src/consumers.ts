@@ -8,13 +8,12 @@ import { writeDataType } from './routes.js';
 import { CLIENTS_PACKAGE, needsTokens } from './service-clients.js';
 import { describeWhole } from './values.js';
 
-const KAFKA = 'app.kafka';
 const TOKENS = `${CLIENTS_PACKAGE}.service_tokens`;
 
 /** The events the model leads to a handler or a function of this app, the oldest first. */
 const listReceived = (spec: PluginContext['specData'], calls: Calls): { id: string; name: string }[] =>
   sortByCreation(spec.events)
-    .filter(([id]) => findCallees(calls, `event:${id}`).some(({ kind }) => kind !== 'method'))
+    .filter(([id]) => calls.dependencies.some(({ broker }) => broker?.events.has(id)) && findCallees(calls, `event:${id}`).some(({ kind }) => kind !== 'method'))
     .map(([id, { name }]) => ({ id, name }));
 
 /**
@@ -31,16 +30,17 @@ export function renderConsumers(spec: PluginContext['specData'], calls: Calls, i
   const functionArguments = needed.has(calls.functionsDependency) ? buildFunctionsArguments(calls, fields) : [];
   for (const { dependency } of functionArguments) needed.add(dependency);
   const clients = calls.dependencies.filter((dependency) => dependency.client && needed.has(dependency));
-  const kafka = calls.dependencies.find((dependency) => needed.has(dependency) && !dependency.client && dependency !== calls.functionsDependency);
+  const senders = calls.dependencies.filter((dependency) => dependency.broker && needed.has(dependency));
 
   const taken = new Set(['consume_events', ...calls.dependencies.map(({ name }) => name)]);
-  const [consumer, http, issuer, tokens] = ['consumer', 'http', 'issuer', 'tokens'].map((name) => PYTHON.uniqueName(name, taken)) as [string, string, string, string];
+  const [http, issuer, tokens] = ['http', 'issuer', 'tokens'].map((name) => PYTHON.uniqueName(name, taken)) as [string, string, string];
+  const consumers = calls.dependencies.flatMap(({ name, broker }) => (broker && received.some(({ id }) => broker.events.has(id)) ? [{ ...broker, name: PYTHON.uniqueName(`${name}_consumer`, taken) }] : []));
   // Named over all events of the project: a connection renames none.
   const handlers = new Map(sortByCreation(spec.events).map(([id, { name }]) => [id, PYTHON.uniqueName(PYTHON.functionName(`handle ${name}`), taken)]));
   const file = createPythonWriter().declare(...taken, 'payload');
 
-  const parameters = [`${consumer}: ${file.use(KAFKA, 'Consumer')}`];
-  if (kafka) parameters.push(`${kafka.name}: ${kafka.write(file)}`);
+  const parameters = consumers.map(({ name, module }) => `${name}: ${file.use(module, 'Consumer')}`);
+  for (const sender of senders) parameters.push(`${sender.name}: ${sender.write(file)}`);
   if (clients.length > 0) parameters.push(`${http}: ${file.use(`${CLIENTS_PACKAGE}.service_client`, 'HttpClient')}`);
   const hasTokens = needsTokens(clients.map(({ client }) => client!));
   const useLifespan = (type: string, dependency = ''): string => `${file.use('typing', 'Annotated')}[${type}, ${file.use('fastapi', 'Depends')}(${dependency === '' ? '' : `${dependency}, `}scope="lifespan")]`;
@@ -67,15 +67,22 @@ export function renderConsumers(spec: PluginContext['specData'], calls: Calls, i
           nameRoute: ({ functionName }) => file.use('app.routes', functionName),
         });
       });
-      return [formatPythonString(name), type, handlers.get(id)!];
+      return { id, items: [formatPythonString(name), type, handlers.get(id)!] };
     });
 
-    const handler = file.use(KAFKA, 'EventHandler');
-    const one = subscriptions.map((items) => `${handler}(${items.join(', ')})`);
     file.line();
-    // Broken as ruff breaks it: an argument too long for a line of its own breaks once more.
-    file.wrap(`async with ${consumer}.run(`, one.map((text, index) => (text.length <= 111 ? text : wrapPythonCall(' '.repeat(8), `${handler}(`, subscriptions[index]!, ')').trimStart())), '):');
-    file.indent(() => void file.line('yield'));
+    const open = ([consumer, ...rest]: typeof consumers, depth: number): void => {
+      if (consumer === undefined) return void file.line('yield');
+      const handler = file.use(consumer.module, 'EventHandler');
+      const own = subscriptions.filter(({ id }) => consumer.events.has(id)).map(({ items }) => {
+        const text = `${handler}(${items.join(', ')})`;
+        // Broken as ruff breaks it: an argument too long for a line of its own breaks once more.
+        return text.length <= 119 - 4 * depth ? text : wrapPythonCall(' '.repeat(4 * depth), `${handler}(`, items, ')').trimStart();
+      });
+      file.wrap(`async with ${consumer.name}.run(`, own, '):');
+      file.indent(() => open(rest, depth + 1));
+    };
+    open(consumers, 2);
   });
   return file.toString();
 }

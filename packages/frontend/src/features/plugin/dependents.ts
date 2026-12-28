@@ -1,4 +1,17 @@
-import type { Plugin } from "./types";
+import type { Plugin, PluginManifest } from "./types";
+
+/** Every plugin `rootId` needs, directly or through another one. */
+export const collectDependencies = (byId: Map<string, PluginManifest>, rootId: string): Set<string> => {
+  const seen = new Set<string>();
+  const pending = Object.keys(byId.get(rootId)?.dependencies ?? {});
+  while (pending.length > 0) {
+    const id = pending.pop()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    pending.push(...Object.keys(byId.get(id)?.dependencies ?? {}));
+  }
+  return seen;
+};
 
 // Every enabled plugin that stops working once this one is off: directly, or through another such plugin.
 export function enabledDependentsOf(catalog: Plugin[], pluginId: string): Plugin[] {

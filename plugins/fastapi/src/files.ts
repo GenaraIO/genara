@@ -1,7 +1,6 @@
 import { HELPERS } from '@genara-io/plugin-sdk';
 import { formatPythonString, wrapPythonCall } from '@genara-io/plugin-sdk/declaration';
 import { describeTokens } from './access-control';
-import { describeAccess } from './route-access.js';
 import type { CheckVariable, ServiceCheck } from './service-check.js';
 import type { Spec } from './spec';
 
@@ -66,7 +65,11 @@ app.include_router(router)
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run("app.main:app", host="0.0.0.0", port=int(os.environ.get("PORT", "${DEFAULT_PORT}")))
+    uvicorn.run(
+        "app.main:app",
+        host=os.environ.get("HOST") or "0.0.0.0",
+        port=int(os.environ.get("PORT") or "${DEFAULT_PORT}"),
+    )
 `;
 };
 
@@ -80,61 +83,34 @@ venv/
 .mypy_cache/
 `;
 
-const CALLS = `
-A method the model connects with another one starts with a line per call. Where the caller has no value of the type a call
-asks for, the argument is missing and a type checker names it. The lines are yours: move them, use what they return, or
-take them out.
-`;
+// A space or a character the shell gives a meaning: the folder of such a name needs quotes.
+const NEEDS_QUOTES = /[^A-Za-z0-9_./-]/;
+const quotePath = (path: string): string => (NEEDS_QUOTES.test(path) ? `'${path.replaceAll("'", "'\\''")}'` : path);
 
-const EVENTS = `
-\`app/consumers.py\` hands each event this app receives to the methods the model connects it with. One whose
-method fails is logged and comes again, and the ones behind it wait. A message that is no JSON or does not fit its data
-type would fail each time: it is logged once, with its place and the names of the fields, and the next one follows.
-`;
-
-const describeFunctions = (functions: string[]): string => `
-## Functions
-
-The functions of the model are methods of the class \`Functions\` in \`app/functions.py\`. A handler takes it as a parameter:
-\`functions: Annotated[Functions, Depends()]\`. What a function needs itself goes into the constructor of the class.
-
-${functions.join('\n')}
-`;
-
-/** What else the app has: its functions, a line each, whether its methods call others, and whether events reach it. */
-export type AppNotes = { check?: ServiceCheck; clients?: string; functions?: string[]; hasCalls?: boolean; receivesEvents?: boolean };
-
-export function renderReadme(spec: Spec, serviceId: string, { check, clients = '', functions = [], hasCalls = false, receivesEvents = false }: AppNotes = {}): string {
+/** `README.md`: what the app is, how to run it and what its environment has to hold. The code says the rest. */
+export function renderReadme(spec: Spec, serviceId: string, { check, clients = '' }: { check?: ServiceCheck; clients?: string } = {}): string {
   const service = spec.services[serviceId]!;
-  const endpoints = Object.entries(spec.endpoints)
-    .filter(([, endpoint]) => endpoint.serviceId === serviceId)
-    .map(([id, endpoint]) => {
-      const access = check?.routes.get(id);
-      const head = `### ${endpoint.name}\n${endpoint.method} ${endpoint.path}${access ? `, ${describeAccess(access)}` : ''}`;
-      return endpoint.description ? `${head}\n\n${endpoint.description}` : head;
-    });
-
   return `# ${service.name}
-${service.description ?? ''}
-
+${service.description ? `\n${service.description}\n` : ''}
 ## Run
 
-- \`pip install -r requirements.txt\`
-- \`fastapi dev app/main.py\` — with reload
-- \`python -m app.main\` — on \`PORT\` (default ${DEFAULT_PORT})
-${hasCalls ? CALLS : ''}${receivesEvents ? EVENTS : ''}${check ? describeTokens(check) : ''}${clients}${functions.length > 0 ? describeFunctions(functions) : ''}
-## Endpoints
+\`\`\`sh
+cd ${quotePath(`services/${service.name}`)}
+pip install -r requirements.txt
+fastapi dev app/main.py   # with reload
+python -m app.main
+\`\`\`
 
-${endpoints.join('\n\n')}
-`;
+\`.env-example\` names the variables. The app listens on \`PORT\`, ${DEFAULT_PORT} without it, and on \`HOST\`, every address without it.
+${check ? describeTokens(check) : ''}${clients}`;
 }
 
 // A value dotenv reads back as written: letters, digits and the punctuation of paths and URLs, no spaces, quotes or #.
 const PLAIN_VALUE = /^[A-Za-z0-9_./:@%+,=-]*$/;
 
-/** `.env-example`: PORT first, then the service's variables by key, `missing` ones too; a secret has no value. */
+/** `.env-example`: PORT and HOST first, then the service's variables by key, `missing` ones too; a secret has no value. */
 export function renderEnvExample(spec: Spec, serviceId: string, missing: CheckVariable[] = []): string {
-  const entries = new Map<string, { description?: string; value: string }>([['PORT', { value: '' }]]);
+  const entries = new Map<string, { description?: string; value: string }>([['PORT', { value: '' }], ['HOST', { value: '' }]]);
 
   const fromModel = Object.values(spec.variableServiceAssociations)
     .filter((association) => association.serviceId === serviceId)

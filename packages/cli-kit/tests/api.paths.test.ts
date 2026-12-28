@@ -7,6 +7,7 @@ import {
   fetchProjects,
   fetchSync,
   login,
+  permissionRoot,
   pluginRoot,
   projectRoot,
   streamChanges,
@@ -40,6 +41,7 @@ afterEach(() => {
     'GENARA_CODEGEN_URL',
     'GENARA_PROJECT_URL',
     'GENARA_PLUGIN_URL',
+    'GENARA_PERMISSION_URL',
   ]) {
     delete process.env[key];
   }
@@ -60,6 +62,7 @@ describe('the service roots', () => {
     ['codegenRoot', codegenRoot, '/api/code-generator-service'],
     ['projectRoot', projectRoot, '/api/project-service'],
     ['pluginRoot', pluginRoot, '/api/plugin-service'],
+    ['permissionRoot', permissionRoot, '/api/permission-service'],
   ])('%s hangs under the api base by default', (_name, fn, suffix) => {
     expect(fn('https://app.genara.io')).toBe(`https://app.genara.io${suffix}`);
   });
@@ -71,6 +74,7 @@ describe('the service roots', () => {
     ['GENARA_CODEGEN_URL', codegenRoot],
     ['GENARA_PROJECT_URL', projectRoot],
     ['GENARA_PLUGIN_URL', pluginRoot],
+    ['GENARA_PERMISSION_URL', permissionRoot],
   ])('%s overrides it and loses a trailing slash', (key, fn) => {
     process.env[key] = 'http://localhost:3006/';
 

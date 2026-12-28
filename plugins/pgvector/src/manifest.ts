@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/pgvector',
-  version: '0.16.2',
+  version: '0.17.0',
   displayName: 'pgvector',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -12,7 +12,7 @@ export const manifestSource = defineManifest({
   vendor: 'Genara',
   category: 'infrastructure',
   docsUrl: 'https://github.com/pgvector/pgvector',
-  engines: { genara: '^2.7.0', spec: '^13.0.0' },
+  engines: { genara: '^2.7.0', spec: '^14.0.0' },
   main: 'src/apply.ts',
   ownedPaths: [
     'deployment-config/app/templates/tools-pgvector.yaml',
@@ -26,11 +26,11 @@ export const manifestSource = defineManifest({
     'genara/helm': '^1.30.0',
   },
   // Soft: the clients go into the NestJS apps; a project without NestJS still gets the tool.
-  extends: { 'genara/nestjs': '>=0.7.0 <0.23.0' },
+  extends: { 'genara/nestjs': '>=0.7.0 <0.25.0' },
   compatibleWith: {},
   conflictsWith: ['genara/pgvector-nestjs'],
   target: 'project',
-  scope: ['service', 'tool'],
+  appliesTo: ['service', 'externalTool'],
   contributes: {
     externalTool: {
       name: 'pgvector',

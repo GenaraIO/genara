@@ -66,11 +66,13 @@ test('what the lists of a project held is there as rows after the update, and no
   const rows = (sql: string) => read(process.env.PROJECT_DB_DATABASE_URL!, sql);
   expect(await rows('SELECT project_id, tag FROM project_tag ORDER BY tag')).toEqual([['p1', 'beta'], ['p1', 'web']]);
   expect(await rows('SELECT id, architecture FROM project ORDER BY id')).toEqual([['p1', 'monolith'], ['p2', 'microservice']]);
-  expect(await rows('SELECT plugin_installation_id, service_id FROM plugin_installation_service')).toEqual([['chosen', 'orders']]);
-  expect(await rows('SELECT plugin_installation_id, cron_job_id FROM plugin_installation_cron_job')).toEqual([['chosen', 'nightly']]);
-  expect(await rows('SELECT plugin_installation_id, database_id FROM plugin_installation_database')).toEqual([['chosen', 'main']]);
-  expect(await rows('SELECT plugin_installation_id, external_tool_id FROM plugin_installation_tool')).toEqual([['chosen', 'stripe']]);
-  // No row means "every service": what had chosen only services that are gone must not cover all of them now, so it is gone too.
+  // Spec 14 wrote out what an empty list meant: every service to `all` and `lost-job`, no database, job or tool.
+  expect(await rows('SELECT plugin_installation_id, element_type, element_id FROM plugin_installation_element ORDER BY 1, 2, 3')).toEqual([
+    ['all', 'service', 'billing'], ['all', 'service', 'orders'],
+    ['chosen', 'cronJob', 'nightly'], ['chosen', 'database', 'main'], ['chosen', 'externalTool', 'stripe'], ['chosen', 'service', 'orders'],
+    ['lost-job', 'service', 'billing'], ['lost-job', 'service', 'orders'],
+  ]);
+  // No row meant "every service" then: what had chosen only services that are gone must not cover all of them now, so it is gone too.
   expect(await rows('SELECT id FROM plugin_installation ORDER BY id')).toEqual([['all'], ['chosen'], ['lost-job']]);
   expect(await rows('SELECT rule_set_id, field_name FROM rule_set_suggestion ORDER BY field_name')).toEqual([['mail', 'email'], ['mail', 'mail']]);
   expect(await rows('SELECT workload_id, service_id FROM workload_service ORDER BY service_id')).toEqual([['core', 'billing'], ['core', 'orders']]);

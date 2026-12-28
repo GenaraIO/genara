@@ -1,19 +1,19 @@
 import { resolveKind, type ProjectSpecification } from '@genara-io/model';
 import type { AppliedPlugins } from './context.js';
+import { appliesTo } from './elements.js';
 
 /** A list type some installed persistence plugin offers for a database; `ref` is what a column stores in `listType`. */
 export type OfferedListType = { ref: string; pluginId: string; id: string; name: string; elementTypes: string[] };
 
-/** The list types the installed plugins offer for one database: those whose persistence scope matches its kind and whose installation serves it. */
+/** The list types the installed plugins offer for one database: those whose persistence scope matches its kind and that apply to it. */
 export function findListTypes(specData: ProjectSpecification, plugins: AppliedPlugins, databaseId: string): OfferedListType[] {
   const database = specData.databases?.[databaseId];
   if (!database) return [];
   const kind = resolveKind(database);
   return plugins.all().flatMap((plugin) => {
-    const scope = specData.plugins?.find((entry) => entry.id === plugin.id)?.databaseIds;
+    if (!appliesTo({ specData, plugins }, plugin.id, 'database', databaseId)) return [];
     return (plugin.manifest.contributes.persistence ?? [])
-      // A project-bound offer serves every database of its kind; a database-bound one only the chosen ones, none chosen meaning all.
-      .filter((offer) => offer.scope === kind && (offer.binding === 'project' || !scope?.length || scope.includes(databaseId)))
+      .filter((offer) => offer.scope === kind)
       .flatMap((offer) => offer.listTypes ?? [])
       // A column names the list type by the pin, which survives a namespace rename; without a pin (tests) the path stands in.
       .map((listType) => ({ ref: `${plugin.artifactId ?? plugin.id}/${listType.id}`, pluginId: plugin.id, id: listType.id, name: listType.name, elementTypes: listType.elementTypes }));

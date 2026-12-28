@@ -10,9 +10,6 @@ export class DuplicateProject {
   name?: string;
   @IsString()
   @ValidateIf((_object, value) => value !== undefined)
-  slug?: string;
-  @IsString()
-  @ValidateIf((_object, value) => value !== undefined)
   description?: string;
   @IsString()
   @ValidateIf((_object, value) => value !== undefined)

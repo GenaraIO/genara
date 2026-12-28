@@ -17,7 +17,7 @@ import {
   type ProjectRow,
 } from './support';
 import { cutElements } from './graph-support';
-import { dropServiceFromPlugins } from '../../modeling/plugin-scopes';
+import { copyElementPlugins, dropElementsFromPlugins, planElementJoin } from '../../modeling/plugin-elements';
 import { dropServiceFromWorkloads } from './workloads';
 
 const NOT_FOUND = 'ERR_SERVICE_NOT_FOUND';
@@ -46,6 +46,7 @@ async function createService(project: ProjectRow, request: ApiRequest): Promise<
   if (await db.service.findFirst({ where: { project_id: project.id, name }, select: { id: true } })) return conflict('name', 'ERR_SERVICE_NAME_EXISTS');
   if (await findBaseUrlClash(project.id, baseUrl)) return conflict('baseUrl', 'ERR_SERVICE_BASE_URL_EXISTS');
   const now = new Date();
+  const join = await planElementJoin(project.id);
   const row = await transact(async (tx) => {
     const service = await tx.service.create({
       data: { id: randomUUID(), project_id: project.id, name, description: description || null, base_url: baseUrl || null, created_at: now, updated_at: now },
@@ -57,6 +58,7 @@ async function createService(project: ProjectRow, request: ApiRequest): Promise<
         data: variables.map((variable) => ({ id: randomUUID(), project_id: project.id, service_id: service.id, variable_id: variable.id, created_at: now, updated_at: now })),
       });
     }
+    await join(tx, { type: 'service', id: service.id });
     recordVersion(tx, { projectId: project.id, entityType: 'SERVICE', entityId: service.id, entityName: name, action: 'CREATED', state: buildServiceView(service) });
     return service;
   });
@@ -120,7 +122,7 @@ async function deleteService(project: ProjectRow, id: string, request: ApiReques
     const functions = await tx.serviceFunction.findMany({ where: { service_id: id }, select: { id: true, name: true } });
     await cutElements(tx, project.id, [...endpoints.map((endpoint) => endpoint.id), ...functions.map((fn) => fn.id)]);
     await dropServiceFromWorkloads(tx, project.id, id);
-    await dropServiceFromPlugins(tx, project.id, id);
+    await dropElementsFromPlugins(tx, project.id, [id]);
     for (const endpoint of endpoints) {
       recordVersion(tx, { projectId: project.id, entityType: 'ENDPOINT', entityId: endpoint.id, entityName: endpoint.name, action: 'DELETED', state: null });
     }
@@ -155,6 +157,7 @@ async function duplicateService(project: ProjectRow, id: string): Promise<ApiRes
     const made = await tx.service.create({
       data: { id: randomUUID(), project_id: project.id, name, description: source.description, base_url: baseUrl, created_at: now, updated_at: now },
     });
+    await copyElementPlugins(tx, project.id, id, made.id);
     recordVersion(tx, { projectId: project.id, entityType: 'SERVICE', entityId: made.id, entityName: name, action: 'DUPLICATED', state: buildServiceView(made) });
     for (const endpoint of source.endpoint) {
       const endpointId = randomUUID();

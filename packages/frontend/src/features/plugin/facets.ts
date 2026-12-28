@@ -1,5 +1,7 @@
-import { collectDependencies, readLanguage } from "./frameworks";
-import { appliesToServices, isInstalled } from "./presentation";
+import { collectDependencies } from "./dependents";
+import { readLanguage } from "./frameworks";
+import { appliesToType } from "./elements";
+import { isInstalled } from "./presentation";
 import type { Plugin, PluginCategory, PluginManifest } from "./types";
 
 /** The filter keys, written after `#` in the search: `#lang:python`, `#fw:nestjs`, `#lib:prisma`. */
@@ -28,7 +30,7 @@ const isFramework = (manifest: PluginManifest) => manifest.category === "framewo
 
 // A library is something a service's code imports: Prisma, Zod, Pydantic, Kafka, ESLint.
 const isLibrary = (manifest: PluginManifest) =>
-  appliesToServices(manifest) &&
+  appliesToType(manifest, "service") &&
   manifest.category !== undefined &&
   LIBRARY_CATEGORIES.has(manifest.category);
 

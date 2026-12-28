@@ -39,7 +39,7 @@ const withTool = (arrows: boolean, configuration: Record<string, unknown> = {}, 
   const specData = structuredClone(MINI_SPEC) as unknown as Record<string, unknown>;
   specData.externalTools = { 't-vec': { ...stamps, id: 't-vec', name: 'vectors', description: 'Vector store' } };
   specData.plugins = [
-    { id: manifest.id, version: manifest.version, enabled: true, configuration: { options: configuration }, serviceIds: [], ...(chosen ? { toolIds: ['t-vec'] } : {}) },
+    { id: manifest.id, version: manifest.version, configuration: { options: configuration }, appliesTo: [{ type: 'service', id: 'svc-api' }, ...(chosen ? [{ type: 'externalTool', id: 't-vec' }] : [])] },
   ];
   if (arrows) {
     specData.connections = connectionsOf(

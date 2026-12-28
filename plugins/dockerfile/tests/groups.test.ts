@@ -23,7 +23,7 @@ const withGroups = (groups: { name: string; serviceIds: string[] }[]): Partial<P
   name: 'Billing',
   services: { s1: { id: 's1', name: 'billing-api' }, s2: { id: 's2', name: 'worker' }, s3: { id: 's3', name: 'web' } } as unknown as ProjectSpecification['services'],
   workloads: workloadsOf(groups),
-  plugins: [{ id: 'genara/nestjs', version: '0.2.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] }] as never,
+  plugins: [{ id: 'genara/nestjs', version: '0.2.0', configuration: { options: {}, rules: {} } }] as never,
 });
 
 const render = async (specData: Partial<ProjectSpecification>, nest = nestjs()): Promise<MemoryStore> => {

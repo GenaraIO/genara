@@ -21,6 +21,13 @@ describe('a field in short', () => {
     expect(expandField('code:STRING? nullable pattern=^a b$')).toEqual({ name: 'code', type: 'STRING', isRequired: false, isArray: false, isNullable: true, constraints: { pattern: '^a b$' } });
   });
 
+  it('refuses a rule behind a pattern, which would vanish in it (benchmark: unique was lost)', () => {
+    for (const rule of ['unique', 'min=1 unique', 'max=9', 'nullable', 'default=x', 'readonly', 'on-delete=cascade'])
+      expect(() => expandField(`code:STRING pattern=^[A-Z]+$ ${rule}`)).toThrow(/behind pattern= would be part of the pattern/);
+    for (const pattern of ['^a b$', '^a ?$', '^(min|max) x$', '^unique code$', '^x unique code$'])
+      expect(expandField(`code:STRING pattern=${pattern}`)).toMatchObject({ constraints: { pattern } });
+  });
+
   it('gives an object its defaults and reads its constraints alike (benchmark: isArray was asked for)', () => {
     expect(expandField({ name: 'title', type: 'STRING' })).toEqual({ name: 'title', type: 'STRING', ...field });
     expect(expandField({ name: 'n', type: 'INTEGER', constraints: { min: 1 } })).toMatchObject({ constraints: { minimum: 1 } });
@@ -94,6 +101,9 @@ describe('a table in short', () => {
     const defaults = (columns: unknown[]) => (expandTable({ columns }, []).columns as { default?: string }[]).map((column) => column.default);
     expect(defaults(['a:text default=open', "b:text default='x'", 'c:timestamptz default=now()', 'g:timestamptz default=now', 'd:integer default=0', 'e:boolean default=false', 'f:text? default=NULL'])).toEqual(["'open'", "'x'", 'now()', 'now()', '0', 'false', 'NULL']);
     expect(defaults([{ name: 'a', type: 'integer', default: 3 }])).toEqual(['3']);
+    // Two agents wrote it, one ended with the word 'unset' (benchmark).
+    expect(defaults(['a:text default=', "b:text default=''", 'c:text default=""', { name: 'd', type: 'text', default: '' }])).toEqual(["''", "''", "''", "''"]);
+    expect(() => defaults(['a:integer default='])).toThrow(/an empty default fits a text only/);
   });
 
   it('names the spelling a camelCase column needs, every one at once (benchmark)', () => {

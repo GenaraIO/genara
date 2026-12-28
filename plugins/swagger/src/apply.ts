@@ -1,4 +1,4 @@
-import { applyBootstrap, type AppUnit, buildAppUnits, definePlugin, HELPERS, inScope, inUnit, optionsFor, type PluginContext, referenceOf } from '@genara-io/plugin-sdk';
+import { appliesToUnit, applyBootstrap, type AppUnit, buildAppUnits, definePlugin, HELPERS, inUnit, optionsFor, type PluginContext } from '@genara-io/plugin-sdk';
 import { addImport } from './add-import.js';
 import { decorateControllers } from './decorate.js';
 
@@ -85,11 +85,8 @@ ${isChecked ? CHECKED_DOCUMENT : ''}  });
 
 export default definePlugin({
   async apply(ctx) {
-    const own = referenceOf(ctx, 'genara/swagger');
-    // Without a scope of its own it follows genara/nestjs: a service of another framework has no app to join.
-    const scope = own?.serviceIds?.length ? own.serviceIds : referenceOf(ctx, 'genara/nestjs')?.serviceIds;
     for (const unit of buildAppUnits(ctx)) {
-      if (!inScope(unit, scope)) continue;
+      if (!appliesToUnit(ctx, 'genara/swagger', unit)) continue;
       // One document per app: a service on its own keeps its description, a group is named after itself.
       const service = ctx.specData.services?.[unit.serviceIds[0]!];
       const name = unit.name;
@@ -103,7 +100,7 @@ export default definePlugin({
 
       // genara/nestjs writes this file into an app that asks its callers for a token.
       const isChecked = (await ctx.workspace.read(inUnit(unit, 'src/access-control/token.provider.ts'))) !== null;
-      await ctx.workspace.write(inUnit(unit, 'src/swagger.ts'), renderSetup(ctx, unit, name, description, optionsFor(ctx, own, unit).exposeUi, isChecked));
+      await ctx.workspace.write(inUnit(unit, 'src/swagger.ts'), renderSetup(ctx, unit, name, description, optionsFor(ctx, unit).exposeUi, isChecked));
 
       // Not gated: genara/nestjs rewrites package.json fresh every render (unconditional),
       // so re-merging the dependency has to happen every time too.

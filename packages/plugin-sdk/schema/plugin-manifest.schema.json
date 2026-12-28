@@ -306,18 +306,22 @@
       ],
       "description": "`service` runs once per service, `project` once per project."
     },
-    "scope": {
+    "appliesTo": {
+      "default": [],
       "type": "array",
       "items": {
         "type": "string",
         "enum": [
           "service",
+          "event",
           "database",
-          "job",
-          "tool"
+          "cronJob",
+          "externalTool",
+          "field"
         ]
       },
-      "description": "What the installation can be limited to: `service`, `database`, `job`, `tool`; empty offers nothing. Absent: derived from `target` and `contributes`."
+      "description": "The types of model element an installation can name: `service`, `event`, `database`, `cronJob`, `externalTool`, `field`. Absent or empty: the plugin serves the project as a whole. A plugin with `target: service` or a runtime needs `service`, one with `persistence` `database`, with `externalTool` `externalTool`, with `jobRuntimes` `cronJob`, with `messaging` `event`.",
+      "uniqueItems": true
     },
     "contributes": {
       "default": {},
@@ -1308,13 +1312,6 @@
                   "vector"
                 ]
               },
-              "binding": {
-                "type": "string",
-                "enum": [
-                  "project",
-                  "database"
-                ]
-              },
               "name": {
                 "type": "string",
                 "minLength": 1
@@ -1399,14 +1396,13 @@
             "required": [
               "id",
               "scope",
-              "binding",
               "name",
               "mark",
               "description"
             ],
             "additionalProperties": false
           },
-          "description": "What the plugin stores: a scope (relational, collection, keyvalue, vector), whether one installation serves the whole project or is scoped to chosen databases, the name and library shown in the picker, and the `listTypes` a column may hold. The spec names no engine; installing the plugin picks it."
+          "description": "What the plugin stores: a scope (relational, collection, keyvalue, vector), the name and library shown in the picker, and the `listTypes` a column may hold. The spec names no engine; installing the plugin picks it."
         },
         "jobRuntimes": {
           "maxItems": 10,
@@ -1429,9 +1425,6 @@
               },
               "description": {
                 "type": "string"
-              },
-              "default": {
-                "type": "boolean"
               }
             },
             "required": [
@@ -1442,7 +1435,7 @@
             ],
             "additionalProperties": false
           },
-          "description": "How the plugin runs a job of the spec, shown in the job picker. An installation is scoped to chosen jobs; `default: true` also runs every job nobody chose. The spec names no runtime; installing the plugin picks it."
+          "description": "How the plugin runs a job of the spec, shown in the job picker. The plugin runs the cron jobs it applies to."
         },
         "externalTool": {
           "type": "object",
@@ -1491,6 +1484,28 @@
           ],
           "additionalProperties": false,
           "description": "Marks the plugin as one for an external tool: the tool it is installed on, with the endpoints (by `key`) a workflow arrow may name. The tool itself is an entry of the spec with a name and a description only."
+        },
+        "messaging": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Za-z0-9]{1,39}$"
+            },
+            "variables": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]{0,99}$"
+              }
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "description": "Marks the plugin as a broker: it writes a client into every app that sends or receives an event it applies to. `name` names the client in code (`Kafka` for `KafkaService`), `variables` are the environment variables the client reads."
         },
         "runtime": {
           "type": "object",
@@ -1959,7 +1974,7 @@
             "kinds"
           ],
           "additionalProperties": false,
-          "description": "Turns on the deployment graph's database layout (workloads[].databases, graph.databases) for the databases of these kinds that the installation reaches: all of them, or its databaseIds."
+          "description": "Turns on the deployment graph's database layout (workloads[].databases, graph.databases) for the databases of these kinds that the plugin applies to."
         }
       },
       "additionalProperties": false,

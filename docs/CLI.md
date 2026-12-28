@@ -342,15 +342,20 @@ platform.
 
 ```sh
 genara install genara/nestjs                              # the latest version, with the plugins it depends on
-genara install genara/nestjs@0.13.0 --services orders     # a version and a scope
+genara install genara/nestjs@0.13.0 --services orders     # a version, and the services it renders
 genara install genara/prisma --databases shop
+genara install genara/nats --events OrderPlaced           # the broker of an event
 genara install genara/helm --config '{"replicas":2}'       # options; genara plugin show genara/helm lists them
 genara uninstall genara/swagger                           # with its settings and the plugins that build on it
 genara ls                                                 # what the project has installed
 ```
 
 `install` on an installed plugin changes it: the version and the options named now, the rest stays. Further options:
-`--cron-jobs`, `--tools`, `--service-config`, `--project`. `genara plugin list` shows the catalog.
+`--cron-jobs`, `--tools`, `--service-config`, `--project`.
+
+A plugin applies to the services, databases, events, cron jobs or tools it is given. A new one gets every element it can
+take. `--services` and the other flags name them instead. Each flag replaces the whole list of its kind.
+`genara plugin list` shows the catalog.
 
 `uninstall` deletes the settings too: installed again, the plugin starts from the defaults. The answer names the plugins
 removed with it in `alsoDisabled`.
@@ -696,5 +701,5 @@ project folder a command needs both. A project.json without `backend` predates i
 | `GENARA_EMAIL`, `GENARA_PASSWORD` | Used by `login --password`. |
 | `NO_COLOR` | Plain text. |
 
-For a local platform stack, `GENARA_AUTH_URL`, `GENARA_PROJECT_URL`, `GENARA_CODEGEN_URL`
-and `GENARA_PLUGIN_URL` point each backend at its own address.
+For a local platform stack, `GENARA_AUTH_URL`, `GENARA_PROJECT_URL`, `GENARA_CODEGEN_URL`,
+`GENARA_PLUGIN_URL` and `GENARA_PERMISSION_URL` point each backend at its own address.

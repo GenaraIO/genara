@@ -4,6 +4,7 @@ import { recordVersion, transact } from '../../history';
 import { buildCronJobView } from '../../modeling/views';
 import { createCronJobSchema, updateCronJobSchema } from '../../schemas/cron-job';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
+import { planElementJoin } from '../../modeling/plugin-elements';
 import { cutElements } from './graph-support';
 import { failure, readConnectedCanDelete, refuseConnectedDelete, validateBody, type ProjectRow } from './support';
 
@@ -21,8 +22,10 @@ async function createCronJob(project: ProjectRow, request: ApiRequest): Promise<
   const { name, description, schedule, timezone } = parsed.value;
   if (await findNameClash(project.id, name)) return failure(409, NAME_EXISTS);
   const now = new Date();
+  const join = await planElementJoin(project.id);
   const row = await transact(async (tx) => {
     const cronJob = await tx.cronJob.create({ data: { id: randomUUID(), project_id: project.id, name, description: description || null, schedule, timezone, created_at: now, updated_at: now } });
+    await join(tx, { type: 'cronJob', id: cronJob.id });
     recordVersion(tx, { projectId: project.id, entityType: 'CRON_JOB', entityId: cronJob.id, entityName: name, action: 'CREATED', state: buildCronJobView(cronJob) });
     return cronJob;
   });

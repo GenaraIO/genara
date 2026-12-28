@@ -115,9 +115,11 @@ What only the local program needs of a project: finding it by its short name, ch
 | GET | `/:projectId/export/plan` | — | 200 STRING |
 | GET | `/:projectId/export/runs` | — | 200 RunRecord[] |
 | GET | `/:projectId/export/runs/:runId` | — | 200 RunRecord |
-| PUT | `/:projectId/slug` | ChangeProjectSlug | 200 GetProjectResponse |
+| PUT | `/:projectId/slug` | ChangeProjectSlug | 200 ProjectSlugRef |
+| GET | `/:projectId/slug-availability` | — | 200 SlugAvailability |
 | GET | `/by-slug/:slug` | — | 200 ProjectSlugRef |
 | GET | `/defaults` | — | 200 ProjectDefaults |
+| GET | `/slugs` | — | 200 ProjectSlugRef[] |
 
 ### project-service
 
@@ -236,7 +238,6 @@ The specification of a project and its meta information: name, search, plugin in
 | PATCH | `/:projectId/services/:serviceId/endpoints/:id` | UpdateEndpoint | 200 EndpointView |
 | GET | `/:projectId/services/:serviceId/endpoints/:id/can-delete` | — | 200 CanDelete |
 | GET | `/:projectId/services/:serviceId/endpoints/:id/lineage` | — | 200 FlowView[] |
-| GET | `/:projectId/slug-availability` | — | 200 SlugAvailability |
 | GET | `/:projectId/tables` | — | 200 TableView[] |
 | POST | `/:projectId/tables` | CreateTable | 201 TableView |
 | DELETE | `/:projectId/tables/:id` | — | 200 TableView |
@@ -831,7 +832,6 @@ Source: services/project-service/src/dto/create-project.dto.ts
 | description | STRING | no |
 | name | STRING | yes |
 | organizationId | STRING | no |
-| slug | STRING | yes |
 | template | STRING | no |
 
 ### CreateProjectResponse
@@ -845,7 +845,6 @@ Source: services/project-service/src/dto/create-project.dto.ts
 | description | STRING | no |
 | id | STRING | yes |
 | name | STRING | yes |
-| slug | STRING | yes |
 | tags | STRING[] | yes |
 | updatedAt | STRING | yes |
 
@@ -1180,7 +1179,6 @@ The copy of a project.
 | description | STRING | yes |
 | id | STRING | yes |
 | name | STRING | yes |
-| slug | STRING | yes |
 | tags | STRING[] | yes |
 | updatedAt | DATE | yes |
 
@@ -1195,7 +1193,6 @@ what DuplicateProject takes as its request body
 | members | BOOLEAN | no |
 | name | STRING | no |
 | repository | BOOLEAN | no |
-| slug | STRING | no |
 | variables | STRING | no |
 
 ### EdgeView
@@ -1528,7 +1525,6 @@ Source: services/project-service/src/dto/find-project.dto.ts
 | name | STRING | yes |
 | pluginIds | STRING[] | yes |
 | serviceCount | INTEGER | yes |
-| slug | STRING | yes |
 | tags | STRING[] | yes |
 | updatedAt | STRING | yes |
 
@@ -1760,7 +1756,6 @@ Source: services/project-service/src/dto/get-project.dto.ts
 | description | STRING | no |
 | id | STRING | yes |
 | name | STRING | yes |
-| slug | STRING | yes |
 | tags | STRING[] | yes |
 | updatedAt | STRING | yes |
 
@@ -2097,6 +2092,16 @@ What genara plugin dev takes: the plugins in development, the specification, the
 | port | STRING | no |
 | spec | STRING | no |
 
+### PluginElement
+
+An element of the project a plugin applies to, with what the plugin does differently for it.
+
+| Field | Type | Required |
+| --- | --- | --- |
+| config | UNKNOWN | no |
+| id | STRING | yes |
+| type | STRING | yes |
+
 ### PluginInstallation
 
 An installed plugin after a change, with the plugins that were installed with it.
@@ -2104,16 +2109,11 @@ An installed plugin after a change, with the plugins that were installed with it
 | Field | Type | Required |
 | --- | --- | --- |
 | alsoEnabled | STRING[] | no |
+| appliesTo | PluginElement[] | yes |
 | config | UpdatePluginConfig | yes |
-| cronJobIds | STRING[] | yes |
-| databaseIds | STRING[] | yes |
 | enabled | BOOLEAN | yes |
 | pluginId | STRING | yes |
 | pluginPath | STRING | no |
-| refinements | PluginRefinement[] | no |
-| serviceConfig | UNKNOWN | no |
-| serviceIds | STRING[] | yes |
-| toolIds | STRING[] | yes |
 | updatedAt | STRING | no |
 | version | STRING | yes |
 
@@ -2123,13 +2123,13 @@ Prisma row PluginInstallation; config is a Json column, empty serviceIds means a
 
 | Field | Type | Required |
 | --- | --- | --- |
+| appliesTo | PluginElement[] | yes |
 | config | UNKNOWN | yes |
 | createdAt | STRING | yes |
 | enabled | BOOLEAN | yes |
 | id | STRING | yes |
 | pluginId | STRING | yes |
 | projectId | STRING | yes |
-| serviceIds | STRING[] | yes |
 | updatedAt | STRING | yes |
 | version | STRING | yes |
 
@@ -2215,15 +2215,6 @@ Source: services/project-service/src/plugins/dto/plugin-params.dto.ts
 | name | STRING | yes |
 | namespace | STRING | yes |
 | projectId | STRING | yes |
-
-### PluginRefinement
-
-A field the plugin gives a narrower type.
-
-| Field | Type | Required |
-| --- | --- | --- |
-| fieldId | STRING | yes |
-| type | STRING | yes |
 
 ### PluginRule
 
@@ -2791,16 +2782,11 @@ Return type, derived by the TypeScript compiler from services/project-service
 
 | Field | Type | Required |
 | --- | --- | --- |
+| appliesTo | PluginElement[] | yes |
 | config | UpdatePluginConfig | yes |
-| cronJobIds | STRING[] | yes |
-| databaseIds | STRING[] | yes |
 | enabled | BOOLEAN | yes |
 | pluginId | STRING | yes |
 | pluginPath | STRING | no |
-| refinements | PluginRefinement[] | no |
-| serviceConfig | UNKNOWN | no |
-| serviceIds | STRING[] | yes |
-| toolIds | STRING[] | yes |
 | updatedAt | STRING | yes |
 | version | STRING | yes |
 
@@ -3103,14 +3089,10 @@ Source: services/project-service/src/plugins/dto/update-plugin.dto.ts
 | Field | Type | Required |
 | --- | --- | --- |
 | alsoDisable | STRING[] | no |
+| appliesTo | PluginElement[] | no |
 | config | UpdatePluginConfig | no |
-| cronJobIds | STRING[] | no |
-| databaseIds | STRING[] | no |
 | enabled | BOOLEAN | no |
 | keep | STRING[] | no |
-| serviceConfig | UNKNOWN | no |
-| serviceIds | STRING[] | no |
-| toolIds | STRING[] | no |
 | version | STRING | no |
 
 ### UpdatePluginConfig
@@ -3143,7 +3125,6 @@ Source: services/project-service/src/dto/update-project.dto.ts
 | description | STRING | no |
 | id | STRING | yes |
 | name | STRING | yes |
-| slug | STRING | yes |
 | tags | STRING[] | yes |
 | updatedAt | STRING | yes |
 

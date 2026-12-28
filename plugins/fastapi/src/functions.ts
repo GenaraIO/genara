@@ -94,9 +94,3 @@ export function renderFunctions(calls: Calls): string {
   });
   return file.toString();
 }
-
-/** One line of the README: the function by its name in the model, the method, what it returns and the description. */
-export function describeFunction(entry: ServiceFunction): string {
-  const { parameters, returns } = describeHead(entry, (type) => (type.isPredefined ? (writeDataType(type, createPythonWriter()) ?? 'Any') : PYTHON.typeName(type.name)));
-  return `- function "${entry.name}": \`${entry.method}(${parameters.join(', ')})\` returns ${entry.output ? `\`${returns}\`` : 'nothing'}${entry.description ? `. ${entry.description}` : ''}`;
-}

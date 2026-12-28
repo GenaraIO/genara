@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { workloadsOf } from '@genara-io/plugin-testing';
 import { type Issuer, startIssuer } from '@genara/nestjs/tests/access-cases';
+import { buildClientSpec } from '@genara/nestjs/tests/client-fixture';
 import { buildDocumentSpec } from './document-fixture';
 import { CATALOG_ROUTES, DOCUMENT_PATHS, findErrors, listLeaks, listRoutes, ORDERS_ROUTES, ORDERS_TYPES, readDocument, readTypes, REFUSED_TOKENS } from './document-cases';
 import { type RunningApp, startNestApp } from './nest-app';
@@ -37,6 +38,12 @@ describe('genara/openapi in NestJS apps', () => {
     spec.dataTypes['dt-line']!.declarationStyle = 'interface';
     const { log } = await render([...NEST, OPENAPI], spec);
     expect(log.filter((line) => line.includes('API document'))).toEqual(['warn: orders: the API document lacks the fields of order-line, since NestJS reads them off classes only; the style of genara/class-validator writes classes']);
+  });
+
+  it('says nothing of the types an app only has in its calls to other services', async () => {
+    const { store, log } = await render([...NEST, OPENAPI], buildClientSpec());
+    expect(store.read('services/Billing Service/src/dto/shipment.dto.ts')).toContain('export interface Shipment');
+    expect(log.filter((line) => line.includes('API document'))).toEqual([]);
   });
 
   it('gives the services of a workload one document', async () => {

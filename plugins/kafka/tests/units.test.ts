@@ -17,7 +17,7 @@ const load = (raw: unknown): PluginManifestV2 => {
 const manifest = load(manifestJson);
 
 // MONEY field wanted by genara/extended-types is out of scope here: the apps are what counts.
-const withGroups = (groups: { name: string; serviceIds: string[] }[], scope: string[] = []) => {
+const withGroups = (groups: { name: string; serviceIds: string[] }[], events: string[] = ['ev-done']) => {
   const spec = structuredClone(threeServiceSpec());
   delete (spec.endpointResponseDataTypeAssociations as Record<string, unknown>)['era-4'];
   return {
@@ -27,8 +27,8 @@ const withGroups = (groups: { name: string; serviceIds: string[] }[], scope: str
     connections: { ...spec.connections, ...connectionsOf([ep('e-2'), ev('ev-done')], [ep('e-refresh'), ev('ev-done')], [ep('e-web'), ev('ev-done')]) },
     workloads: workloadsOf(groups),
     plugins: [
-      { id: 'genara/nestjs', version: '0.2.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
-      { id: manifest.id, version: manifest.version, enabled: true, configuration: { options: {}, rules: {} }, serviceIds: scope },
+      { id: 'genara/nestjs', version: '0.2.0', configuration: { options: {}, rules: {} } },
+      { id: manifest.id, version: manifest.version, configuration: { options: {}, rules: {} }, appliesTo: events.map((id) => ({ type: 'event', id })) },
     ],
   } as never;
 };
@@ -62,9 +62,8 @@ describe('genara/kafka next to groups of services', () => {
     expect(store.read('src/kafka.service.ts')).toBeNull();
   });
 
-  it('leaves the apps outside its scope alone', async () => {
-    const store = await render(withGroups([], ['svc-web']));
-    expect(store.read('services/web-frontend/src/kafka.service.ts')).not.toBeNull();
-    expect(store.read('services/billing-api/src/kafka.service.ts')).toBeNull();
+  it('writes nothing for an event another plugin carries', async () => {
+    const store = await render(withGroups([], []));
+    expect(store.list().filter((path) => path.includes('kafka'))).toEqual([]);
   });
 });

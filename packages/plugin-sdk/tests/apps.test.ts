@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import type { ProjectSpecification } from '@genara-io/model';
 import type { PluginContext } from '../src/context.js';
-import { buildAppGraph, buildAppUnits, buildDatabaseFiles, ciFileOf, inScope, inUnit, mergeDatabaseFiles, optionsFor } from '../src/apps.js';
+import { buildAppGraph, buildAppUnits, appliesToUnit, buildDatabaseFiles, ciFileOf, inUnit, mergeDatabaseFiles, optionsFor } from '../src/apps.js';
 import { collectLinks, mapToolEdges, mergeUses } from '../src/apps.js';
 import { buildGraph } from '../src/graph.js';
-import { connectionsOf, cron, ep, fn, withDatabase } from './fixtures/spec-helpers.js';
+import { connectionsOf, cron, ep, fn, install, withDatabase } from './fixtures/spec-helpers.js';
 import { MINI_SPEC } from './fixtures/mini-spec.js';
 
 const now = new Date('2026-01-01T00:00:00.000Z');
@@ -34,13 +34,13 @@ function threeServices(groups: { name: string; serviceIds: string[] }[], extra: 
     workloads: workloadsOf(groups),
     variables: {},
     variableServiceAssociations: {},
-    plugins: [{ id: 'genara/nestjs', version: '0.2.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] }],
+    plugins: [install('genara/nestjs', { service: ['svc-web', 'svc-api', 'svc-rep'] })],
     ...extra,
   } as unknown as ProjectSpecification;
   return {
     specData,
     config: { options: {}, rules: {} },
-    serviceConfig: {},
+    configFor: () => ({ options: {}, rules: {} }),
     plugins: { has: () => false, get: (id: string) => (id === 'genara/nestjs' ? ({ id, manifest: nestjsManifest } as never) : undefined), all: () => [] },
     workspace: {} as PluginContext['workspace'],
     spec: {} as PluginContext['spec'],
@@ -61,10 +61,17 @@ describe('buildAppUnits', () => {
     ]);
   });
 
-  it('keeps a workload to the services genara/nestjs is scoped to, and drops one left empty', () => {
+  it('keeps a workload to the services genara/nestjs applies to, and drops one left empty', () => {
     const ctx = threeServices([{ name: 'core', serviceIds: ['svc-api', 'svc-rep'] }, { name: 'edge', serviceIds: ['svc-web', 'svc-gone'] }]);
-    const scoped = { ...ctx, specData: { ...ctx.specData, plugins: [{ id: 'genara/nestjs', version: '0.2.0', enabled: true, configuration: {}, serviceIds: ['svc-api'] }] } } as PluginContext;
+    const scoped = { ...ctx, specData: { ...ctx.specData, plugins: [install('genara/nestjs', { service: ['svc-api'] })] } };
     expect(buildAppUnits(scoped).map((unit) => [unit.name, unit.serviceIds])).toEqual([['core', ['svc-api']], ['reporting', ['svc-rep']], ['web-frontend', ['svc-web']]]);
+  });
+
+  it('keeps every member of a workload in a project without genara/nestjs, and none when it applies to no service', () => {
+    const ctx = threeServices([{ name: 'core', serviceIds: ['svc-api', 'svc-rep'] }]);
+    const namesWith = (plugins: ProjectSpecification['plugins']) => buildAppUnits({ ...ctx, specData: { ...ctx.specData, plugins } }).map((unit) => unit.name);
+    expect(namesWith([])).toEqual(['core', 'web-frontend']);
+    expect(namesWith([install('genara/nestjs')])).toEqual(['billing-api', 'reporting', 'web-frontend']);
   });
 });
 
@@ -172,25 +179,28 @@ describe('mapToolEdges', () => {
   });
 });
 
-describe('ciFileOf, inUnit, inScope and optionsFor', () => {
+describe('ciFileOf, inUnit, appliesToUnit and optionsFor', () => {
   it('puts the pipeline and the files of an app in its folder', () => {
     expect(ciFileOf({ dir: 'services/api' })).toBe('services/api/.gitlab-ci.yml');
     expect(inUnit({ dir: 'services/api' }, 'src/main.ts')).toBe('services/api/src/main.ts');
   });
 
-  it('takes an app into a scope when the scope is empty or names one of its services', () => {
-    const core = { name: 'core', dir: 'services/core', serviceIds: ['svc-api', 'svc-rep'], grouped: true };
-    expect(inScope(core, undefined)).toBe(true);
-    expect(inScope(core, [])).toBe(true);
-    expect(inScope(core, ['svc-rep'])).toBe(true);
-    expect(inScope(core, ['svc-web'])).toBe(false);
+  it('applies a plugin to an app when it applies to one of its services', () => {
+    const core = { serviceIds: ['svc-api', 'svc-rep'] };
+    const applies = (ids: string[]) => {
+      const ctx = threeServices([]);
+      return appliesToUnit({ ...ctx, specData: { ...ctx.specData, plugins: [install('genara/zod', { service: ids })] } }, 'genara/zod', core);
+    };
+    expect(applies(['svc-rep'])).toBe(true);
+    expect(applies(['svc-web'])).toBe(false);
+    expect(applies([])).toBe(false);
   });
 
-  it('lays the override of its service over the project options for an app on its own, never for a workload of several', () => {
-    const own = { id: 'genara/x', serviceConfiguration: { 'svc-api': { options: { port: 4000 } } } };
-    const ctx = { config: { options: { port: 3000, debug: true }, rules: {} } };
-    expect(optionsFor(ctx, own, { name: 'billing-api', dir: 'services/billing-api', serviceIds: ['svc-api'], grouped: false })).toEqual({ port: 4000, debug: true });
-    expect(optionsFor(ctx, own, { name: 'core', dir: 'services/core', serviceIds: ['svc-api'], grouped: true })).toEqual({ port: 3000, debug: true });
+  it('takes the options of its service for an app on its own, the ones of the project for a workload of several', () => {
+    const configFor = (type: string, id: string) => ({ options: { port: type === 'service' && id === 'svc-api' ? 4000 : 0 }, rules: {} });
+    const ctx = { config: { options: { port: 3000 }, rules: {} }, configFor };
+    expect(optionsFor(ctx, { name: 'billing-api', dir: 'services/billing-api', serviceIds: ['svc-api'], grouped: false })).toEqual({ port: 4000 });
+    expect(optionsFor(ctx, { name: 'core', dir: 'services/core', serviceIds: ['svc-api'], grouped: true })).toEqual({ port: 3000 });
   });
 });
 
@@ -217,7 +227,8 @@ describe('buildDatabaseFiles', () => {
   const sqliteManifest = { id: 'genara/sqlite', contributes: { options: [{ key: 'groups', label: 'Files', kind: 'groups', of: 'databases', default: [], maxGroups: 5 }] } };
   const database = (name: string, engine = 'postgresql') => ({ ...stamps, name, engine });
   const filesOf = (groups: unknown[], databases: Record<string, unknown> = { d1: database('orders'), d2: database('users'), d3: database('events', 'mongodb') }, kind?: 'collection') => {
-    const ctx = threeServices([], { databases, connections: {}, tables: {}, functions: {}, plugins: [{ id: 'genara/sqlite', version: '0.1.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] }] } as never);
+    const configuration = { options: { groups }, rules: {} };
+    const ctx = threeServices([], { databases, connections: {}, tables: {}, functions: {}, plugins: [install('genara/sqlite', { database: Object.keys(databases) }, { configuration })] } as never);
     const plugins = { ...ctx.plugins, get: (id: string) => (id === 'genara/sqlite' ? ({ id, manifest: sqliteManifest } as never) : undefined) };
     return buildDatabaseFiles({ specData: ctx.specData, plugins }, 'genara/sqlite', kind);
   };
@@ -245,7 +256,9 @@ describe('buildDatabaseFiles', () => {
 
   it('names a service once per file, at the highest level any of its databases grants', () => {
     const spec = withDatabase(withDatabase(withDatabase(structuredClone(MINI_SPEC), 'svc-api', 'orders', 'read'), 'svc-api', 'users'), 'svc-api', 'audit', 'read');
-    const specData = { ...spec, plugins: [{ id: 'genara/sqlite', version: '0.1.0', enabled: true, configuration: { options: { groups: [{ name: 'shop', databaseIds: ['db-orders', 'db-users', 'db-audit'] }] }, rules: {} }, serviceIds: [] }] } as unknown as ProjectSpecification;
+    const databaseIds = ['db-orders', 'db-users', 'db-audit'];
+    const configuration = { options: { groups: [{ name: 'shop', databaseIds }] }, rules: {} };
+    const specData: ProjectSpecification = { ...spec, plugins: [install('genara/sqlite', { database: databaseIds }, { configuration })] };
     const plugins = { has: () => false, all: () => [], get: (id: string) => (id === 'genara/sqlite' ? ({ id, manifest: sqliteManifest } as never) : undefined) };
     expect(buildDatabaseFiles({ specData, plugins }, 'genara/sqlite')).toEqual([
       { name: 'shop', databaseIds: ['db-orders', 'db-users', 'db-audit'], members: ['audit', 'orders', 'users'], services: [{ serviceId: 'svc-api', name: 'billing-api', level: 'readwrite' }] },
@@ -314,13 +327,13 @@ describe('database members by app', () => {
     const specData = {
       ...spec,
       workloads: workloadsOf([{ name: 'core', serviceIds: ['svc-api', 'svc-mail'] }]),
-      plugins: [{ id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] }],
+      plugins: [install('genara/nestjs', { service: ['svc-api', 'svc-mail'] })],
     } as unknown as ProjectSpecification;
     const nestjs = { id: 'genara/nestjs', version: '0.7.0', manifest: nestjsManifest };
     return {
       specData,
       config: { options: {}, rules: {} },
-      serviceConfig: {},
+      configFor: () => ({ options: {}, rules: {} }),
       plugins: { has: (id: string) => id === 'genara/databases', get: (id: string) => (id === 'genara/nestjs' ? (nestjs as never) : undefined), all: () => [] },
       workspace: {} as PluginContext['workspace'],
       spec: {} as PluginContext['spec'],

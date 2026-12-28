@@ -29,8 +29,8 @@ const withGroups = (groups: { name: string; serviceIds: string[] }[], scope: str
     ...spec,
     workloads: workloadsOf(groups),
     plugins: [
-      { id: 'genara/nestjs', version: '0.2.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
-      { id: manifest.id, version: manifest.version, enabled: true, configuration: { options: {}, rules: {} }, serviceIds: scope },
+      { id: 'genara/nestjs', version: '0.2.0', configuration: { options: {}, rules: {} } },
+      { id: manifest.id, version: manifest.version, configuration: { options: {}, rules: {} }, ...(scope.length > 0 ? { appliesTo: scope.map((id) => ({ type: 'service', id })) } : {}) },
     ],
   } as never;
 };

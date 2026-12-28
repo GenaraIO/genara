@@ -23,6 +23,7 @@ const source = {
   vendor: 'Genara',
   engines: { genara: '^2.0.0' },
   main: 'src/apply.ts',
+  appliesTo: ['service' as const],
 };
 
 const roots: string[] = [];

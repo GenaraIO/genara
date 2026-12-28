@@ -28,6 +28,9 @@ function resourceOfKey(key: string): string | undefined {
   return undefined;
 }
 
+/** The resource of each element a plugin applies to; a field is named by its id only. */
+const ELEMENT_RESOURCES: Record<string, string> = { service: 'services', event: 'events', database: 'databases', cronJob: 'cron-jobs', externalTool: 'external-tools' };
+
 /** Query keys that hold the id of a named entry: `functions list --service orders`, `connections list --flow checkout`. */
 const QUERY_RESOURCES: Record<string, string> = { serviceId: 'services', flow: 'flows', flowId: 'flows' };
 
@@ -98,6 +101,8 @@ async function resolveBody(body: unknown, resolver: NameResolver, depth = 0, par
     else if (resource && Array.isArray(value)) out[key] = await Promise.all(value.map((item) => (typeof item === 'string' ? resolver.idOf(resource, item) : item)));
     else out[key] = await resolveBody(value, resolver, depth + 1, key);
   }
+  const element = parent === 'appliesTo' && typeof out.type === 'string' ? ELEMENT_RESOURCES[out.type] : undefined;
+  if (element && typeof out.id === 'string') out.id = await resolver.idOf(element, out.id);
   // No data type of that name: `status:OrderStatus` may name an enum.
   if (parent === 'fields' && out.enumId === undefined && typeof out.type === 'string') Object.assign(out, await resolver.enumTypeOf(out.type));
   return out;

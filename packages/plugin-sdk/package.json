@@ -1,6 +1,6 @@
 {
   "name": "@genara-io/plugin-sdk",
-  "version": "0.15.1",
+  "version": "0.16.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/GenaraIO/genara.git",
@@ -28,6 +28,10 @@
       "types": "./dist/declaration/index.d.ts",
       "default": "./dist/declaration/index.js"
     },
+    "./element-rules": {
+      "types": "./dist/element-rules.d.ts",
+      "default": "./dist/element-rules.js"
+    },
     "./writer": {
       "types": "./dist/writer/index.d.ts",
       "default": "./dist/writer/index.js"
@@ -43,7 +47,7 @@
     "test:watch": "bun test --watch",
     "lint": "eslint src tests",
     "lint:ci": "eslint src tests",
-    "build": "bunup src/index.ts src/declaration/index.ts src/writer/index.ts src/manifest-file.ts --format esm --dts --no-splitting",
+    "build": "bunup src/index.ts src/declaration/index.ts src/element-rules.ts src/writer/index.ts src/manifest-file.ts --format esm --dts --no-splitting",
     "typecheck": "bunx tsc --noEmit",
     "json-schema": "bun scripts/write-json-schema.ts"
   },

@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/commander",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "displayName": "Commander CLI",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -10,7 +10,7 @@
   "category": "framework",
   "engines": {
     "genara": "^2.7.0",
-    "spec": "^13.0.0"
+    "spec": "^14.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [
@@ -31,7 +31,7 @@
   "compatibleWith": {},
   "conflictsWith": [],
   "target": "project",
-  "scope": [
+  "appliesTo": [
     "service"
   ],
   "contributes": {

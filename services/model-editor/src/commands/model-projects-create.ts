@@ -9,7 +9,6 @@ export function register(program: Command): void {
     .description("create a project")
     .addHelpText('after', "\nStarts an empty project. The change goes into the project history, so you can restore it.")
     .requiredOption("--name <name>", "name of the project")
-    .requiredOption("--slug <slug>", "short name for addresses and commands; made from the name when left out")
     .option("--description <description>", "what the project is for, in a sentence or two")
     .option("--architecture <architecture>", "microservice or monolith")
     .option("--template <template>", "template to start the project from")
@@ -18,7 +17,6 @@ export function register(program: Command): void {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {
       "name": options["name"],
-      "slug": options["slug"],
       "description": options["description"],
       "architecture": options["architecture"],
       "template": options["template"],
@@ -28,7 +26,7 @@ export function register(program: Command): void {
         await call({
         method: "POST",
         path: `/project-service`,
-        body: { "name": args["name"], "slug": args["slug"], "description": args["description"], "architecture": args["architecture"], "template": args["template"], "organizationId": args["organizationId"] },
+        body: { "name": args["name"], "description": args["description"], "architecture": args["architecture"], "template": args["template"], "organizationId": args["organizationId"] },
       }),
       );
     });

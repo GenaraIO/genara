@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { parseManifestV2, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { assertDeterministic, connectionsOf, db, fn, runStack, type StackInput, stubSpec, withDatabase, workloadsOf } from '@genara-io/plugin-testing';
+import { assertDeterministic, connectionsOf, db, fn, installAll, runStack, type StackInput, stubSpec, withDatabase, workloadsOf } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
@@ -32,10 +32,10 @@ const stack = (specData: Spec): StackInput => ({
 });
 
 const withPlugins = (specData: Spec, extra: unknown[]): Spec => ({ ...specData, plugins: [...((specData as { plugins?: unknown[] }).plugins ?? []), ...extra] }) as Spec;
-const sqliteRef = (groups: unknown[] = []) => ({ id: 'genara/sqlite', version: '0.1.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] });
+const sqliteRef = (groups: unknown[] = []) => ({ id: 'genara/sqlite', version: '0.1.0', configuration: { options: { groups }, rules: {} } });
 // The option migrations off, for genara/prisma and for genara/sqlite, which reads it from the spec.
-const scriptRef = { id: 'genara/prisma', version: '4.18.0', enabled: true, configuration: { options: { migrations: false }, rules: {} }, serviceIds: [] };
-const nestRef = { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] };
+const scriptRef = { id: 'genara/prisma', version: '4.18.0', configuration: { options: { migrations: false }, rules: {} } };
+const nestRef = { id: 'genara/nestjs', version: '0.7.0', configuration: { options: {}, rules: {} } };
 
 const withTable = withDatabase(MINI_SPEC, 'svc-api', 'billing-api');
 
@@ -129,7 +129,7 @@ describe('genara/prisma with genara/sqlite', () => {
     expect(result.errors).toEqual([]);
     // What an agent otherwise looks up in the generated files (benchmark).
     const lines = Object.values(result.reports).flatMap((report) => report.log);
-    expect(lines).toContain('info: 1 service(s), listening on PORT or 3020; an invalid or unknown field answers 400');
+    expect(lines).toContain('info: 1 service(s), listening on PORT or 3020 and on HOST or every address; an invalid or unknown field answers 400');
     expect(lines).toContain('info: services/billing-api/src: the services have the client this.billingApiPrisma, address in BILLING_API_DATABASE_URL or DATABASE_URL; a broken unique or reference answers 409, a missing row 404');
     const pkg = JSON.parse(store.read('services/billing-api/package.json')!);
     expect(pkg.scripts['db:migrate']).toBe('mkdir -p data && prisma migrate deploy --config prisma.billing-api.migrate.config.ts');
@@ -138,12 +138,11 @@ describe('genara/prisma with genara/sqlite', () => {
     expect(pkg.scripts['prestart:prod']).toBeUndefined();
     expect(pkg.scripts.pretest).toBe('bun run prisma:generate && bun run db:migrate');
     const readme = store.read('services/billing-api/README.md')!;
-    expect(readme).toContain('- billing-api: the class `BillingApiPrismaService` in `src/billing-api.prisma.service.ts`, address in `BILLING_API_DATABASE_URL` or `DATABASE_URL`. In a service `this.billingApiPrisma.<model>`, with the models `');
-    // Without them an agent read the generated client to find out (benchmark).
-    expect(readme).toContain('with the usual methods (`findMany`,\n`findUnique`, `create`, `update`, `delete`, `count`)');
+    expect(readme).toContain('- billing-api: a SQLite file, its path in `BILLING_API_DATABASE_URL` or `DATABASE_URL`, `file:./data/billing-api.db` without it');
+    // The schema and the code name the models: a long README is not read.
+    expect(readme).not.toContain('findMany');
     // It holds no models on purpose; an agent filled it in and broke the migration (benchmark).
     expect(store.read('databases/billing-api/prisma/schema.prisma')).toContain('// Complete as it is');
-    expect(readme.indexOf('## Database')).toBeLessThan(readme.indexOf('## Endpoints'));
     const config = store.read('services/billing-api/prisma.billing-api.migrate.config.ts')!;
     expect(config).toContain('schema: "../../databases/billing-api/prisma/schema.prisma"');
     expect(config).toContain('path: "../../databases/billing-api/prisma/migrations"');
@@ -154,7 +153,7 @@ describe('genara/prisma with genara/sqlite', () => {
     expect(store.read('databases/billing-api/migrate.sh')).toBeNull();
   });
 
-  it('says in the README what a delete does to the rows that refer to the deleted one', async () => {
+  it('writes into the SQL what a delete does to the rows that refer to the deleted one', async () => {
     const databaseId = Object.values(withTable.tables!)[0]!.databaseId;
     const column = (name: string, nullable = false) => ({ id: `c-${name}`, name, type: 'text', nullable });
     const reference = (name: string, onDelete?: string) => ({ columnIds: [`c-${name}`], targetTableId: 't-room', targetColumnIds: ['c-id'], ...(onDelete ? { onDelete } : {}) });
@@ -168,16 +167,20 @@ describe('genara/prisma with genara/sqlite', () => {
     };
     const store = new MemoryStore();
     expect((await runStack(store, stack(withPlugins({ ...withTable, tables } as unknown as Spec, [sqliteRef()])))).errors).toEqual([]);
-    // Two agents met the 409 of a refused delete only after the fact or in the hidden check (benchmark).
-    expect(store.read('services/billing-api/README.md')).toContain(
-      '- answers 409 while a row refers to it by `visits.room_id`\n- deletes the rows that refer to it by `door_keys.room_id`\n- empties `lamps.room_id`\n',
-    );
     let sql = '';
     const plugins = new Map([['genara/sqlite', { manifest: load(sqliteManifestJson), artifactId: 'genara/sqlite' }]]);
     const workspace = { write: async (path: string, content: string) => void (sql += path.endsWith('migration.sql') ? content : '') };
-    await (sqliteModule as unknown as { transition: (ctx: unknown) => Promise<void> }).transition({ specData: { ...withTable, tables }, before: null, plugins, workspace });
+    await (sqliteModule as unknown as { transition: (ctx: unknown) => Promise<void> }).transition({ specData: installAll({ ...withTable, tables } as never, [...plugins.values()]), before: null, plugins, workspace });
     for (const [owner, action] of [['visits', 'RESTRICT'], ['door_keys', 'CASCADE'], ['lamps', 'SET NULL']])
       expect(sql).toContain(`"${owner}_room_id_fkey" FOREIGN KEY ("room_id") REFERENCES "rooms" ("id") ON DELETE ${action}`);
+  });
+
+  it('keeps the name of an enum member that is named like its value', () => {
+    const tables = { t: { databaseId: 'db', name: 'a', columns: [{ id: 'k', name: 'state', type: 'text', enumId: 'e', default: "'active'" }], foreignKeys: [] } } as never;
+    const enums = { e: { name: 'State', kind: 'string' as const, members: [{ name: 'active', value: 'active' }, { name: 'On hold', value: 'on_hold' }] } };
+    const schema = renderSchema(['db'], tables, { db: { name: 'db' } } as never, enums);
+    expect(schema).toContain('enum State {\n  active\n  OnHold @map("on_hold")\n}\n');
+    expect(schema).toContain('  state State @default(active)\n');
   });
 
   it('lets the client fill an id the model gives a PostgreSQL uuid generator, in a text column too', () => {

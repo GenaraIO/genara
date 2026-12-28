@@ -6,17 +6,19 @@ export interface InstallArgs {
   plugin: string[];
   /** the project: its id, slug or name */
   projectId: string;
-  /** ids or names of the services the plugin renders */
+  /** ids or names of the services the plugin applies to */
   serviceIds?: string[];
-  /** ids or names of the databases the plugin renders; empty for all */
+  /** ids or names of the databases the plugin applies to */
   databaseIds?: string[];
-  /** ids of the cron jobs the plugin renders; empty for all */
+  /** ids or names of the events the plugin applies to */
+  eventIds?: string[];
+  /** ids or names of the cron jobs the plugin applies to */
   cronJobs?: string[];
-  /** ids of the external tools the plugin renders; empty for all */
+  /** ids or names of the external tools the plugin applies to */
   tools?: string[];
   /** plugin options, as JSON: {"<option>": <value>}; genara plugin show <plugin> lists them */
   config?: unknown;
-  /** plugin options per service, as JSON: {"<service id>": {...}} */
+  /** plugin options per service, as JSON: {"<service>": {...}} */
   serviceConfig?: unknown;
 }
 
@@ -118,8 +120,6 @@ export interface ModelProjectsListArgs {
 export interface ModelProjectsCreateArgs {
   /** name of the project */
   name: string;
-  /** short name for addresses and commands; made from the name when left out */
-  slug: string;
   /** what the project is for, in a sentence or two */
   description?: string;
   /** microservice or monolith */
@@ -534,8 +534,6 @@ export interface ModelProjectsDuplicateArgs {
   project: string;
   /** name of the copy */
   name?: string;
-  /** slug of the copy; made from its name when left out */
-  slug?: string;
   /** description of the copy */
   description?: string;
   /** which variables to copy: none, keys or values */
@@ -1431,6 +1429,10 @@ export interface ModelBySlugResolveArgs {
 
 /** The input of `model defaults read`. */
 export interface ModelDefaultsReadArgs {
+}
+
+/** The input of `model slugs list`. */
+export interface ModelSlugsListArgs {
 }
 
 /** The input of `model history restore`. */

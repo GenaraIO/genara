@@ -25,7 +25,7 @@ const withGroups = (groups: { name: string; serviceIds: string[] }[], overrides:
     ...spec,
     workloads: workloadsOf(groups),
     plugins: [
-      { id: 'genara/nestjs', version: '0.2.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
+      { id: 'genara/nestjs', version: '0.2.0', configuration: { options: {}, rules: {} } },
     ],
   } as never;
 };

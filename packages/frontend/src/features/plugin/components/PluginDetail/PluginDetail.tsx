@@ -41,7 +41,8 @@ import {
   type FeatureItem,
 } from "../../detail";
 import { usePluginMaintainer, usePluginVersions, usePlugins, useVersionStatus } from "../../hooks";
-import { categoryLabel, isHttpUrl, isInstalled, ownedPaths, scopeOf } from "../../presentation";
+import { categoryLabel, isHttpUrl, isInstalled, ownedPaths } from "../../presentation";
+import { appliesToType } from "../../elements";
 import type { Plugin, VersionStatusChange } from "../../types";
 import PluginDialogs from "../PluginDialogs/PluginDialogs";
 import { usePluginSave } from "../PluginDialogs/usePluginSave";
@@ -209,7 +210,7 @@ function PluginDetailView({
                   className={styles.secondaryButton}
                   disabled={busy}
                   onClick={() => setDrawerId(manifest.id)}>
-                  {scopeOf(manifest).includes("service") ? t("detail.chooseServices") : t("detail.settings")}
+                  {appliesToType(manifest, "service") ? t("detail.chooseServices") : t("detail.settings")}
                 </button>
                 <button
                   type="button"

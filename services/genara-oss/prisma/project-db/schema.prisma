@@ -98,7 +98,6 @@ model CronJob {
   created_at DateTime @default(now())
   updated_at DateTime @default(now())
   project Project @relation("cron_job_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
-  plugin_installation_cron_job PluginInstallationCronJob[] @relation("plugin_installation_cron_job_cron_job_id_fkey")
 
   @@unique([project_id, name])
   @@index([project_id])
@@ -146,7 +145,6 @@ model Database {
   project Project @relation("database_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
   database_collection DatabaseCollection[] @relation("database_collection_database_id_fkey")
   database_table DatabaseTable[] @relation("database_table_database_id_fkey")
-  plugin_installation_database PluginInstallationDatabase[] @relation("plugin_installation_database_database_id_fkey")
 
   @@unique([project_id, name])
   @@index([project_id])
@@ -333,7 +331,6 @@ model ExternalTool {
   created_at DateTime @default(now())
   updated_at DateTime
   project Project @relation("external_tool_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
-  plugin_installation_tool PluginInstallationTool[] @relation("plugin_installation_tool_external_tool_id_fkey")
 
   @@unique([project_id, name])
   @@index([project_id])
@@ -387,78 +384,37 @@ model Flow {
   @@map("flow")
 }
 
-/// Installation of a plugin in a project: version, options, selection of services, jobs, databases and tools.
+/// Installation of a plugin in a project: version and options. The elements it applies to are in plugin_installation_element.
 model PluginInstallation {
   id String @id @default(uuid(7))
   project_id String
   plugin_id String
   version String @default(dbgenerated("'1.0.0'"))
   config Json
-  service_config Json @default(dbgenerated("'{}'"))
-  refinements Json @default(dbgenerated("'[]'"))
   created_at DateTime @default(now())
   updated_at DateTime @default(now())
   project Project @relation("plugin_installation_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
-  plugin_installation_cron_job PluginInstallationCronJob[] @relation("plugin_installation_cron_job_plugin_installation_id_fkey")
-  plugin_installation_database PluginInstallationDatabase[] @relation("plugin_installation_database_plugin_installation_id_fkey")
-  plugin_installation_service PluginInstallationService[] @relation("plugin_installation_service_plugin_installation_id_fkey")
-  plugin_installation_tool PluginInstallationTool[] @relation("plugin_installation_tool_plugin_installation_id_fkey")
+  plugin_installation_element PluginInstallationElement[] @relation("plugin_installation_element_plugin_installation_id_fkey")
 
   @@unique([project_id, plugin_id])
   @@index([project_id])
   @@map("plugin_installation")
 }
 
-/// The cron jobs a plugin covers. No row: it covers none.
-model PluginInstallationCronJob {
+/// The elements of the project a plugin applies to: a service, an event, a database, a cron job, an external tool or a field. No row: it applies to none.
+model PluginInstallationElement {
   plugin_installation_id String
-  /// A cron job the plugin covers.
-  cron_job_id String
-  plugin_installation PluginInstallation @relation("plugin_installation_cron_job_plugin_installation_id_fkey", fields: [plugin_installation_id], references: [id], onDelete: Cascade)
-  cron_job CronJob @relation("plugin_installation_cron_job_cron_job_id_fkey", fields: [cron_job_id], references: [id], onDelete: Cascade)
+  /// service, event, database, cronJob, externalTool or field.
+  element_type String
+  /// The id of the element. The server checks it and removes the row with the element.
+  element_id String
+  /// What the plugin does differently for this element.
+  config Json @default(dbgenerated("'{}'"))
+  plugin_installation PluginInstallation @relation("plugin_installation_element_plugin_installation_id_fkey", fields: [plugin_installation_id], references: [id], onDelete: Cascade)
 
-  @@id([plugin_installation_id, cron_job_id])
-  @@index([cron_job_id])
-  @@map("plugin_installation_cron_job")
-}
-
-/// The databases a plugin covers. No row: it covers every database of its kind.
-model PluginInstallationDatabase {
-  plugin_installation_id String
-  /// The delete is refused while a row names it: no row means the plugin covers all of them, so the last row must never vanish on its own.
-  database_id String
-  plugin_installation PluginInstallation @relation("plugin_installation_database_plugin_installation_id_fkey", fields: [plugin_installation_id], references: [id], onDelete: Cascade)
-  database Database @relation("plugin_installation_database_database_id_fkey", fields: [database_id], references: [id], onDelete: NoAction)
-
-  @@id([plugin_installation_id, database_id])
-  @@index([database_id])
-  @@map("plugin_installation_database")
-}
-
-/// The services a plugin covers. No row: it covers every service.
-model PluginInstallationService {
-  plugin_installation_id String
-  /// The delete is refused while a row names it: no row means the plugin covers all of them, so the last row must never vanish on its own.
-  service_id String
-  plugin_installation PluginInstallation @relation("plugin_installation_service_plugin_installation_id_fkey", fields: [plugin_installation_id], references: [id], onDelete: Cascade)
-  service Service @relation("plugin_installation_service_service_id_fkey", fields: [service_id], references: [id], onDelete: NoAction)
-
-  @@id([plugin_installation_id, service_id])
-  @@index([service_id])
-  @@map("plugin_installation_service")
-}
-
-/// The external tools a plugin covers. No row: it covers none.
-model PluginInstallationTool {
-  plugin_installation_id String
-  /// An external tool the plugin covers.
-  external_tool_id String
-  plugin_installation PluginInstallation @relation("plugin_installation_tool_plugin_installation_id_fkey", fields: [plugin_installation_id], references: [id], onDelete: Cascade)
-  external_tool ExternalTool @relation("plugin_installation_tool_external_tool_id_fkey", fields: [external_tool_id], references: [id], onDelete: Cascade)
-
-  @@id([plugin_installation_id, external_tool_id])
-  @@index([external_tool_id])
-  @@map("plugin_installation_tool")
+  @@id([plugin_installation_id, element_type, element_id])
+  @@index([element_type, element_id])
+  @@map("plugin_installation_element")
 }
 
 /// Predefined field types (STRING, INTEGER …), the same for all projects.
@@ -563,7 +519,6 @@ model Service {
   updated_at DateTime @default(now())
   project Project @relation("service_project_id_fkey", fields: [project_id], references: [id], onDelete: Cascade)
   endpoint Endpoint[] @relation("endpoint_service_id_fkey")
-  plugin_installation_service PluginInstallationService[] @relation("plugin_installation_service_service_id_fkey")
   service_function ServiceFunction[] @relation("service_function_service_id_fkey")
   variable_service_association VariableServiceAssociation[] @relation("variable_service_association_service_id_fkey")
   workload_service WorkloadService[] @relation("workload_service_service_id_fkey")

@@ -18,15 +18,13 @@ function grantsOf(flows: EventFlow[]): Map<string, Grant[]> {
   const grants = new Map<string, Grant[]>();
   const add = (service: string, kind: Kind, subject: string) => {
     if (!grants.has(service)) grants.set(service, [{ kind: 'service', subject: `${API}.INFO` }, { kind: 'stream', subject: `_INBOX_${service}.>` }]);
-    grants.get(service)!.push({ kind, subject });
+    // Several events of one stream share the durable of a service, and with it these lines.
+    if (!grants.get(service)!.some((grant) => grant.subject === subject)) grants.get(service)!.push({ kind, subject });
   };
   for (const flow of flows) {
     for (const sender of flow.senders) add(sender, 'service', flow.subject);
     for (const { service, durable } of flow.receivers) {
-      if (!durable) {
-        add(service, 'service', `${API}.CONSUMER.CREATE.${flow.stream}.>`);
-        continue;
-      }
+      add(service, 'service', `${API}.STREAM.INFO.${flow.stream}`);
       add(service, 'service', `${API}.CONSUMER.INFO.${flow.stream}.${durable}`);
       add(service, 'service', `${API}.CONSUMER.MSG.NEXT.${flow.stream}.${durable}`);
       add(service, 'service', `$JS.ACK.${flow.stream}.${durable}.>`);

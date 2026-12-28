@@ -243,11 +243,14 @@ export const buildFlowSnapshot = (row: Flow) => {
 
 export const BUILT_IN_ACTOR_KINDS: readonly string[] = ['public', 'authenticated'];
 
+export const buildActorIdentity = (row: { identity: string; role: string | null }) =>
+  row.identity === 'role' ? { kind: 'role' as const, role: row.role ?? '' } : { kind: row.identity as 'public' | 'authenticated' };
+
 export const buildActorView = (row: Actor) => ({
   id: row.id,
   name: row.name,
   description: row.description,
-  identity: row.identity === 'role' ? { kind: 'role' as const, role: row.role ?? '' } : { kind: row.identity as 'public' | 'authenticated' },
+  identity: buildActorIdentity(row),
   builtIn: BUILT_IN_ACTOR_KINDS.includes(row.identity),
   createdAt: row.created_at.toISOString(),
   updatedAt: row.updated_at.toISOString(),

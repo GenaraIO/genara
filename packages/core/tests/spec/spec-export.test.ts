@@ -62,7 +62,7 @@ describe('spec export from the tables', () => {
     const now = new Date();
     await getDb().pluginInstallation.create({ data: { id: 'pi-1', project_id: projectId, plugin_id: 'genara/monorepo-base', version: '1.9.0', config: {}, created_at: now, updated_at: now } });
     const spec = await buildProjectSpecification(projectId);
-    expect(spec.plugins).toEqual([{ id: 'genara/monorepo-base', version: '1.9.0', enabled: true, configuration: {}, serviceIds: [] }]);
+    expect(spec.plugins).toEqual([{ id: 'genara/monorepo-base', version: '1.9.0', configuration: {}, appliesTo: [] }]);
   });
 
   it('exports a connection from World to an endpoint, drawn on a flow, as a public call', async () => {

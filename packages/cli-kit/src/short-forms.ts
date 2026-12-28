@@ -28,12 +28,21 @@ export function parseLine(text: string): Parsed | null {
   return { name: match[1]!, type: match[3]!, optional: Boolean(match[2] || match[5]) || rest !== words.trim(), list: Boolean(match[4]), rules: `${rest}${pattern}`.trim() };
 }
 
+// A rule behind a pattern: a word with a value anywhere, one without a value at the end. `^a b$` holds none.
+const RULE_AFTER_PATTERN = /\s(?:(min|max|format|ref|default|on-?delete|minLength|maxLength|minimum|maximum|minItems|maxItems|startsWith|endsWith|includes)=\S*|(unique|nullable|filter|fixed|readonly|computed|uniqueItems)$)/i;
+
+function readPattern(pattern: string): string {
+  const rule = RULE_AFTER_PATTERN.exec(pattern)?.[0].trim();
+  if (rule) throw refuse(`"${rule}" behind pattern= would be part of the pattern`, `A pattern takes the rest of its field, so it stands last: ${rule} pattern=${pattern.slice(0, pattern.search(/\s/))}`);
+  return pattern;
+}
+
 /** The words of a rule list as key and value: `min=1 unique pattern=a b` is min=1, unique and pattern=`a b`, which takes the rest. */
 export function splitRules(rules: string): [string, string | undefined][] {
   const found: [string, string | undefined][] = [];
   let rest = rules.trim();
   while (rest !== '') {
-    if (rest.startsWith('pattern=')) return [...found, ['pattern', rest.slice('pattern='.length)]];
+    if (rest.startsWith('pattern=')) return [...found, ['pattern', readPattern(rest.slice('pattern='.length))]];
     const [word] = rest.split(/\s+/, 1) as [string];
     const at = word.indexOf('=');
     found.push(at === -1 ? [word, undefined] : [word.slice(0, at), word.slice(at + 1)]);
@@ -162,7 +171,7 @@ function readColumn(value: unknown): ReadColumn {
     else if (word === 'ref' && given) read.ref = given;
     // on-delete and onDelete, nothing else.
     else if (/^on-?delete$/i.test(word) && given) read.onDelete = readOnDelete(line.name, given);
-    else if (word === 'default' && given) read.column.default = given;
+    else if (word === 'default' && given !== undefined) read.column.default = given;
     else throw refuse(`column ${line.name}: "${given === undefined ? word : `${word}=${given}`}" is no rule of a column`, COLUMN_HINT);
   }
   return read;
@@ -170,6 +179,8 @@ function readColumn(value: unknown): ReadColumn {
 
 // One bare word, not a call such as now(), a quoted text or a number: on a text column it can only mean the text.
 const BARE_WORD = /^[A-Za-z][\w-]*$/;
+// Nothing, or a pair of quotes with nothing between.
+const EMPTY_TEXT = /^(''|"")?$/;
 const SQL_WORDS = new Set(['null', 'current_timestamp', 'current_date', 'current_time']);
 
 const isTime = (type: unknown): boolean => type === 'timestamptz' || type === 'date';
@@ -177,6 +188,11 @@ const isTime = (type: unknown): boolean => type === 'timestamptz' || type === 'd
 /** The default as SQL, as the API stores it: a bare word on a text column gets its quotes. */
 function writeDefault(column: Entry): Entry {
   if (column.default === undefined || column.default === null) return column;
+  // An empty text, with its quotes or without them, as a line of the model loses them.
+  if (EMPTY_TEXT.test(String(column.default))) {
+    if (column.type !== 'text') throw refuse(`column ${String(column.name)}: an empty default fits a text only`, `Write a value for ${String(column.type)}, or ? when it is empty at first. ${COLUMN_HINT}`);
+    return { ...column, default: "''" };
+  }
   // `now` and `now()` are one: the time the row is made.
   const value = isTime(column.type) && /^now$/i.test(String(column.default)) ? 'now()' : String(column.default);
   const text = column.type === 'text' && BARE_WORD.test(value) && !SQL_WORDS.has(value.toLowerCase());

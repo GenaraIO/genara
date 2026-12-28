@@ -1,4 +1,5 @@
 import type {
+  PluginElementType,
   ProjectSpecification,
   ProjectSpecificationAPI,
 } from '@genara-io/model';
@@ -55,10 +56,10 @@ export type PluginContext = {
   specData: ProjectSpecification;
   /** Set when the manifest declares `target: 'service'`. */
   serviceId?: string;
-  /** This plugin's config for the current scope: the project's, with the service's override on a service run. */
+  /** This plugin's config: the project's, on a service run with the service's own settings on top. */
   config: PluginConfig;
-  /** The same, resolved for every service in the run — how a project-target plugin reads per-service settings. */
-  serviceConfig: Record<string, PluginConfig>;
+  /** The same for one element it applies to: the project's config with the element's own settings on top. */
+  configFor(type: PluginElementType, id: string): PluginConfig;
   workspace: Workspace;
   plugins: AppliedPlugins;
   log(level: 'info' | 'warn', message: string): void;

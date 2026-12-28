@@ -251,6 +251,36 @@ describe('the host node_modules', () => {
   });
 });
 
+describe('a plugin from a source folder', () => {
+  const writePlugin = (name: string, extra: Record<string, unknown> = {}) => {
+    const dir = path.join(home, 'plugins-src', name);
+    mkdirSync(path.join(dir, 'src'), { recursive: true });
+    writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ ...manifest(`genara/${name}`, extra), main: 'src/apply.ts' }));
+    writeFileSync(path.join(dir, 'src', 'apply.ts'), `export default { apply: async (ctx: any) => { await ctx.workspace.write('${name}.txt', 'local'); } };`);
+  };
+
+  it('loads by a pin file relative to that file, with its dependencies, and never asks the registry', async () => {
+    writePlugin('base');
+    writePlugin('app', { dependencies: { 'genara/base': '^1.0.0' } });
+    fake({});
+    const versions = { 'genara/app': 'file:plugins-src/app', 'genara/base': 'file:plugins-src/base' };
+    writeFileSync(path.join(home, 'pins.json'), JSON.stringify(versions));
+    const single = await loadPinnedPlugin(path.join(home, 'pins.json'), 'genara/app');
+    expect(single.manifest.id).toBe('genara/app');
+    const plugins = await loadRegistryStack(await resolveRegistryPins(versions, undefined, home), 'genara/app');
+    expect(plugins.map((plugin) => plugin.manifest.id)).toEqual(['genara/base', 'genara/app']);
+    const store = new MemoryStore();
+    expect((await runStack(store, { plugins, services: [], specData: {} })).errors).toEqual([]);
+    expect(store.read('app.txt')).toBe('local');
+    expect(seen).toEqual([]);
+  });
+
+  it('stands next to a pinned version', async () => {
+    const pins = await resolveRegistryPins({ 'genara/zod': '1.0.0', 'genara/base': 'file:base' }, [row('genara/zod')], '/repo');
+    expect(pins.map((each) => each.version)).toEqual(['1.0.0', 'file:/repo/base']);
+  });
+});
+
 describe('a plugin from a pin file', () => {
   it('loads the pinned version once, with the node_modules found from the pin file', async () => {
     mkdirSync(path.join(home, 'node_modules', '@genara-io', 'plugin-sdk'), { recursive: true });

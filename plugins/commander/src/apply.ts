@@ -1,4 +1,4 @@
-import { definePlugin, type PluginContext } from '@genara-io/plugin-sdk';
+import { definePlugin, listElements } from '@genara-io/plugin-sdk';
 import { buildApps, parseContext, parseVariants, parseWords, type AppModel } from './model.js';
 import {
   firstWords,
@@ -16,14 +16,6 @@ import {
   renderTypes,
 } from './render.js';
 
-type SpecReference = { id: string; serviceIds?: string[] };
-
-// The entry of this plugin in the spec, by its path or its registry pin: it holds the scope.
-const referenceOf = (ctx: PluginContext): SpecReference | undefined => {
-  const artifactId = ctx.plugins.get('genara/commander')?.artifactId;
-  return ((ctx.specData.plugins ?? []) as SpecReference[]).find((entry) => entry.id === 'genara/commander' || entry.id === artifactId);
-};
-
 const describeKinds = (app: AppModel): string => {
   const own = app.commands.filter((command) => !command.call).length;
   return own === 0 ? 'REST client' : own === app.commands.length ? 'own commands' : `${own} of your own, the others a REST client`;
@@ -31,8 +23,7 @@ const describeKinds = (app: AppModel): string => {
 
 export default definePlugin({
   async apply(ctx) {
-    // Unlike a server framework, an empty scope means no command line service: every service would be wrong.
-    const scope = referenceOf(ctx)?.serviceIds ?? [];
+    const scope = listElements(ctx, 'genara/commander', 'service');
     const prefix = String(ctx.config.options.binPrefix ?? '');
     const dispatcher = String(ctx.config.options.dispatcher ?? '');
     const variants = parseVariants((ctx.config.options.variants ?? []) as string[]);

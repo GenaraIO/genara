@@ -4,7 +4,7 @@ import { streamResources, streamSettings, withStreamNames } from '../src/streams
 const flows = [
   { subject: 'plugin.job.export', stream: 'PLUGIN_JOB', senders: ['code-generator-service'], receivers: [{ service: 'plugin-runner', durable: 'plugin-runner' }] },
   { subject: 'plugin.job.render', stream: 'PLUGIN_JOB', senders: ['code-generator-service'], receivers: [{ service: 'plugin-runner', durable: 'plugin-runner' }] },
-  { subject: 'project.change', stream: 'PROJECT', senders: ['project-service'], receivers: [{ service: 'project-service' }] },
+  { subject: 'project.change', stream: 'PROJECT', senders: ['project-service'], receivers: [{ service: 'project-service', durable: 'project-service' }] },
 ];
 
 describe('streamSettings', () => {
@@ -47,8 +47,10 @@ describe('streamResources', () => {
     expect(out).toContain('  name: PROJECT\n  subjects: ["project.change.>","project.change"]\n  retention: limits\n  storage: file\n');
   });
 
-  it('renders one durable per receiver, once, and none for a read-back', () => {
-    expect(out.split('kind: Consumer').length - 1).toBe(1);
+  it('renders one durable per receiver and stream, with all events it reads there', () => {
+    expect(out.split('kind: Consumer').length - 1).toBe(2);
+    expect(out).toContain('  filterSubjects: ["plugin.job.export","plugin.job.render"]\n');
+    expect(out).toContain('  durableName: project-service\n  filterSubject: project.change\n');
     expect(out).toContain('  name: plugin-jobs-plugin-runner\nspec:\n  streamName: PLUGIN_JOBS\n  durableName: plugin-runner');
   });
 });

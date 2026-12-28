@@ -28,7 +28,7 @@ flowchart LR
 | Framework | nestjs, fastapi, spring-boot, gin | A running app per service, and everything in [F1 to F13](#framework-plugins) |
 | Validation | zod, pydantic, ozzo-validation | How a type and each of its rules look: `modelDeclaration`, `typeMappings`, `constraintMappings` |
 | Persistence | prisma, sqlalchemy, gorm | Tables and a client for the language it is written for |
-| On top of frameworks | kafka, openapi, spire, valkey | The same feature in every framework, see [T1 to T8](#plugins-on-top-of-frameworks) |
+| On top of frameworks | kafka, nats, openapi, spire, valkey | The same feature in every framework, see [T1 to T8](#plugins-on-top-of-frameworks) |
 | Delivery | dockerfile, gitlab-ci-yml, helm, docker-compose | Works for any framework, and names none: it reads the manifest |
 
 ## Every plugin
@@ -88,6 +88,21 @@ A cron job starts a function on a schedule. No plugin renders that schedule toda
 `plugins/catalog-checks/tests/coverage.test.ts` renders one project through every framework and checks F1 to F11.
 Its list `KNOWN_GAPS` says what each framework lacks today. A new framework without a list fails the test.
 
+### A broker for every framework
+
+The event names its broker, and the connections bring it into the services. Two brokers can work in one app.
+Both sides read the name in `contributes.messaging.name`, such as `Kafka`:
+
+| Framework | The broker plugin writes | The framework plugin writes |
+| --- | --- | --- |
+| NestJS | `KafkaService` in `src/kafka.service.ts`, with a `send…` method per event and `on` | The calls, and a file with the handlers |
+| FastAPI | `Kafka` and `Consumer` in `app/kafka.py` | The calls, and `app/consumers.py` |
+| Spring Boot | `KafkaPublisher` in the package `kafka`, and what reads the events; for a broker Spring has no listener for, also the annotation `NatsListener` | The calls, and `KafkaHandlers` |
+| Gin | `Client`, `New` and `On` in `internal/kafka` | `KafkaEvents`, the handlers, and the start in `main.go` |
+
+A framework plugin finds its brokers with `listServiceBrokers`. It names no broker plugin.
+An event without a client for the framework gets no code. The log says so and names the event.
+
 ### Access
 
 The connections of the model decide who may call a route. Every framework answers the same way:
@@ -115,6 +130,8 @@ The connections of the model decide who may call a route. Every framework answer
 - The address comes from `<APP>_URL`, such as `ORDERS_URL`. Deployment plugins set it.
 - A path value is encoded. An empty one, `.` and `..` are refused, because they lead to another route.
 - A call ends after ten seconds. A failed one raises an error with the status and the answer, and the route answers 502.
+- In NestJS, `<APP>_TIMEOUT_MS` sets another limit for one app. The app does not start with a wrong value. Every method of a client also takes an `AbortSignal` as its last argument, which ends the call earlier.
+- In NestJS, a call without an answer writes one line to the log: the app, the method, the route pattern and the error code. It never holds a filled path, a header, a body or a token.
 - A service that checks its callers gets a token from `AUTH_TOKEN_URL`:
   - In a request with a token, that token is exchanged for one of the other service (RFC 8693).
   - Otherwise the app shows a token of its own (client credentials).
@@ -129,6 +146,7 @@ The connections of the model decide who may call a route. Every framework answer
 | Every variable of the model | In `CONSTANT_CASE`. A file variable holds the path of the file |
 | `SECRETS_DIR` | A folder with one file per variable. A file fills a missing variable and never replaces a set one |
 | `<APP>_URL` | The address of an app this one calls |
+| `<APP>_TIMEOUT_MS` | NestJS only: how long a call to that app may take, in milliseconds. Empty means 10000 |
 | `DATABASE_URL`, `<DATABASE>_DATABASE_URL` | One database, or one of several |
 | `AUTH_ISSUER`, `AUTH_JWKS_URL` | Who issues the tokens of the callers |
 | `AUTH_TOKEN_URL`, `AUTH_CLIENT_SECRET` | Where the app gets tokens for other services |
@@ -155,8 +173,9 @@ A broker, an API document, an identity or a cache belongs to no language. Such a
 - **T1. Reach every framework.** If a new one arrives, support it, or list it in `KNOWN_REACH` of the coverage test.
 - **T2. One file per framework** in `src/`, such as `src/nestjs.ts` and `src/fastapi.ts`. What they share stays in one place.
 - **T3. Frameworks are soft.** Name them in `extends`, not in `dependencies`. A project may have only one of them.
-- **T4. Follow the scope.** Work on the services the framework renders. Ask with `rendersService` or look for its files.
-- **T5. Same behaviour everywhere.** One table of cases, run against a running app of each framework.
+- **T4. Follow the choice.** `appliesTo` of the manifest names the kinds of elements your plugin takes. The project names the elements. Ask with `listElements`, `appliesTo` or `rendersService`.
+- **T4a. An empty list means none.** Never read it as all. A plugin that depends on a framework gets the services of that framework by itself.
+- **T5. Same behaviour everywhere.** One table of cases, run against a running app of each framework. `plugins/nats/tests/running-apps.ts` is such a table for a broker.
 - **T6. Warn about the rest.** Name every service you cannot serve, and why.
 - **T7. Say what you replace.** Two plugins for the same job name each other's id in `conflictsWith`. In `leftovers.test.ts` a project takes one of them.
 - **T8. Name the product, not the protocol.** Kafka and NATS are products. MQTT and AMQP are protocols: nobody can tell which server or library they get. The description names the library of every framework.
@@ -166,8 +185,9 @@ A plugin that replaces an older one shows that in a test: swap them in a project
 A technology of its own is a plugin of its own. A framework plugin does not bring in an API document, a broker or a cache.
 If a framework has one built in, the plugin for that technology decides whether it is on.
 
-If you replace text of another plugin, close the upper end of its range, such as `>=1.22.0 <1.24.0`.
-Its next version may write another text, and then your render stops.
+Close the upper end of every range on a plugin below 1.0.0 at its next minor, such as `>=0.7.0 <0.25.0`.
+If you replace text of another plugin, close it above 1.0.0 too, such as `>=1.22.0 <1.24.0`.
+The next version may write another text, and then your render stops.
 
 ## Checklists
 

@@ -3,7 +3,7 @@ import type { ProjectSpecification } from '@genara-io/model';
 
 import type { PluginContext } from '../src/context.js';
 import { buildGraph, callersOf, portOf, targetsOf } from '../src/graph.js';
-import { actor, ACTORS, connectionsOf, ep, ev, fn, tool } from './fixtures/spec-helpers.js';
+import { actor, ACTORS, connectionsOf, ep, ev, fn, install, tool } from './fixtures/spec-helpers.js';
 
 // The graph is what every deployment plugin renders from: ports, databases, secrets, and who
 // may call whom. A wrong fact here becomes a manifest that deploys, runs, and cannot talk.
@@ -18,7 +18,7 @@ function ctxWith({ specData, options = {} }: Ctx): PluginContext {
   return {
     specData: { name: 'p', slug: 'p', ...specData } as ProjectSpecification,
     config: { options, rules: {} },
-    serviceConfig: {},
+    configFor: () => ({ options: {}, rules: {} }),
     plugins: {
       has: () => false,
       get: () => undefined,
@@ -252,14 +252,14 @@ describe('findings', () => {
   });
 
   // A tool is no workload of ours and no edge of the graph; what an actor and a service may reach on it is kept apart.
-  it('lists external tools with the plugins installed on them and keeps their arrows out of the edges', () => {
+  it('lists external tools with the plugins that apply to them and keeps their arrows out of the edges', () => {
     const specData = {
       services: { 'svc-api': service('svc-api', 'api'), 'svc-hook': service('svc-hook', 'hook-receiver'), 'svc-lonely': service('svc-lonely', 'model-gateway') },
       endpoints: { 'e-hook': { ...endpoint('e-hook', 'svc-hook'), path: '/hooks' } },
       externalTools: { 't-git': { id: 't-git', name: 'gitlab', description: 'Code host' }, 't-run': { id: 't-run', name: 'runner' } },
       plugins: [
-        { id: 'io.ex.git', enabled: true, toolIds: ['t-git'] },
-        { id: 'io.ex.off', enabled: false, toolIds: ['t-git'] },
+        install('io.ex.git', { externalTool: ['t-git'] }),
+        install('io.ex.none'),
       ],
       actors: ACTORS,
       variables: {},

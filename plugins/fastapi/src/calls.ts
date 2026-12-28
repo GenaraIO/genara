@@ -1,4 +1,4 @@
-import { type PluginContext, resolveDataType, type ResolvedDataType } from '@genara-io/plugin-sdk';
+import { HELPERS, type PluginContext, resolveDataType, type ResolvedDataType, type ServiceBroker } from '@genara-io/plugin-sdk';
 import { formatPythonImports, PYTHON, wrapPythonCall } from '@genara-io/plugin-sdk/declaration';
 import type { PythonWriter } from '@genara-io/plugin-sdk/writer';
 import { FUNCTIONS_CLASS, FUNCTIONS_MODULE, type ServiceFunction } from './functions.js';
@@ -10,12 +10,12 @@ import { describeWhole, listRouteTargets, pickValue, type Target, type Typing, t
 type ModelSpec = PluginContext['specData'];
 
 /** Something FastAPI hands to a method that calls it; `write` gives its annotation. */
-export type Dependency = { name: string; client?: ServiceClient; write(file: PythonWriter): string };
+export type Dependency = { name: string; client?: ServiceClient; broker?: { module: string; events: Set<string> }; write(file: PythonWriter): string };
 
 type Callee =
   | { kind: 'function'; entry: ServiceFunction }
   | { kind: 'route'; plan: RoutePlan }
-  /** A method of a client or of Kafka; an argument without a parameter goes in by its place. */
+  /** A method of a client or of a broker; an argument without a parameter goes in by its place. */
   | { kind: 'method'; owner: Dependency; method: string; targets: (Target & { parameter?: string })[] };
 
 /** What the methods of an app call: `targets` of the project's connections, and what those in reach of this app stand for. */
@@ -31,14 +31,22 @@ export type Calls = {
   routeFields: Map<RoutePlan, Map<Dependency, string>>;
 };
 
-type Parts = { spec: ModelSpec; typing: Typing; targets: Map<string, string[]>; routes: RoutePlan[]; functions: ServiceFunction[]; clients: ServiceClient[]; hasEvents: boolean };
+type Parts = { spec: ModelSpec; typing: Typing; targets: Map<string, string[]>; routes: RoutePlan[]; functions: ServiceFunction[]; clients: ServiceClient[]; brokers: Pick<ServiceBroker, 'name' | 'published' | 'consumed'>[] };
 
-export function planCalls({ spec, typing, targets, routes, functions, clients, hasEvents }: Parts): Calls {
-  const names = new Set<string>(['functions', 'kafka']);
+const nameModule = (broker: string): string => PYTHON.functionName(HELPERS.kebab(broker));
+
+/** What the plugin of a broker named Kafka writes: app/kafka.py with `Kafka`, `Consumer` and `EventHandler`. */
+function describeBroker({ name, published, consumed }: Pick<ServiceBroker, 'name' | 'published' | 'consumed'>): Dependency {
+  const module = nameModule(name);
+  return { name: module, broker: { module: `app.${module}`, events: new Set([...published, ...consumed]) }, write: (file) => file.use(`app.${module}`, HELPERS.pascal(HELPERS.kebab(name))) };
+}
+
+export function planCalls({ spec, typing, targets, routes, functions, clients, brokers }: Parts): Calls {
+  const names = new Set<string>(['functions', 'kafka', 'nats', ...brokers.map(({ name }) => nameModule(name))]);
   const writeClass = (module: string, name: string) => (file: PythonWriter) => `${file.use('typing', 'Annotated')}[${file.use(module, name)}, ${file.use('fastapi', 'Depends')}()]`;
   const functionsDependency: Dependency = { name: 'functions', write: writeClass(FUNCTIONS_MODULE, FUNCTIONS_CLASS) };
   const owners = clients.map((client): Dependency => ({ name: PYTHON.uniqueName(client.module, names), client, write: writeClass(`${CLIENTS_PACKAGE}.${client.module}`, client.className) }));
-  const kafka: Dependency = { name: 'kafka', write: (file) => file.use('app.kafka', 'Kafka') };
+  const senders = brokers.map((broker): [Dependency, Set<string>] => [describeBroker(broker), new Set(broker.published)]);
 
   const callees = new Map<string, Callee>();
   for (const owner of owners) {
@@ -48,12 +56,14 @@ export function planCalls({ spec, typing, targets, routes, functions, clients, h
   }
   for (const plan of routes) callees.set(`endpoint:${plan.endpoint.id}`, { kind: 'route', plan });
   for (const entry of functions) callees.set(`function:${entry.id}`, { kind: 'function', entry });
-  for (const [id, method] of hasEvents ? nameSendMethods(spec) : []) {
+  for (const [id, method] of nameSendMethods(spec)) {
+    const owner = senders.find(([, published]) => published.has(id))?.[0];
+    if (owner === undefined) continue;
     const payload = resolvePayload(spec, id);
-    callees.set(`event:${id}`, { kind: 'method', owner: kafka, method, targets: payload ? [describeWhole(typing, 'payload', payload)] : [] });
+    callees.set(`event:${id}`, { kind: 'method', owner, method, targets: payload ? [describeWhole(typing, 'payload', payload)] : [] });
   }
 
-  const dependencies = [functionsDependency, ...owners, kafka];
+  const dependencies = [functionsDependency, ...owners, ...senders.map(([owner]) => owner)];
   const handlers = routes.map(({ functionName }) => functionName);
   const nameFields = ({ parameters }: RoutePlan): Map<Dependency, string> => {
     const taken = new Set(['router', ...handlers, ...parameters.map(({ name }) => name)]);

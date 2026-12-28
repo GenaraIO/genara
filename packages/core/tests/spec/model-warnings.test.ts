@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { connectionIdOf, type ProjectSpecification } from '@genara-io/model';
-import { findEmptyServices, findGraphWarnings, findModelWarnings, findUnreachedDatabases, findUnusedDataTypes, findUnusedElements } from '../../src/spec/model-warnings';
+import { findEmptyServices, findGraphWarnings, findModelWarnings, findUncheckedPatterns, findUnreachedDatabases, findUnusedDataTypes, findUnusedElements } from '../../src/spec/model-warnings';
 
 const table = (databaseId: string) => ({ databaseId, name: 't', columns: [], foreignKeys: [] });
 const spec = (extra: Record<string, unknown> = {}) =>
@@ -107,6 +107,23 @@ describe('findUnusedElements', () => {
     const closed = findUnusedElements(spec({ connections: {}, endpoints: { a: endpoint('/a'), b: endpoint('/b') } as never })).map((warning) => warning.message);
     expect(closed).toEqual([expect.stringMatching(/^2 endpoints are called by nobody and stay closed: GET \/a, GET \/b\./)]);
     expect(closed[0]).toEndWith('\n  genara model connect World app');
+  });
+});
+
+describe('findUncheckedPatterns', () => {
+  const field = (parentDataTypeId: string, pattern?: string) => ({ name: 'code', parentDataTypeId, dataTypeId: 'dt-string', ...(pattern === undefined ? {} : { constraints: { pattern } }) });
+  const dataTypes = { a: { name: 'NoteInput' }, b: { name: 'Note' } };
+
+  it('names a pattern the code leaves out once, with the fields that have it and the reason', () => {
+    const lookahead = '^(?=.*[0-9])[a-z0-9]+$';
+    const found = findUncheckedPatterns(spec({ dataTypes, fields: { f1: field('a', lookahead), f2: field('b', lookahead) } })).map((warning) => warning.message);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toStartWith(`the code does not check the pattern ${lookahead} of Note.code, NoteInput.code, any text passes: `);
+    expect(found[0]).toContain('lookahead');
+  });
+
+  it('says nothing about a pattern every language runs, or a field without one', () => {
+    expect(findUncheckedPatterns(spec({ dataTypes, fields: { f1: field('a', '^[A-Z]{4}$'), f2: field('b') } }))).toEqual([]);
   });
 });
 

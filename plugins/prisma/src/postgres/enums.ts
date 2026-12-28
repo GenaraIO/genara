@@ -31,11 +31,15 @@ function pickName(base: string, taken: Set<string>): string {
   return name;
 }
 
+// A name Prisma takes as it stands: a letter, then letters, digits and underscores.
+const PRISMA_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
+
+// A member named like its value keeps that name: the client then speaks the stored value, as the API does.
 function buildMemberNames(members: EnumDefinition['members']): Map<EnumValue, string> {
   const used = new Set<string>();
   const names = new Map<EnumValue, string>();
   for (const member of members) {
-    const base = buildIdentifier(member.name, 'V');
+    const base = member.name === member.value && PRISMA_NAME.test(member.name) ? member.name : buildIdentifier(member.name, 'V');
     let name = base;
     for (let n = 2; used.has(name); n++) name = `${base}_${n}`;
     used.add(name);

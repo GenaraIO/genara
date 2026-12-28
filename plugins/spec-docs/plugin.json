@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/spec-docs",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "displayName": "Architecture document",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -11,7 +11,7 @@
   "docsUrl": "https://mermaid.js.org/syntax/flowchart.html",
   "engines": {
     "genara": "^2.7.0",
-    "spec": "^13.0.0"
+    "spec": "^14.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [

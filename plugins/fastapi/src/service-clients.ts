@@ -393,8 +393,7 @@ export const describeVariables = (variables: CallVariable[]): { key: string; des
 
 /** The section of the README about the calls to other services. */
 export function describeClients(clients: ServiceClient[], tokenName: string, isCallerKnown: boolean): string {
-  const first = clients[0]!;
-  const lines = clients.map(({ className, service, urlKey, methods }) => `- \`${className}\` calls ${service} at \`${urlKey}\`: ${methods.map(({ name }) => `\`${name}()\``).join(', ')}`);
+  const lines = clients.map(({ service, urlKey }) => `- ${service}: its address in \`${urlKey}\``);
   const tokens = `
 A service that checks its callers gets a token from \`AUTH_TOKEN_URL\`, where this app is the client \`${tokenName}\` with
 \`AUTH_CLIENT_SECRET\`. ${
@@ -409,16 +408,6 @@ The app needs both variables to start once a route takes such a client.
   return `
 ## Calls to other services
 
-A class per service in \`app/service_clients\`; a handler takes it as a parameter:
-
-\`\`\`python
-from app.service_clients.${first.module} import ${first.className}
-
-${first.module}: Annotated[${first.className}, Depends()]
-\`\`\`
-
 ${lines.join('\n')}
-
-A failed call raises \`ServiceCallError\` with the status and the body of the answer; a route that lets it through answers 502.
 ${needsTokens(clients) ? tokens : ''}`;
 }

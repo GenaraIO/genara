@@ -101,10 +101,10 @@ export function controllerTs(spec: Spec, resource: PlacedResource, plugins: Plug
 }
 
 /** What the service classes of an app call, and the clients they can take. */
-export type AppLinks = { calls: AppCalls; resources: PlacedResource[]; clients: ServiceClient[]; events?: EventClient };
+export type AppLinks = { calls: AppCalls; resources: PlacedResource[]; clients: ServiceClient[]; brokers: EventClient[] };
 
 /** The constructor parameters for what its methods call, and the property that holds each. */
-function buildInjections(file: TypeScriptWriter, resource: PlacedResource, up: string, { calls, resources, clients, events }: AppLinks): { parameters: string[]; fields: Map<object, string> } {
+function buildInjections(file: TypeScriptWriter, resource: PlacedResource, up: string, { calls, resources, clients, brokers }: AppLinks): { parameters: string[]; fields: Map<object, string> } {
   const callees = new Map(resource.callees.map((callee) => [callee.resource.dir, callee]));
   const owners = new Set<object>(listKeys(resource).flatMap((key) => findCallees(calls, key).map(({ owner }) => owner)));
   const taken = new Set([...resource.handlers.values(), ...resource.functions.map(({ method }) => method)]);
@@ -126,7 +126,7 @@ function buildInjections(file: TypeScriptWriter, resource: PlacedResource, up: s
     const field = name(client, client.field);
     return owners.has(client) ? [`private readonly ${field}: ${file.use(`${up}/service-clients/${client.file}.client`, client.className)}`] : [];
   });
-  const sent = events && owners.has(events) ? [`private readonly ${name(events, events.field)}: ${file.use(`${up}/${events.module}`, events.className)}`] : [];
+  const sent = brokers.filter((broker) => owners.has(broker)).map((broker) => `private readonly ${name(broker, broker.field)}: ${file.use(`${up}/${broker.module}`, broker.className)}`);
   return { parameters: [...inside, ...outside, ...sent], fields };
 }
 

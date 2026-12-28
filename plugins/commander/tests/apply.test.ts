@@ -37,8 +37,16 @@ describe('a command line service', () => {
     expect(store.read('services/tool-cli/src/transport.ts')).toBeNull();
   });
 
-  test('an empty scope writes no command line service', async () => {
-    const store = await render({ ...SPEC, plugins: [{ ...(SPEC.plugins as unknown as object[])[0]!, serviceIds: [] }] as never });
+  test('a command that starts with a digit or is a word of the language keeps its name, its handler gets a valid one', async () => {
+    const add = (id: string, word: string) => ({ [id]: { id, serviceId: 'cli', name: `genara ${word}`, method: 'POST', path: `/${word}` } });
+    const store = await render({ ...SPEC, endpoints: { ...SPEC.endpoints, ...add('x1', '2fa'), ...add('x2', 'delete') } } as never);
+    expect(store.read('services/tool-cli/src/handlers/2fa.ts')).toContain('export async function _2fa(args: _2faArgs)');
+    expect(store.read('services/tool-cli/src/commands/2fa.ts')).toContain('commandFor(program, ["2fa"])');
+    expect(store.read('services/tool-cli/src/handlers/delete.ts')).toContain('export async function delete_(args: DeleteArgs)');
+  });
+
+  test('a list without a service writes no command line service', async () => {
+    const store = await render({ ...SPEC, plugins: [{ ...(SPEC.plugins as unknown as object[])[0]!, appliesTo: [] }] as never });
     expect(store.read('services/tool-cli/package.json')).toBeNull();
     expect(store.read('services/shop-cli/package.json')).toBeNull();
   });
@@ -108,7 +116,7 @@ describe('workloads', () => {
       workloads: workloadsOf(groups),
       services: { ...SPEC.services, srv: { id: 'srv', name: 'tool-serve', baseUrl: '/tool-serve', createdAt: at, updatedAt: at }, own: { id: 'own', name: 'tool-extra', baseUrl: '/tool-extra', createdAt: at, updatedAt: at } },
       endpoints: { ...SPEC.endpoints, s1: { id: 's1', serviceId: 'srv', name: 'genara serve', method: 'POST', path: '/serve', description: 'Serves the app.' }, o1: { id: 'o1', serviceId: 'own', name: 'genara extra', method: 'POST', path: '/extra', description: 'An extension.' } },
-      plugins: [{ ...(SPEC.plugins as unknown as object[])[0]!, serviceIds: ['cli', 'shop', 'srv', 'own'], configuration: { rules: {}, options: { ...options } } }],
+      plugins: [{ ...(SPEC.plugins as unknown as object[])[0]!, appliesTo: ['cli', 'shop', 'srv', 'own'].map((id) => ({ type: 'service', id })), configuration: { rules: {}, options: { ...options } } }],
     }) as never;
 
   test('the services of a workload are one app with the commands of all of them; the rest stay apps of their own', async () => {

@@ -1,4 +1,6 @@
-import { IsString, IsBoolean, IsArray } from 'class-validator';
+import { IsString, IsBoolean, IsArray, IsObject, ValidateNested } from 'class-validator';
+import { PluginElement } from './plugin-element.dto';
+import { Type } from 'class-transformer';
 
 
 export class PluginInstallationRow {
@@ -13,11 +15,13 @@ export class PluginInstallationRow {
   @IsBoolean()
   enabled: boolean;
   config: unknown;
-  @IsString({ each: true })
-  @IsArray()
-  serviceIds: string[];
   @IsString()
   createdAt: string;
   @IsString()
   updatedAt: string;
+  @Type(() => PluginElement)
+  @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  appliesTo: PluginElement[];
 }

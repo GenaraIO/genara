@@ -1,4 +1,4 @@
-import { buildGraph, definePlugin, type PluginContext, type Workload } from '@genara-io/plugin-sdk';
+import { appliesTo, buildGraph, definePlugin, type PluginContext, type Workload } from '@genara-io/plugin-sdk';
 import { EDGE_TEMPLATE, EDGE_VALUES, EDGE_VALUES_YAML, EDGE_YAML, FRONT_DOOR } from './chart.js';
 import { publicPrefixesOf } from './public.js';
 
@@ -24,13 +24,13 @@ export function hostsOf(raw: unknown): string[] {
 /** Per exposed workload, the cookie-keeping paths from its service config, longest first (Envoy takes the first match). */
 export function cookiePrefixesOf(
   roots: Workload[],
-  serviceConfig: PluginContext['serviceConfig'],
+  configFor: PluginContext['configFor'],
   catchAll: string | undefined,
   log: PluginContext['log'],
 ): Map<string, string[]> {
   const result = new Map<string, string[]>();
   for (const root of roots) {
-    const raw = serviceConfig[root.serviceId]?.options.cookiePrefixes;
+    const raw = configFor('service', root.serviceId).options.cookiePrefixes;
     // Drops trailing slashes, so "sessions/" and "sessions" are one entry.
     const entries = Array.isArray(raw) ? raw.map((entry) => String(entry).replace(/\/+$/, '')) : [];
     if (entries.length === 0) continue;
@@ -50,7 +50,7 @@ export function cookiePrefixesOf(
 export default definePlugin({
   async apply(ctx) {
     const graph = buildGraph(ctx);
-    const roots = graph.workloads.filter((workload) => workload.exposed);
+    const roots = graph.workloads.filter((workload) => workload.exposed && appliesTo(ctx, 'genara/envoy', 'service', workload.serviceId));
     if (roots.length === 0) {
       ctx.log('info', 'no exposed service in the specification — nothing to put a front door on');
       return;
@@ -69,11 +69,11 @@ export default definePlugin({
 
     const maxConnections = ctx.config.options.maxDownstreamConnections;
     // The catch-all is a per-service setting (E1): at most one exposed workload may carry it.
-    const catchAll = roots.filter((root) => ctx.serviceConfig[root.serviceId]?.options.catchAll === true);
+    const catchAll = roots.filter((root) => ctx.configFor('service', root.serviceId).options.catchAll === true);
     if (catchAll.length > 1) {
       throw new Error(`catchAll is set on ${catchAll.map((root) => root.name).join(', ')} — only one workload can be served at /`);
     }
-    const cookiePrefixes = cookiePrefixesOf(roots, ctx.serviceConfig, catchAll[0]?.name, ctx.log);
+    const cookiePrefixes = cookiePrefixesOf(roots, ctx.configFor, catchAll[0]?.name, ctx.log);
     await ctx.workspace.write(EDGE_TEMPLATE, EDGE_YAML);
     await ctx.workspace.write(
       EDGE_VALUES,

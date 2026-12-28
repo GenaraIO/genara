@@ -233,34 +233,7 @@ export const ProjectSpecificationSchema: z.ZodObject<{
   enums: z.ZodOptional<z.ZodRecord<z.ZodString, typeof EnumSchema>>;
   // 9.23.0: named field rule sets; readers take `?? {}`.
   ruleSets: z.ZodOptional<z.ZodRecord<z.ZodString, typeof RuleSetSchema>>;
-  plugins: z.ZodOptional<
-    z.ZodArray<
-      z.ZodObject<
-        {
-          id: z.ZodString;
-          version: z.ZodString;
-          enabled: z.ZodBoolean;
-          configuration: z.ZodRecord<z.ZodString, z.ZodUnknown>;
-          serviceIds: z.ZodArray<z.ZodString>;
-          serviceConfiguration: z.ZodOptional<
-            z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>>
-          >;
-          databaseIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-          refinements: z.ZodOptional<
-            z.ZodArray<
-              z.ZodObject<
-                { fieldId: z.ZodString; type: z.ZodString },
-                z.core.$strip
-              >
-            >
-          >;
-          cronJobIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-          toolIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-        },
-        z.core.$strip
-      >
-    >
-  >;
+  plugins: z.ZodOptional<z.ZodArray<typeof PluginReferenceSchema>>;
 }> = z
   .object({
     id: z.string().regex(idPattern, "Invalid ID format").optional(),

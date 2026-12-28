@@ -28,8 +28,11 @@ import { DefaultsController } from './project-local/defaults/defaults.controller
 import { DefaultsService } from './project-local/defaults/defaults.service';
 import { ExportController } from './project-local/export/export.controller';
 import { ExportService } from './project-local/export/export.service';
+import { SlugAvailabilityService } from './project-local/slug-availability/slug-availability.service';
 import { SlugController } from './project-local/slug/slug.controller';
 import { SlugService } from './project-local/slug/slug.service';
+import { SlugsController } from './project-local/slugs/slugs.controller';
+import { SlugsService } from './project-local/slugs/slugs.service';
 import { ActorsController } from './project-service/actors/actors.controller';
 import { ActorsService } from './project-service/actors/actors.service';
 import { ChangesController } from './project-service/changes/changes.controller';
@@ -74,7 +77,6 @@ import { SearchController } from './project-service/search/search.controller';
 import { SearchService } from './project-service/search/search.service';
 import { ServicesController } from './project-service/services/services.controller';
 import { ServicesService } from './project-service/services/services.service';
-import { SlugAvailabilityService } from './project-service/slug-availability/slug-availability.service';
 import { TablesController } from './project-service/tables/tables.controller';
 import { TablesService } from './project-service/tables/tables.service';
 import { TrashController } from './project-service/trash/trash.controller';
@@ -92,7 +94,7 @@ import { UiServiceService } from './ui-service/ui-service/ui-service.service';
 
 @Module({
   imports: [HealthModule, PersistenceModule, PrismaErrorModule],
-  controllers: [FeedController, HistoryController, VersionController, VersionsController, PluginsController, ArtifactsController, CatalogController, ContributionsController, PublishController, BySlugController, DefaultsController, ExportController, SlugController, ActorsController, ChangesController, CollectionsController, ConnectionsController, CronJobsController, DataTypesController, DatabasesController, DuplicateController, EnumsController, EventsController, ExternalToolsController, FlowsController, FunctionsController, GraphController, PluginsController2, PredefinedDataTypesController, PurgeController, RestoreController, RuleSetsController, SearchController, ServicesController, TablesController, TrashController, VariablesController, WorkloadsController, ProjectServiceController, ProjectController, ProjectsController, UiServiceController],
-  providers: [RecordService, FeedService, HistoryService, VersionService, VersionsService, PluginsService, ArtifactsService, CatalogService, ContributionsService, PublishService, RegistryService, BySlugService, DefaultsService, ExportService, SlugService, ActorsService, ChangesService, CollectionsService, ConnectionsService, CronJobsService, DataTypesService, DatabasesService, DuplicateService, EnumsService, EventsService, ExternalToolsService, FlowsService, FunctionsService, GraphService, PluginsService2, PredefinedDataTypesService, PurgeService, RestoreService, RuleSetsService, SearchService, ServicesService, SlugAvailabilityService, TablesService, TrashService, VariablesService, WorkloadsService, ProjectServiceService, ProjectService, ProjectsService, UiServiceService],
+  controllers: [FeedController, HistoryController, VersionController, VersionsController, PluginsController, ArtifactsController, CatalogController, ContributionsController, PublishController, BySlugController, DefaultsController, ExportController, SlugController, SlugsController, ActorsController, ChangesController, CollectionsController, ConnectionsController, CronJobsController, DataTypesController, DatabasesController, DuplicateController, EnumsController, EventsController, ExternalToolsController, FlowsController, FunctionsController, GraphController, PluginsController2, PredefinedDataTypesController, PurgeController, RestoreController, RuleSetsController, SearchController, ServicesController, TablesController, TrashController, VariablesController, WorkloadsController, ProjectServiceController, ProjectController, ProjectsController, UiServiceController],
+  providers: [RecordService, FeedService, HistoryService, VersionService, VersionsService, PluginsService, ArtifactsService, CatalogService, ContributionsService, PublishService, RegistryService, BySlugService, DefaultsService, ExportService, SlugService, SlugAvailabilityService, SlugsService, ActorsService, ChangesService, CollectionsService, ConnectionsService, CronJobsService, DataTypesService, DatabasesService, DuplicateService, EnumsService, EventsService, ExternalToolsService, FlowsService, FunctionsService, GraphService, PluginsService2, PredefinedDataTypesService, PurgeService, RestoreService, RuleSetsService, SearchService, ServicesService, TablesService, TrashService, VariablesService, WorkloadsService, ProjectServiceService, ProjectService, ProjectsService, UiServiceService],
 })
 export class AppModule {}

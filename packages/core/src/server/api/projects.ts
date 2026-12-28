@@ -9,6 +9,7 @@ import { PREDEFINED_TYPES } from '../../modeling/predefined';
 import { PROJECT_DESCRIPTION_MAX, projectPatchSchema, projectTagsSchema } from '../../schemas/project';
 import { conflict, created, notFound, ok, readString, refused, type ApiRequest, type ApiResponse } from './respond';
 import { copyProject, duplicateBodySchema } from './duplicate-project';
+import { readGraphAnswer } from './project-graph';
 import { failure, findProjectByKey as findProject, includeTags, validateBody, type ProjectRow } from './support';
 
 const NOT_FOUND = 'ERR_PROJECT_NOT_FOUND';
@@ -21,10 +22,10 @@ const TRASH_DAYS = 21;
 const PREDEFINED_SINCE = '2026-07-03T00:00:00.000Z';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export const buildProjectResponse = (row: Omit<ProjectRow, 'deleted_at'>, folder: string | undefined) => ({
+// Without the slug: it lives in local-db and is asked for at project-local, so the project service stays the one the platform imports.
+export const buildProjectResponse = (row: Omit<ProjectRow, 'deleted_at' | 'slug'>, folder: string | undefined) => ({
   id: row.id,
   name: row.name,
-  slug: row.slug,
   description: row.description ?? undefined,
   architecture: architectures.toValue(row.architecture),
   folder,
@@ -79,21 +80,20 @@ async function listProjects(request: ApiRequest): Promise<ApiResponse> {
   );
   const order = SORTS[request.query.get('sort') ?? ''];
   if (order) rows.sort(order);
-  const [folders, slugs] = await Promise.all([listProjectFolders(), listProjectSlugs()]);
-  const data = rows.slice((page - 1) * limit, page * limit).map((row) => ({ ...buildProjectResponse({ ...row, slug: slugs.get(row.id) ?? row.id }, folders.get(row.id)), serviceCount: row._count.service, endpointCount: row._count.endpoint, pluginIds: pluginIdsOf([row]) }));
+  const folders = await listProjectFolders();
+  const data = rows.slice((page - 1) * limit, page * limit).map((row) => ({ ...buildProjectResponse(row, folders.get(row.id)), serviceCount: row._count.service, endpointCount: row._count.endpoint, pluginIds: pluginIdsOf([row]) }));
   return ok({ data, facets: { tags: tagsOf(all), pluginIds: pluginIdsOf(all) }, total: rows.length, page, limit });
 }
 
 async function createProjectFromRequest(request: ApiRequest): Promise<ApiResponse> {
+  if (request.body.slug !== undefined) return refused('slug', 'ERR_VALIDATION');
   const name = readString(request.body.name).trim();
   if (name === '') return refused('name', 'ERR_PROJECT_NAME_REQUIRED');
   if (isTooLong(request.body.description)) return DESCRIPTION_TOO_LONG;
   const asksArchitecture = readString(request.body.architecture);
   const architecture = architectures.findMember(asksArchitecture);
   if (asksArchitecture !== '' && !architecture) return refused('architecture', 'ERR_PROJECT_ARCHITECTURE_INVALID');
-  const wanted = readString(request.body.slug).trim();
-  const slug = wanted === '' ? await pickFreeSlug(name) : buildSlug(wanted);
-  if (await findProjectIdBySlug(slug)) return conflict('slug', 'ERR_ALREADY_IN_USE');
+  const slug = await pickFreeSlug(name);
   // The rules for the folder are the command line's too (project-folder.ts); only the default place is this app's.
   const asked = readString(request.body.folder).trim();
   try {
@@ -115,12 +115,6 @@ async function updateProject(row: ProjectRow, body: ApiRequest['body']): Promise
   if (isTooLong(body.description)) return DESCRIPTION_TOO_LONG;
   const tags = body.tags === undefined ? undefined : validateBody(projectTagsSchema, { tags: body.tags });
   if (tags && 'response' in tags) return tags.response;
-  const slug = readString(body.slug).trim();
-  if (slug !== '' && slug !== row.slug) {
-    if (buildSlug(slug) !== slug) return refused('slug', 'ERR_SLUG_INVALID');
-    if ((await findProjectIdBySlug(slug)) !== null) return conflict('slug', 'ERR_ALREADY_IN_USE');
-    await saveProjectSlug(row.id, slug);
-  }
   const updated = await getDb().project.update({
     where: { id: row.id },
     data: {
@@ -131,7 +125,7 @@ async function updateProject(row: ProjectRow, body: ApiRequest['body']): Promise
     },
     include: includeTags,
   });
-  return ok(buildProjectResponse({ ...updated, slug: slug === '' ? row.slug : slug }, await readProjectFolder(row.id)));
+  return ok(buildProjectResponse(updated, await readProjectFolder(row.id)));
 }
 
 /** The slug a project in the trash had: it is stored as `<slug>~<id>`, and no slug holds a ~. */
@@ -139,12 +133,10 @@ const readFormerSlug = (stored: string): string => stored.split('~')[0]!;
 
 async function listTrash(): Promise<ApiResponse> {
   const rows = await getDb().project.findMany({ where: { deleted_at: { not: null } }, orderBy: { deleted_at: 'desc' } });
-  const slugs = await listProjectSlugs();
   return ok(
     rows.map((row) => ({
       id: row.id,
       name: row.name,
-      slug: readFormerSlug(slugs.get(row.id) ?? row.id),
       description: row.description ?? null,
       architecture: architectures.toValue(row.architecture),
       deletedAt: row.deleted_at!.toISOString(),
@@ -173,7 +165,7 @@ async function restoreProject(key: string): Promise<ApiResponse> {
   const slug = await pickFreeSlug(readFormerSlug(await readProjectSlug(row.id)));
   await saveProjectSlug(row.id, slug);
   const restored = await getDb().project.update({ where: { id: row.id }, data: { deleted_at: null, updated_at: new Date() }, include: includeTags });
-  return ok(buildProjectResponse({ ...restored, slug }, await readProjectFolder(row.id)));
+  return ok(buildProjectResponse(restored, await readProjectFolder(row.id)));
 }
 
 async function purgeProject(key: string): Promise<ApiResponse> {
@@ -193,10 +185,19 @@ async function readSlugAvailability(row: ProjectRow, request: ApiRequest): Promi
   return ok({ available: holder === null || holder === row.id });
 }
 
+async function changeSlug(row: ProjectRow, body: ApiRequest['body']): Promise<ApiResponse> {
+  const slug = readString(body.slug).trim();
+  if (slug === '' || buildSlug(slug) !== slug) return refused('slug', 'ERR_SLUG_INVALID');
+  if (slug !== row.slug) {
+    if ((await findProjectIdBySlug(slug)) !== null) return conflict('slug', 'ERR_ALREADY_IN_USE');
+    await saveProjectSlug(row.id, slug);
+  }
+  return ok({ projectId: row.id, slug });
+}
+
 async function duplicateProject(row: ProjectRow, request: ApiRequest): Promise<ApiResponse> {
   const parsed = validateBody(duplicateBodySchema, request.body);
   if ('response' in parsed) return parsed.response;
-  if (parsed.value.slug && (await findProjectIdBySlug(parsed.value.slug))) return conflict('slug', 'ERR_ALREADY_IN_USE');
   const { id } = await copyProject(row, parsed.value);
   const copy = (await findProject(id))!;
   return created(buildProjectResponse(copy, await readProjectFolder(id)));
@@ -210,11 +211,16 @@ export async function handleLocalProjectRoot(request: ApiRequest): Promise<ApiRe
     const row = area ? await findProject(area) : null;
     return row ? ok({ projectId: row.id, slug: row.slug }) : notFound(NOT_FOUND);
   }
+  if (key === 'slugs' && !area && method === 'GET') return ok([...(await listProjectSlugs())].map(([projectId, slug]) => ({ projectId, slug: readFormerSlug(slug) })));
   // Where a new project goes unless the person names a folder: the create dialog shows <root>/<slug>.
   if (key === 'defaults' && method === 'GET') return ok({ folderRoot: projectsRoot() });
   if (key && area === 'slug' && method === 'PUT') {
     const row = await findProject(key);
-    return row ? updateProject(row, { slug: request.body.slug }) : notFound(NOT_FOUND);
+    return row ? changeSlug(row, request.body) : notFound(NOT_FOUND);
+  }
+  if (key && area === 'slug-availability' && method === 'GET') {
+    const row = await findProject(key);
+    return row ? readSlugAvailability(row, request) : notFound(NOT_FOUND);
   }
   return null;
 }
@@ -247,9 +253,9 @@ export async function handleProjectRoot(request: ApiRequest): Promise<ApiRespons
     if (method === 'DELETE') return trashProject(row);
     return null;
   }
-  if (area === 'slug-availability' && method === 'GET') {
+  if (area === 'graph' && method === 'GET') {
     const row = await findProject(key);
-    return row ? readSlugAvailability(row, request) : notFound(NOT_FOUND);
+    return row ? readGraphAnswer(row) : notFound(NOT_FOUND);
   }
   if (area === 'duplicate' && method === 'POST') {
     const row = await findProject(key);

@@ -18,5 +18,8 @@
   "saving": "Wird gespeichert …",
   "creating": "Wird angelegt …",
   "saveChanges": "Änderungen speichern",
-  "create": "Event anlegen"
+  "create": "Event anlegen",
+  "plugins.title": "Übertragung",
+  "plugins.subtitle": "Womit das Event übertragen wird. Jeder verbundene Service bekommt den passenden Client.",
+  "plugins.none": "Der Katalog hat gerade kein Plugin für Events."
 }

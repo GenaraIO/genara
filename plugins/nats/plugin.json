@@ -1,31 +1,55 @@
 {
   "manifestVersion": 2,
   "id": "genara/nats",
-  "version": "0.11.0",
-  "displayName": "NATS accounts",
+  "version": "0.12.1",
+  "displayName": "NATS",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
-  "description": "One NATS account per service identity: every stream lives in one STREAMS account, and each service imports only what its connections draw — publishing an event it emits, pulling and acking its own durable for an event it consumes.",
+  "description": "Sends and receives the events of the model over NATS JetStream. A service gets a typed method per event it sends, and what it receives goes to the methods its connections name; an event that does not fit its data type is logged and left out. With genara/helm each service gets an account that reaches only the events it is connected with. Clients: nats.js in NestJS, nats-py in FastAPI, jnats in Spring Boot, nats.go in Gin.",
   "vendor": "Genara",
-  "category": "infrastructure",
-  "docsUrl": "https://docs.nats.io/learn/security/cross-account",
+  "category": "messaging",
+  "docsUrl": "https://docs.nats.io/nats-concepts/jetstream",
   "engines": {
     "genara": "^2.7.0",
-    "spec": "^13.0.0"
+    "spec": "^14.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [
     "deployment-config/app/templates/nats-accounts.yaml",
-    "deployment-config/app/templates/nats-streams.yaml"
+    "deployment-config/app/templates/nats-streams.yaml",
+    "services/*/src/nats.service.ts",
+    "services/*/.env-example",
+    "services/*/package.json",
+    "services/*/src/app.module.ts",
+    "services/*/app/nats.py",
+    "services/*/requirements.txt",
+    "services/*/pom.xml",
+    "services/*/src/main/java/**/nats/Nats*.java",
+    "services/*/internal/nats/nats.go",
+    "services/*/go.mod",
+    "services/*/go.sum"
   ],
   "dependencies": {},
   "extends": {
-    "genara/helm": "^1.15.0"
+    "genara/fastapi": ">=1.27.0 <1.29.0",
+    "genara/gin": ">=0.21.0 <0.23.0",
+    "genara/helm": "^1.15.0",
+    "genara/nestjs": ">=0.23.0 <0.25.0",
+    "genara/spring-boot": ">=0.15.0 <0.17.0"
   },
   "compatibleWith": {},
   "conflictsWith": [],
   "target": "project",
+  "appliesTo": [
+    "event"
+  ],
   "contributes": {
+    "messaging": {
+      "name": "NATS",
+      "variables": [
+        "NATS_URL"
+      ]
+    },
     "options": [
       {
         "kind": "paths",

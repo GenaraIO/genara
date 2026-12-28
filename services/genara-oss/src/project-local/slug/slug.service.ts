@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { callCore } from '../../call-core';
 import type { ChangeProjectSlug } from '../../dto/change-project-slug.dto';
-import type { GetProjectResponse } from '../../dto/get-project-response.dto';
+import type { ProjectSlugRef } from '../../dto/project-slug-ref.dto';
 import { LocalDbPrismaService } from '../../local-db.prisma.service';
 import { ProjectDbPrismaService } from '../../project-db.prisma.service';
 
@@ -12,7 +12,7 @@ export class SlugService {
   async changeProjectSlug(
     projectId: string,
     body: ChangeProjectSlug,
-  ): Promise<GetProjectResponse> {
+  ): Promise<ProjectSlugRef> {
     return callCore('PUT', ['project-local', projectId, 'slug'], { body });
   }
 }

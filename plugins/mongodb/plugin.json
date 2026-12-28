@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/mongodb",
-  "version": "2.21.0",
+  "version": "2.22.0",
   "displayName": "MongoDB",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -11,7 +11,7 @@
   "docsUrl": "https://www.mongodb.com/docs/manual/core/schema-validation/",
   "engines": {
     "genara": "^2.7.0",
-    "spec": "^13.0.0"
+    "spec": "^14.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [
@@ -29,6 +29,9 @@
   "compatibleWith": {},
   "conflictsWith": [],
   "target": "project",
+  "appliesTo": [
+    "database"
+  ],
   "contributes": {
     "options": [
       {
@@ -50,7 +53,6 @@
       {
         "id": "mongodb",
         "scope": "collection",
-        "binding": "project",
         "name": "MongoDB",
         "mark": "Mg",
         "description": "Document collections in MongoDB, one database per group of databases, validators and indexes applied by a migrate script on every deploy.",

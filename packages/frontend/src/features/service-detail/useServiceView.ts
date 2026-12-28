@@ -11,10 +11,12 @@ import { useServiceFunctions, type FunctionResponse } from "@/features/function"
 import {
   covers,
   hasUpdate,
-  servicePlugins,
+  listAddablePlugins,
+  listElementPlugins,
+  listRequiredPlugins,
   usePlugins,
+  type ElementPlugin,
   type Plugin,
-  type ServiceScopePlugin,
 } from "@/features/plugin";
 import { useProjectActivity, type ActivityFeedEntry } from "@/features/project";
 import { useService, useServices, type ServiceResponse } from "@/features/service";
@@ -47,10 +49,12 @@ export type DatabaseLink = {
   flows: FlowRef[];
 };
 
-export type ServicePluginRow = ServiceScopePlugin & {
+export type ServicePluginRow = ElementPlugin & {
   plugin: Plugin;
   on: boolean;
   update: string | null;
+  // The plugins the service gets along with it.
+  requires: string[];
 };
 
 export type ServiceView = {
@@ -122,15 +126,17 @@ export function useServiceView(projectId: string, serviceId: string) {
 
   const pluginView = useMemo(() => {
     const byId = new Map(plugins.map((plugin) => [plugin.manifest.id, plugin]));
-    return servicePlugins(plugins).flatMap((scope): ServicePluginRow[] => {
-      const plugin = byId.get(scope.id);
+    const active = listElementPlugins(plugins, "service").filter((entry) => covers(entry, serviceId));
+    return [...active, ...listAddablePlugins(plugins, serviceId)].flatMap((entry): ServicePluginRow[] => {
+      const plugin = byId.get(entry.id);
       if (!plugin) return [];
       return [
         {
-          ...scope,
+          ...entry,
           plugin,
-          on: covers(scope, serviceId),
+          on: covers(entry, serviceId),
           update: hasUpdate(plugin) ? plugin.manifest.version : null,
+          requires: listRequiredPlugins(plugins, entry.id),
         },
       ];
     });

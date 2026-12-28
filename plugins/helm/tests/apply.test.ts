@@ -129,7 +129,7 @@ const stack = (
 
 // genara/postgresql reads the option migrations of genara/prisma from the specification, as the kernel would.
 const withPrismaRef = (specData: ProjectSpecification, options: { prisma?: boolean; migrations?: boolean }): ProjectSpecification =>
-  options.prisma ? ({ ...specData, plugins: [...((specData as { plugins?: unknown[] }).plugins ?? []), { id: 'genara/prisma', version: '4.18.0', enabled: true, configuration: { options: { migrations: options.migrations === true }, rules: {} }, serviceIds: [] }] } as ProjectSpecification) : specData;
+  options.prisma ? ({ ...specData, plugins: [...((specData as { plugins?: unknown[] }).plugins ?? []), { id: 'genara/prisma', version: '4.18.0', configuration: { options: { migrations: options.migrations === true }, rules: {} } }] } as ProjectSpecification) : specData;
 
 /** A database comes from a workflow arrow: billing-api reaches one, web-frontend none. */
 const withTable = (specData: ProjectSpecification): ProjectSpecification => withDatabase(specData, 'svc-api', 'billing-api');
@@ -271,7 +271,7 @@ describe('genara/helm', () => {
   it('deploys a group of genara/postgresql as one database with one migrator and one URL per workload', async () => {
     if (!helmAvailable()) throw new Error('helm is not on PATH');
     const base = withDatabase(withDatabase(withDatabase(twoServiceSpec(), 'svc-api', 'orders'), 'svc-api', 'users', 'read'), 'svc-web', 'users', 'read');
-    const group = { id: 'genara/postgresql', version: '2.17.0', enabled: true, configuration: { options: { groups: [{ name: 'shop', databaseIds: ['db-orders', 'db-users'] }] }, rules: {} }, serviceIds: [] };
+    const group = { id: 'genara/postgresql', version: '2.17.0', configuration: { options: { groups: [{ name: 'shop', databaseIds: ['db-orders', 'db-users'] }] }, rules: {} } };
     const specData = { ...base, plugins: [...(base.plugins ?? []), group] } as ProjectSpecification;
     const store = new MemoryStore();
     const result = await runStack(store, stack({ databases: true, specData }));
@@ -291,12 +291,12 @@ describe('genara/helm', () => {
 
   it('keeps a database genara/alembic migrates out of its group, as genara/postgresql does', async () => {
     const base = withDatabase(withDatabase(twoServiceSpec(), 'svc-api', 'orders'), 'svc-api', 'billing-api');
-    const group = { id: 'genara/postgresql', version: '2.17.0', enabled: true, configuration: { options: { groups: [{ name: 'shop', databaseIds: ['db-orders', 'db-billing-api'] }] }, rules: {} }, serviceIds: [] };
+    const group = { id: 'genara/postgresql', version: '2.17.0', configuration: { options: { groups: [{ name: 'shop', databaseIds: ['db-orders', 'db-billing-api'] }] }, rules: {} } };
     const alembicDouble = {
       manifest: load({ manifestVersion: 2, id: 'genara/alembic', version: '0.6.0', displayName: 'alembic', description: 'test double', vendor: 'Genara', engines: { genara: '^2.1.0' }, main: 'src/apply.ts', target: 'project', ownedPaths: ['databases/*/alembic.ini'] }),
       module: { apply: async (ctx: { workspace: { write: (path: string, content: string) => Promise<void> } }) => ctx.workspace.write('databases/billing-api/alembic.ini', '[alembic]\n') },
     };
-    const scope = { id: 'genara/alembic', version: '0.6.0', enabled: true, configuration: {}, databaseIds: ['db-billing-api'] };
+    const scope = { id: 'genara/alembic', version: '0.6.0', configuration: {}, appliesTo: [{ type: 'database', id: 'db-billing-api' }] };
     const input = stack({ databases: true, specData: { ...base, plugins: [...(base.plugins ?? []), group, scope] } as ProjectSpecification });
     input.plugins.splice(input.plugins.length - 1, 0, alembicDouble as never);
     const store = new MemoryStore();
@@ -582,7 +582,7 @@ describe('genara/helm', () => {
     const base = withDatabase(withTable(twoServiceSpec()), 'svc-web', 'billing-api', 'read');
     // An app has one environment: web-frontend's own LOG_LEVEL would stop the group.
     delete (base.variableServiceAssociations as Record<string, unknown>)['vsa-3'];
-    const nest = { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] };
+    const nest = { id: 'genara/nestjs', version: '0.7.0', configuration: { options: {}, rules: {} } };
     const workloads = workloadsOf([{ name: 'core', serviceIds: ['svc-api', 'svc-web'] }]);
     const specData = { ...base, workloads, plugins: [...(base.plugins ?? []), nest] } as ProjectSpecification;
     const store = new MemoryStore();
@@ -601,7 +601,7 @@ describe('genara/helm', () => {
 
   it('runs the PostgreSQL version genara/postgresql is set to', async () => {
     const base = withTable(twoServiceSpec());
-    const reference = (version: string) => ({ id: 'genara/postgresql', version: '2.17.0', enabled: true, configuration: { options: { version }, rules: {} }, serviceIds: [] });
+    const reference = (version: string) => ({ id: 'genara/postgresql', version: '2.17.0', configuration: { options: { version }, rules: {} } });
     const store = new MemoryStore();
     expect((await runStack(store, stack({ databases: true, specData: { ...base, plugins: [...(base.plugins ?? []), reference('19.0')] } as ProjectSpecification }))).errors).toEqual([]);
     expect(store.read(`${CHART_ROOT}/values.yaml`)).toContain('  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie\n');
@@ -619,7 +619,7 @@ describe('genara/helm', () => {
   it('gives a group of genara/nestjs the named URL even for one database, as genara/prisma reads it', async () => {
     if (!helmAvailable()) throw new Error('helm is not on PATH');
     const base = withTable(twoServiceSpec());
-    const nest = { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] };
+    const nest = { id: 'genara/nestjs', version: '0.7.0', configuration: { options: {}, rules: {} } };
     const workloads = workloadsOf([{ name: 'core', serviceIds: ['svc-api'] }]);
     const store = new MemoryStore();
     expect((await runStack(store, stack({ databases: true, specData: { ...base, workloads, plugins: [...(base.plugins ?? []), nest] } as ProjectSpecification }))).errors).toEqual([]);

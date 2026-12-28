@@ -9,27 +9,62 @@ export const pluginIdPattern: RegExp =
   // Alternatives: path of lowercase segments | uuid, a slash and the plugin name.
   /^(?:[a-z][a-z0-9-]*(?:\/[a-z][a-z0-9-]*)+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[a-z][a-z0-9-]*)$/;
 
-// A plugin as the specification records it: WHICH plugin at WHICH version with WHICH parameters,
-// never the plugin's code. The generator resolves the reference against the registry; the spec
-// only has to say what a re-render must reproduce -- which is why it belongs in the hash.
-export const PluginReferenceSchema: z.ZodObject<{
-  id: z.ZodString;
-  version: z.ZodString;
-  enabled: z.ZodBoolean;
-  configuration: z.ZodRecord<z.ZodString, z.ZodUnknown>;
-  serviceIds: z.ZodArray<z.ZodString>;
-  serviceConfiguration: z.ZodOptional<
-    z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>>
-  >;
-  databaseIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-  refinements: z.ZodOptional<
-    z.ZodArray<
-      z.ZodObject<{ fieldId: z.ZodString; type: z.ZodString }, z.core.$strip>
-    >
-  >;
-  cronJobIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-  toolIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
-}> = z.object({
+/** The elements of the model a plugin can apply to (14.0.0); one it declares in its manifest under `appliesTo`. */
+export const PLUGIN_ELEMENT_TYPES = [
+  "service",
+  "event",
+  "database",
+  "cronJob",
+  "externalTool",
+  "field",
+] as const;
+
+export type PluginElementType = (typeof PLUGIN_ELEMENT_TYPES)[number];
+
+type Configuration = z.ZodRecord<z.ZodString, z.ZodUnknown>;
+
+const configurationSchema: Configuration = z.record(
+  z
+    .string()
+    .min(1)
+    .max(100)
+    .trim()
+    .regex(idPattern, "Invalid configuration key format"),
+  z.unknown(),
+);
+
+/** One element a plugin applies to. `configuration` goes on top of the plugin's own; for a field it is `{ type }`, the plugin's type for it. */
+export const PluginElementSchema: z.ZodObject<
+  {
+    type: z.ZodEnum<{ [Type in PluginElementType]: Type }>;
+    id: z.ZodString;
+    configuration: z.ZodOptional<Configuration>;
+  },
+  z.core.$strict
+> = z.strictObject({
+  type: z.enum(PLUGIN_ELEMENT_TYPES),
+  id: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .regex(idPattern, "Invalid element id"),
+  configuration: configurationSchema.optional(),
+});
+
+export type PluginElement = z.infer<typeof PluginElementSchema>;
+
+// A plugin as the specification records it: WHICH plugin at WHICH version with WHICH parameters on WHICH elements,
+// never the plugin's code. Strict: a key of an older version must fail, not be dropped and read as "no element".
+export const PluginReferenceSchema: z.ZodObject<
+  {
+    id: z.ZodString;
+    version: z.ZodString;
+    configuration: Configuration;
+    appliesTo: z.ZodArray<typeof PluginElementSchema>;
+  },
+  z.core.$strict
+> = z.strictObject({
   id: z
     .string()
     .trim()
@@ -44,73 +79,16 @@ export const PluginReferenceSchema: z.ZodObject<{
     .string()
     .trim()
     .regex(versionPattern, "Plugin version must be an exact x.y.z"),
-  enabled: z.boolean(),
-  configuration: z.record(
-    z
-      .string()
-      .min(1)
-      .max(100)
-      .trim()
-      .regex(idPattern, "Invalid configuration key format"),
-    z.unknown(),
-  ),
-  // Empty means every service in the project, the same convention the installation row uses.
-  serviceIds: z.array(
-    z.string().trim().min(1).max(100).regex(idPattern, "Invalid service id"),
-  ),
-  // Per-service overrides on top of `configuration`, keyed by service id (9.1.0). Optional, not
-  // defaulted, for the same reason `plugins` itself is.
-  serviceConfiguration: z
-    .record(
-      z.string().trim().min(1).max(100).regex(idPattern, "Invalid service id"),
-      z.record(
-        z
-          .string()
-          .min(1)
-          .max(100)
-          .trim()
-          .regex(idPattern, "Invalid configuration key format"),
-        z.unknown(),
-      ),
-    )
-    .optional(),
-  // Which databases a persistence plugin serves (9.10.0). Absent or empty means every database of its kind, like `serviceIds`.
-  databaseIds: z
-    .array(
-      z.string().trim().min(1).max(100).regex(idPattern, "Invalid database id"),
-    )
-    .optional(),
-  // Fields this plugin refines (9.11.0): the field stores its base type, `type` is the plugin's own type id.
-  refinements: z
-    .array(
-      z.object({
-        fieldId: z
-          .string()
-          .trim()
-          .min(1)
-          .max(100)
-          .regex(idPattern, "Invalid field id"),
-        type: z
-          .string()
-          .trim()
-          .min(1)
-          .max(100)
-          .regex(idPattern, "Invalid data type id format"),
-      }),
-    )
-    .optional(),
-  // Which cron jobs a plugin runs (`jobIds` from 9.12.0 to 9.28.0). Absent or empty means every cron job that no other installation claims, like `databaseIds`.
-  cronJobIds: z
-    .array(
-      z.string().trim().min(1).max(100).regex(idPattern, "Invalid cron job id"),
-    )
-    .optional(),
-  // Which external tools a plugin is installed on (9.17.0). Absent or empty means none.
-  toolIds: z
-    .array(
-      z.string().trim().min(1).max(100).regex(idPattern, "Invalid tool id"),
-    )
-    .optional(),
+  configuration: configurationSchema,
+  // Empty means no element. A plugin that serves the project as a whole declares no element type and leaves it empty.
+  appliesTo: z
+    .array(PluginElementSchema)
+    .refine(
+      (elements) =>
+        new Set(elements.map(({ type, id }) => `${type}:${id}`)).size ===
+        elements.length,
+      "A plugin names an element once",
+    ),
 });
 
 export type PluginReference = z.infer<typeof PluginReferenceSchema>;

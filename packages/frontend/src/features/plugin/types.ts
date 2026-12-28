@@ -2,9 +2,9 @@ import type {
   ModelDeclarationSpec,
   TypeMapping,
   TypeMappings as DeclarationTypeMappings,
-  ScopeKind,
 } from "@genara-io/plugin-sdk/declaration";
-import type { PluginOptionValue, RuleSeverity } from "@core/schemas/plugin";
+import type { PluginElementType } from "@genara-io/model";
+import type { PluginOptionValue, RuleSeverity, UpdatePluginRequest } from "@core/schemas/plugin";
 
 export type {
   RuleSeverity,
@@ -135,7 +135,6 @@ export type ExternalToolContribution = {
 export type PersistenceContribution = {
   id: string;
   scope: "relational" | "collection" | "keyvalue" | "vector";
-  binding: "project" | "database";
   name: string;
   mark: string;
   description: string;
@@ -143,17 +142,27 @@ export type PersistenceContribution = {
   listTypes?: { id: string; name: string; elementTypes: string[] }[];
 };
 
+// The broker a plugin brings; an event runs on one.
+export type MessagingContribution = { name: string };
+
+// The files of a service that name the package of the plugin, such as package.json.
+export type DetectContribution = { files: string[] };
+
 // Only the parts the UI reads; the full profiles are plugin-sdk's ServiceRuntime / LanguageRuntime.
 export type ServiceRuntimeContribution = {
   language: string;
+  detect?: DetectContribution;
   toolchain?: { name: string; image?: string };
 };
 
 export type PluginContributes = {
   runtime?: ServiceRuntimeContribution;
+  detect?: DetectContribution;
   persistence?: PersistenceContribution[];
   jobRuntimes?: JobRuntimeContribution[];
   externalTool?: ExternalToolContribution;
+  messaging?: MessagingContribution;
+  databaseLayout?: { kinds: string[] };
   options?: PluginOption[];
   rules?: PluginRule[];
   declarationStyles?: DeclarationStyleContribution[];
@@ -214,8 +223,8 @@ export type PluginManifest = PluginIconUrls & {
   compatibleWith?: Record<string, string>;
   conflictsWith?: string[];
   target?: "project" | "service";
-  // What the drawer offers to limit an installation to; absent means derived (scopeOf).
-  scope?: ScopeKind[];
+  // The types of elements it can be put on; absent means it works on the project as a whole.
+  appliesTo?: PluginElementType[];
   contributes?: PluginContributes;
 };
 
@@ -232,22 +241,17 @@ export type ContributedDataType = DataTypeContribution & {
   pluginName: string;
 };
 
+/** One element a plugin works on. A field carries the type the plugin gives it, every other element options and rules. */
+export type PluginElement = NonNullable<UpdatePluginRequest["appliesTo"]>[number];
+
 export type PluginInstallation = {
   pluginId: string;
   // The namespace's current address plus the name, when the backend could resolve it.
   pluginPath?: string;
   enabled: boolean;
   config: PluginConfig;
-  // Empty means every service in the project.
-  serviceIds: string[];
-  // The jobs this plugin runs; empty means none. Older backends send nothing.
-  cronJobIds?: string[];
-  // Databases a persistence plugin serves; empty or absent means every database of its kind.
-  databaseIds?: string[];
-  // The external tools this plugin is installed on; empty or absent means none.
-  toolIds?: string[];
-  // Per-service deltas on top of `config`; absent until the backend sends one.
-  serviceConfig?: Record<string, Partial<PluginConfig>>;
+  // Exactly the elements it works on, each with settings of its own on top of `config`.
+  appliesTo: PluginElement[];
   updatedAt: string | null;
   version: string;
   // Hard dependencies the same toggle enabled along with the plugin.
@@ -273,10 +277,8 @@ export type Plugin = {
 export type PluginDraft = {
   options: Record<string, PluginOptionValue>;
   rules: Record<string, RuleSeverity>;
-  serviceIds: string[];
-  cronJobIds: string[];
-  toolIds: string[];
-  databaseIds: string[];
+  // Null until the user changes the choice: the lists of the project may still be loading.
+  elements: PluginElement[] | null;
   // Only the keys a service sets differently from `options`.
   serviceOptions: Record<string, Record<string, PluginOptionValue>>;
 };

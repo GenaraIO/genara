@@ -3,7 +3,7 @@ import { toSnapshot, type Snapshot } from '../../history';
 import { hasCollectionReference, hasTableReference } from '../../modeling/collections';
 import { findEnumUsages, type EnumShape } from '../../modeling/enum-usages';
 import { databaseKinds, documentValidations, enumKinds } from '../../modeling/enum-values';
-import { dropDatabaseFromPlugins } from '../../modeling/plugin-scopes';
+import { dropElementsFromPlugins } from '../../modeling/plugin-elements';
 import {
   buildActorView, buildCollectionView, buildCronJobView, buildDatabaseSnapshot, buildEnumView, buildEventView, buildFunctionView, buildTableView, buildWorkloadView,
 } from '../../modeling/views';
@@ -117,6 +117,7 @@ async function restoreWorkload(tx: Tx, project: ProjectRow, id: string, state: S
 
 async function restoreCronJob(tx: Tx, project: ProjectRow, id: string, state: Snapshot | null): Promise<ApiResponse | null> {
   if (state === null) {
+    await dropElementsFromPlugins(tx, project.id, [id]);
     await tx.cronJob.deleteMany({ where: { id, project_id: project.id } });
     return null;
   }
@@ -130,6 +131,7 @@ async function restoreCronJob(tx: Tx, project: ProjectRow, id: string, state: Sn
 
 async function restoreEvent(tx: Tx, project: ProjectRow, id: string, state: Snapshot | null): Promise<ApiResponse | null> {
   if (state === null) {
+    await dropElementsFromPlugins(tx, project.id, [id]);
     await tx.event.deleteMany({ where: { id, project_id: project.id } });
     return null;
   }
@@ -163,7 +165,7 @@ async function restoreDatabase(tx: Tx, project: ProjectRow, id: string, state: S
   if (state === null) {
     const [tables, collections] = await Promise.all([tx.databaseTable.count({ where: { database_id: id } }), tx.databaseCollection.count({ where: { database_id: id } })]);
     if (tables + collections > 0) return failure(409, 'ERR_DATABASE_IN_USE');
-    await dropDatabaseFromPlugins(tx, id);
+    await dropElementsFromPlugins(tx, project.id, [id]);
     await tx.database.deleteMany({ where: { id, project_id: project.id } });
     return null;
   }

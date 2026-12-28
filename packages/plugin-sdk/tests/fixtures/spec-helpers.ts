@@ -1,4 +1,4 @@
-import { connectionIdOf, type AccessLevel, type DatabaseEngine, type ElementRef, type ProjectSpecification } from '@genara-io/model';
+import { connectionIdOf, type AccessLevel, type DatabaseEngine, type ElementRef, type PluginElementType, type PluginReference, type ProjectSpecification } from '@genara-io/model';
 import { BUCKETS_PLUGIN } from '../../src/databases.js';
 
 // Copy of the spec helpers in @genara-io/plugin-testing: that package depends on the SDK, so the SDK's tests cannot import it.
@@ -69,7 +69,16 @@ export function withDatabase(
   };
 }
 
-/** The spec plus one bucket: an external tool the buckets plugin is installed on, with a connection from the service's first endpoint. */
+/** The entry of a plugin in a spec, with the ids it applies to per type. */
+export const install = (id: string, ids: Partial<Record<PluginElementType, string[]>> = {}, extra: Partial<PluginReference> = {}): PluginReference => ({
+  id,
+  version: '1.0.0',
+  configuration: {},
+  appliesTo: Object.entries(ids).flatMap(([type, list]) => list.map((elementId) => ({ type: type as PluginElementType, id: elementId }))),
+  ...extra,
+});
+
+/** The spec plus one bucket: an external tool the buckets plugin applies to, with a connection from the service's first endpoint. */
 export function withBucket(specData: ProjectSpecification, serviceId: string, name: string): ProjectSpecification {
   const endpointId = Object.entries(specData.endpoints)
     .filter(([, endpoint]) => endpoint.serviceId === serviceId)
@@ -79,14 +88,11 @@ export function withBucket(specData: ProjectSpecification, serviceId: string, na
   const toolId = `t-${name}`;
   const others = (specData.plugins ?? []).filter((entry) => entry.id !== BUCKETS_PLUGIN);
   const known = (specData.plugins ?? []).find((entry) => entry.id === BUCKETS_PLUGIN);
-  const installed = {
-    ...(known ?? { id: BUCKETS_PLUGIN, version: '1.0.0', enabled: true, configuration: {}, serviceIds: [] }),
-    toolIds: [...new Set([...(known?.toolIds ?? []), toolId])],
-  };
+  const installed = known ?? install(BUCKETS_PLUGIN);
   return {
     ...specData,
     externalTools: { ...specData.externalTools, [toolId]: { name } },
-    plugins: [...others, installed],
+    plugins: [...others, { ...installed, appliesTo: [...installed.appliesTo, { type: 'externalTool', id: toolId }] }],
     ...drawn(specData, serviceId, name, { type: 'endpoint', id: endpointId }, { type: 'externalTool', id: toolId }),
   };
 }

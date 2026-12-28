@@ -31,6 +31,9 @@ export const projectDefaultsSchema = z.looseObject({ folderRoot: z.string() });
 
 export type CreateProjectInput = z.infer<typeof projectSchema>;
 
+// What POST takes: the slug is set at project-local.
+export const createProjectBodySchema = projectSchema.omit({ slug: true });
+
 
 // No template or architecture: the import brings its own specification.
 export const importIdentitySchema = z
@@ -86,7 +89,6 @@ export const slugAvailabilitySchema = z.object({ available: z.boolean() });
 export const projectResponseSchema = z.looseObject({
   id: z.string(),
   name: z.string(),
-  slug: z.string(),
   description: z.string().nullish(),
   architecture: z.string(),
   folder: z.string().optional(),
@@ -113,6 +115,8 @@ export const projectBySlugSchema = z.looseObject({
   slug: z.string(),
 });
 
+export const projectSlugsSchema = z.array(projectBySlugSchema);
+
 export const DUPLICATE_VARIABLE_MODES = ["none", "keys", "values"] as const;
 
 // The specification always comes along, connections included; these are the parts a copy may leave behind.
@@ -127,6 +131,8 @@ export const duplicateProjectSchema = projectSchema
 
 export type DuplicateProjectInput = z.infer<typeof duplicateProjectSchema>;
 
+export const duplicateProjectBodySchema = duplicateProjectSchema.omit({ slug: true });
+
 export const duplicateProjectResponseSchema = projectResponseSchema;
 
 // Loose and open: a note code this build does not know yet is shown by its code, not dropped.
@@ -134,7 +140,6 @@ export const duplicateProjectResponseSchema = projectResponseSchema;
 export const trashedProjectSchema = z.looseObject({
   id: z.string(),
   name: z.string(),
-  slug: z.string(),
   description: z.string().nullish(),
   architecture: z.string(),
   deletedAt: z.string(),

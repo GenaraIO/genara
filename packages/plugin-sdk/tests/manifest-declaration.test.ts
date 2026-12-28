@@ -67,6 +67,7 @@ describe('manifest with a model declaration', () => {
       category: 'validation',
       engines: { genara: '^2.3.0', spec: '^9.0.0' },
       main: 'src/apply.ts',
+      appliesTo: ['service'],
       target: 'service',
       contributes: { modelDeclaration: PYDANTIC },
     };
@@ -84,6 +85,7 @@ describe('manifest with a model declaration', () => {
       vendor: 'x',
       engines: { genara: '^2.0.0', spec: '^9.0.0' },
       main: 'src/apply.ts',
+      appliesTo: ['service'],
       target: 'service',
       contributes: {
         constraintMappings: ZOD_CONSTRAINTS,

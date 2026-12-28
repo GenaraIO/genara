@@ -48,9 +48,10 @@ describe("the commands as a process against the local database", () => {
   };
 
   it("creates a project and a service, lists them, and deletes the service with its endpoint", async () => {
-    const project = await run(["projects", "create", "--name", "Shop", "--slug", "shop", "--json"]);
+    const project = await run(["projects", "create", "--name", "Shop", "--json"]);
     expect(project.code).toBe(0);
     expect(json(project.out)).toMatchObject({ slug: "shop" });
+    expect(rows((await run(["projects", "list", "--json"])).out)).toMatchObject([{ name: "Shop", slug: "shop" }]);
 
     const service = await run(["services", "create", "--project", "shop", "--name", "orders", "--base-url", "/orders", "--json"]);
     expect(service.code).toBe(0);
@@ -79,10 +80,10 @@ describe("the commands as a process against the local database", () => {
   }, 60_000);
 
   it("refuses a project description the specification cannot hold", async () => {
-    const long = await run(["projects", "create", "--name", "Long", "--slug", "long", "--description", "x".repeat(1001)]);
+    const long = await run(["projects", "create", "--name", "Long", "--description", "x".repeat(1001)]);
     expect(long.code).not.toBe(0);
     expect(long.err).toContain("ERR_PROJECT_DESCRIPTION_TOO_LONG");
-    const fits = await run(["projects", "create", "--name", "Fits", "--slug", "fits", "--description", "x".repeat(1000)]);
+    const fits = await run(["projects", "create", "--name", "Fits", "--description", "x".repeat(1000)]);
     expect(fits.code).toBe(0);
   }, 60_000);
 

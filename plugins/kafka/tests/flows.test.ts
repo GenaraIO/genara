@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { ProjectSpecification } from '@genara-io/model';
-import { actor, connectionsOf, ep, ev, fn } from '@genara-io/plugin-testing';
+import { actor, connectionsOf, ep, ev, fn, install } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import { nameEventMethods } from '../src/event-methods';
 import { listAppEvents, listTopics } from '../src/flows';
@@ -32,11 +32,15 @@ export function withEvents(): ProjectSpecification {
   return spec;
 }
 
+/** What the plugin reads of a render in which it applies to these events. */
+const read = (spec: ProjectSpecification, serviceIds: string[], events = Object.keys(spec.events ?? {})) =>
+  listAppEvents({ specData: { ...spec, plugins: [install('genara/kafka', { event: events })] }, plugins: { get: () => undefined } } as never, serviceIds);
+
 describe('listAppEvents', () => {
   it('names the events an app sends and the ones it receives, as its connections draw them', () => {
     const spec = withEvents();
-    const api = listAppEvents(spec, ['svc-api']);
-    const audit = listAppEvents(spec, ['svc-audit']);
+    const api = read(spec, ['svc-api']);
+    const audit = read(spec, ['svc-audit']);
 
     expect(api.published).toEqual([expect.objectContaining({ topic: 'invoice.created', send: 'sendInvoiceCreated' })]);
     expect(api.published[0]!.payload?.name).toBe('Invoice');
@@ -45,8 +49,12 @@ describe('listAppEvents', () => {
     expect(listTopics(audit.consumed)).toEqual(['invoice.created']);
   });
 
+  it('leaves out the events another plugin carries', () => {
+    expect(read(withEvents(), ['svc-audit'], ['ev-logged'])).toMatchObject({ published: [{ topic: 'audit.logged' }], consumed: [] });
+  });
+
   it('is empty for a service no connection touches', () => {
-    expect(listAppEvents(withEvents(), ['svc-other'])).toEqual({ published: [], consumed: [] });
+    expect(read(withEvents(), ['svc-other'])).toEqual({ published: [], consumed: [] });
   });
 });
 

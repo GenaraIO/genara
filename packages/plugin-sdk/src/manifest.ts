@@ -1,7 +1,7 @@
-import { COLUMN_TYPES } from "@genara-io/model";
+import { COLUMN_TYPES, PLUGIN_ELEMENT_TYPES, SPEC_VERSION, type PluginElementType } from "@genara-io/model";
 import { z } from "zod";
-import { isValidRange, parseVersion } from "./semver.js";
-import { CONSTRAINT_FORMATS, findPatternIssue, SCOPE_KINDS, type ConstraintFormat } from "@genara-io/declaration";
+import { isValidRange, parseVersion, satisfies } from "./semver.js";
+import { CONSTRAINT_FORMATS, findPatternIssue, type ConstraintFormat } from "@genara-io/declaration";
 import { PLUGIN_ICONS, type PluginIconName } from "./plugin-icons.js";
 import { RULE_SEVERITIES, type DatabaseGroup, type ServiceGroup } from "./config.js";
 
@@ -609,8 +609,6 @@ const modelDeclarationSchema: z.ZodObject<
 
 // What a persistence plugin stores, abstractly. Matches the kind of a database in the spec.
 export const PERSISTENCE_SCOPES = ["relational", "collection", "keyvalue", "vector"] as const;
-// `project`: one installation serves every database of the scope. `database`: it is scoped to chosen databases, like `serviceIds`.
-export const PERSISTENCE_BINDINGS = ["project", "database"] as const;
 
 // A list a column can hold on this engine; a column names it as "<pin>/<id>" in its `listType`, the pin being <namespaceId>/<name>.
 const listTypeSchema: z.ZodObject<
@@ -633,7 +631,6 @@ const persistenceSchema: z.ZodObject<
   {
     id: z.ZodString;
     scope: z.ZodEnum<{ relational: "relational"; collection: "collection"; keyvalue: "keyvalue"; vector: "vector" }>;
-    binding: z.ZodEnum<{ project: "project"; database: "database" }>;
     name: z.ZodString;
     mark: z.ZodString;
     description: z.ZodString;
@@ -647,7 +644,6 @@ const persistenceSchema: z.ZodObject<
     // Lower-case letters, digits and dashes, starting with a letter: names the offering inside the plugin, e.g. "sqlite".
     id: z.string().regex(/^[a-z][a-z0-9-]{1,31}$/),
     scope: z.enum(PERSISTENCE_SCOPES),
-    binding: z.enum(PERSISTENCE_BINDINGS),
     name: z.string().min(1),
     // The 1-3 letter mark the picker draws, e.g. "Pg".
     mark: z.string().min(1).max(3),
@@ -660,14 +656,13 @@ const persistenceSchema: z.ZodObject<
   })
   .strict();
 
-// How a plugin runs a job of the spec (the spec's jobs carry no runtime). An installation is scoped to chosen jobs by `jobIds`, like `databaseIds`.
+// How a plugin runs a cron job of the spec, which carries no runtime: it runs the cron jobs it applies to.
 const jobRuntimeSchema: z.ZodObject<
   {
     id: z.ZodString;
     name: z.ZodString;
     mark: z.ZodString;
     description: z.ZodString;
-    default: z.ZodOptional<z.ZodBoolean>;
   },
   z.core.$strict
 > = z
@@ -678,8 +673,6 @@ const jobRuntimeSchema: z.ZodObject<
     // The 1-3 letter mark the picker draws, e.g. "Wl".
     mark: z.string().min(1).max(3),
     description: z.string(),
-    // True: the plugin also runs every job no installation has claimed.
-    default: z.boolean().optional(),
   })
   .strict();
 
@@ -838,10 +831,23 @@ const externalToolSchema: z.ZodObject<
   })
   .strict();
 
+// A broker: the client it writes into every app that sends or receives an event it applies to.
+const messagingSchema: z.ZodObject<
+  { name: z.ZodString; variables: z.ZodOptional<z.ZodArray<z.ZodString>> },
+  z.core.$strict
+> = z
+  .object({
+    // Names the client in code, "Kafka" for KafkaService: a capital letter, then letters and digits.
+    name: z.string().regex(/^[A-Z][A-Za-z0-9]{1,39}$/),
+    // The environment variables the client reads: capital letters, digits and "_", a letter first.
+    variables: z.array(z.string().regex(/^[A-Z][A-Z0-9_]{0,99}$/)).max(20).optional(),
+  })
+  .strict();
+
 // The callers a runtime check can enforce (spec 13.0.0): a service by its identity, a role, any valid token. PUBLIC needs no check.
 const accessActorTypeSchema: z.ZodEnum<{ SERVICE: "SERVICE"; ROLE: "ROLE"; AUTHENTICATED: "AUTHENTICATED" }> = z.enum(["SERVICE", "ROLE", "AUTHENTICATED"]);
 
-// Turns on the graph's database layout for the databases of these kinds the installation reaches (all, or its `databaseIds`).
+// Turns on the graph's database layout for the databases of these kinds the plugin applies to.
 const databaseLayoutSchema: z.ZodObject<
   { kinds: z.ZodArray<z.ZodEnum<{ [K in (typeof PERSISTENCE_SCOPES)[number]]: K }>> },
   z.core.$strict
@@ -866,6 +872,7 @@ const contributesSchema: z.ZodObject<
     persistence: z.ZodOptional<z.ZodArray<typeof persistenceSchema>>;
     jobRuntimes: z.ZodOptional<z.ZodArray<typeof jobRuntimeSchema>>;
     externalTool: z.ZodOptional<typeof externalToolSchema>;
+    messaging: z.ZodOptional<typeof messagingSchema>;
     runtime: z.ZodOptional<typeof frameworkRuntimeSchema>;
     languageRuntime: z.ZodOptional<typeof languageRuntimeSchema>;
     detect: z.ZodOptional<typeof detectSchema>;
@@ -886,6 +893,7 @@ const contributesSchema: z.ZodObject<
     persistence: z.array(persistenceSchema).max(10),
     jobRuntimes: z.array(jobRuntimeSchema).max(10),
     externalTool: externalToolSchema,
+    messaging: messagingSchema,
     runtime: frameworkRuntimeSchema,
     languageRuntime: languageRuntimeSchema,
     detect: detectSchema,
@@ -965,6 +973,18 @@ const recognizesSchema: z.ZodObject<
   })
   .strict();
 
+type NeedsTypes = { target: string; contributes: Partial<Record<"runtime" | "persistence" | "externalTool" | "jobRuntimes" | "messaging", unknown>> };
+
+/** What a plugin contributes to an element of the model, and the type of that element. */
+const listNeededTypes = ({ target, contributes }: NeedsTypes): [string, PluginElementType][] => [
+  ...(target === "service" ? [["target: service", "service"] as [string, PluginElementType]] : []),
+  ...(contributes.runtime ? [["contributes.runtime", "service"] as [string, PluginElementType]] : []),
+  ...(contributes.persistence ? [["contributes.persistence", "database"] as [string, PluginElementType]] : []),
+  ...(contributes.externalTool ? [["contributes.externalTool", "externalTool"] as [string, PluginElementType]] : []),
+  ...(contributes.jobRuntimes ? [["contributes.jobRuntimes", "cronJob"] as [string, PluginElementType]] : []),
+  ...(contributes.messaging ? [["contributes.messaging", "event"] as [string, PluginElementType]] : []),
+];
+
 export const pluginManifestV2Schema: z.ZodObject<
   {
     $schema: z.ZodOptional<z.ZodString>;
@@ -1013,7 +1033,7 @@ export const pluginManifestV2Schema: z.ZodObject<
     >;
     conflictsWith: z.ZodDefault<z.ZodArray<typeof pluginId>>;
     target: z.ZodDefault<z.ZodEnum<{ project: "project"; service: "service" }>>;
-    scope: z.ZodOptional<z.ZodArray<z.ZodEnum<{ service: "service"; database: "database"; job: "job"; tool: "tool" }>>>;
+    appliesTo: z.ZodDefault<z.ZodArray<z.ZodEnum<{ [Type in PluginElementType]: Type }>>>;
     contributes: z.ZodDefault<typeof contributesSchema>;
     recognizes: z.ZodOptional<typeof recognizesSchema>;
     skill: z.ZodOptional<z.ZodString>;
@@ -1058,11 +1078,11 @@ export const pluginManifestV2Schema: z.ZodObject<
     compatibleWith: z.record(pluginId, semverRange).default({}),
     conflictsWith: z.array(pluginId).default([]),
     target: z.enum(["project", "service"]).default("service"),
-    // What the drawer lets a person limit an installation to; absent = derived from target and contributions (resolveScope).
-    scope: z
-      .array(z.enum(SCOPE_KINDS))
-      .refine((kinds) => new Set(kinds).size === kinds.length, "A scope kind appears once")
-      .optional(),
+    // The types of element an installation can name; none = it serves the project as a whole.
+    appliesTo: z
+      .array(z.enum(PLUGIN_ELEMENT_TYPES))
+      .refine((types) => new Set(types).size === types.length, "An element type appears once")
+      .default([]),
     contributes: contributesSchema.default({}),
     recognizes: recognizesSchema.optional(),
     // KONZEPT §10.2: the author's promise, information only — the kernel never branches on it.
@@ -1075,6 +1095,10 @@ export const pluginManifestV2Schema: z.ZodObject<
   })
   .strict()
   .superRefine((manifest, ctx) => {
+    for (const [source, type] of listNeededTypes(manifest)) {
+      if (!manifest.appliesTo.includes(type))
+        ctx.addIssue({ code: "custom", path: ["appliesTo"], message: `${source} needs the element type ${type}` });
+    }
     for (const key of Object.keys(manifest.extends)) {
       if (key in manifest.dependencies) {
         ctx.addIssue({
@@ -1162,6 +1186,11 @@ export function parseManifestV2(
 ): { ok: true; manifest: PluginManifestV2 } | { ok: false; errors: string[] } {
   const result = pluginManifestV2Schema.safeParse(value);
   if (result.success) return { ok: true, manifest: result.data };
+  // A manifest for another major of the spec may not fit this schema: the version is the reason, not its keys.
+  const range = semverRange.safeParse((value as { engines?: { spec?: unknown } } | null)?.engines?.spec);
+  const enginesFit = !result.error.issues.some((issue) => issue.path[0] === "engines");
+  if (enginesFit && range.success && !satisfies(SPEC_VERSION, range.data))
+    return { ok: false, errors: [`needs spec ${range.data}, this version of Genara works with ${SPEC_VERSION}`] };
   return {
     ok: false,
     errors: result.error.issues.map(

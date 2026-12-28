@@ -4,6 +4,7 @@ import { recordVersion, transact } from '../../history';
 import { buildEventView } from '../../modeling/views';
 import { createEventSchema, updateEventSchema } from '../../schemas/event';
 import { created, notFound, ok, type ApiRequest, type ApiResponse } from './respond';
+import { planElementJoin } from '../../modeling/plugin-elements';
 import { cutElements } from './graph-support';
 import { failure, readConnectedCanDelete, refuseConnectedDelete, validateBody, type ProjectRow } from './support';
 
@@ -24,10 +25,12 @@ async function createEvent(project: ProjectRow, request: ApiRequest): Promise<Ap
   if (await findNameClash(project.id, name)) return failure(409, NAME_EXISTS);
   if (!(await findDataType(project.id, payloadDataTypeId))) return notFound(DATA_TYPE_NOT_FOUND);
   const now = new Date();
+  const join = await planElementJoin(project.id);
   const row = await transact(async (tx) => {
     const event = await tx.event.create({
       data: { id: randomUUID(), project_id: project.id, name, description: description || null, payload_data_type_id: payloadDataTypeId, created_at: now, updated_at: now },
     });
+    await join(tx, { type: 'event', id: event.id });
     recordVersion(tx, { projectId: project.id, entityType: 'EVENT', entityId: event.id, entityName: name, action: 'CREATED', state: buildEventView(event) });
     return event;
   });

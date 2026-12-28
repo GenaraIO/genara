@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/mongodb',
-  version: '2.21.0',
+  version: '2.22.0',
   displayName: 'MongoDB',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -12,7 +12,7 @@ export const manifestSource = defineManifest({
   vendor: 'Genara',
   category: 'persistence',
   docsUrl: 'https://www.mongodb.com/docs/manual/core/schema-validation/',
-  engines: { genara: '^2.7.0', spec: '^13.0.0' },
+  engines: { genara: '^2.7.0', spec: '^14.0.0' },
   main: 'src/apply.ts',
   ownedPaths: [
     'databases/*/collections.json',
@@ -28,6 +28,7 @@ export const manifestSource = defineManifest({
   compatibleWith: {},
   conflictsWith: [],
   target: 'project',
+  appliesTo: ['database'],
   contributes: {
     options: [
       {
@@ -45,7 +46,6 @@ export const manifestSource = defineManifest({
       {
         id: 'mongodb',
         scope: 'collection',
-        binding: 'project',
         name: 'MongoDB',
         mark: 'Mg',
         description: 'Document collections in MongoDB, one database per group of databases, validators and indexes applied by a migrate script on every deploy.',

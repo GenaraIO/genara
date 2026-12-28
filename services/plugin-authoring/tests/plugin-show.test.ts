@@ -13,7 +13,7 @@ const rows = [
       ],
     },
   },
-  { id: 'genara/zod', path: 'genara/zod', version: '1.0.0', description: 'Schemas.' },
+  { id: 'genara/zod', path: 'genara/zod', version: '1.0.0', description: 'Schemas.', appliesTo: ['service', 'cronJob'] },
 ];
 
 describe('genara plugin show', () => {
@@ -40,6 +40,7 @@ describe('genara plugin show', () => {
   });
 
   it('says that a plugin takes none', () => {
+    expect(formatPlugin(rows[1]!)).toContain('\nApplies to: services, cron jobs\n');
     expect(formatPlugin(rows[1]!)).toEndWith('It takes no options. Install it: genara install genara/zod');
   });
 

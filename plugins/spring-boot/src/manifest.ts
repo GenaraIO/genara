@@ -4,7 +4,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/spring-boot',
-  version: '0.14.0',
+  version: '0.16.0',
   displayName: 'Spring Boot',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -13,7 +13,7 @@ export const manifestSource = defineManifest({
   vendor: 'Genara',
   category: 'framework',
   docsUrl: 'https://docs.spring.io/spring-boot/',
-  engines: { genara: '^2.7.0', spec: '^13.0.0' },
+  engines: { genara: '^2.7.0', spec: '^14.0.0' },
   main: 'src/apply.ts',
   ownedPaths: [
     'services/*/pom.xml',
@@ -27,6 +27,7 @@ export const manifestSource = defineManifest({
   compatibleWith: {},
   conflictsWith: ['genara/spring-boot-service'],
   target: 'service',
+  appliesTo: ['service'],
   contributes: {
     enforcesAccess: ['ROLE', 'AUTHENTICATED'],
     // The whole runtime: no language plugin adds toolchain, images or the builder stage.

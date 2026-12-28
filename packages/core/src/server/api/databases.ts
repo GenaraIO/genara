@@ -5,7 +5,7 @@ import { getDb } from '../../db';
 import { recordVersion, transact } from '../../history';
 import { dropCollectionReferences } from '../../modeling/collections';
 import { databaseKinds, documentValidations } from '../../modeling/enum-values';
-import { dropDatabaseFromPlugins } from '../../modeling/plugin-scopes';
+import { planElementJoin } from '../../modeling/plugin-elements';
 import { buildCollectionView, buildDatabaseSnapshot, buildTableView } from '../../modeling/views';
 import { Prisma, type Database } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { accessLevelSchema, resourceBodySchema, type AccessLevel } from '../../schemas/resource';
@@ -99,10 +99,12 @@ async function createDatabase(project: ProjectRow, request: ApiRequest): Promise
   if (validation !== undefined && kind !== 'collection') return failure(400, 'ERR_DATABASE_OPTION_INVALID');
   if (await findNameClash(project.id, name)) return failure(409, 'ERR_DATABASE_NAME_TAKEN');
   const now = new Date();
+  const join = await planElementJoin(project.id);
   const row = await transact(async (tx) => {
     const made = await tx.database.create({
       data: { id: randomUUID(), project_id: project.id, name, description: description ?? null, ...readKindColumns(kind, validation), created_at: now, updated_at: now },
     });
+    await join(tx, { type: 'database', id: made.id, kind });
     recordVersion(tx, { projectId: project.id, entityType: 'DATABASE', entityId: made.id, entityName: name, action: 'CREATED', state: buildDatabaseSnapshot(made) });
     return made;
   });
@@ -190,7 +192,6 @@ async function deleteDatabase(project: ProjectRow, id: string, request: ApiReque
     await tx.databaseTable.deleteMany({ where: { project_id: project.id, database_id: id } });
     await tx.databaseCollection.deleteMany({ where: { project_id: project.id, database_id: id } });
     recordVersion(tx, { projectId: project.id, entityType: 'DATABASE', entityId: id, entityName: database.name, action: 'DELETED', state: null });
-    await dropDatabaseFromPlugins(tx, id);
     await tx.database.delete({ where: { id } });
   });
   return ok(view);

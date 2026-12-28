@@ -103,7 +103,7 @@ async function prepareNextVersion(): Promise<void> {
 
 function writeSnapshot(into: string, version: string): void {
   mkdirSync(join(into, '.genara'), { recursive: true });
-  writeFileSync(join(into, '.genara', 'spec.json'), JSON.stringify({ plugins: [{ id: BASE, version, enabled: true, configuration: {}, serviceIds: [] }] }));
+  writeFileSync(join(into, '.genara', 'spec.json'), JSON.stringify({ plugins: [{ id: BASE, version, configuration: {}, appliesTo: [] }] }));
 }
 
 describe('a spec file that is not a specification', () => {

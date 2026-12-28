@@ -1,4 +1,4 @@
-import { buildAppUnits, ciFileOf, definePlugin, findServiceRuntime, type RuntimeProfile } from '@genara-io/plugin-sdk';
+import { appliesToUnit, buildAppUnits, ciFileOf, definePlugin, findServiceRuntime, type RuntimeProfile } from '@genara-io/plugin-sdk';
 
 const GITLAB_CI = 'genara/gitlab-ci-yml';
 const PRISMA = 'genara/prisma';
@@ -145,9 +145,8 @@ ${imageJob('arm64', !runtime.build)}
 
 export default definePlugin({
   async apply(ctx) {
-    const own = ((ctx.specData.plugins ?? []) as { id: string; serviceIds?: string[] }[]).find((entry) => entry.id === 'genara/dockerfile' || entry.id === ctx.plugins.get('genara/dockerfile')?.artifactId);
     for (const app of buildAppUnits(ctx)) {
-      if (own?.serviceIds?.length && !app.serviceIds.some((id) => own.serviceIds!.includes(id))) continue;
+      if (!appliesToUnit(ctx, 'genara/dockerfile', app)) continue;
       // The runtime of an app is the one of its first service: the services of a group share one framework plugin.
       const found = findServiceRuntime(ctx, app.serviceIds[0]);
       if (!found) {

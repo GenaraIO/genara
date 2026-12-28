@@ -519,6 +519,8 @@ export const renderApplicationYaml = (serviceName: string, { check, clientSettin
     '      enabled: true',
     ...(check ? buildTokenSettings(check.audience) : []),
     'server:',
+    // An empty address is none: the app listens on every one.
+    '  address: ${HOST:}',
     '  port: ${PORT:8080}',
     '  error:',
     '    include-stacktrace: never',

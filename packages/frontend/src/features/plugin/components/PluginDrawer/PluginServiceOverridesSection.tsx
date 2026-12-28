@@ -4,7 +4,7 @@ import { useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { Select } from "@/components/ui";
 import PluginOptionField from "../PluginOptionField/PluginOptionField";
-import type { ScopeService } from "../PluginServiceScope/PluginServiceScope";
+import type { ListedElement } from "../../elements";
 import { manifestOptions } from "../../presentation";
 import type { PluginManifest, PluginOptionValue } from "../../types";
 import { useT } from "@/i18n";
@@ -12,7 +12,7 @@ import styles from "./PluginDrawer.module.scss";
 
 interface PluginServiceOverridesSectionProps {
   manifest: PluginManifest;
-  services: ScopeService[];
+  services: ListedElement[];
   options: Record<string, PluginOptionValue>;
   serviceOptions: Record<string, Record<string, PluginOptionValue>>;
   disabled?: boolean;
@@ -41,7 +41,7 @@ export default function PluginServiceOverridesSection({
     ? serviceId
     : services[0]!.id;
   const override = serviceOptions[current] ?? {};
-  const label = (service: ScopeService) => {
+  const label = (service: ListedElement) => {
     const count = overrideCount(serviceOptions[service.id]);
     return count > 0 ? t("overrides.changed", { name: service.name, count }) : service.name;
   };

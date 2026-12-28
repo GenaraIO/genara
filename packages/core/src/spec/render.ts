@@ -45,7 +45,7 @@ export async function renderProjectToFolder(projectId: string, options: RenderTo
   const folder = await readProjectFolder(projectId);
   return runExclusive(projectId, async () => {
     const spec = JSON.parse(JSON.stringify(await buildProjectSpecification(projectId))) as ProjectSpecification;
-    const wanted = (spec.plugins ?? []).filter((entry) => entry.enabled).map((entry) => ({ id: entry.id, version: entry.version }));
+    const wanted = (spec.plugins ?? []).map((entry) => ({ id: entry.id, version: entry.version }));
     if (wanted.length === 0) return emptyResult(projectId, folder, dryRun, ['ERR_NO_PLUGIN_ENABLED']);
     const local = await readLocalPlugins();
     const sources: LocalSource[] = [...local.sources, ...(options.pluginsDir ? scanLocalPath(options.pluginsDir) : [])];

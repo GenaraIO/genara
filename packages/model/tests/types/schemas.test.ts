@@ -509,9 +509,8 @@ describe("PluginReferenceSchema", () => {
   const reference = {
     id: "genara/zod",
     version: "1.0.0",
-    enabled: true,
     configuration: { strategy: "zod" },
-    serviceIds: [],
+    appliesTo: [],
   };
 
   it("parses a reverse-DNS reference with its parameters", () => {
@@ -526,53 +525,28 @@ describe("PluginReferenceSchema", () => {
     ).toThrow();
   });
 
-  it("carries per-service overrides keyed by service id, and leaves them absent otherwise", () => {
-    const parsed = PluginReferenceSchema.parse({
-      ...reference,
-      serviceConfiguration: { svc_1: { options: { replicas: 3 } } },
-    });
-    expect(parsed.serviceConfiguration?.svc_1).toEqual({
-      options: { replicas: 3 },
-    });
-    expect(
-      PluginReferenceSchema.parse(reference).serviceConfiguration,
-    ).toBeUndefined();
-    expect(() =>
-      PluginReferenceSchema.parse({
-        ...reference,
-        serviceConfiguration: { "not a service id": {} },
-      }),
-    ).toThrow();
+  it("names the elements it applies to, each with its own configuration if it has one", () => {
+    const appliesTo = [
+      { type: "service" as const, id: "svc_1", configuration: { options: { replicas: 3 } } },
+      { type: "event" as const, id: "ev_1" },
+      { type: "field" as const, id: "field_1", configuration: { type: "MONEY" } },
+    ];
+    expect(PluginReferenceSchema.parse({ ...reference, appliesTo }).appliesTo).toEqual(appliesTo);
   });
 
-  it("carries the fields a plugin refines, and leaves them absent otherwise", () => {
-    const parsed = PluginReferenceSchema.parse({
-      ...reference,
-      refinements: [{ fieldId: "field_1", type: "MONEY" }],
-    });
-    expect(parsed.refinements).toEqual([{ fieldId: "field_1", type: "MONEY" }]);
-    expect(PluginReferenceSchema.parse(reference).refinements).toBeUndefined();
-    expect(() =>
-      PluginReferenceSchema.parse({
-        ...reference,
-        refinements: [{ fieldId: "not a field id", type: "MONEY" }],
-      }),
-    ).toThrow();
+  it.each([
+    ["an element twice", [{ type: "event", id: "ev_1" }, { type: "event", id: "ev_1" }]],
+    ["an unknown type", [{ type: "endpoint", id: "ep_1" }]],
+    ["an id with spaces", [{ type: "service", id: "not a service id" }]],
+    ["an unknown key", [{ type: "service", id: "svc_1", options: {} }]],
+  ])("refuses %s", (_, appliesTo) => {
+    expect(PluginReferenceSchema.safeParse({ ...reference, appliesTo }).success).toBe(false);
   });
 
-  it("carries the cron jobs a plugin runs, and leaves them absent otherwise", () => {
-    const parsed = PluginReferenceSchema.parse({
-      ...reference,
-      cronJobIds: ["job_1"],
-    });
-    expect(parsed.cronJobIds).toEqual(["job_1"]);
-    expect(PluginReferenceSchema.parse(reference).cronJobIds).toBeUndefined();
-    expect(() =>
-      PluginReferenceSchema.parse({
-        ...reference,
-        cronJobIds: ["not a job id"],
-      }),
-    ).toThrow();
+  it("refuses an entry of a spec 13 instead of reading it as one that applies to nothing", () => {
+    const { appliesTo: _, ...rest } = reference;
+    expect(PluginReferenceSchema.safeParse({ ...rest, enabled: true, serviceIds: [] }).success).toBe(false);
+    expect(PluginReferenceSchema.safeParse({ ...reference, serviceIds: ["svc_1"] }).success).toBe(false);
   });
 
   it("takes a reverse-DNS id, a namespace path and the pin at rest, and nothing else", () => {
@@ -602,18 +576,6 @@ describe("PluginReferenceSchema", () => {
         PluginReferenceSchema.safeParse({ ...reference, id }).success,
       ).toBe(false);
     }
-  });
-
-  it("carries the external tools a plugin is installed on, and leaves them absent otherwise", () => {
-    const parsed = PluginReferenceSchema.parse({
-      ...reference,
-      toolIds: ["tool_1"],
-    });
-    expect(parsed.toolIds).toEqual(["tool_1"]);
-    expect(PluginReferenceSchema.parse(reference).toolIds).toBeUndefined();
-    expect(() =>
-      PluginReferenceSchema.parse({ ...reference, toolIds: ["not a tool id"] }),
-    ).toThrow();
   });
 
   // A range would let the same specification render differently on two days.

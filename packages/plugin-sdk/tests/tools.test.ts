@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import type { ProjectSpecification } from '@genara-io/model';
 
 import { selectTools } from '../src/tools.js';
+import { install } from './fixtures/spec-helpers.js';
 
 const now = new Date('2026-01-01T00:00:00.000Z');
 const tool = (id: string, name: string, description?: string) => ({ id, name, ...(description ? { description } : {}), createdAt: now, updatedAt: now });
@@ -12,20 +13,17 @@ const spec = (plugins: unknown[]) =>
     plugins,
   }) as unknown as ProjectSpecification;
 
-const install = (id: string, toolIds: string[] | undefined, enabled = true) => ({ id, version: '1.0.0', enabled, configuration: {}, serviceIds: [], ...(toolIds ? { toolIds } : {}) });
-
 describe('selectTools', () => {
-  it('gives the tools one installation is installed on, by name, with the description when there is one', () => {
-    const data = spec([install('io.ex.git', ['t-run', 't-git'])]);
+  it('gives the tools a plugin applies to, by name, with the description when there is one', () => {
+    const data = spec([install('io.ex.git', { externalTool: ['t-run', 't-git'] })]);
 
     expect(selectTools(data, 'io.ex.git')).toEqual([{ id: 't-git', name: 'gitlab', description: 'Code host' }, { id: 't-run', name: 'runner' }]);
   });
 
-  it('gives none without a choice, for a disabled or another installation, or a tool that is gone', () => {
-    expect(selectTools(spec([install('io.ex.git', undefined)]), 'io.ex.git')).toEqual([]);
-    expect(selectTools(spec([install('io.ex.git', ['t-git'], false)]), 'io.ex.git')).toEqual([]);
-    expect(selectTools(spec([install('io.ex.git', ['t-git'])]), 'io.ex.other')).toEqual([]);
-    expect(selectTools(spec([install('io.ex.git', ['t-gone', 't-anon'])]), 'io.ex.git')).toEqual([]);
+  it('gives none to a plugin that applies to none or is not in the spec, and leaves out a tool that is gone', () => {
+    expect(selectTools(spec([install('io.ex.git')]), 'io.ex.git')).toEqual([]);
+    expect(selectTools(spec([install('io.ex.git', { externalTool: ['t-git'] })]), 'io.ex.other')).toEqual([]);
+    expect(selectTools(spec([install('io.ex.git', { externalTool: ['t-gone', 't-anon'] })]), 'io.ex.git')).toEqual([]);
     expect(selectTools({} as ProjectSpecification, 'io.ex.git')).toEqual([]);
   });
 });

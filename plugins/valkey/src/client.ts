@@ -1,18 +1,15 @@
-import { applyModuleRegistration, buildAppUnits, buildGraph, inScope, inUnit, type PluginContext, referenceOf, selectTools } from '@genara-io/plugin-sdk';
+import { appliesToUnit, applyModuleRegistration, buildAppUnits, buildGraph, inUnit, type PluginContext, selectTools } from '@genara-io/plugin-sdk';
 import { IOREDIS_VERSION, buildClientService, buildDefaultUrl, buildEnvKey, buildFileName, buildPasswordKey, toPascal } from './client-files.js';
 
 const VALKEY = 'genara/valkey';
 
 /** For every NestJS app whose services draw an arrow into a Valkey tool: an ioredis client per tool, registered in the app module. */
 export async function writeClients(ctx: PluginContext): Promise<void> {
-  const own = referenceOf(ctx, VALKEY);
-  // Without a scope of its own it follows genara/nestjs: a service of another framework has no app to join.
-  const scope = own?.serviceIds?.length ? own.serviceIds : referenceOf(ctx, 'genara/nestjs')?.serviceIds;
   const valkeys = new Set(selectTools(ctx.specData, VALKEY).map((tool) => tool.name));
   const edges = buildGraph(ctx).toolEdges;
   const names = new Map(Object.values(ctx.specData.services ?? {}).map((service) => [service.id!, service.name]));
   for (const unit of buildAppUnits(ctx)) {
-    if (!inScope(unit, scope)) continue;
+    if (!appliesToUnit(ctx, VALKEY, unit)) continue;
     const members = new Set(unit.serviceIds.map((id) => names.get(id)));
     // The arrows the services of this app draw into a Valkey tool, whole tool or its resp port; any other endpoint is not Valkey's.
     const tools = [

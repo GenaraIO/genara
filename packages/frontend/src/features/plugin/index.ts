@@ -2,6 +2,7 @@ export {
   usePluginCatalog,
   usePlugins,
   usePluginMutations,
+  useElementPlugins,
   usePluginDeclarationContributors,
   usePluginDeclarationStyles,
   usePluginDataTypes,
@@ -19,22 +20,29 @@ export {
   declarationContributors,
 } from "./contributions";
 
+export { useListedElements } from "./listedElements";
+
 export { findListTypes, type ListTypeOffer } from "./list-types";
 
 export {
-  canDeselect,
+  appliesToType,
   covers,
-  currentSelection,
+  listElementIds,
+  listElementPlugins,
+  listInstalled,
+  listJoiningPlugins,
+  listSelection,
   pickIcons,
-  scopeUpdates,
-  servicePlugins,
-} from "./serviceScope";
+  planElementUpdates,
+} from "./elements";
 
-export type { ScopePlan, ScopeUpdate, ServiceScopePlugin } from "./serviceScope";
+export type { ElementPlugin, ElementRef, ElementUpdate, ListedElement, ListedElements, NewElement } from "./elements";
 
 export {
   buildFrameworkFit,
   filterFrameworkPlugins,
+  listAddablePlugins,
+  listRequiredPlugins,
   findServiceFramework,
   listFrameworks,
   pickDefaultFramework,
@@ -45,7 +53,7 @@ export type { FrameworkOption, FrameworkPlugins } from "./frameworks";
 
 export { listLanguagePluginIds, readStack, type StackEntry } from "./stack";
 
-export { default as ServicePluginPicker } from "./components/ServicePluginPicker/ServicePluginPicker";
+export { default as PluginPicker } from "./components/PluginPicker/PluginPicker";
 
 export { default as PluginCard } from "./components/PluginCard/PluginCard";
 export { EngineIcon, LanguageMark, PluginMark, default as PluginIcon } from "./components/PluginIcon/PluginIcon";
@@ -71,8 +79,7 @@ export {
   manifestRules,
   matchesPluginFilter,
   ownedPaths,
-  scopeLabel,
-  appliesToServices,
+  formatReach,
 } from "./presentation";
 
 export { hasUpdate } from "./detail";
@@ -82,7 +89,6 @@ export { buildPluginTree, filterPluginTree, flattenPluginTree } from "./tree";
 export type { FlatPluginTreeRow, PluginTreeNode } from "./tree";
 
 export type { PluginFilter } from "./components/PluginFilterTabs/PluginFilterTabs";
-export type { ScopeService } from "./components/PluginServiceScope/PluginServiceScope";
 
 export { PLUGIN_CATEGORIES } from "./types";
 

@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/envoy',
-  version: '0.24.0',
+  version: '0.25.0',
   displayName: 'Front door (Envoy)',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -12,7 +12,7 @@ export const manifestSource = defineManifest({
   vendor: 'Genara',
   category: 'networking',
   docsUrl: 'https://www.envoyproxy.io/docs/envoy/v1.39.0/',
-  engines: { genara: '^2.7.0', spec: '^13.0.0' },
+  engines: { genara: '^2.7.0', spec: '^14.0.0' },
   main: 'src/apply.ts',
   ownedPaths: [
     'deployment-config/app/templates/edge-proxy.yaml',
@@ -25,6 +25,7 @@ export const manifestSource = defineManifest({
   compatibleWith: {},
   conflictsWith: ['genara/edge-proxy'],
   target: 'project',
+  appliesTo: ['service'],
   contributes: {
     options: [
       {

@@ -1,4 +1,4 @@
-import { applyModuleRegistration, type AppUnit, buildAppUnits, buildDatabaseFiles, type DatabaseFile, definePlugin, HELPERS, inScope, inUnit, type PluginContext, referenceOf, rendersService } from '@genara-io/plugin-sdk';
+import { appliesToUnit, applyModuleRegistration, type AppUnit, buildAppUnits, buildDatabaseFiles, type DatabaseFile, definePlugin, HELPERS, inUnit, type PluginContext, rendersService } from '@genara-io/plugin-sdk';
 import { listServiceFiles } from './service-files';
 import { applySqlite, describeClient, injectClients, injectReached } from './sqlite/apply-sqlite';
 import { applyErrorFilter } from './error-filter';
@@ -213,7 +213,6 @@ const isOtherLanguage = (ctx: PluginContext, unit: AppUnit): boolean =>
 
 export default definePlugin({
   async apply(ctx) {
-    const own = referenceOf(ctx, 'genara/prisma');
     // The client is a NestJS provider with a lifecycle in an app of genara/nestjs, and a plain module in any other TypeScript service.
     const hasNest = ctx.plugins.has('genara/nestjs');
     // With genara/sqlite in the stack the databases are SQLite files, whatever the app looks like; its clients are written here.
@@ -221,10 +220,9 @@ export default definePlugin({
     // The PostgreSQL databases of genara/postgresql: a group of spec databases shares one.
     const groups = ctx.plugins.has(POSTGRESQL) ? buildDatabaseFiles(ctx, POSTGRESQL) : [];
     const units = buildAppUnits(ctx);
-    const nestScope = referenceOf(ctx, 'genara/nestjs')?.serviceIds;
     for (const unit of units) {
-      if (!inScope(unit, own?.serviceIds)) continue;
-      const nest = hasNest && inScope(unit, nestScope);
+      if (!appliesToUnit(ctx, 'genara/prisma', unit)) continue;
+      const nest = hasNest && appliesToUnit(ctx, 'genara/nestjs', unit);
       if (!nest && isOtherLanguage(ctx, unit)) continue;
       if (ctx.plugins.has(SQLITE)) {
         const reached = files.filter((file) => file.services.some((member) => unit.serviceIds.includes(member.serviceId)));

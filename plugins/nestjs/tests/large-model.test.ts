@@ -20,7 +20,7 @@ const countFieldScans = async (types: number): Promise<number> => {
   }
   const manifest = parseManifestV2(manifestJson);
   if (!manifest.ok) throw new Error(manifest.errors.join('\n'));
-  const specData = { ...spec, plugins: [{ id: 'genara/nestjs', version: manifest.manifest.version, enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] }] } as unknown as StackInput['specData'];
+  const specData = { ...spec, plugins: [{ id: 'genara/nestjs', version: manifest.manifest.version, configuration: { options: {}, rules: {} } }] } as unknown as StackInput['specData'];
   const scans = spyOn(Object.getPrototypeOf(new ProjectSpecificationAPI(specData as ConstructorParameters<typeof ProjectSpecificationAPI>[0]).fieldProvider), 'findByDataTypeId');
   const result = await runStack(new MemoryStore(), { plugins: [{ manifest: manifest.manifest, module }], services: [], spec: stubSpec(), specData });
   const count = scans.mock.calls.length;

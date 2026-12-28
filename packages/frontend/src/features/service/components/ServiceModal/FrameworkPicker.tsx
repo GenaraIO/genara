@@ -11,8 +11,6 @@ import { listUpcomingFrameworks, type UpcomingFramework } from "./upcomingFramew
 interface Props {
   frameworks: FrameworkOption[];
   selected: string | undefined;
-  // Picking one of these would leave a project-wide plugin on this service.
-  blocked: string[];
   status: PluginCatalogStatus;
   disabled?: boolean;
   // Absent outside a project route; the catalog card then carries no link.
@@ -25,7 +23,6 @@ const ALL = "all";
 export default function FrameworkPicker({
   frameworks,
   selected,
-  blocked,
   status,
   disabled = false,
   buildPluginHref,
@@ -79,7 +76,6 @@ export default function FrameworkPicker({
               key={framework.id}
               framework={framework}
               isSelected={framework.id === selected}
-              isBlocked={blocked.includes(framework.id)}
               disabled={disabled}
               onPick={() => onChange(framework.id)}
             />
@@ -137,13 +133,11 @@ function RuntimeTags({ framework }: { framework: Pick<FrameworkOption, "language
 function FrameworkCard({
   framework,
   isSelected,
-  isBlocked,
   disabled,
   onPick,
 }: {
   framework: FrameworkOption;
   isSelected: boolean;
-  isBlocked: boolean;
   disabled: boolean;
   onPick: () => void;
 }) {
@@ -152,8 +146,7 @@ function FrameworkCard({
     <button
       type="button"
       aria-pressed={isSelected}
-      disabled={disabled || (isBlocked && !isSelected)}
-      title={isBlocked && !isSelected ? t("framework.blocked") : undefined}
+      disabled={disabled}
       className={`${styles.card} ${styles.cardPickable} ${isSelected ? styles.cardSelected : ""}`}
       onClick={onPick}>
       <span className={styles.cardTop}>
@@ -175,17 +168,10 @@ function FrameworkCard({
       </span>
       <span className={styles.cardFooter}>
         <RuntimeTags framework={framework} />
-        <FrameworkState isBlocked={isBlocked && !isSelected} isInstalled={framework.enabled} />
+        <span className={styles.availableState}>{t("framework.available")}</span>
       </span>
     </button>
   );
-}
-
-function FrameworkState({ isBlocked, isInstalled }: { isBlocked: boolean; isInstalled: boolean }) {
-  const t = useT("service");
-  if (isBlocked) return <span className={styles.mutedState}>{t("framework.blockedShort")}</span>;
-  if (!isInstalled) return <span className={styles.mutedState}>{t("framework.installsOnCreate")}</span>;
-  return <span className={styles.availableState}>{t("framework.available")}</span>;
 }
 
 function UpcomingFrameworkCard({ framework }: { framework: UpcomingFramework }) {

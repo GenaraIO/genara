@@ -11,10 +11,9 @@ export {
 } from './kernel/apply.js';
 export { orderPlugins, validateStack, type ValidateContext } from './kernel/order.js';
 export {
-  generatableServiceIds,
+  listGeneratableServices,
   pinnedStack,
   renderProject,
-  scopeOf,
   transitionProject,
   type RenderProjectInput,
   type RenderProjectResult,

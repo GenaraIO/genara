@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
-import { connectionIdOf, migrateSpec12To13, type ProjectSpecification } from '@genara-io/model';
+import { connectionIdOf, migrateSpec, type PluginElement, type PluginElementType, type ProjectSpecification } from '@genara-io/model';
 import { linkFolderToLocalProject, readProjectState, writeProjectState } from '../config';
 import { getDb } from '../db';
 import { saveProjectFolder } from '../project-folder-db';
@@ -81,7 +81,12 @@ const buildInstallationId = (projectId: string, index: number, pluginId: string)
 /** The named elements the specification really has, each once. */
 const pickPresent = (ids: string[] | undefined, elements: Record<string, unknown> | undefined): string[] => [...new Set(ids ?? [])].filter((id) => Object.hasOwn(elements ?? {}, id));
 
-const losesScope = (ids: string[] | undefined, elements: Record<string, unknown> | undefined): boolean => (ids ?? []).length > 0 && pickPresent(ids, elements).length === 0;
+const LISTS: Record<PluginElementType, keyof Spec> = { service: 'services', event: 'events', database: 'databases', cronJob: 'cronJobs', externalTool: 'externalTools', field: 'fields' };
+
+/** The elements a plugin applies to that the specification really has, each once. */
+const pickElements = (plugin: Plugin, stored: (type: PluginElementType, id: string) => boolean): PluginElement[] => [
+  ...new Map(plugin.appliesTo.filter(({ type, id }) => stored(type, id)).map((element) => [`${element.type}:${element.id}`, element])).values(),
+];
 
 export type ImportOptions = {
   folder: string;
@@ -99,8 +104,8 @@ export async function importProjectSpecification(given: Spec, options: ImportOpt
   const db = getDb();
   const now = options.now ?? new Date();
   if (!given.id) throw new SpecImportError('ERR_SPEC_INVALID', 'the specification has no project id');
-  // A specification from before 13.0.0 is migrated first: its workflows become connections and flows.
-  const spec = renewIds(migrateSpec12To13(given).spec as Spec, options.newId);
+  // A specification of an older major is migrated first.
+  const spec = renewIds(migrateSpec(given).spec as Spec, options.newId);
   const id = spec.id!;
   const folder = resolve(options.folder);
   // A folder belongs to one project: a new or empty one, or the folder of the project this copy replaces.
@@ -216,8 +221,7 @@ export async function importProjectSpecification(given: Spec, options: ImportOpt
     if (variables.length) await tx.environmentVariables.createMany({ data: variables.map((row) => ({ ...stamp(row), key: row.name, value: row.value || null, kind: toVariableKindMember(row.kind ?? 'plaintext'), file_name: row.fileName ?? null, applies_to_future_services: true })) });
     const associations = values(spec.variableServiceAssociations);
     if (associations.length) await tx.variableServiceAssociation.createMany({ data: associations.map((row) => ({ ...stamp(row), service_id: row.serviceId, variable_id: row.variableId, override_value: row.overrideValue ?? null })) });
-    // No service and no database means all of them: a plugin whose chosen ones are all gone stays out, as one that is switched off does.
-    const plugins = (spec.plugins ?? []).filter((plugin) => plugin.enabled && !losesScope(plugin.serviceIds, spec.services) && !losesScope(plugin.databaseIds, spec.databases));
+    const plugins = spec.plugins ?? [];
     if (plugins.length)
       await tx.pluginInstallation.createMany({
         data: plugins.map((plugin, index) => ({
@@ -226,23 +230,17 @@ export async function importProjectSpecification(given: Spec, options: ImportOpt
           plugin_id: plugin.id,
           version: plugin.version,
           config: json(plugin.configuration, {}),
-          service_config: json(plugin.serviceConfiguration, {}),
-          refinements: json(plugin.refinements, []),
           // The export lists installations by creation time: one millisecond apart keeps the specification's order.
           created_at: new Date(now.getTime() + index),
           updated_at: new Date(now.getTime() + index),
         })),
       });
-    const scoped = <Row>(pick: (plugin: Plugin) => string[], build: (pluginId: string, elementId: string) => Row): Row[] =>
-      plugins.flatMap((plugin, index) => pick(plugin).map((elementId) => build(buildInstallationId(id, index, plugin.id), elementId)));
-    const pluginServices = scoped((plugin) => pickPresent(plugin.serviceIds, spec.services), (plugin_installation_id, service_id) => ({ plugin_installation_id, service_id }));
-    if (pluginServices.length) await tx.pluginInstallationService.createMany({ data: pluginServices });
-    const pluginCronJobs = scoped((plugin) => pickPresent(plugin.cronJobIds, spec.cronJobs), (plugin_installation_id, cron_job_id) => ({ plugin_installation_id, cron_job_id }));
-    if (pluginCronJobs.length) await tx.pluginInstallationCronJob.createMany({ data: pluginCronJobs });
-    const pluginDatabases = scoped((plugin) => pickPresent(plugin.databaseIds, spec.databases), (plugin_installation_id, database_id) => ({ plugin_installation_id, database_id }));
-    if (pluginDatabases.length) await tx.pluginInstallationDatabase.createMany({ data: pluginDatabases });
-    const pluginTools = scoped((plugin) => pickPresent(plugin.toolIds, spec.externalTools), (plugin_installation_id, external_tool_id) => ({ plugin_installation_id, external_tool_id }));
-    if (pluginTools.length) await tx.pluginInstallationTool.createMany({ data: pluginTools });
+    const fieldIds = new Set(fields.map((field) => field.id));
+    const isStored = (type: PluginElementType, elementId: string): boolean => (type === 'field' ? fieldIds.has(elementId) : Object.hasOwn((spec[LISTS[type]] ?? {}) as object, elementId));
+    const elements = plugins.flatMap((plugin, index) =>
+      pickElements(plugin, isStored).map((element) => ({ plugin_installation_id: buildInstallationId(id, index, plugin.id), element_type: element.type, element_id: element.id, config: json(element.configuration, {}) })),
+    );
+    if (elements.length) await tx.pluginInstallationElement.createMany({ data: elements });
   }).catch(async (error: unknown) => {
     // The name stays free for the next try.
     await forgetProjectSlug(id);

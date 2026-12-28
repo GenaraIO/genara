@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/ozzo-validation",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "displayName": "Go ozzo-validation",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -11,7 +11,7 @@
   "docsUrl": "https://pkg.go.dev/github.com/go-ozzo/ozzo-validation/v4",
   "engines": {
     "genara": "^2.7.0",
-    "spec": "^13.0.0"
+    "spec": "^14.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [],
@@ -22,6 +22,9 @@
     "genara/go-ozzo-validation"
   ],
   "target": "service",
+  "appliesTo": [
+    "service"
+  ],
   "contributes": {
     "detect": {
       "files": [

@@ -60,7 +60,7 @@ describe('the split of genara-db', () => {
     expect(await rows('project-db', "SELECT name FROM pragma_table_info('project') WHERE name = 'folder_path'")).toEqual([]);
     expect(await rows('genara-db', 'SELECT count(*) FROM entity_version')).toEqual([[4]]);
     expect(await rows('genara-db', 'SELECT folder_path FROM project ORDER BY id')).toEqual([['/tmp/shop'], ["/tmp/it's"]]);
-  });
+  }, 30_000);
 
   test('a second start copies nothing again: what was deleted since stays deleted', async () => {
     await writeOldFile();

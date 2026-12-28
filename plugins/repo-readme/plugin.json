@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/repo-readme",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "displayName": "Repository README",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -10,7 +10,7 @@
   "category": "foundation",
   "engines": {
     "genara": "^2.7.0",
-    "spec": "^13.0.0"
+    "spec": "^14.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [

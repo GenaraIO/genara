@@ -10,6 +10,7 @@ import { call, print } from './transport.js';
 /** One plugin as typed: namespace/name, with an optional @version. */
 export type PluginSpec = { namespace: string; name: string; version?: string };
 
+// <namespace>/<name> of letters, digits, dots, dashes and underscores, then an optional @<version> without spaces.
 const PLUGIN = /^([a-z0-9][a-z0-9._-]*)\/([a-z0-9][a-z0-9._-]*)(?:@([^\s@]+))?$/i;
 
 export function parsePluginSpec(value: string): PluginSpec {
@@ -18,35 +19,62 @@ export function parsePluginSpec(value: string): PluginSpec {
   return { namespace: match[1]!, name: match[2]!, ...(match[3] ? { version: match[3] } : {}) };
 }
 
+const listPath = (project: string): string => `/project-service/${encodeURIComponent(project)}/plugins`;
+
 const pluginPath = (project: string, plugin: PluginSpec): string =>
-  `/project-service/${encodeURIComponent(project)}/plugins/${encodeURIComponent(plugin.namespace)}/${encodeURIComponent(plugin.name)}`;
+  `${listPath(project)}/${encodeURIComponent(plugin.namespace)}/${encodeURIComponent(plugin.name)}`;
 
 type InstallOptions = {
   project: string;
   services?: string[];
   databases?: string[];
+  events?: string[];
   cronJobs?: string[];
   tools?: string[];
   config?: unknown;
   serviceConfig?: unknown;
 };
 
+/** An element a plugin applies to, as the API takes and gives it; the id may be typed as a name. */
+type Element = { type: string; id: string; config?: unknown };
+type Installation = { pluginPath?: string; appliesTo?: Element[]; alsoEnabled?: string[] };
+
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** The options as the API takes them: {"replicas": 2} means {"options": {"replicas": 2}}, which would else be dropped without a word. */
 const wrapOptions = (config: unknown): unknown => (!isObject(config) || 'options' in config || 'rules' in config ? config : { options: config });
 
-/** The body of an install: on, the version if one was named, and only the scope and options given. */
-export function buildInstallBody(plugin: PluginSpec, options: Omit<InstallOptions, 'project'>): Record<string, unknown> {
-  const body: Record<string, unknown> = { enabled: true };
-  if (plugin.version) body.version = plugin.version;
-  if (options.services) body.serviceIds = options.services;
-  if (options.databases) body.databaseIds = options.databases;
-  if (options.cronJobs) body.cronJobIds = options.cronJobs;
-  if (options.tools) body.toolIds = options.tools;
-  if (options.config !== undefined) body.config = wrapOptions(options.config);
-  if (options.serviceConfig !== undefined) body.serviceConfig = isObject(options.serviceConfig) ? Object.fromEntries(Object.entries(options.serviceConfig).map(([id, config]) => [id, wrapOptions(config)])) : options.serviceConfig;
-  return body;
+/** The version and the options of an install, only what was named. */
+export const buildInstallBody = (plugin: PluginSpec, { config }: Pick<InstallOptions, 'config'>): Record<string, unknown> => ({
+  ...(plugin.version ? { version: plugin.version } : {}),
+  ...(config === undefined ? {} : { config: wrapOptions(config) }),
+});
+
+/** The elements named on the command line, by type; a type nobody named is absent. */
+function listNamed(options: Omit<InstallOptions, 'project'>): Map<string, Element[]> {
+  const typed = { service: options.services, database: options.databases, event: options.events, cronJob: options.cronJobs, externalTool: options.tools };
+  return new Map(Object.entries(typed).flatMap(([type, ids]) => (ids ? [[type, ids.map((id) => ({ type, id }))]] : [])));
+}
+
+/** The whole list the plugin then applies to: a named type is replaced, any other stays; the options of a service come last, where they win. */
+export function mergeElements(current: Element[], options: Omit<InstallOptions, 'project'>): Element[] | undefined {
+  const named = listNamed(options);
+  const configs = isObject(options.serviceConfig) ? Object.entries(options.serviceConfig) : [];
+  if (named.size === 0 && configs.length === 0) return undefined;
+  return [...current.filter(({ type }) => !named.has(type)), ...[...named.values()].flat(), ...configs.map(([id, config]) => ({ type: 'service', id, config: wrapOptions(config) }))];
+}
+
+async function installPlugin(plugin: PluginSpec, { project, ...options }: InstallOptions): Promise<unknown> {
+  const path = pluginPath(project, plugin);
+  const body = buildInstallBody(plugin, options);
+  const patch = (more: Record<string, unknown> = {}): Promise<unknown> => call({ method: 'PATCH', path, body: { ...body, ...more } });
+  if (mergeElements([], options) === undefined) return patch();
+  // A type nobody named keeps what it has; on a new plugin that is what the server gives it.
+  const rows = await call({ method: 'GET', path: listPath(project) });
+  const known = (Array.isArray(rows) ? (rows as Installation[]) : []).find(({ pluginPath: id }) => id === `${plugin.namespace}/${plugin.name}`);
+  const installed = known ?? ((await patch()) as Installation | null);
+  const answer = await patch({ appliesTo: mergeElements(installed?.appliesTo ?? [], options) });
+  return !known && installed?.alsoEnabled && isObject(answer) ? { ...answer, alsoEnabled: installed.alsoEnabled } : answer;
 }
 
 async function askEach(plugins: string[], ask: (plugin: PluginSpec) => Promise<unknown>): Promise<void> {
@@ -56,12 +84,11 @@ async function askEach(plugins: string[], ask: (plugin: PluginSpec) => Promise<u
   print(answers.length === 1 ? answers[0] : answers);
 }
 
-export const installPlugins = (plugins: string[], options: InstallOptions): Promise<void> =>
-  askEach(plugins, (plugin) => call({ method: 'PATCH', path: pluginPath(options.project, plugin), body: buildInstallBody(plugin, options) }));
+export const installPlugins = (plugins: string[], options: InstallOptions): Promise<void> => askEach(plugins, (plugin) => installPlugin(plugin, options));
 
 export const uninstallPlugins = (plugins: string[], project: string): Promise<void> => askEach(plugins, (plugin) => call({ method: 'DELETE', path: pluginPath(project, plugin) }));
 
-export const listInstalled = async (project: string): Promise<void> => print(await call({ method: 'GET', path: `/project-service/${encodeURIComponent(project)}/plugins` }));
+export const listInstalled = async (project: string): Promise<void> => print(await call({ method: 'GET', path: listPath(project) }));
 
 /** What the model has no place for: how the three commands behave, with examples. */
 export function explainPluginCommands(program: Command): void {
@@ -72,10 +99,15 @@ A plugin installed again takes the version and the options named now; what is no
 latest is installed. Plugins it depends on come along. \`genara plugin list\` shows the catalog, \`genara plugin show <plugin>\`
 the options --config takes.
 
+A plugin applies to the services, databases, events, cron jobs or tools it is given. A new one gets every element it can
+take; --services, --databases, --events, --cron-jobs and --tools name them instead. A flag replaces the whole list of
+its kind, the other kinds stay.
+
 Examples:
   genara install genara/nestjs
   genara install genara/nestjs@0.13.0 --services orders billing
   genara install genara/prisma --databases shop
+  genara install genara/nats --events OrderPlaced
   genara install genara/zod genara/swagger
   genara install genara/helm --config '{"replicas":2}'`,
   );

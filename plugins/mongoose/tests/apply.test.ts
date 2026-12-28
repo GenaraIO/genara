@@ -199,7 +199,7 @@ describe('genara/mongoose', () => {
     second!.name = 'entries';
     specData.plugins = [
       ...(specData.plugins ?? []),
-      { id: 'genara/mongodb', version: '2.17.0', enabled: true, configuration: { options: { groups: [{ name: 'docs', databaseIds: ids }] }, rules: {} }, serviceIds: [] },
+      { id: 'genara/mongodb', version: '2.17.0', configuration: { options: { groups: [{ name: 'docs', databaseIds: ids }] }, rules: {} } },
     ] as typeof specData.plugins;
     const store = new MemoryStore();
     expect((await runStack(store, stack(specData))).errors).toEqual([]);
@@ -214,7 +214,7 @@ describe('genara/mongoose', () => {
     const specData = withDatabase(withFeeds, 'svc-api', 'log-db', 'read', 'mongodb');
     specData.plugins = [
       ...(specData.plugins ?? []),
-      { id: 'genara/mongoose', version: '0.4.0', enabled: true, configuration: { rules: {}, options: {} }, serviceIds: [], databaseIds: ['db-feeds'] },
+      { id: 'genara/mongoose', version: '0.4.0', configuration: { rules: {}, options: {} }, appliesTo: [{ type: 'service', id: 'svc-api' }, { type: 'database', id: 'db-feeds' }] },
     ] as typeof specData.plugins;
     const store = new MemoryStore();
     expect((await runStack(store, stack(specData))).errors).toEqual([]);
@@ -237,7 +237,7 @@ describe('genara/mongoose', () => {
     specData.workloads = workloadsOf([{ name: 'app', serviceIds: Object.keys(specData.services) }]);
     specData.plugins = [
       ...(specData.plugins ?? []),
-      { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
+      { id: 'genara/nestjs', version: '0.7.0', configuration: { options: {}, rules: {} } },
     ] as typeof specData.plugins;
     const store = new MemoryStore();
     expect((await runStack(store, stack(specData))).errors).toEqual([]);

@@ -70,7 +70,7 @@ describe('genara/prisma deploying the migrations', () => {
 
   it('leaves the deploy to genara/postgresql with the option migrations off', async () => {
     const input = stack({ options: { migrations: false } });
-    input.specData = { ...WITH_TABLE, plugins: [...(WITH_TABLE.plugins ?? []), { id: 'genara/prisma', version: '4.18.0', enabled: true, configuration: { options: { migrations: false }, rules: {} }, serviceIds: [] }] } as typeof WITH_TABLE;
+    input.specData = { ...WITH_TABLE, plugins: [...(WITH_TABLE.plugins ?? []), { id: 'genara/prisma', version: '4.18.0', configuration: { options: { migrations: false }, rules: {} } }] } as typeof WITH_TABLE;
     const store = new MemoryStore();
     expect((await runStack(store, input)).errors).toEqual([]);
     expect(store.read(`${SERVICE}/migrate.sh`)).not.toBeNull();
@@ -82,7 +82,7 @@ describe('genara/prisma deploying the migrations', () => {
     const specData = withDatabase(WITH_TABLE, 'svc-api', 'archive');
     specData.plugins = [
       ...(specData.plugins ?? []),
-      { id: 'genara/postgresql', version: '2.17.0', enabled: true, configuration: { rules: {}, options: {} }, serviceIds: [], databaseIds: ['db-billing-api'] },
+      { id: 'genara/postgresql', version: '2.17.0', configuration: { rules: {}, options: {} }, appliesTo: [{ type: 'database', id: 'db-billing-api' }] },
     ] as typeof specData.plugins;
     const store = new MemoryStore();
     const result = await runStack(store, { ...stack(), specData });

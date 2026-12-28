@@ -84,8 +84,9 @@ export default function CreateProjectModal({
   const handleSubmit = async () => {
     if (!validateStep()) return;
     try {
-      // An untouched folder is left to the server: <root>/<slug> there, as shown here.
-      await createProject.mutateAsync(folderManuallyEdited ? projectData : { ...projectData, folder: undefined });
+      // An untouched folder is left to the server, which names it after the project; with a slug of the person's own it goes along as shown.
+      const sendsFolder = folderManuallyEdited || (slugManuallyEdited && folder !== "");
+      await createProject.mutateAsync({ ...projectData, folder: sendsFolder ? folder : undefined });
       toast.success(t("create.created", { name: projectData.name }));
       close();
     } catch (e) {

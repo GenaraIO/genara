@@ -57,14 +57,14 @@ describe('genara/fastapi calls to other services as written', () => {
     expect(store.read(`${BILLING}/requirements.txt`)).toMatch(/^authlib>=1\.10,<2$[^]*^fastapi\[standard\]>=0\.166,<1$[^]*^httpx2>=2\.0,<3$/m);
   });
 
-  it('takes a client in the handler that calls the service, and says in the README how another one does', async () => {
+  it('takes a client in the handler that calls the service, and says in the README where that service is', async () => {
     const { store } = await render();
     const routes = store.read(`${BILLING}/app/routes.py`)!;
     expect(routes).toContain('from app.service_clients.catalog import CatalogClient\n');
     expect(routes).toContain('catalog: Annotated[CatalogClient, Depends()]');
     expect(routes).toMatch(/^ {4}await orders\.\w+\(/m); // a call in the body of a handler
-    expect(store.read(`${BILLING}/README.md`)).toContain('catalog: Annotated[CatalogClient, Depends()]');
-    expect(store.read(`${BILLING}/README.md`)).toContain('`remove_shipment()`');
+    expect(store.read(`${BILLING}/README.md`)).toContain('- catalog: its address in `CATALOG_URL`');
+    expect(store.read(`${BILLING}/README.md`)).toContain("cd 'services/Billing Service'\n");
   });
 
   it('writes nothing into a service that calls none', async () => {

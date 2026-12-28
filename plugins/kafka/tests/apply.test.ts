@@ -18,7 +18,7 @@ const manifest = load(manifestJson);
 
 // The services the framework plugin renders in this test: its own scope in the spec.
 const scoped = (spec: unknown, serviceIds: string[]): never =>
-  ({ ...(spec as object), plugins: [{ id: 'genara/nestjs', version: '0.2.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds }] }) as never;
+  ({ ...(spec as object), plugins: [{ id: 'genara/nestjs', version: '0.2.0', configuration: { options: {}, rules: {} }, ...(serviceIds.length > 0 ? { appliesTo: serviceIds.map((id) => ({ type: 'service', id })) } : {}) }] }) as never;
 
 const stack = (): StackInput => ({
   plugins: [
@@ -81,7 +81,6 @@ describe('genara/kafka', () => {
     const handlers = store.read(`${SERVICE}/src/kafka/kafka-handlers.ts`)!;
     expect(handlers).toContain("this.kafka.on('invoice.created', async (payload) => {\n      await this.auditApi.record(await readClass(Invoice, payload));\n    });");
     expect(store.read(`${SERVICE}/src/app.module.ts`)).toMatch(/providers: \[[^\]]*KafkaHandlers[^\]]*KafkaService/); // both, in this order, within the brackets
-    expect(store.read(`${SERVICE}/README.md`)).toContain('`src/kafka/kafka-handlers.ts` hands each event this app receives');
     // It only sends: the type of the payload is imported for that alone.
     const sender = store.read('services/billing-api/src/kafka.service.ts')!;
     expect(sender).toContain("import type { Invoice } from './dto/invoice.dto';");
@@ -117,13 +116,15 @@ describe('genara/kafka', () => {
     expect(handlers).not.toContain('Invoice }');
   });
 
-  it('leaves the methods of an app outside its scope without its calls', async () => {
+  it('leaves an event it does not apply to without a client and a call, and the render names the event', async () => {
     const input = stack();
     const spec = scoped(withEvents(), []) as { plugins: object[] };
-    spec.plugins.push({ id: 'genara/kafka', version: manifest.version, enabled: true, configuration: { options: {}, rules: {} }, serviceIds: ['svc-audit'] });
+    spec.plugins.push({ id: 'genara/kafka', version: manifest.version, configuration: { options: {}, rules: {} }, appliesTo: [{ type: 'event', id: 'ev-logged' }] });
     input.specData = spec as never;
     const store = new MemoryStore();
-    expect((await runStack(store, input)).errors).toEqual([]);
+    const result = await runStack(store, input);
+    expect(result.errors).toEqual([]);
+    expect(Object.values(result.reports).flatMap(({ log }) => log).join('\n')).toContain('billing-api: no code sends or receives the event "invoice.created"');
     expect(store.read('services/billing-api/src/invoices/invoices.service.ts')).not.toContain('kafka');
     expect(store.read(`${SERVICE}/src/audit-api/audit-api.service.ts`)).toContain('sendAuditLogged');
   });

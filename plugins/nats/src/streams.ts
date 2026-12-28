@@ -45,7 +45,7 @@ export function withStreamNames(flows: EventFlow[], names: Record<string, string
 // Kubernetes object names: lower-case, every underscore of the stream name becomes a dash (PLUGIN_JOBS -> plugin-jobs).
 const resourceName = (stream: string) => stream.toLowerCase().replace(/_/g, '-');
 
-/** NACK Stream and Consumer objects in the STREAMS account: one stream per name, one durable per receiver that has one. */
+/** NACK Stream and Consumer objects in the STREAMS account: one stream per name, one durable per receiver with all its events of the stream. */
 export function streamResources(flows: EventFlow[], settings: StreamSettings): string {
   const streams = new Map<string, Set<string>>();
   for (const flow of flows) {
@@ -70,25 +70,27 @@ export function streamResources(flows: EventFlow[], settings: StreamSettings): s
       ].join('\n'),
     );
   }
-  const seen = new Set<string>();
-  for (const flow of flows) {
-    for (const { durable } of flow.receivers) {
-      if (!durable || seen.has(`${flow.stream}/${durable}`)) continue;
-      seen.add(`${flow.stream}/${durable}`);
-      docs.push(
-        [
-          'apiVersion: jetstream.nats.io/v1beta2',
-          'kind: Consumer',
-          'metadata:',
-          `  name: ${resourceName(flow.stream)}-${durable}`,
-          'spec:',
-          `  streamName: ${flow.stream}`,
-          `  durableName: ${durable}`,
-          `  filterSubject: ${flow.subject}`,
-          '  ackPolicy: explicit',
-        ].join('\n'),
-      );
+  const consumers = new Map<string, { stream: string; durable: string; subjects: string[] }>();
+  for (const { stream, subject, receivers } of flows) {
+    for (const { durable } of receivers) {
+      const key = `${stream}/${durable}`;
+      consumers.set(key, { stream, durable, subjects: [...(consumers.get(key)?.subjects ?? []), subject] });
     }
+  }
+  for (const { stream, durable, subjects } of consumers.values()) {
+    docs.push(
+      [
+        'apiVersion: jetstream.nats.io/v1beta2',
+        'kind: Consumer',
+        'metadata:',
+        `  name: ${resourceName(stream)}-${durable}`,
+        'spec:',
+        `  streamName: ${stream}`,
+        `  durableName: ${durable}`,
+        subjects.length === 1 ? `  filterSubject: ${subjects[0]}` : `  filterSubjects: ${JSON.stringify(subjects)}`,
+        '  ackPolicy: explicit',
+      ].join('\n'),
+    );
   }
   return docs.join('\n---\n') + '\n';
 }

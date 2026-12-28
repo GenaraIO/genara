@@ -32,7 +32,7 @@ const buildSpec = (scope?: string[]): ProjectSpecification =>
       c2: { databaseId: 'd2', name: 'events', timestamps: false, fields: [{ name: 'at', type: 'date' }], indexes: [] },
     },
     enums: { 'e-kind': { name: 'Kind', kind: 'string', members: [{ name: 'A', value: 'a' }, { name: 'B', value: 'b' }] } },
-    plugins: scope === undefined ? [] : [{ id: 'genara/mongodb', version: '2.17.0', enabled: true, configuration: {}, databaseIds: scope }],
+    plugins: scope === undefined ? [] : [{ id: 'genara/mongodb', version: '2.17.0', configuration: {}, ...(scope.length > 0 ? { appliesTo: scope.map((id) => ({ type: 'database', id })) } : {}) }],
   }) as unknown as ProjectSpecification;
 
 const gitlabCi = {
@@ -103,7 +103,7 @@ describe('genara/mongodb', () => {
 
   it('puts the databases of a group into one MongoDB database, each collection with the validation of its own', async () => {
     const specData = buildSpec();
-    (specData as { plugins: unknown[] }).plugins = [{ id: 'genara/mongodb', version: '2.17.0', enabled: true, configuration: { options: { groups: [{ name: 'docs', databaseIds: ['d1', 'd2'] }] }, rules: {} }, serviceIds: [] }];
+    (specData as { plugins: unknown[] }).plugins = [{ id: 'genara/mongodb', version: '2.17.0', configuration: { options: { groups: [{ name: 'docs', databaseIds: ['d1', 'd2'] }] }, rules: {} } }];
     const store = await render(specData);
     expect(store.list().filter((path) => path.startsWith('databases/')).every((path) => path.startsWith('databases/docs/'))).toBe(true);
     const plan = JSON.parse(store.read('databases/docs/collections.json')!);
@@ -115,7 +115,7 @@ describe('genara/mongodb', () => {
   it('refuses a group whose databases have collections of the same name', async () => {
     const specData = buildSpec();
     (specData.collections as Record<string, { name: string }>).c2!.name = 'posts';
-    (specData as { plugins: unknown[] }).plugins = [{ id: 'genara/mongodb', version: '2.17.0', enabled: true, configuration: { options: { groups: [{ name: 'docs', databaseIds: ['d1', 'd2'] }] }, rules: {} }, serviceIds: [] }];
+    (specData as { plugins: unknown[] }).plugins = [{ id: 'genara/mongodb', version: '2.17.0', configuration: { options: { groups: [{ name: 'docs', databaseIds: ['d1', 'd2'] }] }, rules: {} } }];
     const result = await runStack(new MemoryStore(), buildStack(specData));
     expect(result.errors.join('\n')).toContain('would hold two collections named "posts"');
   });

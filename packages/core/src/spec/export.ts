@@ -2,7 +2,7 @@ import type { ProjectSpecification } from '@genara-io/model';
 import { findSpecIssues, formatSpecIssues } from './check';
 import { getDb } from '../db';
 import { databaseKinds, documentValidations, enumKinds, readVariableKind } from '../modeling/enum-values';
-import { includeScope, readScope } from '../modeling/plugin-scopes';
+import { includeElements, readElements } from '../modeling/plugin-elements';
 import { includeServices, includeSuggestions } from '../modeling/views';
 import { readProjectSlug } from '../project-slugs';
 import { buildProjectSpecification, type RawProjectGraph } from './build';
@@ -46,7 +46,7 @@ export async function readProjectGraph(projectId: string): Promise<RawProjectGra
     db.database.findMany({ where, ...order }),
     db.externalTool.findMany({ where, ...order }),
     db.endpointResponseAssociation.findMany({ where, ...order }),
-    db.pluginInstallation.findMany({ where, include: includeScope, ...order }),
+    db.pluginInstallation.findMany({ where, include: includeElements, ...order }),
     readProjectSlug(projectId),
   ]);
   const base = (row: { id: string; project_id: string; created_at: Date; updated_at: Date }) => ({ id: row.id, projectId: row.project_id, createdAt: row.created_at, updatedAt: row.updated_at });
@@ -58,7 +58,7 @@ export async function readProjectGraph(projectId: string): Promise<RawProjectGra
     description: project.description,
     createdAt: project.created_at,
     updatedAt: project.updated_at,
-    variables: variables.map((row) => ({ ...base(row), key: row.key, value: row.value, kind: readVariableKind(row.kind), fileName: row.file_name, appliesToFutureServices: row.applies_to_future_services })),
+    variables: variables.map((row) => ({ ...base(row), key: row.key, value: row.value, kind: readVariableKind(row.kind), fileName: row.file_name, masked: row.masked, appliesToFutureServices: row.applies_to_future_services })),
     variableServiceAssociations: associations.map((row) => ({ ...base(row), serviceId: row.service_id, variableId: row.variable_id, overrideValue: row.override_value })),
     dataTypes: dataTypes.map((row) => ({ ...base(row), name: row.name, description: row.description, declarationStyle: row.declaration_style, declarationStylePlugin: row.declaration_style_plugin })),
     derivations: derivations.map((row) => ({ ...base(row), dataTypeId: row.data_type_id, baseDataTypeId: row.base_data_type_id, position: row.position })),
@@ -72,6 +72,7 @@ export async function readProjectGraph(projectId: string): Promise<RawProjectGra
       isNullable: row.is_nullable,
       isArray: row.is_array,
       isPredefinedDataType: row.is_predefined_data_type,
+      dataTypePlugin: row.data_type_plugin,
       constraints: row.constraints,
       enumId: row.enum_id,
       enumValues: row.enum_values,
@@ -118,13 +119,11 @@ export async function readProjectGraph(projectId: string): Promise<RawProjectGra
       isArray: row.is_array,
     })),
     pluginInstallations: installations.map((row) => ({
+      ...base(row),
       pluginId: row.plugin_id,
       version: row.version,
-      enabled: true,
       config: row.config,
-      serviceConfig: row.service_config,
-      refinements: row.refinements,
-      ...readScope(row),
+      appliesTo: readElements(row),
     })),
   };
 }

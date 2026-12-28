@@ -169,6 +169,14 @@ describe('renderSchema with enums', () => {
     expect(model(schema, 'Activity')).toContain('  kind ActivityKind\n');
   });
 
+  it('keeps the name of a member that is named like its value, and names no two members alike', () => {
+    const members = ['active', 'pat_created', 'default'].map((value) => ({ name: value, value }));
+    const same = { name: 'State', kind: 'string' as const, members: [...members, { name: 'Pat_created', value: 'other' }, { name: '2fa', value: '2fa' }, { name: 'a-b', value: 'a-b' }] };
+    const schema = renderSchema(['db-order'], { 't-activity': activity([{ id: 'c-kind', name: 'kind', type: 'text', enumId: 'e-state', default: "'active'" }]) }, databases, { 'e-state': same });
+    expect(schema).toContain('enum State {\n  active\n  pat_created\n  default\n  PatCreated @map("other")\n  V2fa @map("2fa")\n  AB @map("a-b")\n}\n');
+    expect(model(schema, 'Activity')).toContain('  kind State @default(active)\n');
+  });
+
   it('shares one enum between columns and keeps nullable, list and default on the enum type', () => {
     const schema = render([
       { id: 'c-kind', name: 'kind', type: 'text', enumId: 'e-kind', default: "'login'" },

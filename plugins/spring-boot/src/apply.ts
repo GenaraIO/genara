@@ -52,6 +52,7 @@ export default definePlugin({
     const check = planServiceCheck(ctx, serviceId);
     const settings = listSettings(spec, serviceId, [
       'PORT',
+      'HOST',
       ...(check ? ['AUTH_ISSUER', 'AUTH_JWKS_URL'] : []),
       ...(hasTokens ? ['AUTH_TOKEN_URL', 'AUTH_CLIENT_SECRET'] : []),
       ...calls.map(({ urlKey }) => urlKey),

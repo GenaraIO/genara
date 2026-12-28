@@ -84,7 +84,7 @@ const stack = (options: { helm?: boolean; gitlab?: boolean; forgeOff?: boolean; 
   }
   if (tofuOptions) {
     (specData as { plugins?: unknown[] }).plugins = [
-      { id: 'genara/opentofu', version: '1.13.0', enabled: true, configuration: { options: tofuOptions, rules: {} }, serviceIds: [] },
+      { id: 'genara/opentofu', version: '1.13.0', configuration: { options: tofuOptions, rules: {} } },
     ];
   }
   return { plugins, services: [{ id: 'svc-api' }], spec: stubSpec(), specData };
@@ -264,10 +264,8 @@ secretDelivery:
       {
         id: manifest.id,
         version: manifest.version,
-        enabled: true,
         configuration: { options: { delivery: 'env' } },
-        serviceIds: [],
-        serviceConfiguration: { 'svc-api': { options: { delivery: 'file' } } },
+        appliesTo: [{ type: 'service', id: 'svc-api', configuration: { options: { delivery: 'file' } } }],
       },
     ];
     const store = new MemoryStore();

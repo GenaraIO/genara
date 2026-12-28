@@ -1,6 +1,6 @@
 import type { ProjectSpecification } from '@genara-io/model';
 import type { TransitionContext } from '@genara-io/plugin-sdk';
-import { AppliedPluginsView, configFor, type ApplyStackInput, type PluginRunReport } from './apply.js';
+import { AppliedPluginsView, configFor, listRuns, type ApplyStackInput, type PluginRunReport } from './apply.js';
 import { matchIds } from './match-ids.js';
 import { orderPlugins, validateStack } from './order.js';
 import { matchesOwnedPath } from './owned-paths.js';
@@ -43,24 +43,14 @@ export async function transitionStack(input: TransitionStackInput): Promise<Tran
     if (!transition) continue;
     const log: string[] = [];
     const created: string[] = [];
-    const serviceConfig = Object.fromEntries(
-      input.services.map((service) => [service.id, configFor(plugin, input.specData, service.id)]),
-    );
-    const scope = input.serviceScope?.[id];
-    const targeted = scope?.length ? input.services.filter((service) => scope.includes(service.id)) : input.services;
-    const runs =
-      plugin.manifest.target === 'service'
-        ? targeted.map((service) => ({ serviceId: service.id as string | undefined, config: serviceConfig[service.id]! }))
-        : [{ serviceId: undefined, config: configFor(plugin, input.specData) }];
-
-    for (const run of runs) {
+    for (const run of listRuns(plugin, input.specData, input.services)) {
       const ctx: TransitionContext = {
         before,
         spec: input.spec,
         specData: input.specData,
         ...(run.serviceId === undefined ? {} : { serviceId: run.serviceId }),
         config: run.config,
-        serviceConfig,
+        configFor: (type, elementId) => configFor(plugin, input.specData, { type, id: elementId }),
         plugins: applied,
         log: (level, message) => log.push(`${level}: ${message}`),
         workspace: {

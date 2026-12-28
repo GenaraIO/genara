@@ -415,7 +415,7 @@ end     = "World" | "Signed in" | actor | service | method path | function | eve
           (* World is anyone; a service stands for all its endpoints and functions; what nothing is connected to stays closed *)
 field   = name ":" fieldtype [ "[]" ] [ "?" ] { rule } ;     (* [] a list, ? may be left out *)
 fieldtype = "STRING" | "INTEGER" | "DOUBLE" | "BOOLEAN" | "DATE" | type | enum ;
-rule    = "min=" n | "max=" n | "format=" ( "email" | "url" | "uuid" | "date" ) | "nullable" | "pattern=" regex
+rule    = "min=" n | "max=" n | "format=" ( "email" | "url" | "uuid" | "date" ) | "nullable" | "pattern=" regex     (* stands last: it takes the rest of the field *)
         | in a resource also: "unique" | "ref=" table [ ondelete ] | "default=" value | "filter" | "fixed" | "readonly" | "computed" ;
 ondelete = "on-delete=" ( "cascade" | "set-null" | "restrict" | "no-action" ) ;
           (* left out: a row that is referred to cannot be deleted, that answers 409; an optional reference, ref= with ?, is emptied instead *)

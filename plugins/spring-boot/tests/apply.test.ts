@@ -28,7 +28,7 @@ async function render(specData: unknown = MINI_SPEC): Promise<MemoryStore> {
 
 // A stand-in for the framework plugin: only its id matters to the overlap check.
 const nestDouble = (): LoadedPlugin => {
-  const parsed = parseManifestV2({ manifestVersion: 2, id: 'genara/nestjs', version: '0.2.0', displayName: 'Nest', description: 'test double', vendor: 'Genara', engines: { genara: '^2.1.0' }, main: 'src/apply.ts' });
+  const parsed = parseManifestV2({ manifestVersion: 2, id: 'genara/nestjs', version: '0.2.0', displayName: 'Nest', description: 'test double', vendor: 'Genara', engines: { genara: '^2.1.0' }, main: 'src/apply.ts', appliesTo: ['service'] });
   if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
   return { manifest: parsed.manifest, module: { apply: async () => {} } };
 };
@@ -112,6 +112,7 @@ describe('genara/spring-boot', () => {
 
   it('refuses unknown JSON fields, keeps errors free of internals and leaves the API document to genara/openapi', async () => {
     const yaml = (await render()).read(`${ROOT}/src/main/resources/application.yml`)!;
+    expect(yaml).toContain('server:\n  address: ${HOST:}\n  port: ${PORT:8080}\n');
     expect(yaml).toContain('    deserialization:\n      fail-on-unknown-properties: true\n      accept-float-as-int: false\n');
     expect(yaml).toContain('    include-stacktrace: never\n    include-message: never\n');
     const store = await render();

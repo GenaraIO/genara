@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/class-validator",
-  "version": "1.25.7",
+  "version": "1.26.0",
   "displayName": "class-validator",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -11,12 +11,12 @@
   "docsUrl": "https://github.com/typestack/class-validator",
   "engines": {
     "genara": "^2.7.0",
-    "spec": "^13.0.0"
+    "spec": "^14.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [],
   "dependencies": {
-    "genara/nestjs": ">=0.7.0 <0.23.0"
+    "genara/nestjs": ">=0.7.0 <0.25.0"
   },
   "extends": {},
   "compatibleWith": {
@@ -24,7 +24,9 @@
   },
   "conflictsWith": [],
   "target": "project",
-  "scope": ["service"],
+  "appliesTo": [
+    "service"
+  ],
   "contributes": {
     "detect": {
       "files": [

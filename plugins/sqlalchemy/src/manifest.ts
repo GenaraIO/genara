@@ -4,7 +4,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/sqlalchemy',
-  version: '0.13.0',
+  version: '0.14.0',
   displayName: 'SQLAlchemy',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -13,7 +13,7 @@ export const manifestSource = defineManifest({
   vendor: 'Genara',
   category: 'persistence',
   docsUrl: 'https://docs.sqlalchemy.org/en/20/orm/declarative_tables.html',
-  engines: { genara: '^2.7.0', spec: '^13.0.0' },
+  engines: { genara: '^2.7.0', spec: '^14.0.0' },
   main: 'src/apply.ts',
   ownedPaths: ['services/*/app/db/*.py', 'services/*/requirements.txt', 'services/*/.env-example'],
   dependencies: {
@@ -24,13 +24,13 @@ export const manifestSource = defineManifest({
   compatibleWith: { 'genara/sqlmodel': '^1.0.0' },
   conflictsWith: [],
   target: 'service',
+  appliesTo: ['service', 'database'],
   contributes: {
     detect: { files: ['pyproject.toml', 'requirements.txt'], dependencies: ['sqlalchemy'] },
     persistence: [
       {
         id: 'postgresql',
         scope: 'relational',
-        binding: 'database',
         name: 'PostgreSQL',
         mark: 'Pg',
         description: 'Relational tables in PostgreSQL, reached through SQLAlchemy 2.0 declarative classes and an async session per database.',

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import path from 'node:path';
 import { diffRenders, isPinnedAs, matchesOwnedPath, MemoryStore, renderProject, SPEC_SNAPSHOT_PATH, transitionProject, type FileStore, type FileTree, type LoadedPlugin, type RenderProjectInput, type RenderProjectResult } from '@genara-io/engine';
 import { linkNodeModules, loadPluginsFrom } from '@genara-io/engine/runtime';
-import { migrateSpec12To13, type ProjectSpecification } from '@genara-io/model';
+import { migrateSpec, type ProjectSpecification } from '@genara-io/model';
 import { collectPluginWarnings, type PluginWarning } from '../plugins/plugin-warnings';
 import { matchPin, pinLocalPlugins } from '../plugins/pins';
 import { findNodeModules, loadDirectorySource, loadPluginSet, readLocalPlugins, scanLocalPath, type LocalPlugins, type LocalSource, type WantedPlugin } from '../plugins/sources';
@@ -54,7 +54,7 @@ export type RenderSummary = {
   plugins: Record<string, { files: number; changed: number }>;
 };
 
-const collectPins = (spec: ProjectSpecification | undefined): WantedPlugin[] => (spec?.plugins ?? []).filter((entry) => entry.enabled).map((entry) => ({ id: entry.id, version: entry.version }));
+const collectPins = (spec: ProjectSpecification | undefined): WantedPlugin[] => (spec?.plugins ?? []).map((entry) => ({ id: entry.id, version: entry.version }));
 
 const pinsOf = (spec: ProjectSpecification | undefined): string[] => collectPins(spec).map((entry) => entry.id);
 
@@ -116,8 +116,8 @@ export function readSpecFile(file: string): { spec: ProjectSpecification } | { e
   } catch (error) {
     return { errors: [`${file} is no readable JSON: ${error instanceof Error ? error.message : String(error)}`] };
   }
-  // A spec 12 file (workflows, processes) reads as its spec 13 migration; a spec 13 file stays as it is.
-  value = migrateSpec12To13(value).spec;
+  // A file of an older major reads as its migration.
+  value = migrateSpec(value).spec;
   const issues = findSpecIssues(value);
   if (issues.length === 0) return { spec: value as ProjectSpecification };
   return { errors: formatSpecIssues(issues).map((line) => `${file}: ${line}`) };
@@ -197,7 +197,8 @@ const readSnapshotSpec = (store: FileStore): ProjectSpecification | undefined =>
 
 /** The plugins the folder's last render pinned: the current ones where the version matches, the rest from `load`. */
 export async function loadPreviousPlugins(store: FileStore, current: LoadedPlugin[], load: PluginLoader): Promise<{ plugins: LoadedPlugin[]; errors: string[] }> {
-  const wanted = (readSnapshotSpec(store)?.plugins ?? []).filter((entry) => entry.enabled).map((entry) => ({ id: entry.id, version: entry.version }));
+  // A snapshot of an older major also lists the plugins that were switched off then.
+  const wanted = (readSnapshotSpec(store)?.plugins ?? []).filter((entry) => (entry as { enabled?: boolean }).enabled !== false).map((entry) => ({ id: entry.id, version: entry.version }));
   const reused = current.filter((plugin) => wanted.some((entry) => isPinnedAs(plugin, entry.id) && entry.version === plugin.manifest.version));
   const missing = wanted.filter((entry) => !reused.some((plugin) => isPinnedAs(plugin, entry.id)));
   if (missing.length === 0) return { plugins: reused, errors: [] };
@@ -369,7 +370,7 @@ export function pinDevPlugins(spec: ProjectSpecification, dev: LocalSource[]): {
   const ids = dev.map((source) => source.manifest.id);
   const used = new Set<string>();
   const plugins = (spec.plugins ?? []).map((entry) => {
-    const id = entry.enabled ? matchPin(entry.id, ids) : undefined;
+    const id = matchPin(entry.id, ids);
     if (!id) return entry;
     used.add(id);
     return { ...entry, version: dev.find((source) => source.manifest.id === id)!.manifest.version };

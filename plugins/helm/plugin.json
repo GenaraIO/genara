@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/helm",
-  "version": "1.53.2",
+  "version": "1.54.0",
   "displayName": "Helm Chart",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -10,7 +10,7 @@
   "category": "deployment",
   "engines": {
     "genara": "^2.7.0",
-    "spec": "^13.0.0"
+    "spec": "^14.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [
@@ -30,16 +30,19 @@
     "ci/*.gitlab-ci.yml"
   ],
   "dependencies": {},
-  "extends": { "genara/nestjs": ">=0.7.0 <0.23.0",
+  "extends": {
+    "genara/nestjs": ">=0.7.0 <0.25.0",
     "genara/prisma": "^4.0.0",
     "genara/dockerfile": "^1.0.0",
     "genara/gitlab-ci-yml": "^1.0.0",
     "genara/postgresql": "^2.17.0",
-    "genara/goose": ">=0.2.0 <0.12.0",
-    "genara/alembic": ">=0.6.0 <0.15.0"
+    "genara/goose": ">=0.2.0 <0.13.0",
+    "genara/alembic": ">=0.6.0 <0.16.0"
   },
   "compatibleWith": {},
-  "conflictsWith": ["genara/helm-chart"],
+  "conflictsWith": [
+    "genara/helm-chart"
+  ],
   "target": "project",
   "contributes": {
     "options": [

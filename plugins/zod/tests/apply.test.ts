@@ -106,8 +106,8 @@ describe('genara/zod next to groups of services', () => {
       ...spec,
       workloads: workloadsOf(groups),
       plugins: [
-        { id: 'genara/nestjs', version: '0.1.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
-        { id: 'genara/zod', version: '1.18.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: scope },
+        { id: 'genara/nestjs', version: '0.1.0', configuration: { options: {}, rules: {} } },
+        { id: 'genara/zod', version: '1.18.0', configuration: { options: {}, rules: {} }, ...(scope.length > 0 ? { appliesTo: scope.map((id) => ({ type: 'service', id })) } : {}) },
       ],
     } as never as ProjectSpecification;
   };

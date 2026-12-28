@@ -11,6 +11,7 @@ const base = {
   vendor: 'Genara',
   engines: { genara: '^2.0.0' },
   main: 'dist/plugin.js',
+  appliesTo: ['service', 'database', 'cronJob', 'externalTool'],
 };
 
 describe('manifest v2', () => {
@@ -326,14 +327,13 @@ describe('configSchemaFor', () => {
 });
 
 describe('contributes.persistence', () => {
-  const offer = { id: 'sqlite', scope: 'relational', binding: 'database', name: 'SQLite', mark: 'Sq', description: 'One file, no server.' };
+  const offer = { id: 'sqlite', scope: 'relational', name: 'SQLite', mark: 'Sq', description: 'One file, no server.' };
   const parse = (persistence: unknown) => parseManifestV2({ ...base, contributes: { persistence } });
 
-  it('accepts an offering with tags and a library, for every scope and binding', () => {
+  it('accepts an offering with tags and a library, for every scope', () => {
     expect(parse([{ ...offer, tags: ['file'], library: { name: 'Prisma', detail: 'libsql adapter' } }]).ok).toBe(true);
     for (const scope of ['relational', 'collection', 'keyvalue', 'vector']) expect(parse([{ ...offer, scope }]).ok).toBe(true);
     expect(parse([{ ...offer, scope: 'bucket' }]).ok).toBe(false);
-    expect(parse([{ ...offer, binding: 'project' }]).ok).toBe(true);
   });
 
   it('is absent unless declared', () => {
@@ -346,16 +346,16 @@ describe('contributes.persistence', () => {
     expect(parse([{ ...offer, id: '1sql' }]).ok).toBe(false);
   });
 
-  it('rejects an unknown scope or binding, a mark longer than three letters and an unknown key', () => {
+  it('rejects an unknown scope, a mark longer than three letters and an unknown key', () => {
     expect(parse([{ ...offer, scope: 'graph' }]).ok).toBe(false);
-    expect(parse([{ ...offer, binding: 'service' }]).ok).toBe(false);
+    expect(parse([{ ...offer, binding: 'project' }]).ok).toBe(false);
     expect(parse([{ ...offer, mark: 'Sqlt' }]).ok).toBe(false);
     expect(parse([{ ...offer, color: 'red' }]).ok).toBe(false);
   });
 });
 
 describe('contributes.persistence listTypes', () => {
-  const offer = { id: 'postgresql', scope: 'relational', binding: 'project', name: 'PostgreSQL', mark: 'Pg', description: 'Tables.' };
+  const offer = { id: 'postgresql', scope: 'relational', name: 'PostgreSQL', mark: 'Pg', description: 'Tables.' };
   const listType = { id: 'array', name: 'List', elementTypes: ['text'] };
   const parse = (listTypes: unknown) => parseManifestV2({ ...base, contributes: { persistence: [{ ...offer, listTypes }] } });
 
@@ -375,9 +375,9 @@ describe('contributes.jobRuntimes', () => {
   const runtime = { id: 'workload', name: 'Own workload', mark: 'Wl', description: 'A CronJob with its own image.' };
   const parse = (jobRuntimes: unknown) => parseManifestV2({ ...base, contributes: { jobRuntimes } });
 
-  it('accepts a way of running a job, with and without the default flag', () => {
+  it('accepts a way of running a job, and no flag for the ones nobody chose', () => {
     expect(parse([runtime]).ok).toBe(true);
-    expect(parse([{ ...runtime, default: true }]).ok).toBe(true);
+    expect(parse([{ ...runtime, default: true }]).ok).toBe(false);
   });
 
   it('is absent unless declared', () => {

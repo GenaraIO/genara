@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { detectInheritanceCycle } from '@genara-io/model';
+import { detectInheritanceCycle, resolveKind } from '@genara-io/model';
 import { getHistoryDb } from '../../db';
 import { recordVersion, toSnapshot, transact, type Snapshot } from '../../history';
 import { buildDataTypeView, buildEndpointView, buildServiceView } from '../../modeling/views';
 import type { EntityVersion } from '../../../../../services/genara-oss/prisma/history-db/generated/prisma/client';
 import { Prisma } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 import { HTTP_METHODS } from '../../utils/constants';
-import { dropServiceFromPlugins } from '../../modeling/plugin-scopes';
+import { dropElementsFromPlugins, dropLostFields, planElementJoin } from '../../modeling/plugin-elements';
 import { dropServiceFromWorkloads } from './workloads';
 import { restoreVersionSchema } from '../../schemas/common';
 import { modelingRestorers, readModelingSnapshot } from './history-modeling';
@@ -112,7 +112,7 @@ async function readVersion(project: ProjectRow, query: URLSearchParams): Promise
 async function restoreService(tx: Tx, project: ProjectRow, id: string, state: Snapshot | null): Promise<ApiResponse | null> {
   if (state === null) {
     await dropServiceFromWorkloads(tx, project.id, id);
-    await dropServiceFromPlugins(tx, project.id, id);
+    await dropElementsFromPlugins(tx, project.id, [id]);
     await tx.service.deleteMany({ where: { id, project_id: project.id } });
     return null;
   }
@@ -219,6 +219,7 @@ async function restoreDataType(tx: Tx, project: ProjectRow, id: string, state: S
     // No foreign key holds an answer to its type (it may name a predefined one), so the answers go here.
     await tx.endpointResponseAssociation.deleteMany({ where: { project_id: project.id, data_type_id: id } });
     await tx.dataType.deleteMany({ where: { id, project_id: project.id } });
+    await dropLostFields(tx, project.id);
     return null;
   }
   const name = readText(state.name) ?? 'data type';
@@ -227,6 +228,7 @@ async function restoreDataType(tx: Tx, project: ProjectRow, id: string, state: S
   const data = { name, description: readText(state.description), declaration_style: readText(state.declarationStyle), declaration_style_plugin: readText(state.declarationStylePlugin), updated_at: now };
   await tx.dataType.upsert({ where: { id }, update: data, create: { id, project_id: project.id, ...data, created_at: now } });
   await restoreFields(tx, project, id, (Array.isArray(state.fields) ? state.fields : []) as Snapshot[]);
+  await dropLostFields(tx, project.id);
   // A snapshot without bases leaves them as they are.
   if (Array.isArray(state.baseTypeIds)) await restoreBases(tx, project, id, state.baseTypeIds as string[]);
   return null;
@@ -251,6 +253,8 @@ async function readSnapshot(tx: Tx, projectId: string, type: string, id: string)
 /** The entity types a restore can write back; a module adds its own entry here. */
 export const restorers: Record<string, Restorer> = { SERVICE: restoreService, ENDPOINT: restoreEndpoint, DATA_TYPE: restoreDataType, ...modelingRestorers };
 
+const RESTORED_ELEMENTS: Record<string, 'service' | 'event' | 'database' | 'cronJob'> = { SERVICE: 'service', EVENT: 'event', DATABASE: 'database', CRON_JOB: 'cronJob' };
+
 async function restoreVersion(project: ProjectRow, entityType: string, entityId: string, request: ApiRequest): Promise<ApiResponse | null> {
   if (entityType === 'PROJECT') return failure(400, 'ERR_PROJECT_RESTORE_UNSUPPORTED');
   const restorer = restorers[entityType];
@@ -265,10 +269,15 @@ async function restoreVersion(project: ProjectRow, entityType: string, entityId:
   const row = await getHistoryDb().entityVersion.findFirst({ where: { ...where, version: target } });
   if (!row) return notFound('ERR_HISTORY_VERSION_NOT_FOUND');
   const state = (row.state ?? null) as Snapshot | null;
+  const join = await planElementJoin(project.id);
   const refusal = await transact(async (tx) => {
+    const before = await readSnapshot(tx, project.id, entityType, entityId);
     const refused = await restorer(tx, project, entityId, state);
     if (refused) return refused;
     const now = await readSnapshot(tx, project.id, entityType, entityId);
+    // An element that comes back is a new one to the plugins: its entries went with it.
+    const type = RESTORED_ELEMENTS[entityType];
+    if (type && now && !before) await join(tx, { type, id: entityId, kind: type === 'database' ? resolveKind(now as Parameters<typeof resolveKind>[0]) : undefined });
     const name = readText(now?.name) ?? readText(state?.name) ?? row.entity_name ?? entityType.toLowerCase();
     recordVersion(tx, { projectId: project.id, entityType, entityId, entityName: name, action: 'REVERTED', state: now, revertedToVersion: target });
     return null;

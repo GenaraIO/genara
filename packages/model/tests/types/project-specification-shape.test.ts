@@ -63,17 +63,6 @@ describe("ProjectSpecificationSchema — Annotation vs. Schema-Shape", () => {
   it("plugins element shape matches the hand-written annotation", () => {
     const inner = (ProjectSpecificationSchema.shape.plugins as any).unwrap();
 
-    expect(Object.keys(inner.element.shape)).toEqual([
-      "id",
-      "version",
-      "enabled",
-      "configuration",
-      "serviceIds",
-      "serviceConfiguration",
-      "databaseIds",
-      "refinements",
-      "cronJobIds",
-      "toolIds",
-    ]);
+    expect(Object.keys(inner.element.shape)).toEqual(["id", "version", "configuration", "appliesTo"]);
   });
 });

@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/sqlite",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "displayName": "SQLite",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -11,7 +11,7 @@
   "docsUrl": "https://www.sqlite.org/lang.html",
   "engines": {
     "genara": "^2.7.0",
-    "spec": "^13.0.0"
+    "spec": "^14.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [
@@ -35,6 +35,9 @@
     "genara/postgresql"
   ],
   "target": "project",
+  "appliesTo": [
+    "database"
+  ],
   "contributes": {
     "options": [
       {
@@ -51,7 +54,6 @@
       {
         "id": "sqlite",
         "scope": "relational",
-        "binding": "project",
         "name": "SQLite",
         "mark": "Sq",
         "description": "Relational tables in local SQLite files, one file per group of databases. No server to run; migrations are plain SQL.",

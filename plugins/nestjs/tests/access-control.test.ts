@@ -18,7 +18,7 @@ const stack = (specData: StackInput['specData']): StackInput => ({
   plugins: [{ manifest, module }],
   services: [],
   spec: stubSpec(),
-  specData: { ...specData, plugins: [{ id: 'genara/nestjs', version: manifest.version, enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] }] } as never,
+  specData: { ...specData, plugins: [{ id: 'genara/nestjs', version: manifest.version, configuration: { options: {}, rules: {} } }] } as never,
 });
 
 const render = async (specData: StackInput['specData'] = buildAccessSpec()) => {

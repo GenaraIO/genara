@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { parseManifestV2, type PluginContext, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore, transitionStack } from '@genara-io/engine';
-import { runStack, stubSpec } from '@genara-io/plugin-testing';
+import { installAll, runStack, stubSpec } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import type { Table } from '@genara-io/model';
 import manifestJson from '../plugin.json';
@@ -143,7 +143,7 @@ const now = new Date('2026-11-25T08:00:00.000Z');
 const specOf = (tables: Record<string, Table>, updatedAt = now): ProjectSpecification =>
   ({ ...MINI_SPEC, updatedAt, databases: { d1: { name: 'appdb', engine: 'postgresql', createdAt: now, updatedAt: now } }, tables, enums }) as unknown as ProjectSpecification;
 const plugins = () => [{ manifest: load(manifestJson), module }];
-const step = (from: ProjectSpecification | null, to: ProjectSpecification) => transitionStack({ before: from, plugins: plugins(), services: [], spec: stubSpec(), specData: to });
+const step = (from: ProjectSpecification | null, to: ProjectSpecification) => transitionStack({ before: from && installAll(from, plugins()), plugins: plugins(), services: [], spec: stubSpec(), specData: installAll(to, plugins()) });
 
 describe('the plugin', () => {
   it('writes no migration in a render, so a sync never rewrites one the project ran', async () => {
@@ -202,5 +202,18 @@ describe('the plugin', () => {
     const result = await step(specOf(before), specOf(renamed, new Date('2026-11-26T09:30:00.000Z')));
     expect(result.files[0]!.content).not.toContain('Warnings:');
     expect(result.reports[manifestJson.id]!.log).toEqual([]);
+  });
+
+  it('creates every table of a database the plugin did not serve before', async () => {
+    const later = specOf(before, new Date('2026-11-26T09:30:00.000Z'));
+    const fresh = (await step(null, later)).files;
+    const serveNone = (spec: ProjectSpecification) => ({ ...spec, plugins: spec.plugins!.map((entry) => ({ ...entry, appliesTo: [] })) });
+    const from = installAll(specOf(before), plugins());
+    for (const old of [specOf(before), serveNone(from)]) {
+      const result = await transitionStack({ before: old, plugins: plugins(), services: [], spec: stubSpec(), specData: installAll(later, plugins()) });
+      expect(result.errors).toEqual([]);
+      expect(result.files).toEqual(fresh);
+      expect(result.reports[manifestJson.id]!.log).toEqual([]);
+    }
   });
 });

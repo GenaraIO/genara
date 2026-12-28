@@ -74,7 +74,7 @@ describe('genara/nestjs health routes', () => {
       ...spec,
       workloads: workloadsOf(groups),
       plugins: [
-        { id: 'genara/nestjs', version: '0.1.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] },
+        { id: 'genara/nestjs', version: '0.1.0', configuration: { options: {}, rules: {} } },
       ],
     } as never;
   };
@@ -92,7 +92,7 @@ describe('genara/nestjs health routes', () => {
   it('says that several services are several programs', async () => {
     const result = await runStack(new MemoryStore(), stack(undefined, withGroups([])));
     const lines = Object.values(result.reports).flatMap((report) => report.log);
-    expect(lines).toContain('info: 3 service(s), each a program of its own, listening on PORT or 3020; an invalid or unknown field answers 400');
+    expect(lines).toContain('info: 3 service(s), each a program of its own, listening on PORT or 3020 and on HOST or every address; an invalid or unknown field answers 400');
   });
 
   it('writes into services/<group> also when one group holds every service', async () => {
@@ -106,8 +106,8 @@ describe('genara/nestjs health routes', () => {
 
   it('takes the readiness setting of the service for an app on its own', async () => {
     const store = new MemoryStore();
-    const specData = withGroups([]) as { plugins: { id: string; serviceConfiguration?: unknown }[] };
-    specData.plugins[0]!.serviceConfiguration = { 'svc-web': { options: { readiness: false } } };
+    const specData = withGroups([]) as { services: object; plugins: { id: string; appliesTo?: unknown }[] };
+    specData.plugins[0]!.appliesTo = Object.keys(specData.services).map((id) => ({ type: 'service', id, ...(id === 'svc-web' ? { configuration: { options: { readiness: false } } } : {}) }));
     await runStack(store, stack(undefined, specData as never));
     expect(store.read('services/web-frontend/src/health/health.controller.ts')).not.toContain("@Get('ready')");
     expect(store.read('services/reporting/src/health/health.controller.ts')).toContain("@Get('ready')");

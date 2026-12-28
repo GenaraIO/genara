@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'bun:test';
 import { parseManifestV2, type PluginContext, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { assertDeterministic, runStack, stubSpec, type StackInput } from '@genara-io/plugin-testing';
+import { assertDeterministic, installAll, runStack, stubSpec, type StackInput } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
@@ -43,7 +43,7 @@ const buildSpec = (groups?: unknown[], extra: unknown[] = []): ProjectSpecificat
       t2: buildTable('d1', 'customers'),
       t3: buildTable('d2', 'users'),
     },
-    plugins: [...(groups === undefined ? [] : [{ id: 'genara/postgresql', version: '2.17.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] }]), ...extra],
+    plugins: [...(groups === undefined ? [] : [{ id: 'genara/postgresql', version: '2.17.0', configuration: { options: { groups }, rules: {} } }]), ...extra],
   }) as unknown as ProjectSpecification;
 
 // A double for genara/prisma: genara/postgresql only reads that it is installed with its option migrations on.
@@ -76,9 +76,10 @@ async function render(specData: ProjectSpecification, others: string[] = []): Pr
 async function collectMigrations(specData: ProjectSpecification, before: ProjectSpecification | null = null, log: string[] = []): Promise<Map<string, string>> {
   const written = new Map<string, string>();
   const plugins = new Map([['genara/postgresql', { manifest: load(manifestJson), artifactId: 'genara/postgresql' }]]);
+  const installed = [...plugins.values()];
   await (module as unknown as { transition: (ctx: unknown) => Promise<void> }).transition({
-    specData,
-    before,
+    specData: installAll(specData, installed),
+    before: before && installAll(before, installed),
     plugins: { has: (id: string) => plugins.has(id), get: (id: string) => plugins.get(id) },
     log: (level: string, message: string) => log.push(`${level}: ${message}`),
     workspace: { write: async (path: string, content: string) => void written.set(path, content) },
@@ -155,14 +156,14 @@ describe('genara/postgresql', () => {
   });
 
   it('leaves a database genara/alembic or genara/goose migrates to them, and drops a group they take whole', async () => {
-    const goose = { id: 'genara/goose', version: '1.0.0', enabled: true, configuration: {}, databaseIds: ['d2'] };
+    const goose = { id: 'genara/goose', version: '1.0.0', configuration: {}, appliesTo: [{ type: 'database', id: 'd2' }] };
     const store = await render(buildSpec(undefined, [goose]), ['genara/goose']);
     expect(store.list().filter((path) => path.endsWith('/schema.sql'))).toEqual(['databases/order-db/schema.sql']);
-    const alembic = { id: 'genara/alembic', version: '1.0.0', enabled: true, configuration: {}, databaseIds: ['d2'] };
+    const alembic = { id: 'genara/alembic', version: '1.0.0', configuration: {}, appliesTo: [{ type: 'database', id: 'd2' }] };
     const grouped = await render(buildSpec([{ name: 'main', databaseIds: ['d1', 'd2'] }], [alembic]), ['genara/alembic']);
     expect(grouped.read('databases/main/migrate.sh')).toContain('(order-db)');
     expect(grouped.read('databases/main/schema.sql')).not.toContain('"users"');
-    const all = { ...alembic, databaseIds: ['d1', 'd2'] };
+    const all = { ...alembic, appliesTo: ['d1', 'd2'].map((id) => ({ type: 'database', id })) };
     expect((await render(buildSpec(undefined, [all]), ['genara/alembic'])).list().filter((path) => path.startsWith('databases/'))).toEqual([]);
   });
 

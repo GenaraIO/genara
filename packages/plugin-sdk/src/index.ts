@@ -76,9 +76,12 @@ export * from './ast/seams.js';
 // What the connections say, as the model derives it: plugins read access through these, not by walking the spec.
 export { connectionIdOf, cronJobLayout, effectiveAccess, ownerServiceOf, workloadOf, type CallAccess, type EffectiveAccess, type ElementRef, type FunctionCallAccess } from '@genara-io/model';
 export * from './graph.js';
-export { buildAppGraph, buildAppUnits, buildDatabaseFiles, ciFileOf, inScope, inUnit, mergeDatabaseFiles, optionsFor, referenceOf, type AppGraph, type DatabaseFile, type AppUnit, type AppWorkload } from './apps.js';
+export { appliesToUnit, buildAppGraph, buildAppUnits, buildDatabaseFiles, ciFileOf, inUnit, mergeDatabaseFiles, optionsFor, type AppGraph, type DatabaseFile, type AppUnit, type AppWorkload } from './apps.js';
 export * from './databases.js';
-export { pickMigratedDatabases, pruneMigratedDatabases } from './migrated-databases.js';
+export * from './element-rules.js';
+export { appliesTo, findElementConfig, listElements, listServedEvents, listServiceBrokers, listSpecElements, listUnservedEvents, mergeElementConfig, pickElementIds, readElementConfig, referenceOf, type ServiceBroker } from './elements.js';
+export { PLUGIN_ELEMENT_TYPES, type PluginElement, type PluginElementType, type PluginReference } from '@genara-io/model';
+export { describePrismaDatabases, pickMigratedDatabases, pruneMigratedDatabases } from './migrated-databases.js';
 export * from './list-types.js';
 export * from './cron-jobs.js';
 export * from './tools.js';

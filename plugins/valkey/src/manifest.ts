@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/valkey',
-  version: '0.15.2',
+  version: '0.16.0',
   displayName: 'Valkey',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -12,7 +12,7 @@ export const manifestSource = defineManifest({
   vendor: 'Genara',
   category: 'infrastructure',
   docsUrl: 'https://valkey.io/docs/',
-  engines: { genara: '^2.7.0', spec: '^13.0.0' },
+  engines: { genara: '^2.7.0', spec: '^14.0.0' },
   main: 'src/apply.ts',
   ownedPaths: [
     'deployment-config/app/templates/tools-valkey.yaml',
@@ -26,11 +26,11 @@ export const manifestSource = defineManifest({
     'genara/helm': '^1.30.0',
   },
   // Soft: the clients go into the NestJS apps; a project without NestJS still gets the tool.
-  extends: { 'genara/nestjs': '>=0.7.0 <0.23.0' },
+  extends: { 'genara/nestjs': '>=0.7.0 <0.25.0' },
   compatibleWith: {},
   conflictsWith: ['genara/valkey-nestjs', 'genara/redis'],
   target: 'project',
-  scope: ['service', 'tool'],
+  appliesTo: ['service', 'externalTool'],
   contributes: {
     externalTool: {
       name: 'Valkey',

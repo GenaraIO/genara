@@ -1,6 +1,7 @@
 import { cronJobLayout, effectiveAccess, ownerServiceOf, type ProjectSpecification } from '@genara-io/model';
 
 import type { PluginContext } from './context.js';
+import { pickElementIds } from './elements.js';
 import { HELPERS } from './render/placeholders.js';
 import {
   BUCKETS_PLUGIN,
@@ -462,7 +463,7 @@ export function buildGraph(ctx: PluginContext): Graph {
       id: tool.id,
       name: tool.name,
       ...(tool.description ? { description: tool.description } : {}),
-      installedBy: (ctx.specData.plugins ?? []).filter((entry) => entry.enabled && (entry.toolIds ?? []).includes(tool.id)).map((entry) => entry.id).sort(),
+      installedBy: (ctx.specData.plugins ?? []).filter((entry) => pickElementIds(entry, 'externalTool').includes(tool.id)).map((entry) => entry.id).sort(),
     }))
     .sort((left, right) => left.name.localeCompare(right.name));
   const toolNode = (name: string, kind: string): string => (kind === 'tool' ? `tool:${name}` : name);

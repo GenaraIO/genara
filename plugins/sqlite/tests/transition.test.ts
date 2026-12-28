@@ -2,7 +2,7 @@ import { Database } from 'bun:sqlite';
 import { describe, expect, it } from 'bun:test';
 import { parseManifestV2, type PluginContext, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore, transitionStack } from '@genara-io/engine';
-import { runStack, stubSpec } from '@genara-io/plugin-testing';
+import { installAll, runStack, stubSpec } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import type { Table } from '@genara-io/model';
 import manifestJson from '../plugin.json';
@@ -127,7 +127,7 @@ const specOf = (tables: Record<string, Table>, updatedAt = now): ProjectSpecific
   ({ ...MINI_SPEC, updatedAt, databases: { d1: { name: 'appdb', engine: 'postgresql', createdAt: now, updatedAt: now } }, tables, enums }) as unknown as ProjectSpecification;
 const plugins = () => [{ manifest: load(manifestJson), module }];
 const step = (from: ProjectSpecification | null, to: ProjectSpecification) =>
-  transitionStack({ before: from, plugins: plugins(), services: [], spec: stubSpec(), specData: to });
+  transitionStack({ before: from && installAll(from, plugins()), plugins: plugins(), services: [], spec: stubSpec(), specData: installAll(to, plugins()) });
 
 describe('the plugin', () => {
   it('writes no migration in a render, so a sync never rewrites one the project ran', async () => {
@@ -184,5 +184,32 @@ describe('the plugin', () => {
     const result = await step(specOf(before), specOf(renamed, new Date('2026-11-26T09:30:00.000Z')));
     expect(result.files[0]!.content).not.toContain('Warnings:');
     expect(result.reports[manifestJson.id]!.log).toEqual([]);
+  });
+
+  it('creates every table of a database the plugin did not serve before', async () => {
+    const later = specOf(before, new Date('2026-11-26T09:30:00.000Z'));
+    const fresh = (await step(null, later)).files;
+    const serveNone = (spec: ProjectSpecification) => ({ ...spec, plugins: spec.plugins!.map((entry) => ({ ...entry, appliesTo: [] })) });
+    const from = installAll(specOf(before), plugins());
+    for (const old of [specOf(before), serveNone(from)]) {
+      const result = await transitionStack({ before: old, plugins: plugins(), services: [], spec: stubSpec(), specData: installAll(later, plugins()) });
+      expect(result.errors).toEqual([]);
+      expect(result.files).toEqual(fresh);
+      expect(result.reports[manifestJson.id]!.log).toEqual([]);
+    }
+  });
+
+  it('adds only the tables of a database that joins a shared file later', async () => {
+    const tags = { ...table('tags', [column('label')]), databaseId: 'd2' } as Table;
+    const two = specOf({ ...before, 't-tags': tags }, new Date('2026-11-26T09:30:00.000Z'));
+    const spec = { ...two, databases: { ...two.databases, d2: { ...two.databases!.d1!, name: 'tagdb' } } } as ProjectSpecification;
+    const now = installAll(spec, plugins());
+    const configuration = { options: { groups: [{ name: 'shared', databaseIds: ['d1', 'd2'] }] } };
+    const serve = (ids: string[]) => ({ ...now, plugins: now.plugins!.map((entry) => ({ ...entry, configuration, appliesTo: ids.map((id) => ({ type: 'database', id })) })) }) as ProjectSpecification;
+    const result = await transitionStack({ before: serve(['d1']), plugins: plugins(), services: [], spec: stubSpec(), specData: serve(['d1', 'd2']) });
+    expect(result.errors).toEqual([]);
+    expect(result.files).toHaveLength(1);
+    expect(result.files[0]!.path).toContain('/20261126093000_genara_');
+    expect(result.files[0]!.content.match(/CREATE TABLE "\w+"/g)).toEqual(['CREATE TABLE "tags"']);
   });
 });

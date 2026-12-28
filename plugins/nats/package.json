@@ -1,6 +1,6 @@
 {
   "name": "@genara/nats",
-  "version": "0.11.0",
+  "version": "0.12.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,6 +15,8 @@
   "devDependencies": {
     "@genara-io/engine": "workspace:^",
     "@genara-io/plugin-testing": "workspace:^",
+    "@nats-io/jetstream": "^3.5.0",
+    "@nats-io/transport-node": "^3.5.0",
     "@types/bun": "latest",
     "@genara/helm": "workspace:*",
     "@genara/nestjs": "workspace:*"

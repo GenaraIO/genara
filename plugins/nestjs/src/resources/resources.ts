@@ -19,7 +19,7 @@ export type Resource = {
 };
 
 // Folders and classes this plugin and others write into an app: src/health, PrismaService, KafkaService.
-const RESERVED = new Set(['access-control', 'config', 'decorators', 'dto', 'filters', 'health', 'kafka', 'pipes', 'prisma', 'service-clients', 'utils']);
+const RESERVED = new Set(['access-control', 'config', 'decorators', 'dto', 'filters', 'health', 'kafka', 'nats', 'pipes', 'prisma', 'service-clients', 'utils']);
 
 // A leading part that names no resource: `api`, or a version such as `v1`.
 const PREFIX = /^(api|v\d+)$/i;

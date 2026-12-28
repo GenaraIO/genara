@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/valkey",
-  "version": "0.15.2",
+  "version": "0.16.0",
   "displayName": "Valkey",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -11,7 +11,7 @@
   "docsUrl": "https://valkey.io/docs/",
   "engines": {
     "genara": "^2.7.0",
-    "spec": "^13.0.0"
+    "spec": "^14.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [
@@ -26,7 +26,7 @@
     "genara/helm": "^1.30.0"
   },
   "extends": {
-    "genara/nestjs": ">=0.7.0 <0.23.0"
+    "genara/nestjs": ">=0.7.0 <0.25.0"
   },
   "compatibleWith": {},
   "conflictsWith": [
@@ -34,9 +34,9 @@
     "genara/redis"
   ],
   "target": "project",
-  "scope": [
+  "appliesTo": [
     "service",
-    "tool"
+    "externalTool"
   ],
   "contributes": {
     "externalTool": {

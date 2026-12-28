@@ -1,6 +1,6 @@
 {
   "name": "@genara/k3s",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "private": true,
   "type": "module",
   "scripts": {

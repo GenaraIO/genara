@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/kafka',
-  version: '0.21.0',
+  version: '0.22.1',
   displayName: 'Kafka',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -12,7 +12,7 @@ export const manifestSource = defineManifest({
   vendor: 'Genara',
   category: 'messaging',
   docsUrl: 'https://github.com/confluentinc/confluent-kafka-javascript',
-  engines: { genara: '^2.7.0', spec: '^13.0.0' },
+  engines: { genara: '^2.7.0', spec: '^14.0.0' },
   main: 'src/apply.ts',
   ownedPaths: [
     'services/*/src/kafka.service.ts',
@@ -29,11 +29,12 @@ export const manifestSource = defineManifest({
     'services/*/go.sum',
   ],
   dependencies: {},
-  extends: { 'genara/fastapi': '>=1.26.0 <1.27.0', 'genara/gin': '>=0.20.0 <0.21.0', 'genara/nestjs': '>=0.22.0 <0.23.0', 'genara/spring-boot': '>=0.14.0 <0.15.0' },
+  extends: { 'genara/fastapi': '>=1.27.0 <1.29.0', 'genara/gin': '>=0.21.0 <0.23.0', 'genara/nestjs': '>=0.23.0 <0.25.0', 'genara/spring-boot': '>=0.15.0 <0.17.0' },
   compatibleWith: {},
   conflictsWith: [],
   target: 'project',
-  scope: ['service'],
+  appliesTo: ['event'],
+  contributes: { messaging: { name: 'Kafka', variables: ['KAFKA_BROKERS', 'KAFKA_CLIENT_ID', 'KAFKA_GROUP_ID', 'KAFKA_SSL'] } },
 });
 
 export default manifestSource;

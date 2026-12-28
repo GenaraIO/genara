@@ -1,10 +1,11 @@
 import type {
+  PluginElementType,
   ProjectSpecification,
   ProjectSpecificationAPI,
 } from '@genara-io/model';
 import type { AppliedPluginInfo, AppliedPlugins, PluginConfig, PluginContext, PluginWriteReport } from '@genara-io/plugin-sdk';
 import type { PluginModule } from '@genara-io/plugin-sdk';
-import { mergeConfig } from '@genara-io/plugin-sdk';
+import { findElementConfig, listElements, mergeElementConfig, referenceOf } from '@genara-io/plugin-sdk';
 import type { PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { orderPlugins, validateStack, type ValidateContext } from './order.js';
 import { MemoryStore } from './memory-store.js';
@@ -25,25 +26,24 @@ export type LoadedPlugin = {
 /** Whether a spec pin names this plugin: by its path (the manifest id) or by its registry pin (artifactId). */
 export const isPinnedAs = (plugin: Pick<LoadedPlugin, 'manifest' | 'artifactId'>, id: string): boolean => plugin.manifest.id === id || plugin.artifactId === id;
 
-// The spec types `configuration` as an open record; the installer stores a PluginConfig in it.
-type PluginReferenceLike = {
-  id: string;
-  configuration?: Partial<PluginConfig>;
-  serviceConfiguration?: Record<string, Partial<PluginConfig>>;
-};
+/** The host view the settings of one plugin are read through. */
+const viewOf = (plugin: LoadedPlugin, specData: ProjectSpecification) => ({ specData, plugins: new AppliedPluginsView([plugin]) });
 
-/** Project config from the spec reference, a service's override layered on top; manifest defaults fill the rest. */
-export function configFor(plugin: LoadedPlugin, specData: ProjectSpecification, serviceId?: string): PluginConfig {
-  const reference = (specData.plugins as PluginReferenceLike[] | undefined)?.find(
-    (entry) => isPinnedAs(plugin, entry.id),
-  );
-  const project = mergeConfig(plugin.manifest, plugin.config ?? reference?.configuration ?? null);
-  const override = serviceId === undefined ? undefined : reference?.serviceConfiguration?.[serviceId];
-  if (!override) return project;
-  return mergeConfig(plugin.manifest, {
-    options: { ...project.options, ...(override.options ?? {}) },
-    rules: { ...project.rules, ...(override.rules ?? {}) },
-  });
+/** Project config from the spec reference, an element's own on top; manifest defaults fill the rest. */
+export function configFor(plugin: LoadedPlugin, specData: ProjectSpecification, element?: { type: PluginElementType; id: string }): PluginConfig {
+  const view = viewOf(plugin, specData);
+  const reference = referenceOf(view, plugin.manifest.id);
+  const stored = plugin.config ?? (reference?.configuration as Partial<PluginConfig> | undefined);
+  return mergeElementConfig(plugin.manifest, stored, element && findElementConfig(reference, element.type, element.id));
+}
+
+export type PluginRun = { serviceId?: string; config: PluginConfig };
+
+/** How often a plugin runs: once per service it applies to, or once for the project. */
+export function listRuns(plugin: LoadedPlugin, specData: ProjectSpecification, services: { id: string }[]): PluginRun[] {
+  if (plugin.manifest.target !== 'service') return [{ config: configFor(plugin, specData) }];
+  const chosen = listElements(viewOf(plugin, specData), plugin.manifest.id, 'service');
+  return services.filter(({ id }) => chosen.includes(id)).map(({ id }) => ({ serviceId: id, config: configFor(plugin, specData, { type: 'service', id }) }));
 }
 
 export type ApplyStackInput = {
@@ -51,11 +51,8 @@ export type ApplyStackInput = {
   spec: ProjectSpecificationAPI;
   /** Raw spec object; handed to plugins as ctx.specData and hashed into the sync manifest. */
   specData: ProjectSpecification;
-  /** Spec order; target:'service' plugins run once per entry. */
+  /** Spec order; a target:'service' plugin runs once per entry it applies to. */
   services: { id: string }[];
-  /** PluginInstallation.serviceIds per plugin id; absent or empty means every service. Kept out of
-   * LoadedPlugin because a loaded catalog is memoised across projects and a scope is project state. */
-  serviceScope?: Record<string, string[]>;
   validate?: ValidateContext;
   root?: string;
 };
@@ -122,25 +119,13 @@ export async function applyStack(input: ApplyStackInput): Promise<ApplyStackResu
     const plugin = byId.get(id)!;
     const workspace = new RecordingWorkspace(scratch, input.root ?? '');
     const log: string[] = [];
-    const serviceConfig = Object.fromEntries(
-      input.services.map((service) => [service.id, configFor(plugin, input.specData, service.id)]),
-    );
-    const scope = input.serviceScope?.[id];
-    const targeted = scope?.length
-      ? input.services.filter((service) => scope.includes(service.id))
-      : input.services;
-    const runs =
-      plugin.manifest.target === 'service'
-        ? targeted.map((service) => ({ serviceId: service.id as string | undefined, config: serviceConfig[service.id]! }))
-        : [{ serviceId: undefined, config: configFor(plugin, input.specData) }];
-
-    for (const run of runs) {
+    for (const run of listRuns(plugin, input.specData, input.services)) {
       const ctx: PluginContext = {
         spec: input.spec,
         specData: input.specData,
         ...(run.serviceId === undefined ? {} : { serviceId: run.serviceId }),
         config: run.config,
-        serviceConfig,
+        configFor: (type, elementId) => configFor(plugin, input.specData, { type, id: elementId }),
         workspace,
         plugins: applied,
         log: (level, message) => log.push(`${level}: ${message}`),

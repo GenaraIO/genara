@@ -5,14 +5,20 @@ import { Plus } from "lucide-react";
 import { Modal, Select, Textbox } from "@/components/ui";
 import { DataTypeModal, useDataTypes } from "@/features/data-type";
 import { useEntityForm } from "@/features/drafts";
+import { PluginPicker, listElementPlugins, listJoiningPlugins, listSelection, useElementPlugins, useListedElements, usePlugins } from "@/features/plugin";
 import { translate, useT } from "@/i18n";
 import { createEventSchema } from "@core/schemas/event";
+import { toast } from "@/store/toastStore";
+import { apiErrorMessage } from "@/utils/apiError";
 import { fieldLimits } from "@/utils/validation";
 import { useEventMutations } from "../../hooks";
 import type { EventResponse } from "../../types";
 import DeleteEventDialog from "../DeleteEventDialog/DeleteEventDialog";
 
 const LIMITS = fieldLimits(createEventSchema.shape);
+
+// Stands in for the id a new event gets.
+const NEW_EVENT_ID = "new";
 
 interface Props {
   projectId: string;
@@ -36,13 +42,33 @@ export default function EventModal({ projectId, event, onClose, onCreated }: Pro
   const [payloadDataTypeId, setPayloadDataTypeId] = form.draft.field("payloadDataTypeId", event?.payloadDataTypeId ?? "");
   const [newType, setNewType] = useState(false);
 
+  const { data: plugins = [], isPending: pluginsPending, isError: pluginsFailed } = usePlugins(projectId);
+  const elements = useListedElements(projectId);
+  const elementPlugins = useElementPlugins(projectId);
+  const offered = listElementPlugins(plugins, "event");
+  // null until the user touches it: the choice cannot be computed before the catalog answers.
+  const [picked, setPicked] = form.draft.field<string[] | null>("plugins", null);
+  const selected = picked ?? (event ? listSelection(offered, event.id) : listJoiningPlugins(plugins, { type: "event", id: NEW_EVENT_ID }, elements));
+
+  // Needs the id of a new event; the event itself is saved by then, so a failure is only reported.
+  const savePlugins = async (id: string) => {
+    if (picked === null) return;
+    try {
+      await elementPlugins.save({ type: "event", id }, picked);
+    } catch (e) {
+      toast.error(apiErrorMessage(e, "ERR_CLIENT_PLUGIN_SAVE_FAILED"));
+    }
+  };
+
   const save = async () => {
     const data = { name: name.trim(), description: description.trim() || undefined, payloadDataTypeId };
     // A PATCH keeps what it does not receive, so an emptied description is sent empty.
     if (event) {
       await update.mutateAsync({ id: event.id, data: { ...data, description: description.trim() } });
+      await savePlugins(event.id);
     } else {
       const created = await create.mutateAsync(data);
+      await savePlugins(created.id);
       onCreated?.(created);
     }
     return translate("event", isEdit ? "toast.saved" : "toast.created", { name: data.name });
@@ -95,6 +121,16 @@ export default function EventModal({ projectId, event, onClose, onCreated }: Pro
                 </Select.Footer>
               </Select.Input>
             </Select.Root>
+            <PluginPicker
+              plugins={offered}
+              selected={selected}
+              status={pluginsFailed ? "unavailable" : pluginsPending ? "loading" : "ready"}
+              disabled={form.isSubmitting}
+              title={t("plugins.title")}
+              subtitle={t("plugins.subtitle")}
+              emptyText={t("plugins.none")}
+              onChange={setPicked}
+            />
           </Modal.Body>
 
           <Modal.Footer>

@@ -139,6 +139,7 @@ import { register as registerModelExportGet } from './commands/model-export-get.
 import { register as registerModelSlugChange } from './commands/model-slug-change.js';
 import { register as registerModelBySlugResolve } from './commands/model-by-slug-resolve.js';
 import { register as registerModelDefaultsRead } from './commands/model-defaults-read.js';
+import { register as registerModelSlugsList } from './commands/model-slugs-list.js';
 import { register as registerModelHistoryRestore } from './commands/model-history-restore.js';
 import { register as registerModelHistoryList } from './commands/model-history-list.js';
 import { register as registerModelHistoryVersion } from './commands/model-history-version.js';
@@ -334,6 +335,7 @@ export function buildProgram(): Command {
   registerModelSlugChange(program);
   registerModelBySlugResolve(program);
   registerModelDefaultsRead(program);
+  registerModelSlugsList(program);
   registerModelHistoryRestore(program);
   registerModelHistoryList(program);
   registerModelHistoryVersion(program);
@@ -363,6 +365,7 @@ export function buildProgram(): Command {
   commandFor(program, ["model","slug"]).description("Gives a project a new slug.: change");
   commandFor(program, ["model","by-slug"]).description("The id of the project with this slug, for the pages of the web app.: resolve");
   commandFor(program, ["model","defaults"]).description("The folder new projects are placed in.: read");
+  commandFor(program, ["model","slugs"]).description("The slug of every project, the ones in the trash with the slug they had.: list");
   commandFor(program, ["model","history"]).description("the changes made to a project, newest first: restore, list, version, versions");
   setup(program);
   return program;

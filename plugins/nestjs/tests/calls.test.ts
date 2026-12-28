@@ -18,7 +18,7 @@ const buildStack = (spec: Spec, groups: Parameters<typeof workloadsOf>[0] = []):
   plugins: [{ manifest: load(manifestJson), module }],
   services: [],
   spec: stubSpec(),
-  specData: { ...spec, workloads: workloadsOf(groups), plugins: [{ id: 'genara/nestjs', version: '0.21.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] }] } as never,
+  specData: { ...spec, workloads: workloadsOf(groups), plugins: [{ id: 'genara/nestjs', version: '0.21.0', configuration: { options: {}, rules: {} } }] } as never,
 });
 
 const render = async (spec: Spec, groups: Parameters<typeof workloadsOf>[0] = []) => {
@@ -52,7 +52,6 @@ describe('the functions of a service', () => {
     expect(files['services/shop/src/dto/update-thing-input.dto.ts']).toContain('class UpdateThingInput');
     expect(files['services/shop/src/app.module.ts']).toContain('ShopService');
     expect(files['services/shop/src/shop/shop.controller.ts']).toBeUndefined();
-    expect(files['services/shop/README.md']).toContain('- function "update thing": `updateThing({ projectId, id, dto }: UpdateThingInput)` returns `Order`. update thing.');
   });
 
   it('take a scalar and a type without fields as one parameter, and nothing without an input', async () => {
@@ -97,7 +96,6 @@ describe('the functions of a service', () => {
   it('change nothing of a project that has none', async () => {
     const { files } = await render(buildCallsSpec([], (spec) => void (spec.functions = {})));
     expect(files[SHOP]).toBeUndefined();
-    expect(files['services/shop/README.md']).not.toContain('starts with a line per call');
   });
 });
 
@@ -107,7 +105,6 @@ describe('the calls of the connections', () => {
     expect(readBody(files[SHOP]!, 'updateThing')).toEqual(['await this.orders.getOrder(id);']);
     expect(readBody(files[ORDERS]!, 'placeOrder')).toEqual(['await this.auditClient.writeLog(body);']);
     expect(readBody(files['services/shop/src/projects/projects.service.ts']!, 'patchOrder')).toEqual(['await this.shop.updateThing({ projectId, id, dto: body });']);
-    expect(files['services/shop/README.md']).toContain('starts with a line per call');
   });
 
   it('hand over the input whole when the caller holds one, and leave out what it has no value for', async () => {

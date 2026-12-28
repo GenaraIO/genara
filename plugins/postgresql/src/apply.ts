@@ -1,4 +1,4 @@
-import { assertListColumnsServed, buildDatabaseFiles, definePlugin, mergeConfig, pruneMigratedDatabases, type DatabaseFile, type PluginContext } from '@genara-io/plugin-sdk';
+import { assertListColumnsServed, buildDatabaseFiles, definePlugin, listElements, mergeConfig, pruneMigratedDatabases, type DatabaseFile, type PluginContext } from '@genara-io/plugin-sdk';
 import type { Enums } from './enums.js';
 import { MIGRATION_LOCK, buildMigrateDockerfile, buildMigrateScript, buildPipeline, groupDir } from './files.js';
 import { renderMigration } from './migration.js';
@@ -27,7 +27,9 @@ const readEnums = (spec: unknown): Enums => (spec as { enums?: Enums }).enums ??
 export default definePlugin({
   // The migrations are appended, never rendered: a sync would otherwise rewrite one the project already ran.
   async transition(ctx) {
-    if (ctx.before !== null) {
+    // A database the plugin did not serve before has no migration yet: its tables count as new, else no CREATE TABLE is ever written.
+    const served = new Set(ctx.before === null ? [] : listElements({ specData: ctx.before, plugins: ctx.plugins }, PLUGIN_ID, 'database'));
+    if (ctx.before !== null && served.size > 0) {
       const before = readSpecVersion(ctx, ctx.before);
       const now = readSpecVersion(ctx, ctx.specData);
       if (readMajor(before) !== readMajor(now)) {
@@ -40,11 +42,12 @@ export default definePlugin({
     }
     for (const group of buildGroups(ctx)) {
       const folder = `${groupDir(group.name)}/migrations`;
-      if (ctx.before === null) {
+      if (ctx.before === null || !group.databaseIds.some((id) => served.has(id))) {
         await ctx.workspace.write(`${folder}/0_init/migration.sql`, renderMigration(group.databaseIds, ctx.specData.tables ?? {}, readEnums(ctx.specData)));
         continue;
       }
-      const sql = renderTransition(group.databaseIds, ctx.before.tables ?? {}, ctx.specData.tables ?? {}, readEnums(ctx.before), readEnums(ctx.specData));
+      const tablesBefore = Object.fromEntries(Object.entries(ctx.before.tables ?? {}).filter(([, table]) => served.has(table.databaseId)));
+      const sql = renderTransition(group.databaseIds, tablesBefore, ctx.specData.tables ?? {}, readEnums(ctx.before), readEnums(ctx.specData));
       if (sql === '') continue;
       const path = `${folder}/${buildMigrationName(ctx.specData.updatedAt, sql)}/migration.sql`;
       await ctx.workspace.write(path, sql);

@@ -1,14 +1,13 @@
-import { buildAppUnits, definePlugin, inScope, referenceOf } from '@genara-io/plugin-sdk';
+import { appliesToUnit, buildAppUnits, definePlugin } from '@genara-io/plugin-sdk';
 import { writeEnvConfig } from './env-config.js';
 import { writeHealth } from './health.js';
 import { planApps, writeApp } from './write-app.js';
 
 export default definePlugin({
   async apply(ctx) {
-    // The apps of the spec's workloads in the scope of this installation; a service in none is an app of its own.
-    const scope = referenceOf(ctx, 'genara/nestjs')?.serviceIds;
+    // The apps of the spec's workloads this plugin applies to; a service in none is an app of its own.
     const all = buildAppUnits(ctx);
-    const units = all.filter((unit) => inScope(unit, scope));
+    const units = all.filter((unit) => appliesToUnit(ctx, 'genara/nestjs', unit));
     const apps = planApps(ctx, units, all);
     const served = new Set(units.flatMap((unit) => unit.serviceIds));
     // The apps that lack the same variables share a line.
@@ -23,6 +22,6 @@ export default definePlugin({
     await writeEnvConfig(ctx, units);
     // One line for all of them; a workload has a line of its own.
     const count = units.filter((unit) => !unit.grouped).length;
-    if (count > 0) ctx.log('info', `${count} service(s)${count > 1 ? ', each a program of its own' : ''}, listening on PORT or 3020; an invalid or unknown field answers 400`);
+    if (count > 0) ctx.log('info', `${count} service(s)${count > 1 ? ', each a program of its own' : ''}, listening on PORT or 3020 and on HOST or every address; an invalid or unknown field answers 400`);
   },
 });

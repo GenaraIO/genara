@@ -60,7 +60,6 @@ describe('genara/nestjs', () => {
     await runStack(store, stack());
     expect(JSON.parse(store.read('services/billing-api/tsconfig.build.json')!).exclude).toContain('**/*.test.ts');
     const run = store.read('services/billing-api/README.md')!;
-    expect(run).toContain('Write the logic in the services listed under Endpoints');
     // From the project root, so that work on the whole project does not end up in the folder of one service.
     expect(run).toContain('cd services/billing-api\nbun install\nbun run build\nbun run start:prod');
     expect(run).toContain('bun run test');
@@ -112,38 +111,31 @@ describe('genara/nestjs', () => {
     await assertDeterministic(stack());
   });
 
-  it('names each handler with its route and answer in the README, a line each, and leaves the fields to the model', async () => {
+  it('keeps the README to what the code does not say: the app, its commands and its environment', async () => {
     const store = new MemoryStore();
     await runStack(store, stack());
     const readme = store.read('services/billing-api/README.md')!;
-    const controller = ['customers', 'invoices'].map((name) => store.read(`services/billing-api/src/${name}/${name}.controller.ts`)!).join('\n');
-    // A line of the README such as - `GET /invoices`: `listInvoices(id: string)` answers 200.
-    const handlers = [...readme.matchAll(/^- `[A-Z]+ \/.*`: `(\w+)\(.*\)` answers \d{3}/gm)].map((match) => match[1]!);
-    expect(handlers).toHaveLength(controller.split('return this.').length - 1);
-    for (const handler of handlers) expect(controller).toContain(`${handler}(`);
-    expect(readme).not.toContain('`Invoice`: `{');
-    expect(readme).toContain('listens on `PORT` (3020 without it)');
+    expect(readme.match(/^#+ .*/gm)).toEqual(['# billing-api', '## Run']);
+    expect(readme).toContain('listens on `PORT`, 3020 without it, and on `HOST`, every address without it');
     expect(readme).not.toContain('undefined');
+    expect(readme).not.toContain('listInvoices');
   });
 
-  it('rewrites the README when one of its endpoints changes', async () => {
+  it('listens on HOST, or on every address without it', async () => {
+    const store = new MemoryStore();
+    await runStack(store, stack());
+    expect(store.read('services/billing-api/src/main.ts')).toContain("await app.listen(port, process.env.HOST ?? '');");
+    expect(store.read('services/billing-api/.env-example')).toMatch(/^HOST=/m);
+  });
+
+  it('rewrites the README when the description of the service changes', async () => {
     const store = new MemoryStore();
     await runStack(store, stack());
     store.write('services/billing-api/README.md', '# hand-edited\n');
-
-    await runStack(store, {
-      ...stack(),
-      specData: {
-        ...MINI_SPEC,
-        endpoints: {
-          ...MINI_SPEC.endpoints,
-          'e-1': { ...MINI_SPEC.endpoints['e-1'], description: 'Lists all invoices.' },
-        },
-      } as never,
-    });
-
+    const [id, service] = Object.entries(MINI_SPEC.services)[0]!;
+    await runStack(store, { ...stack(), specData: { ...MINI_SPEC, services: { ...MINI_SPEC.services, [id]: { ...service, description: 'Sends the invoices.' } } } as never });
     const readme = store.read('services/billing-api/README.md')!;
-    expect(readme).not.toBe('# hand-edited\n');
-    expect(readme).toContain('Lists all invoices.');
+    expect(readme).not.toContain('# hand-edited');
+    expect(readme).toContain('Sends the invoices.');
   });
 });

@@ -28,7 +28,7 @@ const notInstalled = (pluginId: string): PluginInstallation => ({
   pluginId,
   enabled: false,
   config: { options: {}, rules: {} },
-  serviceIds: [],
+  appliesTo: [],
   updatedAt: null,
   version: DEFAULT_PLUGIN_VERSION,
 });
@@ -39,6 +39,7 @@ const withBothHalves = (installation: PluginInstallation): PluginInstallation =>
   return {
     ...installation,
     config: { options: stored?.options ?? {}, rules: stored?.rules ?? {} },
+    appliesTo: installation.appliesTo ?? [],
   };
 };
 

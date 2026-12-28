@@ -1,6 +1,6 @@
 import { matchPin } from "@core/plugins/pins";
 import { readLanguage } from "./frameworks";
-import { appliesToServices } from "./presentation";
+import { appliesToType } from "./elements";
 import type { PluginManifest } from "./types";
 
 export type StackEntry = { kind: "language" | "framework"; id: string; label: string; color?: string };
@@ -9,7 +9,7 @@ const readManifestLanguage = (manifest: PluginManifest): string | undefined =>
   manifest.contributes?.runtime?.language;
 
 const isServiceFramework = (manifest: PluginManifest) =>
-  manifest.category === "framework" && appliesToServices(manifest);
+  manifest.category === "framework" && appliesToType(manifest, "service");
 
 // An installation names its plugin by the pin (<namespace uuid>/<name>), the catalog by its path.
 const readIds = (manifest: PluginManifest): string[] =>

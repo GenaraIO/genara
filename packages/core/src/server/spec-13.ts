@@ -1,30 +1,17 @@
 import type { Client, InValue } from '@libsql/client';
 import { migrateSpec12To13 } from '@genara-io/model';
+import { parseJson, readRows, type Row } from './rows';
 import { hasTable } from './split-db';
 
 // The local database before spec 13 kept workflows, processes and the roles of an endpoint in its own columns. The
 // migration that drops them is plain SQL; what they meant is read before it runs and written into the tables of spec 13
 // after it (docs/design/connections.md, "Migration 12 → 13").
 
-type Row = Record<string, unknown>;
-
 /** What one project held before spec 13: enough of a spec 12 for migrateSpec12To13, and the rows to update after. */
 export type LegacyProject = { id: string; spec: Record<string, unknown>; installations: { id: string; pluginId: string; config: unknown }[] };
 
-const json = (value: unknown, fallback: unknown): unknown => {
-  if (typeof value !== 'string') return value ?? fallback;
-  try {
-    return JSON.parse(value);
-  } catch {
-    return fallback;
-  }
-};
-
 const hasColumn = async (client: Client, table: string, column: string): Promise<boolean> =>
   (await client.execute(`PRAGMA table_info("${table}")`)).rows.some((row) => row.name === column);
-
-const rowsOf = async (client: Client, sql: string, projectId: string): Promise<Row[]> =>
-  (await client.execute({ sql, args: [projectId] })).rows as unknown as Row[];
 
 const byId = (rows: Row[], shape: (row: Row) => Row): Record<string, Row> => Object.fromEntries(rows.map((row) => [String(row.id), shape(row)]));
 
@@ -33,7 +20,7 @@ function allowListOf(endpoints: Row[]): Record<string, Row> {
   const entries: Record<string, Row> = {};
   for (const endpoint of endpoints) {
     const id = String(endpoint.id);
-    for (const role of (json(endpoint.allowed_roles, []) as unknown[]).filter((value): value is string => typeof value === 'string')) {
+    for (const role of (parseJson(endpoint.allowed_roles, []) as unknown[]).filter((value): value is string => typeof value === 'string')) {
       entries[`${id}~ROLE~${role}`] = { endpointId: id, actorType: 'ROLE', actorRef: role, allowed: true };
     }
     const authenticated = endpoint.authenticated_access;
@@ -55,16 +42,16 @@ export async function readLegacyProjects(client: Client): Promise<LegacyProject[
   for (const project of projects) {
     const id = String(project.id);
     const named = (row: Row): Row => ({ id: row.id, name: row.name });
-    const services = await rowsOf(client, 'SELECT id, name FROM service WHERE project_id = ?', id);
-    const endpoints = await rowsOf(
+    const services = await readRows(client, 'SELECT id, name FROM service WHERE project_id = ?', id);
+    const endpoints = await readRows(
       client,
       `SELECT id, service_id, name, method, path${roles ? ', allowed_roles, authenticated_access' : ''} FROM endpoint WHERE project_id = ?`,
       id,
     );
-    const processes = await rowsOf(client, 'SELECT id, service_id, name, description FROM process WHERE project_id = ?', id);
-    const workflows = await rowsOf(client, 'SELECT id, name, description, elements, connectors FROM workflow WHERE project_id = ?', id);
+    const processes = await readRows(client, 'SELECT id, service_id, name, description FROM process WHERE project_id = ?', id);
+    const workflows = await readRows(client, 'SELECT id, name, description, elements, connectors FROM workflow WHERE project_id = ?', id);
     // A plugin that was switched off is no longer installed after the update: its groups shape nothing.
-    const installations = await rowsOf(client, 'SELECT id, plugin_id, config FROM plugin_installation WHERE project_id = ? AND enabled', id);
+    const installations = await readRows(client, 'SELECT id, plugin_id, config FROM plugin_installation WHERE project_id = ? AND enabled', id);
     const spec = {
       id,
       name: project.name,
@@ -76,17 +63,17 @@ export async function readLegacyProjects(client: Client): Promise<LegacyProject[
         id: row.id,
         name: row.name,
         description: row.description ?? '',
-        elements: json(row.elements, {}),
-        connectors: json(row.connectors, {}),
+        elements: parseJson(row.elements, {}),
+        connectors: parseJson(row.connectors, {}),
       })),
       accessControlAllowList: roles ? allowListOf(endpoints) : {},
-      databases: byId(await rowsOf(client, 'SELECT id, name FROM database WHERE project_id = ?', id), named),
-      externalTools: byId(await rowsOf(client, 'SELECT id, name FROM external_tool WHERE project_id = ?', id), named),
-      cronJobs: byId(await rowsOf(client, 'SELECT id, name FROM cron_job WHERE project_id = ?', id), named),
-      events: byId(await rowsOf(client, 'SELECT id, name FROM event WHERE project_id = ?', id), named),
-      plugins: installations.map((row) => ({ id: String(row.plugin_id), version: '0.0.0', enabled: true, serviceIds: [], configuration: json(row.config, {}) })),
+      databases: byId(await readRows(client, 'SELECT id, name FROM database WHERE project_id = ?', id), named),
+      externalTools: byId(await readRows(client, 'SELECT id, name FROM external_tool WHERE project_id = ?', id), named),
+      cronJobs: byId(await readRows(client, 'SELECT id, name FROM cron_job WHERE project_id = ?', id), named),
+      events: byId(await readRows(client, 'SELECT id, name FROM event WHERE project_id = ?', id), named),
+      plugins: installations.map((row) => ({ id: String(row.plugin_id), version: '0.0.0', enabled: true, serviceIds: [], configuration: parseJson(row.config, {}) })),
     };
-    legacy.push({ id, spec, installations: installations.map((row) => ({ id: String(row.id), pluginId: String(row.plugin_id), config: json(row.config, {}) })) });
+    legacy.push({ id, spec, installations: installations.map((row) => ({ id: String(row.id), pluginId: String(row.plugin_id), config: parseJson(row.config, {}) })) });
   }
   return legacy;
 }

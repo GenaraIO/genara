@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/gitlab-ci-yml",
-  "version": "1.27.7",
+  "version": "1.28.0",
   "displayName": "GitLab CI",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -10,7 +10,7 @@
   "category": "infrastructure",
   "engines": {
     "genara": "^2.7.0",
-    "spec": "^13.0.0"
+    "spec": "^14.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [
@@ -20,11 +20,14 @@
     "ci/*.gitlab-ci.yml"
   ],
   "dependencies": {},
-  "extends": { "genara/nestjs": ">=0.7.0 <0.23.0",
+  "extends": {
+    "genara/nestjs": ">=0.7.0 <0.25.0",
     "genara/fastapi": "^1.2.0"
   },
   "compatibleWith": {},
-  "conflictsWith": ["genara/gitlab-ci"],
+  "conflictsWith": [
+    "genara/gitlab-ci"
+  ],
   "target": "project",
   "contributes": {}
 }

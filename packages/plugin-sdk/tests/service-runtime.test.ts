@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import type { AppliedPluginInfo, PluginContext } from '../src/context';
 import { parseManifestV2, type FrameworkRuntime, type LanguageRuntime, type PluginManifestV2, type RuntimeProfile } from '../src/manifest';
 import { findServiceRuntime, mergeRuntime, rendersService } from '../src/service-runtime';
+import { install } from './fixtures/spec-helpers.js';
 
 const runtime = (language: string): RuntimeProfile => ({
   language,
@@ -21,18 +22,18 @@ const manifest = (id: string, profile?: RuntimeProfile): PluginManifestV2 => {
     vendor: 'Genara',
     engines: { genara: '^2.1.0' },
     main: 'src/apply.ts',
+    appliesTo: ['service'],
     contributes: profile === undefined ? {} : { runtime: profile },
   });
   if (!parsed.ok) throw new Error(parsed.errors.join('; '));
   return parsed.manifest;
 };
 
-type Installed = { id: string; enabled: boolean; serviceIds: string[] };
-
-const buildContext = (manifests: PluginManifestV2[], installed?: Installed[], serviceId?: string) => {
+/** A context over these plugins; `applied` names the services of each, s1 for one it leaves out. */
+const buildContext = (manifests: PluginManifestV2[], applied: Record<string, string[]> = {}, serviceId?: string) => {
   const infos: AppliedPluginInfo[] = manifests.map((entry) => ({ id: entry.id, version: entry.version, manifest: entry }));
   return {
-    specData: (installed === undefined ? {} : { plugins: installed }) as PluginContext['specData'],
+    specData: { plugins: manifests.map(({ id }) => install(id, { service: applied[id] ?? ['s1'] })) } as PluginContext['specData'],
     serviceId,
     plugins: {
       has: (id: string) => infos.some((info) => info.id === id),
@@ -46,58 +47,39 @@ const NEST = 'genara/nestjs-service';
 const FASTAPI = 'genara/fastapi-service';
 
 describe('rendersService', () => {
-  it('takes the whole stack in a test run without installations', () => {
-    const ctx = buildContext([manifest(NEST)], undefined, 's1');
+  it('takes the services a plugin applies to', () => {
+    const ctx = buildContext([manifest(NEST), manifest(FASTAPI)], { [FASTAPI]: ['s2'] }, 's1');
     expect(rendersService(ctx, NEST)).toBe(true);
     expect(rendersService(ctx, FASTAPI)).toBe(false);
-  });
-
-  it('follows the installation scope, and an empty scope covers every service', () => {
-    const ctx = buildContext(
-      [manifest(NEST), manifest(FASTAPI)],
-      [
-        { id: NEST, enabled: true, serviceIds: [] },
-        { id: FASTAPI, enabled: true, serviceIds: ['s2'] },
-      ],
-    );
-    expect(rendersService(ctx, NEST, 's1')).toBe(true);
-    expect(rendersService(ctx, FASTAPI, 's1')).toBe(false);
     expect(rendersService(ctx, FASTAPI, 's2')).toBe(true);
-    expect(rendersService(ctx, FASTAPI)).toBe(false);
+    expect(rendersService(ctx, 'genara/gin')).toBe(false);
   });
 
-  it('ignores a disabled installation', () => {
-    const ctx = buildContext([manifest(FASTAPI)], [{ id: FASTAPI, enabled: false, serviceIds: [] }], 's1');
-    expect(rendersService(ctx, FASTAPI)).toBe(false);
+  it('renders nothing without a service', () => {
+    expect(rendersService(buildContext([manifest(NEST)]), NEST)).toBe(false);
   });
 });
 
 describe('findServiceRuntime', () => {
   it('returns the profile of the one framework plugin that renders the service', () => {
-    const ctx = buildContext([manifest('genara/zod'), manifest(NEST, runtime('typescript'))], undefined, 's1');
+    const ctx = buildContext([manifest('genara/zod'), manifest(NEST, runtime('typescript'))], {}, 's1');
     expect(findServiceRuntime(ctx)).toEqual({ pluginId: NEST, runtime: runtime('typescript') });
   });
 
   it('returns nothing when no plugin with a profile renders the service', () => {
-    expect(findServiceRuntime(buildContext([manifest(NEST)], undefined, 's1'))).toBeUndefined();
+    expect(findServiceRuntime(buildContext([manifest(NEST)], {}, 's1'))).toBeUndefined();
   });
 
-  it('prefers the installation scoped to the service over an unscoped one', () => {
-    const ctx = buildContext(
-      [manifest(NEST, runtime('typescript')), manifest(FASTAPI, runtime('python'))],
-      [
-        { id: NEST, enabled: true, serviceIds: [] },
-        { id: FASTAPI, enabled: true, serviceIds: ['s2'] },
-      ],
-    );
+  it('takes the framework of each service', () => {
+    const ctx = buildContext([manifest(NEST, runtime('typescript')), manifest(FASTAPI, runtime('python'))], { [FASTAPI]: ['s2'] });
     expect(findServiceRuntime(ctx, 's2')?.pluginId).toBe(FASTAPI);
     expect(findServiceRuntime(ctx, 's1')?.pluginId).toBe(NEST);
   });
 
   it('refuses two framework plugins that both claim the service', () => {
-    const ctx = buildContext([manifest(FASTAPI, runtime('python')), manifest(NEST, runtime('typescript'))], undefined, 's1');
+    const ctx = buildContext([manifest(FASTAPI, runtime('python')), manifest(NEST, runtime('typescript'))], {}, 's1');
     expect(() => findServiceRuntime(ctx)).toThrow(
-      'service s1 is rendered by genara/fastapi-service and genara/nestjs-service; scope each framework plugin to the services it owns',
+      'service s1 is rendered by genara/fastapi-service and genara/nestjs-service; a service has one framework',
     );
   });
 });
@@ -181,12 +163,12 @@ describe('findServiceRuntime with a language plugin', () => {
   };
 
   it('merges the framework with the language plugin in the stack', () => {
-    const ctx = buildContext([language('genara/python', PYTHON), framework()], undefined, 's1');
+    const ctx = buildContext([language('genara/python', PYTHON), framework()], {}, 's1');
     expect(findServiceRuntime(ctx)?.runtime.container.image).toBe('distroless/python3');
   });
 
   it('refuses two language plugins for the same language', () => {
-    const ctx = buildContext([language('genara/python', PYTHON), language('example/python', PYTHON), framework()], undefined, 's1');
+    const ctx = buildContext([language('genara/python', PYTHON), language('example/python', PYTHON), framework()], {}, 's1');
     expect(() => findServiceRuntime(ctx)).toThrow('language python is described by example/python and genara/python');
   });
 });

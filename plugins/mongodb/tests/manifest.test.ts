@@ -18,10 +18,10 @@ describe('genara/mongodb manifest', () => {
     expect(satisfies(SPEC_VERSION, committed.engines.spec)).toBe(true);
   });
 
-  it('lays out the collection databases and offers MongoDB bound to the project', () => {
+  it('lays out the collection databases and offers MongoDB', () => {
     expect(committed.contributes.databaseLayout).toEqual({ kinds: ['collection'] });
     expect(committed.contributes.persistence).toHaveLength(1);
-    expect(committed.contributes.persistence[0]).toMatchObject({ id: 'mongodb', scope: 'collection', binding: 'project' });
+    expect(committed.contributes.persistence[0]).toMatchObject({ id: 'mongodb', scope: 'collection' });
   });
 
   it('depends on no other plugin and writes no Mongoose code', () => {

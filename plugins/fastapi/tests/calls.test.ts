@@ -56,7 +56,6 @@ describe('the functions of a service', () => {
     expect(files[FUNCTIONS]).toContain('    async def update_thing(self, data: UpdateThingInput) -> Order:\n        """update thing."""\n');
     expect(files['services/audit/app/functions.py']).toContain('    async def record(self, data: Order) -> None:\n        """record."""\n');
     expect(files['services/shop/app/schemas.py']).toContain('class UpdateThingInput(BaseModel):');
-    expect(files['services/shop/README.md']).toContain('- function "update thing": `update_thing(data: UpdateThingInput)` returns `Order`. update thing.');
     expect(Object.values(files).join('\n')).not.toMatch(/NotImplementedError|not implemented|TODO/i);
   });
 
@@ -93,7 +92,6 @@ describe('the functions of a service', () => {
   it('change nothing of a project that has none', async () => {
     const { files } = await render(buildCallsSpec([], (spec) => void (spec.functions = {})));
     expect(files[FUNCTIONS]).toBeUndefined();
-    expect(files['services/shop/README.md']).not.toContain('function');
   });
 });
 

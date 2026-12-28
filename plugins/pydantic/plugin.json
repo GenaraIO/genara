@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/pydantic",
-  "version": "1.23.0",
+  "version": "1.24.0",
   "displayName": "Pydantic",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -11,7 +11,7 @@
   "docsUrl": "https://docs.pydantic.dev/",
   "engines": {
     "genara": "^2.7.0",
-    "spec": "^13.0.0"
+    "spec": "^14.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [
@@ -22,6 +22,9 @@
   "compatibleWith": {},
   "conflictsWith": [],
   "target": "service",
+  "appliesTo": [
+    "service"
+  ],
   "contributes": {
     "detect": {
       "files": [

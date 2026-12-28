@@ -96,10 +96,21 @@ export function findRegistryPin<T extends { id: string }>(pins: T[], id: string)
   return pin;
 }
 
-/** Fixed versions, plugin id to version, as pins: the catalog names each plugin's artifact id and path. */
-export async function resolveRegistryPins(versions: Record<string, string>, catalog?: RegistryCatalogRow[]): Promise<RegistryPin[]> {
-  const rows = catalog ?? (await readRegistryCatalog());
-  return Object.entries(versions).map(([id, version]) => {
+const FILE = 'file:';
+
+/** The folder a `file:` pin names; undefined for a version. */
+const readPinFolder = (version: string): string | undefined => (version.startsWith(FILE) ? version.slice(FILE.length) : undefined);
+
+/**
+ * Fixed versions, plugin id to version, as pins: the catalog names each plugin's artifact id and path.
+ * `file:<folder>` instead of a version pins the plugin's source folder, relative to `base`; such a pin never asks the registry.
+ */
+export async function resolveRegistryPins(versions: Record<string, string>, catalog?: RegistryCatalogRow[], base: string = process.cwd()): Promise<RegistryPin[]> {
+  const entries = Object.entries(versions);
+  const rows = catalog ?? (entries.every(([, version]) => readPinFolder(version) !== undefined) ? [] : await readRegistryCatalog());
+  return entries.map(([id, version]) => {
+    const folder = readPinFolder(version);
+    if (folder !== undefined) return { id, artifactId: id, path: id, version: `${FILE}${path.resolve(base, folder)}` };
     const row = findRegistryPin(rows, id);
     return { id, artifactId: row.artifactId, path: row.path, version };
   });
@@ -110,8 +121,16 @@ const buildCacheFile = (pluginPath: string, version: string): string => path.joi
 const isArtifact = (pkg: unknown): pkg is RegistryArtifact =>
   typeof pkg === 'object' && pkg !== null && typeof (pkg as RegistryArtifact).manifest === 'object' && typeof (pkg as RegistryArtifact).bundle === 'object';
 
+/** The manifest of a plugin's source folder; it has no built program, loadRegistryPlugin() imports its `main` instead. */
+function readFolderArtifact(folder: string): RegistryArtifact {
+  const manifest = JSON.parse(readFileSync(path.join(folder, 'plugin.json'), 'utf8')) as RegistryArtifact['manifest'];
+  return { packageVersion: 1, manifest, bundle: { formatVersion: 4, entry: '', files: {} } };
+}
+
 /** One pinned version: the cache under GENARA_HOME first (shared with the CLI), then the registry, whose answer is cached. */
 export async function readRegistryArtifact(row: Omit<RegistryPin, 'id'>): Promise<RegistryArtifact> {
+  const folder = readPinFolder(row.version);
+  if (folder !== undefined) return readFolderArtifact(folder);
   const file = buildCacheFile(row.path, row.version);
   if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')) as RegistryArtifact;
   const pkg = await requestRegistry(`/artifacts/${encodeArtifactId(row.artifactId)}/${encodeURIComponent(row.version)}`);
@@ -139,10 +158,15 @@ const buildRunRoot = (nodeModules: string): string => path.join(nodeModules, '.c
 
 /** The plugin behind a catalog row, unpacked and imported; apply() runs in this process. */
 export async function loadRegistryPlugin(row: Omit<RegistryPin, 'id'>, options: RegistryLoadOptions = {}): Promise<LoadedPlugin> {
-  const nodeModules = options.nodeModules ?? findHostNodeModules();
   const artifact = await readRegistryArtifact(row);
   const parsed = parseManifestV2(artifact.manifest);
   if (!parsed.ok) throw new Error(`${row.path}@${row.version}: ${parsed.errors.join('\n')}`);
+  const folder = readPinFolder(row.version);
+  if (folder !== undefined) {
+    const { default: module } = (await import(path.join(folder, parsed.manifest.main))) as { default: LoadedPlugin['module'] };
+    return { manifest: parsed.manifest, module };
+  }
+  const nodeModules = options.nodeModules ?? findHostNodeModules();
   return loadPluginFromBundle(parsed.manifest, artifact.bundle, { nodeModules, runRoot: buildRunRoot(nodeModules) });
 }
 
@@ -162,7 +186,7 @@ export async function loadRegistryStack(pins: RegistryPin[], id: string, options
 const pinFiles = new Map<string, Promise<RegistryPin[]>>();
 const pinned = new Map<string, Promise<LoadedPlugin>>();
 
-/** One plugin at the version a pin file names (plugin id to version, JSON); each file and plugin is read once per process. */
+/** One plugin at the version a pin file names (plugin id to version, or to `file:<folder>` relative to the pin file, JSON); each file and plugin is read once per process. */
 export function loadPinnedPlugin(pinsFile: string, id: string, options: RegistryLoadOptions = {}): Promise<LoadedPlugin> {
   const file = path.resolve(pinsFile);
   const key = `${file}#${id}`;
@@ -170,7 +194,7 @@ export function loadPinnedPlugin(pinsFile: string, id: string, options: Registry
   if (!plugin) {
     let pins = pinFiles.get(file);
     if (!pins) {
-      pins = resolveRegistryPins(JSON.parse(readFileSync(file, 'utf8')) as Record<string, string>);
+      pins = resolveRegistryPins(JSON.parse(readFileSync(file, 'utf8')) as Record<string, string>, undefined, path.dirname(file));
       pinFiles.set(file, pins);
     }
     plugin = pins.then((list) => loadRegistryPlugin(findRegistryPin(list, id), { nodeModules: options.nodeModules ?? findHostNodeModules(path.dirname(file)) }));

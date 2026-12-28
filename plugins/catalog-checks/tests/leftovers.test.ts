@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { MemoryStore, renderProject } from '@genara-io/engine';
 import type { ProjectSpecification } from '@genara-io/model';
-import { workloadsOf } from '@genara-io/plugin-testing';
+import { listDefaultElements, listProjectElements } from '@genara-io/plugin-sdk';
+import { installAll, workloadsOf } from '@genara-io/plugin-testing';
 import { threeServiceSpec } from '../../nestjs/tests/fixture';
 import { listPluginIds, loadPlugin } from './catalog';
 
@@ -33,15 +34,18 @@ async function render({ without, scopes = {}, workload }: Project): Promise<Memo
   delete (spec.endpointResponseDataTypeAssociations as Record<string, unknown>)['era-4'];
   if (workload) spec.workloads = workloadsOf([{ name: 'app', serviceIds: Object.keys(spec.services) }]);
   const plugins = await Promise.all(listPluginIds().filter((id) => !without.includes(id)).map(loadPlugin));
-  spec.plugins = plugins.map(({ manifest }) => ({
-    id: manifest.id,
-    version: manifest.version,
-    enabled: true,
-    configuration: { options: manifest.id === 'genara/docker-compose' ? { acknowledgeDowngrade: true } : {}, rules: {} },
-    serviceIds: scopes[manifest.id.replace('genara/', '')] ?? [],
-  })) as unknown as ProjectSpecification['plugins'];
+  const entries = plugins.map(({ manifest }) => {
+    const chosen = scopes[manifest.id.replace('genara/', '')];
+    return {
+      id: manifest.id,
+      version: manifest.version,
+      configuration: { options: manifest.id === 'genara/docker-compose' ? { acknowledgeDowngrade: true } : {}, rules: {} },
+      ...(chosen ? { appliesTo: listDefaultElements(manifest, { ...listProjectElements(spec), service: chosen }) } : {}),
+    };
+  });
+  const specData = installAll({ ...spec, plugins: entries }, plugins) as ProjectSpecification;
   const store = new MemoryStore();
-  expect((await renderProject(store, { plugins, specData: spec })).errors).toEqual([]);
+  expect((await renderProject(store, { plugins, specData })).errors).toEqual([]);
   return store;
 }
 

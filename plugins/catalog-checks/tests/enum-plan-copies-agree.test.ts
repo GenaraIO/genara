@@ -56,8 +56,8 @@ const FILE_COPIES: [string, string][] = [
   ['postgresql/src/enums.ts', 'prisma/src/postgres/enums.ts'],
   // Every framework reads the callers of a route the same way, or a service would let in whom another refuses.
   ...['fastapi', 'nextjs', 'spring-boot'].map((name): [string, string] => ['nestjs/src/route-access.ts', `${name}/src/route-access.ts`]),
-  // genara/nestjs writes the calls of the methods genara/kafka writes.
-  ['nestjs/src/event-methods.ts', 'kafka/src/event-methods.ts'],
+  // genara/nestjs writes the calls of the methods the brokers write.
+  ...['kafka', 'nats'].map((name): [string, string] => ['nestjs/src/event-methods.ts', `${name}/src/event-methods.ts`]),
   // Every framework writes the same calls for the same connections.
   ...['nestjs', 'spring-boot'].map((name): [string, string] => ['fastapi/src/call-plan.ts', `${name}/src/call-plan.ts`]),
   // A NestJS project that changes from genara/swagger to genara/openapi keeps its controllers as they are.

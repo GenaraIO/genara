@@ -93,7 +93,7 @@ describe('plugin dev renders', () => {
   });
 
   it('gives a platform pin the version of the folder', () => {
-    const spec = { plugins: [{ id: '0b6f3c3e-8a51-4c47-9d2a-5f4e8c1b7a20/monorepo-base', version: '1.0.0', enabled: true }, { id: 'genara/other', version: '2.0.0', enabled: true }] } as never;
+    const spec = { plugins: [{ id: '0b6f3c3e-8a51-4c47-9d2a-5f4e8c1b7a20/monorepo-base', version: '1.0.0' }, { id: 'genara/other', version: '2.0.0' }] } as never;
     const pinned = pinDevPlugins(spec, scanLocalPath(BASE));
     expect(pinned.wanted).toEqual([{ id: 'genara/monorepo-base', version: '1.9.0' }, { id: 'genara/other', version: '2.0.0' }]);
     expect(pinned.spec.plugins?.[0]).toMatchObject({ id: '0b6f3c3e-8a51-4c47-9d2a-5f4e8c1b7a20/monorepo-base', version: '1.9.0' });

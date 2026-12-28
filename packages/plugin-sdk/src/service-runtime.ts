@@ -1,23 +1,15 @@
 import type { PluginContext } from './context.js';
+import { appliesTo } from './elements.js';
 import type { FrameworkRuntime, LanguageRuntime, RuntimeProfile } from './manifest.js';
 
-type Installed = { id: string; enabled: boolean; serviceIds?: string[] };
 type RuntimeContext = Pick<PluginContext, 'specData' | 'plugins' | 'serviceId'>;
 type Copy = RuntimeProfile['container']['copy'][number];
 
 export type ServiceRuntime = { pluginId: string; runtime: RuntimeProfile };
 
-const readInstalled = (ctx: RuntimeContext): Installed[] | undefined =>
-  (ctx.specData as { plugins?: Installed[] }).plugins;
-
-/** Whether a plugin in the stack renders this service: its installation's scope, or the whole stack in a test run. */
-export function rendersService(ctx: RuntimeContext, pluginId: string, serviceId: string | undefined = ctx.serviceId): boolean {
-  if (!ctx.plugins.has(pluginId)) return false;
-  const installed = readInstalled(ctx);
-  if (installed === undefined) return true;
-  const entry = installed.find((plugin) => plugin.id === pluginId && plugin.enabled);
-  return entry !== undefined && (!entry.serviceIds?.length || (serviceId !== undefined && entry.serviceIds.includes(serviceId)));
-}
+/** Whether a plugin in the stack renders this service. */
+export const rendersService = (ctx: RuntimeContext, pluginId: string, serviceId: string | undefined = ctx.serviceId): boolean =>
+  ctx.plugins.has(pluginId) && serviceId !== undefined && appliesTo(ctx, pluginId, 'service', serviceId);
 
 const dedupeCopies = (copies: Copy[]): Copy[] =>
   copies.filter(
@@ -77,25 +69,16 @@ function findLanguageRuntime(ctx: RuntimeContext, language: string): LanguageRun
   return found[0]?.manifest.contributes.languageRuntime;
 }
 
-/** The framework plugin that renders a service and its merged runtime; an installation scoped to the service beats an unscoped one. */
+/** The framework plugin that renders a service and its merged runtime. */
 export function findServiceRuntime(ctx: RuntimeContext, serviceId: string | undefined = ctx.serviceId): ServiceRuntime | undefined {
   const candidates = ctx.plugins
     .all()
     .filter((info) => info.manifest.contributes.runtime !== undefined && rendersService(ctx, info.id, serviceId));
-  let chosen = candidates[0];
-
   if (candidates.length > 1) {
-    const installed = readInstalled(ctx) ?? [];
-    const scoped = candidates.filter((candidate) =>
-      installed.some((entry) => entry.id === candidate.id && serviceId !== undefined && entry.serviceIds?.includes(serviceId)),
-    );
-    if (scoped.length !== 1) {
-      const ids = candidates.map((candidate) => candidate.id).sort();
-      throw new Error(`service ${serviceId} is rendered by ${ids.join(' and ')}; scope each framework plugin to the services it owns`);
-    }
-    chosen = scoped[0];
+    const ids = candidates.map((candidate) => candidate.id).sort();
+    throw new Error(`service ${serviceId} is rendered by ${ids.join(' and ')}; a service has one framework`);
   }
-
+  const [chosen] = candidates;
   if (!chosen) return undefined;
   const framework = chosen.manifest.contributes.runtime!;
   return { pluginId: chosen.id, runtime: mergeRuntime(framework, findLanguageRuntime(ctx, framework.language)) };

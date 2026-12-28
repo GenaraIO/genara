@@ -27,12 +27,13 @@ export const API_ENDPOINTS = {
     TRASH: "/trash",
     PURGE: (projectId: string) => `/${projectId}/purge`,
     UPDATE: (id: string) => `/${id}`,
-    SLUG_AVAILABILITY: (id: string) => `/${id}/slug-availability`,
   },
   // project-local: what only a copy on this computer knows, asked under its own base address.
   PROJECT_LOCAL: {
     BY_SLUG: (slug: string) => `/by-slug/${encodeURIComponent(slug)}`,
     SLUG: (projectId: string) => `/${projectId}/slug`,
+    SLUG_AVAILABILITY: (projectId: string) => `/${projectId}/slug-availability`,
+    SLUGS: "/slugs",
     DEFAULTS: "/defaults",
   },
   // Readable views of the one connection graph: deleting a flow or an edge takes no access away.

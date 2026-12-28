@@ -161,7 +161,7 @@ describe('genara/prisma', () => {
     const specData = withDatabase(withTable, 'svc-api', 'archive');
     specData.plugins = [
       ...(specData.plugins ?? []),
-      { id: 'genara/postgresql', version: '2.17.0', enabled: true, configuration: { rules: {}, options: {} }, serviceIds: [], databaseIds: ['db-billing-api'] },
+      { id: 'genara/postgresql', version: '2.17.0', configuration: { rules: {}, options: {} }, appliesTo: [{ type: 'database', id: 'db-billing-api' }] },
     ] as typeof specData.plugins;
     const store = new MemoryStore();
     const result = await runStack(store, stack({ specData }));

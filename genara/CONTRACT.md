@@ -197,11 +197,16 @@ What only the local program needs of a project: finding it by its short name, ch
   - answers: 200 RunRecord
 - `PUT /project-local/:projectId/slug` (changeProjectSlug) — Gives a project a new slug.
   - takes: body ChangeProjectSlug
-  - answers: 200 GetProjectResponse
+  - answers: 200 ProjectSlugRef
+- `GET /project-local/:projectId/slug-availability` (checkSlugAvailability) — say whether a slug is free for this project
+  - takes: query SlugAvailabilityQuery
+  - answers: 200 SlugAvailability
 - `GET /project-local/by-slug/:slug` (resolveProjectSlug) — The id of the project with this slug, for the pages of the web app.
   - answers: 200 ProjectSlugRef
 - `GET /project-local/defaults` (readProjectDefaults) — The folder new projects are placed in.
   - answers: 200 ProjectDefaults
+- `GET /project-local/slugs` (listProjectSlugs) — The slug of every project, the ones in the trash with the slug they had.
+  - answers: 200 ProjectSlugRef[]
 
 **Functions**
 
@@ -485,9 +490,6 @@ The specification of a project and its meta information: name, search, plugin in
   - answers: 200 CanDelete
 - `GET /project-service/:projectId/services/:serviceId/endpoints/:id/lineage` (endpointLineage) — list the flows that show an endpoint
   - answers: 200 FlowView[]
-- `GET /project-service/:projectId/slug-availability` (checkSlugAvailability) — say whether a slug is free for this project
-  - takes: query SlugAvailabilityQuery
-  - answers: 200 SlugAvailability
 - `GET /project-service/:projectId/tables` (listTables) — list the tables
   - answers: 200 TableView[]
 - `POST /project-service/:projectId/tables` (createTable) — create a table The change goes into the project history, so you can restore it.
@@ -859,7 +861,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `description`: STRING? — what the project is for, in a sentence or two
   - `name`: STRING — name of the project
   - `organizationId`: STRING? — the organization that owns the project; your own namespace when left out
-  - `slug`: STRING — short name for addresses and commands; made from the name when left out
   - `template`: STRING? — template to start the project from
 - **CreateProjectResponse** — Source: services/project-service/src/dto/create-project.dto.ts
   - `architecture`: STRING
@@ -867,7 +868,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `description`: STRING?
   - `id`: STRING
   - `name`: STRING
-  - `slug`: STRING
   - `tags`: STRING[]
   - `updatedAt`: STRING
 - **CreateRuleSet** — what CreateRuleSet takes as its request body
@@ -1052,7 +1052,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `description`: STRING
   - `id`: STRING
   - `name`: STRING
-  - `slug`: STRING
   - `tags`: STRING[]
   - `updatedAt`: DATE
 - **DuplicateProject** — what DuplicateProject takes as its request body
@@ -1061,7 +1060,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `members`: BOOLEAN? — copy the members of the project too
   - `name`: STRING? — name of the copy
   - `repository`: BOOLEAN? — copy the repository settings too
-  - `slug`: STRING? — slug of the copy; made from its name when left out
   - `variables`: STRING? — which variables to copy: none, keys or values
 - **EdgeView** — Read from the answer of the API in packages/core
   - `access`: STRING?
@@ -1244,7 +1242,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `name`: STRING
   - `pluginIds`: STRING[]
   - `serviceCount`: INTEGER
-  - `slug`: STRING
   - `tags`: STRING[]
   - `updatedAt`: STRING
 - **FlowCanvas** — what saveFlowCanvas takes as its request body
@@ -1356,7 +1353,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `description`: STRING?
   - `id`: STRING
   - `name`: STRING
-  - `slug`: STRING
   - `tags`: STRING[]
   - `updatedAt`: STRING
 - **GrantAllConnections** — what grantAllConnections takes as its request body
@@ -1526,28 +1522,27 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `out`: STRING? — --out <dir>: the folder written fresh on each render (default ./out)
   - `port`: STRING? — --port <port>: port of the preview page of declarative plugins (default 4000)
   - `spec`: STRING? — --spec <file>: the specification to render (default .genara/spec.json of this project)
+- **PluginElement** — An element of the project a plugin applies to, with what the plugin does differently for it.
+  - `config`: UNKNOWN? — options and rules for this element on top of the ones of the project; for a field the type the plugin gives it
+  - `id`: STRING — the id of the element
+  - `type`: STRING — service, event, database, cronJob, externalTool or field
 - **PluginInstallation** — An installed plugin after a change, with the plugins that were installed with it.
   - `alsoEnabled`: STRING[]? — the plugins that were installed with it
+  - `appliesTo`: PluginElement[] — the elements the plugin applies to; empty means none
   - `config`: UpdatePluginConfig
-  - `cronJobIds`: STRING[]
-  - `databaseIds`: STRING[]
   - `enabled`: BOOLEAN — always true: a plugin in the project is installed
   - `pluginId`: STRING
   - `pluginPath`: STRING?
-  - `refinements`: PluginRefinement[]?
-  - `serviceConfig`: UNKNOWN?
-  - `serviceIds`: STRING[]
-  - `toolIds`: STRING[]
   - `updatedAt`: STRING?
   - `version`: STRING
 - **PluginInstallationRow** — Prisma row PluginInstallation; config is a Json column, empty serviceIds means all services
+  - `appliesTo`: PluginElement[] — the elements the plugin applies to; empty means none
   - `config`: UNKNOWN
   - `createdAt`: STRING
   - `enabled`: BOOLEAN — always true: a plugin in the project is installed
   - `id`: STRING
   - `pluginId`: STRING
   - `projectId`: STRING
-  - `serviceIds`: STRING[]
   - `updatedAt`: STRING
   - `version`: STRING
 - **PluginInstallationsQuery** — what PluginInstallationsQuery takes as its query
@@ -1591,9 +1586,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `name`: STRING — name of the plugin, the part after the slash: nestjs in genara/nestjs
   - `namespace`: STRING — namespace of the plugin, the part before the slash: genara in genara/nestjs
   - `projectId`: STRING — the project: its id, slug or name
-- **PluginRefinement** — A field the plugin gives a narrower type.
-  - `fieldId`: STRING
-  - `type`: STRING
 - **PluginRule** — Return type, derived by the TypeScript compiler from services/plugin-service
   - `default`: STRING
   - `description`: STRING
@@ -1863,16 +1855,11 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `excludeDescription`: BOOLEAN? — leave the descriptions out of the answer
   - `slug`: STRING — short name for addresses and commands, such as my-shop
 - **StoredInstallation** — Return type, derived by the TypeScript compiler from services/project-service
+  - `appliesTo`: PluginElement[] — the elements the plugin applies to; empty means none
   - `config`: UpdatePluginConfig
-  - `cronJobIds`: STRING[]
-  - `databaseIds`: STRING[]
   - `enabled`: BOOLEAN — always true: a plugin in the project is installed
   - `pluginId`: STRING
   - `pluginPath`: STRING?
-  - `refinements`: PluginRefinement[]?
-  - `serviceConfig`: UNKNOWN?
-  - `serviceIds`: STRING[]
-  - `toolIds`: STRING[]
   - `updatedAt`: STRING
   - `version`: STRING
 - **StudioArgs** — The arguments of `genara studio`.
@@ -2007,14 +1994,10 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `status`: STRING — OPEN or DISMISSED
 - **UpdatePlugin** — Source: services/project-service/src/plugins/dto/update-plugin.dto.ts
   - `alsoDisable`: STRING[]? — only with enabled false: plugins that build on this one and are removed with it
+  - `appliesTo`: PluginElement[]? — replaces the elements the plugin applies to; left out, they stay, and a new plugin gets every free one
   - `config`: UpdatePluginConfig? — plugin options, as JSON
-  - `cronJobIds`: STRING[]? — ids of the cron jobs the plugin renders; empty for all
-  - `databaseIds`: STRING[]? — ids of the databases the plugin renders; empty for all
   - `enabled`: BOOLEAN? — the switch of earlier versions: false removes the plugin, true changes nothing
   - `keep`: STRING[]? — only with enabled false: plugins that build on this one and stay
-  - `serviceConfig`: UNKNOWN? — plugin options per service, as JSON: {"<service id>": {...}}
-  - `serviceIds`: STRING[]? — ids of the services the plugin renders
-  - `toolIds`: STRING[]? — ids of the external tools the plugin renders; empty for all
   - `version`: STRING? — plugin version to use
 - **UpdatePluginConfig** — Source: services/project-service/src/plugins/dto/update-plugin.dto.ts
   - `options`: UNKNOWN?
@@ -2029,7 +2012,6 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - `description`: STRING?
   - `id`: STRING
   - `name`: STRING
-  - `slug`: STRING
   - `tags`: STRING[]
   - `updatedAt`: STRING
 - **UpdateRuleSet** — what UpdateRuleSet takes as its request body
@@ -2176,11 +2158,8 @@ Starts the website on localhost with genara studio and serves the frontend. The 
   - table `external_tool`: id, project_id, name, description, created_at, updated_at
   - table `field`: id, project_id, parent_data_type_id, data_type_id, is_predefined_data_type, data_type_plugin, name, description, is_required, is_nullable, is_array, constraints, enum_id, enum_values, rule_set_id, created_at, updated_at
   - table `flow`: id, project_id, name, description, nodes, edges, canvas_version, created_at, updated_at
-  - table `plugin_installation`: id, project_id, plugin_id, version, config, service_config, refinements, created_at, updated_at
-  - table `plugin_installation_cron_job`: plugin_installation_id, cron_job_id
-  - table `plugin_installation_database`: plugin_installation_id, database_id
-  - table `plugin_installation_service`: plugin_installation_id, service_id
-  - table `plugin_installation_tool`: plugin_installation_id, external_tool_id
+  - table `plugin_installation`: id, project_id, plugin_id, version, config, created_at, updated_at
+  - table `plugin_installation_element`: plugin_installation_id, element_type, element_id, config
   - table `predefined_data_type`: name, label, description, programming_language, sort_order, created_at, updated_at
   - table `project`: id, name, description, architecture, created_at, updated_at, deleted_at
   - table `project_tag`: project_id, tag

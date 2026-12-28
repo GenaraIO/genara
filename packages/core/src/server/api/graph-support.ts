@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { SIGNED_IN_ACTOR_NAME, WORLD_ACTOR_NAME, connectionIdOf, effectiveAccess, pairAllowed, ONE_WAY_TYPES, type AccessLevel, type EffectiveAccess, type ElementRef } from '@genara-io/model';
 import { recordVersion, transact } from '../../history';
 import { cutGraph, fromRef, readAccess, readFlowGraph, toRef, viewRef, type ConnectionRow, type FlowGraph, type Labelled, type RefLabels } from '../../modeling/flow-graph';
+import { dropElementsFromPlugins } from '../../modeling/plugin-elements';
 import { buildFlowSnapshot, buildWorkloadView, includeServices } from '../../modeling/views';
 import type { Prisma, PrismaClient } from '../../../../../services/genara-oss/prisma/project-db/generated/prisma/client';
 
@@ -91,9 +92,10 @@ async function cutFromFlows(tx: Prisma.TransactionClient, projectId: string, ids
   return changed;
 }
 
-/** Deletes the connections of the elements and takes them, their nodes and edges, out of every flow: an element is going. */
+/** An element is going: deletes its connections, takes them, their nodes and edges out of every flow, and takes it out of every plugin. */
 export async function cutElements(tx: Prisma.TransactionClient, projectId: string, ids: string[]): Promise<void> {
   if (ids.length === 0) return;
+  await dropElementsFromPlugins(tx, projectId, ids);
   const connections = await findConnectionsOf(tx, projectId, ids);
   await cutFromFlows(tx, projectId, new Set(ids), new Set(connections.map((row) => row.id)));
   for (const row of connections) recordVersion(tx, { projectId, entityType: 'CONNECTION', entityId: row.id, entityName: row.id, action: 'DELETED', state: null });

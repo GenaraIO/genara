@@ -94,8 +94,8 @@ describe('genara/gitlab-ci-yml', () => {
       specData: {
         ...specData,
         plugins: [
-          { id: 'genara/nestjs', version: '1.18.0', enabled: true, serviceIds: [], configuration: {} },
-          { id: 'genara/fastapi', version: '1.2.0', enabled: true, serviceIds: ['s2'], configuration: {} },
+          { id: 'genara/nestjs', version: '1.18.0', configuration: {}, appliesTo: [{ type: 'service', id: 's1' }] },
+          { id: 'genara/fastapi', version: '1.2.0', configuration: {}, appliesTo: [{ type: 'service', id: 's2' }] },
         ],
       } as never,
     });
@@ -121,8 +121,7 @@ describe('genara/gitlab-ci-yml', () => {
       specData: {
         ...specData,
         plugins: [
-          { id: 'genara/fastapi', version: '1.2.0', enabled: true, serviceIds: [], configuration: {} },
-          { id: 'genara/zod', version: '1.0.0', enabled: false, serviceIds: [], configuration: {} },
+          { id: 'genara/fastapi', version: '1.2.0', configuration: {} },
         ],
       } as never,
     });
@@ -179,8 +178,8 @@ variables:
       specData: {
         ...specData,
         plugins: [
-          { id: 'genara/fastapi', version: '1.2.0', enabled: true, serviceIds: ['s1'], configuration: {} },
-          { id: 'genara/django-service', version: '1.2.0', enabled: true, serviceIds: ['s2'], configuration: {} },
+          { id: 'genara/fastapi', version: '1.2.0', configuration: {}, appliesTo: [{ type: 'service', id: 's1' }] },
+          { id: 'genara/django-service', version: '1.2.0', configuration: {}, appliesTo: [{ type: 'service', id: 's2' }] },
         ],
       } as never,
     });
@@ -210,7 +209,7 @@ variables:
   });
 
   it('adds one trigger per physical database when genara/postgresql is in the stack', async () => {
-    const databasesDouble = parseManifestV2({ ...nestManifest.manifest, id: 'genara/postgresql', target: 'project', contributes: {} });
+    const databasesDouble = parseManifestV2({ ...nestManifest.manifest, id: 'genara/postgresql', target: 'project', appliesTo: ['database'], contributes: { databaseLayout: { kinds: ['relational'] } } });
     if (!databasesDouble.ok) throw new Error('test double invalid');
     const withTables = { ...specData, connections: {}, endpoints: {}, functions: {}, databases: { d1: { name: 'billingdb' } } } as never;
     const store = new MemoryStore();
@@ -230,12 +229,12 @@ variables:
   it('triggers a group of genara/postgresql once and each database of genara/mongodb', async () => {
     // The real manifest of genara/postgresql: its option groups decides the folders.
     const double = (id: string) => {
-      const parsed = parseManifestV2(id === 'genara/postgresql' ? postgresqlManifestJson : { ...nestManifest.manifest, id, target: 'project', contributes: {} });
+      const parsed = parseManifestV2(id === 'genara/postgresql' ? postgresqlManifestJson : { ...nestManifest.manifest, id, target: 'project', appliesTo: ['database'], contributes: { databaseLayout: { kinds: ['collection'] } } });
       if (!parsed.ok) throw new Error('test double invalid');
       return { manifest: parsed.manifest, module: { apply: async () => {} } };
     };
     const databases = { d1: { name: 'billingdb' }, d2: { name: 'userdb' }, d3: { name: 'feeds', kind: 'collection' } };
-    const group = { id: 'genara/postgresql', version: '2.17.0', enabled: true, configuration: { options: { groups: [{ name: 'main', databaseIds: ['d1', 'd2'] }] }, rules: {} }, serviceIds: [] };
+    const group = { id: 'genara/postgresql', version: '2.17.0', configuration: { options: { groups: [{ name: 'main', databaseIds: ['d1', 'd2'] }] }, rules: {} } };
     const withTables = { ...specData, connections: {}, endpoints: {}, functions: {}, databases, plugins: [group] } as never;
     const store = new MemoryStore();
     const result = await runStack(store, { ...stack(true), plugins: [...stack(true).plugins, double('genara/postgresql'), double('genara/mongodb')], specData: withTables });
@@ -248,12 +247,12 @@ variables:
 
   it('triggers a group of genara/mongodb once, each database of alembic or goose, and only where the file exists', async () => {
     const double = (id: string) => {
-      const parsed = parseManifestV2({ ...nestManifest.manifest, id, target: 'project', contributes: id === 'genara/mongodb' ? { options: [{ key: 'groups', label: 'Groups', kind: 'groups', of: 'databases', default: [], maxGroups: 5 }] } : {} });
+      const parsed = parseManifestV2({ ...nestManifest.manifest, id, target: 'project', appliesTo: ['database'], contributes: id === 'genara/mongodb' ? { databaseLayout: { kinds: ['collection'] }, options: [{ key: 'groups', label: 'Groups', kind: 'groups', of: 'databases', default: [], maxGroups: 5 }] } : { databaseLayout: { kinds: ['relational'] } } });
       if (!parsed.ok) throw new Error('test double invalid');
       return { manifest: parsed.manifest, module: { apply: async () => {} } };
     };
     const databases = { d1: { name: 'billingdb' }, d2: { name: 'feeds', kind: 'collection' }, d3: { name: 'audit', kind: 'collection' } };
-    const group = { id: 'genara/mongodb', version: '2.17.0', enabled: true, configuration: { options: { groups: [{ name: 'docs', databaseIds: ['d2', 'd3'] }] }, rules: {} }, serviceIds: [] };
+    const group = { id: 'genara/mongodb', version: '2.17.0', configuration: { options: { groups: [{ name: 'docs', databaseIds: ['d2', 'd3'] }] }, rules: {} } };
     const withTables = { ...specData, connections: {}, endpoints: {}, functions: {}, databases, plugins: [group] } as never;
     const store = new MemoryStore();
     const result = await runStack(store, { ...stack(true), plugins: [...stack(true).plugins, double('genara/mongodb'), double('genara/alembic')], specData: withTables });

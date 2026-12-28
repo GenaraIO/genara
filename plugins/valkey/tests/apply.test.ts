@@ -39,7 +39,7 @@ const withTool = (arrows: boolean, configuration: Record<string, unknown> = {}, 
   const specData = structuredClone(MINI_SPEC) as unknown as Record<string, unknown>;
   specData.externalTools = { 't-kv': { ...stamps, id: 't-kv', name: 'cache', description: 'Key-value store' } };
   specData.plugins = [
-    { id: manifest.id, version: manifest.version, enabled: true, configuration: { options: configuration }, serviceIds: [], ...(chosen ? { toolIds: ['t-kv'] } : {}) },
+    { id: manifest.id, version: manifest.version, configuration: { options: configuration }, appliesTo: [{ type: 'service', id: 'svc-api' }, ...(chosen ? [{ type: 'externalTool', id: 't-kv' }] : [])] },
   ];
   if (arrows) {
     specData.connections = connectionsOf([actor('world'), tool('t-kv', 'resp')], [ep('e-1'), tool('t-kv')]);

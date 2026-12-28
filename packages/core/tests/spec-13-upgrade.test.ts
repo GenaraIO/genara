@@ -72,7 +72,7 @@ test('a database on spec 12 becomes spec 13 on start: connections, actors, workl
   expect(JSON.parse(String((await all("SELECT config FROM plugin_installation WHERE id = 'i1'"))[0]!.config))).toEqual({ rules: {}, options: { health: true } });
   // What was switched off is no installation: it goes with the services it had chosen.
   expect((await all('SELECT id FROM plugin_installation')).map((row) => row.id)).toEqual(['i1']);
-  expect(await all('SELECT service_id FROM plugin_installation_service')).toEqual([]);
+  expect((await all('SELECT element_id FROM plugin_installation_element ORDER BY element_id')).map((row) => row.element_id)).toEqual(['s-user', 's-web']);
   expect(await all('PRAGMA foreign_key_check')).toEqual([]);
   after.close();
 

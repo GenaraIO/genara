@@ -7,6 +7,8 @@ import type {
 
 const ENGINES = { genara: "^2.0.0", spec: "^7.0.0" };
 
+const putOnServices = (...ids: string[]): PluginInstallation["appliesTo"] => ids.map((id) => ({ type: "service", id }));
+
 const classValidator: Plugin = {
   manifest: {
     manifestVersion: 2,
@@ -26,6 +28,7 @@ const classValidator: Plugin = {
     compatibleWith: {},
     conflictsWith: [],
     target: "service",
+    appliesTo: ["service"],
     contributes: {
       options: [
         {
@@ -98,8 +101,7 @@ const classValidator: Plugin = {
       options: { whitelist: true, errorHttpStatus: 400 },
       rules: { "require-field-description": "warn" },
     },
-    // Empty means every service in the project.
-    serviceIds: [],
+    appliesTo: [],
     updatedAt: "2025-05-01T14:30:00Z",
     version: "0.14.2",
   },
@@ -125,6 +127,7 @@ const eslint: Plugin = {
     compatibleWith: {},
     conflictsWith: [],
     target: "service",
+    appliesTo: ["service"],
     contributes: {
       options: [
         {
@@ -197,7 +200,7 @@ const eslint: Plugin = {
         "import/order": "warn",
       },
     },
-    serviceIds: [],
+    appliesTo: [],
     updatedAt: "2025-04-18T08:15:00Z",
     version: "9.24.0",
   },
@@ -223,6 +226,7 @@ const prettier: Plugin = {
     compatibleWith: { "genara/eslint": "^1.0.0" },
     conflictsWith: [],
     target: "service",
+    appliesTo: ["service"],
     contributes: {
       options: [
         {
@@ -248,7 +252,7 @@ const prettier: Plugin = {
     pluginId: "genara/prettier",
     enabled: false,
     config: { options: {}, rules: {} },
-    serviceIds: [],
+    appliesTo: [],
     updatedAt: null,
     version: "1.0.0",
   },
@@ -272,6 +276,7 @@ const openApi: Plugin = {
     compatibleWith: {},
     conflictsWith: [],
     target: "service",
+    appliesTo: ["service"],
     contributes: {
       options: [
         {
@@ -305,7 +310,7 @@ const openApi: Plugin = {
       rules: { "endpoint-summary": "warn" },
     },
     // Scoped to a single service — covers the "not project-wide" label on the card.
-    serviceIds: ["mock-svc-001"],
+    appliesTo: putOnServices("mock-svc-001"),
     updatedAt: "2025-03-02T16:45:00Z",
     version: "1.3.1",
   },
@@ -317,11 +322,34 @@ export const MOCK_NAMESPACE_ID = "3f8a1c52-6d47-4b90-a2e3-7c5d9b0e1f64";
 const nameOf = (manifestId: string): string => manifestId.replace(/^genara\//, "");
 export const mockPin = (manifestId: string): string => `${MOCK_NAMESPACE_ID}/${nameOf(manifestId)}`;
 
+// The broker cards of an event: neither is installed.
+const buildBroker = (id: string, displayName: string, vendor: string, description: string): PluginManifest => ({
+  manifestVersion: 2,
+  id,
+  version: "1.0.0",
+  displayName,
+  vendor,
+  category: "messaging",
+  description,
+  engines: ENGINES,
+  main: "src/apply.ts",
+  ownedPaths: [],
+  dependencies: {},
+  target: "project",
+  appliesTo: ["event"],
+  contributes: { messaging: { name: displayName } },
+});
+
+const kafka = buildBroker("genara/kafka", "Apache Kafka", "Apache", "Carries events through Kafka topics and writes a producer and a consumer for every framework.");
+const nats = buildBroker("genara/nats", "NATS", "Synadia", "Carries events through NATS JetStream.");
+
 export const MOCK_CATALOG: (PluginManifest & { path: string; artifactId: string })[] = [
   classValidator.manifest,
   eslint.manifest,
   openApi.manifest,
   prettier.manifest,
+  kafka,
+  nats,
 ].map((manifest) => ({ ...manifest, path: `genara/${nameOf(manifest.id)}`, artifactId: mockPin(manifest.id) }));
 
 const DAY = 86_400_000;
@@ -344,13 +372,13 @@ export const mockPluginVersions = (pin: string): PluginVersion[] | null => {
 
 const MOCK_INSTALLATIONS_BY_MANIFEST_ID: Record<string, PluginInstallation[]> = {
   "e-commerce-backend": [
-    classValidator.installation,
-    eslint.installation,
+    { ...classValidator.installation, appliesTo: putOnServices("mock-svc-001", "mock-svc-002", "mock-svc-003") },
+    { ...eslint.installation, appliesTo: putOnServices("mock-svc-001", "mock-svc-002", "mock-svc-003") },
     openApi.installation,
   ],
   "mobile-bff": [
-    eslint.installation,
-    { ...openApi.installation, serviceIds: ["mock-svc-004"] },
+    { ...eslint.installation, appliesTo: putOnServices("mock-svc-004", "mock-svc-005") },
+    { ...openApi.installation, appliesTo: putOnServices("mock-svc-004") },
   ],
 };
 

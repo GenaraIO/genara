@@ -35,7 +35,7 @@ async function writeAccess(ctx: PluginContext, app: App, isServer: boolean): Pro
 async function writeClients(ctx: PluginContext, app: App, isCallerKnown: boolean): Promise<void> {
   const path = at(app, 'src/service-clients/call-service.ts');
   await editFile(ctx, path, [
-    ["import { HttpException } from '@nestjs/common';\n", "import { HttpException } from '@nestjs/common';\nimport { fetchService } from '../spire/spire-fetch';\n"],
+    ["import { HttpException, Logger } from '@nestjs/common';\n", "import { HttpException, Logger } from '@nestjs/common';\nimport { fetchService } from '../spire/spire-fetch';\n"],
     ['getToken?: () => Promise<string>)', 'getToken?: () => Promise<string | undefined>)'],
     ["    headers.set('authorization', `Bearer ${token}`);", "    if (token !== undefined) headers.set('authorization', `Bearer ${token}`);"],
     ['response = await fetch(', 'response = await fetchService('],
@@ -57,8 +57,8 @@ async function dropTokenPackage(ctx: PluginContext, app: App): Promise<void> {
 async function writeDocs(ctx: PluginContext, app: App, hasAccess: boolean, isServer: boolean): Promise<void> {
   const readme = at(app, 'README.md');
   const text = (await ctx.workspace.read(readme))!;
-  // The paragraph of genara/nestjs on tokens for other services, up to the empty line after it.
-  const paragraph = /\nA service that checks its callers gets a token from `AUTH_TOKEN_URL`[^]*?\n(?=\n)/;
+  // The paragraph of genara/nestjs on tokens for other services, up to the empty line after it or the end.
+  const paragraph = /\nA service that checks its callers gets a token from `AUTH_TOKEN_URL`[^]*?\n(?=\n|$)/;
   const own = hasAccess
     ? `
 A service that checks its callers knows this app by its certificate. While a request of a user is handled, the token of the user

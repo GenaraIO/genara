@@ -4,7 +4,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/fastapi',
-  version: '1.26.0',
+  version: '1.28.0',
   displayName: 'FastAPI',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -13,7 +13,7 @@ export const manifestSource = defineManifest({
   vendor: 'Genara',
   category: 'framework',
   docsUrl: 'https://fastapi.tiangolo.com/',
-  engines: { genara: '^2.7.0', spec: '^13.0.0' },
+  engines: { genara: '^2.7.0', spec: '^14.0.0' },
   main: 'src/apply.ts',
   ownedPaths: [
     'services/*/requirements.txt',
@@ -36,6 +36,7 @@ export const manifestSource = defineManifest({
   compatibleWith: {},
   conflictsWith: ['genara/fastapi-service'],
   target: 'service',
+  appliesTo: ['service'],
   contributes: {
     enforcesAccess: ['ROLE', 'AUTHENTICATED'],
     // The whole runtime: no language plugin adds toolchain, images or the builder stage.

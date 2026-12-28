@@ -6,15 +6,16 @@ import { install } from '../handlers/install.js';
 
 export function register(program: Command): void {
   commandFor(program, ["install"])
-    .description("install plugins in the project, or change the version, scope or options of installed ones")
+    .description("install plugins in the project, or change the version, elements or options of installed ones")
     .argument("<plugin...>", "the plugins as <namespace>/<name>[@<version>]")
     .requiredOption("--project <project>", "the project: its id, slug or name")
-    .option("--services <services...>", "ids or names of the services the plugin renders")
-    .option("--databases <databases...>", "ids or names of the databases the plugin renders; empty for all")
-    .option("--cron-jobs <cron-jobs...>", "ids of the cron jobs the plugin renders; empty for all")
-    .option("--tools <tools...>", "ids of the external tools the plugin renders; empty for all")
+    .option("--services <services...>", "ids or names of the services the plugin applies to")
+    .option("--databases <databases...>", "ids or names of the databases the plugin applies to")
+    .option("--events <events...>", "ids or names of the events the plugin applies to")
+    .option("--cron-jobs <cron-jobs...>", "ids or names of the cron jobs the plugin applies to")
+    .option("--tools <tools...>", "ids or names of the external tools the plugin applies to")
     .option("--config <json>", "plugin options, as JSON: {\"<option>\": <value>}; genara plugin show <plugin> lists them", parseJson)
-    .option("--service-config <json>", "plugin options per service, as JSON: {\"<service id>\": {...}}", parseJson)
+    .option("--service-config <json>", "plugin options per service, as JSON: {\"<service>\": {...}}", parseJson)
     .action(async (...values: unknown[]) => {
       const options = (values[1] ?? {}) as Record<string, unknown>;
       const args = {
@@ -22,6 +23,7 @@ export function register(program: Command): void {
       "projectId": options["project"],
       "serviceIds": options["services"],
       "databaseIds": options["databases"],
+      "eventIds": options["events"],
       "cronJobs": options["cronJobs"],
       "tools": options["tools"],
       "config": options["config"],

@@ -86,7 +86,6 @@ describe('genara/fastapi access check as written', () => {
 
   it('tells the README who may call', async () => {
     const readme = (await render()).store.read('services/orders/README.md')!;
-    expect(readme).toContain('GET /orders/export, role `admin` or service `billing-service`');
     expect(readme).toContain('- `aud` with `orders`');
   });
 

@@ -44,7 +44,7 @@ const withTool = (options: { arrow?: boolean; second?: boolean; endpointKey?: st
     ...(second ? { 't-two': { ...stamps, id: 't-two', name: 'faq', description: 'FAQ' } } : {}),
   };
   specData.plugins = [
-    { id: 'genara/pgvector', version: '0.1.0', enabled: true, configuration: { options: options.pgvector ?? { dimension: 768, metric: 'l2' } }, serviceIds: [], toolIds: second ? ['t-vec', 't-two'] : ['t-vec'] },
+    { id: 'genara/pgvector', version: '0.1.0', configuration: { options: options.pgvector ?? { dimension: 768, metric: 'l2' } }, appliesTo: [{ type: 'service', id: 'svc-api' }, ...(second ? ['t-vec', 't-two'] : ['t-vec']).map((id) => ({ type: 'externalTool', id }))] },
   ];
   if (arrow) {
     specData.connections = connectionsOf([ep('e-1'), tool('t-vec', endpointKey)], ...(second ? [[ep('e-1'), tool('t-two')] as Pair] : []));

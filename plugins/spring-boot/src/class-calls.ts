@@ -1,11 +1,12 @@
 import { buildTypeName } from './java';
 import type { ServiceFunction } from './functions.js';
 import { buildHandlerNames, buildPathTemplate, findPathEnum, type Spec, type SpecEndpoint } from './render';
+import type { Publisher } from './event-handlers.js';
 import type { ServiceClient } from './service-clients';
 import { buildFunctionArguments, buildHandlerArguments, describeField, describePathText, describeType, pickAll, type Target, type Value } from './values.js';
 
 /** A class whose methods the connections lead to, in one of the packages of the service. */
-export type Owner = { className: string; folder: 'clients' | 'kafka' | 'service' | 'web' };
+export type Owner = { className: string; folder: string };
 
 type Callee = { owner: Owner; method: string; buildArguments: (values: Value[]) => string[] };
 
@@ -31,10 +32,10 @@ function listClientTargets(spec: Spec, endpoint: SpecEndpoint, packageName: stri
   return [...path, ...records, ...(endpoint.bodyDatatypeId ? [describeType(spec, endpoint.bodyDatatypeId, 'body')] : [])];
 }
 
-type Parts = { clients: ServiceClient[]; controller: Owner; service: Owner; functions: ServiceFunction[]; publisher?: { owner: Owner; methods: Map<string, string> } };
+type Parts = { clients: ServiceClient[]; controller: Owner; service: Owner; functions: ServiceFunction[]; publishers: Publisher[] };
 
 /** Every method a connection of this service can lead to. */
-export function planMethods(spec: Spec, serviceId: string, packageName: string, targets: Map<string, string[]>, { clients, controller, service, functions, publisher }: Parts): ServiceMethods {
+export function planMethods(spec: Spec, serviceId: string, packageName: string, targets: Map<string, string[]>, { clients, controller, service, functions, publishers }: Parts): ServiceMethods {
   const callees = new Map<string, Callee>();
   const clientOwners = clients.map(({ className, calls }): Owner => {
     const owner: Owner = { className, folder: 'clients' };
@@ -46,11 +47,13 @@ export function planMethods(spec: Spec, serviceId: string, packageName: string, 
     callees.set(`endpoint:${id}`, { owner: controller, method, buildArguments: (values) => buildHandlerArguments(spec, spec.endpoints[id]!, packageName, values) });
   }
   for (const { id, method, inputId } of functions) callees.set(`function:${id}`, { owner: service, method, buildArguments: (values) => buildFunctionArguments(spec, inputId, packageName, values) });
-  for (const [id, method] of publisher?.methods ?? []) {
-    const payload = findPayload(spec, id);
-    callees.set(`event:${id}`, { owner: publisher!.owner, method, buildArguments: (values) => pickAll(values, payload === undefined ? [] : [describeType(spec, payload, 'payload')]) });
+  for (const { owner, methods } of publishers) {
+    for (const [id, method] of methods) {
+      const payload = findPayload(spec, id);
+      callees.set(`event:${id}`, { owner, method, buildArguments: (values) => pickAll(values, payload === undefined ? [] : [describeType(spec, payload, 'payload')]) });
+    }
   }
-  return { targets, callees, owners: [...clientOwners, service, controller, ...(publisher ? [publisher.owner] : [])] };
+  return { targets, callees, owners: [...clientOwners, service, controller, ...publishers.map(({ owner }) => owner)] };
 }
 
 /** The data type an event carries, if the model still has it. */

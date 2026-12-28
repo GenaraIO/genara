@@ -5,7 +5,8 @@ const ID = { trustDomain: 'prod.genara.internal', namespace: 'backend', natsName
 const flows = [
   { subject: 'activity.recorded', stream: 'ACTIVITY', senders: ['pat-service', 'session-service'], receivers: [{ service: 'auth-activity-service', durable: 'auth-activity-service' }] },
   { subject: 'user.deleted', stream: 'USER', senders: ['auth-service'], receivers: [{ service: 'pat-service', durable: 'pat-service' }] },
-  { subject: 'project.change', stream: 'PROJECT', senders: ['project-service'], receivers: [{ service: 'project-service' }] },
+  { subject: 'project.change', stream: 'PROJECT', senders: ['project-service'], receivers: [{ service: 'project-service', durable: 'project-service' }] },
+  { subject: 'project.gone', stream: 'PROJECT', senders: [], receivers: [{ service: 'project-service', durable: 'project-service' }] },
 ];
 
 describe('accountsConf', () => {
@@ -33,9 +34,10 @@ describe('accountsConf', () => {
     expect(block('auth-service')).toContain('users: [ { user: "spiffe://prod.genara.internal/ns/backend/sa/auth-service" } ]');
   });
 
-  it('lets a receiver without durable create its own short-lived consumer, nothing more', () => {
-    expect(block('project-service')).toContain('subject: "$JS.API.CONSUMER.CREATE.PROJECT.>" }, to: "JS.S.API.CONSUMER.CREATE.PROJECT.>"');
-    expect(block('project-service')).not.toContain('MSG.NEXT');
+  it('lets a receiver look up its stream, change nothing, and names a right once for all events of a stream', () => {
+    expect(block('project-service')).toContain('subject: "$JS.API.STREAM.INFO.PROJECT" }, to: "JS.S.API.STREAM.INFO.PROJECT"');
+    expect(block('project-service').split('subject: "$JS.API.CONSUMER.MSG.NEXT.PROJECT.project-service"')).toHaveLength(2);
+    expect(conf).not.toContain('CREATE');
   });
 
   it('renders the same text for the same flows', () => {

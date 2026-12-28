@@ -1,4 +1,4 @@
-import { buildAppUnits, definePlugin, inScope, inUnit, optionsFor, referenceOf } from '@genara-io/plugin-sdk';
+import { appliesToUnit, buildAppUnits, definePlugin, inUnit, optionsFor } from '@genara-io/plugin-sdk';
 
 const IGNORE = `dist/
 coverage/
@@ -7,12 +7,9 @@ node_modules/
 
 export default definePlugin({
   async apply(ctx) {
-    const own = referenceOf(ctx, 'genara/prettier');
-    // Without a scope of its own it follows genara/nestjs: a service of another framework has no app to join.
-    const scope = own?.serviceIds?.length ? own.serviceIds : referenceOf(ctx, 'genara/nestjs')?.serviceIds;
     for (const unit of buildAppUnits(ctx)) {
-      if (!inScope(unit, scope)) continue;
-      const { semi, singleQuote, tabWidth, trailingComma } = optionsFor(ctx, own, unit);
+      if (!appliesToUnit(ctx, 'genara/prettier', unit)) continue;
+      const { semi, singleQuote, tabWidth, trailingComma } = optionsFor(ctx, unit);
       const config = { semi, singleQuote, tabWidth, trailingComma };
       await ctx.workspace.write(inUnit(unit, '.prettierrc'), `${JSON.stringify(config, null, 2)}\n`);
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import { withDatabase } from './fixtures/spec-helpers.js';
+import { install, withDatabase } from './fixtures/spec-helpers.js';
 import { MINI_SPEC } from './fixtures/mini-spec.js';
 import type { ProjectSpecification } from '@genara-io/model';
-import { pickMigratedDatabases, pruneMigratedDatabases } from '../src/migrated-databases.js';
+import { describePrismaDatabases, pickMigratedDatabases, pruneMigratedDatabases } from '../src/migrated-databases.js';
 import type { DatabaseFile } from '../src/apps.js';
 
 // billing-api reaches `orders` and `shared`, mail-api reaches `shared`; `feeds` is MongoDB, `idle` has no service.
@@ -22,37 +22,34 @@ const flows = { ...layered.flows };
 delete flows['f-idle-svc-api'];
 const SPEC = withDatabase({ ...layered, connections, flows }, 'svc-api', 'feeds', 'readwrite', 'mongodb');
 
-const withPlugins = (prismaServices: string[] | undefined, alembicScope?: string[]): ProjectSpecification =>
-  ({
-    ...SPEC,
-    plugins: [
-      ...(prismaServices ? [{ id: 'genara/prisma', version: '1.0.0', enabled: true, serviceIds: prismaServices, configuration: {} }] : []),
-      { id: 'genara/alembic', version: '1.0.0', enabled: true, serviceIds: [], configuration: {}, ...(alembicScope ? { databaseIds: alembicScope } : {}) },
-    ],
-  }) as unknown as ProjectSpecification;
+const EVERY = Object.keys(SPEC.databases ?? {});
+
+const withPlugins = (prismaServices: string[] | undefined, alembicDatabases = EVERY): ProjectSpecification => ({
+  ...SPEC,
+  plugins: [...(prismaServices ? [install('genara/prisma', { service: prismaServices })] : []), install('genara/alembic', { database: alembicDatabases })],
+});
 
 const listNames = (ctx: Parameters<typeof pickMigratedDatabases>[0]): string[] => pickMigratedDatabases(ctx, 'genara/alembic').map((database) => database.name);
-const buildPlugins = (...ids: string[]) => ({ has: (id: string) => ids.includes(id) }) as never;
+const buildPlugins = (...ids: string[]) => ({ has: (id: string) => ids.includes(id), get: (id: string) => (ids.includes(id) ? { id } : undefined) }) as never;
 
 describe('pickMigratedDatabases', () => {
   it('takes nothing without genara/alembic in the stack', () => {
     expect(listNames({ specData: withPlugins(undefined), plugins: buildPlugins('genara/prisma') })).toEqual([]);
   });
 
-  it('takes every relational database without Prisma, MongoDB never', () => {
+  it('takes the relational databases it applies to, MongoDB never', () => {
     expect(listNames({ specData: withPlugins(undefined), plugins: buildPlugins('genara/alembic') })).toEqual(['idle', 'orders', 'shared']);
+    expect(listNames({ specData: withPlugins(undefined, []), plugins: buildPlugins('genara/alembic') })).toEqual([]);
   });
 
-  it('leaves a database a Prisma service reads to this plugin when unscoped', () => {
-    expect(listNames({ specData: withPlugins(['svc-mail']), plugins: buildPlugins('genara/alembic', 'genara/prisma') })).toEqual(['idle', 'orders']);
-  });
-
-  it('takes exactly its scope, and fails on a database in it that a Prisma service reads', () => {
-    expect(listNames({ specData: withPlugins(['svc-mail'], ['db-orders']), plugins: buildPlugins('genara/alembic', 'genara/prisma') })).toEqual(['orders']);
-    expect(() => listNames({ specData: withPlugins(['svc-mail'], ['db-orders', 'db-shared']), plugins: buildPlugins('genara/alembic', 'genara/prisma') })).toThrow(
-      'genara/alembic is scoped to the database shared, but genara/prisma serves it to mail-api',
-    );
-    expect(() => pickMigratedDatabases({ specData: { ...withPlugins(['svc-mail']), plugins: [{ id: 'genara/prisma', version: '1.0.0', enabled: true, serviceIds: ['svc-mail'], configuration: {} }, { id: 'genara/goose', version: '1.0.0', enabled: true, configuration: {}, databaseIds: ['db-shared'] }] } as never, plugins: buildPlugins('genara/goose', 'genara/prisma') }, 'genara/goose')).toThrow('genara/goose is scoped to the database shared');
+  it('leaves a database a service reads through Prisma to Prisma, and says so', () => {
+    const plugins = buildPlugins('genara/alembic', 'genara/prisma');
+    const ctx = { specData: withPlugins(['svc-mail'], ['db-orders', 'db-shared']), plugins };
+    expect(listNames(ctx)).toEqual(['orders']);
+    expect(describePrismaDatabases(ctx, 'genara/alembic')).toEqual([
+      'shared: genara/prisma migrates it for mail-api, so genara/alembic writes nothing for it; take the database out of genara/alembic',
+    ]);
+    expect(describePrismaDatabases({ specData: withPlugins(['svc-mail'], ['db-orders']), plugins }, 'genara/alembic')).toEqual([]);
   });
 });
 

@@ -129,7 +129,7 @@ const stack = (
 
 // genara/postgresql reads the option migrations of genara/prisma from the specification, as the kernel would.
 const withPrismaRef = (specData: ProjectSpecification, options: { prisma?: boolean; migrations?: boolean }): ProjectSpecification =>
-  options.prisma ? { ...specData, plugins: [...((specData as { plugins?: unknown[] }).plugins ?? []), { id: 'genara/prisma', version: '4.18.0', enabled: true, configuration: { options: { migrations: options.migrations === true }, rules: {} }, serviceIds: [] }] } as ProjectSpecification : specData;
+  options.prisma ? { ...specData, plugins: [...((specData as { plugins?: unknown[] }).plugins ?? []), { id: 'genara/prisma', version: '4.18.0', configuration: { options: { migrations: options.migrations === true }, rules: {} } }] } as ProjectSpecification : specData;
 
 /** A database comes from a workflow arrow: svc-api reaches one. */
 const withTable = (specData: ProjectSpecification): ProjectSpecification => withDatabase(specData, 'svc-api', 'billing-api');
@@ -368,7 +368,7 @@ describe('genara/docker-compose', () => {
     const base = withDatabase(withDatabase(withDatabase(withDatabase(standaloneSpec(), 'svc-api', 'orders'), 'svc-api', 'users', 'read'), 'svc-api', 'feeds', 'readwrite', 'mongodb'), 'svc-api', 'log-db', 'read', 'mongodb');
     const logs = Object.values(base.collections ?? {}).find((collection) => collection.databaseId === 'db-log-db')!;
     logs.name = 'entries';
-    const groups = (id: string, name: string, databaseIds: string[]) => ({ id, version: '2.17.0', enabled: true, configuration: { options: { groups: [{ name, databaseIds }] }, rules: {} }, serviceIds: [] });
+    const groups = (id: string, name: string, databaseIds: string[]) => ({ id, version: '2.17.0', configuration: { options: { groups: [{ name, databaseIds }] }, rules: {} } });
     const specData = { ...base, plugins: [...(base.plugins ?? []), groups('genara/postgresql', 'shop', ['db-orders', 'db-users']), groups('genara/mongodb', 'docs', ['db-feeds', 'db-log-db'])] } as ProjectSpecification;
     const store = new MemoryStore();
     expect((await runStack(store, stack({ prisma: true, specData }))).errors).toEqual([]);
@@ -387,7 +387,7 @@ describe('genara/docker-compose', () => {
 
   it('gives a group of genara/nestjs the named URL even for one database, as genara/prisma reads it', async () => {
     const base = withTable(edgeSpec());
-    const nest = { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] };
+    const nest = { id: 'genara/nestjs', version: '0.7.0', configuration: { options: {}, rules: {} } };
     const workloads = workloadsOf([{ name: 'core', serviceIds: ['svc-api'] }]);
     const store = new MemoryStore();
     const input = stack({ prisma: true, acknowledge: true, services: [{ id: 'svc-api' }, { id: 'svc-web' }], specData: { ...base, workloads, plugins: [...(base.plugins ?? []), nest] } as ProjectSpecification });
@@ -401,8 +401,8 @@ describe('genara/docker-compose', () => {
 
   it('keeps a database genara/alembic migrates out of its group', async () => {
     const base = withDatabase(withTable(standaloneSpec()), 'svc-api', 'orders');
-    const scope = { id: 'genara/alembic', version: '0.10.0', enabled: true, configuration: {}, databaseIds: ['db-billing-api'] };
-    const group = { id: 'genara/postgresql', version: '2.17.0', enabled: true, configuration: { options: { groups: [{ name: 'shop', databaseIds: ['db-orders', 'db-billing-api'] }] }, rules: {} }, serviceIds: [] };
+    const scope = { id: 'genara/alembic', version: '0.10.0', configuration: {}, appliesTo: [{ type: 'database', id: 'db-billing-api' }] };
+    const group = { id: 'genara/postgresql', version: '2.17.0', configuration: { options: { groups: [{ name: 'shop', databaseIds: ['db-orders', 'db-billing-api'] }] }, rules: {} } };
     const store = new MemoryStore();
     expect((await runStack(store, stack({ alembic: true, specData: { ...base, plugins: [...(base.plugins ?? []), group, scope] } as ProjectSpecification }))).errors).toEqual([]);
     const compose = store.read(`${COMPOSE_ROOT}/docker-compose.yaml`)!;
@@ -455,7 +455,7 @@ describe('genara/docker-compose', () => {
 
   it('mounts the SQLite file of a grouped service in its app when the group is not the whole project', async () => {
     const base = withTable(edgeSpec());
-    const nest = { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] };
+    const nest = { id: 'genara/nestjs', version: '0.7.0', configuration: { options: {}, rules: {} } };
     const workloads = workloadsOf([{ name: 'core', serviceIds: ['svc-api'] }]);
     const store = new MemoryStore();
     const input = stack({ sqlite: true, acknowledge: true, services: [{ id: 'svc-api' }, { id: 'svc-web' }], specData: { ...base, workloads, plugins: [...(base.plugins ?? []), nest] } as ProjectSpecification });

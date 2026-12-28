@@ -50,7 +50,7 @@ export const SPEC: Partial<ProjectSpecification> = {
     e8: { id: 'e8', serviceId: 'cli', name: 'genara plugin', method: 'POST', path: '/plugin', description: 'Lists the plugins.\nExamples:\n  tool plugin' },
     e9: { id: 'e9', serviceId: 'api', name: 'updateOrder', method: 'PATCH', path: '/:shopId/orders/:id', bodyDatatypeId: 'orderPatch' },
   } as never,
-  plugins: [{ id: 'genara/commander', version: '0.2.0', enabled: true, serviceIds: ['cli', 'shop'], configuration: { rules: {}, options: { binPrefix: '' } } }] as never,
+  plugins: [{ id: 'genara/commander', version: '0.2.0', configuration: { rules: {}, options: { binPrefix: '' } }, appliesTo: [{ type: 'service', id: 'cli' }, { type: 'service', id: 'shop' }] }] as never,
 };
 
 const parsed = parseManifestV2(manifestJson);

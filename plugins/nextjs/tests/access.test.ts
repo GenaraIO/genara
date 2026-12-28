@@ -26,7 +26,7 @@ const buildStack = (uiService: string, change: (spec: Spec) => void = () => unde
   const specData = buildAccessSpec((spec) => {
     Object.assign(spec, {
       workloads: workloadsOf([{ name: 'orders', serviceIds: ['orders', 'catalog'] }]),
-      plugins: [{ id: 'genara/nestjs', version: '0.20.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] }],
+      plugins: [{ id: 'genara/nestjs', version: '0.20.0', configuration: { options: {}, rules: {} } }],
     });
     change(spec);
   });

@@ -47,14 +47,14 @@ export type ClosingCall = [caller: string, callee: string];
 
 /**
  * The targets without the calls that close a circle: those would go round without an end. The oldest connections stay, so
- * a new one takes no line away. An event counts only where something carries it.
+ * a new one takes no line away. An event counts only where a broker carries it.
  */
-export function breakCircles(spec: Spec, targets: Map<string, string[]>, hasEvents: boolean): { targets: Map<string, string[]>; closing: ClosingCall[] } {
+export function breakCircles(spec: Spec, targets: Map<string, string[]>, carried: ReadonlySet<string>): { targets: Map<string, string[]>; closing: ClosingCall[] } {
   const kept = new Map<string, Set<string>>();
   const closing: ClosingCall[] = [];
   for (const [, { from, to }] of sortByCreation(spec.connections)) {
     const [caller, callee] = [`${from.type}:${from.id}`, `${to.type}:${to.id}`];
-    if (!targets.get(caller)?.includes(callee) || (!hasEvents && (from.type === 'event' || to.type === 'event'))) continue;
+    if (!targets.get(caller)?.includes(callee) || [from, to].some(({ type, id }) => type === 'event' && !carried.has(id))) continue;
     if (closesCycle(kept, caller, callee)) closing.push([caller, callee]);
     else kept.set(caller, (kept.get(caller) ?? new Set<string>()).add(callee));
   }

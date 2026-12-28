@@ -69,11 +69,11 @@ describe('genara/nats', () => {
     expect(rendered.code).toBe(0);
     expect(rendered.out).toContain('user: "spiffe://example.internal/ns/');
     expect(rendered.out).toContain('/sa/billing-api" } ]');
-    expect(rendered.out).toContain('CONSUMER.CREATE.INVOICE.>');
+    expect(rendered.out).toContain('CONSUMER.MSG.NEXT.INVOICE.billing-api');
     expect(rendered.out).toContain('maxAge: 720h');
   }, 30_000);
 
-  it('writes nothing without genara/helm or without event arrows', async () => {
+  it('writes the cluster only with genara/helm, and nothing without event arrows', async () => {
     const bare = new MemoryStore();
     await runStack(bare, stack(cleanEvents(), false));
     expect(bare.read(ACCOUNTS_TEMPLATE)).toBeNull();

@@ -31,7 +31,7 @@ export function listNextSteps(written: string[]): string[] {
   }
   return [...byApp].map(([app, paths]) => {
     const place = paths.length === 1 ? paths[0]! : `the ${paths.length} files ${app}/src/*/*.service.ts`;
-    return `next: write the logic in ${place}${written.includes(`${app}/README.md`) ? `; ${app}/README.md says what is generated and how to build, run and test` : ''}`;
+    return `next: write the logic in ${place}${written.includes(`${app}/package.json`) ? `; ${app}/package.json has the commands to build, run and test` : ''}`;
   });
 }
 

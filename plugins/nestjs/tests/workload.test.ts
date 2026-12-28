@@ -22,7 +22,7 @@ const buildSpec = (groups: { name: string; serviceIds: string[] }[], scope: stri
   const base = threeServiceSpec();
   delete (base.endpointResponseDataTypeAssociations as Record<string, unknown>)['era-4'];
   const spec = (change(base) ?? base) as ReturnType<typeof threeServiceSpec>;
-  return { ...spec, workloads: workloadsOf(groups), plugins: [{ id: 'genara/nestjs', version: '0.16.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: scope }] } as never;
+  return { ...spec, workloads: workloadsOf(groups), plugins: [{ id: 'genara/nestjs', version: '0.16.0', configuration: { options: {}, rules: {} }, ...(scope.length > 0 ? { appliesTo: scope.map((id) => ({ type: 'service', id })) } : {}) }] } as never;
 };
 
 const stack = (specData: Spec): StackInput => ({ plugins: [{ manifest: load(manifestJson), module }], services: [], spec: stubSpec(), specData });
@@ -62,7 +62,7 @@ describe('genara/nestjs with the services of a workload in one app', () => {
     const controller = store.read('services/app/src/billing-api/customers/customers.controller.ts')!;
     expect(controller).toContain("@Controller('billing-api')");
     expect(controller).toContain("from '../../dto/customer.dto'");
-    expect(store.read('services/app/README.md')).toContain('- no route, no connection from outside reaches it: `refresh2(');
+    expect(store.read('services/app/README.md')).toContain('\n- billing-api');
     expect(log.join('\n')).toContain('app: 3 service(s) in one program');
   });
 

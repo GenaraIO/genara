@@ -2,7 +2,9 @@ import type {
   ExternalToolContribution,
   Plugin,
   JobRuntimeContribution,
+  PluginConfig,
   PluginDraft,
+  PluginElement,
   PluginInstallation,
   PluginManifest,
   PluginOption,
@@ -11,7 +13,8 @@ import type {
   RuleSeverity,
   UpdatePluginRequest,
 } from "./types";
-import { resolveScope, type ScopeKind } from "@genara-io/plugin-sdk/declaration";
+import { formatElement } from "@genara-io/plugin-sdk/element-rules";
+import { LISTED_TYPES, appliesToType, listElementIds } from "./elements";
 import { hasMessage, translate, type MessageKey } from "@/i18n";
 
 // v2 makes `category` optional, so "no category" is a bucket of its own, not a blank label.
@@ -91,27 +94,20 @@ const initialOptions = (manifest: PluginManifest): Record<string, PluginOptionVa
 export const defaultRules = (manifest: PluginManifest): Record<string, RuleSeverity> =>
   Object.fromEntries(manifestRules(manifest).map((rule) => [rule.id, rule.default]));
 
-// Stored `[]` means "every service"; the draft keeps the explicit list so unchecking all stays expressible.
-export const expandScope = (serviceIds: string[], allServiceIds: string[]): string[] =>
-  serviceIds.length === 0 ? [...allServiceIds] : serviceIds.filter((id) => allServiceIds.includes(id));
+// The settings an element sets differently; a field carries its type there, which is no setting.
+const readElementConfig = (element: PluginElement | undefined): Partial<PluginConfig> => (element && element.type !== "field" ? (element.config ?? {}) : {});
 
-export const draftFrom = (plugin: Plugin, allServiceIds: string[]): PluginDraft => ({
+export const draftFrom = (plugin: Plugin): PluginDraft => ({
   options: {
     ...defaultOptions(plugin.manifest),
-    // Without a date there is no installation yet, not even a disabled one.
+    // Without a date there is no installation yet.
     ...(plugin.installation.updatedAt === null ? initialOptions(plugin.manifest) : {}),
     ...plugin.installation.config.options,
   },
   rules: { ...defaultRules(plugin.manifest), ...plugin.installation.config.rules },
-  serviceIds: expandScope(plugin.installation.serviceIds, allServiceIds),
-  cronJobIds: plugin.installation.cronJobIds ?? [],
-  toolIds: plugin.installation.toolIds ?? [],
-  databaseIds: plugin.installation.databaseIds ?? [],
+  elements: null,
   serviceOptions: Object.fromEntries(
-    Object.entries(plugin.installation.serviceConfig ?? {}).map(([serviceId, override]) => [
-      serviceId,
-      { ...override.options },
-    ]),
+    plugin.installation.appliesTo.filter(({ type }) => type === "service").map((element) => [element.id, { ...readElementConfig(element).options }]),
   ),
 });
 
@@ -122,25 +118,31 @@ const sameOverride = (
   Object.keys(a).length === Object.keys(b).length &&
   Object.entries(a).every(([key, value]) => key in b && sameOptionValue(value, b[key]));
 
-// The backend replaces a service's whole override, so a changed service is sent complete; stored rules ride along.
-export const serviceConfigPatch = (
-  draft: PluginDraft,
-  installation: PluginInstallation,
-): NonNullable<UpdatePluginRequest["serviceConfig"]> => {
-  const stored = installation.serviceConfig ?? {};
-  const serviceIds = new Set([...Object.keys(stored), ...Object.keys(draft.serviceOptions)]);
-  const patch: NonNullable<UpdatePluginRequest["serviceConfig"]> = {};
-  for (const serviceId of serviceIds) {
-    const options = draft.serviceOptions[serviceId] ?? {};
-    if (sameOverride(options, stored[serviceId]?.options ?? {})) continue;
-    const rules = stored[serviceId]?.rules ?? {};
-    patch[serviceId] = {
-      ...(Object.keys(options).length > 0 ? { options } : {}),
-      ...(Object.keys(rules).length > 0 ? { rules } : {}),
-    };
-  }
-  return patch;
+// The settings of a service whose options changed, stored rules along; `{}` clears them, undefined leaves them as they are.
+const pickChangedConfig = (draft: PluginDraft, stored: PluginElement | undefined, serviceId: string): Partial<PluginConfig> | undefined => {
+  const { options: storedOptions = {}, rules = {} } = readElementConfig(stored);
+  const options = draft.serviceOptions[serviceId] ?? {};
+  if (sameOverride(options, storedOptions)) return undefined;
+  return { ...(Object.keys(options).length > 0 ? { options } : {}), ...(Object.keys(rules).length > 0 ? { rules } : {}) };
 };
+
+const sameElements = (left: readonly PluginElement[], right: readonly PluginElement[]): boolean => {
+  const keys = new Set(right.map(formatElement));
+  return left.length === right.length && left.every((element) => keys.has(formatElement(element)));
+};
+
+/** The new list of elements, or undefined when nothing about them changed. An element keeps the settings the list does not name. */
+export function buildElementsPatch(draft: PluginDraft, installation: PluginInstallation, base: readonly PluginElement[]): UpdatePluginRequest["appliesTo"] {
+  const stored = new Map(installation.appliesTo.map((element) => [formatElement(element), element]));
+  const chosen = draft.elements ?? base;
+  const elements = chosen.map((element): PluginElement => {
+    if (element.type === "field") return element;
+    const config = element.type === "service" ? pickChangedConfig(draft, stored.get(formatElement(element)), element.id) : undefined;
+    return { type: element.type, id: element.id, ...(config ? { config } : {}) };
+  });
+  const configured = elements.some((element) => element.type !== "field" && element.config !== undefined);
+  return configured || !sameElements(chosen, base) ? elements : undefined;
+}
 
 // Drops unpicked format variants; the deciding option is the enum whose values are all declared paths.
 export const activePaths = (
@@ -184,12 +186,18 @@ export const optionValue = (
   option: PluginOption,
 ): PluginOptionValue => options[option.key] ?? option.default;
 
-export const scopeLabel = (serviceIds: string[], totalServices: number): string => {
-  if (serviceIds.length === 0 || serviceIds.length === totalServices) {
-    return translate("plugin", "scope.all");
-  }
-  if (serviceIds.length === 1) return translate("plugin", "scope.one");
-  return translate("plugin", "scope.some", { count: serviceIds.length, total: totalServices });
+/** Where an installed plugin works, in one line: its services as a share of all, every other type as a count. */
+export const formatReach = ({ manifest, installation }: Plugin, totalServices: number): string => {
+  const types = LISTED_TYPES.filter((type) => appliesToType(manifest, type));
+  if (types.length === 0) return translate("plugin", "reach.project");
+  const parts = types.flatMap((type) => {
+    const count = listElementIds(installation, type).length;
+    if (count === 0) return [];
+    if (type === "service" && count === totalServices) return [translate("plugin", "reach.allServices")];
+    if (type === "service") return [translate("plugin", "reach.services", { count, total: totalServices })];
+    return [translate("plugin", `reach.${type}`, { count })];
+  });
+  return parts.length > 0 ? parts.join(" · ") : translate("plugin", "reach.nowhere");
 };
 
 export const sameOptionValue = (
@@ -204,14 +212,11 @@ export const sameOptionValue = (
   return left === right;
 };
 
-const sameScope = (left: string[], right: string[]): boolean =>
-  left.length === right.length && [...left].sort().every((id, i) => id === [...right].sort()[i]);
-
 // Only what the user actually changed is sent, so a stale field cannot overwrite a newer one.
 export const draftPatch = (
   draft: PluginDraft,
   installation: PluginInstallation,
-  allServiceIds: string[],
+  base: readonly PluginElement[],
 ): UpdatePluginRequest => {
   const options = Object.fromEntries(
     Object.entries(draft.options).filter(
@@ -234,23 +239,8 @@ export const draftPatch = (
     };
   }
 
-  const storedScope = expandScope(installation.serviceIds, allServiceIds);
-  if (!sameScope(draft.serviceIds, storedScope)) {
-    // A full selection goes back as "all", so a service added later is covered too.
-    patch.serviceIds =
-      draft.serviceIds.length === allServiceIds.length && allServiceIds.length > 0
-        ? []
-        : draft.serviceIds;
-  }
-
-  // No wildcard: an empty selection goes out as [] and means no job.
-  if (!sameScope(draft.cronJobIds, installation.cronJobIds ?? [])) patch.cronJobIds = draft.cronJobIds;
-  if (!sameScope(draft.toolIds, installation.toolIds ?? [])) patch.toolIds = draft.toolIds;
-  // Empty means every database of the kind the plugin serves.
-  if (!sameScope(draft.databaseIds, installation.databaseIds ?? [])) patch.databaseIds = draft.databaseIds;
-
-  const serviceConfig = serviceConfigPatch(draft, installation);
-  if (Object.keys(serviceConfig).length > 0) patch.serviceConfig = serviceConfig;
+  const appliesTo = buildElementsPatch(draft, installation, base);
+  if (appliesTo) patch.appliesTo = appliesTo;
 
   return patch;
 };
@@ -258,8 +248,8 @@ export const draftPatch = (
 export const hasDraftChanges = (
   draft: PluginDraft,
   installation: PluginInstallation,
-  allServiceIds: string[],
-): boolean => Object.keys(draftPatch(draft, installation, allServiceIds)).length > 0;
+  base: readonly PluginElement[],
+): boolean => Object.keys(draftPatch(draft, installation, base)).length > 0;
 
 // The manifest's way of running a job; one entry is all the drawer shows.
 export const findJobRuntime = (manifest: PluginManifest): JobRuntimeContribution | undefined =>
@@ -268,20 +258,3 @@ export const findJobRuntime = (manifest: PluginManifest): JobRuntimeContribution
 // The tool a plugin is for; one entry is all the drawer shows.
 export const findExternalTool = (manifest: PluginManifest): ExternalToolContribution | undefined =>
   manifest.contributes?.externalTool;
-
-export const toggleJob = (selected: string[], jobId: string, allJobIds: string[]): string[] =>
-  selected.includes(jobId)
-    ? selected.filter((id) => id !== jobId)
-    : allJobIds.filter((id) => id === jobId || selected.includes(id));
-
-// The selections the drawer offers: the manifest's own `scope`, else derived like the registry does (a pre-v2 row is a service plugin).
-export const scopeOf = (manifest: PluginManifest): ScopeKind[] =>
-  resolveScope({
-    scope: manifest.scope,
-    target: manifest.target ?? "service",
-    contributes: (manifest.contributes ?? {}) as Parameters<typeof resolveScope>[0]["contributes"],
-  });
-
-/** Runs per service: an old service plugin, or a project plugin whose scope names services (genara/nestjs 0.7.0). */
-export const appliesToServices = (manifest: PluginManifest): boolean =>
-  scopeOf(manifest).includes("service");

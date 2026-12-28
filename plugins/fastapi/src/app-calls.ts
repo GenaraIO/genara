@@ -1,6 +1,6 @@
-import { buildAppUnits, eventSidesOf, HELPERS, inScope, type PluginContext, referenceOf, type ResolvedDataType } from '@genara-io/plugin-sdk';
+import { buildAppUnits, HELPERS, listServedEvents, listServiceBrokers, listUnservedEvents, type PluginContext, type ResolvedDataType, type ServiceBroker } from '@genara-io/plugin-sdk';
 import { breakCircles, type ClosingCall, listTargets } from './call-plan.js';
-import { type Calls, findCallees, planCalls, resolvePayload } from './calls.js';
+import { type Calls, planCalls, resolvePayload } from './calls.js';
 import { listFunctions } from './functions.js';
 import type { RoutePlan } from './routes.js';
 import { collectParameterModels } from './schemas.js';
@@ -8,58 +8,57 @@ import type { ServiceClient } from './service-clients.js';
 import type { Spec } from './spec.js';
 import { readTyping } from './values.js';
 
-const KAFKA = 'genara/kafka';
-
-/** The variables genara/kafka documents in .env-example and its client reads off the settings. */
-const KAFKA_VARIABLES = ['KAFKA_BROKERS', 'KAFKA_CLIENT_ID', 'KAFKA_GROUP_ID', 'KAFKA_SSL'];
+const OWN_ID = 'genara/fastapi';
 
 /** What the connections make of a service: its calls, and what these add to the rest of the app. */
 export type AppCalls = {
   calls: Calls;
   closing: ClosingCall[];
-  /** The app sends or receives an event and genara/kafka writes its client. */
+  /** The app sends or receives an event over a broker whose plugin writes a client. */
   hasEvents: boolean;
-  /** One of its handlers or functions calls something. */
-  hasCalls: boolean;
   /** The data types of its functions and events. */
   types: string[];
-  /** The variables the client of the events reads. */
+  /** The events of the service no plugin writes a client for, by id. */
+  unserved: string[];
+  /** The variables the clients of the brokers read. */
   variables: string[];
 };
 
-/** genara/kafka writes its client into the app of a service in its scope, where it finds the folder this plugin writes. */
-function findsKafka(ctx: PluginContext, serviceId: string): boolean {
-  if (!ctx.plugins.has(KAFKA)) return false;
+/** The plugin of a broker writes its client into the app of a service where it finds the folder this plugin writes. */
+function findBrokers(ctx: PluginContext, serviceId: string): ServiceBroker[] {
   const unit = buildAppUnits(ctx).find(({ serviceIds }) => serviceIds.includes(serviceId));
-  return unit !== undefined && unit.dir === `services/${ctx.specData.services[serviceId]!.name}` && inScope(unit, referenceOf(ctx, KAFKA)?.serviceIds);
+  return unit?.dir === `services/${ctx.specData.services[serviceId]!.name}` ? listServiceBrokers(ctx, [serviceId], OWN_ID) : [];
 }
 
 const listOwnKeys = ({ callees }: Calls): string[] => [...callees].filter(([, { kind }]) => kind !== 'method').map(([key]) => key);
 
 export function planAppCalls(ctx: PluginContext, spec: Spec, serviceId: string, routes: RoutePlan[], clients: ServiceClient[]): AppCalls {
   const model = ctx.specData;
-  const events = findsKafka(ctx, serviceId) ? [...eventSidesOf(model)].filter(([id, { senders, receivers }]) => model.events?.[id]?.name && (senders.has(serviceId) || receivers.has(serviceId))).map(([id]) => id) : [];
+  const brokers = findBrokers(ctx, serviceId);
+  const events = [...new Set(brokers.flatMap(({ published, consumed }) => [...published, ...consumed]))];
   const functions = listFunctions(model, serviceId);
-  const { targets, closing } = breakCircles(model, listTargets(model), ctx.plugins.has(KAFKA));
+  const { targets, closing } = breakCircles(model, listTargets(model), listServedEvents(ctx));
   const typing = readTyping(spec, ctx.plugins.all().map(({ manifest }) => manifest), collectParameterModels(spec, serviceId, clients.flatMap(({ called }) => called)));
-  const hasEvents = events.length > 0;
-  const calls = planCalls({ spec: model, typing, targets, routes, functions, clients, hasEvents });
+  const calls = planCalls({ spec: model, typing, targets, routes, functions, clients, brokers });
   const types: (ResolvedDataType | undefined)[] = [...functions.flatMap(({ input, output }) => [input, output]), ...events.sort().map((id) => resolvePayload(model, id))];
   return {
     calls,
     closing,
-    hasEvents,
-    hasCalls: listOwnKeys(calls).some((key) => findCallees(calls, key).length > 0),
+    hasEvents: brokers.length > 0,
     types: types.flatMap((type) => (type && !type.isPredefined ? [type.id] : [])),
-    variables: hasEvents ? KAFKA_VARIABLES : [],
+    unserved: listUnservedEvents(ctx, [serviceId], OWN_ID),
+    variables: [...new Set(brokers.flatMap(({ variables }) => variables))],
   };
 }
 
 /** Says which connections no line stands for, and which variables the model lacks. */
-export function reportCalls(ctx: PluginContext, serviceId: string, { calls, closing, variables }: AppCalls): void {
+export function reportCalls(ctx: PluginContext, serviceId: string, { calls, closing, unserved, variables }: AppCalls): void {
   const { services, functions, endpoints, events, variables: known, variableServiceAssociations } = ctx.specData;
   const { name } = services[serviceId]!;
   const own = new Set(listOwnKeys(calls));
+
+  const unservedNames = unserved.map((id) => `"${events?.[id]?.name}"`).sort();
+  if (unservedNames.length > 0) ctx.log('warn', `${name}: no code sends or receives the event ${unservedNames.join(', ')}: choose a plugin with a client for FastAPI on the event, such as genara/kafka or genara/nats`);
 
   const lost = [...own].flatMap((key) => (calls.targets.get(key) ?? []).filter((target) => target.startsWith('function:') && !calls.callees.has(target)));
   const lostNames = [...new Set(lost)].flatMap((key) => {

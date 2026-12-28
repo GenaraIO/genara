@@ -253,51 +253,20 @@ CREATE TABLE "plugin_installation" (
     "plugin_id" TEXT NOT NULL,
     "version" TEXT NOT NULL DEFAULT '1.0.0',
     "config" JSONB NOT NULL,
-    "service_config" JSONB NOT NULL DEFAULT '{}',
-    "refinements" JSONB NOT NULL DEFAULT '[]',
     "created_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "plugin_installation_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "project" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
-CREATE TABLE "plugin_installation_cron_job" (
+CREATE TABLE "plugin_installation_element" (
     "plugin_installation_id" TEXT NOT NULL,
-    "cron_job_id" TEXT NOT NULL,
+    "element_type" TEXT NOT NULL,
+    "element_id" TEXT NOT NULL,
+    "config" JSONB NOT NULL DEFAULT '{}',
 
-    PRIMARY KEY ("plugin_installation_id", "cron_job_id"),
-    CONSTRAINT "plugin_installation_cron_job_plugin_installation_id_fkey" FOREIGN KEY ("plugin_installation_id") REFERENCES "plugin_installation" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "plugin_installation_cron_job_cron_job_id_fkey" FOREIGN KEY ("cron_job_id") REFERENCES "cron_job" ("id") ON DELETE CASCADE ON UPDATE CASCADE
-);
-
--- CreateTable
-CREATE TABLE "plugin_installation_database" (
-    "plugin_installation_id" TEXT NOT NULL,
-    "database_id" TEXT NOT NULL,
-
-    PRIMARY KEY ("plugin_installation_id", "database_id"),
-    CONSTRAINT "plugin_installation_database_plugin_installation_id_fkey" FOREIGN KEY ("plugin_installation_id") REFERENCES "plugin_installation" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "plugin_installation_database_database_id_fkey" FOREIGN KEY ("database_id") REFERENCES "database" ("id") ON DELETE NO ACTION ON UPDATE CASCADE
-);
-
--- CreateTable
-CREATE TABLE "plugin_installation_service" (
-    "plugin_installation_id" TEXT NOT NULL,
-    "service_id" TEXT NOT NULL,
-
-    PRIMARY KEY ("plugin_installation_id", "service_id"),
-    CONSTRAINT "plugin_installation_service_plugin_installation_id_fkey" FOREIGN KEY ("plugin_installation_id") REFERENCES "plugin_installation" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "plugin_installation_service_service_id_fkey" FOREIGN KEY ("service_id") REFERENCES "service" ("id") ON DELETE NO ACTION ON UPDATE CASCADE
-);
-
--- CreateTable
-CREATE TABLE "plugin_installation_tool" (
-    "plugin_installation_id" TEXT NOT NULL,
-    "external_tool_id" TEXT NOT NULL,
-
-    PRIMARY KEY ("plugin_installation_id", "external_tool_id"),
-    CONSTRAINT "plugin_installation_tool_plugin_installation_id_fkey" FOREIGN KEY ("plugin_installation_id") REFERENCES "plugin_installation" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT "plugin_installation_tool_external_tool_id_fkey" FOREIGN KEY ("external_tool_id") REFERENCES "external_tool" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+    PRIMARY KEY ("plugin_installation_id", "element_type", "element_id"),
+    CONSTRAINT "plugin_installation_element_plugin_installation_id_fkey" FOREIGN KEY ("plugin_installation_id") REFERENCES "plugin_installation" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 -- CreateTable
@@ -541,16 +510,7 @@ CREATE INDEX "plugin_installation_project_id_idx" ON "plugin_installation"("proj
 CREATE UNIQUE INDEX "plugin_installation_project_id_plugin_id_key" ON "plugin_installation"("project_id", "plugin_id");
 
 -- CreateIndex
-CREATE INDEX "plugin_installation_cron_job_cron_job_id_idx" ON "plugin_installation_cron_job"("cron_job_id");
-
--- CreateIndex
-CREATE INDEX "plugin_installation_database_database_id_idx" ON "plugin_installation_database"("database_id");
-
--- CreateIndex
-CREATE INDEX "plugin_installation_service_service_id_idx" ON "plugin_installation_service"("service_id");
-
--- CreateIndex
-CREATE INDEX "plugin_installation_tool_external_tool_id_idx" ON "plugin_installation_tool"("external_tool_id");
+CREATE INDEX "plugin_installation_element_element_type_element_id_idx" ON "plugin_installation_element"("element_type", "element_id");
 
 -- CreateIndex
 CREATE INDEX "project_tag_tag_idx" ON "project_tag"("tag");

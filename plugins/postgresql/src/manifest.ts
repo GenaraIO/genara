@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/postgresql',
-  version: '2.22.0',
+  version: '2.23.0',
   displayName: 'PostgreSQL',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -12,7 +12,7 @@ export const manifestSource = defineManifest({
   vendor: 'Genara',
   category: 'persistence',
   docsUrl: 'https://www.postgresql.org/docs/current/ddl.html',
-  engines: { genara: '^2.7.0', spec: '^13.0.0' },
+  engines: { genara: '^2.7.0', spec: '^14.0.0' },
   main: 'src/apply.ts',
   ownedPaths: ['databases/*/Dockerfile.migrate', 'databases/*/migrate.sh', 'databases/*/schema.sql', 'databases/*/migrations/migration_lock.toml', 'databases/*/.gitlab-ci.yml'],
   appendPaths: ['databases/*/migrations/*/migration.sql'],
@@ -22,6 +22,7 @@ export const manifestSource = defineManifest({
   compatibleWith: {},
   conflictsWith: [],
   target: 'project',
+  appliesTo: ['database'],
   contributes: {
     options: [
       {
@@ -56,7 +57,6 @@ export const manifestSource = defineManifest({
       {
         id: 'postgresql',
         scope: 'relational',
-        binding: 'project',
         name: 'PostgreSQL',
         mark: 'Pg',
         description: 'Relational tables in PostgreSQL, one database per group of databases. Migrations are plain SQL, applied with psql.',

@@ -8,6 +8,8 @@ async function bootstrap() {
 dotenv.config();
 
 const app = await NestFactory.create(AppModule);
+// SIGTERM closes the connections of the app and lets the event in work end.
+app.enableShutdownHooks();
 app.useGlobalPipes(
   new ValidationPipe({
     whitelist: true, // strip unknown properties
@@ -16,7 +18,8 @@ app.useGlobalPipes(
   }),
 );
 const port = process.env.PORT || 3020;
-await app.listen(port);
+// Without HOST on every address.
+await app.listen(port, process.env.HOST ?? '');
 }
 bootstrap();`;
 
@@ -29,6 +32,8 @@ import { AppModule } from './app.module';
 async function bootstrap() {
   dotenv.config();
   const app = await NestFactory.create(AppModule);
+  // SIGTERM closes the connections of the app and lets the event in work end.
+  app.enableShutdownHooks();
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   await app.listen(process.env.PORT || 3000, process.env.HOST || '127.0.0.1');
 }

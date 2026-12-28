@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../db';
 import { recordVersion, transact } from '../history';
+import { dropLostFields } from './plugin-elements';
 import { ModelingError } from './errors';
 import { buildDataTypeView } from './views';
 import { isPredefinedType, PREDEFINED_TYPES } from './predefined';
@@ -97,6 +98,7 @@ export async function deleteDataType(projectId: string, id: string) {
   await transact(async (tx) => {
     recordVersion(tx, { projectId, entityType: 'DATA_TYPE', entityId: id, entityName: type.name, action: 'DELETED', state: null });
     await tx.dataType.delete({ where: { id } });
+    await dropLostFields(tx, projectId);
   });
   return type;
 }

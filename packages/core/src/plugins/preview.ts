@@ -1,6 +1,7 @@
 import { MemoryStore, renderProject } from '@genara-io/engine';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import type { ProjectSpecification } from '@genara-io/model';
+import { listDefaultElements, listProjectElements, type InstalledPlugin } from '@genara-io/plugin-sdk';
 import { listLocalSources, loadPluginSet, readCatalog } from './sources';
 
 export type PluginPreview = {
@@ -45,7 +46,15 @@ export async function previewPlugin(pluginPath: string): Promise<PluginPreview> 
   if (set.errors.length > 0) return { stack: entries, files: [], failed: wanted.filter((entry) => set.errors.some((error) => error.startsWith(`${entry.id}@`))).map((entry) => entry.id), logs: {} };
 
   const specData = structuredClone(MINI_SPEC) as ProjectSpecification;
-  specData.plugins = wanted.map((entry) => ({ id: entry.id, version: entry.version, enabled: true, configuration: {}, serviceIds: [] }));
+  // The asked plugin comes first, so it takes the place of a framework or a broker before the plugins it builds on.
+  const elements = listProjectElements(specData);
+  const installed: InstalledPlugin[] = [];
+  specData.plugins = wanted.map((entry) => {
+    const manifest = set.plugins.find((plugin) => plugin.manifest.id === entry.id)?.manifest ?? {};
+    const appliesTo = listDefaultElements(manifest, elements, installed);
+    installed.push({ manifest, appliesTo });
+    return { id: entry.id, version: entry.version, configuration: {}, appliesTo };
+  });
   const style = set.plugins.find((plugin) => plugin.manifest.id === pluginPath)?.manifest.contributes.declarationStyles?.[0]?.id;
   if (style) for (const dataType of Object.values(specData.dataTypes ?? {})) Object.assign(dataType, { declarationStyle: style, declarationStylePlugin: pluginPath });
 

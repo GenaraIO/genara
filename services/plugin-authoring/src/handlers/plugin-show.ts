@@ -32,11 +32,18 @@ function pickExample(option: PluginOption): unknown {
   return option.default;
 }
 
+/** What the plugin is chosen for, in words; undefined for one that serves the project as a whole. */
+function describeElements(row: CatalogRow): string | undefined {
+  const kinds = (row.appliesTo as string[] | undefined) ?? [];
+  // Two words in the manifest, such as cronJob and externalTool.
+  return kinds.length === 0 ? undefined : `Applies to: ${kinds.map((kind) => `${kind.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)}s`).join(', ')}`;
+}
+
 /** The plugin, each option with its values and its default, and the line that sets one. */
 export function formatPlugin(row: CatalogRow): string {
   const path = String(row.path ?? row.id);
   const options = readOptions(row);
-  const about = [`${path} ${row.version}`, ...(typeof row.description === 'string' ? [row.description] : [])];
+  const about = [`${path} ${row.version}`, ...(typeof row.description === 'string' ? [row.description] : []), ...[describeElements(row)].filter((line) => line !== undefined)];
   if (options.length === 0) return [...about, '', `It takes no options. Install it: genara install ${path}`].join('\n');
   const listed = options.flatMap((option) => [
     '',
@@ -62,6 +69,6 @@ export function findPlugin(rows: CatalogRow[], name: string): CatalogRow {
 /** `plugin show`: show what a plugin does and the options it takes */
 export async function pluginShow(args: PluginShowArgs): Promise<void> {
   const row = findPlugin(await readPluginCatalog(), args.plugin);
-  if (currentFlags().json) return printAnswer({ plugin: row.path ?? row.id, version: row.version, description: row.description, options: readOptions(row) });
+  if (currentFlags().json) return printAnswer({ plugin: row.path ?? row.id, version: row.version, description: row.description, appliesTo: row.appliesTo ?? [], options: readOptions(row) });
   console.log(formatPlugin(row));
 }

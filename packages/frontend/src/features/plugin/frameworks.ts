@@ -1,6 +1,6 @@
 import { DEFAULT_LANGUAGE } from "@genara-io/plugin-sdk/declaration";
-import { appliesToServices } from "./presentation";
-import { covers, pickIcons, servicePlugins, type ServiceScopePlugin } from "./serviceScope";
+import { collectDependencies } from "./dependents";
+import { appliesToType, covers, listElementPlugins, pickIcons, type ElementPlugin } from "./elements";
 import type { Plugin, PluginIconUrls, PluginManifest } from "./types";
 
 export type FrameworkOption = {
@@ -10,7 +10,6 @@ export type FrameworkOption = {
   icons?: PluginIconUrls;
   language?: string;
   toolchain?: string;
-  // Not enabled in the project: shown, but picked on the Plugins page first.
   enabled: boolean;
 };
 
@@ -37,7 +36,7 @@ export const readLanguage = (language: string): LanguageMeta =>
   };
 
 const isServiceFramework = (manifest: PluginManifest) =>
-  manifest.category === "framework" && appliesToServices(manifest);
+  manifest.category === "framework" && appliesToType(manifest, "service");
 
 // "oven/bun:1.3.14" → "bun 1.3.14", "python:3.13-slim@sha256:…" → "python 3.13".
 export const formatToolchain = (toolchain: { name: string; image?: string }): string => {
@@ -70,44 +69,16 @@ export const listFrameworks = (plugins: Plugin[]): FrameworkOption[] =>
     })
     .sort((a, b) => Number(b.enabled) - Number(a.enabled));
 
-/** The enabled framework that renders this service, if any. */
-export const findServiceFramework = (
-  plugins: Plugin[],
-  serviceId: string,
-): FrameworkOption | undefined => {
-  const scoped = servicePlugins(plugins);
-  const covering = listFrameworks(plugins).filter((framework) => {
-    const plugin = scoped.find((candidate) => candidate.id === framework.id);
-    return plugin !== undefined && covers(plugin, serviceId);
-  });
-  // A framework named for this service wins over a project-wide one; the catalog order decided before.
-  return (
-    covering.find((framework) => scoped.find((candidate) => candidate.id === framework.id)?.serviceIds.includes(serviceId)) ??
-    covering[0]
-  );
+/** The framework that renders this service, if any. */
+export const findServiceFramework = (plugins: Plugin[], serviceId: string): FrameworkOption | undefined => {
+  const own = new Set(listElementPlugins(plugins, "service").filter(({ elementIds }) => elementIds.includes(serviceId)).map(({ id }) => id));
+  return listFrameworks(plugins).find((framework) => own.has(framework.id));
 };
 
-/** What a new service gets without a choice: the project-wide framework, else the first enabled, else the first one. */
-export const pickDefaultFramework = (plugins: Plugin[]): string | undefined => {
-  const scoped = servicePlugins(plugins);
+/** What a new service gets without a choice: the framework that would take it by itself, else the first enabled, else the first one. */
+export const pickDefaultFramework = (plugins: Plugin[], joining: readonly string[] = []): string | undefined => {
   const frameworks = listFrameworks(plugins);
-  const projectWide = frameworks.find(
-    (framework) => scoped.find((p) => p.id === framework.id)?.appliesToAll,
-  );
-  return (projectWide ?? frameworks[0])?.id;
-};
-
-/** Every plugin `rootId` needs, directly or through another one. */
-export const collectDependencies = (byId: Map<string, PluginManifest>, rootId: string): Set<string> => {
-  const seen = new Set<string>();
-  const pending = Object.keys(byId.get(rootId)?.dependencies ?? {});
-  while (pending.length > 0) {
-    const id = pending.pop()!;
-    if (seen.has(id)) continue;
-    seen.add(id);
-    pending.push(...Object.keys(byId.get(id)?.dependencies ?? {}));
-  }
-  return seen;
+  return (frameworks.find((framework) => joining.includes(framework.id)) ?? frameworks[0])?.id;
 };
 
 // Frameworks a plugin is bound to: it depends on them, or they depend on or extend it.
@@ -158,32 +129,59 @@ export const buildFrameworkFit = (plugins: Plugin[]) => {
   };
 };
 
+/** Whether a plugin works on a service of this framework. One that names neither a framework nor a language works on every service. */
+const buildServiceFit = (plugins: Plugin[]) => {
+  const fitsFramework = buildFrameworkFit(plugins);
+  const byId = new Map(plugins.map((plugin) => [plugin.manifest.id, plugin.manifest]));
+  const frameworks = [...byId.values()].filter(isServiceFramework);
+
+  return (manifest: PluginManifest, framework: { id: string; language?: string } | undefined): boolean => {
+    if (framework && fitsFramework(manifest, framework)) return true;
+    if (readStyleLanguage(manifest) !== undefined || collectClaimingFrameworks(manifest, frameworks, byId).length > 0) return false;
+    // A plugin whose package stands in package.json is none for a service that has a go.mod.
+    const own = manifest.contributes?.detect?.files;
+    const served = byId.get(framework?.id ?? "")?.contributes?.runtime?.detect?.files;
+    return !own || !served || own.some((file) => served.includes(file));
+  };
+};
+
+/** The plugins for services a plugin cannot do without; they run with it. */
+export const listRequiredPlugins = (plugins: Plugin[], pluginId: string | undefined): string[] => {
+  const byId = new Map(plugins.map((plugin) => [plugin.manifest.id, plugin.manifest]));
+  const required = pluginId ? collectDependencies(byId, pluginId) : new Set<string>();
+  return [...byId.values()].filter((manifest) => required.has(manifest.id) && appliesToType(manifest, "service") && !isServiceFramework(manifest)).map(({ id }) => id);
+};
+
 export type FrameworkPlugins = {
   // Plugins the user can toggle for a service on this framework.
-  pickable: ServiceScopePlugin[];
+  pickable: ElementPlugin[];
   // Hard dependencies of the framework: they run with it, never shown as a choice.
   required: string[];
 };
 
-/** Splits the enabled per-service plugins by what works with the chosen framework. */
-export const filterFrameworkPlugins = (
-  plugins: Plugin[],
-  frameworkId: string | undefined,
-): FrameworkPlugins => {
-  const catalog = plugins.map((plugin) => plugin.manifest);
-  const byId = new Map(catalog.map((manifest) => [manifest.id, manifest]));
-  const frameworks = catalog.filter(isServiceFramework);
-  const required = frameworkId ? collectDependencies(byId, frameworkId) : new Set<string>();
-  const scoped = servicePlugins(plugins).filter(
-    (plugin) => !frameworks.some((f) => f.id === plugin.id),
-  );
+/** Splits the plugins for services by what works with the chosen framework. */
+export const filterFrameworkPlugins = (plugins: Plugin[], frameworkId: string | undefined): FrameworkPlugins => {
+  const byId = new Map(plugins.map((plugin) => [plugin.manifest.id, plugin.manifest]));
+  const framework = listFrameworks(plugins).find(({ id }) => id === frameworkId);
+  const required = listRequiredPlugins(plugins, frameworkId);
+  const fits = buildServiceFit(plugins);
 
   return {
-    pickable: scoped.filter((plugin) => {
-      if (required.has(plugin.id)) return false;
-      const claims = collectClaimingFrameworks(byId.get(plugin.id)!, frameworks, byId);
-      return claims.length === 0 || (frameworkId !== undefined && claims.includes(frameworkId));
+    pickable: listElementPlugins(plugins, "service").filter(({ id }) => {
+      const manifest = byId.get(id)!;
+      return !isServiceFramework(manifest) && !required.includes(id) && fits(manifest, framework);
     }),
-    required: scoped.filter((plugin) => required.has(plugin.id)).map((plugin) => plugin.id),
+    required,
   };
+};
+
+/** The plugins a service can still get: those that work with its framework, or a framework while it has none. */
+export const listAddablePlugins = (plugins: Plugin[], serviceId: string): ElementPlugin[] => {
+  const byId = new Map(plugins.map((plugin) => [plugin.manifest.id, plugin.manifest]));
+  const framework = findServiceFramework(plugins, serviceId);
+  const fits = buildServiceFit(plugins);
+  return listElementPlugins(plugins, "service").filter((plugin) => {
+    const manifest = byId.get(plugin.id)!;
+    return !covers(plugin, serviceId) && (isServiceFramework(manifest) ? framework === undefined : fits(manifest, framework));
+  });
 };

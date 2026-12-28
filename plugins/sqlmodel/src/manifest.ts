@@ -34,7 +34,7 @@ const constraintMappings = Object.fromEntries(
 export const manifestSource = {
   manifestVersion: 2,
   id: 'genara/sqlmodel',
-  version: '1.21.0',
+  version: '1.22.0',
   displayName: 'SQLModel',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -43,7 +43,7 @@ export const manifestSource = {
   vendor: 'Genara',
   category: 'validation',
   docsUrl: 'https://sqlmodel.tiangolo.com/',
-  engines: { genara: '^2.7.0', spec: '^13.0.0' },
+  engines: { genara: '^2.7.0', spec: '^14.0.0' },
   main: 'src/apply.ts',
   ownedPaths: ['services/*/requirements.txt'],
   dependencies: {},
@@ -53,6 +53,7 @@ export const manifestSource = {
   compatibleWith: { 'genara/pydantic': '^1.0.0' },
   conflictsWith: [],
   target: 'service',
+  appliesTo: ['service'],
   contributes: {
     detect: { files: ['pyproject.toml', 'requirements.txt'], dependencies: ['sqlmodel'] },
     typeMappings,

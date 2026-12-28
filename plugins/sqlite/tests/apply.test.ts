@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'bun:test';
 import { parseManifestV2, type PluginContext, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import { MemoryStore } from '@genara-io/engine';
-import { assertDeterministic, runStack, stubSpec, type StackInput } from '@genara-io/plugin-testing';
+import { assertDeterministic, installAll, runStack, stubSpec, type StackInput } from '@genara-io/plugin-testing';
 import { MINI_SPEC } from '@genara-io/plugin-testing/mini-spec';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
@@ -43,7 +43,7 @@ const buildSpec = (groups?: unknown[]): ProjectSpecification =>
       t2: buildTable('d1', 'customers'),
       t3: buildTable('d2', 'users'),
     },
-    plugins: groups === undefined ? [] : [{ id: 'genara/sqlite', version: '0.1.0', enabled: true, configuration: { options: { groups }, rules: {} }, serviceIds: [] }],
+    plugins: groups === undefined ? [] : [{ id: 'genara/sqlite', version: '0.1.0', configuration: { options: { groups }, rules: {} } }],
   }) as unknown as ProjectSpecification;
 
 // A double for genara/prisma: genara/sqlite only reads that it is installed with its option migrations on.
@@ -71,9 +71,10 @@ async function migrationsOf(specData: ProjectSpecification, before: ProjectSpeci
   const written = new Map<string, string>();
   const manifest = load(manifestJson);
   const plugins = new Map([['genara/sqlite', { manifest, artifactId: 'genara/sqlite' }], ...(withPrismaMigrations ? [['genara/prisma', { manifest: prismaMigrations.manifest, artifactId: 'genara/prisma' }] as const] : [])]);
+  const installed = [...plugins.values()];
   await (module as unknown as { transition: (ctx: unknown) => Promise<void> }).transition({
-    specData,
-    before,
+    specData: installAll(specData, installed),
+    before: before && installAll(before, installed),
     plugins,
     workspace: { write: async (path: string, content: string) => void written.set(path, content) },
   });
@@ -185,7 +186,7 @@ describe('with genara/prisma deploying the migrations', () => {
 
   it('keeps its own script when the option migrations of genara/prisma is off', async () => {
     const specData = buildSpec();
-    (specData as { plugins: unknown[] }).plugins = [{ id: 'genara/prisma', version: '4.18.0', enabled: true, configuration: { options: { migrations: false }, rules: {} }, serviceIds: [] }];
+    (specData as { plugins: unknown[] }).plugins = [{ id: 'genara/prisma', version: '4.18.0', configuration: { options: { migrations: false }, rules: {} } }];
     const store = await render(specData, true);
     expect(store.read('databases/order-db/migrate.sh')).not.toBeNull();
     expect(store.read('databases/order-db/prisma/migrations/migration_lock.toml')).toBeNull();

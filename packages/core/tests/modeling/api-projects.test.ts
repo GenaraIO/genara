@@ -9,11 +9,8 @@ useDataDir(dir);
 process.env.GENARA_PROJECTS_DIR = join(dir, 'projects');
 
 const { prepareData } = await import('../../src/server/data');
-const { handleApiRequest } = await import('../../src/server/api/router');
+const { call, createTestProject, readSlug } = await import('./api-call');
 const { getDb } = await import('../../src/db');
-
-const call = (method: string, path: string, body: Record<string, unknown> = {}, query = '') =>
-  handleApiRequest({ method, segments: path.split('/').filter(Boolean), query: new URLSearchParams(query), body });
 
 beforeAll(async () => {
   await prepareData();
@@ -23,19 +20,23 @@ describe('project routes', () => {
   it('creates, lists, resolves, renames and finds a project by slug', async () => {
     const made = await call('POST', 'project', { name: 'My Shop', description: 'demo' });
     expect(made.status).toBe(201);
-    const project = made.body as { id: string; slug: string };
-    expect(project.slug).toBe('my-shop');
+    const project = made.body as { id: string };
+    expect(await readSlug(project.id)).toBe('my-shop');
 
-    const list = (await call('GET', 'project')).body as { data: { slug: string }[]; total: number };
+    const list = (await call('GET', 'project')).body as { data: { id: string }[]; total: number };
     expect(list.total).toBe(1);
-    expect(list.data[0]!.slug).toBe('my-shop');
+    expect(list.data[0]!.id).toBe(project.id);
+    // The slug is no part of the project service: project-local names it.
+    for (const answer of [made.body, list.data[0]!, (await call('GET', `project/${project.id}`)).body]) expect(answer).not.toHaveProperty('slug');
+    expect((await call('GET', 'project-local/slugs')).body).toEqual([{ projectId: project.id, slug: 'my-shop' }]);
 
     expect((await call('GET', 'project-local/by-slug/my-shop')).body).toEqual({ projectId: project.id, slug: 'my-shop' });
     expect((await call('GET', 'project-local/by-slug/none')).status).toBe(404);
     expect(((await call('GET', `project/${project.id}`)).body as { name: string }).name).toBe('My Shop');
 
-    expect(await call('PATCH', `project/${project.id}`, { name: 'Shop' })).toMatchObject({ status: 200, body: { name: 'Shop', slug: 'my-shop' } });
-    expect(await call('PUT', `project-local/${project.id}/slug`, { slug: 'shop' })).toMatchObject({ status: 200, body: { slug: 'shop' } });
+    expect(await call('PATCH', `project/${project.id}`, { name: 'Shop' })).toMatchObject({ status: 200, body: { name: 'Shop' } });
+    expect(await readSlug(project.id)).toBe('my-shop');
+    expect(await call('PUT', `project-local/${project.id}/slug`, { slug: 'shop' })).toMatchObject({ status: 200, body: { projectId: project.id, slug: 'shop' } });
   });
 
   it('says in the list how many services and endpoints each project has', async () => {
@@ -45,10 +46,10 @@ describe('project routes', () => {
     await call('POST', `project/${id}/services/${service.id}/endpoints`, { name: 'getOrders', method: 'GET', path: '/orders' });
     await call('POST', 'project', { name: 'Bare' });
 
-    const { data } = (await call('GET', 'project')).body as { data: { slug: string; serviceCount: number; endpointCount: number }[] };
-    const counts = (slug: string) => data.filter((project) => project.slug === slug).map((project) => [project.serviceCount, project.endpointCount]);
-    expect(counts('counted')).toEqual([[2, 1]]);
-    expect(counts('bare')).toEqual([[0, 0]]);
+    const { data } = (await call('GET', 'project')).body as { data: { name: string; serviceCount: number; endpointCount: number }[] };
+    const counts = (name: string) => data.filter((project) => project.name === name).map((project) => [project.serviceCount, project.endpointCount]);
+    expect(counts('Counted')).toEqual([[2, 1]]);
+    expect(counts('Bare')).toEqual([[0, 0]]);
   });
 
   it('searches, sorts, filters by plugin and pages the list, and names the plugins to filter by', async () => {
@@ -101,18 +102,18 @@ describe('project routes', () => {
   });
 
   it('finds a project by a name only it has, case ignored, never by a name two share', async () => {
-    const own = (await call('POST', 'project', { name: 'Name Lookup', slug: 'name-lookup' })).body as { id: string };
+    const own = (await call('POST', 'project', { name: 'Name Lookup' })).body as { id: string };
     expect(((await call('GET', 'project/name lookup')).body as { id: string }).id).toBe(own.id);
-    await call('POST', 'project', { name: 'Twin', slug: 'twin-a' });
-    await call('POST', 'project', { name: 'Twin', slug: 'twin-b' });
+    for (const slug of ['twin-a', 'twin-b']) await call('PUT', `project-local/${(await createTestProject('Twin')).id}/slug`, { slug });
     expect((await call('GET', 'project/twin')).status).toBe(404);
-    expect(((await call('GET', 'project/twin-b')).body as { slug: string }).slug).toBe('twin-b');
+    expect(await readSlug('twin-b')).toBe('twin-b');
+    expect((await call('GET', 'project/twin-b')).status).toBe(200);
   });
 
   it('refuses an empty name, a taken slug and a bad slug', async () => {
     expect((await call('POST', 'project', { name: ' ' })).status).toBe(400);
     const other = (await call('POST', 'project', { name: 'Other' })).body as { id: string };
-    expect((await call('POST', 'project', { name: 'Third', slug: 'shop' })).status).toBe(409);
+    expect(await call('POST', 'project', { name: 'Third', slug: 'third' })).toMatchObject({ status: 400, body: { details: [{ field: 'slug' }] } });
     expect((await call('PUT', `project-local/${other.id}/slug`, { slug: 'shop' })).status).toBe(409);
     expect((await call('PUT', `project-local/${other.id}/slug`, { slug: 'Not Valid!' })).status).toBe(400);
     expect((await call('PUT', `project-local/${other.id}/slug`, { slug: 'other-2' })).status).toBe(200);
@@ -122,19 +123,20 @@ describe('project routes', () => {
     const { id } = (await call('POST', 'project', { name: 'Strict' })).body as { id: string };
     expect(await call('PATCH', `project/${id}`, { name: 'Changed', nope: 1 })).toMatchObject({ status: 400, body: { code: 'ERR_VALIDATION', details: [{ field: 'nope' }] } });
     expect((await call('PATCH', `project/${id}`, { slug: 'other' })).status).toBe(400);
-    expect((await call('GET', `project/${id}`)).body).toMatchObject({ name: 'Strict', slug: 'strict' });
+    expect((await call('GET', `project/${id}`)).body).toMatchObject({ name: 'Strict' });
+    expect(await readSlug(id)).toBe('strict');
   });
 
   it('trashes a project, frees its slug, restores it under a free slug and purges it', async () => {
     const project = (await call('POST', 'project', { name: 'Gone' })).body as { id: string };
     expect((await call('DELETE', `project/${project.id}`)).status).toBe(200);
     expect((await call('GET', `project/${project.id}`)).status).toBe(404);
-    const trash = (await call('GET', 'project/trash')).body as { id: string; slug: string }[];
-    expect(trash.find((entry) => entry.id === project.id)?.slug).toBe('gone');
+    expect(((await call('GET', 'project/trash')).body as { id: string }[]).map((entry) => entry.id)).toContain(project.id);
+    expect((await call('GET', 'project-local/slugs')).body).toContainEqual({ projectId: project.id, slug: 'gone' });
 
     await call('POST', 'project', { name: 'Gone' });
-    const restored = (await call('POST', `project/${project.id}/restore`)).body as { slug: string };
-    expect(restored.slug).toBe('gone-2');
+    expect((await call('POST', `project/${project.id}/restore`)).status).toBe(200);
+    expect(await readSlug(project.id)).toBe('gone-2');
     for (const [method, area] of [['POST', 'restore'], ['DELETE', 'purge']] as const)
       expect(await call(method, `project/${project.id}/${area}`)).toMatchObject({ status: 400, body: { code: 'ERR_PROJECT_NOT_DELETED' } });
 

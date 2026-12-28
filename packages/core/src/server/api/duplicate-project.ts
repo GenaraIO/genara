@@ -9,13 +9,13 @@ import { createProject, pickFreeSlug } from '../../projects';
 import { forgetProjectFolder } from '../../project-folder-db';
 import { pickFreeFolder } from '../../project-folder';
 import { forgetProjectSlug } from '../../project-slugs';
-import { DUPLICATE_VARIABLE_MODES, duplicateProjectSchema } from '../../schemas/project';
+import { DUPLICATE_VARIABLE_MODES, duplicateProjectBodySchema } from '../../schemas/project';
 import type { ProjectRow } from './support';
 
 const NAME_MAX = 200;
 
 // Every field may be left out, as the platform takes it: the copy then carries everything. A local project has no members and no git target.
-export const duplicateBodySchema = duplicateProjectSchema.partial().extend({
+export const duplicateBodySchema = duplicateProjectBodySchema.partial().extend({
   flows: z.boolean().default(true),
   variables: z.enum(DUPLICATE_VARIABLE_MODES).default('values'),
   repository: z.boolean().default(false),
@@ -97,10 +97,7 @@ async function copyRows(tx: Prisma.TransactionClient, sourceId: string, targetId
   await tx.environmentVariables.createMany(copy(keepsValues ? rows.variables : rows.variables.map((row) => ({ ...row, value: null }))));
   await tx.variableServiceAssociation.createMany(copy(keepsValues ? rows.links : rows.links.map((row) => ({ ...row, override_value: null }))));
   await tx.pluginInstallation.createMany(copy(rows.plugins));
-  await tx.pluginInstallationService.createMany(copy(await tx.pluginInstallationService.findMany(ofPlugin)));
-  await tx.pluginInstallationCronJob.createMany(copy(await tx.pluginInstallationCronJob.findMany(ofPlugin)));
-  await tx.pluginInstallationDatabase.createMany(copy(await tx.pluginInstallationDatabase.findMany(ofPlugin)));
-  await tx.pluginInstallationTool.createMany(copy(await tx.pluginInstallationTool.findMany(ofPlugin)));
+  await tx.pluginInstallationElement.createMany(copy(await tx.pluginInstallationElement.findMany(ofPlugin)));
   return ids;
 }
 
@@ -120,7 +117,7 @@ async function copyHistory(sourceId: string, targetId: string, copied: ReadonlyM
 
 /** A new project with the model of another one, in a folder of its own; nothing of it stays when the copy fails. */
 export async function copyProject(source: ProjectRow, input: z.infer<typeof duplicateBodySchema>) {
-  const slug = input.slug ?? (await pickFreeSlug(`${source.slug}-copy`));
+  const slug = await pickFreeSlug(input.name ?? `${source.slug}-copy`);
   const project = await createProject({
     name: input.name ?? `${source.name} Copy`.slice(0, NAME_MAX),
     slug,

@@ -19,10 +19,10 @@ describe('genara/postgresql manifest', () => {
     expect(satisfies(SPEC_VERSION, committed.engines.spec)).toBe(true);
   });
 
-  it('lays out the relational databases and offers PostgreSQL with arrays, bound to the project, with the groups option', () => {
+  it('lays out the relational databases and offers PostgreSQL with arrays, with the groups option', () => {
     expect(committed.contributes.databaseLayout).toEqual({ kinds: ['relational'] });
     expect(committed.contributes.persistence).toHaveLength(1);
-    expect(committed.contributes.persistence[0]).toMatchObject({ id: 'postgresql', scope: 'relational', binding: 'project', listTypes: [{ id: 'array' }] });
+    expect(committed.contributes.persistence[0]).toMatchObject({ id: 'postgresql', scope: 'relational', listTypes: [{ id: 'array' }] });
     expect(committed.contributes.options).toEqual([
       expect.objectContaining({ key: 'groups', kind: 'groups', of: 'databases', default: [] }),
       expect.objectContaining({ key: 'version', kind: 'enum', default: '17.12', changeWarning: expect.stringContaining('no way back') }),

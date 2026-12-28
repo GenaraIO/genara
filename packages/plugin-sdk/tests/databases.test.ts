@@ -3,7 +3,7 @@ import type { ProjectSpecification } from '@genara-io/model';
 import type { AppliedPluginInfo, PluginContext } from '../src/context.js';
 import { BUCKETS_PLUGIN, DATABASES_PLUGIN, bucketLayout, databaseLayout, usesOf } from '../src/databases.js';
 import { buildGraph } from '../src/graph.js';
-import { connectionsOf, db, ep, tool } from './fixtures/spec-helpers.js';
+import { connectionsOf, db, ep, install, tool } from './fixtures/spec-helpers.js';
 
 const now = new Date('2026-01-01T00:00:00.000Z');
 const service = (id: string, name: string) => ({ id, name, createdAt: now, updatedAt: now });
@@ -24,7 +24,7 @@ const spec = () =>
     functions: {},
     databases: { 'db-shop': { name: 'shopdb' }, 'db-empty': { name: 'archive', engine: 'mongodb' } },
     externalTools: { 't-files': { name: 'files' }, 't-unused': { name: 'unused' } },
-    plugins: [{ id: 'genara/buckets', version: '1.0.0', enabled: true, serviceIds: [], toolIds: ['t-files', 't-gone'] }],
+    plugins: [install('genara/buckets', { externalTool: ['t-files', 't-gone'] })],
     connections: connectionsOf([ep('e-order'), db('db-shop')], [ep('e-user'), db('db-shop'), 'read'], [ep('e-order'), tool('t-files')]),
     flows: {},
     variables: {},
@@ -51,16 +51,15 @@ describe('databaseLayout', () => {
     expect(usesOf(databaseLayout(spec()), 's-web')).toEqual([]);
   });
 
-  it('narrows to the databases an installation is scoped to, and to all without a scope', () => {
-    const scoped = (databaseIds?: string[]) =>
-      ({ ...spec(), plugins: [{ id: 'genara/monolith-sqlite', version: '0.1.0', enabled: true, serviceIds: [], ...(databaseIds ? { databaseIds } : {}) }] }) as unknown as ProjectSpecification;
-    expect(databaseLayout(scoped(['db-shop']), 'genara/monolith-sqlite').map((database) => database.id)).toEqual(['db-shop']);
-    expect(databaseLayout(scoped([]), 'genara/monolith-sqlite')).toHaveLength(2);
-    expect(databaseLayout(scoped(['db-shop']), 'genara/other')).toHaveLength(2);
-    expect(databaseLayout(scoped(['db-shop']))).toHaveLength(2);
+  it('narrows to the databases a plugin applies to, and to none for a plugin the spec does not have', () => {
+    const chosen = { ...spec(), plugins: [install('genara/sqlite', { database: ['db-shop'] }), install('genara/mongodb')] };
+    expect(databaseLayout(chosen, 'genara/sqlite').map((database) => database.id)).toEqual(['db-shop']);
+    expect(databaseLayout(chosen, 'genara/mongodb')).toEqual([]);
+    expect(databaseLayout(chosen, 'genara/other')).toEqual([]);
+    expect(databaseLayout(chosen)).toHaveLength(2);
   });
 
-  it('lists every tool the buckets plugin is installed on, ignores a gone tool and a disabled installation', () => {
+  it('lists every tool the buckets plugin applies to and ignores one that is gone', () => {
     expect(bucketLayout(spec())).toEqual([
       { id: 't-files', name: 'files', services: [{ serviceId: 's-order', name: 'order-service', level: 'readwrite' }] },
     ]);
@@ -69,7 +68,7 @@ describe('databaseLayout', () => {
   it('sorts buckets and their services by name', () => {
     const wide = spec() as ProjectSpecification & { externalTools: Record<string, { name: string }> };
     wide.externalTools['t-aaa'] = { name: 'aaa' };
-    wide.plugins![0]!.toolIds!.push('t-aaa');
+    wide.plugins![0]!.appliesTo.push({ type: 'externalTool', id: 't-aaa' });
     wide.connections = { ...wide.connections, ...connectionsOf([ep('e-user'), tool('t-files')], [ep('e-user'), tool('t-aaa')]) };
     const layout = bucketLayout(wide);
     expect(layout.map((bucket) => bucket.name)).toEqual(['aaa', 'files']);
@@ -80,8 +79,7 @@ describe('databaseLayout', () => {
     const bare = { ...spec(), databases: undefined, externalTools: undefined } as unknown as ProjectSpecification;
     expect(databaseLayout(bare)).toEqual([]);
     expect(bucketLayout(bare)).toEqual([]);
-    const disabled = { ...spec(), plugins: [{ id: 'genara/buckets', version: '1.0.0', enabled: false, serviceIds: [], toolIds: ['t-files'] }] } as unknown as ProjectSpecification;
-    expect(bucketLayout(disabled)).toEqual([]);
+    expect(bucketLayout({ ...spec(), plugins: [install('genara/buckets')] })).toEqual([]);
   });
 });
 
@@ -90,7 +88,7 @@ describe('the graph with genara/databases and genara/buckets', () => {
     ({
       specData: spec(),
       config: { options: {}, rules: {} },
-      serviceConfig: {},
+      configFor: () => ({ options: {}, rules: {} }),
       plugins: { has: (id: string) => installed.includes(id), get: () => undefined, all: () => [] },
       workspace: {} as PluginContext['workspace'],
       spec: {} as PluginContext['spec'],
@@ -128,11 +126,11 @@ describe('the graph with a plugin declaring contributes.databaseLayout', () => {
     })) as unknown as AppliedPluginInfo[];
     const ids = [...installed, ...owners.map((owner) => owner.id)];
     const base = spec();
-    const scoped = owners.map((owner) => ({ id: owner.id, version: '1.0.0', enabled: true, serviceIds: [], ...(owner.databaseIds ? { databaseIds: owner.databaseIds } : {}) }));
+    const scoped = owners.map((owner) => install(owner.id, { database: owner.databaseIds ?? Object.keys(base.databases ?? {}) }));
     return {
       specData: { ...base, plugins: [...(base.plugins ?? []), ...scoped] } as ProjectSpecification,
       config: { options: {}, rules: {} },
-      serviceConfig: {},
+      configFor: () => ({ options: {}, rules: {} }),
       plugins: {
         has: (id: string) => ids.includes(id),
         get: (id: string) => applied.find((plugin) => plugin.id === id),
@@ -159,7 +157,7 @@ describe('the graph with a plugin declaring contributes.databaseLayout', () => {
     expect(graph.workloads.every((workload) => !workload.database)).toBe(true);
   });
 
-  it('merges several plugins by name and keeps an installation to its databaseIds', () => {
+  it('merges several plugins by name and keeps a plugin to the databases it applies to', () => {
     const both = buildGraph(ctx([{ id: 'genara/postgresql', kinds: ['relational'] }, { id: 'genara/mongodb', kinds: ['collection'] }]));
     expect(both.databases.map((database) => database.name)).toEqual(['archive', 'shopdb']);
     const narrowed = buildGraph(ctx([{ id: 'genara/any', kinds: ['relational', 'collection'], databaseIds: ['db-empty'] }]));

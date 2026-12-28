@@ -21,6 +21,7 @@ import {
   declarationContributors,
 } from "./contributions";
 import { buildPinKey, listOutdatedPins } from "./pins";
+import { planElementUpdates, type ElementRef } from "./elements";
 import type { DeclarationContributor } from "@genara-io/plugin-sdk/declaration";
 import type {
   ContributedDataType,
@@ -137,10 +138,7 @@ export function usePluginMutations(projectId: string) {
                 installation: {
                   ...plugin.installation,
                   enabled: vars.data.enabled ?? plugin.installation.enabled,
-                  serviceIds: vars.data.serviceIds ?? plugin.installation.serviceIds,
-                  cronJobIds: vars.data.cronJobIds ?? plugin.installation.cronJobIds,
-                  databaseIds: vars.data.databaseIds ?? plugin.installation.databaseIds,
-                  toolIds: vars.data.toolIds ?? plugin.installation.toolIds,
+                  appliesTo: vars.data.appliesTo ?? plugin.installation.appliesTo,
                   config: {
                     options: {
                       ...plugin.installation.config.options,
@@ -176,6 +174,22 @@ export function usePluginMutations(projectId: string) {
   });
 
   return { update, remove };
+}
+
+/**
+ * Leaves exactly the selected plugins on an element. It reads the list anew: a plugin that has all elements of a type took a new one
+ * the moment it was created.
+ */
+export function useElementPlugins(projectId: string) {
+  const queryClient = useQueryClient();
+  const { update } = usePluginMutations(projectId);
+
+  const save = async (element: ElementRef, selected: readonly string[]) => {
+    const plugins = await queryClient.fetchQuery({ queryKey: qk.plugins(projectId), queryFn: () => getPlugins(projectId), staleTime: 0 });
+    for (const change of planElementUpdates(plugins, element, selected)) await update.mutateAsync(change);
+  };
+
+  return { save, isPending: update.isPending };
 }
 
 /**

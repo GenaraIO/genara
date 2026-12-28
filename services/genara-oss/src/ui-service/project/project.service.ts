@@ -4,7 +4,11 @@ import { HistoryService } from '../../history-service/history/history.service';
 import { CatalogService } from '../../plugin-service/catalog/catalog.service';
 import { BySlugService } from '../../project-local/by-slug/by-slug.service';
 import { ExportService } from '../../project-local/export/export.service';
+import {
+  SlugAvailabilityService,
+} from '../../project-local/slug-availability/slug-availability.service';
 import { SlugService } from '../../project-local/slug/slug.service';
+import { SlugsService } from '../../project-local/slugs/slugs.service';
 import { ActorsService } from '../../project-service/actors/actors.service';
 import { EnumsService } from '../../project-service/enums/enums.service';
 import { EventsService } from '../../project-service/events/events.service';
@@ -56,9 +60,6 @@ import {
   ServicesService,
 } from '../../project-service/services/services.service';
 import {
-  SlugAvailabilityService,
-} from '../../project-service/slug-availability/slug-availability.service';
-import {
   VariablesService,
 } from '../../project-service/variables/variables.service';
 import {
@@ -75,6 +76,8 @@ export class ProjectService {
     private readonly bySlug: BySlugService,
     private readonly export_: ExportService,
     private readonly slug: SlugService,
+    private readonly slugAvailability: SlugAvailabilityService,
+    private readonly slugs: SlugsService,
     private readonly actors: ActorsService,
     private readonly collections: CollectionsService,
     private readonly connections: ConnectionsService,
@@ -93,7 +96,6 @@ export class ProjectService {
     private readonly restore: RestoreService,
     private readonly ruleSets: RuleSetsService,
     private readonly services: ServicesService,
-    private readonly slugAvailability: SlugAvailabilityService,
     private readonly tables: TablesService,
     private readonly trash: TrashService,
     private readonly variables: VariablesService,

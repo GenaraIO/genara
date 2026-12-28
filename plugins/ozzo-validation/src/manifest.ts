@@ -8,7 +8,7 @@ const SELECTOR = `go+${STYLE}`;
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/ozzo-validation',
-  version: '0.8.0',
+  version: '0.9.0',
   displayName: 'Go ozzo-validation',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -17,7 +17,7 @@ export const manifestSource = defineManifest({
   vendor: 'Genara',
   category: 'validation',
   docsUrl: 'https://pkg.go.dev/github.com/go-ozzo/ozzo-validation/v4',
-  engines: { genara: '^2.7.0', spec: '^13.0.0' },
+  engines: { genara: '^2.7.0', spec: '^14.0.0' },
   main: 'src/apply.ts',
   ownedPaths: [],
   dependencies: {},
@@ -25,6 +25,7 @@ export const manifestSource = defineManifest({
   compatibleWith: {},
   conflictsWith: ['genara/go-ozzo-validation'],
   target: 'service',
+  appliesTo: ['service'],
   contributes: {
     detect: { files: ['go.mod'], dependencies: ['github.com/go-ozzo/ozzo-validation/v4'] },
     typeMappings: Object.fromEntries(GO_VOCABULARY.map((type) => [type.id, { [SELECTOR]: type.mappings.go! }])),

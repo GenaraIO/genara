@@ -1,15 +1,11 @@
 "use client";
 
-import { Fragment, useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { Code2, ExternalLink, Trash2, X } from "lucide-react";
 import { useModalDialog } from "@/components/ui";
 import PluginIcon from "../PluginIcon/PluginIcon";
 import VerifiedBadge from "../VerifiedBadge/VerifiedBadge";
-import { type ScopeService } from "../PluginServiceScope/PluginServiceScope";
-import { type ScopeCronJob } from "../PluginCronJobScope/PluginCronJobScope";
-import { type ScopeTool } from "../PluginToolScope/PluginToolScope";
-import { type ScopeDatabase } from "../PluginDatabaseScope/PluginDatabaseScope";
-import { SCOPE_SECTIONS } from "./scopeSections";
+import PluginElementLists from "./PluginElementLists";
 import PluginRulesSection from "./PluginRulesSection";
 import PluginSettingsSection from "./PluginSettingsSection";
 import PluginServiceOverridesSection from "./PluginServiceOverridesSection";
@@ -21,18 +17,17 @@ import {
   isHttpUrl,
   manifestOptions,
   sameOptionValue,
-  scopeOf,
 } from "../../presentation";
+import { appliesToType, listDefaults, type ListedElements } from "../../elements";
 import type { Plugin, UpdatePluginRequest } from "../../types";
 import { useT } from "@/i18n";
 import styles from "./PluginDrawer.module.scss";
 
 interface PluginDrawerProps {
   plugin: Plugin;
-  services: ScopeService[];
-  cronJobs?: ScopeCronJob[];
-  tools?: ScopeTool[];
-  databases?: ScopeDatabase[];
+  // Every plugin of the project: they tell what this one gets and which elements are taken.
+  catalog: Plugin[];
+  elements: ListedElements;
   isInstalled: boolean;
   isSaving?: boolean;
   onClose: () => void;
@@ -42,10 +37,8 @@ interface PluginDrawerProps {
 
 export default function PluginDrawer({
   plugin,
-  services,
-  cronJobs = [],
-  tools = [],
-  databases = [],
+  catalog,
+  elements,
   isInstalled,
   isSaving = false,
   onClose,
@@ -55,8 +48,8 @@ export default function PluginDrawer({
   const t = useT("plugin");
   const tCommon = useT("common");
   const { manifest, installation } = plugin;
-  const allServiceIds = services.map((service) => service.id);
-  const draftState = usePluginDraft(plugin, allServiceIds);
+  const base = useMemo(() => (isInstalled ? installation.appliesTo : listDefaults(plugin, elements, catalog)), [isInstalled, installation, plugin, elements, catalog]);
+  const draftState = usePluginDraft(plugin, base);
   const { draft, isDirty } = draftState;
 
   useEffect(() => {
@@ -67,10 +60,10 @@ export default function PluginDrawer({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  const scope = scopeOf(manifest);
   const paths = activePaths(manifest, draft.options);
-  const hasNoScope = scope.includes("service") && services.length > 0 && draft.serviceIds.length === 0;
-  const canSubmit = !isSaving && !hasNoScope && (isInstalled ? isDirty : true);
+  const works = (manifest.appliesTo ?? []).length === 0 || draftState.elements.length > 0;
+  const chosenServices = new Set(draftState.elements.filter(({ type }) => type === "service").map(({ id }) => id));
+  const canSubmit = !isSaving && (isInstalled ? isDirty : true);
 
   const submit = () =>
     onSubmit(isInstalled ? draftState.patch() : { ...draftState.patch(), enabled: true });
@@ -129,16 +122,21 @@ export default function PluginDrawer({
             onReset={draftState.resetOptions}
           />
 
-          {scope.map((kind) => (
-            <Fragment key={kind}>
-              {SCOPE_SECTIONS[kind]({ plugin, draftState, services, databases, cronJobs, tools, disabled: isSaving })}
-            </Fragment>
-          ))}
+          <PluginElementLists
+            plugin={plugin}
+            catalog={catalog}
+            elements={elements}
+            selected={draftState.elements}
+            stored={base}
+            disabled={isSaving}
+            onChange={draftState.setElementIds}
+          />
+          {!works && <p className={styles.sectionSubtitle}>{t("elements.nowhere")}</p>}
 
-          {scope.includes("service") && (
+          {appliesToType(manifest, "service") && (
             <PluginServiceOverridesSection
               manifest={manifest}
-              services={services.filter((service) => draft.serviceIds.includes(service.id))}
+              services={elements.service.filter((service) => chosenServices.has(service.id))}
               options={draft.options}
               serviceOptions={draft.serviceOptions}
               disabled={isSaving}

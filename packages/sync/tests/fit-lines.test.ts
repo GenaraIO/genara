@@ -49,7 +49,45 @@ describe.each([['a.ts', typescript], ['a.py', python]] as const)('imports a pers
   });
 });
 
+// Each: the empty method as the render writes it, and as a person fills it.
+const typescriptMethod = (name: string, body?: string[]): string[] => (body ? [`  async ${name}(id: string): Promise<Row> {`, ...body.map((line) => `    ${line}`), '  }'] : [`  async ${name}(id: string): Promise<Row> {}`]);
+const pythonMethod = (name: string, body?: string[]): string[] => (body ? [`    def ${name}(self, key: str) -> Row:`, ...body.map((line) => `        ${line}`)] : [`    def ${name}(self, key: str) -> Row: ...`]);
+
+describe.each([
+  ['a.ts', typescriptMethod, 'export class A {', ['}']],
+  ['a.py', pythonMethod, 'class A:', []],
+] as const)('a new method behind the last one, which a person filled, in %s', (file, method, head, end) => {
+  const join = (...methods: string[][]): string[] => methods.flatMap((lines, index) => (index === 0 ? lines : ['', ...lines]));
+  const before = text(head, ...join(method('first'), method('last')), ...end);
+  const after = text(head, ...join(method('first'), method('last'), method('added')), ...end);
+
+  it.each([
+    ['a body', ['return load(1)']],
+    ['a body with an empty line', ['row = load(1)', '', 'return row']],
+    ['a body that begins with one', ['', 'return load(1)']],
+  ])('stands behind %s, not in it', async (_, body) => {
+    const mine = join(method('first', ['return load(0)']), method('last', body));
+    expect(await pullFile(file, before, text(head, ...mine, ...end), after)).toEqual({ content: text(head, ...join(mine, method('added')), ...end), conflicts: 0 });
+  });
+
+  it('stands behind a function of their own too, with one more below the class', async () => {
+    const mine = join(method('first', ['return load(0)']), method('last', ['return load(1)']), method('own', ['return load(2)']));
+    const below = ['', 'load = 1'];
+    const { content, conflicts } = await pullFile(file, before, text(head, ...mine, ...end, ...below), after);
+    expect(content).toContain(text(...method('last', ['return load(1)'])));
+    expect(content).toContain(text(...method('own', ['return load(2)'])));
+    expect([content.split(method('added')[0]!).length, conflicts]).toEqual([2, 0]);
+  });
+});
+
 describe('fitLines', () => {
+  it('puts a line behind one a person edited and did not open', () => {
+    const before = text('  readRow(id: string): Row {}', '}');
+    const after = text('  readRow(id: string): Row {}', '  added(): void {}', '}');
+    const mine = text('  readRow(id: string): Row { return load(id); }', '}');
+    expect(fitLines(before, mine, after).mine).toBe(text('  readRow(id: string): Row { return load(id); }', '  added(): void {}', '}'));
+  });
+
   it('gives the render for a file nobody edited, and changes nothing without a change', () => {
     expect(fitLines('a\nb\nb\n', 'a\nb\nb\n', 'a\nb\nx\n')).toEqual({ base: 'a\nb\nx\n', mine: 'a\nb\nx\n' });
     expect(fitLines('a\n', 'own\na\n', 'a\n')).toEqual({ base: 'a\n', mine: 'own\na\n' });

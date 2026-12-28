@@ -50,6 +50,13 @@ describe('names where ids are asked for', () => {
     expect(request.body as unknown).toEqual({ fields: [{ name: 'a', type: 'STRING', enumId: 'e1' }, { name: 'b', type: 'INTEGER', enumId: 'e2' }, { name: 'c', type: 'Order' }, { name: 'd', type: 'STRING' }, { name: 'e', type: 'Nope' }] });
   });
 
+  it('finds an element a plugin applies to by its type', async () => {
+    const appliesTo = [{ type: 'service', id: 'orders', config: { options: { health: false } } }, { type: 'event', id: 'orders' }, { type: 'field', id: 'orders' }];
+    const events = { '/project-service/p/events': [{ id: 'ev1', name: 'orders' }] } as Record<string, unknown>;
+    const request = await resolveNames({ method: 'PATCH', path: '/project-service/p/plugins/genara/kafka', body: { appliesTo } }, async (path) => events[path] ?? lists[path]);
+    expect(request.body).toEqual({ appliesTo: [{ ...appliesTo[0]!, id: S1 }, { type: 'event', id: 'ev1' }, { type: 'field', id: 'orders' }] });
+  });
+
   it('leaves ids, unknown names and other paths alone', async () => {
     calls.length = 0;
     expect((await resolveNames({ method: 'GET', path: `/project-service/p/services/${S1}` }, list)).path).toBe(`/project-service/p/services/${S1}`);

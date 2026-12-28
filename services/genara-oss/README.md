@@ -122,7 +122,15 @@ The data types are those of the model, a class each in `src/dto/<name>.dto.ts` w
 
 `src/project-local/slug/slug.service.ts`
 
-- `PUT /project-local/:projectId/slug`: `changeProjectSlug(projectId: string, body: ChangeProjectSlug)` answers 200 with `GetProjectResponse`. Gives a project a new slug.
+- `PUT /project-local/:projectId/slug`: `changeProjectSlug(projectId: string, body: ChangeProjectSlug)` answers 200 with `ProjectSlugRef`. Gives a project a new slug.
+
+`src/project-local/slug-availability/slug-availability.service.ts`
+
+- no route, no connection from outside reaches it: `checkSlugAvailability(projectId: string, query: SlugAvailabilityQuery)` answers 200 with `SlugAvailability`. say whether a slug is free for this project
+
+`src/project-local/slugs/slugs.service.ts`
+
+- `GET /project-local/slugs`: `listProjectSlugs()` answers 200 with `ProjectSlugRef[]`. The slug of every project, the ones in the trash with the slug they had.
 
 `src/project-service/actors/actors.service.ts`
 
@@ -425,10 +433,6 @@ The change goes into the project history, so you can restore it.
 
 Lists what still uses it.
 - `GET /project-service/:projectId/services/:serviceId/endpoints/:id/lineage`: `endpointLineage(projectId: string, serviceId: string, id: string)` answers 200 with `FlowView[]`. list the flows that show an endpoint
-
-`src/project-service/slug-availability/slug-availability.service.ts`
-
-- no route, no connection from outside reaches it: `checkSlugAvailability(projectId: string, query: SlugAvailabilityQuery)` answers 200 with `SlugAvailability`. say whether a slug is free for this project
 
 `src/project-service/tables/tables.service.ts`
 

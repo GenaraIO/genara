@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/postgresql",
-  "version": "2.22.0",
+  "version": "2.23.0",
   "displayName": "PostgreSQL",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -11,7 +11,7 @@
   "docsUrl": "https://www.postgresql.org/docs/current/ddl.html",
   "engines": {
     "genara": "^2.7.0",
-    "spec": "^13.0.0"
+    "spec": "^14.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [
@@ -31,6 +31,9 @@
   "compatibleWith": {},
   "conflictsWith": [],
   "target": "project",
+  "appliesTo": [
+    "database"
+  ],
   "contributes": {
     "options": [
       {
@@ -83,7 +86,6 @@
       {
         "id": "postgresql",
         "scope": "relational",
-        "binding": "project",
         "name": "PostgreSQL",
         "mark": "Pg",
         "description": "Relational tables in PostgreSQL, one database per group of databases. Migrations are plain SQL, applied with psql.",

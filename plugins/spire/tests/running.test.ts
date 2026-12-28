@@ -176,6 +176,60 @@ call().then(async (first) => console.log(JSON.stringify([first, await call()])))
     expect(await new Response(child.stdout).json()).toEqual([[200, false], [200, true]]);
   });
 
+  it('ends a call that takes too long, and the log says which route got no answer and why', async () => {
+    // Starts its answer and never ends it; a line per connection that the caller closed.
+    const script = `const { createServer } = require('node:https'); const { readFileSync } = require('node:fs'); const [, folder] = process.argv; const read = (file) => readFileSync(folder + '/' + file);
+const server = createServer({ cert: read('fullchain.pem'), key: read('privkey.pem') }, (request, response) => { request.socket.once('close', () => console.log('closed ' + request.url)); response.writeHead(200, { 'content-type': 'application/json' }).write('{'); });
+server.listen(0, () => console.log('port ' + server.address().port));`;
+    const log = join(authority.folder, 'silent.log');
+    const readSilent = () => Bun.file(log).text().catch(() => '');
+    const silent = Bun.spawn(['node', '-e', script, folders['orders']!], { stdout: Bun.file(log) });
+    let port: string | undefined;
+    // The line with the port, digits only.
+    for (let i = 0; i < 100 && port === undefined; i++) port = (await Bun.sleep(50), /^port (\d+)$/m.exec(await readSilent())?.[1]);
+    const calls = `import { Injectable } from '@nestjs/common';
+import { CatalogClient } from '../service-clients/catalog.client';
+import { OrdersClient } from '../service-clients/orders.client';
+
+@Injectable()
+export class ChargesService {
+  constructor(private readonly orders: OrdersClient, private readonly catalog: CatalogClient) {}
+  async charge() {
+    const read = (call: Promise<unknown>) => call.catch((error) => [error.getStatus(), error.cause.name]);
+    const abortSoon = () => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(), 500);
+      return controller.signal;
+    };
+    return {
+      late: await read(this.orders.getShipment({ id: 'late' })),
+      ended: await read(this.orders.getShipment({ id: 'ended' }, AbortSignal.timeout(500))),
+      unwanted: await read(this.orders.getShipment({ id: 'unwanted' }, abortSoon())),
+      stranger: await read(this.catalog.browse()),
+    };
+  }
+}
+`;
+    const env = { AUTH_ISSUER: ISSUER, AUTH_JWKS_URL: `${issuerUrl}/jwks`, AUTH_TOKEN_URL: `${issuerUrl}/token`, SPIFFE_CERT_DIR: folders['billing']! };
+    // The certificate of the other service is for the name localhost only.
+    const hasty = await startApp(store, 'billing', { ...env, ORDERS_URL: `https://localhost:${port}`, ORDERS_TIMEOUT_MS: '1000', CATALOG_URL: `https://127.0.0.1:${port}` }, { 'src/charges/charges.service.ts': calls });
+    try {
+      const { body } = await callApp(`${hasty.base}/charges`, authority, { method: 'POST' });
+      expect(body).toEqual({ late: [502, 'TimeoutError'], ended: [502, 'TimeoutError'], unwanted: [502, 'AbortError'], stranger: [502, 'Error'] });
+      const lines = Bun.stripANSI(await hasty.readLog()).split('\n').filter((line) => line.includes('no answer'));
+      expect(lines.map((line) => line.slice(line.indexOf('ServiceClients')))).toEqual([
+        'ServiceClients] orders: no answer to GET /shipments/:id: TimeoutError',
+        'ServiceClients] orders: no answer to GET /shipments/:id: TimeoutError',
+        'ServiceClients] catalog: no answer to GET /browse: ERR_TLS_CERT_ALTNAME_INVALID',
+      ]);
+      expect((await readSilent()).split('\n').filter((line) => line.startsWith('closed')).sort()).toEqual(['closed /shipments/ended', 'closed /shipments/late', 'closed /shipments/unwanted']);
+    } finally {
+      await hasty.stop();
+      silent.kill();
+    }
+    await expect(startApp(store, 'billing', { ...env, ORDERS_TIMEOUT_MS: 'soon' }, {})).rejects.toThrow('ORDERS_TIMEOUT_MS is "soon", not a whole number');
+  }, 30_000);
+
   it('does not start without a certificate, and serves HTTP with SPIFFE_MTLS=off', async () => {
     const env = { AUTH_ISSUER: ISSUER, AUTH_JWKS_URL: 'http://localhost:9/jwks' };
     expect(startApp(store, 'catalog', { ...env, SPIFFE_CERT_DIR: '/nowhere' }, {})).rejects.toThrow('on a machine without SPIRE set SPIFFE_MTLS=off');

@@ -83,6 +83,12 @@ export function fitLines(before: string, current: string, after: string): Fitted
     return edited !== undefined && inMine.get(edited) === 1 && gone[findSimilar(edited, gone)] === line ? mine.indexOf(edited) : -1;
   };
 
+  /** Behind which line new ones go. A line a person opened, `{}` to `{`, ends in another way: what follows it is its body, no place for a new line. */
+  const findPlaceBehind = (line: string | undefined): number => {
+    const at = findLine(line);
+    return at === -1 || line!.trimEnd().at(-1) !== mine[at]!.trimEnd().at(-1) ? -1 : at + 1;
+  };
+
   /** The place of a region with as many lines around it as it takes to be there once. */
   const findGrown = (region: Region): number => {
     let { start, end } = region;
@@ -116,8 +122,8 @@ export function fitLines(before: string, current: string, after: string): Fitted
     const lines = written === 'all' ? [] : added;
     if (old.length === 0) {
       if (written === 'all') return [];
-      const [previous, following] = [findLine(base[region.start - 1]), findLine(base[region.start])];
-      const at = previous !== -1 ? previous + 1 : following !== -1 ? following : findGrown(region);
+      const [behind, following] = [findPlaceBehind(base[region.start - 1]), findLine(base[region.start])];
+      const at = behind !== -1 ? behind : following !== -1 ? following : findGrown(region);
       return at === -1 ? null : [{ start: at, end: at, lines }];
     }
     if (old.every(isClear)) {

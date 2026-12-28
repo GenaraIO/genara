@@ -1,14 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
 import { useDataTypes } from "@/features/data-type";
-// The leaf, not the barrel: the barrel pulls the table editor, which imports this feature back (import cycle).
-import { useResources } from "@/features/database/hooks";
-import { useExternalTools } from "@/features/external-tool";
-import { useCronJobs } from "@/features/function";
-import { useServices } from "@/features/service";
 import { dataTypesUsingPluginStyles } from "../../contributions";
 import { enabledDependentsOf } from "../../dependents";
+import { useListedElements } from "../../listedElements";
 import { isInstalled } from "../../presentation";
 import type { Plugin } from "../../types";
 import PluginDrawer from "../PluginDrawer/PluginDrawer";
@@ -38,24 +33,9 @@ export default function PluginDialogs({
   actions,
 }: PluginDialogsProps) {
   const t = useT("plugin");
-  const { data: services = [] } = useServices(projectId);
-  const { data: cronJobs = [] } = useCronJobs(projectId);
-  const { data: tools = [] } = useExternalTools(projectId);
-  const { data: databaseRows = [] } = useResources(projectId, "databases");
+  const elements = useListedElements(projectId);
   const { data: dataTypes = [] } = useDataTypes(projectId);
   const { save, remove, isPendingFor } = actions;
-
-  const scopeServices = useMemo(
-    () =>
-      services.map((service) => ({ id: service.id, name: service.name, baseUrl: service.baseUrl })),
-    [services],
-  );
-
-  const scopeCronJobs = useMemo(() => cronJobs.map((cronJob) => ({ id: cronJob.id, name: cronJob.name })), [cronJobs]);
-
-  const scopeDatabases = useMemo(() => databaseRows.map((row) => ({ id: row.id, name: row.name, kind: row.kind })), [databaseRows]);
-
-  const scopeTools = useMemo(() => tools.map((tool) => ({ id: tool.id, name: tool.name })), [tools]);
 
   const drawerPlugin = catalog.find((plugin) => plugin.manifest.id === drawerId);
   const removalPlugin = catalog.find((plugin) => plugin.manifest.id === removalId);
@@ -66,10 +46,8 @@ export default function PluginDialogs({
         <PluginDrawer
           key={drawerPlugin.manifest.id}
           plugin={drawerPlugin}
-          services={scopeServices}
-          cronJobs={scopeCronJobs}
-          tools={scopeTools}
-          databases={scopeDatabases}
+          catalog={catalog}
+          elements={elements}
           isInstalled={isInstalled(drawerPlugin)}
           isSaving={isPendingFor(drawerPlugin.manifest.id)}
           onClose={onCloseDrawer}

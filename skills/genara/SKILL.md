@@ -61,16 +61,16 @@ Run every `genara` command in the project folder.
 ## Write the logic
 
 The pull generates routes, status codes, request validation (400, also for unknown fields), tables, migrations, the
-database client, 409 for a query that breaks a `unique` column or a reference, and `main.ts`, which listens on `PORT` on
-every address. All of it works as it is. Do not write or change it by hand, least of all in `databases/`.
+database client, 409 for a query that breaks a `unique` column or a reference, and `main.ts`, which listens on `PORT` and
+on `HOST`, every address without it. All of it works as it is. Do not write or change it by hand, least of all in `databases/`.
 
-- `services/<service>/README.md` names the database client and its models, the files the logic goes into, each method there
-  with its input and answer, and the commands to build, run and test the service. Read it first: the logic needs no other
-  generated file. The data types have the fields of the model.
+- Read the code, not the README: the service class you work on, `services/<service>/prisma/<database>/schema.prisma` for the
+  models and relations of the client, `package.json` for the commands. The data types have the fields of the model. The
+  logic needs no other generated file.
 - The logic goes into `services/<service>/src/<resource>/<resource>.service.ts`, one for each first part of the paths. Every
   endpoint has its typed method there, already called by its handler. Those that create, list, get, update and delete the
   rows of a table are written and know what the model says; add your own rules to them. The other methods are empty: write
-  their bodies. The README lists them, and the build names each that still owes an answer.
+  their bodies. The build names each that still owes an answer.
 - A project from before that layout has one `src/<service>.service.ts`. There, replace each `//Your code comes here` in
   `src/<service>.controller.ts` with a call of it: `return this.<service>.<method>(body);`.
 - The database client returns the columns of the model (`created_at`), not the fields of a data type (`createdAt`).

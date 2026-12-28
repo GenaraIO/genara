@@ -18,6 +18,13 @@ const pins = await resolveRegistryPins({ 'genara/postgresql': '2.17.0', 'genara/
 const plugins = await loadRegistryStack(pins, 'genara/prisma');
 ```
 
+A plugin that lives in the same repository can be pinned to its source folder instead. It needs no
+release and no registry; the test runner must read TypeScript, as bun does:
+
+```ts
+const pins = await resolveRegistryPins({ 'genara/prisma': 'file:../prisma' }, undefined, import.meta.dir);
+```
+
 The registry is `GENARA_REGISTRY_URL` (default `https://registry.genara.io`). A request carries
 `GENARA_REGISTRY_TOKEN`, else the login `genara login` stored under `GENARA_HOME`, else none and reads
 the public routes. Each artifact is cached under `GENARA_HOME/plugins/`, shared with the CLI.

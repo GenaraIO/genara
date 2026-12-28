@@ -1,7 +1,7 @@
 import { Body, Controller, Param, Put } from '@nestjs/common';
 
 import { ChangeProjectSlug } from '../../dto/change-project-slug.dto';
-import { GetProjectResponse } from '../../dto/get-project-response.dto';
+import { ProjectSlugRef } from '../../dto/project-slug-ref.dto';
 import { SlugService } from './slug.service';
 
 @Controller('project-local')
@@ -12,7 +12,7 @@ export class SlugController {
   changeProjectSlug(
     @Param('projectId') projectId: string,
     @Body() body: ChangeProjectSlug,
-  ): Promise<GetProjectResponse> {
+  ): Promise<ProjectSlugRef> {
     return this.slug.changeProjectSlug(projectId, body);
   }
 }

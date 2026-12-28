@@ -1,4 +1,5 @@
 import type { PluginContext } from '@genara-io/plugin-sdk';
+import { TYPESCRIPT } from '@genara-io/plugin-sdk/declaration';
 
 // The command line apps one run writes, read off the spec: no file content here, only names, words and fields.
 
@@ -106,6 +107,9 @@ export const pascal = (text: string): string => {
   return value[0]!.toUpperCase() + value.slice(1);
 };
 
+/** The handler and the type of its input: a command can start with a digit or be called like a word of the language. */
+const nameHandler = (text: string): { symbol: string; argsType: string } => ({ symbol: TYPESCRIPT.functionName(camel(text)), argsType: TYPESCRIPT.className(`${pascal(text)}Args`) });
+
 const KINDS: Record<string, ValueKind> = { STRING: 'string', INTEGER: 'number', DOUBLE: 'number', FLOAT: 'number', NUMBER: 'number', BOOLEAN: 'boolean' };
 
 // Fields keep the order they were modeled in; the id breaks ties, so the output never depends on object key order.
@@ -174,12 +178,10 @@ export function buildOwnCommand(spec: Spec, endpoint: Endpoint): CommandModel {
   const segments = staticSegments(endpoint.path).map(kebab);
   const commandWords = segments.length > 0 ? segments : [kebab(endpoint.name)];
   const inputs = [...fieldsOf(spec, endpoint.bodyDatatypeId), ...fieldsOf(spec, endpoint.queryParamDatatypeId)].map((field) => toInput(field));
-  const symbol = camel(commandWords.join(' '));
   return {
     words: commandWords,
     file: commandWords.join('-'),
-    symbol,
-    argsType: `${pascal(symbol)}Args`,
+    ...nameHandler(commandWords.join(' ')),
     ...describe(endpoint),
     ...placeInputs(inputs),
   };
@@ -274,12 +276,10 @@ export function buildClientCommand(spec: Spec, endpoint: Endpoint, serviceName: 
   const byKey = inputs.filter((input, index) => inputs.findIndex((other) => other.key === input.key) === index);
   // A short entity word an earlier input already holds (path :service and body serviceId) falls back to the field name.
   const unique = byKey.map((input, index) => (byKey.slice(0, index).some((other) => other.flag === input.flag) ? { ...input, flag: kebab(input.key) } : input));
-  const symbol = camel(commandWords.join(' '));
   return {
     words: commandWords,
     file: commandWords.join('-'),
-    symbol,
-    argsType: `${pascal(symbol)}Args`,
+    ...nameHandler(commandWords.join(' ')),
     ...describe(endpoint),
     ...placeInputs(unique),
     call: {
@@ -305,8 +305,7 @@ function dedupe(commands: { command: CommandModel; endpoint: Endpoint }[]): Comm
     let file = fallback.join('-');
     for (let index = 2; seen.has(file); index += 1) file = `${fallback.join('-')}-${index}`;
     seen.add(file);
-    const symbol = camel(file);
-    return { ...command, words: file === fallback.join('-') ? fallback : [...fallback.slice(0, -1), file.slice(fallback[0]!.length + 1)], file, symbol, argsType: `${pascal(symbol)}Args` };
+    return { ...command, words: file === fallback.join('-') ? fallback : [...fallback.slice(0, -1), file.slice(fallback[0]!.length + 1)], file, ...nameHandler(file) };
   });
 }
 
@@ -325,8 +324,7 @@ export function parseVariants(entries: string[]): Variant[] {
 /** The commands of an app under one more word in front: their files and symbols follow. */
 function lead(commands: CommandModel[], word: string): CommandModel[] {
   return commands.map((command) => {
-    const symbol = camel(`${word} ${command.words.join(' ')}`);
-    return { ...command, words: [word, ...command.words], file: `${word}-${command.file}`, symbol, argsType: `${pascal(symbol)}Args` };
+    return { ...command, words: [word, ...command.words], file: `${word}-${command.file}`, ...nameHandler(`${word} ${command.words.join(' ')}`) };
   });
 }
 
@@ -363,8 +361,7 @@ function findCalled(spec: Spec, serviceIds: string[], scope: string[]): Endpoint
 
 /** A command under other words: its file, symbol and args type follow the words. */
 function reword(command: CommandModel, words: string[]): CommandModel {
-  const symbol = camel(words.join(' '));
-  return { ...command, words, file: words.join('-'), symbol, argsType: `${pascal(symbol)}Args` };
+  return { ...command, words, file: words.join('-'), ...nameHandler(words.join(' ')) };
 }
 
 /** The options that take their value from the environment too: `project=SHOP_PROJECT`, by the flag. */

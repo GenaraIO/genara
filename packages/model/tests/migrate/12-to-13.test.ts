@@ -5,6 +5,7 @@ import {
   effectiveAccess,
   isSpec12,
   migrateSpec12To13,
+  migrateSpec13To14,
   type ElementRef,
   type ProjectSpecification,
 } from "@/index.js";
@@ -88,7 +89,7 @@ describe("migrateSpec12To13", () => {
       { endpointId: "e-signup", actorType: "ROLE", actorRef: "Visitor", actorId: expect.stringMatching(/^ac_/), flowIds: ["w1"] },
       { endpointId: "e-signup", actorType: "SERVICE", actorRef: "s-project", flowIds: ["w2"] },
     ]);
-    expect(ProjectSpecificationSchema.safeParse(spec).success).toBe(true);
+    expect(ProjectSpecificationSchema.safeParse(migrateSpec13To14(spec).spec).success).toBe(true);
   });
 
   it("turns processes into functions with the same ids, and workflows into flows with the same ids, keys and positions", () => {
@@ -168,7 +169,7 @@ describe("migrateSpec12To13", () => {
       { clients: [] },
       { options: { groups: [{ name: "db", databaseIds: ["db-user"] }] } },
     ]);
-    expect(ProjectSpecificationSchema.safeParse(spec).success).toBe(true);
+    expect(ProjectSpecificationSchema.safeParse(migrateSpec13To14(spec).spec).success).toBe(true);
   });
 
   it("makes one actor per name, World public, every other named actor a role, and always World and Signed in", () => {

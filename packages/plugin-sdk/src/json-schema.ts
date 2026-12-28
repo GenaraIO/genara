@@ -50,7 +50,7 @@ const DESCRIPTIONS: Record<string, string> = {
   compatibleWith: 'Stack-builder information only — no ordering effect, no runtime check.',
   conflictsWith: 'Plugin ids that cannot be in the same stack.',
   target: '`service` runs once per service, `project` once per project.',
-  scope: 'What the installation can be limited to: `service`, `database`, `job`, `tool`; empty offers nothing. Absent: derived from `target` and `contributes`.',
+  appliesTo: 'The types of model element an installation can name: `service`, `event`, `database`, `cronJob`, `externalTool`, `field`. Absent or empty: the plugin serves the project as a whole. A plugin with `target: service` or a runtime needs `service`, one with `persistence` `database`, with `externalTool` `externalTool`, with `jobRuntimes` `cronJob`, with `messaging` `event`.',
   contributes: 'What the plugin adds beyond files: user-facing options and rules, data types, type mappings, and the model declaration it renders types with.',
   recognizes: 'Reading direction for the spec importer: how this plugin’s output is recognised in foreign code. Only what inverting `typeMappings` cannot say.',
   migratesFrom: 'Inert; accepted only so manifests published before 2026-12-23 parse. Leave it out.',
@@ -59,9 +59,10 @@ const DESCRIPTIONS: Record<string, string> = {
   'contributes.dataTypes': 'New data types the spec may reference, each with its mappings per selector.',
   'contributes.typeMappings': 'Extra mappings for types that already exist: `{ STRING: { "typescript+zod": { type: "z.string()" } } }`. A base type may be refined for a new selector, never overwritten.',
   'contributes.declarationStyles': 'Styles the user can pick for a data type. Each renders through `modelDeclaration`.',
-  'contributes.persistence': 'What the plugin stores: a scope (relational, collection, keyvalue, vector), whether one installation serves the whole project or is scoped to chosen databases, the name and library shown in the picker, and the `listTypes` a column may hold. The spec names no engine; installing the plugin picks it.',
-  'contributes.jobRuntimes': 'How the plugin runs a job of the spec, shown in the job picker. An installation is scoped to chosen jobs; `default: true` also runs every job nobody chose. The spec names no runtime; installing the plugin picks it.',
+  'contributes.persistence': 'What the plugin stores: a scope (relational, collection, keyvalue, vector), the name and library shown in the picker, and the `listTypes` a column may hold. The spec names no engine; installing the plugin picks it.',
+  'contributes.jobRuntimes': 'How the plugin runs a job of the spec, shown in the job picker. The plugin runs the cron jobs it applies to.',
   'contributes.externalTool': 'Marks the plugin as one for an external tool: the tool it is installed on, with the endpoints (by `key`) a workflow arrow may name. The tool itself is an entry of the spec with a name and a description only.',
+  'contributes.messaging': 'Marks the plugin as a broker: it writes a client into every app that sends or receives an event it applies to. `name` names the client in code (`Kafka` for `KafkaService`), `variables` are the environment variables the client reads.',
   'contributes.modelDeclaration': 'The shape of a generated model. Placeholders: {TypeName}/{typeName} in header, footer and schemaExpression; {annotations}/{name}/{type}/{optional} in fieldLine; {type} in arrayTemplate and optionalTemplate. Indentation and line breaks are literal — what you write is what is rendered.',
   'contributes.modelDeclaration.header': 'First line(s). `{TypeName}` and `{typeName}` are resolved.',
   'contributes.modelDeclaration.footer': 'Last line(s); may be empty. `{TypeName}` and `{typeName}` are resolved.',
@@ -91,7 +92,7 @@ const DESCRIPTIONS: Record<string, string> = {
   'contributes.modelDeclaration.schemaExpression': 'For `validation: schema`: the exported symbol the validation pipe receives, may use `{typeName}`/`{TypeName}`.',
   'contributes.detect': 'How an imported repo shows this plugin: one of `dependencies` named in one of the manifest `files` (`package.json`, `requirements.txt`, `pyproject.toml`). The importer then proposes it. A framework plugin says this in `runtime.detect` instead.',
   'contributes.enforcesAccess': 'Caller types (SERVICE, ROLE, AUTHENTICATED) whose connections this plugin enforces at runtime. An export refuses a service with a role or signed-in caller unless an installed plugin on it lists them here.',
-  'contributes.databaseLayout': 'Turns on the deployment graph\'s database layout (workloads[].databases, graph.databases) for the databases of these kinds that the installation reaches: all of them, or its databaseIds.',
+  'contributes.databaseLayout': 'Turns on the deployment graph\'s database layout (workloads[].databases, graph.databases) for the databases of these kinds that the plugin applies to.',
   'contributes.runtime': 'Framework plugins only: how the framework is detected and started, plus any default of its language it overrides. `findServiceRuntime` merges it with the language plugin\u2019s `languageRuntime`; infra plugins render from the result.',
   'contributes.runtime.language': 'Language of the generated code (`typescript`, `python`); picks the language plugin whose defaults apply.',
   'contributes.runtime.detect': 'How an imported repo shows this framework: a dependency name in one of the listed manifest files.',
@@ -143,6 +144,8 @@ export function pluginManifestJsonSchema(): JsonSchema {
     if (!node) throw new Error(`json-schema: no field at "${path}" to describe`);
     node.description = description;
   }
+  // A refinement zod leaves out of the schema.
+  at(schema, 'appliesTo')!.uniqueItems = true;
 
   return {
     $schema: 'http://json-schema.org/draft-07/schema#',

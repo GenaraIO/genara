@@ -1,5 +1,5 @@
 // Pure builder: the raw rows of one project in, the specification the render kernel reads out (same rules as code-generator-service).
-import { resolveInheritedFields, type Collection, type FieldConstraints, type DatabaseEngine, type DatabaseKind, type DocumentValidation, type EnumDefinition, type ProjectSpecification, type Table } from '@genara-io/model';
+import { resolveInheritedFields, type Collection, type FieldConstraints, type DatabaseEngine, type DatabaseKind, type DocumentValidation, type EnumDefinition, type PluginElement, type PluginElementType, type ProjectSpecification, type Table } from '@genara-io/model';
 
 export interface RawProjectGraph {
   id: string;
@@ -17,6 +17,7 @@ export interface RawProjectGraph {
     value: string | null;
     kind: 'plaintext' | 'secret' | 'file';
     fileName?: string | null;
+    masked: boolean;
     appliesToFutureServices: boolean;
   }[];
   variableServiceAssociations: {
@@ -220,14 +221,8 @@ export interface RawProjectGraph {
   pluginInstallations?: {
     pluginId: string;
     version: string;
-    enabled: boolean;
     config: unknown;
-    serviceIds: string[];
-    serviceConfig?: unknown;
-    refinements?: unknown;
-    cronJobIds?: unknown;
-    databaseIds?: unknown;
-    toolIds?: unknown;
+    appliesTo: { type: PluginElementType; id: string; config?: Record<string, unknown> }[];
   }[];
 }
 
@@ -253,21 +248,6 @@ const toSpecRuleSet = (r: RawRuleSet): NonNullable<ProjectSpecification['ruleSet
   constraints: readConstraintObject(r.constraints),
   ...(r.suggestFor.length ? { suggestFor: r.suggestFor } : {}),
 });
-
-const serviceConfigurationOf = (
-  raw: unknown,
-): { serviceConfiguration?: Record<string, Record<string, unknown>> } => {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-  const entries = Object.entries(raw as Record<string, unknown>).filter(
-    ([, value]) => value && typeof value === 'object' && !Array.isArray(value),
-  );
-  return entries.length === 0
-    ? {}
-    : { serviceConfiguration: Object.fromEntries(entries) as Record<string, Record<string, unknown>> };
-};
-
-const refinementsOf = (raw: unknown): { refinements?: { fieldId: string; type: string }[] } =>
-  Array.isArray(raw) && raw.length > 0 ? { refinements: raw as { fieldId: string; type: string }[] } : {};
 
 type RawField = RawProjectGraph['fields'][number];
 type InheritedCopy = RawField & { inheritedFrom: string };
@@ -297,21 +277,11 @@ function buildInheritedFields(project: RawProjectGraph): { copies: InheritedCopy
   return { copies, copyIds };
 }
 
-const expandRefinements = (raw: unknown, copyIds: Map<string, string[]>): unknown =>
-  Array.isArray(raw)
-    ? (raw as { fieldId: string; type: string }[]).flatMap((entry) => [
-        entry,
-        ...(copyIds.get(entry.fieldId) ?? []).map((fieldId) => ({ ...entry, fieldId })),
-      ])
-    : raw;
-
-const cronJobIdsOf = (raw: unknown): { cronJobIds?: string[] } =>
-  Array.isArray(raw) && raw.length > 0 ? { cronJobIds: raw as string[] } : {};
-
-const pickToolIds = (raw: unknown): { toolIds?: string[] } => (Array.isArray(raw) && raw.length > 0 ? { toolIds: raw as string[] } : {});
-
-const pickDatabaseIds = (raw: unknown): { databaseIds?: string[] } =>
-  Array.isArray(raw) && raw.length > 0 ? { databaseIds: raw as string[] } : {};
+// A refined field refines its inherited copies as well.
+const buildAppliesTo = (elements: NonNullable<RawProjectGraph['pluginInstallations']>[number]['appliesTo'], copyIds: Map<string, string[]>): PluginElement[] =>
+  elements.flatMap(({ type, id, config }) =>
+    [id, ...(type === 'field' ? (copyIds.get(id) ?? []) : [])].map((elementId) => ({ type, id: elementId, ...(config ? { configuration: config } : {}) })),
+  );
 
 const ENDPOINT_PARAMETER_FIELDS = [
   'queryParamDatatypeId',
@@ -652,14 +622,8 @@ export function buildProjectSpecification(
     plugins: (project.pluginInstallations ?? []).map((installation) => ({
       id: installation.pluginId,
       version: installation.version,
-      enabled: installation.enabled,
       configuration: (installation.config ?? {}) as Record<string, unknown>,
-      serviceIds: installation.serviceIds,
-      ...serviceConfigurationOf(installation.serviceConfig),
-      ...refinementsOf(expandRefinements(installation.refinements, inheritance.copyIds)),
-      ...cronJobIdsOf(installation.cronJobIds),
-      ...pickDatabaseIds(installation.databaseIds),
-      ...pickToolIds(installation.toolIds),
+      appliesTo: buildAppliesTo(installation.appliesTo, inheritance.copyIds),
     })),
   };
   return spec;

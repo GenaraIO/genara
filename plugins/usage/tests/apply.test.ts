@@ -28,7 +28,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 test('adds the spec to every app of genara/commander and changes nothing else', async () => {
   const [before, after] = [await render(base), await render()];
-  const changed = after.list().filter((path) => after.read(path) !== before.read(path)).sort();
+  const changed = after.list().filter((path) => !path.startsWith('.genara/') && after.read(path) !== before.read(path)).sort();
   expect(changed).toEqual(APPS.flatMap((app) => [`${app}/package.json`, `${app}/src/program.ts`, `${app}/src/usage.ts`, `${app}/tests/usage.test.ts`]));
   const program = after.read('services/tool-cli/src/program.ts')!;
   expect(program).toContain('  setup(program);\n  addUsageSpec(program);\n  return program;');

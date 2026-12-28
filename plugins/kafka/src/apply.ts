@@ -1,4 +1,4 @@
-import { buildAppUnits, definePlugin, inScope, type PluginContext, referenceOf } from '@genara-io/plugin-sdk';
+import { buildAppUnits, definePlugin, type PluginContext } from '@genara-io/plugin-sdk';
 import type { App, Framework } from './app.js';
 import { addVariables } from './env.js';
 import { fastapi } from './fastapi.js';
@@ -21,12 +21,10 @@ async function findFramework(ctx: PluginContext, app: App): Promise<Framework | 
 
 export default definePlugin({
   async apply(ctx) {
-    const scope = referenceOf(ctx, 'genara/kafka')?.serviceIds;
     const unknown: string[] = [];
     for (const unit of buildAppUnits(ctx)) {
-      if (!inScope(unit, scope)) continue;
       // An app takes the events of every service in it: a group publishes and consumes what its services do.
-      const app: App = { unit, events: listAppEvents(ctx.specData, unit.serviceIds) };
+      const app: App = { unit, events: listAppEvents(ctx, unit.serviceIds) };
       // Nothing to send and nothing to read: a client would be a file to take out again.
       if (app.events.published.length === 0 && app.events.consumed.length === 0) continue;
       const framework = await findFramework(ctx, app);

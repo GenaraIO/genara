@@ -91,7 +91,7 @@ async function updateTool(project: ProjectRow, id: string, request: ApiRequest):
 export async function readToolCanDelete(project: ProjectRow, id: string): Promise<CanDelete> {
   const [connected, installed] = await Promise.all([
     findConnectionGroups(project.id, [id]),
-    getDb().pluginInstallation.findMany({ where: { project_id: project.id, plugin_installation_tool: { some: { external_tool_id: id } } }, select: { id: true, plugin_id: true } }),
+    getDb().pluginInstallation.findMany({ where: { project_id: project.id, plugin_installation_element: { some: { element_type: 'externalTool', element_id: id } } }, select: { id: true, plugin_id: true } }),
   ]);
   return buildCanDelete([
     ...connected,

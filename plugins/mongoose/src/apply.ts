@@ -1,4 +1,4 @@
-import { applyModuleRegistration, type AppUnit, buildAppUnits, buildDatabaseFiles, databaseLayout, definePlugin, inScope, inUnit, type PluginContext, referenceOf } from '@genara-io/plugin-sdk';
+import { appliesToUnit, applyModuleRegistration, type AppUnit, buildAppUnits, buildDatabaseFiles, databaseLayout, definePlugin, inUnit, type PluginContext } from '@genara-io/plugin-sdk';
 import type { Collection } from '@genara-io/model';
 import type { Enums } from './enums.js';
 import { moduleFile, pascal, schemaFile, type ModelNames } from './schema.js';
@@ -52,9 +52,6 @@ async function addEnvKeys(ctx: PluginContext, unit: AppUnit, keys: string[]): Pr
 
 export default definePlugin({
   async apply(ctx) {
-    const own = referenceOf(ctx, 'genara/mongoose');
-    // Without a scope of its own it follows genara/nestjs: a service of another framework has no app to join.
-    const scope = own?.serviceIds?.length ? own.serviceIds : referenceOf(ctx, 'genara/nestjs')?.serviceIds;
     // Only the databases this installation was chosen for; without a choice it serves every collection database.
     const layout = databaseLayout(ctx.specData, 'genara/mongoose').filter((database) => (database.kind ?? (database.engine === 'mongodb' ? 'collection' : 'relational')) === 'collection');
     const scoped = new Set(layout.map((database) => database.id));
@@ -62,7 +59,7 @@ export default definePlugin({
     const groups = buildDatabaseFiles(ctx, MONGODB, 'collection');
     const units = buildAppUnits(ctx);
     for (const unit of units) {
-      if (!inScope(unit, scope)) continue;
+      if (!appliesToUnit(ctx, 'genara/mongoose', unit)) continue;
       if (!(await ctx.workspace.exists(inUnit(unit, 'package.json')))) throw new Error(`genara/nestjs left no ${inUnit(unit, 'package.json')}`);
 
       // An app reaches every database one of its services reaches; the whole project as one app holds every one.

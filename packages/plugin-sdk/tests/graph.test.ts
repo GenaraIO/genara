@@ -10,7 +10,7 @@ function ctxWith(specData: Partial<ProjectSpecification>): PluginContext {
   return {
     specData: { name: 'p', slug: 'p', ...specData } as ProjectSpecification,
     config: { options: {}, rules: {} },
-    serviceConfig: {},
+    configFor: () => ({ options: {}, rules: {} }),
     plugins: { has: () => false, get: () => undefined, all: () => [] },
     workspace: {} as PluginContext['workspace'],
     spec: {} as PluginContext['spec'],

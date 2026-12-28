@@ -1,6 +1,7 @@
 import type { PluginContext } from './context.js';
 import type { DatabaseFile } from './apps.js';
 import { databaseLayout, type PhysicalResource } from './databases.js';
+import { listElements } from './elements.js';
 import { rendersService } from './service-runtime.js';
 
 const ALEMBIC = 'genara/alembic';
@@ -11,27 +12,26 @@ type ScopeContext = Pick<PluginContext, 'specData' | 'plugins'>;
 
 const isRelational = (database: PhysicalResource): boolean => (database.kind ?? (database.engine === 'mongodb' ? 'collection' : 'relational')) === 'relational';
 
-/**
- * The relational databases a migration plugin other than Prisma (genara/alembic, genara/goose) migrates; genara/postgresql writes no SQL for them.
- * Unscoped, a database a service uses through genara/prisma stays with genara/postgresql. A `databaseIds` scope that names such a database fails the export.
- */
-export function pickMigratedDatabases(ctx: ScopeContext, pluginId: string): PhysicalResource[] {
-  if (!ctx.plugins.has(pluginId)) return [];
-  const relational = databaseLayout(ctx.specData, pluginId).filter(isRelational);
-  const listPrismaUsers = (database: PhysicalResource): string[] =>
-    database.services.filter((member) => rendersService(ctx, PRISMA, member.serviceId)).map((member) => member.name);
-  const scoped = (ctx.specData.plugins?.find((entry) => entry.id === pluginId)?.databaseIds?.length ?? 0) > 0;
-  if (!scoped) return relational.filter((database) => listPrismaUsers(database).length === 0);
-  for (const database of relational) {
-    const users = listPrismaUsers(database);
-    if (users.length > 0) {
-      throw new Error(
-        `${pluginId} is scoped to the database ${database.name}, but ${PRISMA} serves it to ${users.join(', ')} and needs its Prisma schema. Take ${database.name} out of the scope, or render those services without Prisma.`,
-      );
-    }
-  }
-  return relational;
+/** The relational databases a migration plugin applies to, each with the services that use it through genara/prisma. */
+function listChosen(ctx: ScopeContext, pluginId: string): { database: PhysicalResource; prismaServices: string[] }[] {
+  const chosen = new Set(ctx.plugins.has(pluginId) ? listElements(ctx, pluginId, 'database') : []);
+  return databaseLayout(ctx.specData)
+    .filter((database) => chosen.has(database.id) && isRelational(database))
+    .map((database) => ({ database, prismaServices: database.services.filter((member) => rendersService(ctx, PRISMA, member.serviceId)).map((member) => member.name) }));
 }
+
+/**
+ * The databases a migration plugin other than Prisma (genara/alembic, genara/goose) migrates; genara/postgresql writes no SQL for them.
+ * One a service uses through genara/prisma stays with Prisma, whose client needs its own schema.
+ */
+export const pickMigratedDatabases = (ctx: ScopeContext, pluginId: string): PhysicalResource[] =>
+  listChosen(ctx, pluginId).flatMap(({ database, prismaServices }) => (prismaServices.length === 0 ? [database] : []));
+
+/** A line per database a migration plugin applies to and leaves to Prisma, for its log. */
+export const describePrismaDatabases = (ctx: ScopeContext, pluginId: string): string[] =>
+  listChosen(ctx, pluginId).flatMap(({ database, prismaServices }) =>
+    prismaServices.length === 0 ? [] : [`${database.name}: ${PRISMA} migrates it for ${prismaServices.join(', ')}, so ${pluginId} writes nothing for it; take the database out of ${pluginId}`],
+  );
 
 /** The files of a database plugin without the databases genara/alembic or genara/goose migrate: each of those stays a database of its own. */
 export function pruneMigratedDatabases(ctx: ScopeContext, files: DatabaseFile[]): DatabaseFile[] {

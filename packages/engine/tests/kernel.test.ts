@@ -16,6 +16,7 @@ const manifest = (partial: Partial<PluginManifestV2> & { id: string }): PluginMa
     engines: { genara: '^2.0.0' },
     main: 'dist/plugin.js',
     target: 'project',
+    appliesTo: ['service'],
     ...partial,
   });
 
@@ -42,9 +43,18 @@ const extender = plugin(
   { dependencies: { 'genara/base': '^1.0.0' } },
 );
 
-import type { ProjectSpecification } from '@genara-io/model';
+import type { PluginReference, ProjectSpecification } from '@genara-io/model';
 
 const emptySpec = {} as ProjectSpecification;
+const specWith = (...plugins: PluginReference[]) => ({ plugins }) as unknown as ProjectSpecification;
+/** The entry of a plugin in a spec that applies to these services. */
+const install = (id: string, version: string, serviceIds: string[] = [], extra: Partial<PluginReference> = {}): PluginReference => ({
+  id,
+  version,
+  configuration: {},
+  appliesTo: serviceIds.map((serviceId) => ({ type: 'service', id: serviceId })),
+  ...extra,
+});
 
 const pluginFiles = (rendered: { path: string }[]): string[] => rendered.map((file) => file.path);
 const stack = (plugins: LoadedPlugin[]) => ({
@@ -188,7 +198,7 @@ describe('applyStack', () => {
       plugins: [perService],
       services: [{ id: 'alpha' }, { id: 'beta' }],
       spec: stubSpec(),
-      specData: emptySpec,
+      specData: specWith(install(perService.manifest.id, '1.0.0', ['beta', 'alpha'])),
     });
     expect(pluginFiles(result.rendered)).toEqual([
       'services/alpha/marker.txt',
@@ -205,53 +215,21 @@ describe('applyStack', () => {
       { target: 'service' },
     );
 
-  it('runs a scoped service plugin only on the services it is installed for', async () => {
-    const result = await applyStack({
-      plugins: [markerPerService('genara/scoped')],
-      services: [{ id: 'alpha' }, { id: 'beta' }, { id: 'gamma' }],
-      serviceScope: { 'genara/scoped': ['alpha', 'gamma'] },
-      spec: stubSpec(),
-      specData: emptySpec,
-    });
-    expect(pluginFiles(result.rendered)).toEqual([
-      'services/alpha/genara/scoped.txt',
-      'services/gamma/genara/scoped.txt',
-    ]);
+  it('runs a service plugin only for the services it applies to', async () => {
+    const run = (serviceIds: string[]) =>
+      applyStack({
+        plugins: [markerPerService('genara/chosen')],
+        services: [{ id: 'alpha' }, { id: 'beta' }, { id: 'gamma' }],
+        spec: stubSpec(),
+        specData: specWith(install('genara/chosen', '1.0.0', serviceIds)),
+      });
+    expect(pluginFiles((await run(['alpha', 'gamma'])).rendered)).toEqual(['services/alpha/genara/chosen.txt', 'services/gamma/genara/chosen.txt']);
+    const none = await run([]);
+    expect([none.ordered, none.rendered, none.errors]).toEqual([['genara/chosen'], [], []]);
   });
 
-  // The column's own default: PluginInstallation.serviceIds starts empty and means "all".
-  it('treats an empty scope as every service', async () => {
-    const result = await applyStack({
-      plugins: [markerPerService('genara/unscoped')],
-      services: [{ id: 'alpha' }, { id: 'beta' }],
-      serviceScope: { 'genara/unscoped': [] },
-      spec: stubSpec(),
-      specData: emptySpec,
-    });
-    expect(pluginFiles(result.rendered)).toHaveLength(2);
-  });
-
-  it('leaves a scoped-out service plugin in the order without running it', async () => {
-    const result = await applyStack({
-      plugins: [markerPerService('genara/elsewhere')],
-      services: [{ id: 'alpha' }],
-      serviceScope: { 'genara/elsewhere': ['beta'] },
-      spec: stubSpec(),
-      specData: emptySpec,
-    });
-    expect(result.ordered).toEqual(['genara/elsewhere']);
-    expect(pluginFiles(result.rendered)).toEqual([]);
-    expect(result.errors).toEqual([]);
-  });
-
-  it('ignores a scope on a project-target plugin', async () => {
-    const result = await applyStack({
-      plugins: [base],
-      services: [{ id: 'alpha' }],
-      serviceScope: { 'genara/base': ['beta'] },
-      spec: stubSpec(),
-      specData: emptySpec,
-    });
+  it('runs a project-target plugin once, whatever it applies to', async () => {
+    const result = await applyStack({ plugins: [base], services: [{ id: 'alpha' }], spec: stubSpec(), specData: specWith(install('genara/base', '1.0.0')) });
     expect(pluginFiles(result.rendered)).toContain('OVERVIEW.md');
   });
 
@@ -266,80 +244,47 @@ describe('applyStack', () => {
       },
       { target: 'service', ...replicasOption },
     );
-  const specWith = (plugins: unknown[]) => ({ plugins } as unknown as ProjectSpecification);
+
+  const stored = (replicas: number) => ({ options: { replicas } });
+  const sized = (project: number, own: Record<string, number>, ids = ['alpha', 'beta']) =>
+    specWith({
+      id: 'genara/sized',
+      version: '1.0.0',
+      configuration: stored(project),
+      appliesTo: ids.map((id) => ({ type: 'service' as const, id, ...(own[id] === undefined ? {} : { configuration: stored(own[id]) }) })),
+    });
 
   it('reads the project config from the spec reference and layers the service override on top', async () => {
     const seen: Record<string, unknown> = {};
-    await applyStack({
-      plugins: [replicasSeen('genara/sized', seen)],
-      services: [{ id: 'alpha' }, { id: 'beta' }],
-      spec: stubSpec(),
-      specData: specWith([
-        {
-          id: 'genara/sized',
-          version: '1.0.0',
-          enabled: true,
-          configuration: { options: { replicas: 2 } },
-          serviceIds: [],
-          serviceConfiguration: { beta: { options: { replicas: 5 } } },
-        },
-      ]),
-    });
+    await applyStack({ plugins: [replicasSeen('genara/sized', seen)], services: [{ id: 'alpha' }, { id: 'beta' }], spec: stubSpec(), specData: sized(2, { beta: 5 }) });
     expect(seen).toEqual({ alpha: 2, beta: 5 });
   });
 
-  it('falls back to manifest defaults without a reference, and lets an explicit config win over one', async () => {
+  it('falls back to the manifest defaults, and lets an explicit config win over the reference', async () => {
     const defaults: Record<string, unknown> = {};
-    await applyStack({
-      plugins: [replicasSeen('genara/sized', defaults)],
-      services: [{ id: 'alpha' }],
-      spec: stubSpec(),
-      specData: emptySpec,
-    });
+    const services = [{ id: 'alpha' }];
+    await applyStack({ plugins: [replicasSeen('genara/sized', defaults)], services, spec: stubSpec(), specData: specWith(install('genara/sized', '1.0.0', ['alpha'])) });
     expect(defaults).toEqual({ alpha: 1 });
 
     const explicit: Record<string, unknown> = {};
     const loaded = replicasSeen('genara/sized', explicit);
-    await applyStack({
-      plugins: [{ ...loaded, config: { options: { replicas: 7 } } }],
-      services: [{ id: 'alpha' }],
-      spec: stubSpec(),
-      specData: specWith([
-        { id: 'genara/sized', version: '1.0.0', enabled: true, configuration: { options: { replicas: 2 } }, serviceIds: [] },
-      ]),
-    });
+    await applyStack({ plugins: [{ ...loaded, config: stored(7) }], services, spec: stubSpec(), specData: sized(2, {}, ['alpha']) });
     expect(explicit).toEqual({ alpha: 7 });
   });
 
-  it('gives a project-target plugin the reference config, and every service\'s resolved one beside it', async () => {
+  it("gives a project-target plugin the reference config, and the one of an element on request", async () => {
     const seen: Record<string, unknown> = {};
-    await applyStack({
-      plugins: [
-        plugin(
-          'genara/sized',
-          async (ctx) => {
-            seen.project = ctx.config.options.replicas;
-            seen.perService = Object.fromEntries(
-              Object.entries(ctx.serviceConfig).map(([id, config]) => [id, config.options.replicas]),
-            );
-          },
-          replicasOption,
-        ),
-      ],
-      services: [{ id: 'alpha' }, { id: 'beta' }],
-      spec: stubSpec(),
-      specData: specWith([
-        {
-          id: 'genara/sized',
-          version: '1.0.0',
-          enabled: true,
-          configuration: { options: { replicas: 3 } },
-          serviceIds: [],
-          serviceConfiguration: { alpha: { options: { replicas: 9 } } },
-        },
-      ]),
-    });
-    expect(seen).toEqual({ project: 3, perService: { alpha: 9, beta: 3 } });
+    const reader = plugin(
+      'genara/sized',
+      async (ctx) => {
+        seen.project = ctx.config.options.replicas;
+        for (const id of ['alpha', 'beta']) seen[id] = ctx.configFor('service', id).options.replicas;
+        seen.event = ctx.configFor('event', 'alpha').options.replicas;
+      },
+      replicasOption,
+    );
+    await applyStack({ plugins: [reader], services: [{ id: 'alpha' }, { id: 'beta' }], spec: stubSpec(), specData: sized(3, { alpha: 9 }) });
+    expect(seen).toEqual({ project: 3, alpha: 9, beta: 3, event: 3 });
   });
 
   it('aborts the stack when a plugin throws', async () => {
@@ -534,6 +479,7 @@ describe('ctx.log', () => {
   it('collects it once per service for a service-target plugin', async () => {
     const result = await applyStack({
       ...stack([logger('genara/s', { target: 'service' })]),
+      specData: specWith(install('genara/s', '1.0.0', ['svc-a', 'svc-b'])),
       services: [{ id: 'svc-a' }, { id: 'svc-b' }],
     });
 

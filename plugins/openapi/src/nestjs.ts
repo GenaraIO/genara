@@ -1,4 +1,5 @@
-import { applyBootstrap, type AppUnit, HELPERS, inUnit, type PluginContext, readElements } from '@genara-io/plugin-sdk';
+import { applyBootstrap, type AppUnit, HELPERS, inUnit, type PluginContext, readElements, resolveDataType, resolveServiceEndpoints } from '@genara-io/plugin-sdk';
+import { kebabCase } from '@genara-io/genarajs';
 import { addImport } from './add-import.js';
 import { decorateControllers } from './decorate.js';
 import type { App } from './edit.js';
@@ -64,9 +65,25 @@ ${tags.map((tag) => `    .addTag(${JSON.stringify(tag)})\n`).join('')}${isChecke
 `;
 }
 
-/** The types that are no class: at runtime nothing is left of them, so the document cannot show their fields. */
+/** The files of the types in the document: those of the routes and all types inside them. */
+function listDocumentedFiles(ctx: PluginContext, unit: AppUnit): Set<string> {
+  const found = new Set<string>();
+  const files = new Set<string>();
+  const open = unit.serviceIds.flatMap((id) => resolveServiceEndpoints(ctx.specData, id)).flatMap(({ inputs, success, others }) => [...Object.values(inputs), success?.dataType, ...others.map(({ dataType }) => dataType)]);
+  while (open.length > 0) {
+    const type = open.pop();
+    if (type === undefined || type.isPredefined || found.has(type.id)) continue;
+    found.add(type.id);
+    files.add(inUnit(unit, `src/dto/${kebabCase(type.name)().toString()}.dto.ts`));
+    open.push(...type.fields.map(({ dataTypeId }) => resolveDataType(ctx.specData, dataTypeId)));
+  }
+  return files;
+}
+
+/** The types of the document that are no class: at runtime nothing is left of them, so it cannot show their fields. */
 async function listTypesWithoutClass(ctx: PluginContext, unit: AppUnit): Promise<string[]> {
-  const paths = (await ctx.workspace.list(inUnit(unit, 'src/dto'))).filter((path) => path.endsWith('.dto.ts')).sort();
+  const documented = listDocumentedFiles(ctx, unit);
+  const paths = (await ctx.workspace.list(inUnit(unit, 'src/dto'))).filter((path) => documented.has(path)).sort();
   const names = await Promise.all(
     paths.map(async (path) => {
       const elements = readElements((await ctx.workspace.read(path)) ?? '');

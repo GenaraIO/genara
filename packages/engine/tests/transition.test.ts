@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { ProjectSpecification } from '@genara-io/model';
+import type { PluginReference, ProjectSpecification } from '@genara-io/model';
 import { pluginManifestV2Schema, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import type { PluginModule } from '@genara-io/plugin-sdk';
 import { applyStack, type LoadedPlugin } from '../src/kernel/apply';
@@ -24,6 +24,15 @@ const loaded = (id: string, module: PluginModule, partial: Partial<PluginManifes
     ...partial,
   }),
   module,
+});
+
+/** The entry of a plugin in a spec that applies to these services. */
+const install = (id: string, version: string, serviceIds: string[] = [], extra: Partial<PluginReference> = {}): PluginReference => ({
+  id,
+  version,
+  configuration: {},
+  appliesTo: serviceIds.map((serviceId) => ({ type: 'service', id: serviceId })),
+  ...extra,
 });
 
 const now = { name: 'p', slug: 'p', services: { a: { name: 'a' }, b: { name: 'b' } } } as unknown as ProjectSpecification;
@@ -54,15 +63,18 @@ describe('transitionStack', () => {
     expect((await transitionStack(input([migrations], now))).files.map((file) => file.path)).toEqual(['migrations/step.sql']);
   });
 
-  it('runs a service plugin per service in its scope, files sorted', async () => {
+  it('runs a service plugin per service it applies to, files sorted', async () => {
     const perService = loaded(
       'genara/svc',
       { apply: () => undefined, transition: (ctx) => ctx.workspace.write(`migrations/${ctx.serviceId}.sql`, 'x') },
-      { target: 'service' },
+      { target: 'service', appliesTo: ['service'] },
     );
-    expect((await transitionStack(input([perService]))).files.map((file) => file.path)).toEqual(['migrations/a.sql', 'migrations/b.sql']);
-    const scoped = { ...input([perService]), serviceScope: { 'genara/svc': ['b'] } };
-    expect((await transitionStack(scoped)).files.map((file) => file.path)).toEqual(['migrations/b.sql']);
+    const pathsFor = async (serviceIds: string[]) => {
+      const specData = { ...now, plugins: [install('genara/svc', '1.0.0', serviceIds)] };
+      return (await transitionStack({ ...input([perService]), specData })).files.map((file) => file.path);
+    };
+    expect(await pathsFor(['b', 'a'])).toEqual(['migrations/a.sql', 'migrations/b.sql']);
+    expect(await pathsFor(['b'])).toEqual(['migrations/b.sql']);
   });
 
   it('refuses a file outside appendPaths, a second write of one path, a throw and a broken stack', async () => {
@@ -92,8 +104,8 @@ describe('render and appendPaths', () => {
 });
 
 describe('transitionProject', () => {
-  const pinned = (version: string) =>
-    ({ ...now, plugins: [{ id: 'genara/migrations', version, enabled: true, serviceIds: [] }] }) as unknown as ProjectSpecification;
+  const pinned = (version: string): ProjectSpecification =>
+    ({ ...now, plugins: [install('genara/migrations', version)] });
 
   it('runs the stack the new spec pins over its generatable services', async () => {
     const result = await transitionProject({ before: null, specData: pinned('1.0.0'), plugins: [migrations] });
@@ -106,9 +118,9 @@ describe('transitionProject', () => {
     const svc = loaded(
       'genara/svc',
       { apply: () => undefined, transition: (ctx) => ctx.workspace.write(`migrations/${ctx.serviceId}.sql`, 'x') },
-      { target: 'service' },
+      { target: 'service', appliesTo: ['service'] },
     );
-    const specData = { ...now, plugins: [{ id: 'genara/svc', version: '1.0.0', enabled: true, serviceIds: [] }] } as unknown as ProjectSpecification;
+    const specData = { ...now, plugins: [install('genara/svc', '1.0.0', ['a', 'b'])] };
     const result = await transitionProject({ before: now, specData, plugins: [svc], serviceIds: ['b'] });
     expect([result.serviceIds, result.files.map((file) => file.path)]).toEqual([['b'], ['migrations/b.sql']]);
   });

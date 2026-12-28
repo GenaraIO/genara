@@ -31,6 +31,7 @@ const base = {
   vendor: 'Genara',
   engines: { genara: '^2.0.0' },
   main: 'src/apply.ts',
+  appliesTo: ['service'],
 };
 
 const declarative = {
@@ -38,7 +39,7 @@ const declarative = {
   $schema: '../../libraries/plugin-sdk/schema/plugin-manifest.schema.json',
   category: 'validation',
   docsUrl: 'https://zod.dev/',
-  engines: { genara: '^2.0.0', spec: '^8.0.0' },
+  engines: { genara: '^2.0.0', spec: '^14.0.0' },
   ownedPaths: [],
   dependencies: { 'genara/nestjs-service': '^1.0.0' },
   extends: {},
@@ -101,6 +102,8 @@ describe('plugin-manifest.schema.json', () => {
           modelDeclaration: { ...declarative.contributes.modelDeclaration, preview: {} },
         },
       },
+      'appliesTo names an unknown type': { ...base, appliesTo: ['service', 'team'] },
+      'appliesTo repeats a type': { ...base, appliesTo: ['service', 'service'] },
       'target is neither project nor service': { ...base, target: 'library' },
       'option kind unknown': {
         ...base,

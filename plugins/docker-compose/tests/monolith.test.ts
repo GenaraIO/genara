@@ -83,7 +83,7 @@ const buildStack = (specData: ProjectSpecification, persistence: Persistence[] =
     specData: {
       ...specData,
       workloads: workloadsOf([{ name: 'app', serviceIds: Object.keys(specData.services ?? {}) }]),
-      plugins: [...((specData as { plugins?: unknown[] }).plugins ?? []), { id: 'genara/nestjs', version: '0.7.0', enabled: true, configuration: { options: {}, rules: {} }, serviceIds: [] }],
+      plugins: [...((specData as { plugins?: unknown[] }).plugins ?? []), { id: 'genara/nestjs', version: '0.7.0', configuration: { options: {}, rules: {} } }],
     } as ProjectSpecification,
   };
 };
@@ -178,7 +178,7 @@ describe('genara/docker-compose with a group of every service', () => {
     const stack = buildStack(withDatabase(buildSpec(), 'svc-api', 'billing-api'), ['postgres']);
     const off = { options: { migrations: false } as never };
     stack.plugins = stack.plugins.map((plugin) => (plugin.manifest.id === 'genara/prisma' ? { ...plugin, config: off } : plugin));
-    stack.specData = { ...stack.specData, plugins: [...((stack.specData as { plugins?: unknown[] }).plugins ?? []), { id: 'genara/prisma', version: '4.18.0', enabled: true, configuration: { ...off, rules: {} }, serviceIds: [] }] } as ProjectSpecification;
+    stack.specData = { ...stack.specData, plugins: [...((stack.specData as { plugins?: unknown[] }).plugins ?? []), { id: 'genara/prisma', version: '4.18.0', configuration: { ...off, rules: {} } }] } as ProjectSpecification;
     const store = new MemoryStore();
     expect((await runStack(store, stack)).errors).toEqual([]);
     const migrate = sections(store.read(FILE)!, 'migrate-billing-api');
@@ -239,7 +239,7 @@ describe('genara/docker-compose with a group of every service', () => {
     const ids = Object.keys(specData.databases ?? {});
     const store = new MemoryStore();
     const stack = buildStack(specData, ['sqlite-files']);
-    const reference = { id: 'genara/sqlite', version: '0.1.0', enabled: true, configuration: { options: { groups: [{ name: 'main', databaseIds: ids }] }, rules: {} }, serviceIds: [] };
+    const reference = { id: 'genara/sqlite', version: '0.1.0', configuration: { options: { groups: [{ name: 'main', databaseIds: ids }] }, rules: {} } };
     stack.specData = { ...stack.specData, plugins: [...((stack.specData as { plugins?: unknown[] }).plugins ?? []), reference] } as ProjectSpecification;
     expect((await runStack(store, stack)).errors).toEqual([]);
     const compose = store.read(FILE)!;
@@ -251,7 +251,7 @@ describe('genara/docker-compose with a group of every service', () => {
 
   it('creates one database and one URL per group of genara/postgresql', async () => {
     const spec = withDatabase(withDatabase(buildSpec(), 'svc-api', 'billing-api', 'read'), 'svc-api', 'order-db');
-    spec.plugins = [{ id: 'genara/postgresql', version: '2.17.0', enabled: true, configuration: { options: { groups: [{ name: 'shop', databaseIds: ['db-billing-api', 'db-order-db'] }] }, rules: {} }, serviceIds: [] }] as never;
+    spec.plugins = [{ id: 'genara/postgresql', version: '2.17.0', configuration: { options: { groups: [{ name: 'shop', databaseIds: ['db-billing-api', 'db-order-db'] }] }, rules: {} } }] as never;
     const compose = (await render(spec, ['postgres'])).read(FILE)!;
     expect(compose).toContain('    content: |\n      CREATE DATABASE "shop";\n');
     expect(sections(compose, 'app')).toContain('      SHOP_DATABASE_URL: "postgresql://app:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/shop"');

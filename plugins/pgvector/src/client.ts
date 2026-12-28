@@ -1,17 +1,14 @@
-import { applyModuleRegistration, buildAppUnits, buildGraph, HELPERS, inScope, inUnit, type PluginContext, referenceOf, selectTools } from '@genara-io/plugin-sdk';
+import { appliesToUnit, applyModuleRegistration, buildAppUnits, buildGraph, HELPERS, inUnit, type PluginContext, selectTools } from '@genara-io/plugin-sdk';
 import { PG_VERSION, PGVECTOR, clientService, envBlock, envPrefix, readVectorSettings } from './client-files.js';
 
 /** For every NestJS app whose services draw an arrow into a pgvector tool: a typed client per tool, registered in the app module. */
 export async function writeClients(ctx: PluginContext): Promise<void> {
-  const own = referenceOf(ctx, PGVECTOR);
-  // Without a scope of its own it follows genara/nestjs: a service of another framework has no app to join.
-  const scope = own?.serviceIds?.length ? own.serviceIds : referenceOf(ctx, 'genara/nestjs')?.serviceIds;
   const tools = new Set(selectTools(ctx.specData, PGVECTOR).map((tool) => tool.name));
   const edges = buildGraph(ctx).toolEdges;
   const names = new Map(Object.values(ctx.specData.services ?? {}).map((service) => [service.id!, service.name]));
   const settings = readVectorSettings(ctx.config.options);
   for (const unit of buildAppUnits(ctx)) {
-    if (!inScope(unit, scope)) continue;
+    if (!appliesToUnit(ctx, PGVECTOR, unit)) continue;
     const members = new Set(unit.serviceIds.map((id) => names.get(id)));
     const reached = [...new Set(edges.filter((edge) => edge.fromKind === 'service' && members.has(edge.from) && tools.has(edge.to)).map((edge) => edge.to))].sort();
     if (reached.length === 0) continue;

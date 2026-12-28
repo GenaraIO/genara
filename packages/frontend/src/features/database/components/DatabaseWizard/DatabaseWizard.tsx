@@ -6,9 +6,9 @@ import { Modal, Textbox, WipBadge, useModalContext } from "@/components/ui";
 import { databaseKindSchema, documentValidationSchema, type DatabaseKind, type DocumentValidation, type ResourceBody, type ResourceResponse } from "@core/schemas/resource";
 import { toast } from "@/store/toastStore";
 import { apiErrorMessage, apiFieldErrors } from "@/utils/apiError";
-import { EngineIcon, usePluginMutations, usePlugins, type Plugin } from "@/features/plugin";
+import { EngineIcon, usePluginMutations, usePlugins } from "@/features/plugin";
 import { KINDS, kindInfo, type KindInfo } from "../../kinds";
-import { UPCOMING_ENGINES, buildEngineBinding, collectEngines, isUpcoming, type EngineOffer, type UpcomingEngine } from "../../engines";
+import { UPCOMING_ENGINES, collectEngines, isUpcoming, planEngineUpdates, type EngineOffer, type UpcomingEngine } from "../../engines";
 import { useResourceMutations } from "../../hooks";
 import KindMark from "../KindMark/KindMark";
 import ValidationChoice from "../ValidationChoice/ValidationChoice";
@@ -64,11 +64,10 @@ export default function DatabaseWizard({ projectId, onClose, onCreated }: Props)
   const choiceName = engine?.name ?? info.name;
 
   const bindEngine = async (offer: EngineOffer, databaseId: string) => {
-    const plugin = plugins.data?.find((entry: Plugin) => entry.manifest.id === offer.pluginId);
-    const patch = plugin && buildEngineBinding(plugin, offer, databaseId);
-    if (!patch) return;
     try {
-      await updatePlugin.mutateAsync({ pluginId: offer.pluginId, data: patch });
+      // Read anew: a plugin that has all databases of the kind took this one the moment it was created.
+      const { data = [] } = await plugins.refetch({ throwOnError: true });
+      for (const update of planEngineUpdates(data, offer, databaseId)) await updatePlugin.mutateAsync(update);
     } catch (e) {
       toast.error(apiErrorMessage(e, "ERR_CLIENT_DATABASE_ENGINE_FAILED"));
     }

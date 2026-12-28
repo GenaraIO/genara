@@ -41,9 +41,10 @@ test('the spellings before commander 0.15.0 still work, unlisted in help', async
     ['model', 'tables', 'create', '--project', 'p', '--database-id=lib', '--name', 'books', '--columns', '{"id":"c1","name":"id","type":"uuid","primaryKey":true}'],
     ['install', 'genara/prisma', '--project', 'p', '--service-ids', 'app', '--database-ids', 'lib'],
   ]);
-  expect(seen.map((request) => request.body)).toEqual([
+  expect(seen.flatMap((request) => (request.body ? [request.body] : []))).toEqual([
     expect.objectContaining({ name: 'charge', serviceId: 'app' }),
     expect.objectContaining({ databaseId: 'lib', name: 'books' }),
-    expect.objectContaining({ serviceIds: ['app'], databaseIds: ['lib'] }),
+    {},
+    { appliesTo: [{ type: 'service', id: 'app' }, { type: 'database', id: 'lib' }] },
   ]);
 });

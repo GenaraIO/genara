@@ -18,5 +18,8 @@
   "saving": "Saving…",
   "creating": "Creating…",
   "saveChanges": "Save changes",
-  "create": "Create event"
+  "create": "Create event",
+  "plugins.title": "Transport",
+  "plugins.subtitle": "What carries the event. Every connected service gets the matching client.",
+  "plugins.none": "The catalog has no plugin for events right now."
 }

@@ -52,8 +52,8 @@ const withTools = (options: { valkey?: Record<string, unknown>; pgvector?: Recor
     options.installed === false
       ? []
       : [
-          { id: 'genara/valkey', version: '0.1.0', enabled: true, configuration: { options: options.valkey ?? {} }, serviceIds: [], toolIds: ['t-cache'] },
-          { id: 'genara/pgvector', version: '0.1.0', enabled: true, configuration: { options: options.pgvector ?? {} }, serviceIds: [], toolIds: ['t-vectors'] },
+          { id: 'genara/valkey', version: '0.1.0', configuration: { options: options.valkey ?? {} }, appliesTo: [{ type: 'externalTool', id: 't-cache' }] },
+          { id: 'genara/pgvector', version: '0.1.0', configuration: { options: options.pgvector ?? {} }, appliesTo: [{ type: 'externalTool', id: 't-vectors' }] },
         ];
   return specData as unknown as ProjectSpecification;
 };

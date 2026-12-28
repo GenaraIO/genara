@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/sqlite',
-  version: '0.9.0',
+  version: '0.10.0',
   displayName: 'SQLite',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -12,7 +12,7 @@ export const manifestSource = defineManifest({
   vendor: 'Genara',
   category: 'persistence',
   docsUrl: 'https://www.sqlite.org/lang.html',
-  engines: { genara: '^2.7.0', spec: '^13.0.0' },
+  engines: { genara: '^2.7.0', spec: '^14.0.0' },
   main: 'src/apply.ts',
   ownedPaths: ['databases/*/Dockerfile.migrate', 'databases/*/migrate.sh', 'databases/*/schema.sql', 'databases/*/migrations/migration_lock.toml', 'databases/*/prisma/migrations/migration_lock.toml'],
   appendPaths: ['databases/*/migrations/*/migration.sql', 'databases/*/prisma/migrations/*/migration.sql'],
@@ -21,6 +21,7 @@ export const manifestSource = defineManifest({
   compatibleWith: {},
   conflictsWith: ['genara/monolith-sqlite', 'genara/monolith-postgres', 'genara/databases', 'genara/postgresql'],
   target: 'project',
+  appliesTo: ['database'],
   contributes: {
     options: [
       {
@@ -37,7 +38,6 @@ export const manifestSource = defineManifest({
       {
         id: 'sqlite',
         scope: 'relational',
-        binding: 'project',
         name: 'SQLite',
         mark: 'Sq',
         description: 'Relational tables in local SQLite files, one file per group of databases. No server to run; migrations are plain SQL.',

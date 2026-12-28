@@ -18,7 +18,7 @@ export const fastapi: Framework = {
 
     const published = events.published.map((event) => ({ ...event, send: methods.get(event.send)! }));
     // genara/fastapi writes this file where an event reaches a method; it starts the consumer and holds the handlers.
-    const isConsumer = await ctx.workspace.exists(inUnit(unit, 'app/consumers.py'));
+    const isConsumer = (await ctx.workspace.read(inUnit(unit, 'app/consumers.py')))?.includes('from app.kafka import') === true;
     const hasClients = await ctx.workspace.exists(inUnit(unit, 'app/service_clients/service_client.py'));
     await ctx.workspace.write(inUnit(unit, 'app/kafka.py'), kafkaPy(published, isConsumer, hasClients));
 

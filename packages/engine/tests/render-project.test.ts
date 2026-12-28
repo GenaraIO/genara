@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import type { ProjectSpecification } from '@genara-io/model';
+import type { PluginReference, ProjectSpecification } from '@genara-io/model';
 import { pluginManifestV2Schema, type PluginManifestV2 } from '@genara-io/plugin-sdk';
 import type { PluginModule } from '@genara-io/plugin-sdk';
 import type { LoadedPlugin } from '../src/kernel/apply';
 import { MemoryStore } from '../src/kernel/memory-store';
-import { generatableServiceIds, pinnedStack, renderProject, scopeOf } from '../src/kernel/render-project';
+import { listGeneratableServices, pinnedStack, renderProject } from '../src/kernel/render-project';
 import { applyRefinements } from '../src/kernel/refinements';
 
 const loaded = (id: string, version: string, apply: PluginModule['apply'], partial: Partial<PluginManifestV2> = {}): LoadedPlugin => ({
@@ -27,28 +27,37 @@ const loaded = (id: string, version: string, apply: PluginModule['apply'], parti
 const project = loaded('genara/readme', '1.0.0', (ctx) => ctx.workspace.write('README.md', `# ${ctx.specData.name}\n`));
 const perService = loaded('genara/svc', '2.0.0', (ctx) => ctx.workspace.write(`services/${ctx.serviceId}.txt`, 'x'), {
   target: 'service',
+  appliesTo: ['service'],
 });
 
-const spec = (plugins: unknown[]): ProjectSpecification =>
+/** The entry of a plugin in a spec that applies to these services. */
+const install = (id: string, version: string, serviceIds: string[] = [], extra: Partial<PluginReference> = {}): PluginReference => ({
+  id,
+  version,
+  configuration: {},
+  appliesTo: serviceIds.map((serviceId) => ({ type: 'service', id: serviceId })),
+  ...extra,
+});
+
+const spec = (plugins: PluginReference[]): ProjectSpecification =>
   ({ name: 'demo', slug: 'demo', services: { a: { name: 'a' }, b: { name: 'b' } }, plugins }) as unknown as ProjectSpecification;
 
 describe('renderProject', () => {
   it('takes a pin of the registry id (artifactId) for the plugin, with its scope and configuration', async () => {
     const store = new MemoryStore();
     const pinned: LoadedPlugin = { ...perService, artifactId: 'ns-uuid/svc' };
-    const specData = spec([{ id: 'ns-uuid/svc', version: '2.0.0', enabled: true, serviceIds: ['b'] }]);
+    const specData = spec([install('ns-uuid/svc', '2.0.0', ['b'])]);
     const result = await renderProject(store, { specData, plugins: [pinned] });
     expect(result.errors).toEqual([]);
     expect(store.list().sort()).toEqual(['.genara/spec.json', 'services/b.txt']);
     expect(pinnedStack(specData, [perService]).errors).toEqual(['ns-uuid/svc: pinned 2.0.0, not among the plugins at hand']);
   });
 
-  it('runs the enabled pins over every generatable service and writes the spec snapshot', async () => {
+  it('runs the pins over every generatable service and writes the spec snapshot', async () => {
     const store = new MemoryStore();
     const specData = spec([
-      { id: 'genara/readme', version: '1.0.0', enabled: true, serviceIds: [] },
-      { id: 'genara/svc', version: '2.0.0', enabled: true, serviceIds: [] },
-      { id: 'genara/off', version: '1.0.0', enabled: false, serviceIds: [] },
+      install('genara/readme', '1.0.0'),
+      install('genara/svc', '2.0.0', ['a', 'b']),
     ]);
     const result = await renderProject(store, { specData, plugins: [project, perService] });
     expect(result.errors).toEqual([]);
@@ -56,9 +65,9 @@ describe('renderProject', () => {
     expect(store.list().sort()).toEqual(['.genara/spec.json', 'README.md', 'services/a.txt', 'services/b.txt']);
   });
 
-  it('narrows to the requested services and to the installation scope', async () => {
+  it('narrows to the requested services and to the ones a plugin applies to', async () => {
     const store = new MemoryStore();
-    const specData = spec([{ id: 'genara/svc', version: '2.0.0', enabled: true, serviceIds: ['b'] }]);
+    const specData = spec([install('genara/svc', '2.0.0', ['b'])]);
     expect((await renderProject(store, { specData, plugins: [perService] })).serviceIds).toEqual(['b']);
     expect((await renderProject(new MemoryStore(), { specData, plugins: [perService], serviceIds: ['a'] })).serviceIds).toEqual([]);
   });
@@ -66,8 +75,8 @@ describe('renderProject', () => {
   it('refuses to render when a pin is missing or at another version', async () => {
     const store = new MemoryStore();
     const specData = spec([
-      { id: 'genara/readme', version: '1.1.0', enabled: true, serviceIds: [] },
-      { id: 'genara/gone', version: '1.0.0', enabled: true, serviceIds: [] },
+      install('genara/readme', '1.1.0'),
+      install('genara/gone', '1.0.0'),
     ]);
     const result = await renderProject(store, { specData, plugins: [project] });
     expect(result.errors).toEqual([
@@ -84,21 +93,19 @@ describe('renderProject', () => {
 });
 
 describe('the helpers', () => {
-  it('scopeOf and generatableServiceIds agree with an empty scope meaning every service', () => {
-    const specData = spec([{ id: 'genara/svc', version: '2.0.0', enabled: true, serviceIds: [] }]);
-    expect(scopeOf(specData)).toEqual({ 'genara/svc': [] });
-    expect(generatableServiceIds(['a'], [project], {})).toEqual([]);
-    // A framework that writes the apps itself covers the services it is scoped to.
-    const framework = { manifest: { id: 'genara/nestjs', target: 'project', contributes: { runtime: { language: 'typescript' } } } };
-    expect(generatableServiceIds(['a', 'b'], [framework], {})).toEqual(['a', 'b']);
-    expect(generatableServiceIds(['a', 'b'], [framework], { 'genara/nestjs': ['b'] })).toEqual(['b']);
+  it('takes the services a service plugin or a framework applies to, in spec order', () => {
+    const framework = loaded('genara/nestjs', '1.0.0', () => undefined, { appliesTo: ['service'], contributes: { runtime: { language: 'typescript', detect: { files: ['package.json'], dependencies: ['@nestjs/core'] } } } } as never);
+    const listed = (...plugins: PluginReference[]) => listGeneratableServices(spec(plugins), [project, perService, framework]);
+    expect(listed(install('genara/readme', '1.0.0', ['a']))).toEqual([]);
+    expect(listed(install('genara/svc', '2.0.0'))).toEqual([]);
+    expect(listed(install('genara/svc', '2.0.0', ['b']), install('genara/nestjs', '1.0.0', ['a', 'gone']))).toEqual(['a', 'b']);
     expect(pinnedStack(spec([]), [project]).plugins).toEqual([]);
   });
 });
 
 describe('refinements', () => {
   const stamps = { createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
-  const withField = (refinements: unknown[] | undefined, entry = {}): ProjectSpecification =>
+  const withField = (refined: Record<string, string>): ProjectSpecification =>
     ({
       name: 'demo',
       slug: 'demo',
@@ -111,11 +118,11 @@ describe('refinements', () => {
         'f-price': { ...stamps, id: 'f-price', name: 'price', parentDataTypeId: 'dt-order', dataTypeId: 'DOUBLE', isRequired: true },
         'f-gone': { ...stamps, id: 'f-gone', name: 'gone', parentDataTypeId: 'dt-order', dataTypeId: 'DOUBLE', isRequired: true },
       },
-      plugins: [{ id: 'genara/extended-types', version: '1.6.0', enabled: true, serviceIds: [], ...(refinements ? { refinements } : {}), ...entry }],
+      plugins: [install('genara/extended-types', '1.6.0', [], { appliesTo: Object.entries(refined).map(([id, type]) => ({ type: 'field' as const, id, configuration: { type } })) })],
     }) as unknown as ProjectSpecification;
 
   it('hands a refined field its plugin type and adds the predefined entry, leaving the input untouched', () => {
-    const input = withField([{ fieldId: 'f-price', type: 'MONEY' }]);
+    const input = withField({ 'f-price': 'MONEY' });
     const refined = applyRefinements(input);
 
     expect(refined.fields['f-price']!.dataTypeId).toBe('MONEY');
@@ -126,7 +133,7 @@ describe('refinements', () => {
   });
 
   it('reuses a predefined entry of that name, wherever it is keyed', () => {
-    const input = withField([{ fieldId: 'f-price', type: 'MONEY' }]);
+    const input = withField({ 'f-price': 'MONEY' });
     input.dataTypes['dt-money'] = { ...stamps, id: 'dt-money', name: 'MONEY', isPredefined: true } as never;
 
     const refined = applyRefinements(input);
@@ -135,17 +142,15 @@ describe('refinements', () => {
     expect(Object.keys(refined.dataTypes)).not.toContain('MONEY');
   });
 
-  it('returns the same spec when nothing is refined, a pin is disabled, or the field is gone', () => {
-    const none = withField(undefined);
+  it('returns the same spec when nothing is refined, and leaves the other fields when one is gone', () => {
+    const none = withField({});
     expect(applyRefinements(none)).toBe(none);
-    const off = withField([{ fieldId: 'f-price', type: 'MONEY' }], { enabled: false });
-    expect(applyRefinements(off)).toBe(off);
-    const stale = applyRefinements(withField([{ fieldId: 'f-missing', type: 'MONEY' }]));
+    const stale = applyRefinements(withField({ 'f-missing': 'MONEY' }));
     expect(stale.fields['f-price']!.dataTypeId).toBe('DOUBLE');
   });
 
   it('skips a field whose stored type is unknown', () => {
-    const input = withField([{ fieldId: 'f-price', type: 'MONEY' }]);
+    const input = withField({ 'f-price': 'MONEY' });
     delete input.dataTypes.DOUBLE;
     expect(applyRefinements(input).fields['f-price']!.dataTypeId).toBe('DOUBLE');
   });
@@ -156,7 +161,7 @@ describe('refinements', () => {
       seen.push(ctx.specData.fields['f-price']!.dataTypeId);
     });
     const store = new MemoryStore();
-    const result = await renderProject(store, { specData: withField([{ fieldId: 'f-price', type: 'MONEY' }]), plugins: [reader] });
+    const result = await renderProject(store, { specData: withField({ 'f-price': 'MONEY' }), plugins: [reader] });
 
     expect(result.errors).toEqual([]);
     expect(seen).toEqual(['MONEY']);

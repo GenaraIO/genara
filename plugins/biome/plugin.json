@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/biome",
-  "version": "0.6.4",
+  "version": "0.7.0",
   "displayName": "Biome",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -9,33 +9,77 @@
   "vendor": "Genara",
   "category": "code-quality",
   "docsUrl": "https://biomejs.dev/reference/configuration/",
-  "engines": { "genara": "^2.7.0", "spec": "^13.0.0" },
+  "engines": {
+    "genara": "^2.7.0",
+    "spec": "^14.0.0"
+  },
   "main": "src/apply.ts",
   "ownedPaths": [
     "services/*/biome.json",
     "services/*/package.json"
   ],
-  "dependencies": { "genara/nestjs": ">=0.7.0 <0.23.0" },
+  "dependencies": {
+    "genara/nestjs": ">=0.7.0 <0.25.0"
+  },
   "extends": {},
-  "compatibleWith": { "genara/eslint": "^1.0.0" },
-  "conflictsWith": ["genara/prettier"],
+  "compatibleWith": {
+    "genara/eslint": "^1.0.0"
+  },
+  "conflictsWith": [
+    "genara/prettier"
+  ],
   "target": "project",
-  "scope": ["service"],
+  "appliesTo": [
+    "service"
+  ],
   "contributes": {
-    "detect": { "files": ["package.json"], "dependencies": ["@biomejs/biome"] },
+    "detect": {
+      "files": [
+        "package.json"
+      ],
+      "dependencies": [
+        "@biomejs/biome"
+      ]
+    },
     "options": [
-      { "key": "semicolons", "label": "Semicolons", "kind": "boolean", "default": true },
-      { "key": "singleQuote", "label": "Single quotes", "kind": "boolean", "default": true },
-      { "key": "indentWidth", "label": "Indent width", "kind": "number", "default": 2, "min": 1, "max": 8 },
+      {
+        "key": "semicolons",
+        "label": "Semicolons",
+        "kind": "boolean",
+        "default": true
+      },
+      {
+        "key": "singleQuote",
+        "label": "Single quotes",
+        "kind": "boolean",
+        "default": true
+      },
+      {
+        "key": "indentWidth",
+        "label": "Indent width",
+        "kind": "number",
+        "default": 2,
+        "min": 1,
+        "max": 8
+      },
       {
         "key": "trailingCommas",
         "label": "Trailing commas",
         "kind": "enum",
         "default": "all",
         "values": [
-          { "value": "all", "label": "Everywhere" },
-          { "value": "es5", "label": "ES5 positions" },
-          { "value": "none", "label": "None" }
+          {
+            "value": "all",
+            "label": "Everywhere"
+          },
+          {
+            "value": "es5",
+            "label": "ES5 positions"
+          },
+          {
+            "value": "none",
+            "label": "None"
+          }
         ]
       }
     ]

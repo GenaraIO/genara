@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/swagger",
-  "version": "1.27.2",
+  "version": "1.28.0",
   "displayName": "Swagger / OpenAPI",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -9,7 +9,10 @@
   "vendor": "Genara",
   "category": "api",
   "docsUrl": "https://docs.nestjs.com/openapi/introduction",
-  "engines": { "genara": "^2.7.0", "spec": "^13.0.0" },
+  "engines": {
+    "genara": "^2.7.0",
+    "spec": "^14.0.0"
+  },
   "main": "src/apply.ts",
   "ownedPaths": [
     "services/*/src/swagger.ts",
@@ -17,16 +20,27 @@
     "services/*/src/main.ts",
     "services/*/src/**/*.controller.ts"
   ],
-  "dependencies": { "genara/nestjs": ">=0.7.0 <0.23.0" },
+  "dependencies": {
+    "genara/nestjs": ">=0.7.0 <0.25.0"
+  },
   "extends": {},
   "compatibleWith": {},
   "conflictsWith": [
     "genara/openapi"
   ],
   "target": "project",
-  "scope": ["service"],
+  "appliesTo": [
+    "service"
+  ],
   "contributes": {
-    "detect": { "files": ["package.json"], "dependencies": ["@nestjs/swagger"] },
+    "detect": {
+      "files": [
+        "package.json"
+      ],
+      "dependencies": [
+        "@nestjs/swagger"
+      ]
+    },
     "options": [
       {
         "kind": "boolean",
@@ -40,7 +54,13 @@
   "recognizes": {
     "kind": "decorator",
     "module": "@nestjs/swagger",
-    "optionalMarkers": ["ApiPropertyOptional"],
-    "optionKeys": { "required": "required", "isArray": "isArray", "type": "type" }
+    "optionalMarkers": [
+      "ApiPropertyOptional"
+    ],
+    "optionKeys": {
+      "required": "required",
+      "isArray": "isArray",
+      "type": "type"
+    }
   }
 }

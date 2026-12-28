@@ -15,7 +15,7 @@ import {
 import { collectSettings, renderConfig, SETTINGS_REQUIREMENT } from './config';
 import { planAppCalls, reportCalls } from './app-calls.js';
 import { renderConsumers } from './consumers.js';
-import { describeFunction, renderFunctions } from './functions.js';
+import { renderFunctions } from './functions.js';
 import { planRoutes, renderRoutes } from './routes';
 import { renderSchemas } from './schemas';
 import { listCallVariables, listMissingTokenKeys, planServiceCalls } from './service-calls.js';
@@ -80,9 +80,6 @@ export default definePlugin({
     await ctx.workspace.write(`${root}/README.md`, renderReadme(spec, serviceId, {
       ...(check ? { check } : {}),
       clients: clients.length > 0 ? describeClients(clients, tokenName, check !== undefined) : '',
-      functions: calls.functions.map(describeFunction),
-      hasCalls: app.hasCalls,
-      receivesEvents: consumers !== undefined,
     }));
   },
 });

@@ -7,6 +7,7 @@ import {
   type ProjectSpecificationAPI,
 } from '@genara-io/model';
 import { BUCKETS_PLUGIN } from '@genara-io/plugin-sdk';
+import { install, installAll, type TestSpec } from './install.js';
 import { generateStack, MemoryStore, treeFingerprint, type ApplyStackInput, type GenerateResult } from '@genara-io/engine';
 
 export { assertManifestInSync } from '@genara-io/plugin-sdk/manifest-file';
@@ -19,7 +20,8 @@ export { assertManifestInSync } from '@genara-io/plugin-sdk/manifest-file';
 
 export type StackInput = Omit<ApplyStackInput, 'spec' | 'specData'> & {
   spec?: ProjectSpecificationAPI;
-  specData?: Partial<ProjectSpecification>;
+  /** A plugin of the stack without an entry in `plugins`, or with one without `appliesTo`, applies to every element of its types (installAll). */
+  specData?: TestSpec;
 };
 
 /** Kernel tests exercise ordering and files, not spec traversal — a stub keeps them dependency-free. */
@@ -29,7 +31,7 @@ export const stubSpec = (): ProjectSpecificationAPI =>
 const withSpec = (input: StackInput): ApplyStackInput => ({
   ...input,
   spec: input.spec ?? stubSpec(),
-  specData: (input.specData ?? {}) as ProjectSpecification,
+  specData: installAll(input.specData ?? {}, input.plugins, input.services.map(({ id }) => id)) as ProjectSpecification,
 });
 
 export async function runStack(store: MemoryStore, input: StackInput): Promise<GenerateResult> {
@@ -136,7 +138,7 @@ export function withDatabase(
   };
 }
 
-/** The spec plus one bucket: an external tool the buckets plugin is installed on, with a connection from the service's first endpoint. */
+/** The spec plus one bucket: an external tool the buckets plugin applies to, with a connection from the service's first endpoint. */
 export function withBucket(specData: ProjectSpecification, serviceId: string, name: string): ProjectSpecification {
   const endpointId = Object.entries(specData.endpoints)
     .filter(([, endpoint]) => endpoint.serviceId === serviceId)
@@ -146,14 +148,12 @@ export function withBucket(specData: ProjectSpecification, serviceId: string, na
   const toolId = `t-${name}`;
   const others = (specData.plugins ?? []).filter((entry) => entry.id !== BUCKETS_PLUGIN);
   const known = (specData.plugins ?? []).find((entry) => entry.id === BUCKETS_PLUGIN);
-  const installed = {
-    ...(known ?? { id: BUCKETS_PLUGIN, version: '1.0.0', enabled: true, configuration: {}, serviceIds: [] }),
-    toolIds: [...new Set([...(known?.toolIds ?? []), toolId])],
-  };
+  const installed = known ?? install(BUCKETS_PLUGIN);
+  const tools = installed.appliesTo.filter((element) => element.id !== toolId);
   return {
     ...specData,
     externalTools: { ...specData.externalTools, [toolId]: { name } },
-    plugins: [...others, installed],
+    plugins: [...others, { ...installed, appliesTo: [...tools, { type: 'externalTool', id: toolId }] }],
     ...drawn(specData, serviceId, name, { type: 'endpoint', id: endpointId }, { type: 'externalTool', id: toolId }),
   };
 }

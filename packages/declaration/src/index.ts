@@ -161,5 +161,4 @@ export {
   type GoValueKind,
 } from './languages/index.js';
 export { applyCase, NAME_CASES, splitWords, type NameCase } from './core/name-case.js';
-export { resolveScope, SCOPE_KINDS, type ScopeKind } from './core/scope.js';
 export * from './spec.js';

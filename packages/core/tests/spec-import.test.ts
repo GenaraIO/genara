@@ -10,15 +10,15 @@ useDataDir(dir);
 const { prepareData } = await import('../src/server/data');
 const { importProjectSpecification, renewIds } = await import('../src/spec/import');
 const { buildProjectSpecificationFromDb } = await import('../src/spec/export');
-const { migrateSpec12To13 } = await import('@genara-io/model');
+const { migrateSpec } = await import('@genara-io/model');
 
 // The repository's own model, as the last `genara run` left it: the largest specification at hand.
 const original = JSON.parse(readFileSync(resolve(import.meta.dir, '../../../.genara/spec.json'), 'utf8'));
 // The platform takes umlauts in names, the local name rule does not: the export would refuse them, so they are spelled out.
 const spellOut = (text: string): string => text.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue').replace(/ß/g, 'ss');
 for (const kind of ['workflows', 'processes', 'flows', 'functions']) for (const row of Object.values((original[kind] ?? {}) as Record<string, { name: string }>)) row.name = spellOut(row.name);
-// What the import stores: a specification from before 13.0.0 migrated, then every id renewed.
-const migrated = migrateSpec12To13(original).spec as typeof original;
+// What the import stores: a specification of an older major migrated, then every id renewed.
+const migrated = migrateSpec(original).spec as typeof original;
 const pick = (record: Record<string, Record<string, unknown>>, keys: string[], keep: (row: Record<string, unknown>) => boolean = () => true) =>
   Object.fromEntries(Object.entries(record ?? {}).filter(([, row]) => keep(row)).map(([id, row]) => [id, Object.fromEntries(keys.map((key) => [key, row[key] ?? null]))]));
 
@@ -66,8 +66,8 @@ test('a specification comes back from the tables as it went in, under its new id
     Object.fromEntries(Object.entries(record ?? {}).map(([id, row]) => [id, { from: row.from, to: row.to, access: row.access === 'read' ? 'read' : 'readwrite' }]));
   expect(ends(back.connections as never)).toEqual(ends(expected.connections));
   expect(pick(back.actors as never, ['name', 'identity'])).toEqual(pick(expected.actors, ['name', 'identity']));
-  // Which services a plugin covers is a set: the tables keep no order of it.
-  const inOrder = (plugins: Record<string, unknown>[]) => plugins.map((plugin) => ({ ...plugin, ...Object.fromEntries(['serviceIds', 'cronJobIds', 'databaseIds', 'toolIds'].filter((key) => plugin[key]).map((key) => [key, [...(plugin[key] as string[])].sort()])) }));
+  // What a plugin applies to is a set: the tables keep no order of it.
+  const inOrder = (plugins: { appliesTo: { type: string; id: string }[] }[]) => plugins.map((plugin) => ({ ...plugin, appliesTo: plugin.appliesTo.map((element) => JSON.stringify(element)).sort() }));
   expect(inOrder(back.plugins)).toEqual(inOrder(expected.plugins));
 }, 60_000);
 
@@ -120,11 +120,13 @@ test('answers with a predefined type come back as they went in, and the relation
   expect(Object.values(after.endpointResponseDataTypeAssociations as Record<string, { dataTypeId: string }>).map((row) => row.dataTypeId)).toEqual(['STRING', 'STRING']);
 });
 
-test('a plugin that is switched off, or whose services are all missing, is not installed', async () => {
+test('a plugin that is switched off is not installed, and one whose services are all missing applies to none', async () => {
   const [service] = Object.keys(original.services);
   const entry = (id: string, more: Record<string, unknown>) => ({ id: `genara/${id}`, version: '1.0.0', enabled: true, configuration: {}, serviceIds: [], ...more });
+  // A specification 13 is migrated first, which drops both.
   const plugins = [entry('off', { enabled: false }), entry('lost', { serviceIds: ['gone'] }), entry('some', { serviceIds: [service, 'gone'] }), entry('all', {}), entry('job', { cronJobIds: ['gone'] })];
-  const project = await importProjectSpecification({ ...original, plugins }, { folder: join(dir, 'switched-off') });
+  const project = await importProjectSpecification({ ...original, plugins } as never, { folder: join(dir, 'switched-off') });
   const back = await buildProjectSpecificationFromDb(project.id);
-  expect(back.plugins?.map((plugin) => [plugin.id, plugin.enabled, plugin.serviceIds.length])).toEqual([['genara/some', true, 1], ['genara/all', true, 0], ['genara/job', true, 0]]);
+  const every = Object.keys(original.services).length;
+  expect(back.plugins?.map((plugin) => [plugin.id, plugin.appliesTo.length])).toEqual([['genara/lost', 0], ['genara/some', 1], ['genara/all', every], ['genara/job', every]]);
 }, 60_000);

@@ -22,7 +22,7 @@ const path = () => `project/${slug}/databases`;
 const install = (pluginId: string, version: string, databaseIds: string[] = []) => {
   const now = new Date();
   return getDb().pluginInstallation.create({
-    data: { id: `${pluginId}-${projectId}`, project_id: projectId, plugin_id: pluginId, version, config: {}, plugin_installation_database: { create: databaseIds.map((database_id) => ({ database_id })) }, created_at: now, updated_at: now },
+    data: { id: `${pluginId}-${projectId}`, project_id: projectId, plugin_id: pluginId, version, config: {}, plugin_installation_element: { create: databaseIds.map((element_id) => ({ element_type: 'database', element_id })) }, created_at: now, updated_at: now },
   });
 };
 
@@ -40,20 +40,22 @@ describe('the engine a database list shows', () => {
     expect(bodyOf<Database>(await call('GET', `${path()}/${main.id}`)).engine).toBe('postgresql');
   });
 
-  it('is sqlite once genara/sqlite, a local plugin, is installed (benchmark: engine postgresql, provider sqlite)', async () => {
+  it('is sqlite once genara/sqlite, a local plugin, applies to it, and for a new database next to it (benchmark: engine postgresql, provider sqlite)', async () => {
     await getLocalDb().localPlugin.create({ data: { id: 'local-sqlite', path: join(import.meta.dir, '../../../../plugins/sqlite'), kind: 'directory', plugin_id: 'genara/sqlite', created_at: new Date() } });
-    await install('genara/sqlite', '0.5.0');
+    const [main] = bodyOf<Database[]>(await call('GET', path()));
+    await install('genara/sqlite', '0.5.0', [main!.id]);
     const list = bodyOf<Database[]>(await call('GET', path()));
     expect(list.find((row) => row.name === 'main')).toMatchObject({ kind: 'relational', engine: 'sqlite' });
     expect(bodyOf<Database>(await call('POST', path(), { name: 'fresh', kind: 'relational' })).engine).toBe('sqlite');
   });
 
-  it('reads a plugin that is not local from the cache of its pinned version, and a plugin that names the database wins', async () => {
+  it('reads a plugin that is not local from the cache of its pinned version', async () => {
     const cached = join(dir, 'home', 'plugins', 'acme', 'pg', '1.2.0');
     mkdirSync(cached, { recursive: true });
-    const manifest = { id: 'acme/pg', version: '1.2.0', contributes: { persistence: [{ id: 'acme-pg', scope: 'relational', binding: 'database' }] } };
+    const manifest = { id: 'acme/pg', version: '1.2.0', contributes: { persistence: [{ id: 'acme-pg', scope: 'relational' }] } };
     writeFileSync(join(cached, 'artifact.json'), JSON.stringify({ packageVersion: 1, manifest, bundle: { formatVersion: 1, entry: 'x', files: {} } }));
     const named = bodyOf<Database>(await call('POST', path(), { name: 'named', kind: 'relational' }));
+    await getDb().pluginInstallationElement.deleteMany({ where: { element_id: named.id } });
     await install('acme/pg', '1.2.0', [named.id]);
     const list = bodyOf<Database[]>(await call('GET', path()));
     expect(list.find((row) => row.name === 'named')!.engine).toBe('acme-pg');
@@ -63,16 +65,17 @@ describe('the engine a database list shows', () => {
 });
 
 describe('pickEngine', () => {
-  const offer = (id: string, scope: string, binding: string) => ({ id, scope, binding });
-  it('takes a project-bound offer for every database of its kind, a database-bound one only for its chosen databases', () => {
-    const installed = [
-      { offers: [offer('mongo', 'collection', 'project')], databaseIds: [] },
-      { offers: [offer('pg', 'relational', 'database')], databaseIds: ['d2'] },
-    ];
+  const plugin = (id: string, scope: string, databaseId: string, types = ['database']) => ({ manifest: { appliesTo: types, contributes: { persistence: [{ id, scope }] } }, appliesTo: [{ type: 'database' as const, id: databaseId }] });
+  it('takes the offer of a plugin that applies to the database, and no other', () => {
+    const installed = [plugin('mongo', 'collection', 'd9'), plugin('pg', 'relational', 'd2')];
     expect(pickEngine(installed, { id: 'd1', kind: 'relational' })).toBeUndefined();
     expect(pickEngine(installed, { id: 'd2', kind: 'relational' })).toBe('pg');
     expect(pickEngine(installed, { id: 'd9', kind: 'collection' })).toBe('mongo');
-    expect(pickEngine([{ offers: [offer('pg', 'relational', 'database')], databaseIds: [] }], { id: 'd1', kind: 'relational' })).toBe('pg');
     expect(pickEngine([], { id: 'd1', kind: 'vector' })).toBeUndefined();
+  });
+
+  it('believes genara/sqlite, not the Prisma beside it that was written for PostgreSQL', () => {
+    const installed = [plugin('postgresql', 'relational', 'd1', ['service', 'database']), plugin('sqlite', 'relational', 'd1')];
+    expect(pickEngine(installed, { id: 'd1', kind: 'relational' })).toBe('sqlite');
   });
 });

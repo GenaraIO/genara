@@ -46,4 +46,8 @@
 // genara/nestjs and genara/commander) are part of the model. `accessControlAllowList` is gone, derived from the connections;
 // its deny-all marker is the default now: only a connection lets a caller in, World makes an endpoint public. migrateSpec12To13 reads a spec 12. Locks out every plugin's engines.spec ^12
 // and every existing export (docs/design/connections.md, decision 2026-12-24).
-export const SPEC_VERSION = "13.0.0";
+// 14.0.0: a major, on purpose and breaking. A plugin names the elements it applies to in `plugins[].appliesTo`, each by `type` and `id` with
+// an optional `configuration` of its own. Gone are `serviceIds`, `databaseIds`, `cronJobIds`, `toolIds`, `serviceConfiguration`, `refinements`
+// and `enabled`: an entry is an installed plugin, and an empty list means no element, never all. migrateSpec13To14 writes out what an empty
+// list meant. Locks out every plugin's engines.spec ^13 and every existing export (docs/design/applies-to.md, decision 2026-12-27).
+export const SPEC_VERSION = "14.0.0";

@@ -8,8 +8,6 @@ export class DuplicatedProject {
   @IsString()
   name: string;
   @IsString()
-  slug: string;
-  @IsString()
   @ValidateIf((_object, value) => value !== null)
   description: string | null;
   @IsString()

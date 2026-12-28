@@ -7,6 +7,7 @@ import { databaseUrlKey, LOCK_WAIT } from '../db';
 import { applyMigration, backUpData, runLocked } from './data-update';
 import { copyGenaraDb, hasTable, moveOutOfProjectDb, moveSlugsOutOfProjectDb } from './split-db';
 import { convertRememberedProjects, hasRememberedProjects, rememberLegacyProjects } from './spec-13';
+import { convertRememberedPlugins, hasRememberedPlugins, rememberPlugins } from './spec-14';
 
 // project-db comes last: what it held before the split moves into the other two before its migrations drop it.
 const DATABASES: string[] = ['history-db', 'local-db', 'project-db'];
@@ -56,7 +57,7 @@ async function findPending(client: Client, name: string): Promise<string[]> {
 
 async function isUpToDate(): Promise<boolean> {
   for (const name of DATABASES) {
-    if (await useDatabase(name, async (client) => (await findPending(client, name)).length > 0 || (await hasRememberedProjects(client)))) return false;
+    if (await useDatabase(name, async (client) => (await findPending(client, name)).length > 0 || (await hasRememberedProjects(client)) || (await hasRememberedPlugins(client)))) return false;
   }
   return true;
 }
@@ -72,10 +73,15 @@ async function updateDatabase(client: Client, name: string): Promise<void> {
   }
   for (const migration of pending) {
     // The short names came with one migration of project-db and leave with a later one: local-db takes them before each.
-    if (name === 'project-db') await moveSlugsOutOfProjectDb(client, readUrl('local-db'));
+    if (name === 'project-db') {
+      await moveSlugsOutOfProjectDb(client, readUrl('local-db'));
+      await rememberPlugins(client);
+    }
     await applyMigration(client, migration, readFileSync(join(findMigrations(name), migration, 'migration.sql'), 'utf8'));
   }
   for (const line of await convertRememberedProjects(client)) console.error(`spec 13: ${line}`);
+  // After spec 13: which events a broker serves follows from the connections written there.
+  for (const line of await convertRememberedPlugins(client)) console.error(`spec 14: ${line}`);
 }
 
 /** Brings the databases in the data folder to this version: one process at a time, after a copy of what is there. */

@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
 import type { MemoryStore } from '@genara-io/engine';
 
-export type RunningApp = { base: string; stop(): Promise<void> };
+export type RunningApp = { base: string; readLog(): Promise<string>; stop(): Promise<void> };
 
 const run = (command: string[], cwd: string): void => {
   const result = Bun.spawnSync(command, { cwd, stdout: 'pipe', stderr: 'pipe' });
@@ -85,7 +85,7 @@ export async function startApp(store: MemoryStore, name: string, env: Record<str
     throw new Error(`${name} did not start: ${output}`);
   }
   await Bun.sleep(100);
-  return { base: `${env.SPIFFE_MTLS === 'off' ? 'http' : 'https'}://localhost:${port}`, stop };
+  return { base: `${env.SPIFFE_MTLS === 'off' ? 'http' : 'https'}://localhost:${port}`, readLog: read, stop };
 }
 
 export type Answer = { status: number; body: Record<string, unknown> };

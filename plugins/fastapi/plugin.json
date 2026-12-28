@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/fastapi",
-  "version": "1.26.0",
+  "version": "1.28.0",
   "displayName": "FastAPI",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -11,7 +11,7 @@
   "docsUrl": "https://fastapi.tiangolo.com/",
   "engines": {
     "genara": "^2.7.0",
-    "spec": "^13.0.0"
+    "spec": "^14.0.0"
   },
   "main": "src/apply.ts",
   "ownedPaths": [
@@ -40,6 +40,9 @@
     "genara/fastapi-service"
   ],
   "target": "service",
+  "appliesTo": [
+    "service"
+  ],
   "contributes": {
     "enforcesAccess": [
       "ROLE",

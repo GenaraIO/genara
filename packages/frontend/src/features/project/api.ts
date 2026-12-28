@@ -1,3 +1,4 @@
+import { ZodError } from "zod";
 import { historyAxios, projectAxios, projectLocalAxios } from "@/api/client";
 import { API_ENDPOINTS } from "@core/utils/constants";
 import { apiErrorStatus } from "@/utils/apiError";
@@ -13,7 +14,9 @@ import type {
 } from "./types";
 import {
   CreateProjectInput,
+  createProjectBodySchema,
   DuplicateProjectInput,
+  duplicateProjectBodySchema,
   duplicateProjectResponseSchema,
   duplicateProjectSchema,
   ProjectUpdateInput,
@@ -22,6 +25,7 @@ import {
   projectSchema,
   projectDefaultsSchema,
   projectBySlugSchema,
+  projectSlugsSchema,
   projectUpdateSchema,
   slugAvailabilitySchema,
   trashResponseSchema,
@@ -29,27 +33,60 @@ import {
 import { parseResponse } from "@/api/parseResponse";
 import { restoreVersionSchema } from "@core/schemas/common";
 
-export const createProject = async (input: CreateProjectInput): Promise<ProjectResponse> => {
-  const payload = projectSchema.parse(input);
-  const { data } = await projectAxios.post(API_ENDPOINTS.PROJECT.CREATE, payload);
-  return parseResponse(projectResponseSchema, data, "POST /projects");
-};
-
 export const getProjectBySlug = async (slug: string): Promise<ProjectBySlug> => {
   const { data } = await projectLocalAxios.get(API_ENDPOINTS.PROJECT_LOCAL.BY_SLUG(slug));
   return parseResponse(projectBySlugSchema, data, "GET /projects/by-slug");
 };
 
-// The server decides name and slug.
-export const duplicateProject = async (projectId: string, input: DuplicateProjectInput) => {
-  const payload = duplicateProjectSchema.parse(input);
-  const { data } = await projectAxios.post(API_ENDPOINTS.PROJECT.DUPLICATE(projectId), payload);
-  return parseResponse(duplicateProjectResponseSchema, data, "POST /projects/:id/duplicate");
+// project-service answers without the slug, project-local knows it: every answer below is joined with it here.
+const readSlugs = async (): Promise<Map<string, string>> => {
+  const { data } = await projectLocalAxios.get(API_ENDPOINTS.PROJECT_LOCAL.SLUGS);
+  return new Map(parseResponse(projectSlugsSchema, data, "GET /projects/slugs").map((row) => [row.projectId, row.slug]));
+};
+
+const withSlug = async <T extends { id: string }>(project: T): Promise<T & { slug: string }> => ({
+  ...project,
+  slug: (await getProjectBySlug(project.id)).slug,
+});
+
+const isSlugTaken = async (slug: string): Promise<boolean> => {
+  try {
+    // The route also takes an id or a name, so the slug it answers decides.
+    return (await getProjectBySlug(slug)).slug === slug;
+  } catch (error) {
+    if (apiErrorStatus(error) === 404) return false;
+    throw error;
+  }
+};
+
+// The project gets a slug made from its name; the one the person chose replaces it. A taken one is refused before anything is made.
+const makeWithSlug = async <T extends { id: string }>(slug: string, make: () => Promise<T>): Promise<T & { slug: string }> => {
+  if (await isSlugTaken(slug)) throw new ZodError([{ code: "custom", path: ["slug"], message: "ERR_PROJECT_SLUG_EXISTS", input: slug }]);
+  const project = await withSlug(await make());
+  if (project.slug === slug) return project;
+  await putSlug(project.id, slug);
+  return { ...project, slug };
+};
+
+export const createProject = async (input: CreateProjectInput): Promise<ProjectResponse> => {
+  const { slug, ...rest } = projectSchema.parse(input);
+  return makeWithSlug(slug, async () => {
+    const { data } = await projectAxios.post(API_ENDPOINTS.PROJECT.CREATE, createProjectBodySchema.parse(rest));
+    return parseResponse(projectResponseSchema, data, "POST /projects");
+  });
+};
+
+export const duplicateProject = async (projectId: string, input: DuplicateProjectInput): Promise<ProjectResponse> => {
+  const { slug, ...rest } = duplicateProjectSchema.parse(input);
+  return makeWithSlug(slug, async () => {
+    const { data } = await projectAxios.post(API_ENDPOINTS.PROJECT.DUPLICATE(projectId), duplicateProjectBodySchema.parse(rest));
+    return parseResponse(duplicateProjectResponseSchema, data, "POST /projects/:id/duplicate");
+  });
 };
 
 export const getProject = async (projectId: string): Promise<ProjectResponse> => {
   const { data } = await projectAxios.get(API_ENDPOINTS.PROJECT.GET(projectId));
-  return parseResponse(projectResponseSchema, data, "GET /projects/:id");
+  return withSlug(parseResponse(projectResponseSchema, data, "GET /projects/:id"));
 };
 
 export const PROJECT_PAGE_SIZE = 20;
@@ -77,17 +114,21 @@ export const getProjects = async (
     sort,
   }: ProjectListFilters = {},
 ): Promise<FindProjectsResponse> => {
-  const { data } = await projectAxios.get(API_ENDPOINTS.PROJECT.LIST, {
-    params: {
-      page,
-      limit,
-      ...(search ? { search } : {}),
-      ...(tags.length > 0 ? { tags: tags.join(",") } : {}),
-      ...(pluginIds.length > 0 ? { plugins: pluginIds.join(",") } : {}),
-      ...(sort ? { sort } : {}),
-    },
-  });
-  return parseResponse(findProjectsResponseSchema, data, "GET /projects");
+  const [{ data }, slugs] = await Promise.all([
+    projectAxios.get(API_ENDPOINTS.PROJECT.LIST, {
+      params: {
+        page,
+        limit,
+        ...(search ? { search } : {}),
+        ...(tags.length > 0 ? { tags: tags.join(",") } : {}),
+        ...(pluginIds.length > 0 ? { plugins: pluginIds.join(",") } : {}),
+        ...(sort ? { sort } : {}),
+      },
+    }),
+    readSlugs(),
+  ]);
+  const answer = parseResponse(findProjectsResponseSchema, data, "GET /projects");
+  return { ...answer, data: answer.data.map((project) => ({ ...project, slug: slugs.get(project.id) ?? project.id })) };
 };
 
 // For pickers and lookups that need every project: pages of 100 until `total` is reached.
@@ -108,7 +149,7 @@ export const updateProject = async (
 ): Promise<ProjectResponse> => {
   const payload = projectUpdateSchema.parse(input);
   const { data } = await projectAxios.patch(API_ENDPOINTS.PROJECT.UPDATE(projectId), payload);
-  return parseResponse(projectResponseSchema, data, "PATCH /projects/:id");
+  return withSlug(parseResponse(projectResponseSchema, data, "PATCH /projects/:id"));
 };
 
 export const checkSlugAvailability = async (
@@ -116,7 +157,7 @@ export const checkSlugAvailability = async (
   slug: string,
   signal?: AbortSignal,
 ): Promise<{ available: boolean }> => {
-  const { data } = await projectAxios.get(API_ENDPOINTS.PROJECT.SLUG_AVAILABILITY(projectId), {
+  const { data } = await projectLocalAxios.get(API_ENDPOINTS.PROJECT_LOCAL.SLUG_AVAILABILITY(projectId), {
     params: { slug },
     signal,
   });
@@ -130,8 +171,8 @@ export const getProjectDefaults = async (): Promise<{ folderRoot: string }> => {
 };
 
 export const getTrash = async (): Promise<TrashedProject[]> => {
-  const { data } = await projectAxios.get(API_ENDPOINTS.PROJECT.TRASH);
-  return parseResponse(trashResponseSchema, data, "GET /projects/trash");
+  const [{ data }, slugs] = await Promise.all([projectAxios.get(API_ENDPOINTS.PROJECT.TRASH), readSlugs()]);
+  return parseResponse(trashResponseSchema, data, "GET /projects/trash").map((project) => ({ ...project, slug: slugs.get(project.id) ?? project.id }));
 };
 
 // Hard delete from the trash, history included; there is no way back.
@@ -157,7 +198,7 @@ export const getProjectActivity = async (
 // project-service, not history-service: a deleted project is only undeleted (deletedAt back to null).
 export const restoreProjectVersion = async (projectId: string): Promise<ProjectResponse> => {
   const { data } = await projectAxios.post(API_ENDPOINTS.PROJECT.RESTORE(projectId));
-  return parseResponse(projectResponseSchema, data, "POST /projects/:id/restore");
+  return withSlug(parseResponse(projectResponseSchema, data, "POST /projects/:id/restore"));
 };
 
 // The tree allows 100 characters for a name.

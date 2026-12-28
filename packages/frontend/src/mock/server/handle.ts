@@ -1,3 +1,4 @@
+import { listDefaultElements, pickJoiningPlugins, type ProjectElements } from "@genara-io/plugin-sdk/element-rules";
 import { kindOf } from "@/features/database/kinds";
 import type { ZodType } from "zod";
 import { flattenFields } from "@/features/collection/model/fields";
@@ -10,6 +11,7 @@ import {
 import { createEndpointSchema, updateEndpointSchema } from "@core/schemas/endpoint";
 import { createEventSchema, updateEventSchema } from "@core/schemas/event";
 import type { EventResponse } from "@/features/event";
+import type { PluginInstallation } from "@/features/plugin";
 import { createCronJobSchema, updateCronJobSchema } from "@core/schemas/cron-job";
 import type { CronJobResponse } from "@/features/function";
 import type { SearchResult } from "@core/schemas/search";
@@ -171,12 +173,22 @@ function versionsFor(
   return entity ? mockVersionsFor(entityType, entity, projectId) : [];
 }
 
+// As project-service answers: the slug is asked for at project-local.
+const withoutSlug = ({ slug: _slug, ...project }: ProjectResponse) => project;
+
+const pickMockSlug = (name: string): string => {
+  const base = slugify(name) || nextId("project");
+  let slug = base;
+  for (let counter = 2; state.projects.some((project) => project.slug === slug); counter += 1) slug = `${base}-${counter}`;
+  return slug;
+};
+
 function handleProjects({ method, query, body }: MockRequest): MockResponse {
   if (method === "GET") {
     const page = Number(query.get("page") ?? 1);
     const limit = Number(query.get("limit") ?? 20);
     return ok({
-      data: state.projects.slice((page - 1) * limit, page * limit),
+      data: state.projects.slice((page - 1) * limit, page * limit).map(withoutSlug),
       total: state.projects.length,
       page,
       limit,
@@ -188,7 +200,7 @@ function handleProjects({ method, query, body }: MockRequest): MockResponse {
     const project = {
       id: nextId("proj"),
       name,
-      slug: asString(body.slug) || slugify(name) || nextId("project"),
+      slug: pickMockSlug(name),
       description: asString(body.description) || undefined,
       architecture: asString(body.architecture) || "monolith",
       tags: Array.isArray(body.tags) ? (body.tags as string[]) : [],
@@ -200,7 +212,7 @@ function handleProjects({ method, query, body }: MockRequest): MockResponse {
     state.dataTypes[project.slug] = [];
     state.plugins[project.slug] = [];
     state.activity[project.slug] = [];
-    return created(project);
+    return created(withoutSlug(project));
   }
 
   return notHandled();
@@ -267,6 +279,7 @@ function handleServices(
         updatedAt: now(),
       };
       services.push(service);
+      joinMockPlugins(slug, { type: "service", id: service.id });
       state.endpoints[service.id] = [];
       for (const variable of state.environmentVariables[slug] ?? []) {
         if (variable.appliesToFutureServices)
@@ -534,6 +547,7 @@ function handleEvents(
         updatedAt: now(),
       };
       events.push(event);
+      joinMockPlugins(slug, { type: "event", id: event.id });
       return created(event);
     }
     return notHandled();
@@ -905,6 +919,19 @@ function handleHistoryService({
   return notHandled();
 }
 
+const listMockElements = (slug: string): ProjectElements => ({
+  service: (state.services[slug] ?? []).map(({ id }) => id),
+  event: (state.events[slug] ?? []).map(({ id }) => id),
+  database: (resources[slug] ?? []).map(({ id, kind }) => ({ id, kind: kindOf({ kind }) })),
+  cronJob: (state.cronJobs[slug] ?? []).map(({ id }) => id),
+});
+
+/** A new element joins the plugins that have all others of its type, as in the backend. */
+function joinMockPlugins(slug: string, element: { type: "service" | "event"; id: string }) {
+  const installed = (state.plugins[slug] ?? []).map((installation) => ({ installation, manifest: MOCK_CATALOG.find((row) => row.artifactId === installation.pluginId)!, appliesTo: installation.appliesTo }));
+  for (const { installation } of pickJoiningPlugins(installed, element, listMockElements(slug))) installation.appliesTo = [...installation.appliesTo, element];
+}
+
 function handlePlugins(
   { method, body, query }: MockRequest,
   slug: string,
@@ -927,7 +954,7 @@ function handlePlugins(
       pluginId,
       enabled: true,
       version: listed.version,
-      serviceIds: [],
+      appliesTo: listDefaultElements(listed, listMockElements(slug)) as PluginInstallation["appliesTo"],
       config: { options: {}, rules: {} },
       updatedAt: now(),
     });
@@ -939,10 +966,7 @@ function handlePlugins(
     const patch = (body.config ?? {}) as { options?: object; rules?: object };
     installations[index] = {
       ...installation,
-      serviceIds: Array.isArray(body.serviceIds)
-        ? (body.serviceIds as string[])
-        : installation.serviceIds,
-      cronJobIds: Array.isArray(body.cronJobIds) ? (body.cronJobIds as string[]) : installation.cronJobIds,
+      appliesTo: Array.isArray(body.appliesTo) ? (body.appliesTo as PluginInstallation["appliesTo"]) : installation.appliesTo,
       config: {
         options: { ...installation.config.options, ...patch.options },
         rules: { ...installation.config.rules, ...patch.rules },
@@ -1029,7 +1053,7 @@ function updateProject(project: ProjectResponse, body: Record<string, unknown>):
   if (typeof body.name === "string") project.name = body.name;
   if (typeof body.description === "string") project.description = body.description;
   project.updatedAt = now();
-  return ok(project);
+  return ok(withoutSlug(project));
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -1041,7 +1065,7 @@ const trashedAt = new Map<string, string>();
 function handleProjectLocal(request: MockRequest): MockResponse {
   const [key, area] = request.segments;
   if (key === "by-slug" && request.method === "GET") {
-    const project = state.projects.find((entry) => entry.slug === area);
+    const project = area ? findProject(area) : undefined;
     if (!project) return { status: 404, body: { code: "ERR_PROJECT_NOT_FOUND" } };
     return ok({ projectId: project.id, slug: project.slug });
   }
@@ -1050,7 +1074,17 @@ function handleProjectLocal(request: MockRequest): MockResponse {
     if (!project) return notFound();
     const next = asString(request.body.slug);
     if (slugTaken(next, project)) return { status: 409, body: { code: "ERR_OWNERSHIP_SLUG_TAKEN" } };
-    return updateProject(project, { slug: next });
+    updateProject(project, { slug: next });
+    return ok({ projectId: project.id, slug: next });
+  }
+  if (key === "slugs" && request.method === "GET") {
+    return ok([...state.projects, ...state.deletedProjects].map((project) => ({ projectId: project.id, slug: project.slug })));
+  }
+  if (key && area === "slug-availability" && request.method === "GET") {
+    const project = findProject(key);
+    if (!project) return notFound();
+    const candidate = request.query.get("slug") ?? "";
+    return ok({ available: candidate !== project.slug && !slugTaken(candidate, project) });
   }
   return notHandled();
 }
@@ -1068,7 +1102,6 @@ function handleProject(request: MockRequest): MockResponse {
         return {
           id: project.id,
           name: project.name,
-          slug: project.slug,
           description: project.description ?? null,
           architecture: project.architecture,
           deletedAt,
@@ -1083,7 +1116,7 @@ function handleProject(request: MockRequest): MockResponse {
   if (!area) {
     const project = findProject(key);
     if (!project) return notFound();
-    if (request.method === "GET") return ok(project);
+    if (request.method === "GET") return ok(withoutSlug(project));
     if (request.method === "PATCH") return updateProject(project, request.body);
     // Soft delete like project-service, so the toast's Undo has something to bring back.
     if (request.method === "DELETE") {
@@ -1107,13 +1140,7 @@ function handleProject(request: MockRequest): MockResponse {
     if (!project) return notFound();
     state.deletedProjects = state.deletedProjects.filter((entry) => entry !== project);
     state.projects.push(project);
-    return ok(project);
-  }
-  if (area === "slug-availability" && request.method === "GET") {
-    const project = findProject(key);
-    if (!project) return notFound();
-    const candidate = request.query.get("slug") ?? "";
-    return ok({ available: candidate !== project.slug && !slugTaken(candidate, project) });
+    return ok(withoutSlug(project));
   }
   if (area === "services") return handleServices(request, slug, rest);
   if (area === "data-types") return handleDataTypes(request, slug, rest);

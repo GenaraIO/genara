@@ -18,9 +18,9 @@ describe('genara/sqlite manifest', () => {
     expect(satisfies(SPEC_VERSION, committed.engines.spec)).toBe(true);
   });
 
-  it('offers SQLite as a project-bound relational store and the groups option over databases', () => {
+  it('offers SQLite as a relational store and the groups option over databases', () => {
     expect(committed.contributes.persistence).toHaveLength(1);
-    expect(committed.contributes.persistence[0]).toMatchObject({ id: 'sqlite', scope: 'relational', binding: 'project' });
+    expect(committed.contributes.persistence[0]).toMatchObject({ id: 'sqlite', scope: 'relational' });
     expect(committed.contributes.options).toEqual([expect.objectContaining({ key: 'groups', kind: 'groups', of: 'databases', default: [] })]);
   });
 

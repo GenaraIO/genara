@@ -41,7 +41,7 @@ const withTool = ({ endpointKey = 'resp', valkeyInstalled = true, otherTool = fa
     ...(otherTool ? { 't-other': { ...stamps, id: 't-other', name: 'session-store', description: 'Sessions' } } : {}),
   };
   specData.plugins = [
-    { id: 'genara/valkey', version: '0.1.0', enabled: true, configuration: { options: {} }, serviceIds: [], toolIds: valkeyInstalled ? ['t-cache', ...(otherTool ? ['t-other'] : [])] : [] },
+    { id: 'genara/valkey', version: '0.1.0', configuration: { options: {} }, appliesTo: [{ type: 'service', id: 'svc-api' }, ...(valkeyInstalled ? ['t-cache', ...(otherTool ? ['t-other'] : [])] : []).map((id) => ({ type: 'externalTool', id }))] },
   ];
   if (arrow) {
     specData.connections = connectionsOf([ep('e-1'), tool('t-cache', endpointKey ?? undefined)], ...(otherTool ? [[ep('e-1'), tool('t-other', 'resp')] as Pair] : []));

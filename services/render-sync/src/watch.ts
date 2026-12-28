@@ -30,9 +30,10 @@ export async function describeLocalProject(projectId: string, open: () => Resour
   try {
     link = open();
     const answer = await link.call({ method: 'GET', segments: ['project', projectId] });
-    const project = answer.body as { name?: string; slug?: string };
+    const project = answer.body as { name?: string };
     if (answer.status !== 200 || !project.name) return `local project ${projectId}`;
-    return `${project.name} (${project.slug && project.slug !== project.name ? `${project.slug}, ` : ''}local)`;
+    const { slug } = (await link.call({ method: 'GET', segments: ['project-local', 'by-slug', projectId] })).body as { slug?: string };
+    return `${project.name} (${slug && slug !== project.name ? `${slug}, ` : ''}local)`;
   } catch {
     return `local project ${projectId}`;
   } finally {

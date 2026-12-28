@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Checksums of Go modules: public, and nkeys in the name of a module looks like a key"
+regexTarget = "line"
+# Allows a whole go.sum line (module, version, h1: and 44 characters of base64), with an optional quote before and after; anything else is still reported.
+regexes = ['''^\s*(const \w+ = )?[`'"]?[\w.\-~/]+ v[\w.\-+]+(/go\.mod)? h1:[A-Za-z0-9+/]{43}=[`'",]*(\.split\('\\n'\);)?\s*$''']

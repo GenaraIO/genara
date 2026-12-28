@@ -14,8 +14,11 @@ type Spec = PluginContext['specData'];
 
 const NEST = '@nestjs/common';
 
-/** The class that hands the events an app receives to its services, with its file below src. */
-export const EVENT_HANDLERS: [string, string] = ['KafkaHandlers', 'kafka/kafka-handlers'];
+/** The class that hands the events an app receives to its services, with its file below src: KafkaHandlers in kafka/kafka-handlers. */
+export function nameEventHandlers({ module, className }: EventClient): [string, string] {
+  const [folder, broker] = [module.slice(0, -'.service'.length), className.slice(0, -'Service'.length)];
+  return [`${broker}Handlers`, `${folder}/${folder}-handlers`];
+}
 
 const READ_CLASS = `/** The names of the fields that do not fit, without their values: an event can hold personal data. */
 const listFields = (errors: ValidationError[], parent = ''): string[] =>
@@ -60,16 +63,19 @@ function buildPayload(file: TypeScriptWriter, spec: Spec, eventId: string, plugi
   return validation === 'schema' ? `await readSchema(${file.use(buildDtoModule(type, '..'), buildDtoNames(type, plugins)[1]!)}, payload)` : 'payload';
 }
 
-/** `src/kafka/kafka-handlers.ts`: one handler per event the app receives, with a line per method it goes to. Undefined if it receives none. */
+/** `src/kafka/kafka-handlers.ts`: one handler per event the app receives over a broker, with a line per method it goes to. Undefined if it receives none. */
 export function eventHandlersTs(spec: Spec, resources: PlacedResource[], calls: AppCalls, events: EventClient, plugins: PluginInput): string | undefined {
   const own = new Set<object>(resources);
+  const carried = new Set(events.events);
   const received = sortByCreation(spec.events).flatMap(([id, { name }]) => {
+    if (!carried.has(id)) return [];
     const receivers = findCallees(calls, buildKey('event', id)).filter(({ owner }) => own.has(owner));
     return receivers.length > 0 ? [{ id, name, receivers }] : [];
   });
   if (received.length === 0) return undefined;
 
-  const file = createTypeScriptWriter().declare(EVENT_HANDLERS[0], 'Result', 'Schema', 'listFields', 'readClass', 'readSchema');
+  const [className] = nameEventHandlers(events);
+  const file = createTypeScriptWriter().declare(className, 'Result', 'Schema', 'listFields', 'readClass', 'readSchema');
   const taken = new Set([events.field, 'onModuleInit']);
   // Named over all of the app: another event renames no property.
   const fields = new Map<object, string>(resources.map((resource) => [resource, TYPESCRIPT.uniqueName(resource.field, taken)]));
@@ -102,7 +108,7 @@ export function eventHandlersTs(spec: Spec, resources: PlacedResource[], calls: 
   }
   file.line('/** Hands each event to the methods the model connects it with. */');
   file.line(`@${file.use(NEST, 'Injectable')}()`);
-  file.line(`export class ${EVENT_HANDLERS[0]} implements ${file.use(NEST, 'OnModuleInit')} {`);
+  file.line(`export class ${className} implements ${file.use(NEST, 'OnModuleInit')} {`);
   file.indent(() => {
     file.wrap('constructor(', injections, ') {}');
     file.line();
