@@ -14,7 +14,7 @@ export async function loadPluginDir(dir: string): Promise<LoadedPlugin> {
   const entry = path.join(dir, parsed.manifest.main);
   if (!existsSync(entry)) throw new Error(`${parsed.manifest.id}: ${parsed.manifest.main} does not exist`);
 
-  const imported = (await import(pathToFileURL(entry).href)) as {
+  const imported = (await import(/* turbopackIgnore: true */ pathToFileURL(entry).href)) as {
     default?: PluginModule;
     apply?: PluginModule['apply'];
   };

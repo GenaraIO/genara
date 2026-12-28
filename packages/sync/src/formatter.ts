@@ -107,7 +107,7 @@ function loadPrettier(dir: string): Formatter | undefined {
     dir,
     async format(text, file) {
       try {
-        api ??= import(entry).then((module: { default?: PrettierApi } & PrettierApi) => module.default ?? module);
+        api ??= import(/* turbopackIgnore: true */ entry).then((module: { default?: PrettierApi } & PrettierApi) => module.default ?? module);
         const prettier = await api;
         // Same lookup as the prettier CLI: .editorconfig included; no cache, so watch sees a changed .prettierrc.
         const options = (await prettier.resolveConfig(file, { editorconfig: true, useCache: false })) ?? {};

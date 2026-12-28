@@ -44,7 +44,7 @@ export async function loadPluginFromBundle(
     writeFileSync(target, Buffer.from(base64, 'base64'));
   }
 
-  const imported = (await import(pathToFileURL(path.join(root, bundle.entry)).href)) as {
+  const imported = (await import(/* turbopackIgnore: true */ pathToFileURL(path.join(root, bundle.entry)).href)) as {
     default?: PluginModule;
     apply?: PluginModule['apply'];
   };

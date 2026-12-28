@@ -8,7 +8,11 @@ const repositoryRoot = path.join(import.meta.dirname, '..', '..');
 const nextConfig = {
   output: 'standalone',
   outputFileTracingRoot: repositoryRoot,
-  turbopack: { root: repositoryRoot },
+  turbopack: {
+    root: repositoryRoot,
+    // The built packages lose the turbopackIgnore comments their run-time imports (plugin files, a project's Prettier) need, so both are read from source.
+    resolveAlias: { '@genara-io/engine/runtime': '../engine/src/runtime/index.ts', '@genara-io/sync': '../sync/src/index.ts' },
+  },
   serverExternalPackages: [
     '@nestjs/common',
     '@nestjs/core',
