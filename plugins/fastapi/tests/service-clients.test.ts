@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { MemoryStore } from '@genara-io/engine';
 import { assertDeterministic, connectionsOf, ep, runStack, workloadsOf } from '@genara-io/plugin-testing';
 import { decodeJwt, exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
-import { buildClientSpec } from '../../nestjs/tests/client-fixture';
+import { buildClientSpec, callByFunctionOnly, removeByFunction } from '../../nestjs/tests/client-fixture';
 import { stack } from './fixtures';
 import { findPython, runRuff } from './python';
 
@@ -97,6 +97,25 @@ describe('genara/fastapi calls to other services as written', () => {
     expect(store.read(`${BILLING}/app/access_control.py`)).toBeNull();
   });
 
+  it('names the user only where a route makes the call: what only functions call, the app calls as itself', async () => {
+    const both = (await render(buildClientSpec(removeByFunction))).store;
+    const client = both.read(`${CLIENTS}/orders.py`)!;
+    expect(client).toContain('lambda: tokens.get_app_token("orders")');
+    expect(client).toContain('await self._itself._call("DELETE", ');
+    // `pay` and `nightly` both list the shipments: the route counts.
+    expect(client.match(/self\._itself\._call\(/g)).toHaveLength(1); // a call the app makes as itself
+    expect(both.read(`${BILLING}/README.md`)).toContain('What only functions call gets a token of the app alone, in every request.');
+
+    const routes = (await render()).store;
+    for (const file of ['orders.py', 'service_tokens.py']) expect(routes.read(`${CLIENTS}/${file}`)).not.toMatch(/_itself|get_app_token/);
+
+    // The app checks its callers and calls orders for none of them.
+    const alone = (await render(buildClientSpec(callByFunctionOnly))).store;
+    expect(alone.read(`${CLIENTS}/service_tokens.py`)).not.toContain('token-exchange');
+    expect(alone.read(`${BILLING}/app/access_control.py`)).not.toContain('is_valid_token');
+    expect(alone.read(`${BILLING}/README.md`)).toContain('only functions call other services, no route does, so it has no user to name');
+  });
+
   it('names the variables until the model has them', async () => {
     const before = await render();
     expect(before.store.read(`${BILLING}/.env-example`)).toContain('# Secret: supplied by the deployment, not set in Genara.\nAUTH_CLIENT_SECRET=\n');
@@ -137,7 +156,7 @@ describe('genara/fastapi calls to other services as written', () => {
   });
 
   it('is written as ruff formats it, with and without callers of its own', async () => {
-    for (const [name, spec] of [['checked', buildClientSpec()], ['unchecked', buildUncheckedSpec()]] as const) {
+    for (const [name, spec] of [['checked', buildClientSpec()], ['mixed', buildClientSpec(removeByFunction)], ['functions', buildClientSpec(callByFunctionOnly)], ['unchecked', buildUncheckedSpec()]] as const) {
       const folder = writeService((await render(spec)).store, `ruff-${name}`);
       const files = readdirSync(join(folder, 'app'), { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.py'));
       expect(files).toContain('service_clients/service_tokens.py');
@@ -156,7 +175,7 @@ describe('genara/fastapi calls to other services as written', () => {
     });
     const packages = ['fastapi[standard]>=0.166,<1', 'pyjwt[crypto]>=2.14,<3', 'httpx2>=2.0,<3', 'authlib>=1.10,<2', 'mypy'];
     const python = findPython(packages, ['mypy', 'fastapi', 'jwt', 'httpx2', 'authlib']);
-    for (const [name, each] of [['checked', buildClientSpec()], ['unchecked', buildUncheckedSpec()], ['answers', spec]] as const) {
+    for (const [name, each] of [['checked', buildClientSpec()], ['mixed', buildClientSpec(removeByFunction)], ['functions', buildClientSpec(callByFunctionOnly)], ['unchecked', buildUncheckedSpec()], ['answers', spec]] as const) {
       const folder = writeService((await render(each)).store, `mypy-${name}`);
       const result = Bun.spawnSync([...python, '-m', 'mypy', '--strict', '--no-color-output', '--python-version', '3.13', '--cache-dir', join(root, 'mypy-cache'), 'app'], { cwd: folder });
       // A call says where the caller holds no value for a parameter: that is for the person who writes the method.
@@ -261,7 +280,8 @@ describe('genara/fastapi calls to other services in the running app', () => {
     const answer = await fetch(`${base}${path}`, { method: 'POST', headers: token === undefined ? {} : { authorization: `Bearer ${token}` } });
     return { status: answer.status, body: (await answer.json()) as Record<string, unknown> };
   };
-  const readActors = () => seen.map(({ authorization }) => decodeJwt(authorization!.slice('Bearer '.length)));
+  const listExchanges = () => grants.filter(({ grant }) => grant === 'token-exchange');
+  const readActors = (calls = seen) => calls.map(({ authorization }) => decodeJwt(authorization!.slice('Bearer '.length)));
 
   beforeAll(async () => {
     const { publicKey, privateKey } = await generateKeyPair('ES256');
@@ -304,7 +324,7 @@ describe('genara/fastapi calls to other services in the running app', () => {
     });
     const orders = await listen(other);
 
-    folder = writeService((await render()).store, 'running');
+    folder = writeService((await render(buildClientSpec(removeByFunction))).store, 'running');
     writeFileSync(join(folder, 'app/routes.py'), ROUTES);
     const probe = createServer();
     base = await listen(probe);
@@ -342,8 +362,12 @@ describe('genara/fastapi calls to other services in the running app', () => {
         locked: ['orders: 409 to GET /shipments/locked', 409, { message: 'internal detail' }],
       },
     });
-    expect(grants).toEqual([{ grant: 'token-exchange', audience: 'orders' }]);
-    for (const claims of readActors()) expect(claims).toMatchObject({ sub: 'alice', aud: 'orders', act: { sub: 'billing-service' } });
+    expect(listExchanges()).toEqual([{ grant: 'token-exchange', audience: 'orders' }]);
+    for (const claims of readActors(seen.filter(({ method }) => method !== 'DELETE'))) expect(claims).toMatchObject({ sub: 'alice', aud: 'orders', act: { sub: 'billing-service' } });
+    // In the model only `nightly` removes shipments: orders sees the app alone, also in a request of alice.
+    const [removal] = readActors(seen.filter(({ method }) => method === 'DELETE'));
+    expect(removal).toMatchObject({ sub: 'billing-service', client_id: 'billing-service', aud: 'orders' });
+    expect(removal!.act).toBeUndefined();
     expect(seen.map(({ method, url }) => `${method} ${url}`).sort()).toEqual(['DELETE /shipments/1', 'GET /shipments/a%2Fb%3Fc', 'GET /shipments/locked', 'GET /shipments?tags=a&tags=b%26c', 'POST /shipments']);
     expect(JSON.parse(seen.find(({ method }) => method === 'POST')!.body)).toEqual({ orderId: 'n1', sentAt: '1970-01-01T00:00:00Z' });
   });
@@ -351,7 +375,7 @@ describe('genara/fastapi calls to other services in the running app', () => {
   it('exchanges anew for the next request', async () => {
     await call('/payments', alice);
     await call('/payments', alice);
-    expect(grants).toHaveLength(2);
+    expect(listExchanges()).toHaveLength(2);
   });
 
   it('exchanges the token of a caller on a public route as well', async () => {
@@ -362,7 +386,7 @@ describe('genara/fastapi calls to other services in the running app', () => {
   it('answers 502 and no detail when the issuer gives no token', async () => {
     isRefusing = true;
     expect(await call('/payments', alice)).toEqual({ status: 502, body: { detail: 'Bad Gateway' } });
-    expect(seen).toEqual([]);
+    expect(seen.filter(({ method }) => method !== 'DELETE')).toEqual([]);
   });
 
   it.each(['locked', 'broken', 'shapeless', 'gone'])('answers 502 and no detail when the other service says %s', async (id) => {

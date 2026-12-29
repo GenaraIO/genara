@@ -1,4 +1,5 @@
 import { applyBootstrap, type AppUnit, HELPERS, inUnit, type PluginContext, readElements, resolveDataType, resolveServiceEndpoints } from '@genara-io/plugin-sdk';
+import { TYPESCRIPT } from '@genara-io/plugin-sdk/declaration';
 import { kebabCase } from '@genara-io/genarajs';
 import { addImport } from './add-import.js';
 import { decorateControllers } from './decorate.js';
@@ -65,6 +66,19 @@ ${tags.map((tag) => `    .addTag(${JSON.stringify(tag)})\n`).join('')}${isChecke
 `;
 }
 
+/** Nest reads the names of the fields off the classes, which call a field like "constructor" differently than the model. */
+async function useModelNames(ctx: PluginContext, unit: AppUnit, setup: string): Promise<string> {
+  // genara/nestjs writes this file into an app with such a field.
+  if (!(await ctx.workspace.exists(inUnit(unit, 'src/utils/field-names.ts')))) return setup;
+  const names = [...new Set(Object.values(ctx.specData.fields).flatMap(({ name }) => (TYPESCRIPT.renameProperty?.(name) === undefined ? [] : [name])))].sort();
+  const call = 'SwaggerModule.createDocument(app, config)';
+  // In the code: any of the names in quotes with the underscore of the class behind it, which goes.
+  const renamed = `JSON.parse(JSON.stringify(${call}).replace(/"(${names.join('|')})_"/g, '"$1"'))`;
+  return setup
+    .replace('  // A factory, not', '  // The classes add an underscore to a name every object has; the document shows the name of the model.\n  // A factory, not')
+    .replace(call, () => renamed);
+}
+
 /** The files of the types in the document: those of the routes and all types inside them. */
 function listDocumentedFiles(ctx: PluginContext, unit: AppUnit): Set<string> {
   const found = new Set<string>();
@@ -100,7 +114,7 @@ export async function writeNestjs(ctx: PluginContext, app: App): Promise<void> {
   // genara/nestjs writes this file into an app that asks its callers for a token.
   const isChecked = await ctx.workspace.exists(inUnit(unit, 'src/access-control/token.provider.ts'));
 
-  await ctx.workspace.write(inUnit(unit, 'src/swagger.ts'), renderSetup(listTags(ctx, unit), app, isChecked));
+  await ctx.workspace.write(inUnit(unit, 'src/swagger.ts'), await useModelNames(ctx, unit, renderSetup(listTags(ctx, unit), app, isChecked)));
   await ctx.workspace.mergeJson(inUnit(unit, 'package.json'), { dependencies: { '@nestjs/swagger': SWAGGER_VERSION } });
   // Reads types, enums and the rules of class-validator off the DTO classes while `nest build` runs (docs.nestjs.com/openapi/cli-plugin).
   await ctx.workspace.mergeJson(inUnit(unit, 'nest-cli.json'), { compilerOptions: { plugins: ['@nestjs/swagger'] } });

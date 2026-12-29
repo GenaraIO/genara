@@ -249,3 +249,10 @@ export class NatsService implements OnModuleInit, OnApplicationBootstrap, OnModu
 ${senders}}
 `;
 }
+
+/** The events have the names of the model, the code its own. */
+export const useFieldNames = (source: string): string =>
+  source
+    .replace("from '@nestjs/common';\n", "from '@nestjs/common';\nimport { toCode, toModel } from './utils/field-names';\n")
+    .replace("JSON.parse(text || 'null')", "JSON.parse(text || 'null', toCode)")
+    .replace('JSON.stringify(payload ?? null)', 'JSON.stringify(payload ?? null, toModel)');

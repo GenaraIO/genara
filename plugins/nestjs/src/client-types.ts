@@ -1,7 +1,7 @@
 import { type AppUnit, eventSidesOf, HELPERS, type PluginContext, resolveDataType, type ResolvedDataType, resolveServiceEndpoints } from '@genara-io/plugin-sdk';
 import { TYPESCRIPT, TYPESCRIPT_BUILTINS } from '@genara-io/plugin-sdk/declaration';
 import type { TypeScriptWriter } from '@genara-io/plugin-sdk/writer';
-import { describeFields } from './resources/values.js';
+import { describeFields, nameProperty } from './resources/values.js';
 import type { ServiceClient } from './service-clients.js';
 import { templateDeclarations } from './template/declaration.js';
 import type { PluginInput } from './template/plugin-input.js';
@@ -65,9 +65,10 @@ export class DateFields {
     this.#constants.set(type.id, constant);
     const own = new Set(this.listOwn(type.id));
     for (const field of type.fields) {
-      const inner = own.has(field.name) ? undefined : resolveDataType(this.spec, field.dataTypeId);
-      const value = own.has(field.name) ? 'true' : inner && !inner.isPredefined ? this.find(inner) : undefined;
-      if (value !== undefined) constant.fields.push(`${TYPESCRIPT.propertyName(field.name)}: ${value === 'true' ? value : `() => ${value}`}`);
+      const property = nameProperty(field.name);
+      const inner = own.has(property) ? undefined : resolveDataType(this.spec, field.dataTypeId);
+      const value = own.has(property) ? 'true' : inner && !inner.isPredefined ? this.find(inner) : undefined;
+      if (value !== undefined) constant.fields.push(`${TYPESCRIPT.propertyName(property)}: ${value === 'true' ? value : `() => ${value}`}`);
     }
     return name;
   }

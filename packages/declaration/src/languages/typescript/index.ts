@@ -27,6 +27,9 @@ const joinCamel = (words: string[]): string => words.map((word, index) => (index
 // `constructor` as a method name declares a second constructor (TS2392).
 const METHOD_RESERVED: ReadonlySet<string> = new Set(['constructor']);
 
+// A class cannot redeclare what every object already has, such as `constructor` (TS18006), and class-transformer leaves it out.
+const isBuiltInProperty = (name: string): boolean => name in Object.prototype || name === 'prototype';
+
 const buildCamelName = (name: string, prefix?: string): string => buildIdentifierName(name, joinCamel, TYPESCRIPT_RESERVED_WORDS, prefix);
 
 // A file name may start with a digit; only an empty one takes the prefix.
@@ -67,6 +70,7 @@ export const TYPESCRIPT: LanguageProfile = {
   // `interface A { class: string }` compiles.
   propertyName: (name) =>
     isIdentifier(name) ? name : `'${name.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`,
+  renameProperty: (name) => (isBuiltInProperty(name) ? `${name}_` : undefined),
   // But `interface class {}` does not (TS2427). No TypeScript convention exists for the escape,
   // so it follows PEP 8's: one trailing underscore.
   typeName: (name) => (TYPESCRIPT_RESERVED_WORDS.has(name) ? `${name}_` : name),

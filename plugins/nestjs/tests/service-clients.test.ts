@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { MemoryStore } from '@genara-io/engine';
 import { parseManifestV2 } from '@genara-io/plugin-sdk';
-import { assertDeterministic, connectionsOf, ep, runStack, type StackInput, stubSpec, workloadsOf } from '@genara-io/plugin-testing';
+import { assertDeterministic, connectionsOf, ep, fn, runStack, type StackInput, stubSpec, workloadsOf } from '@genara-io/plugin-testing';
 import { decodeJwt, exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
@@ -85,6 +85,31 @@ describe('genara/nestjs calls to other services as written', () => {
     expect(store.list().filter((path) => path.startsWith(`${BILLING}/src/access-control/`))).toEqual([]);
   });
 
+  it('names the user only where a route makes the call: what only functions call, the app calls as itself', async () => {
+    const read = async (change: Parameters<typeof buildClientSpec>[0]) => {
+      const { store, log } = await render(buildClientSpec(change));
+      const client = store.read(`${BILLING}/src/service-clients/orders.client.ts`)!.replace(/\s+/g, ' '); // any run of spaces and line breaks is one space
+      // The name of a method and the method of the tokens its call uses.
+      const kinds = Object.fromEntries([...client.matchAll(/async (\w+)\((?:(?!async ).)*?this\.tokens\.(\w+)\(/g)].map(([, name, kind]) => [name, kind]));
+      return { kinds, log: log.join('\n'), tokens: store.read(`${BILLING}/src/service-clients/service-tokens.ts`)!, readme: store.read(`${BILLING}/README.md`)! };
+    };
+    const both = await read((spec) => void Object.values(spec.connections).forEach(({ from, to }) => to.id === 'removeShipment' && Object.assign(from, fn('nightly'))));
+    // `pay` and `nightly` both list the shipments: the route counts.
+    expect(both.kinds).toEqual({ markPaid: 'getToken', exportOrders: 'getToken', listShipments: 'getToken', createShipment: 'getToken', getShipment: 'getToken', removeShipment: 'getOwnToken' });
+    expect(both.tokens).toContain('\n  getOwnToken(audience');
+    expect(both.readme).toContain('and for what only functions call, the app shows a token of its own');
+
+    const routes = await read(() => undefined);
+    expect(new Set(Object.values(routes.kinds))).toEqual(new Set(['getToken']));
+    expect(routes.tokens).toContain('private getOwnToken(audience');
+
+    // The app checks its callers and calls orders for none of them.
+    const alone = await read((spec) => void Object.values(spec.connections).forEach(({ from, to }) => from.type === 'endpoint' && to.type === 'endpoint' && Object.assign(from, fn('nightly'))));
+    expect(new Set(Object.values(alone.kinds))).toEqual(new Set(['getToken']));
+    expect(alone.tokens).not.toContain('tokenExchange');
+    expect(alone.readme).toContain('only functions call other services, no route does, so it has no user to name');
+  });
+
   it('calls a service in a workload at the address of the workload, below the name of the service', async () => {
     const { store } = await render({ ...buildClientSpec(), workloads: workloadsOf([{ name: 'shop', serviceIds: ['orders', 'catalog'] }]) } as never);
     const client = store.read(`${BILLING}/src/service-clients/orders.client.ts`)!;
@@ -108,6 +133,7 @@ describe('genara/nestjs calls to other services in running apps', () => {
   let alice: string;
   let grants: Grant[] = [];
   let isRefusing = false;
+  const listExchanges = (): Grant[] => grants.filter(({ grant }) => grant === 'token-exchange');
 
   const call = async (path: string, token?: string) => {
     const answer = await fetch(`${billing.base}${path}`, { method: 'POST', headers: token === undefined ? {} : { authorization: `Bearer ${token}` } });
@@ -143,7 +169,8 @@ describe('genara/nestjs calls to other services in running apps', () => {
     const id = `http://localhost:${(identity.address() as AddressInfo).port}`;
     const auth = { AUTH_ISSUER: issuer, AUTH_JWKS_URL: `${id}/jwks` };
 
-    const { store } = await render();
+    // In the model only `nightly` removes shipments: orders has to see the app alone, also in a request of alice.
+    const { store } = await render(buildClientSpec((spec) => void Object.values(spec.connections).forEach(({ from, to }) => to.id === 'removeShipment' && Object.assign(from, fn('nightly')))));
     orders = await startApp(store, 'orders', auth, {
       'src/shipments/shipments.service.ts': `import { AuthenticationContext } from '@nestjs/authentication';
 import { ConflictException, Injectable } from '@nestjs/common';
@@ -163,7 +190,10 @@ export class ShipmentsService {
     const { service, isDelegated, id: caller } = this.authentication.user!;
     return { orderId: [id, caller, service, isDelegated].join(' '), sentAt: new Date(0) };
   }
-  removeShipment() {}
+  removeShipment({ id }: { id: string }) {
+    const { service, isDelegated, id: caller } = this.authentication.user!;
+    if ([id, caller, service, isDelegated].join(' ') !== '1 billing-service billing-service false') throw new ConflictException('not the app itself');
+  }
 }
 `,
     });
@@ -218,6 +248,13 @@ export class ChargesService {
     identity?.close();
   });
 
+  // The first one: the app keeps the token of its own for the calls of the tests below.
+  it('calls in its own name from a public route, with one token for several requests', async () => {
+    const answers = await Promise.all([call('/charges'), call('/charges')]);
+    for (const { status, body } of [...answers, await call('/charges')]) expect({ status, name: body.orderId }).toEqual({ status: 201, name: 'own billing-service billing-service false' });
+    expect(grants).toEqual([{ grant: 'client_credentials', audience: 'orders' }]);
+  });
+
   it('calls in the name of the user, with one exchanged token for the whole request', async () => {
     const { status, body } = await call('/payments', alice);
     expect({ status, body }).toEqual({
@@ -232,24 +269,18 @@ export class ChargesService {
         isRead: true,
       },
     });
-    expect(grants).toEqual([{ grant: 'token-exchange', audience: 'orders' }]);
+    expect(listExchanges()).toEqual([{ grant: 'token-exchange', audience: 'orders' }]);
   });
 
   it('exchanges anew for the next request', async () => {
     await call('/payments', alice);
     await call('/payments', alice);
-    expect(grants).toHaveLength(2);
+    expect(listExchanges()).toHaveLength(2);
   });
 
   it('answers 502 and no detail when the issuer refuses the exchange', async () => {
     isRefusing = true;
     expect(await call('/payments', alice)).toEqual({ status: 502, body: { statusCode: 502, message: 'Bad Gateway' } });
-  });
-
-  it('calls in its own name from a public route, with one token for several requests', async () => {
-    const answers = await Promise.all([call('/charges'), call('/charges')]);
-    for (const { status, body } of [...answers, await call('/charges')]) expect({ status, name: body.orderId }).toEqual({ status: 201, name: 'own billing-service billing-service false' });
-    expect(grants).toEqual([{ grant: 'client_credentials', audience: 'orders' }]);
   });
 
   it('refuses the user at the other service without the calling one', async () => {

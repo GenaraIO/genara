@@ -1,7 +1,7 @@
 import { buildEnumNames } from './enums';
 import { buildKebabName, buildMemberName, buildTypeName, formatCommentText, formatStringLiteral } from './java';
 import { buildHandlerNames, buildPathTemplate, buildReturnType, buildTypeReference, findPathEnum, listPathEnums, type Spec, type SpecEndpoint } from './render';
-import type { ServiceCalls } from './service-calls.js';
+import { actsAlone, type ServiceCalls } from './service-calls.js';
 
 /** The interface for the calls to one service; `group` is the name Spring keeps its settings under. */
 export type ServiceClient = { className: string; group: string; calls: ServiceCalls };
@@ -55,7 +55,7 @@ const buildFieldsParameter = (spec: Spec, dataTypeId: string, annotation: string
   return isRecord ? `@${annotation} ${buildTypeReference(spec, dataTypeId)} ${name}` : `@${fallback} Map<String, String> ${name}`;
 };
 
-function renderCall(spec: Spec, endpointId: string, endpoint: SpecEndpoint, methodName: string, prefix: string): string {
+function renderCall(spec: Spec, endpointId: string, endpoint: SpecEndpoint, methodName: string, prefix: string, tokenAnnotation?: string): string {
   const { path, names } = buildPathTemplate(endpoint.path);
   // A path parameter may be called "body" or "query" too; javac allows each name once per method.
   const taken = new Set<string>();
@@ -85,6 +85,7 @@ function renderCall(spec: Spec, endpointId: string, endpoint: SpecEndpoint, meth
   const text = isUrlOnly ? attributes[0]!.slice('url = '.length) : attributes.join(', ');
   return [
     ...(endpoint.description ? [`  /** ${formatCommentText(endpoint.description)} */`] : []),
+    ...(tokenAnnotation === undefined ? [] : [`  ${tokenAnnotation}`]),
     `  @${exchange ?? 'HttpExchange'}${text === '' ? '' : `(${text})`}`,
     `  ${buildReturnType(spec, endpointId).type} ${methodName}(${parameters.join(', ')});`,
   ].join('\n');
@@ -101,10 +102,17 @@ const CALL_IMPORTS = [
   ...['DeleteExchange', 'GetExchange', 'HttpExchange', 'PatchExchange', 'PostExchange', 'PutExchange'].map((name) => `org.springframework.web.service.annotation.${name}`),
 ];
 
-function renderClient(spec: Spec, { className, calls }: ServiceClient, packageName: string, hasModels: boolean): string {
+/** The annotation that says which token goes along; `isOwn`: one of this service itself, whoever is waiting. */
+const buildTokenAnnotation = (audience: string, isOwn: boolean): string => `@ClientRegistrationId(${isOwn ? 'TokenConfiguration.ITSELF + ' : ''}${formatStringLiteral(audience)})`;
+
+function renderClient(spec: Spec, { className, calls }: ServiceClient, packageName: string, hasModels: boolean, isUserNamed: boolean): string {
   const names = buildHandlerNames(calls.all.map(({ id }) => [id, spec.endpoints[id]!]));
-  const methods = calls.called.map(({ id }) => renderCall(spec, id, spec.endpoints[id]!, names.get(id)!, calls.prefix));
-  const body = [...(calls.audience === undefined ? [] : [`@ClientRegistrationId(${formatStringLiteral(calls.audience)})`]), `public interface ${className} {`, '', methods.join('\n\n'), '}', ''].join('\n');
+  const { audience, forUser } = calls;
+  const isOwn = isUserNamed && forUser.size === 0;
+  const methods = calls.called.map(({ id }) =>
+    renderCall(spec, id, spec.endpoints[id]!, names.get(id)!, calls.prefix, audience !== undefined && isUserNamed && !isOwn && !forUser.has(id) ? buildTokenAnnotation(audience, true) : undefined),
+  );
+  const body = [...(audience === undefined ? [] : [buildTokenAnnotation(audience, isOwn)]), `public interface ${className} {`, '', methods.join('\n\n'), '}', ''].join('\n');
   // The class name as a whole word of the code.
   const used = CALL_IMPORTS.filter((name) => new RegExp(`\\b${name.split('.').at(-1)}\\b`).test(body));
   const enums = [...new Set(calls.called.flatMap(({ id }) => listPathEnums(spec, spec.endpoints[id]!).map((field) => buildEnumNames(spec).get(field.enumId!)!)))].sort();
@@ -432,23 +440,23 @@ const REQUEST_TOKENS = `
   }
 `;
 
-/** `isCallerKnown`: the service checks its own callers, so a call can go on in the name of the one it is working for. */
-const renderTokens = (packageName: string, clientId: string, audiences: string[], isCallerKnown: boolean): string => `package ${packageName}.clients;
+/** `isUserNamed`: some calls go on for the user; `hasOwnCalls`: others the service makes as itself. */
+const renderTokens = (packageName: string, clientId: string, audiences: string[], isUserNamed: boolean, hasOwnCalls: boolean): string => `package ${packageName}.clients;
 
-${[...TOKEN_IMPORTS, ...(isCallerKnown ? EXCHANGE_IMPORTS : [])].sort().map((name) => `import ${name};`).join('\n')}
+${[...TOKEN_IMPORTS, ...(isUserNamed ? EXCHANGE_IMPORTS : [])].sort().map((name) => `import ${name};`).join('\n')}
 
 /**
  * The tokens this service shows to other services, each good for one of them only.${
-   isCallerKnown
+   isUserNamed
      ? ` In a request with a token that one is exchanged:
- * the new one names the user and, in {@code act}, this service. Else the service shows a token of its own.`
-     : ` It checks no tokens itself, so it knows
- * of no caller to name and shows a token of its own.`
+ * the new one names the user and, in {@code act}, this service. Else the service shows a token of its own${hasOwnCalls ? ',\n * and always for the calls that name {@link #ITSELF}: only functions make them' : ''}.`
+     : ` None of its calls goes on
+ * for a user, so it shows a token of its own.`
  }
  */
 @Configuration
 class TokenConfiguration {
-  /** The name of this service at the issuer. */
+${isUserNamed && hasOwnCalls ? '  /** Before the name of the other service: this service calls as itself, whoever is waiting. */\n  static final String ITSELF = "itself:";\n\n' : ''}  /** The name of this service at the issuer. */
   private static final String CLIENT_ID = "${clientId}";
   private static final List<String> AUDIENCES = List.of(${audiences.map((name) => `"${name}"`).join(', ')});
 
@@ -470,10 +478,10 @@ class TokenConfiguration {
         .build();
     OAuth2AuthorizedClientManager own = buildOwnTokens(issuer);
 ${
-  isCallerKnown
+  isUserNamed
     ? `    OAuth2AuthorizedClientManager ofCaller = buildCallerTokens(issuer);
     return OAuth2RestClientHttpServiceGroupConfigurer.from(request ->
-        request.getPrincipal() instanceof JwtAuthenticationToken ? ofCaller.authorize(request) : own.authorize(nameItself(request)));
+        request.getPrincipal() instanceof JwtAuthenticationToken${hasOwnCalls ? ' && !request.getClientRegistrationId().startsWith(ITSELF)' : ''} ? ofCaller.authorize(request) : own.authorize(nameItself(request)));
 `
     : `    return OAuth2RestClientHttpServiceGroupConfigurer.from(request -> own.authorize(nameItself(request)));
 `
@@ -481,7 +489,7 @@ ${
 
   /** Whoever the request comes from, the token is that of this service: one for all requests. */
   private static OAuth2AuthorizeRequest nameItself(OAuth2AuthorizeRequest request) {
-    return OAuth2AuthorizeRequest.withClientRegistrationId(request.getClientRegistrationId()).principal(CLIENT_ID).build();
+    return OAuth2AuthorizeRequest.withClientRegistrationId(request.getClientRegistrationId()${isUserNamed && hasOwnCalls ? '.replace(ITSELF, "")' : ''}).principal(CLIENT_ID).build();
   }
 
   /** Kept until a minute before it expires. */
@@ -497,7 +505,7 @@ ${
     manager.setAuthorizedClientProvider(provider);
     return manager;
   }
-${isCallerKnown ? TOKEN_EXCHANGE : ''}
+${isUserNamed ? TOKEN_EXCHANGE : ''}
   /** One per service this one calls, under the name it has as an audience. */
   private List<ClientRegistration> buildRegistrations(AuthorizationGrantType grant) {
     return AUDIENCES.stream()
@@ -508,13 +516,13 @@ ${isCallerKnown ? TOKEN_EXCHANGE : ''}
   private static MultiValueMap<String, String> buildAudience(ClientRegistration registration) {
     return MultiValueMap.fromSingleValue(Map.of("audience", registration.getRegistrationId()));
   }
-${isCallerKnown ? REQUEST_TOKENS : ''}}
+${isUserNamed ? REQUEST_TOKENS : ''}}
 `;
 
 /** The files of the package `clients`, by name. */
-export function serviceClientFiles(spec: Spec, clients: ServiceClient[], packageName: string, clientId: string, hasModels: boolean, isCallerKnown: boolean): [string, string][] {
+export function serviceClientFiles(spec: Spec, clients: ServiceClient[], packageName: string, clientId: string, hasModels: boolean, isUserNamed: boolean): [string, string][] {
   const audiences = listAudiences(clients);
-  const interfaces = clients.map((client): [string, string] => [`${client.className}.java`, renderClient(spec, client, packageName, hasModels)]);
+  const interfaces = clients.map((client): [string, string] => [`${client.className}.java`, renderClient(spec, client, packageName, hasModels, isUserNamed)]);
   const hasPathEnums = clients.some(({ calls }) => calls.called.some(({ id }) => listPathEnums(spec, spec.endpoints[id]!).length > 0));
   // Spring sends no record field by field. Matches a query, headers that are no Map, and a form; not a JSON body.
   const hasResolver = interfaces.some(([, source]) => /@ModelAttribute |@RequestHeader (?!Map<)|contentType = /.test(source));
@@ -523,6 +531,6 @@ export function serviceClientFiles(spec: Spec, clients: ServiceClient[], package
     ['ServiceCallException.java', renderException(packageName)],
     ['ServiceClientConfiguration.java', renderConfiguration(clients, packageName, hasResolver, hasPathEnums)],
     ...(hasResolver ? [['RecordArgumentResolver.java', renderResolver(packageName)] as [string, string]] : []),
-    ...(audiences.length > 0 ? [['TokenConfiguration.java', renderTokens(packageName, clientId, audiences, isCallerKnown)] as [string, string]] : []),
+    ...(audiences.length > 0 ? [['TokenConfiguration.java', renderTokens(packageName, clientId, audiences, isUserNamed, actsAlone(clients.map(({ calls }) => calls)))] as [string, string]] : []),
   ];
 }

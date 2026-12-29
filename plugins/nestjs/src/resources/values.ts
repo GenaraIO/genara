@@ -14,6 +14,9 @@ export type Value = Target & { expression: string };
 /** The type of a value for comparison: a predefined one is its TypeScript type, any other one is itself. */
 export const describeType = ({ id, name, isPredefined }: Pick<ResolvedDataType, 'id' | 'name' | 'isPredefined'>): string => (isPredefined ? (TYPES[name.toUpperCase()] ?? `type:${id}`) : `type:${id}`);
 
+/** The name of a field in the class of its data type: `constructor` is `constructor_` there. */
+export const nameProperty = (field: string): string => TYPESCRIPT.renameProperty?.(field) ?? field;
+
 /** The fields of a data type; one with an enum is only like another one of that enum, although both are texts. */
 export const describeFields = (spec: Spec, type: ResolvedDataType): Target[] =>
   type.fields.map(({ id, name, dataTypeId, isRequired, isArray }) => {
@@ -23,7 +26,7 @@ export const describeFields = (spec: Spec, type: ResolvedDataType): Target[] =>
     // A DATE of the format date is a text in the DTO.
     const own = plain === 'Date' && constraints?.format === 'date' ? 'string' : plain;
     const base = enumId === undefined ? own : `enum:${enumId}:${JSON.stringify(enumValues ?? 'all')}`;
-    return { name, type: isArray ? `${base}[]` : base, isOptional: !isRequired, isNullable: isNullable === true };
+    return { name: nameProperty(name), type: isArray ? `${base}[]` : base, isOptional: !isRequired, isNullable: isNullable === true };
   });
 
 /** The data type an event carries, if the model still has it. */

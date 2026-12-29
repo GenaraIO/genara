@@ -31,8 +31,8 @@ async function writeAccess(ctx: PluginContext, app: App, isServer: boolean): Pro
   ]);
 }
 
-/** Lets the calls to other services show the certificate, and the token exchange as well. */
-async function writeClients(ctx: PluginContext, app: App, isCallerKnown: boolean): Promise<void> {
+/** Lets the calls to other services show the certificate, and the token exchange as well; says whether a call goes on for a user, and whether another one does not. */
+async function writeClients(ctx: PluginContext, app: App, isCallerKnown: boolean): Promise<{ isUserNamed: boolean; hasOwnCalls: boolean }> {
   const path = at(app, 'src/service-clients/call-service.ts');
   await editFile(ctx, path, [
     ["import { HttpException, Logger } from '@nestjs/common';\n", "import { HttpException, Logger } from '@nestjs/common';\nimport { fetchService } from '../spire/spire-fetch';\n"],
@@ -41,9 +41,14 @@ async function writeClients(ctx: PluginContext, app: App, isCallerKnown: boolean
     ['response = await fetch(', 'response = await fetchService('],
   ]);
   const tokens = at(app, 'src/service-clients/service-tokens.ts');
-  if (!(await ctx.workspace.exists(tokens))) return;
-  await ctx.workspace.write(tokens, isCallerKnown ? buildServiceTokens(HELPERS.kebab(app.name)) : CERTIFICATE_ONLY_TOKENS);
-  if (!isCallerKnown) await dropTokenPackage(ctx, app);
+  const source = await ctx.workspace.read(tokens);
+  if (source === null) return { isUserNamed: false, hasOwnCalls: false };
+  // Without a call for a user genara/nestjs writes no exchange, also in an app that checks its callers.
+  const isUserNamed = isCallerKnown && source.includes('.tokenExchange(');
+  const hasOwnCalls = source.includes('\n  getOwnToken(');
+  await ctx.workspace.write(tokens, isUserNamed ? buildServiceTokens(HELPERS.kebab(app.name), hasOwnCalls) : CERTIFICATE_ONLY_TOKENS);
+  if (!isUserNamed) await dropTokenPackage(ctx, app);
+  return { isUserNamed, hasOwnCalls };
 }
 
 async function dropTokenPackage(ctx: PluginContext, app: App): Promise<void> {
@@ -54,16 +59,16 @@ async function dropTokenPackage(ctx: PluginContext, app: App): Promise<void> {
 }
 
 /** What the README and .env-example say about the secret this plugin makes needless. */
-async function writeDocs(ctx: PluginContext, app: App, hasAccess: boolean, isServer: boolean): Promise<void> {
+async function writeDocs(ctx: PluginContext, app: App, hasAccess: boolean, isServer: boolean, { isUserNamed, hasOwnCalls }: { isUserNamed: boolean; hasOwnCalls: boolean }): Promise<void> {
   const readme = at(app, 'README.md');
   const text = (await ctx.workspace.read(readme))!;
   // The paragraph of genara/nestjs on tokens for other services, up to the empty line after it or the end.
   const paragraph = /\nA service that checks its callers gets a token from `AUTH_TOKEN_URL`[^]*?\n(?=\n|$)/;
-  const own = hasAccess
+  const own = isUserNamed
     ? `
 A service that checks its callers knows this app by its certificate. While a request of a user is handled, the token of the user
 is exchanged at \`AUTH_TOKEN_URL\` for one of the other service (RFC 8693), which names the user in \`sub\` and this app in \`act\`.
-`
+${hasOwnCalls ? 'What only functions call gets no token: this app calls as itself.\n' : ''}`
     : '\nA service that checks its callers knows this app by its certificate.\n';
   const identity = describeIdentity([
     ...(isServer ? ['The app serves HTTPS on its port and takes a renewed certificate over while it runs.'] : ['Next.js serves the app, and its server has no TLS: callers reach it by plain HTTP and are known by their token only.']),
@@ -71,7 +76,7 @@ is exchanged at \`AUTH_TOKEN_URL\` for one of the other service (RFC 8693), whic
     ...(hasAccess && isServer ? describeCallers(app.frontDoor) : []),
   ]);
   await ctx.workspace.write(readme, `${text.replace(paragraph, () => own).trimEnd()}\n${identity}`);
-  await writeSwitch(ctx, app, hasAccess ? ['AUTH_CLIENT_SECRET'] : ['AUTH_CLIENT_SECRET', 'AUTH_TOKEN_URL']);
+  await writeSwitch(ctx, app, isUserNamed ? ['AUTH_CLIENT_SECRET'] : ['AUTH_CLIENT_SECRET', 'AUTH_TOKEN_URL']);
 }
 
 export const isNestjsApp = async (ctx: PluginContext, app: App): Promise<boolean> => (await ctx.workspace.read(at(app, 'src/main.ts')))?.includes('NestFactory') === true;
@@ -86,7 +91,7 @@ export async function writeNestjs(ctx: PluginContext, app: App): Promise<boolean
   if (hasAccess || hasClients) await ctx.workspace.write(at(app, 'src/spire/spire-fetch.ts'), FETCH_TS);
   if (isServer) await writeMain(ctx, app);
   if (hasAccess) await writeAccess(ctx, app, isServer);
-  if (hasClients) await writeClients(ctx, app, hasAccess);
-  await writeDocs(ctx, app, hasAccess, isServer);
+  const calls = hasClients ? await writeClients(ctx, app, hasAccess) : { isUserNamed: false, hasOwnCalls: false };
+  await writeDocs(ctx, app, hasAccess, isServer, calls);
   return isServer;
 }

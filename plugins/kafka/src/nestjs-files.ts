@@ -131,3 +131,10 @@ export class KafkaService implements OnModuleInit, OnApplicationBootstrap, OnMod
 ${senders}}
 `;
 }
+
+/** The events have the names of the model, the code its own. */
+export const useFieldNames = (source: string): string =>
+  source
+    .replace("from '@nestjs/common';\n", "from '@nestjs/common';\nimport { toCode, toModel } from './utils/field-names';\n")
+    .replace('JSON.parse(raw)', 'JSON.parse(raw, toCode)')
+    .replace('JSON.stringify(payload)', 'JSON.stringify(payload, toModel)');

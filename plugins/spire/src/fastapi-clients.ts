@@ -4,8 +4,8 @@ import { type App, editFile } from './edit.js';
 
 const FOLDER = 'app/service_clients';
 
-/** `app/service_clients/service_tokens.py` of an app that knows its callers. */
-const buildServiceTokens = (clientId: string): string => `"""The tokens this app shows to other services beside its certificate, each good for one of them only."""
+/** `app/service_clients/service_tokens.py` of an app that makes calls for its users; `hasOwnCalls`: it makes others as itself. */
+const buildServiceTokens = (clientId: string, hasOwnCalls: boolean): string => `"""The tokens this app shows to other services beside its certificate, each good for one of them only."""
 
 import asyncio
 from collections import defaultdict
@@ -91,13 +91,21 @@ class ServiceTokens:
             if audience not in self._exchanged:
                 self._exchanged[audience] = await self._issuer.exchange_token(self._subject_token, audience)
             return self._exchanged[audience]
-
+${
+  hasOwnCalls
+    ? `
+    async def get_app_token(self, _audience: str) -> str | None:
+        """For a call no route makes, only a function: this app is the one that acts, and its certificate says so."""
+        return None
+`
+    : ''
+}
 
 Tokens = Annotated[ServiceTokens, Depends()]
 `;
 
-/** The same file of an app that checks no callers: it has no user to name. */
-const CERTIFICATE_ONLY_TOKENS = `"""This app checks no callers, so it has no user to name: its certificate alone says who calls."""
+/** The same file of an app that makes no call for a user. */
+const CERTIFICATE_ONLY_TOKENS = `"""This app makes no call for a user: its certificate alone says who calls."""
 
 from typing import Annotated
 
@@ -138,20 +146,22 @@ const TOKEN_REQUIREMENT = /^authlib\b.*\n/m;
 // The paragraph of genara/fastapi on tokens for other services, up to its last sentence.
 const TOKEN_PARAGRAPH = /\nA service that checks its callers gets a token from `AUTH_TOKEN_URL`[^]*?once a route takes such a client\.\n/;
 
-/** What an app has that calls other services. */
-export type Clients = { hasTokens: boolean };
+/** What an app has that calls other services: whether a call goes on for a user, and whether another one does not. */
+export type Clients = { hasTokens: boolean; isUserNamed: boolean; hasOwnCalls: boolean };
 
 export async function readClients(ctx: PluginContext, app: App): Promise<Clients | undefined> {
   if (!(await ctx.workspace.exists(`${app.dir}/${FOLDER}/service_client.py`))) return undefined;
-  return { hasTokens: await ctx.workspace.exists(`${app.dir}/${FOLDER}/service_tokens.py`) };
+  const tokens = await ctx.workspace.read(`${app.dir}/${FOLDER}/service_tokens.py`);
+  // Without a call for a user genara/fastapi writes no exchange, also in an app that checks its callers.
+  return { hasTokens: tokens !== null, isUserNamed: tokens?.includes('def exchange_token(') === true, hasOwnCalls: tokens?.includes('def get_app_token(') === true };
 }
 
 /** Lets the calls to other services show the certificate, and the token exchange as well. */
-export async function writeClients(ctx: PluginContext, app: App, { hasTokens }: Clients, isCallerKnown: boolean): Promise<void> {
+export async function writeClients(ctx: PluginContext, app: App, { hasTokens, isUserNamed, hasOwnCalls }: Clients): Promise<void> {
   await editFile(ctx, `${app.dir}/${FOLDER}/service_client.py`, CLIENT_EDITS);
   if (!hasTokens) return;
-  await ctx.workspace.write(`${app.dir}/${FOLDER}/service_tokens.py`, isCallerKnown ? buildServiceTokens(HELPERS.kebab(app.name)) : CERTIFICATE_ONLY_TOKENS);
-  if (isCallerKnown) {
+  await ctx.workspace.write(`${app.dir}/${FOLDER}/service_tokens.py`, isUserNamed ? buildServiceTokens(HELPERS.kebab(app.name), hasOwnCalls) : CERTIFICATE_ONLY_TOKENS);
+  if (isUserNamed) {
     await editFile(ctx, `${app.dir}/app/access_control.py`, HANDED_ON_EDITS);
     return;
   }
@@ -160,13 +170,13 @@ export async function writeClients(ctx: PluginContext, app: App, { hasTokens }: 
 }
 
 /** The README of genara/fastapi, with what the certificate changes about the tokens. */
-export const describeTokens = (readme: string, isCallerKnown: boolean): string =>
+export const describeTokens = (readme: string, { isUserNamed, hasOwnCalls }: Pick<Clients, 'isUserNamed' | 'hasOwnCalls'>): string =>
   readme.replace(TOKEN_PARAGRAPH, () =>
-    isCallerKnown
+    isUserNamed
       ? `
 A service that checks its callers knows this app by its certificate. In a request of a user the token of the user is
 exchanged at \`AUTH_TOKEN_URL\` for one of the other service (RFC 8693), which names the user in \`sub\` and this app in \`act\`.
-The app needs the variable to start once a route takes such a client.
+${hasOwnCalls ? 'What only functions call gets no token: this app calls as itself.\n' : ''}The app needs the variable to start once a route takes such a client.
 `
       : '\nA service that checks its callers knows this app by its certificate.\n',
   );

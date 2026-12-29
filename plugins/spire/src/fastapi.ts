@@ -225,7 +225,7 @@ export async function writeFastapi(ctx: PluginContext, app: App): Promise<void> 
     ['        port=int(os.environ.get("PORT") or "3020"),\n    )\n', '        port=int(os.environ.get("PORT") or "3020"),\n        **build_server_options(),\n    )\n'],
   ]);
   if (isChecked) await editFile(ctx, access, buildAccessEdits(app.frontDoor));
-  if (clients !== undefined) await writeClients(ctx, app, clients, isChecked);
+  if (clients !== undefined) await writeClients(ctx, app, clients);
   const requirements = `${app.dir}/requirements.txt`;
   await ctx.workspace.write(requirements, mergePythonRequirements(await ctx.workspace.read(requirements), [SERVER_REQUIREMENT]));
   const readme = `${app.dir}/README.md`;
@@ -236,6 +236,6 @@ export async function writeFastapi(ctx: PluginContext, app: App): Promise<void> 
       : 'The classes in `app/service_clients` show the certificate to the services they call and to the issuer, so the app has no client secret.',
     ...(isChecked ? describeCallers(app.frontDoor) : []),
   ]);
-  await ctx.workspace.write(readme, `${describeTokens((await ctx.workspace.read(readme)) ?? '', isChecked).trimEnd()}\n${identity}`);
-  await writeSwitch(ctx, app, isChecked ? ['AUTH_CLIENT_SECRET'] : ['AUTH_CLIENT_SECRET', 'AUTH_TOKEN_URL']);
+  await ctx.workspace.write(readme, `${describeTokens((await ctx.workspace.read(readme)) ?? '', clients ?? { isUserNamed: false, hasOwnCalls: false }).trimEnd()}\n${identity}`);
+  await writeSwitch(ctx, app, clients?.isUserNamed ? ['AUTH_CLIENT_SECRET'] : ['AUTH_CLIENT_SECRET', 'AUTH_TOKEN_URL']);
 }

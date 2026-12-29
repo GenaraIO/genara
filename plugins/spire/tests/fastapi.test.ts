@@ -6,6 +6,7 @@ import type { MemoryStore } from '@genara-io/engine';
 import { assertDeterministic } from '@genara-io/plugin-testing';
 import { findPython, runRuff } from '@genara/fastapi/tests/python';
 import { buildAccessSpec } from '@genara/nestjs/tests/access-fixture';
+import { buildClientSpec, callByFunctionOnly } from '@genara/nestjs/tests/client-fixture';
 import { buildCallingSpec, buildOpenSpec, Callee, type Caller, testCalls, testRenewal } from './call-cases';
 import { CALLERS, Cluster, nameCase, nameStatuses } from './caller-cases';
 import { callApp, findFreePort, writeApp } from './running-app';
@@ -145,22 +146,25 @@ print(first, asyncio.run(call()), httpx.get(url, verify=load_client_context()).s
   it('asks for no secret, and for the token endpoint only where a token is exchanged', async () => {
     expect(await readTokenWarnings(FASTAPI, buildCallingSpec())).toEqual([expect.stringContaining(' only with AUTH_CLIENT_SECRET, AUTH_TOKEN_URL, which')]);
     expect(await readTokenWarnings(PLUGINS, buildCallingSpec())).toEqual([expect.stringContaining(' only with AUTH_TOKEN_URL, which')]);
-    expect(await readTokenWarnings(PLUGINS, buildOpenSpec())).toEqual([]);
+    for (const spec of [buildOpenSpec(), buildClientSpec(callByFunctionOnly)]) expect(await readTokenWarnings(PLUGINS, spec)).toEqual([]);
   });
 
   it('leaves no client secret behind, and the token library only where a token is exchanged', async () => {
     const billing = 'services/Billing Service';
-    const [checked, open] = [await render(PLUGINS, buildCallingSpec()), await render(PLUGINS, buildOpenSpec())];
-    for (const each of [checked, open]) expect(each.list().filter((path) => each.read(path)!.includes('AUTH_CLIENT_SECRET'))).toEqual([]);
+    const [checked, open, alone] = [await render(PLUGINS, buildCallingSpec()), await render(PLUGINS, buildOpenSpec()), await render(PLUGINS, buildClientSpec(callByFunctionOnly))];
+    for (const each of [checked, open, alone]) expect(each.list().filter((path) => each.read(path)!.includes('AUTH_CLIENT_SECRET'))).toEqual([]);
     expect(checked.read(`${billing}/requirements.txt`)).toContain('authlib');
     expect(checked.read(`${billing}/README.md`)).toContain('knows this app by its certificate. In a request of a user');
-    expect(open.read(`${billing}/requirements.txt`)).not.toContain('authlib');
+    expect(checked.read(`${billing}/README.md`)).toContain('What only functions call gets no token: this app calls as itself.\n');
+    for (const each of [open, alone]) expect(each.read(`${billing}/requirements.txt`)).not.toContain('authlib');
+    for (const file of ['.env-example', 'README.md']) expect(alone.read(`${billing}/${file}`)).not.toContain('AUTH_TOKEN_URL');
     for (const file of ['.env-example', 'README.md']) expect(open.read(`${billing}/${file}`)).not.toContain('AUTH_');
   });
 
   it('is written as ruff formats it', async () => {
     const [alone, calling, open] = [await render([...FASTAPI, SPIRE], buildAccessSpec()), await render(PLUGINS, buildCallingSpec()), await render(PLUGINS, buildOpenSpec())];
-    for (const [each, name] of [[store, 'orders'], [store, 'catalog'], [alone, 'orders'], [calling, 'Billing Service'], [open, 'Billing Service']] as const) {
+    const [routes, functions] = [await render(PLUGINS, buildClientSpec()), await render(PLUGINS, buildClientSpec(callByFunctionOnly))];
+    for (const [each, name] of [[store, 'orders'], [store, 'catalog'], [alone, 'orders'], ...[calling, open, routes, functions].map((from) => [from, 'Billing Service'] as const)] as const) {
       const folder = mkdtempSync(join(root, 'ruff-'));
       writeApp(each, name, folder);
       const files = each.list().filter((path) => path.startsWith(`services/${name}/app/`) && path.endsWith('.py'));

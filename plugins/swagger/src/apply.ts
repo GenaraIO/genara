@@ -1,4 +1,5 @@
 import { appliesToUnit, applyBootstrap, type AppUnit, buildAppUnits, definePlugin, HELPERS, inUnit, optionsFor, type PluginContext } from '@genara-io/plugin-sdk';
+import { TYPESCRIPT } from '@genara-io/plugin-sdk/declaration';
 import { addImport } from './add-import.js';
 import { decorateControllers } from './decorate.js';
 
@@ -83,6 +84,19 @@ ${isChecked ? CHECKED_DOCUMENT : ''}  });
 `;
 }
 
+/** Nest reads the names of the fields off the classes, which call a field like "constructor" differently than the model. */
+async function useModelNames(ctx: PluginContext, unit: AppUnit, setup: string): Promise<string> {
+  // genara/nestjs writes this file into an app with such a field.
+  if (!(await ctx.workspace.exists(inUnit(unit, 'src/utils/field-names.ts')))) return setup;
+  const names = [...new Set(Object.values(ctx.specData.fields).flatMap(({ name }) => (TYPESCRIPT.renameProperty?.(name) === undefined ? [] : [name])))].sort();
+  const call = 'SwaggerModule.createDocument(app, config)';
+  // In the code: any of the names in quotes with the underscore of the class behind it, which goes.
+  const renamed = `JSON.parse(JSON.stringify(${call}).replace(/"(${names.join('|')})_"/g, '"$1"'))`;
+  return setup
+    .replace('  // A factory, not', '  // The classes add an underscore to a name every object has; the document shows the name of the model.\n  // A factory, not')
+    .replace(call, () => renamed);
+}
+
 export default definePlugin({
   async apply(ctx) {
     for (const unit of buildAppUnits(ctx)) {
@@ -100,7 +114,7 @@ export default definePlugin({
 
       // genara/nestjs writes this file into an app that asks its callers for a token.
       const isChecked = (await ctx.workspace.read(inUnit(unit, 'src/access-control/token.provider.ts'))) !== null;
-      await ctx.workspace.write(inUnit(unit, 'src/swagger.ts'), renderSetup(ctx, unit, name, description, optionsFor(ctx, unit).exposeUi, isChecked));
+      await ctx.workspace.write(inUnit(unit, 'src/swagger.ts'), await useModelNames(ctx, unit, renderSetup(ctx, unit, name, description, optionsFor(ctx, unit).exposeUi, isChecked)));
 
       // Not gated: genara/nestjs rewrites package.json fresh every render (unconditional),
       // so re-merging the dependency has to happen every time too.

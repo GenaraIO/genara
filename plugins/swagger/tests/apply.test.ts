@@ -62,6 +62,13 @@ describe('genara/swagger', () => {
     expect(setup).toContain('ui: true');
   });
 
+  it('shows the name of the model where the class has its own', async () => {
+    const store = new MemoryStore();
+    const own = { ...MINI_SPEC.fields['f-1']!, name: 'constructor' };
+    await runStack(store, stack(undefined, { ...MINI_SPEC, fields: { ...MINI_SPEC.fields, 'f-1': own } } as typeof MINI_SPEC));
+    expect(store.read('services/billing-api/src/swagger.ts')).toContain('.replace(/"(constructor)_"/g, \'"$1"\')');
+  });
+
   it('weaves setupSwagger(app) into main.ts before app.listen', async () => {
     const store = new MemoryStore();
     await runStack(store, stack());

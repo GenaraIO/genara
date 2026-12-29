@@ -276,6 +276,6 @@ export async function writeGin(ctx: PluginContext, app: App): Promise<void> {
     ...(isCalling ? ([['&http.Client{Timeout: 10 * time.Second}', 'identity.Client()']] as [string, string][]) : []),
   ]);
   if (isChecked) await editFile(ctx, access, buildAccessEdits(modulePath, app.frontDoor));
-  if (isCalling) await writeClients(ctx, app, modulePath, isChecked);
-  await writeSwitch(ctx, app, isChecked ? ['AUTH_CLIENT_SECRET'] : ['AUTH_CLIENT_SECRET', 'AUTH_TOKEN_URL']);
+  const isUserNamed = isCalling && (await writeClients(ctx, app, modulePath));
+  await writeSwitch(ctx, app, isUserNamed ? ['AUTH_CLIENT_SECRET'] : ['AUTH_CLIENT_SECRET', 'AUTH_TOKEN_URL']);
 }

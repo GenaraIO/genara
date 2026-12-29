@@ -46,6 +46,15 @@ describe('genara/openapi in NestJS apps', () => {
     expect(log.filter((line) => line.includes('API document'))).toEqual([]);
   });
 
+  it('shows the name of the model where the class has its own', async () => {
+    const spec = buildDocumentSpec();
+    const field = Object.values(spec.fields).find(({ parentDataTypeId }) => parentDataTypeId === 'dt-line')!;
+    field.name = 'constructor';
+    const { store } = await render([...NEST, OPENAPI], spec);
+    expect(store.read('services/orders/src/swagger.ts')).toContain('.replace(/"(constructor)_"/g, \'"$1"\')');
+    expect(store.read('services/catalog/src/swagger.ts')).toContain('() => SwaggerModule.createDocument(app, config)');
+  });
+
   it('gives the services of a workload one document', async () => {
     const spec = buildDocumentSpec();
     spec.workloads = workloadsOf([{ name: 'shop', serviceIds: ['orders', 'catalog'] }]);

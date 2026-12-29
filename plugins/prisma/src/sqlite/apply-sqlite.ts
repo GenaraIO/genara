@@ -9,7 +9,11 @@ const pascal = (name: string): string =>
     .split('-')
     .map((part) => part[0]!.toUpperCase() + part.slice(1))
     .join('');
-const envKey = (file: string): string => `${file.toUpperCase().replace(/-/g, '_')}_DATABASE_URL`;
+// "order-db" → ORDER_DB: every hyphen becomes an underscore.
+const envPrefix = (file: string): string => file.toUpperCase().replace(/-/g, '_');
+const envKey = (file: string): string => `${envPrefix(file)}_DATABASE_URL`;
+const waitKey = (file: string): string => `${envPrefix(file)}_DATABASE_WAIT_MS`;
+const DEFAULT_WAIT_MS = 10000;
 const defaultUrl = (file: string): string => `file:./data/${file}.db`;
 const className = (file: string): string => `${pascal(file)}PrismaService`;
 // The name of the client a service holds: "library" → libraryPrisma.
@@ -18,6 +22,8 @@ const fieldName = (file: string): string => `${HELPERS.camel(file)}Prisma`;
 // Versions match genara/monolith-sqlite; adapter-libsql 7.10.1 is the line's latest (npm, 2026-11-15).
 const PACKAGE_PATCH = {
   dependencies: {
+    // The first version whose client takes a busy timeout; the adapter alone accepts older ones.
+    '@libsql/client': '^0.17.4',
     '@prisma/adapter-libsql': '^7.8.0',
     '@prisma/client': '^7.8.0',
     prisma: '^7.8.0',
@@ -52,6 +58,14 @@ export default defineConfig({
 `;
 const migrateConfigPath = (file: string): string => `prisma.${file}.migrate.config.ts`;
 
+// Prisma gives up the wait for a turn after 2 seconds, and SQLite takes the transactions of a file in turns: a burst would fail.
+const waitReader = (file: string): string => `// SQLite runs one transaction at a time: how long one waits for its turn, or for another process that holds the file.
+function readWait(): number {
+  const wait = Number(process.env.${waitKey(file)} || ${DEFAULT_WAIT_MS});
+  if (Number.isNaN(wait)) throw new Error('${waitKey(file)} has to be a number of milliseconds');
+  return wait;
+}`;
+
 // With one file in the project the plain DATABASE_URL is read too; with several it would be ambiguous.
 // SQLite makes the file but not its folder, so the folder is made first (the migration script does the same).
 const clientService = (file: string, single: boolean): string => `import { mkdirSync } from 'node:fs';
@@ -63,12 +77,15 @@ import { PrismaLibSql } from '@prisma/adapter-libsql';
 // Read when Nest builds the service, not at import: the app may set the variable after this module loads.
 const readUrl = (): string => process.env.${envKey(file)} ?? ${single ? 'process.env.DATABASE_URL ?? ' : ''}'${defaultUrl(file)}';
 
+${waitReader(file)}
+
 @Injectable()
 export class ${className(file)} extends PrismaClient {
   constructor() {
     const url = readUrl();
     if (url.startsWith('file:')) mkdirSync(dirname(url.slice('file:'.length)), { recursive: true });
-    super({ adapter: new PrismaLibSql({ url }) });
+    const wait = readWait();
+    super({ adapter: new PrismaLibSql({ url, timeout: wait }), transactionOptions: { maxWait: wait } });
   }
 
   async onModuleInit() {
@@ -95,7 +112,10 @@ import { PrismaLibSql } from '@prisma/adapter-libsql';
 const url = process.env.${envKey(file)} ?? ${single ? 'process.env.DATABASE_URL ?? ' : ''}'${defaultUrl(file)}';
 if (url.startsWith('file:')) mkdirSync(dirname(url.slice('file:'.length)), { recursive: true });
 
-export const ${fieldName(file)} = new PrismaClient({ adapter: new PrismaLibSql({ url }) });
+${waitReader(file)}
+const wait = readWait();
+
+export const ${fieldName(file)} = new PrismaClient({ adapter: new PrismaLibSql({ url, timeout: wait }), transactionOptions: { maxWait: wait } });
 `;
 
 // Global, so a module of any service of the app reaches the clients without importing this module itself.
@@ -228,6 +248,6 @@ export async function applySqlite(ctx: PluginContext, unit: AppUnit, files: Data
   const env = await ctx.workspace.read(envPath);
   if (env !== null) {
     const missing = names.filter((name) => !env.includes(`${envKey(name)}=`));
-    if (missing.length > 0) await ctx.workspace.write(envPath, `${env === '' || env.endsWith('\n') ? env : `${env}\n`}${missing.map((name) => `${envKey(name)}=${defaultUrl(name)}\n`).join('')}`);
+    if (missing.length > 0) await ctx.workspace.write(envPath, `${env === '' || env.endsWith('\n') ? env : `${env}\n`}${missing.map((name) => `${envKey(name)}=${defaultUrl(name)}\n${waitKey(name)}=${DEFAULT_WAIT_MS}\n`).join('')}`);
   }
 }

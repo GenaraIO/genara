@@ -20,7 +20,7 @@ const listReceived = (spec: PluginContext['specData'], calls: Calls): { id: stri
  * `app/consumers.py`: a function per event the app receives, with a line per method it goes to. Undefined if it receives none.
  * No request stands behind an event, so the app builds here what FastAPI builds for a request.
  */
-export function renderConsumers(spec: PluginContext['specData'], calls: Calls, isCallerKnown: boolean): string | undefined {
+export function renderConsumers(spec: PluginContext['specData'], calls: Calls, isUserNamed: boolean): string | undefined {
   const received = listReceived(spec, calls);
   if (received.length === 0) return undefined;
   // An event can lead to an endpoint of another app too, which receives it itself.
@@ -44,13 +44,13 @@ export function renderConsumers(spec: PluginContext['specData'], calls: Calls, i
   if (clients.length > 0) parameters.push(`${http}: ${file.use(`${CLIENTS_PACKAGE}.service_client`, 'HttpClient')}`);
   const hasTokens = needsTokens(clients.map(({ client }) => client!));
   const useLifespan = (type: string, dependency = ''): string => `${file.use('typing', 'Annotated')}[${type}, ${file.use('fastapi', 'Depends')}(${dependency === '' ? '' : `${dependency}, `}scope="lifespan")]`;
-  if (hasTokens && isCallerKnown) parameters.push(`${issuer}: ${useLifespan(file.use(TOKENS, 'TokenIssuer'), file.use(TOKENS, 'open_token_issuer'))}`);
+  if (hasTokens && isUserNamed) parameters.push(`${issuer}: ${useLifespan(file.use(TOKENS, 'TokenIssuer'), file.use(TOKENS, 'open_token_issuer'))}`);
   else if (hasTokens) parameters.push(`${tokens}: ${useLifespan(file.use(TOKENS, 'ServiceTokens'))}`);
 
   file.line().wrap('async def consume_events(', parameters, `) -> ${file.use('collections.abc', 'AsyncIterator')}[None]:`);
   file.indent(() => {
     file.line('"""Hands each event to the methods the model connects it with, as long as the app runs."""');
-    if (hasTokens && isCallerKnown) file.line(`${tokens} = ${file.use(TOKENS, 'ServiceTokens')}(${issuer}, None)`);
+    if (hasTokens && isUserNamed) file.line(`${tokens} = ${file.use(TOKENS, 'ServiceTokens')}(${issuer}, None)`);
     for (const { name, client } of clients) file.line(`${name} = ${file.use(`${CLIENTS_PACKAGE}.${client!.module}`, client!.className)}(${http}${client!.audience === undefined ? '' : `, ${tokens}`})`);
     if (needed.has(calls.functionsDependency)) file.wrap(`${calls.functionsDependency.name} = ${file.use(FUNCTIONS_MODULE, FUNCTIONS_CLASS)}(`, functionArguments.map(({ argument }) => argument), ')');
 

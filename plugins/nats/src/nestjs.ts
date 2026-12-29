@@ -1,6 +1,6 @@
 import { applyModuleRegistration, inUnit } from '@genara-io/plugin-sdk';
 import type { Framework } from './app.js';
-import { natsService } from './nestjs-files.js';
+import { natsService, useFieldNames } from './nestjs-files.js';
 import { NATS_JS_VERSION } from './versions.js';
 
 export const nestjs: Framework = {
@@ -8,7 +8,9 @@ export const nestjs: Framework = {
 
   async write(ctx, app) {
     const { unit } = app;
-    await ctx.workspace.write(inUnit(unit, 'src/nats.service.ts'), natsService(app));
+    // genara/nestjs writes this file into an app whose code calls a field differently than the model.
+    const isRenaming = await ctx.workspace.exists(inUnit(unit, 'src/utils/field-names.ts'));
+    await ctx.workspace.write(inUnit(unit, 'src/nats.service.ts'), isRenaming ? useFieldNames(natsService(app)) : natsService(app));
 
     const modulePath = inUnit(unit, 'src/app.module.ts');
     const source = (await ctx.workspace.read(modulePath))!;

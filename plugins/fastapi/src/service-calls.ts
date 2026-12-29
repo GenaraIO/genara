@@ -14,6 +14,8 @@ export type ServiceCalls = {
   all: ResolvedEndpoint[];
   /** The ones the connections lead to. */
   called: ResolvedEndpoint[];
+  /** Those of them a route of this service calls: the call goes on for the user. What only functions call, the service calls as itself. */
+  forUser: ReadonlySet<string>;
 };
 
 export type CallVariable = { key: string; description: string; isSecret: boolean };
@@ -36,12 +38,14 @@ export function planServiceCalls(ctx: PluginContext, serviceId: string): Service
   const { services, endpoints, functions, connections } = ctx.specData;
   const apps = new Map(buildAppUnits(ctx).flatMap((app) => app.serviceIds.map((id) => [id, app] as const)));
   const called = new Map<string, Set<string>>();
+  const forUser = new Set<string>();
   for (const { from, to } of Object.values(connections ?? {})) {
     if (to.type !== 'endpoint' || (from.type !== 'endpoint' && from.type !== 'function')) continue;
     const caller = (from.type === 'endpoint' ? endpoints : functions)?.[from.id]?.serviceId;
     const callee = endpoints?.[to.id]?.serviceId;
     if (caller !== serviceId || callee === undefined || !services[callee] || apps.get(callee) === apps.get(serviceId)) continue;
     called.set(callee, (called.get(callee) ?? new Set()).add(to.id));
+    if (from.type === 'endpoint') forUser.add(to.id);
   }
   return [...called]
     .map(([id, ids]) => {
@@ -55,10 +59,17 @@ export function planServiceCalls(ctx: PluginContext, serviceId: string): Service
         prefix: app.grouped ? HELPERS.kebab(name) : '',
         all,
         called: all.filter((endpoint) => ids.has(endpoint.id)),
+        forUser: new Set([...ids].filter((endpointId) => forUser.has(endpointId))),
       };
     })
     .sort((left, right) => (left.service < right.service ? -1 : 1));
 }
+
+/** Whether one of the calls that need a token goes on for a user. */
+export const namesUsers = (calls: ServiceCalls[]): boolean => calls.some(({ audience, forUser }) => audience !== undefined && forUser.size > 0);
+
+/** Whether the service makes one of them as itself. */
+export const actsAlone = (calls: ServiceCalls[]): boolean => calls.some(({ audience, called, forUser }) => audience !== undefined && called.length > forUser.size);
 
 /** The variables the calls of a service read, without the ones the model has already. */
 export function listCallVariables(ctx: PluginContext, serviceId: string, calls: ServiceCalls[]): CallVariable[] {
@@ -74,8 +85,8 @@ export function listCallVariables(ctx: PluginContext, serviceId: string, calls: 
   return [...addresses.values(), ...tokens].filter(({ key }) => !known.has(key)).sort((left, right) => (left.key < right.key ? -1 : 1));
 }
 
-/** The variables for tokens a person has to add: with genara/spire the certificate replaces the secret, and an app that checks no caller gets no token. */
-export const listMissingTokenKeys = (ctx: PluginContext, variables: CallVariable[], isCallerKnown: boolean): string[] => {
-  const replaced = ctx.plugins.has('genara/spire') ? ['AUTH_CLIENT_SECRET', ...(isCallerKnown ? [] : ['AUTH_TOKEN_URL'])] : [];
+/** The variables for tokens a person has to add: with genara/spire the certificate replaces the secret, and an app that calls nobody for a user gets no token. */
+export const listMissingTokenKeys = (ctx: PluginContext, variables: CallVariable[], isUserNamed: boolean): string[] => {
+  const replaced = ctx.plugins.has('genara/spire') ? ['AUTH_CLIENT_SECRET', ...(isUserNamed ? [] : ['AUTH_TOKEN_URL'])] : [];
   return variables.map(({ key }) => key).filter((key) => key.startsWith('AUTH_') && !replaced.includes(key));
 };

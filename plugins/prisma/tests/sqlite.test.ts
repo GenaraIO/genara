@@ -58,7 +58,9 @@ describe('genara/prisma with genara/sqlite', () => {
     expect(client).toContain('export class BillingApiPrismaService extends PrismaClient');
     expect(client).toContain("process.env.BILLING_API_DATABASE_URL ?? process.env.DATABASE_URL ?? 'file:./data/billing-api.db'");
     expect(client).toContain("mkdirSync(dirname(url.slice('file:'.length)), { recursive: true })");
-    expect(client).toContain('new PrismaLibSql(');
+    expect(client).toContain('new PrismaLibSql({ url, timeout: wait }), transactionOptions: { maxWait: wait }');
+    expect(client).toContain('Number(process.env.BILLING_API_DATABASE_WAIT_MS || 10000)');
+    expect(store.read('services/billing-api/.env-example')).toContain('BILLING_API_DATABASE_WAIT_MS=10000\n');
     // No line starting with `const url = `: a url read at import would miss a variable set later.
     expect(client).not.toMatch(/^const url = /m);
     expect(client).toContain('    const url = readUrl();');
@@ -104,6 +106,8 @@ describe('genara/prisma with genara/sqlite', () => {
     expect(pkg.scripts.prebuild).toBe('bun run prisma:generate');
     expect(pkg.scripts['db:migrate']).toBe('sh ../../databases/billing-api/migrate.sh');
     expect(pkg.dependencies['@prisma/adapter-libsql']).toBe('^7.8.0');
+    // Older ones have no busy timeout, and the generated client would not compile.
+    expect(pkg.dependencies['@libsql/client']).toBe('^0.17.4');
     expect(pkg.dependencies['@nestjs/core']).toBeDefined();
   });
 

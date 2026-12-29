@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { MemoryStore } from '@genara-io/engine';
-import { assertDeterministic, connectionsOf, ep, workloadsOf } from '@genara-io/plugin-testing';
+import { assertDeterministic, connectionsOf, ep, fn, workloadsOf } from '@genara-io/plugin-testing';
 import { buildClientSpec } from '@genara/nestjs/tests/client-fixture';
 import { replaceTexts } from '../src/edit';
 import { buildStack, DEPLOYMENT, HELM, NEST, readLog, render, SPIRE } from './stack';
@@ -85,6 +85,23 @@ describe('genara/spire', () => {
     expect(store.read(`${BILLING}/package.json`)).toContain('"@nestjs/core"');
     expect(store.read(`${BILLING}/.env-example`)).not.toContain('AUTH_');
     expect(store.read(`${BILLING}/README.md`)).not.toContain('AUTH_TOKEN_URL');
+  });
+
+  it('needs no token either in an app that checks its callers and calls nobody for them', async () => {
+    const byFunction = buildClientSpec((spec) => Object.values(spec.connections).forEach(({ from, to }) => from.type === 'endpoint' && to.type === 'endpoint' && Object.assign(from, fn('nightly'))));
+    const store = await render([NEST, SPIRE], byFunction);
+    expect(store.read(`${BILLING}/src/service-clients/service-tokens.ts`)).toContain('its certificate alone says who calls');
+    expect(store.read(`${BILLING}/package.json`)).not.toContain('oauth2-client');
+    expect(store.read(`${BILLING}/.env-example`)).toContain('AUTH_ISSUER');
+    for (const file of ['.env-example', 'README.md']) expect(store.read(`${BILLING}/${file}`)).not.toContain('AUTH_TOKEN_URL');
+    expect(await readLog([NEST, SPIRE], byFunction)).not.toContain('AUTH_TOKEN_URL');
+  });
+
+  it('shows the certificate alone for what only functions call, beside the calls for a user', async () => {
+    const store = await render([NEST, SPIRE], buildClientSpec((spec) => Object.values(spec.connections).forEach(({ from, to }) => to.id === 'removeShipment' && Object.assign(from, fn('nightly')))));
+    expect(store.read(`${BILLING}/src/service-clients/service-tokens.ts`)).toContain('getOwnToken(_audience: string): Promise<undefined>');
+    expect(store.read(`${BILLING}/README.md`)).toContain('What only functions call gets no token: this app calls as itself.');
+    expect((await render([NEST, SPIRE])).read(`${BILLING}/src/service-clients/service-tokens.ts`)).not.toContain('getOwnToken');
   });
 
   it('leaves the token files out where no called app checks its callers', async () => {

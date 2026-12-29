@@ -2,7 +2,7 @@ import type { ResolvedEndpoint } from '@genara-io/plugin-sdk';
 import { formatPythonString, PYTHON } from '@genara-io/plugin-sdk/declaration';
 import { createPythonWriter, type PythonWriter } from '@genara-io/plugin-sdk/writer';
 import { listHandlerNames, type Parameter, planCall, writeResponse } from './routes';
-import type { CallVariable, ServiceCalls } from './service-calls.js';
+import { actsAlone, type CallVariable, type ServiceCalls } from './service-calls.js';
 import type { Spec } from './spec';
 
 /** Dependencies that live as long as the app, which hold the HTTP client: fastapi 0.166. */
@@ -202,8 +202,8 @@ class ServiceClient:
         return data
 `;
 
-/** \`isCallerKnown\`: the app checks its own callers, so a call can go on in the name of the one it is working for. */
-const renderServiceTokens = (clientId: string, isCallerKnown: boolean): string => `"""The tokens this app shows to other services, each good for one of them only."""
+/** `isUserNamed`: some calls go on for the user; `hasOwnCalls`: others the app makes as itself. */
+const renderServiceTokens = (clientId: string, isUserNamed: boolean, hasOwnCalls: boolean): string => `"""The tokens this app shows to other services, each good for one of them only."""
 
 import asyncio
 from collections import defaultdict
@@ -214,8 +214,8 @@ import httpx2
 from authlib.common.errors import AuthlibBaseError
 from authlib.integrations.httpx_client import AsyncOAuth2Client
 from authlib.oauth2.rfc6749 import OAuth2Token
-from fastapi import Depends${isCallerKnown ? ', Request' : ''}
-${isCallerKnown ? 'from fastapi.security.utils import get_authorization_scheme_param\n\nfrom app.access_control import Issuer, is_valid_token, load_issuer\n' : '\n'}from app.service_clients.service_client import (
+from fastapi import Depends${isUserNamed ? ', Request' : ''}
+${isUserNamed ? 'from fastapi.security.utils import get_authorization_scheme_param\n\nfrom app.access_control import Issuer, is_valid_token, load_issuer\n' : '\n'}from app.service_clients.service_client import (
     TIMEOUT_SECONDS,
     ServiceCallError,
     build_client_options,
@@ -254,7 +254,7 @@ class TokenIssuer:
                 token = self._own[audience] = await self._fetch(audience, "client_credentials")
             return str(token["access_token"])
 ${
-  isCallerKnown
+  isUserNamed
     ? `
     async def exchange_token(self, subject_token: str, audience: str) -> str:
         """Trades the token of a caller for one that is good for the other service (RFC 8693)."""
@@ -275,7 +275,7 @@ async def open_token_issuer() -> AsyncIterator[TokenIssuer]:
         yield TokenIssuer(client, url)
 
 ${
-  isCallerKnown
+  isUserNamed
     ? `
 def read_valid_token(request: Request, issuer: Annotated[Issuer, Depends(load_issuer)]) -> str | None:
     """The token a request came with; None without a valid one, which only a public route lets in."""
@@ -306,10 +306,18 @@ class ServiceTokens:
             if audience not in self._exchanged:
                 self._exchanged[audience] = await self._issuer.exchange_token(self._subject_token, audience)
             return self._exchanged[audience]
+${
+  hasOwnCalls
+    ? `
+    async def get_app_token(self, audience: str) -> str:
+        """For a call no route makes, only a function: this app is the one that acts, whoever is waiting."""
+        return await self._issuer.get_own_token(audience)
 `
+    : ''
+}`
     : `
 class ServiceTokens:
-    """Tokens of this app: it checks no tokens itself, so it knows of no caller to name."""
+    """Tokens of this app: none of its calls goes on for a user."""
 
     def __init__(self, issuer: Annotated[TokenIssuer, Depends(open_token_issuer, scope="lifespan")]) -> None:
         self._issuer = issuer
@@ -341,7 +349,7 @@ function answersNothing(spec: Spec, endpoint: ResolvedEndpoint): boolean {
   return statuses.length > 0 && Math.min(...statuses) === 204;
 }
 
-function writeMethod(file: PythonWriter, spec: Spec, client: ServiceClient, endpoint: ResolvedEndpoint, name: string, plan: ReturnType<typeof planCall>): void {
+function writeMethod(file: PythonWriter, spec: Spec, client: ServiceClient, endpoint: ResolvedEndpoint, name: string, plan: ReturnType<typeof planCall>, sender: string): void {
   const writeType = (parameter: Parameter): string => (parameter.className === undefined ? 'str' : file.use('app.schemas', parameter.className));
   const isSilent = answersNothing(spec, endpoint);
   const type = isSilent ? undefined : writeResponse(endpoint.success, file);
@@ -354,10 +362,11 @@ function writeMethod(file: PythonWriter, spec: Spec, client: ServiceClient, endp
     ...plan.slots.map(({ slot, name: parameter }) => `${slot}=${parameter}`),
   ];
   file.wrap(`async def ${name}(`, ['self', ...plan.parameters.map((parameter) => `${parameter.name}: ${writeType(parameter)}`)], `) -> ${returns}:`);
-  file.indent(() => void file.wrap(`${isSilent ? '' : 'return '}await self._call(`, args, ')'));
+  file.indent(() => void file.wrap(`${isSilent ? '' : 'return '}await ${sender}._call(`, args, ')'));
 }
 
-function renderClient(spec: Spec, client: ServiceClient): string {
+function renderClient(spec: Spec, client: ServiceClient, isUserNamed: boolean): string {
+  const isMixed = isUserNamed && client.forUser.size > 0 && actsAlone([client]);
   const plans = client.methods.map(({ endpoint, name }) => ({ endpoint, name, plan: planCall(endpoint) }));
   // A parameter named like an import would shadow it; the import gives way.
   const file = createPythonWriter().declare(client.className, ...plans.flatMap(({ plan }) => plan.parameters.map((parameter) => parameter.name)));
@@ -368,22 +377,28 @@ function renderClient(spec: Spec, client: ServiceClient): string {
     const target = [formatPythonString(client.service), formatPythonString(client.urlKey), 'http'];
     if (client.audience === undefined) file.line(`def __init__(self, ${http}) -> None:`);
     else file.line(`def __init__(self, ${http}, tokens: ${file.use(`${CLIENTS_PACKAGE}.service_tokens`, 'Tokens')}) -> None:`);
-    file.indent(() => void file.wrap('super().__init__(', [...target, ...(client.audience === undefined ? [] : [`lambda: tokens.get_token(${formatPythonString(client.audience)})`])], ')'));
+    file.indent(() => {
+      const tokenFrom = (method: string): string[] => (client.audience === undefined ? [] : [`lambda: tokens.${method}(${formatPythonString(client.audience)})`]);
+      file.wrap('super().__init__(', [...target, ...tokenFrom(isUserNamed && client.forUser.size === 0 ? 'get_app_token' : 'get_token')], ')');
+      if (!isMixed) return;
+      file.line('# For what only functions call: there this app acts as itself, whoever is waiting.');
+      file.wrap(`self._itself = ${file.use(`${CLIENTS_PACKAGE}.service_client`, 'ServiceClient')}(`, [...target, ...tokenFrom('get_app_token')], ')');
+    });
     for (const { endpoint, name, plan } of plans) {
       file.line();
-      writeMethod(file, spec, client, endpoint, name, plan);
+      writeMethod(file, spec, client, endpoint, name, plan, isMixed && !client.forUser.has(endpoint.id) ? 'self._itself' : 'self');
     }
   });
   return file.toString();
 }
 
 /** The clients of a service and what they share, by path below the service. */
-export function renderClients(spec: Spec, serviceName: string, tokenName: string, clients: ServiceClient[], isCallerKnown: boolean): [string, string][] {
+export function renderClients(spec: Spec, serviceName: string, tokenName: string, clients: ServiceClient[], isUserNamed: boolean): [string, string][] {
   return [
     [`${FOLDER}/__init__.py`, `"""The services ${serviceName} calls, a client each."""\n`],
     [`${FOLDER}/service_client.py`, renderServiceClient()],
-    ...(needsTokens(clients) ? [[`${FOLDER}/service_tokens.py`, renderServiceTokens(tokenName, isCallerKnown)] as [string, string]] : []),
-    ...clients.map((client): [string, string] => [`${FOLDER}/${client.module}.py`, renderClient(spec, client)]),
+    ...(needsTokens(clients) ? [[`${FOLDER}/service_tokens.py`, renderServiceTokens(tokenName, isUserNamed, actsAlone(clients))] as [string, string]] : []),
+    ...clients.map((client): [string, string] => [`${FOLDER}/${client.module}.py`, renderClient(spec, client, isUserNamed)]),
   ];
 }
 
@@ -392,16 +407,16 @@ export const describeVariables = (variables: CallVariable[]): { key: string; des
   variables.map(({ key, description, isSecret }) => ({ key, description: isSecret ? `${description}\nSecret: supplied by the deployment, not set in Genara.` : description }));
 
 /** The section of the README about the calls to other services. */
-export function describeClients(clients: ServiceClient[], tokenName: string, isCallerKnown: boolean): string {
+export function describeClients(clients: ServiceClient[], tokenName: string, isCallerKnown: boolean, isUserNamed: boolean): string {
   const lines = clients.map(({ service, urlKey }) => `- ${service}: its address in \`${urlKey}\``);
   const tokens = `
 A service that checks its callers gets a token from \`AUTH_TOKEN_URL\`, where this app is the client \`${tokenName}\` with
 \`AUTH_CLIENT_SECRET\`. ${
-    isCallerKnown
+    isUserNamed
       ? `In a request with a token, that token is exchanged for one of the other service (RFC 8693): \`sub\` stays
 the user, and \`act\` has to name this app, or the other service refuses the call. In a request without one the app shows a
-token of its own.`
-      : 'It is a token of the app itself: it checks no tokens, so it has no user to name.'
+token of its own.${actsAlone(clients) ? '\nWhat only functions call gets a token of the app alone, in every request.' : ''}`
+      : `It is a token of the app itself: ${isCallerKnown ? 'only functions call other services, no route does' : 'it checks no tokens'}, so it has no user to name.`
   }
 The app needs both variables to start once a route takes such a client.
 `;

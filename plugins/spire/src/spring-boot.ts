@@ -232,6 +232,7 @@ export async function writeSpringBoot(ctx: PluginContext, app: App): Promise<voi
     ['  port: ${PORT:8080}\n', `  port: \${PORT:8080}\n${SERVER_YAML}`],
   ]);
   const sources = await readSources(ctx, app);
+  let isUserNamed = false;
   if (sources !== undefined) {
     const { folder, packageName, isChecked, isCalling } = sources;
     await ctx.workspace.write(`${folder}/spire/SpireClientContext.java`, buildClientContextJava(packageName));
@@ -241,7 +242,7 @@ export async function writeSpringBoot(ctx: PluginContext, app: App): Promise<voi
       await editFile(ctx, `${folder}${SECURITY}`, buildSecurityEdits(packageName));
       await editFile(ctx, `${folder}/security/IssuerClientConfiguration.java`, buildIssuerEdits(packageName));
     }
-    if (isCalling) await writeClients(ctx, app, folder, packageName, isChecked);
+    if (isCalling) isUserNamed = await writeClients(ctx, app, folder, packageName);
   }
-  await writeSwitch(ctx, app, sources?.isChecked ? ['AUTH_CLIENT_SECRET'] : ['AUTH_CLIENT_SECRET', 'AUTH_TOKEN_URL']);
+  await writeSwitch(ctx, app, isUserNamed ? ['AUTH_CLIENT_SECRET'] : ['AUTH_CLIENT_SECRET', 'AUTH_TOKEN_URL']);
 }

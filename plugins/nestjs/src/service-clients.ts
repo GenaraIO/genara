@@ -22,7 +22,8 @@ export type ServiceClient = {
   prefix: string;
   /** The app asks for a token. */
   isChecked: boolean;
-  endpoints: { endpoint: ResolvedEndpoint; method: string }[];
+  /** `isForUser`: a route of this app makes the call, so it goes on for the user. What only functions call, the app calls as itself. */
+  endpoints: { endpoint: ResolvedEndpoint; method: string; isForUser: boolean }[];
   /** The own endpoints that call it. */
   callers: Set<string>;
 };
@@ -76,7 +77,7 @@ export function planServiceClients(spec: Spec, unit: AppUnit, units: AppUnit[], 
         app,
         prefix: app.grouped ? HELPERS.kebab(name) : '',
         isChecked: checked.has(app),
-        endpoints: all.filter((endpoint) => endpoints.has(endpoint.id)).map((endpoint) => ({ endpoint, method: methods.get(endpoint)! })),
+        endpoints: all.filter((endpoint) => endpoints.has(endpoint.id)).map((endpoint) => ({ endpoint, method: methods.get(endpoint)!, isForUser: [...endpoints.get(endpoint.id)!].some((id) => spec.endpoints?.[id] !== undefined) })),
         callers: new Set([...endpoints.values()].flatMap((ids) => [...ids])),
       };
     })
@@ -109,7 +110,7 @@ function buildReader(file: TypeScriptWriter, endpoint: ResolvedEndpoint, plugins
   return endpoint.success!.isArray ? `${file.use('./call-service', 'readSchemaList')}(${schema}, answer)` : `${file.use('./call-service', 'readSchema')}(${schema}, answer)`;
 }
 
-function clientTs(spec: Spec, client: ServiceClient, plugins: PluginInput): string {
+function clientTs(spec: Spec, client: ServiceClient, plugins: PluginInput, isUserNamed: boolean): string {
   const file = createTypeScriptWriter().declare(client.className);
   for (const { endpoint } of client.endpoints) {
     buildReturnType(file, spec, endpoint, plugins, false, '..');
@@ -128,7 +129,7 @@ function clientTs(spec: Spec, client: ServiceClient, plugins: PluginInput): stri
       file.line(`constructor(private readonly tokens: ${file.use('./service-tokens', 'ServiceTokens')}) {}`);
       file.line();
     }
-    client.endpoints.forEach(({ endpoint, method }, index) => {
+    client.endpoints.forEach(({ endpoint, method, isForUser }, index) => {
       if (index > 0) file.line();
       const parameters = buildParameters(file, endpoint, plugins, true, '..');
       const named = parameters.slice(0, listPathNames(endpoint).length).map((parameter) => parameter.name);
@@ -143,7 +144,7 @@ function clientTs(spec: Spec, client: ServiceClient, plugins: PluginInput): stri
       const reader = readers.get(endpoint);
       file.wrap(`async ${method}(`, [...parameters.map((parameter) => `${parameter.name}: ${parameter.type}`), `${signal}?: AbortSignal`], `): Promise<${type}> {`);
       file.indent(() => {
-        const token = client.isChecked ? `, () => this.tokens.getToken('${HELPERS.kebab(client.app.name)}')` : '';
+        const token = client.isChecked ? `, () => this.tokens.${isUserNamed && !isForUser ? 'getOwnToken' : 'getToken'}('${HELPERS.kebab(client.app.name)}')` : '';
         file.wrap(`${answers ? 'const answer = ' : ''}await ${file.use('./call-service', 'callService')}(SERVICE, { `, fields, ` }${token});`);
         if (!answers) return;
         // Only a schema says itself what it returns.
@@ -346,10 +347,10 @@ export async function readSchemaList<T>(schema: Schema<T>, answer: unknown): Pro
 }
 `;
 
-/** `isCallerKnown`: the app checks its own callers, so a call can go on in the name of the one it is working for. */
-const buildServiceTokens = (clientId: string, isCallerKnown: boolean): string => `import { Injectable } from '@nestjs/common';
-${isCallerKnown ? "import { AuthenticationContext } from '@nestjs/authentication';\n" : ''}import { OAuth2Client, OAuth2Fetch${isCallerKnown ? ', type OAuth2Token' : ''} } from '@badgateway/oauth2-client';
-${isCallerKnown ? "import { type Caller, readToken } from '../access-control/token.provider';\n" : ''}
+/** `isUserNamed`: some calls go on for the user; `hasOwnCalls`: others the app makes as itself. */
+const buildServiceTokens = (clientId: string, isUserNamed: boolean, hasOwnCalls: boolean): string => `import { Injectable } from '@nestjs/common';
+${isUserNamed ? "import { AuthenticationContext } from '@nestjs/authentication';\n" : ''}import { OAuth2Client, OAuth2Fetch${isUserNamed ? ', type OAuth2Token' : ''} } from '@badgateway/oauth2-client';
+${isUserNamed ? "import { type Caller, readToken } from '../access-control/token.provider';\n" : ''}
 const readVariable = (key: string): string => {
   const value = process.env[key];
   if (!value) throw new Error(\`\${key} is not set: this app needs it to get its tokens for other services\`);
@@ -367,7 +368,7 @@ export class ServiceTokens {
   });
   private readonly own = new Map<string, OAuth2Fetch>();
 ${
-  isCallerKnown
+  isUserNamed
     ? `  // Kept per request: the tokens of a caller are gone with the request it came with.
   private readonly exchanged = new WeakMap<Caller, Map<string, Promise<OAuth2Token>>>();
 
@@ -396,9 +397,9 @@ ${
     return (await token).accessToken;
   }
 
-  private getOwnToken(audience: string): Promise<string> {`
+${hasOwnCalls ? '  /** For a call no route makes, only a function: this app is the one that acts, whoever is waiting. */\n  ' : '  private '}getOwnToken(audience: string): Promise<string> {`
     : `
-  /** A token of this app: it checks no tokens itself, so it knows of no caller to name. */
+  /** A token of this app: none of its calls goes on for a user. */
   getToken(audience: string): Promise<string> {`
 }
     const known = this.own.get(audience);
@@ -436,9 +437,23 @@ export class ServiceClientsModule {
 
 export const needsTokens = (clients: ServiceClient[]): boolean => clients.some((client) => client.isChecked);
 
+/** Whether an app that checks its callers makes a call for one of them; a route makes it, and the other service asks for a token. */
+export const namesUsers = (clients: ServiceClient[]): boolean => clients.some(({ isChecked, endpoints }) => isChecked && endpoints.some(({ isForUser }) => isForUser));
+
+const actsAlone = (clients: ServiceClient[]): boolean => clients.some(({ isChecked, endpoints }) => isChecked && endpoints.some(({ isForUser }) => !isForUser));
+
+/** The names of the model on the way to the other service, those of the code on the way back. */
+const useFieldNames = (source: string): string =>
+  source
+    .replace("from '@nestjs/common';\n", "from '@nestjs/common';\nimport { toCode, toModel, toModelName } from '../utils/field-names';\n")
+    .replace('[key, toText(item)]', '[toModelName(key), toText(item)]')
+    .replace('JSON.stringify(request.body)', 'JSON.stringify(request.body, toModel)')
+    .replace('JSON.parse(text)', 'JSON.parse(text, toCode)');
+
 /** The clients of an app and what they share, by path below the app. */
-export function serviceClientFiles(spec: Spec, unit: AppUnit, clients: ServiceClient[], plugins: PluginInput, isCallerKnown: boolean): [string, string][] {
-  const files = clients.map((client): [string, string] => [`src/service-clients/${client.file}.client.ts`, clientTs(spec, client, plugins)]);
+export function serviceClientFiles(spec: Spec, unit: AppUnit, clients: ServiceClient[], plugins: PluginInput, isCallerKnown: boolean, isRenaming = false): [string, string][] {
+  const isUserNamed = isCallerKnown && namesUsers(clients);
+  const files = clients.map((client): [string, string] => [`src/service-clients/${client.file}.client.ts`, clientTs(spec, client, plugins, isUserNamed)]);
   const uses = (name: string): boolean => files.some(([, content]) => content.includes(`${name}(`));
   const [readsClass, readsList] = [uses('readClass'), uses('readSchemaList')];
   const shared = [
@@ -450,8 +465,8 @@ export function serviceClientFiles(spec: Spec, unit: AppUnit, clients: ServiceCl
   ].join('');
   return [
     ...files,
-    ['src/service-clients/call-service.ts', shared],
-    ...(needsTokens(clients) ? [['src/service-clients/service-tokens.ts', buildServiceTokens(HELPERS.kebab(unit.name), isCallerKnown)] as [string, string]] : []),
+    ['src/service-clients/call-service.ts', isRenaming ? useFieldNames(shared) : shared],
+    ...(needsTokens(clients) ? [['src/service-clients/service-tokens.ts', buildServiceTokens(HELPERS.kebab(unit.name), isUserNamed, actsAlone(clients))] as [string, string]] : []),
     ['src/service-clients/service-clients.module.ts', buildModule(clients, needsTokens(clients))],
   ];
 }
@@ -461,9 +476,9 @@ export function describeClients(unit: AppUnit, clients: ServiceClient[], isCalle
   const lines = clients.map((client) => `- ${client.service}: its address in \`${buildUrlKey(client.app)}\`, the milliseconds a call may take in \`${buildTimeoutKey(client.app)}\` (10000 without it)`);
   const tokens = `
 A service that checks its callers gets a token from \`AUTH_TOKEN_URL\`, where this app is the client \`${HELPERS.kebab(unit.name)}\`
-with \`AUTH_CLIENT_SECRET\`. ${isCallerKnown ? `While a request with a token is handled, that token is exchanged for one of the other
+with \`AUTH_CLIENT_SECRET\`. ${isCallerKnown && namesUsers(clients) ? `While a request with a token is handled, that token is exchanged for one of the other
 service (RFC 8693): \`sub\` stays the user, and \`act\` has to name this app, or the other service refuses the call. Outside such a
-request the app shows a token of its own.` : `It is a token of the app itself: it checks no tokens, so it has no user to name.`}
+request${actsAlone(clients) ? ', and for what only functions call,' : ''} the app shows a token of its own.` : `It is a token of the app itself: ${isCallerKnown ? 'only functions call other services, no route does' : 'it checks no tokens'}, so it has no user to name.`}
 `;
   return `
 ## Calls to other services

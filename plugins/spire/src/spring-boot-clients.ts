@@ -136,8 +136,8 @@ public class SpireClientContext {
 }
 `;
 
-/** `clients/TokenConfiguration.java` of an app that knows its callers. */
-const buildTokensJava = (packageName: string, clientId: string, audiences: string): string => `package ${packageName}.clients;
+/** `clients/TokenConfiguration.java` of an app that makes calls for its users; `hasOwnCalls`: it makes others as itself. */
+const buildTokensJava = (packageName: string, clientId: string, audiences: string, hasOwnCalls: boolean): string => `package ${packageName}.clients;
 
 import java.util.List;
 import java.util.Map;
@@ -171,11 +171,11 @@ import org.springframework.web.context.request.RequestContextHolder;
 /**
  * The tokens this service shows to other services beside its certificate, each good for one of them only. In a request of a
  * user the token of the user is exchanged: the new one names the user and, in {@code act}, this service. Else there is
- * none: the certificate says who calls.
+ * none: the certificate says who calls.${hasOwnCalls ? ' The calls that name {@link #ITSELF} never get one: only functions make them.' : ''}
  */
 @Configuration
 class TokenConfiguration {
-  /** The name of this service at the issuer. */
+${hasOwnCalls ? '  /** Before the name of the other service: this service calls as itself, whoever is waiting. */\n  static final String ITSELF = "itself:";\n\n' : ''}  /** The name of this service at the issuer. */
   private static final String CLIENT_ID = "${clientId}";
   private static final List<String> AUDIENCES = List.of(${audiences});
 
@@ -193,7 +193,7 @@ class TokenConfiguration {
         .defaultStatusHandler(new OAuth2ErrorResponseErrorHandler())
         .build();
     OAuth2AuthorizedClientManager tokens = buildTokens(issuer);
-    return OAuth2RestClientHttpServiceGroupConfigurer.from(request -> isUser(request.getPrincipal()) ? tokens.authorize(request) : null);
+    return OAuth2RestClientHttpServiceGroupConfigurer.from(request -> isUser(request.getPrincipal())${hasOwnCalls ? ' && !request.getClientRegistrationId().startsWith(ITSELF)' : ''} ? tokens.authorize(request) : null);
   }
 
   /** The token of a service alone names itself in {@code client_id} (RFC 9068, 2.2). */
@@ -272,7 +272,7 @@ const AUDIENCES = / AUDIENCES = List\.of\((.*)\);/;
 const TOKEN_ANNOTATION = /^@ClientRegistrationId\(.*\)\n/m;
 const TOKEN_IMPORT = /^import org\.springframework\.security\.oauth2\.client\.annotation\.ClientRegistrationId;\n/m;
 
-/** Takes the tokens out of an app that checks no callers: it has no user to name, and its certificate alone says who calls. */
+/** Takes the tokens out of an app that makes no call for a user: its certificate alone says who calls. */
 async function dropTokens(ctx: PluginContext, app: App, folder: string): Promise<void> {
   await ctx.workspace.delete(`${folder}/TokenConfiguration.java`);
   for (const path of await ctx.workspace.list(folder)) {
@@ -288,8 +288,8 @@ async function dropTokens(ctx: PluginContext, app: App, folder: string): Promise
   ]);
 }
 
-/** Lets the calls to other services show the certificate, and the token exchange as well; `sources` is the folder of the package. */
-export async function writeClients(ctx: PluginContext, app: App, sources: string, packageName: string, isCallerKnown: boolean): Promise<void> {
+/** Lets the calls to other services show the certificate, and the token exchange as well; `sources` is the folder of the package. Says whether a call goes on for a user. */
+export async function writeClients(ctx: PluginContext, app: App, sources: string, packageName: string): Promise<boolean> {
   const folder = `${sources}/clients`;
   await editFile(ctx, `${folder}/ServiceClientConfiguration.java`, [
     [`package ${packageName}.clients;\n\n`, `package ${packageName}.clients;\n\nimport ${packageName}.spire.SpireClientContext;\n`],
@@ -297,9 +297,14 @@ export async function writeClients(ctx: PluginContext, app: App, sources: string
     ['client -> client.version(HttpClient.Version.HTTP_1_1)', 'client -> spire.secure(client.version(HttpClient.Version.HTTP_1_1))'],
   ]);
   const tokens = await ctx.workspace.read(`${folder}/TokenConfiguration.java`);
-  if (tokens === null) return;
-  if (!isCallerKnown) return dropTokens(ctx, app, folder);
+  if (tokens === null) return false;
+  // Without a call for a user genara/spring-boot writes no exchange, also in an app that checks its callers.
+  if (!tokens.includes('TokenExchangeOAuth2AuthorizedClientProvider')) {
+    await dropTokens(ctx, app, folder);
+    return false;
+  }
   const audiences = AUDIENCES.exec(tokens)?.[1];
   if (audiences === undefined) throw new Error(`${folder}/TokenConfiguration.java names no audiences`);
-  await ctx.workspace.write(`${folder}/TokenConfiguration.java`, buildTokensJava(packageName, HELPERS.kebab(app.name), audiences));
+  await ctx.workspace.write(`${folder}/TokenConfiguration.java`, buildTokensJava(packageName, HELPERS.kebab(app.name), audiences, tokens.includes(' ITSELF = ')));
+  return true;
 }

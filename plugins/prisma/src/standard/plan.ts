@@ -1,5 +1,6 @@
 import { listColumnNames, primaryKeyOf, type Column, type Table } from '@genara-io/model';
 import type { PluginContext, ResolvedDataType, ResolvedEndpoint } from '@genara-io/plugin-sdk';
+import { TYPESCRIPT } from '@genara-io/plugin-sdk/declaration';
 
 type Spec = PluginContext['specData'];
 type Field = { name: string; isRequired: boolean; isNullable?: boolean; isArray?: boolean; dataTypeId: string };
@@ -43,6 +44,9 @@ const CONVERSIONS: Record<string, Partial<Record<Column['type'], Conversion>>> =
 
 const listFields = (spec: Spec, type: ResolvedDataType): Field[] => type.fields.map((field) => spec.fields![field.id] as Field);
 
+// The name of a field in the class genara/nestjs writes for its data type.
+const nameProperty = (field: Field): string => TYPESCRIPT.renameProperty?.(field.name) ?? field.name;
+
 function buildRead(field: Field, column: Column, conversion: Conversion): string {
   const value = `row.${buildFieldName(column.name)}`;
   // A field that may be null gets null, one that may only be absent is left out.
@@ -54,7 +58,7 @@ function buildRead(field: Field, column: Column, conversion: Conversion): string
 }
 
 function buildInput(from: 'body' | 'query', field: Field, conversion: Conversion): string {
-  const value = `${from}.${field.name}`;
+  const value = `${from}.${nameProperty(field)}`;
   if (conversion !== 'moment' && conversion !== 'day') return value;
   return field.isRequired && !field.isNullable ? `new Date(${value})` : `${value} && new Date(${value})`;
 }
@@ -64,7 +68,7 @@ function findPair(spec: Spec, table: Table, field: Field): { pair: Pair; column:
   const conversion = column && CONVERSIONS[(spec.dataTypes![field.dataTypeId]?.name ?? '').toUpperCase()]?.[column.type];
   // A column with an enum has a type of its own in the client; its values may be spelled differently there.
   if (!column || !conversion || field.isArray || column.listType || column.enumId) return undefined;
-  return { column, pair: { field: field.name, column: buildFieldName(column.name), read: buildRead(field, column, conversion), write: buildInput('body', field, conversion), filter: buildInput('query', field, conversion) } };
+  return { column, pair: { field: nameProperty(field), column: buildFieldName(column.name), read: buildRead(field, column, conversion), write: buildInput('body', field, conversion), filter: buildInput('query', field, conversion) } };
 }
 
 /** The fields of a body with their columns; undefined when one has none, or could be null where the column cannot. */
@@ -84,7 +88,7 @@ function planAnswer(spec: Spec, table: Table, type: ResolvedDataType | undefined
   let hasKey = false;
   for (const field of listFields(spec, type)) {
     const found = findPair(spec, table, field);
-    if (!found || (found.column.nullable && field.isRequired && !field.isNullable)) computed.push(field.name);
+    if (!found || (found.column.nullable && field.isRequired && !field.isNullable)) computed.push(nameProperty(field));
     else {
       pairs.push(found.pair);
       hasKey ||= found.column.name === key;

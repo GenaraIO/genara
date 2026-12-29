@@ -94,6 +94,11 @@ describe('TypeScript naming', () => {
     expect(TYPESCRIPT.functionName('constructor')).toBe('constructor');
   });
 
+  it('renames a field every object already has, and keeps a keyword', () => {
+    expect(['constructor', 'toString', '__proto__', 'prototype'].map((name) => TYPESCRIPT.renameProperty!(name))).toEqual(['constructor_', 'toString_', '__proto___', 'prototype_']);
+    expect(['class', 'name', 'construct'].map((name) => TYPESCRIPT.renameProperty!(name))).toEqual([undefined, undefined, undefined]);
+  });
+
   it('leads a name that starts with a digit with the prefix, else with `_`', () => {
     expect(TYPESCRIPT.methodName('2fa', 'handle')).toBe('handle2fa');
     expect(TYPESCRIPT.methodName('???', 'handle')).toBe('handle');

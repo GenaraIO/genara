@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/valkey",
-  "version": "0.16.0",
+  "version": "0.16.1",
   "displayName": "Valkey",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -26,7 +26,7 @@
     "genara/helm": "^1.30.0"
   },
   "extends": {
-    "genara/nestjs": ">=0.7.0 <0.25.0"
+    "genara/nestjs": ">=0.7.0 <0.26.0"
   },
   "compatibleWith": {},
   "conflictsWith": [

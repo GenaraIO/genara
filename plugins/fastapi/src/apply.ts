@@ -18,7 +18,7 @@ import { renderConsumers } from './consumers.js';
 import { renderFunctions } from './functions.js';
 import { planRoutes, renderRoutes } from './routes';
 import { renderSchemas } from './schemas';
-import { listCallVariables, listMissingTokenKeys, planServiceCalls } from './service-calls.js';
+import { listCallVariables, listMissingTokenKeys, namesUsers, planServiceCalls } from './service-calls.js';
 import { planServiceCheck, reportGaps } from './service-check.js';
 import { CALLING_REQUIREMENT, describeClients, describeVariables, HTTP_REQUIREMENT, needsTokens, OAUTH_REQUIREMENT, planClients, renderClients } from './service-clients';
 import { buildTokenNames } from './route-access.js';
@@ -49,7 +49,8 @@ export default definePlugin({
     const clients = planClients(planServiceCalls(ctx, serviceId));
     const app = planAppCalls(ctx, spec, serviceId, plans, clients);
     const { calls, hasEvents } = app;
-    const consumers = hasEvents ? renderConsumers(ctx.specData, calls, check !== undefined) : undefined;
+    const isUserNamed = check !== undefined && namesUsers(clients);
+    const consumers = hasEvents ? renderConsumers(ctx.specData, calls, isUserNamed) : undefined;
     const settings = collectSettings(spec, serviceId, app.variables);
     const routes = renderRoutes(plans, check?.routes, calls);
     const hasTokens = needsTokens(clients);
@@ -62,12 +63,12 @@ export default definePlugin({
     if (settings.length > 0) await ctx.workspace.write(`${root}/app/config.py`, renderConfig(settings));
     await ctx.workspace.write(`${root}/app/main.py`, renderMain(service.name, service.description, settings.length > 0, check !== undefined, consumers !== undefined));
     if (check) {
-      await ctx.workspace.write(`${root}/app/access_control.py`, renderAccessControl(check.audience, hasTokens));
+      await ctx.workspace.write(`${root}/app/access_control.py`, renderAccessControl(check.audience, isUserNamed));
       reportGaps(ctx, service.name, check);
     }
     if (clients.length > 0) {
-      for (const [path, content] of renderClients(spec, service.name, tokenName, clients, check !== undefined)) await ctx.workspace.write(`${root}/${path}`, content);
-      const unset = listMissingTokenKeys(ctx, callVariables, check !== undefined);
+      for (const [path, content] of renderClients(spec, service.name, tokenName, clients, isUserNamed)) await ctx.workspace.write(`${root}/${path}`, content);
+      const unset = listMissingTokenKeys(ctx, callVariables, isUserNamed);
       if (unset.length > 0) ctx.log('warn', `${service.name}: gets its tokens for other services only with ${unset.join(', ')}, which the model does not have; add these variables to it, for the identity provider the tokens come from`);
     }
     await ctx.workspace.write(`${root}/app/routes.py`, routes);
@@ -79,7 +80,7 @@ export default definePlugin({
     await ctx.workspace.write(`${root}/.gitignore`, GITIGNORE);
     await ctx.workspace.write(`${root}/README.md`, renderReadme(spec, serviceId, {
       ...(check ? { check } : {}),
-      clients: clients.length > 0 ? describeClients(clients, tokenName, check !== undefined) : '',
+      clients: clients.length > 0 ? describeClients(clients, tokenName, check !== undefined, isUserNamed) : '',
     }));
   },
 });

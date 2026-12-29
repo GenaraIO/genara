@@ -80,6 +80,21 @@ describe('the data types of the calls to other services', () => {
     expect(client).not.toContain('CARRIER_DATES');
   });
 
+  it('go out and come back under the names of the model where the code has its own', async () => {
+    const plain = await render(addParcels);
+    const files = await render((spec) => {
+      addParcels(spec);
+      addType(spec, 'dt-shipment', 'Shipment', { ['constructor' as string]: ['dt-date'] });
+    });
+    expect(files['src/dto/shipment.dto.ts']).toContain('constructor_: Date;');
+    expect(files['src/service-clients/orders.client.ts']).toContain('constructor_: true');
+    const shared = files['src/service-clients/call-service.ts']!;
+    for (const text of ["import { toCode, toModel, toModelName } from '../utils/field-names';", '[toModelName(key), toText(item)]', 'JSON.stringify(request.body, toModel)', 'JSON.parse(text, toCode)']) {
+      expect(shared).toContain(text);
+      expect(plain['src/service-clients/call-service.ts']).not.toContain(text);
+    }
+  });
+
   it('stay classes where the app itself has them in a route, a function or an event, and where the model says so', async () => {
     const shared = await render(shareShipment);
     for (const name of ['shipment', 'parcel', 'carrier']) expect(shared[`src/dto/${name}.dto.ts`]).toMatch(/^export class \w+ \{$/m); // the line that opens a class

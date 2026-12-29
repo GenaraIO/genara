@@ -6,7 +6,8 @@ import { envExample, type EnvVariable } from './env-example.js';
 import { breakCircles, type ClosingCall, listTargets } from './call-plan.js';
 import { eventHandlersTs, nameEventHandlers } from './event-handlers.js';
 import { GITIGNORE } from './gitignore.js';
-import { MAIN_TS, WORKLOAD_MAIN_TS } from './main-ts.js';
+import { FIELD_NAMES, FIELD_NAMES_PATH, hasRenamedField } from './field-names.js';
+import { MAIN_TS, useFieldNames, WORKLOAD_MAIN_TS } from './main-ts.js';
 import { NEST_CLI_JSON } from './nest-cli.js';
 import { ACCESS_PACKAGES, packageJson, TOKEN_PACKAGES } from './package-json.js';
 import { readmeMd } from './readme.js';
@@ -15,8 +16,8 @@ import { buildEventClient, listKeys, planCalls } from './resources/calls.js';
 import { type AppPlan, planApp } from './resources/plan-app.js';
 import { appModuleTs, type AppLinks, controllerTs, serviceTs } from './resources/render.js';
 import { resolvePayload } from './resources/values.js';
-import { listCallVariables, needsTokens, planServiceClients, type ServiceClient, serviceClientFiles, TOKEN_VARIABLES } from './service-clients.js';
-import { SCHEMA_VALIDATION_PIPE } from './schema-validation-pipe.js';
+import { listCallVariables, namesUsers, needsTokens, planServiceClients, type ServiceClient, serviceClientFiles, TOKEN_VARIABLES } from './service-clients.js';
+import { nameByModel, SCHEMA_VALIDATION_PIPE } from './schema-validation-pipe.js';
 import type { PluginInput } from './template/plugin-input.js';
 import { TSCONFIG_BUILD_JSON } from './tsconfig-build.js';
 import { TSCONFIG_JSON } from './tsconfig.js';
@@ -125,7 +126,10 @@ export async function writeApp(ctx: PluginContext, app: PlannedApp, served: Set<
   // They are not variables of the model.
   const callVariables = listCallVariables(clients).filter(({ name }) => !known.has(name));
 
-  for (const [path, content] of await collectDtoFiles(ctx, unit, plugins, listMoreTypes(ctx.specData, app))) await write(path, content);
+  const types = await collectDtoFiles(ctx, unit, plugins, listMoreTypes(ctx.specData, app));
+  const isRenaming = hasRenamedField(ctx.specData, types.values());
+  for (const [path, content] of types) await write(path, isRenaming && path === PIPE_PATH ? nameByModel(content) : content);
+  if (isRenaming) await write(FIELD_NAMES_PATH, FIELD_NAMES);
   for (const resource of plan.resources) {
     const base = `src/${resource.dir}/${resource.folder}`;
     if (resource.routes.length > 0) await write(`${base}.controller.ts`, controllerTs(ctx.specData, resource, plugins, access));
@@ -138,7 +142,7 @@ export async function writeApp(ctx: PluginContext, app: PlannedApp, served: Set<
   }
   if (clients.length > 0) {
     modules.push(['ServiceClientsModule', 'service-clients/service-clients.module']);
-    for (const [path, content] of serviceClientFiles(ctx.specData, unit, clients, plugins, access !== undefined)) await write(path, content);
+    for (const [path, content] of serviceClientFiles(ctx.specData, unit, clients, plugins, access !== undefined, isRenaming)) await write(path, content);
   }
   const handlers: [string, string][] = [];
   for (const broker of links.brokers) {
@@ -148,7 +152,8 @@ export async function writeApp(ctx: PluginContext, app: PlannedApp, served: Set<
     await write(`src/${nameEventHandlers(broker)[1]}.ts`, source);
   }
   await write('src/app.module.ts', appModuleTs(plan.resources, modules, handlers));
-  await write('src/main.ts', unit.grouped ? WORKLOAD_MAIN_TS : MAIN_TS);
+  const main = unit.grouped ? WORKLOAD_MAIN_TS : MAIN_TS;
+  await write('src/main.ts', isRenaming ? useFieldNames(main) : main);
   await write('README.md', readmeMd(ctx, unit, { access, clients }));
   await write('.env-example', envExample([...variables, ...missing, ...callVariables], ['PORT', 'HOST']));
   const description = unit.grouped ? ctx.specData.description : ctx.specData.services[unit.serviceIds[0]!]?.description;
@@ -164,8 +169,8 @@ export async function writeApp(ctx: PluginContext, app: PlannedApp, served: Set<
   if (lost.length > 0) ctx.log('warn', `${unit.name}: calls ${lost.join(', ')}, which runs in another app: a function has no route, so no line stands for the call; connect an endpoint, or put both services into one workload`);
   const closing = listClosingCalls(ctx.specData, app);
   if (closing.length > 0) ctx.log('warn', `${unit.name}: no line stands for ${closing.join(', ')}: the call closes a circle that would never end; write it where a condition ends it`);
-  // With genara/spire the certificate replaces the secret, and an app that checks no caller gets no token.
-  const replaced = ctx.plugins.has('genara/spire') ? ['AUTH_CLIENT_SECRET', ...(access ? [] : ['AUTH_TOKEN_URL'])] : [];
+  // With genara/spire the certificate replaces the secret, and an app that calls nobody for a user gets no token.
+  const replaced = ctx.plugins.has('genara/spire') ? ['AUTH_CLIENT_SECRET', ...(access && namesUsers(clients) ? [] : ['AUTH_TOKEN_URL'])] : [];
   const gaps = { missing: missing.map(({ name }) => name).filter((name) => !replaced.includes(name)), toolRoutes: access ? listToolRoutes(ctx, access) : [] };
   if (!unit.grouped) return gaps;
   const foreign = plan.leaving.filter(({ caller }) => !served.has(caller)).map(({ text }) => text);

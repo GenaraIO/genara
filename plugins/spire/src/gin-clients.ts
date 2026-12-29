@@ -1,7 +1,7 @@
 import type { PluginContext } from '@genara-io/plugin-sdk';
 import { type App, editFile } from './edit.js';
 
-/** `internal/services/tokens.go` of a service that knows its callers. */
+/** `internal/services/tokens.go` of a service that makes calls for its users. */
 const buildTokensGo = (modulePath: string): string => `package services
 
 import (
@@ -73,7 +73,7 @@ func readToken(source oauth2.TokenSource) (string, error) {
 }
 `;
 
-/** The same file of a service that checks no callers: it has no user to name. */
+/** The same file of a service that makes no call for a user. */
 const CERTIFICATE_ONLY_TOKENS = `package services
 
 import (
@@ -81,7 +81,7 @@ import (
 	"net/http"
 )
 
-// Tokens is empty: this service checks no callers, so it has no user to name, and its certificate alone says who calls.
+// Tokens is empty: this service makes no call for a user, and its certificate alone says who calls.
 type Tokens struct{}
 
 // NewTokens needs nothing of what it gets.
@@ -97,22 +97,26 @@ const at = (app: App, path: string): string => `${app.dir}/${path}`;
 
 export const callsServices = (ctx: PluginContext, app: App): Promise<boolean> => ctx.workspace.exists(at(app, 'internal/services/call.go'));
 
-/** Lets a call go out without a token, and gets one for a user without a secret; the certificate comes with the HTTP client of main.go. */
-export async function writeClients(ctx: PluginContext, app: App, modulePath: string, isCallerKnown: boolean): Promise<void> {
+/** Lets a call go out without a token, and gets one for a user without a secret; the certificate comes with the HTTP client of main.go. Says whether a call goes on for a user. */
+export async function writeClients(ctx: PluginContext, app: App, modulePath: string): Promise<boolean> {
   const tokens = at(app, 'internal/services/tokens.go');
-  if (!(await ctx.workspace.exists(tokens))) return;
+  const source = await ctx.workspace.read(tokens);
+  if (source === null) return false;
+  // Without a call for a user genara/gin writes no exchange, also in a service that checks its callers.
+  const isUserNamed = source.includes('.Exchange(');
   await editFile(ctx, at(app, 'internal/services/call.go'), [
     ['\t\toutgoing.Header.Set("Authorization", "Bearer "+token)\n', '\t\tif token != "" {\n\t\t\toutgoing.Header.Set("Authorization", "Bearer "+token)\n\t\t}\n'],
   ]);
-  await ctx.workspace.write(tokens, isCallerKnown ? buildTokensGo(modulePath) : CERTIFICATE_ONLY_TOKENS);
-  if (isCallerKnown) {
+  await ctx.workspace.write(tokens, isUserNamed ? buildTokensGo(modulePath) : CERTIFICATE_ONLY_TOKENS);
+  if (isUserNamed) {
     await editFile(ctx, at(app, 'internal/access/access.go'), [
       [
         '\tc.Request = c.Request.WithContext(keepToken(c.Request.Context(), raw))\n',
         '\tif caller.Service == "" || caller.Delegated {\n\t\t// Only the token of a user is traded on: a service alone is known by its certificate.\n\t\tc.Request = c.Request.WithContext(keepToken(c.Request.Context(), raw))\n\t}\n',
       ],
     ]);
-    return;
+    return true;
   }
   for (const file of ['go.mod', 'go.sum']) await ctx.workspace.write(at(app, file), (await ctx.workspace.read(at(app, file)))!.replace(TOKEN_MODULE, ''));
+  return false;
 }

@@ -223,8 +223,8 @@ ${
 }
 `;
 
-/** `src/service-clients/service-tokens.ts` of an app that knows its callers. */
-export const buildServiceTokens = (clientId: string): string => `import { Injectable } from '@nestjs/common';
+/** `src/service-clients/service-tokens.ts` of an app that makes calls for its users; `hasOwnCalls`: it makes others as itself. */
+export const buildServiceTokens = (clientId: string, hasOwnCalls: boolean): string => `import { Injectable } from '@nestjs/common';
 import { AuthenticationContext } from '@nestjs/authentication';
 import { OAuth2Client, type OAuth2Token } from '@badgateway/oauth2-client';
 import { type Caller, readToken } from '../access-control/token.provider';
@@ -264,13 +264,22 @@ export class ServiceTokens {
     }
     return (await token).accessToken;
   }
-}
+${
+  hasOwnCalls
+    ? `
+  /** For a call no route makes, only a function: this app is the one that acts, and its certificate says so. */
+  getOwnToken(_audience: string): Promise<undefined> {
+    return Promise.resolve(undefined);
+  }
+`
+    : ''
+}}
 `;
 
-/** The same file of an app that checks no callers: it has no user to name. */
+/** The same file of an app that makes no call for a user. */
 export const CERTIFICATE_ONLY_TOKENS = `import { Injectable } from '@nestjs/common';
 
-/** This app checks no callers, so it has no user to name: its certificate alone says who calls. */
+/** This app makes no call for a user: its certificate alone says who calls. */
 @Injectable()
 export class ServiceTokens {
   getToken(_audience: string): Promise<undefined> {

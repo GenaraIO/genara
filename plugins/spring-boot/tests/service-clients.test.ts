@@ -5,7 +5,7 @@ import { MemoryStore } from '@genara-io/engine';
 import { parseManifestV2 } from '@genara-io/plugin-sdk';
 import { assertDeterministic, runStack, type StackInput, stubSpec, workloadsOf } from '@genara-io/plugin-testing';
 import { decodeJwt, exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
-import { buildClientSpec } from '../../nestjs/tests/client-fixture';
+import { buildClientSpec, callByFunctionOnly, removeByFunction } from '../../nestjs/tests/client-fixture';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
 import { type App, CLEANUP_MS, hasImage, readLog, runApp, startApp, stopApp } from './running-app';
@@ -96,6 +96,24 @@ describe('genara/spring-boot calls to other services as written', () => {
     expect(store.read(`${ROOT}/pom.xml`)).not.toContain('spring-boot-starter-security');
   });
 
+  it('names the user only where a route makes the call: what only functions call, the service calls as itself', async () => {
+    const both = (await render(buildSpec(removeByFunction))).store;
+    const orders = both.read(`${SOURCES}/clients/OrdersClient.java`)!;
+    expect(orders).toContain('@ClientRegistrationId("orders")\npublic interface');
+    // `pay` and `nightly` both list the shipments: the route counts.
+    expect(orders.split('TokenConfiguration.ITSELF')).toHaveLength(2);
+    expect(orders).toContain('  @ClientRegistrationId(TokenConfiguration.ITSELF + "orders")\n  @DeleteExchange("/shipments/{id}")\n');
+    expect(both.read(`${SOURCES}/clients/TokenConfiguration.java`)).toContain('static final String ITSELF = ');
+
+    const routes = (await render()).store;
+    for (const file of ['OrdersClient', 'TokenConfiguration']) expect(routes.read(`${SOURCES}/clients/${file}.java`)).not.toContain('ITSELF');
+
+    // The service checks its callers and calls orders for none of them.
+    const alone = (await render(buildSpec(callByFunctionOnly))).store;
+    expect(alone.read(`${SOURCES}/clients/OrdersClient.java`)).toContain('@ClientRegistrationId("orders")\npublic interface');
+    expect(alone.read(`${SOURCES}/clients/TokenConfiguration.java`)).not.toMatch(/TOKEN_EXCHANGE|ITSELF|JwtAuthenticationToken/);
+  });
+
   it('calls a service in a workload at the address of the workload, below the name of the service', async () => {
     const { store } = await render({ ...buildSpec(), workloads: workloadsOf([{ name: 'shop', serviceIds: ['orders', 'catalog'] }]) } as never);
     expect(store.read(`${ROOT}/src/main/resources/application.yml`)).toContain('      orders:\n        base-url: ${SHOP_URL}\n');
@@ -174,8 +192,8 @@ public class BillingServiceController {
 }
 `;
 
-// The model has no value for the filter the function calls with: that is left to whoever writes it.
-const usePay = (path: string, source: string): string => (path.endsWith('/BillingServiceController.java') ? PAY : source.replace('ordersClient.listShipments();', 'ordersClient.listShipments(null);'));
+// The model has no values for what the function calls with: that is left to whoever writes it.
+const usePay = (path: string, source: string): string => (path.endsWith('/BillingServiceController.java') ? PAY : source.replace('ordersClient.listShipments();', 'ordersClient.listShipments(null);').replace('ordersClient.removeShipment();', 'ordersClient.removeShipment("1");'));
 
 const readBody = async (request: IncomingMessage): Promise<string> => {
   const chunks: Buffer[] = [];
@@ -244,7 +262,7 @@ describe.skipIf(!hasImage)('genara/spring-boot calls to other services in a runn
     const [id, address] = [await listen(identity), await listen(orders)];
     const env = { AUTH_ISSUER: issuer, AUTH_JWKS_URL: `${id}/jwks`, AUTH_TOKEN_URL: `${id}/token`, AUTH_CLIENT_SECRET: 's3cret', ORDERS_URL: `${address}/`, CATALOG_URL: 'http://localhost:9' };
     // One after the other: both write to the same Maven repository.
-    checked = await startApp((await render()).store, ROOT, env, usePay);
+    checked = await startApp((await render(buildSpec(removeByFunction))).store, ROOT, env, usePay);
     open = await startApp((await render(buildSpec(dropCheck))).store, ROOT, env, usePay);
   }, 600_000);
 
@@ -261,8 +279,26 @@ describe.skipIf(!hasImage)('genara/spring-boot calls to other services in a runn
     orders?.close();
   }, CLEANUP_MS);
 
+  const listExchanges = () => grants.filter(({ grant_type }) => grant_type !== 'client_credentials');
   const signIn = (claims: Record<string, unknown> = {}) => sign('billing-service', { sub: 'alice', roles: ['admin'], ...claims });
   const SHIPMENT = { orderId: 'o1', sentAt: '2026-01-02' };
+
+  // The first one: the service keeps the token of its own for the calls of the tests below.
+  it('calls in its own name from a public route, with one token for several requests', async () => {
+    for (const app of [checked, open]) {
+      // One about to expire is not used again.
+      lifetime = 30;
+      grants = [];
+      for (let i = 0; i < 2; i++) await call(app, '/charges');
+      expect(grants).toHaveLength(2);
+      lifetime = 300;
+      grants = [];
+      calls = [];
+      for (let i = 0; i < 3; i++) expect(await call(app, '/charges')).toEqual({ status: 200, body: SHIPMENT });
+      expect(grants).toEqual([{ grant_type: 'client_credentials', audience: 'orders' }]);
+      for (const { token } of calls) expect(token).toMatchObject({ sub: 'billing-service', client_id: 'billing-service', aud: 'orders' });
+    }
+  });
 
   it('sends every kind of input and reads the answers', async () => {
     const { status, body } = await call(checked, '/payments', await signIn());
@@ -287,7 +323,7 @@ describe.skipIf(!hasImage)('genara/spring-boot calls to other services in a runn
 
   it('calls in the name of the user, with one exchanged token for the whole request', async () => {
     await call(checked, '/payments', await signIn());
-    expect(grants).toEqual([
+    expect(listExchanges()).toEqual([
       {
         grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
         requested_token_type: 'urn:ietf:params:oauth:token-type:access_token',
@@ -295,7 +331,11 @@ describe.skipIf(!hasImage)('genara/spring-boot calls to other services in a runn
         audience: 'orders',
       },
     ]);
-    for (const { token } of calls) expect(token).toMatchObject({ sub: 'alice', aud: 'orders', act: { sub: 'billing-service' } });
+    // In the model only `nightly` removes shipments: orders sees the service alone, also in a request of alice.
+    const [removal] = calls.filter(({ route }) => route.startsWith('DELETE'));
+    expect(removal!.token).toMatchObject({ sub: 'billing-service', client_id: 'billing-service', aud: 'orders' });
+    expect(removal!.token!.act).toBeUndefined();
+    for (const { token } of calls.filter((each) => each !== removal)) expect(token).toMatchObject({ sub: 'alice', aud: 'orders', act: { sub: 'billing-service' } });
   });
 
   it('shares an exchanged token with no other user and with no other token of the same user', async () => {
@@ -307,22 +347,6 @@ describe.skipIf(!hasImage)('genara/spring-boot calls to other services in a runn
     const many = Array.from({ length: 40 }, (_, index) => [`user${index % 5}`, `token${index}`]);
     await Promise.all(many.map(async ([sub, jti]) => call(checked, '/charges', await signIn({ sub, jti }))));
     expect(calls.map(({ token }) => `${token!.sub} ${token!.from}`).sort()).toEqual(many.map((entry) => entry.join(' ')).sort());
-  });
-
-  it('calls in its own name from a public route, with one token for several requests', async () => {
-    for (const app of [checked, open]) {
-      // One about to expire is not used again.
-      lifetime = 30;
-      grants = [];
-      for (let i = 0; i < 2; i++) await call(app, '/charges');
-      expect(grants).toHaveLength(2);
-      lifetime = 300;
-      grants = [];
-      calls = [];
-      for (let i = 0; i < 3; i++) expect(await call(app, '/charges')).toEqual({ status: 200, body: SHIPMENT });
-      expect(grants).toEqual([{ grant_type: 'client_credentials', audience: 'orders' }]);
-      for (const { token } of calls) expect(token).toMatchObject({ sub: 'billing-service', client_id: 'billing-service', aud: 'orders' });
-    }
   });
 
   it('never goes on with its own token for a user', async () => {

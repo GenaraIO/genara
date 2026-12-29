@@ -95,6 +95,12 @@ describe('the plan of a standard method', () => {
     expect(get).toMatchObject({ kind: 'get', answer: { type: 'Counted', computed: ['comments'] } });
   });
 
+  it('reads a field named like a member of every object by its name in the DTO', () => {
+    const own = { Input: ['constructor:STRING'], Article: ['id:STRING', 'constructor:STRING'] };
+    const [create] = plan(buildSpec(own, [standard[0]!], [table('articles', [uuid, { name: 'constructor', type: 'text' }])]));
+    expect(create).toMatchObject({ body: [{ field: 'constructor_', column: 'constructor', write: 'body.constructor_' }], answer: { pairs: [{ field: 'id' }, { field: 'constructor_', read: 'row.constructor' }] } });
+  });
+
   it('checks a reference only where the client can: in the same database, by the key', () => {
     const [here] = plan(buildSpec(types, [standard[0]!], [articles, authors]));
     expect(here).toMatchObject({ references: [{ field: 'authorId', table: 'authors', column: 'id' }] });

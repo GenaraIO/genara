@@ -21,7 +21,7 @@ import {
 import { enumFiles } from './enums';
 import { renderIssuerClient, renderSecurityConfiguration } from './security';
 import { buildTokenNames } from './route-access.js';
-import { listCallVariables, listMissingTokenKeys, planServiceCalls } from './service-calls.js';
+import { listCallVariables, listMissingTokenKeys, namesUsers, planServiceCalls } from './service-calls.js';
 import { planServiceCheck, reportGaps } from './service-check.js';
 import { buildClientDependencies, buildClientSettings, listAudiences, planClients, serviceClientFiles } from './service-clients';
 import { renderSettings } from './settings';
@@ -50,6 +50,7 @@ export default definePlugin({
     const links = planLinks(ctx, serviceId, packageName, prefix, clients);
     const types = collectServiceTypes(spec, serviceId, new Set(calls.flatMap(({ called }) => called.map(({ id }) => id))), links.types);
     const check = planServiceCheck(ctx, serviceId);
+    const isUserNamed = check !== undefined && namesUsers(calls);
     const settings = listSettings(spec, serviceId, [
       'PORT',
       'HOST',
@@ -68,11 +69,11 @@ export default definePlugin({
       reportGaps(ctx, service.name, check);
     }
     if (clients.length > 0) {
-      for (const [file, source] of serviceClientFiles(spec, clients, packageName, buildTokenNames(ctx).get(serviceId)!, types.length > 0, check !== undefined)) {
+      for (const [file, source] of serviceClientFiles(spec, clients, packageName, buildTokenNames(ctx).get(serviceId)!, types.length > 0, isUserNamed)) {
         await ctx.workspace.write(`${sources}/clients/${file}`, source);
       }
       // Helm and Docker Compose set the addresses from the connections: they are not variables of the model.
-      const missing = listMissingTokenKeys(ctx, callVariables, check !== undefined);
+      const missing = listMissingTokenKeys(ctx, callVariables, isUserNamed);
       if (missing.length > 0) ctx.log('warn', `${service.name}: starts only with ${missing.join(', ')}, which the model does not have; it gets its tokens for the services it calls with them`);
     }
     const bound = collectBoundTypes(spec, serviceId);

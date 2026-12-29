@@ -48,3 +48,10 @@ export function buildClientSpec(change: (spec: Spec) => void = () => undefined):
     change(spec);
   });
 }
+
+/** `nightly` removes the shipments, no route does: that call is one of the service itself. */
+export const removeByFunction = (spec: Spec): void => Object.values(spec.connections).forEach(({ from, to }) => void (to.id === 'removeShipment' && Object.assign(from, fn('nightly'))));
+
+/** No route calls another service any more, only `nightly` does. */
+export const callByFunctionOnly = (spec: Spec): void =>
+  Object.values(spec.connections).forEach(({ from, to }) => void (from.type === 'endpoint' && to.type === 'endpoint' && Object.assign(from, fn('nightly'))));

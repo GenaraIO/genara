@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { join } from 'node:path';
 import type { MemoryStore } from '@genara-io/engine';
 import { buildClientSpec } from '@genara/nestjs/tests/client-fixture';
+import { fn } from '@genara-io/plugin-testing';
 import { DEPLOYMENT, NEST, render, SPIRE } from './stack';
 import { Authority, callApp, findFreePort, type RunningApp, startApp } from './running-app';
 
@@ -21,7 +22,9 @@ export class ShipmentsService {
     const { service, isDelegated, id: caller } = this.authentication.user!;
     return { orderId: [id, caller, service, isDelegated].join(' '), sentAt: new Date(0) };
   }
-  removeShipment() {}
+  removeShipment({ id }: { id: string }) {
+    if (this.getShipment({ id }).orderId !== '1 billing billing false') throw new Error('not the app itself');
+  }
 }
 `;
 const PAYMENTS = `import { Injectable } from '@nestjs/common';
@@ -75,7 +78,11 @@ request(url, { method: 'POST', cert: read('fullchain.pem'), key: read('privkey.p
     issuer = Bun.spawn(['node', join(import.meta.dir, 'issuer.mjs'), folders['issuer']!, String(port), ISSUER, 'edge-proxy'], { stdout: Bun.file(issuerLog), stderr: 'inherit' });
     for (let i = 0; i < 100 && !(await Bun.file(issuerLog).text().catch(() => '')).includes('ready'); i++) await Bun.sleep(50);
 
-    store = await render([NEST, ...DEPLOYMENT, SPIRE], buildClientSpec((spec) => void (spec.services['billing']!.name = 'billing')));
+    store = await render([NEST, ...DEPLOYMENT, SPIRE], buildClientSpec((spec) => {
+      spec.services['billing']!.name = 'billing';
+      // Only `nightly` removes shipments: orders has to see the app alone, also in a request of alice.
+      for (const { from, to } of Object.values(spec.connections)) if (to.id === 'removeShipment') Object.assign(from, fn('nightly'));
+    }));
     const auth = { AUTH_ISSUER: ISSUER, AUTH_JWKS_URL: `${issuerUrl}/jwks`, AUTH_TOKEN_URL: `${issuerUrl}/token` };
     const quick = (app: string) => ({ 'src/spire/spire.module.ts': store.read(`services/${app}/src/spire/spire.module.ts`)!.replace('30_000', '100') });
     orders = await startApp(store, 'orders', { ...auth, SPIFFE_CERT_DIR: folders['orders']! }, { ...quick('orders'), 'src/shipments/shipments.service.ts': SHIPMENTS });

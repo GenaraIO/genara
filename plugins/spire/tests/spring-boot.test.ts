@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { MemoryStore } from '@genara-io/engine';
 import { assertDeterministic } from '@genara-io/plugin-testing';
 import { buildAccessSpec } from '@genara/nestjs/tests/access-fixture';
+import { buildClientSpec, callByFunctionOnly } from '@genara/nestjs/tests/client-fixture';
 import { buildCallingSpec, buildOpenSpec, Callee, type Caller, testCalls, testRenewal } from './call-cases';
 import { CALLERS, Cluster, nameCase, nameStatuses } from './caller-cases';
 import { callApp, writeApp } from './running-app';
@@ -33,13 +34,16 @@ describe('genara/spire in Spring Boot apps as written', () => {
   it('asks for no secret, and for the token endpoint only where a token is exchanged', async () => {
     expect(await readTokenWarnings([SPRING_BOOT], buildCallingSpec())).toEqual([expect.stringContaining(' only with AUTH_CLIENT_SECRET, AUTH_TOKEN_URL, which')]);
     expect(await readTokenWarnings(PLUGINS, buildCallingSpec())).toEqual([expect.stringContaining(' only with AUTH_TOKEN_URL, which')]);
-    expect(await readTokenWarnings(PLUGINS, buildOpenSpec())).toEqual([]);
+    for (const spec of [buildOpenSpec(), buildClientSpec(callByFunctionOnly)]) expect(await readTokenWarnings(PLUGINS, spec)).toEqual([]);
   });
 
-  it('leaves no client secret behind, and no token at all in an app that checks no callers', async () => {
-    const [checked, open] = [await render(PLUGINS, buildCallingSpec()), await render(PLUGINS, buildOpenSpec())];
-    for (const each of [checked, open]) expect(each.list().filter((path) => each.read(path)!.includes('AUTH_CLIENT_SECRET'))).toEqual([]);
+  it('leaves no client secret behind, and no token at all in an app that calls for no user', async () => {
+    const [checked, open, alone] = [await render(PLUGINS, buildCallingSpec()), await render(PLUGINS, buildOpenSpec()), await render(PLUGINS, buildClientSpec(callByFunctionOnly))];
+    for (const each of [checked, open, alone]) expect(each.list().filter((path) => each.read(path)!.includes('AUTH_CLIENT_SECRET'))).toEqual([]);
     expect(checked.read(`${BILLING}/src/main/java/app/billingservice/clients/OrdersClient.java`)).toContain('@ClientRegistrationId("orders")');
+    const clients = alone.list().filter((path) => path.startsWith(`${BILLING}/src/main/java/app/billingservice/clients/`));
+    expect(clients.length).toBeGreaterThan(0);
+    expect(clients.filter((path) => /oauth2|ClientRegistration|TokenConfiguration/.test(alone.read(path)!))).toEqual([]);
     const files = open.list().filter((path) => path.startsWith(`${BILLING}/`));
     expect(files.filter((path) => /oauth2|ClientRegistration|AUTH_/.test(open.read(path)!))).toEqual([]);
   });
@@ -161,8 +165,8 @@ describe.skipIf(!hasImage)('genara/spire in running Spring Boot apps', () => {
     beforeAll(async () => {
       const from = await render(PLUGINS, buildSpec());
       const service = 'src/main/java/app/billingservice/service/BillingServiceService.java';
-      // The function calls an endpoint the model gives it no value for: javac asks for one.
-      const filled = from.read(`${BILLING}/${service}`)!.replace('.listShipments();', '.listShipments(null);');
+      // The function calls endpoints the model gives it no values for: javac asks for them.
+      const filled = from.read(`${BILLING}/${service}`)!.replace('.listShipments();', '.listShipments(null);').replace('.removeShipment();', '.removeShipment("1");');
       const folder = await build('Billing Service', from, { 'src/main/java/app/billingservice/web/BillingServiceController.java': CONTROLLER, [service]: filled });
       await callee.start();
       const issue = () => cluster.issue('billing-service');

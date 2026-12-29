@@ -34,6 +34,17 @@ const stack = (): StackInput => ({
 });
 
 describe('genara/zod', () => {
+  it('names a field in the answer as the model does where the schema has its own name', async () => {
+    const store = new MemoryStore();
+    const spec = structuredClone(specData);
+    Object.values(spec.fields).find(({ parentDataTypeId }) => parentDataTypeId === 'dt-customer')!.name = 'constructor';
+    expect((await runStack(store, { ...stack(), specData: spec })).errors).toEqual([]);
+    expect(store.read('services/billing-api/src/dto/customer.dto.ts')).toContain('constructor_: z.string(),');
+    const pipe = store.read('services/billing-api/src/pipes/schema-validation.pipe.ts')!;
+    expect(pipe).toContain("import { toModelName } from '../utils/field-names';");
+    expect(pipe).toContain('path.map((part) => toModelName(String(part)))');
+  });
+
   it('a data type with declarationStyle zod renders as a zod schema', async () => {
     const store = new MemoryStore();
     const result = await runStack(store, stack());

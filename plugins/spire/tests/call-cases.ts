@@ -1,13 +1,14 @@
 import { expect, it } from 'bun:test';
 import { join } from 'node:path';
 import type { PluginContext } from '@genara-io/plugin-sdk';
-import { buildClientSpec } from '@genara/nestjs/tests/client-fixture';
+import { buildClientSpec, removeByFunction } from '@genara/nestjs/tests/client-fixture';
 import { type Cluster, SPACE } from './caller-cases';
 import { Authority, callApp, findFreePort } from './running-app';
 
 type Call = { route: string; certificate: string; serial: string; hasToken: boolean; user?: string; service?: string };
 
-export const buildCallingSpec = buildClientSpec;
+/** Only the function `nightly` removes shipments: the service called has to see the app alone there, also in a request of alice. */
+export const buildCallingSpec = (): PluginContext['specData'] => buildClientSpec(removeByFunction);
 
 /** `Billing Service` without its route for signed-in callers: it checks nobody. */
 export const buildOpenSpec = (): PluginContext['specData'] =>
@@ -65,9 +66,9 @@ export function testCalls(find: () => Caller, publicToken: 'exchanged' | 'ignore
   const FOR_ALICE = { ...ALONE, hasToken: true, user: 'alice', service: `${SPACE}billing-service` };
   const GRANT = { actor: `${SPACE}billing-service`, client: 'billing-service', grant: 'token-exchange', audience: 'orders', hasSecret: false };
 
-  it('calls in the name of the user, with one token for the request and no secret at the issuer', async () => {
+  it('calls in the name of the user, with one token for the request and no secret at the issuer, and as itself what only a function calls', async () => {
     for (const options of [{ token: { sub: 'alice' } }, { certificate: 'edge-proxy', token: { sub: 'alice', act: { sub: `${SPACE}edge-proxy` } } }, { certificate: 'catalog', token: { sub: 'alice', act: { sub: `${SPACE}catalog` } } }]) {
-      expect(await send('/payments', options)).toEqual({ status: 200, calls: [{ route: 'DELETE /shipments/1', ...FOR_ALICE }, { route: 'GET /shipments/one', ...FOR_ALICE }], grants: [GRANT] });
+      expect(await send('/payments', options)).toEqual({ status: 200, calls: [{ route: 'DELETE /shipments/1', ...ALONE }, { route: 'GET /shipments/one', ...FOR_ALICE }], grants: [GRANT] });
     }
   });
 

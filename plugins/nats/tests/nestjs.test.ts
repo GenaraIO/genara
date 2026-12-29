@@ -38,6 +38,14 @@ describe('genara/nats for NestJS', () => {
     expect(log).not.toContain('not an app of a framework');
   });
 
+  it('sends and reads the names of the model where the code has its own', async () => {
+    const spec = buildSpec();
+    spec.fields['order-id'] = { ...spec.fields['order-id']!, name: 'constructor' };
+    const { store } = await render(spec);
+    const audit = store.read('services/audit/src/nats.service.ts')!;
+    for (const text of ["import { toCode, toModel } from './utils/field-names';", "JSON.parse(text || 'null', toCode)", 'JSON.stringify(payload ?? null, toModel)']) expect(audit).toContain(text);
+  });
+
   it('is called by the methods of the model, and hands each event to them', async () => {
     const { store } = await render();
     expect(store.read('services/shop/src/orders/orders.service.ts')).toContain('await this.nats.sendOrderPlaced(body);');

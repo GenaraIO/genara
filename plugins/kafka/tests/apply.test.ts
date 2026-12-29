@@ -57,6 +57,16 @@ describe('genara/kafka', () => {
     expect(env).toContain('KAFKA_GROUP_ID=audit-api');
   });
 
+  it('sends and reads the names of the model where the code has its own', async () => {
+    const store = new MemoryStore();
+    const base = stack();
+    const spec = structuredClone(base.specData) as unknown as { fields: Record<string, { name: string }> };
+    for (const field of Object.values(spec.fields)) if (field.name === 'invoiceNumber') field.name = 'constructor';
+    expect((await runStack(store, { ...base, specData: spec as never })).errors).toEqual([]);
+    const service = store.read(`${SERVICE}/src/kafka.service.ts`)!;
+    for (const text of ["import { toCode, toModel } from './utils/field-names';", 'JSON.parse(raw, toCode)', 'JSON.stringify(payload, toModel)']) expect(service).toContain(text);
+  });
+
   it('has a typed method per event it sends and types what it reads', async () => {
     const store = new MemoryStore();
     await runStack(store, stack());

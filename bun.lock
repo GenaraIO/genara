@@ -46,7 +46,7 @@
     },
     "packages/declaration": {
       "name": "@genara-io/declaration",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "devDependencies": {
         "@eslint/js": "^9.0.0",
         "@types/bun": "latest",
@@ -209,7 +209,7 @@
     },
     "plugins/biome": {
       "name": "@genara/biome",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -233,7 +233,7 @@
     },
     "plugins/class-validator": {
       "name": "@genara/class-validator",
-      "version": "1.26.0",
+      "version": "1.26.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -283,7 +283,7 @@
     },
     "plugins/docker-compose": {
       "name": "@genara/docker-compose",
-      "version": "1.45.0",
+      "version": "1.45.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -304,7 +304,7 @@
     },
     "plugins/dockerfile": {
       "name": "@genara/dockerfile",
-      "version": "1.34.0",
+      "version": "1.34.1",
       "devDependencies": {
         "@genara-io/engine": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -331,7 +331,7 @@
     },
     "plugins/fastapi": {
       "name": "@genara/fastapi",
-      "version": "1.28.0",
+      "version": "1.29.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -346,7 +346,7 @@
     },
     "plugins/gitlab-ci-yml": {
       "name": "@genara/gitlab-ci-yml",
-      "version": "1.28.0",
+      "version": "1.28.1",
       "devDependencies": {
         "@genara-io/engine": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -359,7 +359,7 @@
     },
     "plugins/helm": {
       "name": "@genara/helm",
-      "version": "1.54.0",
+      "version": "1.54.1",
       "dependencies": {
         "@genara-io/model": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -389,7 +389,7 @@
     },
     "plugins/kafka": {
       "name": "@genara/kafka",
-      "version": "0.22.0",
+      "version": "0.24.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -415,7 +415,7 @@
     },
     "plugins/mongoose": {
       "name": "@genara/mongoose",
-      "version": "0.21.0",
+      "version": "0.21.1",
       "dependencies": {
         "@genara-io/model": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -430,7 +430,7 @@
     },
     "plugins/nats": {
       "name": "@genara/nats",
-      "version": "0.12.0",
+      "version": "0.14.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -446,7 +446,7 @@
     },
     "plugins/nestjs": {
       "name": "@genara/nestjs",
-      "version": "0.24.0",
+      "version": "0.25.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
         "typescript": "^5.7.3",
@@ -471,7 +471,7 @@
     },
     "plugins/nextjs": {
       "name": "@genara/nextjs",
-      "version": "0.21.0",
+      "version": "0.21.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -484,7 +484,7 @@
     },
     "plugins/openapi": {
       "name": "@genara/openapi",
-      "version": "0.3.0",
+      "version": "0.5.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
         "typescript": "^5.7.3",
@@ -544,7 +544,7 @@
     },
     "plugins/pgvector": {
       "name": "@genara/pgvector",
-      "version": "0.17.0",
+      "version": "0.17.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -571,7 +571,7 @@
     },
     "plugins/prettier": {
       "name": "@genara/prettier",
-      "version": "1.23.0",
+      "version": "1.23.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -584,7 +584,7 @@
     },
     "plugins/prisma": {
       "name": "@genara/prisma",
-      "version": "4.33.0",
+      "version": "4.34.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -651,7 +651,7 @@
     },
     "plugins/spire": {
       "name": "@genara/spire",
-      "version": "0.6.0",
+      "version": "0.8.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -683,7 +683,7 @@
     },
     "plugins/spring-boot": {
       "name": "@genara/spring-boot",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -737,7 +737,7 @@
     },
     "plugins/swagger": {
       "name": "@genara/swagger",
-      "version": "1.28.0",
+      "version": "1.29.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
         "typescript": "^5.7.3",
@@ -767,7 +767,7 @@
     },
     "plugins/valibot": {
       "name": "@genara/valibot",
-      "version": "1.28.0",
+      "version": "1.28.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -781,7 +781,7 @@
     },
     "plugins/valkey": {
       "name": "@genara/valkey",
-      "version": "0.16.0",
+      "version": "0.16.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -795,7 +795,7 @@
     },
     "plugins/zod": {
       "name": "@genara/zod",
-      "version": "1.31.0",
+      "version": "1.31.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
