@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/fastapi",
-  "version": "1.29.0",
+  "version": "1.29.1",
   "displayName": "FastAPI",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -9,6 +9,7 @@
   "vendor": "Genara",
   "category": "framework",
   "docsUrl": "https://fastapi.tiangolo.com/",
+  "frameworkVersion": ">=0.115 <1",
   "engines": {
     "genara": "^2.7.0",
     "spec": "^14.0.0"

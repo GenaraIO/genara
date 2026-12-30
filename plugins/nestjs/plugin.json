@@ -1,13 +1,14 @@
 {
   "manifestVersion": 2,
   "id": "genara/nestjs",
-  "version": "0.25.0",
+  "version": "0.25.1",
   "displayName": "NestJS",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
   "description": "NestJS apps for the services of a project. Each service is its own app; the services of a workload share one, with a module per service, direct calls inside and a controller only for what is called from outside. An app with a route for signed-in callers or a role checks the token of every call. A call to another service gets a class, which goes on in the name of the user. Every app gets health routes and, when it has variables, a zod schema of them checked at boot.",
   "vendor": "Genara",
   "category": "framework",
+  "frameworkVersion": "^12.0.1",
   "engines": {
     "genara": "^2.7.0",
     "spec": "^14.0.0"

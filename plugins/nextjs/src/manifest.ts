@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/nextjs',
-  version: '0.21.1',
+  version: '0.21.2',
   displayName: 'Next.js UI for the monolith',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -12,6 +12,7 @@ export const manifestSource = defineManifest({
   vendor: 'Genara',
   category: 'framework',
   docsUrl: 'https://nextjs.org/docs/app',
+  frameworkVersion: '^16.4.6',
   engines: { genara: '^2.7.0', spec: '^14.0.0' },
   main: 'src/apply.ts',
   ownedPaths: [

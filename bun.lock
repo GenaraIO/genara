@@ -331,7 +331,7 @@
     },
     "plugins/fastapi": {
       "name": "@genara/fastapi",
-      "version": "1.29.0",
+      "version": "1.29.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -446,7 +446,7 @@
     },
     "plugins/nestjs": {
       "name": "@genara/nestjs",
-      "version": "0.25.0",
+      "version": "0.25.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
         "typescript": "^5.7.3",
@@ -471,7 +471,7 @@
     },
     "plugins/nextjs": {
       "name": "@genara/nextjs",
-      "version": "0.21.1",
+      "version": "0.21.2",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -683,7 +683,7 @@
     },
     "plugins/spring-boot": {
       "name": "@genara/spring-boot",
-      "version": "0.17.0",
+      "version": "0.17.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
