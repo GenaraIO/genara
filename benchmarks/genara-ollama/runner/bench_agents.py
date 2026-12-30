@@ -33,13 +33,15 @@ def read_cost(usage: Any) -> float | None:
 
 
 class ClaudeCodeBudget(ClaudeCode):
-    """Claude Code with one budget for the whole trial: every step gets what the steps before it left."""
+    """Claude Code with one budget for the whole trial, over one session or over a new one per step: every step gets what the steps before it left."""
 
     def __init__(self, *args: Any, **kwargs: Any):
         super().__init__(*args, **kwargs)
         # Harbor's own option holds the budget of the trial; run() lowers it to what is left.
         self._budget_usd = float(self.options.max_budget_usd)
         self._steps_run = 0
+        # Cost of the sessions before the current one.
+        self._closed_usd = 0.0
 
     def read_remaining_budget(self) -> float:
         if self._steps_run == 0:
@@ -48,7 +50,7 @@ class ClaudeCodeBudget(ClaudeCode):
         spent = read_cost(self._session_usage)
         if spent is None:
             raise RuntimeError('the cost of the previous step is unknown: the trial stops at its budget')
-        return self._budget_usd - spent
+        return self._budget_usd - self._closed_usd - spent
 
     async def run(self, *args: Any, **kwargs: Any) -> None:
         # Harbor sets this in run(); a step refused here would otherwise count the whole session again.
@@ -59,5 +61,7 @@ class ClaudeCodeBudget(ClaudeCode):
         # --max-budget-usd counts from zero in every call, also with --continue (measured 2026-12-24, 2.1.345).
         # Half of it: the CLI guesses the price of a model it does not know, for Opus 5.6 half the list price (same day).
         self.options.max_budget_usd = f'{remaining / 2:.3f}'
+        if self._steps_run > 0 and not self._continues_session:
+            self._closed_usd += read_cost(self._session_usage)
         self._steps_run += 1
         await super().run(*args, **kwargs)

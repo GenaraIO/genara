@@ -55,15 +55,22 @@ function pickMethod(endpoint: ResolvedEndpoint): string {
   return method;
 }
 
+// A name Python and a route of Starlette both take as it is.
+const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/** What FastAPI looks for in the path to fill a field of a path model: its alias, or the attribute where Python cannot write the alias. */
+const namePathField = (name: string): string =>
+  IDENTIFIER.test(name) && PYTHON.renameProperty?.(name) === undefined ? name : (PYTHON.renameShadowingProperty?.(name) ?? PYTHON.memberName!(name));
+
 /**
  * `customers/:id` -> `/customers/{id}` plus the names, made valid and distinct as Python parameters:
  * `:a-b` next to `:a_b`, or a repeated `:x`, gets the numbered form.
  */
-export function buildRoutePath(path: PathSegment[], taken = new Set<string>()): { route: string; names: string[] } {
+export function buildRoutePath(path: PathSegment[], taken = new Set<string>(), fields: ReadonlySet<string> = new Set()): { route: string; names: string[] } {
   const names: string[] = [];
   const segments = path.map((segment) => {
     if ('text' in segment) return segment.text;
-    const name = PYTHON.uniqueName(PYTHON.parameterName(segment.param, 'param'), taken);
+    const name = PYTHON.uniqueName(fields.has(segment.param) ? namePathField(segment.param) : PYTHON.parameterName(segment.param, 'param'), taken);
     names.push(name);
     return `{${name}}`;
   });
@@ -75,13 +82,16 @@ export function buildRoutePath(path: PathSegment[], taken = new Set<string>()): 
 const readClassName = (dataType: ResolvedDataType | undefined): string | undefined =>
   dataType === undefined || dataType.isPredefined ? undefined : PYTHON.typeName(dataType.name);
 
+const listPathFields = (endpoint: ResolvedEndpoint): Set<string> =>
+  new Set(readClassName(endpoint.inputs.path) === undefined ? [] : endpoint.inputs.path!.fields.map((field) => field.name));
+
 /**
  * Path parameters. A path model becomes `path: Annotated[Model, Depends()]`: FastAPI fills each of
  * its fields named in the path from the path. Path names no field covers stay plain `str` params.
  */
 function planPathParameters(endpoint: ResolvedEndpoint, names: string[], taken: Set<string>): Parameter[] {
   const model = readClassName(endpoint.inputs.path);
-  const covered = new Set(model === undefined ? [] : endpoint.inputs.path!.fields.map((field) => PYTHON.propertyName(field.name)));
+  const covered = new Set([...listPathFields(endpoint)].map(namePathField));
   const sources = endpoint.path.flatMap((segment) => ('text' in segment ? [] : [segment.param]));
   const parameters: Parameter[] = names.map((name, index) => ({ name, source: sources[index]! })).filter(({ name }) => !covered.has(name));
   if (model === undefined) return parameters;
@@ -101,7 +111,7 @@ function planSlotParameters(endpoint: ResolvedEndpoint, taken: Set<string>): (Pa
 
 /** Every name a handler binds, worked out before the first import so no import can take one. */
 function planRoute(endpoint: ResolvedEndpoint, functionName: string): RoutePlan {
-  const { route, names } = buildRoutePath(endpoint.path);
+  const { route, names } = buildRoutePath(endpoint.path, new Set(), listPathFields(endpoint));
   const taken = new Set(names);
   const parameters = [...planPathParameters(endpoint, names, taken), ...planSlotParameters(endpoint, taken)];
   return { endpoint, functionName, method: pickMethod(endpoint), route, parameters };
@@ -112,8 +122,10 @@ function writeParameter(parameter: Parameter, file: PythonWriter): string {
   // The order of `use` picks who keeps a clashing name, so it stays as it was: the path model after `Annotated`.
   if (parameter.marker === 'Depends') file.use('typing', 'Annotated');
   const typeName = file.use('app.schemas', parameter.className);
-  if (parameter.marker === undefined) return `${parameter.name}: ${typeName}`;
-  return `${parameter.name}: ${file.use('typing', 'Annotated')}[${typeName}, ${file.use('fastapi', parameter.marker)}(${parameter.argument ?? ''})]`;
+  const marks = parameter.marker === undefined ? [] : [`${file.use('fastapi', parameter.marker)}(${parameter.argument ?? ''})`];
+  // Not the headers: every client sends some of its own. A path has no field its route does not name.
+  if (parameter.slot !== 'path' && parameter.slot !== 'headers') marks.push(`${file.use('app.known_fields', 'KnownFields')}()`);
+  return `${parameter.name}: ${file.use('typing', 'Annotated')}[${[typeName, ...marks].join(', ')}]`;
 }
 
 // An import of the vocabulary, "from datetime import datetime": the module and the name.

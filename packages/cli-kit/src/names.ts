@@ -104,7 +104,7 @@ async function resolveBody(body: unknown, resolver: NameResolver, depth = 0, par
   const element = parent === 'appliesTo' && typeof out.type === 'string' ? ELEMENT_RESOURCES[out.type] : undefined;
   if (element && typeof out.id === 'string') out.id = await resolver.idOf(element, out.id);
   // No data type of that name: `status:OrderStatus` may name an enum.
-  if (parent === 'fields' && out.enumId === undefined && typeof out.type === 'string') Object.assign(out, await resolver.enumTypeOf(out.type));
+  if (parent === 'fields' && (out.enumId ?? null) === null && typeof out.type === 'string') Object.assign(out, await resolver.enumTypeOf(out.type));
   return out;
 }
 
@@ -209,6 +209,10 @@ function distance(left: string, right: string): number {
   }
   return previous[b.length]!;
 }
+
+/** The names, the closest to the typed one first. */
+export const rankByName = (typed: string, names: string[]): string[] =>
+  [...new Set(names)].map((name) => ({ name, score: distance(typed, name) })).sort((left, right) => left.score - right.score).map(({ name }) => name);
 
 /** Which end of a connection a name stands at: the one that calls, or the one that is called, read or written. */
 export type Side = 'caller' | 'callee';

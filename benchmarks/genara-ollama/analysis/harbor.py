@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -18,13 +19,23 @@ MODEL_ALIAS = re.compile(r"-ctx\d+-t[\d.]+$")
 # Strips one provider prefix such as "local/" (OpenCode); keeps names with two slashes like "hf.co/org/model".
 PROVIDER_PREFIX = re.compile(r"^[^/]+/(?=[^/]+$)")
 MODEL_PATHS = ("chat/completions", "/responses", "/messages")
-STEP_ORDER = ("build", "fix", "change", "change-fix")
+# A change request and its fix round: change, change-fix, change-2, change-10-fix.
+CHANGE_STEP = re.compile(r"^change(?:-(\d+))?(-fix)?$")
 META_KEYS = ("trial", "arm", "seed", "host", "harness", "harnessVersion", "image", "genaraCommit", "cap", "capMode", "capped",
-             "short", "numCtx", "ctxPassed", "error", "piMcp", "genaraSurface",
+             "short", "freshSession", "numCtx", "ctxPassed", "error", "piMcp", "genaraSurface",
              "tokensPrompt", "tokensCacheRead", "tokensCompletion", "tokensSpent", "tokensProxy", "reasoningTokens")
 SAMPLING_KEYS = ("temperature", "presence_penalty", "repeat_penalty", "top_k", "top_p", "min_p")
 UNKNOWN = "unbekannt"
-STEP_REWARD_KEYS = ("contract", "pass", "fail", "total", "build", "install", "startScript", "testScript", "serverUp", "unitExit", "cut")
+STEP_REWARD_KEYS = ("contract", "pass", "fail", "total", "build", "install", "startScript", "testScript", "serverUp", "unitExit", "cut",
+                    "newPass", "newTotal", "oldPass", "oldTotal")
+
+
+def order_step(name: str) -> tuple[int, bool, str]:
+    """build and fix first, then the change requests by their number, each before its fix round."""
+    change = CHANGE_STEP.match(name)
+    if change:
+        return int(change[1] or 1), bool(change[2]), name
+    return (0, name == "fix", name) if name in ("build", "fix") else (sys.maxsize, False, name)
 
 
 def read_json(path: Path):
@@ -127,13 +138,13 @@ def sum_step_tokens(step_results: list[dict]) -> dict:
 
 
 def build_step_rows(trial_dir: Path, genara_tools: frozenset[str] = frozenset()) -> list[dict]:
-    """One row per step (build, fix, change, change-fix) from steps/<name>/ and result.json's step_results."""
+    """One row per step (build, fix, change, change-fix, change-2 …) from steps/<name>/ and result.json's step_results."""
     result = read_json(find_result_file(trial_dir)) or {}
     meta = read_meta(trial_dir)
     harbor_steps = {s.get("step_name"): s for s in result.get("step_results") or []}
     rows, seen = [], set()
     for name in sorted((d.name for d in (trial_dir / "steps").iterdir() if d.is_dir()) if (trial_dir / "steps").is_dir() else [],
-                       key=lambda n: STEP_ORDER.index(n) if n in STEP_ORDER else len(STEP_ORDER)):
+                       key=order_step):
         step = harbor_steps.get(name) or {}
         verdict = read_json(trial_dir / "steps" / name / "verifier" / "reward.json")
         prompt, cached, output = read_harbor_tokens(step.get("agent_result") or {})
@@ -162,7 +173,7 @@ def summarize_phases(steps: list[dict]) -> dict:
     by_name = {s["step"]: s for s in steps}
     solved = {phase: any(by_name.get(n, {}).get("reward") == 1 for n in names)
               for phase, names in (("phase1", ("build", "fix")), ("phase2", ("change", "change-fix")))}
-    last = next((by_name[n] for n in reversed(STEP_ORDER) if by_name.get(n, {}).get("ran")), {})
+    last = next((by_name[n] for n in sorted(by_name, key=order_step, reverse=True) if by_name[n].get("ran")), {})
     return {"phase1Solved": solved["phase1"], "phase2Solved": solved["phase2"],
             "lastStep": last.get("step"), "lastPass": last.get("pass"), "lastTotal": last.get("total")}
 

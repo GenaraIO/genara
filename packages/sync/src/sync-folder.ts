@@ -2,7 +2,9 @@ import { SPEC_SNAPSHOT_PATH, type ChangeOp, type ChangeSet, type FileStore } fro
 import { readSpecSnapshot, writeSpecSnapshot } from './spec-snapshot';
 import { applyDiff, openConflicts, rejects } from './apply';
 import { DiskStore } from './disk-store';
+import { buildFileChange, type FileChange } from './file-changes';
 import { formatChangeSet, writeRenderCopies, type FormattedChangeSet } from './format-sync';
+import { findOpenMethods, type OpenMethods } from './open-methods';
 import { formatPlaces, joinPlaces, readReject, REJECT_SUFFIX, type Place } from './reject';
 import type { FormatSetup, FormatterLookup } from './formatter';
 
@@ -38,6 +40,10 @@ export type SyncFolderResult = {
   merged: string[];
   /** Files with a `.rej` beside them, from this sync or an earlier one that is still not merged. */
   conflicts: string[];
+  /** The methods whose logic is still to be written, or to be looked at again, per file. */
+  methods: OpenMethods[];
+  /** What changed in the written files that were there before. */
+  changes: FileChange[];
 } & Pick<FormattedChangeSet, 'missing' | 'blocked' | 'failures'>;
 
 const noFormatter = (): FormatterLookup => ({});
@@ -64,6 +70,11 @@ export async function syncFolder(options: SyncFolderOptions): Promise<SyncFolder
   const previous = new Map(Object.entries(result.previous ?? {}));
   const ops = result.changeSet.ops.filter((op) => !touchesSnapshot(op));
   const formatted = await formatChangeSet(root, store, { ops }, options.format === false ? noFormatter : undefined, options.format || undefined, previous);
+  const touched = formatted.changeSet.ops.flatMap((op) => {
+    if (op.op !== 'create' && op.op !== 'edit') return [];
+    const render = op.op === 'create' ? { after: op.content } : formatted.renders.get(op.path);
+    return render === undefined ? [] : [{ path: op.path, ...render, own: store.read(op.path) }];
+  });
   const applied = applyDiff(store, formatted.changeSet, formatted.renders);
   writeRenderCopies(store, formatted.copies);
   const others = applied.conflicts.filter((conflict) => !applied.places.has(conflict.path));
@@ -71,12 +82,18 @@ export async function syncFolder(options: SyncFolderOptions): Promise<SyncFolder
   for (const [path, places] of applied.places) writePlaces(store, path, places);
   // Written from the response, not the op: a server-normalized spec would make that edit conflict and pin the base.
   writeSpecSnapshot(store, result.spec);
+  const synced = touched.map((file) => ({ ...file, now: store.read(file.path) }));
   return {
     written: applied.changed,
     created: applied.created,
     deleted: applied.deleted,
     merged: applied.drifted,
     conflicts: openConflicts(store, applied.conflicts.map((conflict) => conflict.path)),
+    methods: findOpenMethods(synced),
+    changes: synced.flatMap(({ path, own, now }) => {
+      const change = own === null || now === null ? null : buildFileChange(path, own, now);
+      return change === null ? [] : [change];
+    }),
     missing: formatted.missing,
     blocked: formatted.blocked,
     failures: formatted.failures,

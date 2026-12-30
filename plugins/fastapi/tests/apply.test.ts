@@ -20,6 +20,7 @@ describe('genara/fastapi on MINI_SPEC', () => {
       'services/billing-api/.gitignore',
       'services/billing-api/README.md',
       'services/billing-api/app/__init__.py',
+      'services/billing-api/app/known_fields.py',
       'services/billing-api/app/main.py',
       'services/billing-api/app/routes.py',
       'services/billing-api/app/schemas.py',
@@ -30,7 +31,7 @@ describe('genara/fastapi on MINI_SPEC', () => {
   it('merges its requirement next to pydantic', async () => {
     const store = await render();
     expect(store.read('services/billing-api/requirements.txt')).toBe(
-      'fastapi[standard]>=0.115,<1\nopentelemetry-api<1.46\npydantic>=2.11,<3\n',
+      'fastapi[standard]>=0.115,<1\nopentelemetry-api<1.46\npydantic>=2.12,<3\n',
     );
   });
 
@@ -40,6 +41,7 @@ describe('genara/fastapi on MINI_SPEC', () => {
 
 from fastapi import APIRouter, Depends
 
+from app.known_fields import KnownFields
 from app.schemas import Customer, Invoice
 
 router = APIRouter()
@@ -51,7 +53,7 @@ async def list_invoices() -> None:
 
 
 @router.post("/invoices", operation_id="createInvoice")
-async def create_invoice(body: Invoice) -> None:
+async def create_invoice(body: Annotated[Invoice, KnownFields()]) -> None:
     """Serves POST /invoices."""
 
 
@@ -98,17 +100,17 @@ describe('genara/fastapi on every slot', () => {
     expect(routes).toContain('from typing import Annotated\n\nfrom fastapi import APIRouter, Depends, Form, Header, Query\n');
     expect(routes).toContain('from app.schemas import Customer, CustomerKey, Invoice, PageQuery, TraceHeaders, UploadForm');
     expect(routes).toContain(
-      '@router.post("/invoices", operation_id="createInvoice", status_code=201, responses={404: {"model": Customer}})\nasync def create_invoice(body: Invoice) -> Invoice:',
+      '@router.post("/invoices", operation_id="createInvoice", status_code=201, responses={404: {"model": Customer}})\nasync def create_invoice(body: Annotated[Invoice, KnownFields()]) -> Invoice:',
     );
     expect(routes).toContain(
       '@router.get("/customers/{id}", operation_id="getCustomer", responses={202: {"model": list[Invoice]}})\nasync def get_customer(id: str, path: Annotated[Customer, Depends()]) -> Customer:',
     );
     expect(routes).toContain('async def list_invoices() -> list[Invoice]:');
     expect(routes).toContain(
-      'async def search_invoices(query: Annotated[PageQuery, Query()], headers: Annotated[TraceHeaders, Header()]) -> None:\n    """Pages through \\"invoices\\"."""\n',
+      'async def search_invoices(\n    query: Annotated[PageQuery, Query(), KnownFields()], headers: Annotated[TraceHeaders, Header()]\n) -> None:\n    """Pages through \\"invoices\\"."""\n',
     );
     expect(routes).toContain(
-      '@router.put("/invoices/{customer_id}/upload", operation_id="uploadInvoice")\nasync def upload_invoice(path: Annotated[CustomerKey, Depends()], form: Annotated[UploadForm, Form()]) -> None:',
+      '@router.put("/invoices/{customer_id}/upload", operation_id="uploadInvoice")\nasync def upload_invoice(\n    path: Annotated[CustomerKey, Depends()], form: Annotated[UploadForm, Form(), KnownFields()]\n) -> None:',
     );
   });
 
@@ -149,7 +151,7 @@ describe('genara/fastapi on every slot', () => {
     );
 
     const routes = store.read('services/graph-api/app/routes.py')!;
-    expect(routes).toContain('@router.post("/graph/{body}", operation_id="import")\nasync def import_(body: str, body_2: Node) -> None:');
+    expect(routes).toContain('@router.post("/graph/{body}", operation_id="import")\nasync def import_(body: str, body_2: Annotated[Node, KnownFields()]) -> None:');
     expect(routes).toContain('@router.delete("/graph", operation_id="import")\nasync def import__2() -> str:');
     expect(routes).toContain('@router.head("/", operation_id="2fa")\nasync def route_2fa() -> None:');
   });
@@ -207,7 +209,7 @@ GREETING="hi there"
     const store = await render(spec, true);
     expect(store.read('services/billing-api/app/schemas.py')).toContain('class Invoice(SQLModel):');
     expect(store.read('services/billing-api/requirements.txt')).toBe(
-      'fastapi[standard]>=0.115,<1\nopentelemetry-api<1.46\npydantic-settings>=2.6,<3\npydantic>=2.11,<3\nsqlmodel>=0.0.22,<1\n',
+      'fastapi[standard]>=0.115,<1\nopentelemetry-api<1.46\npydantic-settings>=2.6,<3\npydantic>=2.12,<3\nsqlmodel>=0.0.22,<1\n',
     );
   });
 

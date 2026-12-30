@@ -1,13 +1,20 @@
 import { expect, test } from 'bun:test';
 import { listNextSteps } from '../src/run';
 
-test('a pull that wrote the class of a service says where the logic goes (benchmark)', () => {
-  const files = ['services/shop/package.json', 'services/shop/src/shop.service.ts', 'services/shop/src/shop.prisma.service.ts', 'services/shop/src/dto/order.dto.ts'];
-  expect(listNextSteps(files)).toEqual(['next: write the logic in services/shop/src/shop.service.ts; services/shop/package.json has the commands to build, run and test']);
-  expect(listNextSteps(['services/shop/src/shop.service.ts'])).toEqual(['next: write the logic in services/shop/src/shop.service.ts']);
-  expect(listNextSteps(['services/shop/src/shop.controller.ts'])).toEqual([]);
-  expect(listNextSteps(['services/shop/src/prisma.service.ts'])).toEqual([]);
-  expect(listNextSteps(['services/shop/package.json', 'services/shop/src/carts/carts.service.ts', 'services/shop/src/orders/orders.service.ts'])).toEqual([
-    'next: write the logic in the 2 files services/shop/src/*/*.service.ts; services/shop/package.json has the commands to build, run and test',
+test('a pull names the methods to write and those the model changed, per file (benchmark)', () => {
+  const orders = 'services/shop/src/orders/orders.service.ts';
+  const carts = 'services/shop/src/carts/carts.service.ts';
+  expect(listNextSteps([{ path: carts, added: ['createCart', 'payCart'], changed: [] }, { path: orders, added: ['closeDay'], changed: ['payOrder'] }], [carts, orders])).toEqual([
+    'next: write the logic of the new methods',
+    `  ${carts}: createCart, payCart`,
+    `  ${orders}: closeDay`,
+    'next: look at these methods, the model changed what they take, return or call',
+    `  ${orders}: payOrder`,
+  ]);
+  expect(listNextSteps([], ['services/shop/package.json', orders])).toEqual([]);
+  expect(listNextSteps([{ path: orders, added: ['closeDay'], changed: [] }], ['services/shop/package.json', orders])).toEqual([
+    'next: write the logic of the new methods',
+    `  ${orders}: closeDay`,
+    'services/shop/package.json has the commands to build, run and test',
   ]);
 });

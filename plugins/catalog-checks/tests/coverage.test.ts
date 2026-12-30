@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { MemoryStore } from '@genara-io/engine';
 import { runStack, stubSpec } from '@genara-io/plugin-testing';
+import { findOpenMethods } from '../../../packages/sync/src/open-methods';
 import { listPluginIds, loadPlugin, loadStack, readManifest } from './catalog';
 import { COVERAGE_SPEC, isForEveryFramework, isFramework, listMissingFrameworks, REQUIREMENTS } from './coverage';
 
@@ -38,6 +39,11 @@ describe('every framework plugin renders the whole model', () => {
     const files = store.list().map((path) => ({ path, text: store.read(path) ?? '' }));
     const gaps = REQUIREMENTS.filter(({ isMet }) => !isMet(files, readManifest(id))).map((requirement) => `${requirement.id} ${requirement.what}`);
     expect(gaps).toEqual(KNOWN_GAPS[id]!);
+    // What genara pull names as still to be written: the endpoints and functions of the model, and nothing of a plugin.
+    const open = findOpenMethods(files.map(({ path, text }) => ({ path, after: text, now: text })));
+    // `pay_invoice` and `PayInvoice` are payInvoice too.
+    const names = open.flatMap(({ added }) => added).map((name) => name.replaceAll('_', '').toLowerCase());
+    expect(names.sort()).toEqual(['payinvoice', 'quoteprice', 'remindpayer', 'sendshipment']);
   });
 });
 

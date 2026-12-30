@@ -71,7 +71,7 @@ describe('runOnce', () => {
 
     const outcome = await runOnce(root);
 
-    expect(outcome).toEqual({ changed: 1, written: ['src/main.ts'], deleted: [], merged: [], conflicts: [] });
+    expect(outcome).toEqual({ changed: 1, written: ['src/main.ts'], deleted: [], merged: [], conflicts: [], methods: [], changes: [], log: '.genara/pull.log' });
     expect(requests[0]).toEqual({ path: '/api/code-generator-service/p-1/sync', auth: 'Bearer genara_pat_test', body: {} });
     const store = new DiskStore(root);
     expect(store.read('src/main.ts')).toBe('export default 1;\n');
@@ -104,7 +104,7 @@ describe('runOnce', () => {
     expect(logs).toContain('  deleted   src/gone.ts');
   });
 
-  it('dry run: names every file with its diff and leaves the folder as it was', async () => {
+  it('dry run: names every file, with the diffs in its log, and leaves the rest of the folder as it was', async () => {
     const root = link(freshRoot());
     const store = new DiskStore(root);
     store.write('.genara/spec.json', '{"v":1}');
@@ -116,7 +116,7 @@ describe('runOnce', () => {
     const before = tree({ 'src/a.ts': 'line 1\nline 2\n', 'src/clash.ts': 'x\n', 'src/gone.ts': 'old\n' });
     const after = tree({ 'src/a.ts': 'line 1\nline two\n', 'src/clash.ts': 'y\n', 'src/new.ts': 'new\n' });
     answer = { spec: { v: 2 }, changeSet: diffRenders(before, after), previous: Object.fromEntries(before) };
-    const readAll = () => Object.fromEntries(store.list().map((file) => [file, store.read(file)]));
+    const readAll = () => Object.fromEntries(store.list().filter((file) => !['.genara/.gitignore', '.genara/dry-run.log', '.genara/dry-run.diff'].includes(file)).map((file) => [file, store.read(file)]));
     const files = readAll();
 
     const outcome = await runOnce(root, { dryRun: true });
@@ -124,20 +124,21 @@ describe('runOnce', () => {
     expect(readAll()).toEqual(files);
     expect(outcome).toMatchObject({ changed: 3, deleted: ['src/gone.ts'], merged: ['src/a.ts'], conflicts: ['src/clash.ts', 'src/open.ts'], dryRun: true });
     expect(outcome.diffs!.map(({ path: file, clash }) => [file, clash])).toEqual([['src/a.ts', false], ['src/clash.ts', true]]);
-    const text = logs.join('\n');
-    for (const line of ['  would write     src/new.ts', '  would delete    src/gone.ts', '  would merge     src/a.ts (your edits kept)', '  would conflict  src/clash.ts (your version would stay)', '  conflict        src/open.ts (open since an earlier pull, see src/open.ts.rej)', '-line 2\n+line two', '-by hand\n+y']) expect(text).toContain(line);
+    const text = `${logs.join('\n')}\n${store.read('.genara/dry-run.diff')}`;
+    for (const line of ['  would add       src/new.ts', '  would delete    src/gone.ts', '  would merge     src/a.ts +1 -1 (your edits kept)', '  would conflict  src/clash.ts (your version would stay)', '  conflict        src/open.ts (open since an earlier pull, see src/open.ts.rej)', '-line 2\n+line two', '-by hand\n+y']) expect(text).toContain(line);
     expect(text).not.toContain('genara conflicts lists them');
-    expect(logs.at(-1)).toBe('\n3 would change, 2 conflict(s); nothing written (--dry-run)');
+    expect(logs.join('\n')).not.toContain('+line two');
+    expect(logs.slice(-2)).toEqual(['3 would change, 2 conflict(s) (--dry-run)', 'diffs: .genara/dry-run.diff']);
 
     // The real pull then does what the dry run said.
     const { dryRun, diffs, ...said } = outcome;
-    expect(await runOnce(root)).toEqual(said);
+    expect(await runOnce(root)).toEqual({ ...said, log: '.genara/pull.log', diff: '.genara/pull.diff' });
   });
 
   it('dry run without a change says so', async () => {
     answer = { spec: {}, changeSet: { ops: [] } };
-    expect(await runOnce(link(freshRoot()), { dryRun: true })).toEqual({ changed: 0, written: [], deleted: [], merged: [], conflicts: [], dryRun: true, diffs: [] });
-    expect(logs.at(-1)).toBe('nothing would change; nothing written (--dry-run)');
+    expect(await runOnce(link(freshRoot()), { dryRun: true })).toEqual({ changed: 0, written: [], deleted: [], merged: [], conflicts: [], methods: [], changes: [], log: '.genara/dry-run.log', dryRun: true, diffs: [] });
+    expect(logs.at(-1)).toBe('nothing would change (--dry-run)');
   });
 
   // The base moves on even so: the .rej keeps what did not apply.

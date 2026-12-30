@@ -76,6 +76,14 @@ export interface ModelDisconnectArgs {
   projectId: string;
 }
 
+/** The input of `model impact`. */
+export interface ModelImpactArgs {
+  /** what changes: its name, or its kind and name, or an endpoint as method and path */
+  element: string[];
+  /** id of the project */
+  projectId: string;
+}
+
 /** The input of `model show`. */
 export interface ModelShowArgs {
   /** only one kind */

@@ -9,6 +9,7 @@ import { register as registerModelApply } from './commands/model-apply.js';
 import { register as registerModelConnect } from './commands/model-connect.js';
 import { register as registerModelDelete } from './commands/model-delete.js';
 import { register as registerModelDisconnect } from './commands/model-disconnect.js';
+import { register as registerModelImpact } from './commands/model-impact.js';
 import { register as registerModelShow } from './commands/model-show.js';
 import { register as registerUninstall } from './commands/uninstall.js';
 import { register as registerModelProjectsList } from './commands/model-projects-list.js';
@@ -205,6 +206,7 @@ export function buildProgram(): Command {
   registerModelConnect(program);
   registerModelDelete(program);
   registerModelDisconnect(program);
+  registerModelImpact(program);
   registerModelShow(program);
   registerUninstall(program);
   registerModelProjectsList(program);

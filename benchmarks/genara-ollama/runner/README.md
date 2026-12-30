@@ -10,7 +10,7 @@ A trial is one Harbor task from `../tasks/<task>/` with four steps: `build`, `fi
 
 - Every step gets the same one-sentence prompt: ``Your task is in the folder `task/`.`` (run contract v3, 2026-12-15).
 - `build` puts `TASK.md` and `FIX.md` into `task/`, and in the Genara arm the one sentence `USE-GENARA.md`. Harbor uploads them from
-  `../tasks/<task>/steps/<step>/workdir/` and keeps the agent's session from step to step.
+  `../tasks/<task>/steps/<step>/workdir/` and keeps the agent's session from step to step, unless the task says `freshSession = true`.
 - After each step a hidden check runs `tests/test.sh`. It runs the agent's `start.sh`, then the pytest suite of the
   step over HTTP, then the agent's `test.sh`. Then it deletes `/tests`, so the next step cannot read the checks.
 - `test.sh`, `report.py` and the HTTP helpers `checks.py` exist once in `../tasks/shared/tests/`. `bench.py` copies them
@@ -23,7 +23,11 @@ A trial is one Harbor task from `../tasks/<task>/` with four steps: `build`, `fi
 - `change` runs only if `fix` passed every check (`min_reward = 1.0`).
 - `erp` has two more change requests since 2026-12-26: `change-2` and `change-3`, each with its `-fix` step. They show how the cost of a change develops
   as the project grows. The first four steps are unchanged, so older trials of `erp` compare up to `change-fix`.
-- The token cap counts all tokens including cache hits: library 30M, clinic 60M, festival 120M.
+- `library-chain` (since 2026-12-29) starts as `library` and then gets ten small change requests, `change-1` to `change-10`, without a fix round and without
+  `FEEDBACK.md`: what a change breaks stays broken. Every step is a new session (`freshSession` in its `task.toml`, since 2026-12-30), so the agent has to find its
+  way in the project again, and the prompt names the change request. The first two trials (2026-12-29) kept the session: do not compare them with later ones. `reward.json` counts the checks of the newest change (`newPass`, `newTotal`) apart from the older ones
+  (`oldPass`, `oldTotal`); `digest.py` prints both per step. All ten levels live in `tests/chain_rules.py`, each check with the change it came in with.
+- The token cap counts all tokens including cache hits: library 30M, library-chain 120M, clinic 60M, festival 120M.
 
 ## Files
 

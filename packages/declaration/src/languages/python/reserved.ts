@@ -53,6 +53,16 @@ export const PYTHON_IMPORTED_TYPE_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The public names of pydantic's BaseModel that start with `model_`, as `dir(BaseModel)` lists them in 2.14. A field
+ * `model_config` stops the import, one of the methods too, and the others hide what pydantic itself reads.
+ */
+export const PYDANTIC_MODEL_NAMES: ReadonlySet<string> = new Set([
+  'model_computed_fields', 'model_config', 'model_construct', 'model_copy', 'model_dump', 'model_dump_json',
+  'model_extra', 'model_fields', 'model_fields_set', 'model_json_schema', 'model_parametrized_name',
+  'model_post_init', 'model_rebuild', 'model_validate', 'model_validate_json', 'model_validate_strings',
+]);
+
+/**
  * The builtin types an annotation names. A data type keeps its spec name for the round trip, so
  * only these are escaped there: a class `list` turns every later `list[X]` into its own subscript.
  */

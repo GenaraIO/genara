@@ -39,8 +39,8 @@ describe('genara model apply', () => {
   it('reads YAML with keys in either spelling and fields in short', () => {
     const model = readModelFile('shop.yaml', "dataTypes:\n  - name: Order\n    fields: [id:STRING, 'tags:STRING[]?', {name: total, type: DOUBLE}]\n");
     expect(model['data-types']![0]!.fields).toEqual([
-      { name: 'id', type: 'STRING', isRequired: true, isArray: false },
-      { name: 'tags', type: 'STRING', isRequired: false, isArray: true },
+      { name: 'id', type: 'STRING', isRequired: true, isArray: false, isNullable: false, constraints: null, enumId: null },
+      { name: 'tags', type: 'STRING', isRequired: false, isArray: true, isNullable: false, constraints: null, enumId: null },
       { isRequired: true, isArray: false, name: 'total', type: 'DOUBLE' },
     ]);
   });

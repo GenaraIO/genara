@@ -3,11 +3,19 @@ import { expandEndpoint, expandEnum, expandField, expandResponse, expandShortFor
 
 const field = { isRequired: true, isArray: false };
 
+// What the API clears because the line does not name it.
+const unsaid = { isNullable: false, constraints: null, enumId: null };
+
 describe('a field in short', () => {
   it('reads name:TYPE, [] for a list and ? for an optional field', () => {
-    expect(expandField('item:STRING')).toEqual({ name: 'item', type: 'STRING', ...field });
-    expect(expandField('tags:STRING[]?')).toEqual({ name: 'tags', type: 'STRING', isRequired: false, isArray: true });
-    expect(expandField('pet?:Pet')).toEqual({ name: 'pet', type: 'Pet', isRequired: false, isArray: false });
+    expect(expandField('item:STRING')).toEqual({ name: 'item', type: 'STRING', ...field, ...unsaid });
+    expect(expandField('tags:STRING[]?')).toEqual({ name: 'tags', type: 'STRING', isRequired: false, isArray: true, ...unsaid });
+    expect(expandField('pet?:Pet')).toEqual({ name: 'pet', type: 'Pet', isRequired: false, isArray: false, ...unsaid });
+  });
+
+  it('clears what a line leaves out, which the API would keep (benchmark: an enum stayed on a field made a text)', () => {
+    expect(expandField('kind:STRING')).toMatchObject({ isNullable: false, constraints: null, enumId: null });
+    expect(expandField({ name: 'kind', type: 'STRING' })).not.toHaveProperty('enumId');
   });
 
   it('reads rules, min and max by the type, and a pattern to the end of the line', () => {
@@ -18,7 +26,7 @@ describe('a field in short', () => {
     expect(expandField('at:STRING format=datetime')).toMatchObject({ constraints: { format: 'date-time' } });
     expect(expandField('at:STRING datetime')).toMatchObject({ constraints: { format: 'date-time' } });
     expect(expandField({ name: 'link', type: 'STRING', constraints: { format: 'uri' } })).toMatchObject({ constraints: { format: 'url' } });
-    expect(expandField('code:STRING? nullable pattern=^a b$')).toEqual({ name: 'code', type: 'STRING', isRequired: false, isArray: false, isNullable: true, constraints: { pattern: '^a b$' } });
+    expect(expandField('code:STRING? nullable pattern=^a b$')).toEqual({ name: 'code', type: 'STRING', isRequired: false, isArray: false, isNullable: true, constraints: { pattern: '^a b$' }, enumId: null });
   });
 
   it('refuses a rule behind a pattern, which would vanish in it (benchmark: unique was lost)', () => {

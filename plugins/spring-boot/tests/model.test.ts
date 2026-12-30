@@ -34,6 +34,7 @@ const SPEC: ProjectSpecification = ProjectSpecificationSchema.parse({
     'dt-filter': { name: 'ShipmentFilter' },
     'dt-trace': { name: 'TraceHeaders' },
     'dt-label': { name: 'LabelForm' },
+    'dt-line': { name: 'LabelLine' },
     'dt-path': { name: 'StatePath' },
   }),
   enums: rows({
@@ -54,7 +55,9 @@ const SPEC: ProjectSpecification = ProjectSpecificationSchema.parse({
     'h-state': { ...state, isRequired: true, name: 'x_state', parentDataTypeId: 'dt-trace' },
     'h-trace': { ...text, name: 'x_trace_id', parentDataTypeId: 'dt-trace', constraints: { maxLength: 5 } },
     'l-size': { ...text, isRequired: true, name: 'print_size', parentDataTypeId: 'dt-label' },
+    'n-text': { ...text, name: 'line_text', parentDataTypeId: 'dt-line' },
     'l-state': { ...state, name: 'label_state', parentDataTypeId: 'dt-label' },
+    'l-line': { ...text, name: 'lines', isArray: true, dataTypeId: 'dt-line', parentDataTypeId: 'dt-label' },
     'p-state': { ...state, isRequired: true, name: 'state', parentDataTypeId: 'dt-path' },
   }),
   endpoints: rows({
@@ -162,7 +165,7 @@ const BODIES: Record<string, string> = {
   readState: 'return Map.of("state", state, "name", state.name());',
   trace: 'return Arrays.asList(xState, xTraceId);',
   label: 'return form;',
-  forward: `carrierClient.print(new LabelForm("A 4", ShipmentEnum.DONE));
+  forward: `carrierClient.print(new LabelForm("A 4", ShipmentEnum.DONE, null));
     return carrierClient.send(ShipmentEnum.DONE, new ShipmentFilter(ShipmentEnum.IN_TRANSIT, List.of(ShipmentEnum.IN_TRANSIT_2, ShipmentEnum.DONE), Level.VALUE_3RD, "2"),
         new TraceHeaders(ShipmentEnum.IN_TRANSIT_2, "t1"), new Shipment("1", ShipmentEnum.IN_TRANSIT, Level.LOW, List.of(ShipmentEnum.DONE)));`,
 };
@@ -247,7 +250,7 @@ describe.skipIf(!hasImage)('genara/spring-boot enums and variables in a running 
     expect(await send('GET', '/shipments?state=DONE&any_of=in-transit&any_of=DONE&level=20&page_size=12')).toMatchObject({ status: 200, body: { state: 'DONE', any_of: ['in-transit', 'DONE'], level: 20, page_size: '12' } });
     expect(await send('GET', '/shipments')).toMatchObject({ status: 200, body: { state: null, any_of: null, level: null, page_size: null } });
     // Not among the values the field allows, no value of the enum, and a rule of another field.
-    for (const query of [`state=${encodeURIComponent('über "7"/5')}`, 'state=IN_TRANSIT', 'state=', 'any_of=DONE&any_of=no', 'level=0', 'level=HIGH', 'page_size=1234']) {
+    for (const query of [`state=${encodeURIComponent('über "7"/5')}`, 'state=IN_TRANSIT', 'state=', 'any_of=DONE&any_of=no', 'level=0', 'level=HIGH', 'page_size=1234', 'other=1', 'state=DONE&pageSize=1', 'state.x.y=1&other.x=1']) {
       expect({ query, ...(await send('GET', `/shipments?${query}`)) }).toMatchObject({ query, ...REFUSED });
     }
   });
@@ -264,7 +267,8 @@ describe.skipIf(!hasImage)('genara/spring-boot enums and variables in a running 
     }
 
     expect(await send('PUT', '/labels', new URLSearchParams({ print_size: 'A4', label_state: 'in-transit' }))).toMatchObject({ status: 200, body: { print_size: 'A4', label_state: 'in-transit' } });
-    for (const form of [{ print_size: 'A4', label_state: 'DONE_' }, { label_state: 'DONE' }] as Record<string, string>[]) expect({ form, ...(await send('PUT', '/labels', new URLSearchParams(form))) }).toMatchObject({ form, ...REFUSED });
+    expect(await send('PUT', '/labels', new URLSearchParams({ print_size: 'A4', 'lines[0].line_text': 'a' }))).toMatchObject({ status: 200, body: { print_size: 'A4', lines: [{ line_text: 'a' }] } });
+    for (const form of [{ print_size: 'A4', label_state: 'DONE_' }, { label_state: 'DONE' }, { print_size: 'A4', other: '1' }, { print_size: 'A4', 'lines[0].other': '1' }, { print_size: 'A4', 'lines[0].lineText': '1' }] as Record<string, string>[]) expect({ form, ...(await send('PUT', '/labels', new URLSearchParams(form))) }).toMatchObject({ form, ...REFUSED });
   });
 
   it('sends the values of the model to another service and reads its answer', async () => {

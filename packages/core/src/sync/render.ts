@@ -6,7 +6,7 @@ import { migrateSpec, type ProjectSpecification } from '@genara-io/model';
 import { collectPluginWarnings, type PluginWarning } from '../plugins/plugin-warnings';
 import { matchPin, pinLocalPlugins } from '../plugins/pins';
 import { findNodeModules, loadDirectorySource, loadPluginSet, readLocalPlugins, scanLocalPath, type LocalPlugins, type LocalSource, type WantedPlugin } from '../plugins/sources';
-import { CONFLICT_HINT, DiskStore, readSpecSnapshot, syncFolder } from '@genara-io/sync';
+import { CONFLICT_HINT, DiskStore, readSpecSnapshot, syncFolder, type FileChange, type OpenMethods } from '@genara-io/sync';
 import { formatHints, readFormatSetup } from './formatter';
 import { findSpecIssues, formatSpecIssues } from '../spec/check';
 import { findModelWarnings } from '../spec/model-warnings';
@@ -36,6 +36,10 @@ export type SyncResult = {
   serviceIds: string[];
   /** Formatters the project declares but has not installed: their files stay unformatted. */
   hints?: string[];
+  /** The methods whose logic is still to be written, or to be looked at again, per file. */
+  methods?: OpenMethods[];
+  /** What changed in the written files that were there before. */
+  changes?: FileChange[];
   /** What the render did, counted; only a render into a folder has it. */
   summary?: RenderSummary;
   /** What the model itself warns about, such as a database no service reaches; putWarningsFirst adds the plugins' warnings. */
@@ -234,7 +238,7 @@ export async function syncRenderSpec(store: FileStore, specData: ProjectSpecific
   const applied = { changed: synced.written, created: synced.created, deleted: synced.deleted, drifted: synced.merged };
   const conflicts = synced.conflicts;
   const summary = countRender(after.tree, after.owners, before.owners, { ...applied, changed: [...applied.changed, ...added], created: [...applied.created, ...added], conflicts });
-  return { ok: conflicts.length === 0, written: [...applied.changed, ...added], deleted: applied.deleted, merged: applied.drifted, conflicts, logs: mergeLogs(after.logs, appended.logs), errors: [], serviceIds: after.serviceIds, hints: formatHints(synced), summary, warnings: findModelWarnings(specData) };
+  return { ok: conflicts.length === 0, written: [...applied.changed, ...added], deleted: applied.deleted, merged: applied.drifted, conflicts, logs: mergeLogs(after.logs, appended.logs), errors: [], serviceIds: after.serviceIds, hints: formatHints(synced), methods: synced.methods, changes: synced.changes, summary, warnings: findModelWarnings(specData) };
 }
 
 /** The counts of one sync: the rendered files against what the sync changed, per plugin by the plugin that wrote each file. */

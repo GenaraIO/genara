@@ -2,19 +2,24 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSy
 import path from 'node:path';
 import type { FileStore } from '@genara-io/engine';
 
-/** The folder of a synced project that holds what Genara keeps there: project.json, spec.json, the render copies. */
+/** The folder of a synced project that holds what Genara keeps there: project.json, spec.json, the render copies, the log of the last pull. */
 export const STATE_DIR = '.genara';
 
 // A project folder's .genara/ comes with a .gitignore: the render copies are a cache the next sync rebuilds, while
 // project.json and spec.json belong in git (they say which project this is and what the files were rendered from).
-const STATE_GITIGNORE = '# Written by genara. render/ is a cache of the unformatted render; genara run rebuilds it.\nrender/\n';
+// What earlier versions wrote: replaced, while a file of the user stays.
+const OLD_GITIGNORES = [
+  '# Written by genara. render/ is a cache of the unformatted render; genara run rebuilds it.\nrender/\n',
+  '# Written by genara. render/ is a cache of the unformatted render, pull.log says what the last pull did.\nrender/\npull.log\n',
+];
+const STATE_GITIGNORE = '# Written by genara. render/ is a cache of the unformatted render, the logs and diffs say what the last pull did, or would do.\nrender/\n*.log\n*.diff\n';
 
-/** Creates the .genara/ folder of a project folder, with its .gitignore unless one is there; returns its path. */
+/** Creates the .genara/ folder of a project folder, with its .gitignore unless someone wrote their own; returns its path. */
 export function ensureStateDir(root: string): string {
   const dir = path.join(root, STATE_DIR);
   mkdirSync(dir, { recursive: true });
   const ignore = path.join(dir, '.gitignore');
-  if (!existsSync(ignore)) writeFileSync(ignore, STATE_GITIGNORE, 'utf8');
+  if (!existsSync(ignore) || OLD_GITIGNORES.includes(readFileSync(ignore, 'utf8'))) writeFileSync(ignore, STATE_GITIGNORE, 'utf8');
   return dir;
 }
 

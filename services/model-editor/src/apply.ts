@@ -322,9 +322,9 @@ type Applying = { existing: (path: string) => Promise<Row[]>; write: (resource: 
  * waits for it; those that name each other are created without the reference first and get it right after. An entry whose
  * content is the same afterwards comes back as unchanged. A table with its columns in the file has the indexes and
  * references of the file and no others. A refused entry does not stop the others: the error at the end
- * names every one.
+ * names every one. `ids` gets the id of each entry that is changed, made or deleted.
  */
-export async function applyModel(model: ModelFile, project: string, send: Send, options: { plan?: boolean } = {}): Promise<ApplyChange[]> {
+export async function applyModel(model: ModelFile, project: string, send: Send, options: { plan?: boolean; ids?: Map<ApplyChange, string> } = {}): Promise<ApplyChange[]> {
   const projectPath = `/project-service/${encodeURIComponent(project)}`;
   const changes: ApplyChange[] = [];
   const refusals: CliError[] = [];
@@ -370,6 +370,7 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
       }
       const change: ApplyChange = { action: found ? 'update' : 'create', resource, name };
       changes.push(change);
+      options.ids?.set(change, found?.id ?? rows.at(-1)!.id);
       const content = readContent(resource, found);
       if (content !== undefined) updated.push({ change, base, id: found!.id, content, parts: nameTableParts(found!) });
     }, entry);
@@ -439,7 +440,9 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
       const rows = await listDeleted(line, projectPath, send);
       if (rows.length > 1) throw new CliError('usage', `${rows.length} are named so`, `Name the service too: delete ${line.kind.word} <service> ${line.name}.`);
       if (rows[0] && !options.plan) await deleteWithConnections(rows[0].path, send);
-      changes.push({ action: rows[0] ? 'delete' : 'unchanged', resource: line.kind.resource, name: line.name });
+      const change: ApplyChange = { action: rows[0] ? 'delete' : 'unchanged', resource: line.kind.resource, name: line.name };
+      changes.push(change);
+      if (rows[0]) options.ids?.set(change, rows[0].id);
     });
   }
   if (!options.plan) {
@@ -478,7 +481,7 @@ async function deleteWithConnections(path: string, send: Send): Promise<void> {
 }
 
 /** What a delete names, as the paths it is deleted at. */
-async function listDeleted({ kind, name, service }: DeleteLine, project: string, send: Send): Promise<{ path: string }[]> {
+async function listDeleted({ kind, name, service }: DeleteLine, project: string, send: Send): Promise<{ id: string; path: string }[]> {
   if (kind.word === 'resource') throw new CliError('usage', 'a resource is stored as its parts', 'Delete those: its endpoints first, then its types <Name>Input, <Name>Update and <Name>, then its table. `genara model show` lists them.');
   const list = async (path: string): Promise<(Row & { path: string; route: string })[]> => rowsOf(await send({ method: 'GET', path })).map((row) => ({ ...row, route: `${row.method} ${row.path}`, path: `${path}/${encodeURIComponent(row.id)}` }));
   if (kind.word !== 'endpoint') return (await list(`${project}/${kind.resource}`)).filter((row) => row.name === name || row.id === name);

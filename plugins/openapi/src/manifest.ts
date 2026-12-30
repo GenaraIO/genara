@@ -4,7 +4,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/openapi',
-  version: '0.5.0',
+  version: '0.6.0',
   displayName: 'OpenAPI',
   icon: 'braces',
   description:
@@ -33,9 +33,9 @@ export const manifestSource = defineManifest({
   // Soft: each app is changed after the plugin that writes it. The upper ends are close, since this one replaces parts of their files.
   extends: {
     'genara/nestjs': '>=0.7.0 <0.26.0',
-    'genara/fastapi': '>=1.24.0 <1.30.0',
-    'genara/gin': '>=0.18.0 <0.24.0',
-    'genara/spring-boot': '>=0.12.0 <0.18.0',
+    'genara/fastapi': '>=1.24.0 <1.31.0',
+    'genara/gin': '>=0.18.0 <0.25.0',
+    'genara/spring-boot': '>=0.12.0 <0.19.0',
   },
   compatibleWith: {},
   conflictsWith: ['genara/swagger'],

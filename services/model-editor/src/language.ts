@@ -36,7 +36,8 @@ export async function readStored(project: string): Promise<StoredModel> {
   return { rows, connections: rowsOf(connections) as unknown as Connection[] };
 }
 
-const LISTS: Record<ElementType, string> = { endpoint: 'endpoints', function: 'functions', event: 'events', cronJob: 'cron-jobs', database: 'databases', externalTool: 'external-tools', actor: 'actors' };
+/** The list each kind of connection end stands in. */
+export const LISTS: Record<ElementType, string> = { endpoint: 'endpoints', function: 'functions', event: 'events', cronJob: 'cron-jobs', database: 'databases', externalTool: 'external-tools', actor: 'actors' };
 
 const namesOf = (rows: StoredModel['rows']): Names => {
   const byId = new Map(['services', 'databases', 'data-types', 'enums', 'tables'].flatMap((list) => (rows[list] ?? []).map((row) => [row.id, String(row.name)] as const)));
@@ -173,6 +174,7 @@ const HOW = `The model of this project in lines. The same lines are commands and
   genara model add service orders /          one line; in a shell put a field with its rules, or with ? or [ ], in quotes
   genara model apply model.yaml              many at once; what the file does not name stays as it is
     ${FILE_EXAMPLE.replace(/\n/g, '\n    ')}
+  genara model impact type Order             what uses it and who calls that: look before you change it
   genara pull                                writes the code
 The project is the one of the folder; --project <name> names another.
 `;
@@ -181,7 +183,7 @@ const MORE = `More for each part (genara model <part> --help): list, get, update
   `;
 
 /** The commands that are not the language, on a few lines. */
-const listOthers = (model: Command): string => model.commands.map((command) => command.name()).filter((name) => !['apply', 'add', 'connect', 'disconnect', 'delete', 'show', 'help'].includes(name)).join(', ');
+const listOthers = (model: Command): string => model.commands.map((command) => command.name()).filter((name) => !['apply', 'add', 'connect', 'disconnect', 'delete', 'impact', 'show', 'help'].includes(name)).join(', ');
 
 export const describeModel = (model: Command): string => `${HOW}\n${describeLanguage()}\n\n${MORE}${listOthers(model)}`;
 
@@ -216,6 +218,7 @@ export function explainLanguage(program: Command): void {
   explain('add', `The kinds:\n${KINDS.map((kind) => `  ${kind.word.padEnd(width)} ${kind.rule}`).join('\n')}\n\nExamples:\n${KINDS.map((kind) => `  genara model add ${quoteFields(kind.example)}`).join('\n')}\n\n${language}`);
   explain('delete', `Examples:\n  genara model delete type Payment\n  genara model delete endpoint GET /orders/:id\n\nWhat others use is deleted with them only after a question (--yes accepts).\n\n${language}`);
   explain('connect', 'World is anyone, Signed in anyone signed in; an endpoint is its method and path.\n\nExamples:\n  genara model connect World orders\n  genara model connect orders shop\n  genara model connect reports shop read\n  genara model connect POST /orders stripe');
+  explain('impact', `First what names it, then what calls one of those, then everything behind (indirect). Without a kind every thing of that name is\nlooked for. Nothing is written.\n\nExamples:\n  genara model impact Order\n  genara model impact type Order\n  genara model impact POST /orders\n  genara model impact table orders --json\n\n${language}`);
   explain('show', `The kinds: ${KINDS.filter((kind) => kind.write).map((kind) => kind.word).join(', ')}`);
   model.helpInformation = () => `${describeModel(model)}\n`;
   model.allowExcessArguments(true).action(async () => {

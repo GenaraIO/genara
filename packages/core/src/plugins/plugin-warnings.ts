@@ -1,5 +1,5 @@
-/** A warning of a render: from a plugin (its id), or from the model itself (no plugin). */
-export type PluginWarning = { plugin?: string; message: string };
+/** A warning of a render: from a plugin (its id), or from the model itself (no plugin). A note may stay as it is: a pull does not count it. */
+export type PluginWarning = { plugin?: string; message: string; isNote?: true };
 
 export const WARN_PREFIX = 'warn: ';
 

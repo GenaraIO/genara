@@ -1,68 +1,95 @@
-import { CONFLICT_HINT, DiskStore, OverlayStore, syncFolder, type FileDiff } from '@genara-io/sync';
+import { CONFLICT_HINT, DiskStore, OverlayStore, syncFolder, type FileChange, type FileDiff, type OpenMethods } from '@genara-io/sync';
 import { fetchSync } from '../../../packages/cli-kit/src/platform';
 import { CliError } from '../../../packages/core/src/errors';
 import { backendOf, findProjectRoot, requireCredentials, requirePlatformProject, requireProjectState } from '../../../packages/core/src/config';
 import { formatWarnings, putWarningsFirst } from '../../../packages/core/src/sync/render';
 import type { PluginWarning } from '../../../packages/core/src/plugins/plugin-warnings';
+import { DRY_RUN_FILES, PULL_FILES, writePullFiles, type PullFiles } from './pull-log';
 import { runStudioJson } from '../../../packages/cli-kit/src/studio-link';
 import { formatPaths } from '../../../packages/cli-kit/src/group-lines';
 import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
 import { allowFormatCommands, formatHints, readFormatSetup, type FormatCommand } from '../../../packages/core/src/sync/formatter';
 
-export type RunOutcome = { changed: number; written: string[]; deleted: string[]; merged: string[]; conflicts: string[]; dryRun?: true; diffs?: FileDiff[] };
+export type RunOutcome = { changed: number; written: string[]; deleted: string[]; merged: string[]; conflicts: string[]; methods?: OpenMethods[]; changes?: Omit<FileChange, 'diff'>[]; log?: string; diff?: string; dryRun?: true; diffs?: FileDiff[] };
 
 export type PullOptions = {
-  /** Says what the pull would change, and writes nothing. */
+  /** Says what the pull would change, and writes nothing but its log and its diffs. */
   dryRun?: boolean;
 };
 
 /** What one pull changed, from either backend: the lines below and the JSON of --json are the same for both. */
-type Applied = { written: string[]; deleted: string[]; merged: string[]; conflicts: string[] };
+type Applied = { written: string[]; deleted: string[]; merged: string[]; conflicts: string[]; methods?: OpenMethods[]; changes?: FileChange[] };
 
-// A service class of an app: services/<app>/src/<name>.service.ts or src/<name>/<name>.service.ts, not a client: shop.prisma.service.ts, prisma.service.ts.
-const SERVICE_FILE = /^(services\/[^/]+)\/src\/(?!prisma\.service\.ts$)(?:([^/.]+)\/\2|[^/.]+)\.service\.ts$/;
+/** What a pull said beside its files: what the formatter needs (printed), the warnings and the lines of the plugins (in the log). */
+type Said = { hints?: string[]; warnings?: PluginWarning[]; logs?: Record<string, string[]> };
 
-/** Where the work goes on after a pull that wrote service classes for the logic: a line per app. */
-export function listNextSteps(written: string[]): string[] {
-  const byApp = new Map<string, string[]>();
-  for (const path of written) {
-    const app = SERVICE_FILE.exec(path)?.[1];
-    if (app) byApp.set(app, [...(byApp.get(app) ?? []), path]);
-  }
-  return [...byApp].map(([app, paths]) => {
-    const place = paths.length === 1 ? paths[0]! : `the ${paths.length} files ${app}/src/*/*.service.ts`;
-    return `next: write the logic in ${place}${written.includes(`${app}/package.json`) ? `; ${app}/package.json has the commands to build, run and test` : ''}`;
-  });
+const formatMethods = (methods: OpenMethods[], pick: (entry: OpenMethods) => string[]): string[] =>
+  methods.flatMap((entry) => (pick(entry).length === 0 ? [] : [`  ${entry.path}: ${pick(entry).join(', ')}`]));
+
+/** Where the work goes on after a pull: the methods without logic, those the model changed below it, and the commands of a new app. */
+export function listNextSteps(methods: OpenMethods[], written: string[]): string[] {
+  const added = formatMethods(methods, (entry) => entry.added);
+  const changed = formatMethods(methods, (entry) => entry.changed);
+  // The folder of an app, services/<app>, from the path of one of its files.
+  const apps = [...new Set(methods.map(({ path }) => path.split('/').slice(0, 2).join('/')))].filter((app) => written.includes(`${app}/package.json`));
+  return [
+    ...(added.length > 0 ? ['next: write the logic of the new methods', ...added] : []),
+    ...(changed.length > 0 ? ['next: look at these methods, the model changed what they take, return or call', ...changed] : []),
+    ...apps.map((app) => `${app}/package.json has the commands to build, run and test`),
+  ];
 }
 
-/** The lines of a pull: each file once (a merged file is written too, and listed as merged; many share a line per folder), then the count. */
-export function printOutcome(result: Applied, hints: string[] = []): RunOutcome {
-  for (const line of formatPaths(result.written.filter((written) => !result.merged.includes(written)))) console.log(`  written   ${line}`);
-  for (const path of formatPaths(result.deleted)) console.log(`  deleted   ${path}`);
-  for (const path of result.merged) console.log(`  merged    ${path} (your edits kept)`);
+/** How many lines came and went in a file, ` +5 -1`; nothing for a file that is new. */
+const formatCounts = (change?: FileChange): string => (change ? `${change.added ? ` +${change.added}` : ''}${change.removed ? ` -${change.removed}` : ''}` : '');
+
+/** The JSON of a pull: the diffs of the changes stay in the log. */
+const buildOutcome = ({ written, deleted, merged, conflicts, methods = [], changes = [] }: Applied, { log, diff }: PullFiles, hasDiff = changes.length > 0): RunOutcome =>
+  ({ changed: written.length + deleted.length, written, deleted, merged, conflicts, methods, changes: changes.map(({ path, added, removed }) => ({ path, added, removed })), log, ...(hasDiff ? { diff } : {}) });
+
+/** The written files that are not listed as merged: the new ones, and the others with how many lines changed. */
+function sortWritten(result: Applied): { fresh: string[]; edited: string[]; countOf: (path: string) => string } {
+  const changes = new Map((result.changes ?? []).map((change) => [change.path, change]));
+  const countOf = (path: string): string => formatCounts(changes.get(path));
+  const written = result.written.filter((path) => !result.merged.includes(path));
+  // An older local-workspace does not say what changed, so no file of it is called new.
+  const isNew = (path: string): boolean => result.changes !== undefined && !changes.has(path);
+  return { fresh: written.filter(isNew), edited: written.filter((path) => !isNew(path)).map((path) => `${path}${countOf(path)}`), countOf };
+}
+
+/**
+ * The lines of a pull: each file once with how many lines changed (a merged file is written too, and listed as merged;
+ * many share a line per folder), the count, where the details are, then the next steps.
+ */
+export function printOutcome(root: string, result: Applied, said: Said = {}): RunOutcome {
+  const { fresh, edited, countOf } = sortWritten(result);
+  for (const line of formatPaths(fresh)) console.log(`  new       ${line}`);
+  for (const line of formatPaths(edited)) console.log(`  written   ${line}`);
+  for (const line of formatPaths(result.deleted)) console.log(`  deleted   ${line}`);
+  for (const path of result.merged) console.log(`  merged    ${path}${countOf(path)} (your edits kept)`);
   // An earlier run's .rej still counts: the clash is open until genara resolve, or a person, removes it.
   for (const path of result.conflicts) console.log(`  conflict  ${path} (see ${path}.rej)`);
   const changed = result.written.length + result.deleted.length;
   console.log(`${changed || 'nothing'} changed${result.conflicts.length ? `, ${result.conflicts.length} conflict(s)` : ''}`);
   if (result.conflicts.length > 0) console.log(CONFLICT_HINT);
-  for (const line of [...hints, ...listNextSteps(result.written)]) console.log(line);
-  return { changed, written: result.written, deleted: result.deleted, merged: result.merged, conflicts: result.conflicts };
+  for (const line of writePullFiles(root, PULL_FILES, said, result.changes ?? [])) console.log(line);
+  for (const line of [...(said.hints ?? []), ...listNextSteps(result.methods ?? [], result.written)]) console.log(line);
+  return buildOutcome(result, PULL_FILES);
 }
 
-/** The lines of a dry run: each file and what would happen to it, the diffs, then the count. A new file is only named. */
-export function printPlan(result: Applied, diffs: FileDiff[], hints: string[] = []): RunOutcome {
-  const { written, deleted, merged, conflicts } = result;
+/** The lines of a dry run: each file and what would happen to it, the count, and where the diffs are. */
+export function printPlan(root: string, result: Applied, diffs: FileDiff[], said: Said = {}): RunOutcome {
+  const { deleted, merged, conflicts } = result;
   const clashes = new Set(diffs.filter((entry) => entry.clash).map((entry) => entry.path));
-  for (const line of formatPaths(written.filter((path) => !merged.includes(path)))) console.log(`  would write     ${line}`);
+  const { fresh, edited, countOf } = sortWritten(result);
+  for (const line of formatPaths(fresh)) console.log(`  would add       ${line}`);
+  for (const line of formatPaths(edited)) console.log(`  would write     ${line}`);
   for (const line of formatPaths(deleted)) console.log(`  would delete    ${line}`);
-  for (const path of merged) console.log(`  would merge     ${path} (your edits kept)`);
+  for (const path of merged) console.log(`  would merge     ${path}${countOf(path)} (your edits kept)`);
   for (const path of conflicts) console.log(clashes.has(path) ? `  would conflict  ${path} (your version would stay)` : `  conflict        ${path} (open since an earlier pull, see ${path}.rej)`);
-  // The second line of a clash names commands that need the .rej, which a dry run does not write.
-  for (const { diff } of diffs) console.log(`\n${diff.split('\n').filter((line) => !line.startsWith('# genara conflicts lists them')).join('\n').trimEnd()}`);
-  const changed = written.length + deleted.length;
-  console.log(`${diffs.length > 0 ? '\n' : ''}${changed || 'nothing'} would change${conflicts.length ? `, ${conflicts.length} conflict(s)` : ''}; nothing written (--dry-run)`);
-  for (const line of hints) console.log(line);
-  return { changed, written, deleted, merged, conflicts, dryRun: true, diffs };
+  const changed = result.written.length + deleted.length;
+  console.log(`${changed || 'nothing'} would change${conflicts.length ? `, ${conflicts.length} conflict(s)` : ''} (--dry-run)`);
+  for (const line of [...writePullFiles(root, DRY_RUN_FILES, said, diffs), ...(said.hints ?? [])]) console.log(line);
+  return { ...buildOutcome(result, DRY_RUN_FILES, diffs.length > 0), dryRun: true, diffs };
 }
 
 // A new SQL migration of any plugin, and one line of the block it opens with when it loses data (the form of Prisma).
@@ -70,13 +97,13 @@ const MIGRATION_FILE = /\/migrations\/[^/]+\/migration\.sql$/;
 const LOSS_LINE = /^  - (You are about to drop .+)$/gm;
 
 /** What the new migrations drop for good. The platform sends no plugin logs, so the files themselves say it. */
-export function listDataLosses(created: string[], read: (path: string) => string | null): string[] {
+export function listDataLosses(created: string[], read: (path: string) => string | null): PluginWarning[] {
   return created
     .filter((path) => MIGRATION_FILE.test(path))
     .flatMap((path) => {
       const sql = read(path) ?? '';
       const block = sql.startsWith('/*\n  Warnings:\n') ? sql.slice(0, sql.indexOf('*/')) : '';
-      return [...block.matchAll(LOSS_LINE)].map((match) => `warning: ${path}: ${match[1]} Copy what you need above that statement before the migration runs.`);
+      return [...block.matchAll(LOSS_LINE)].map((match) => ({ message: `${path}: ${match[1]} Copy what you need above that statement before the migration runs.` }));
     });
 }
 
@@ -92,8 +119,8 @@ export async function runOnce(root: string, options: PullOptions = {}): Promise<
     requestSync: (previousSpec) => fetchSync(credentials, state.platformProjectId, previousSpec, state.serviceIds),
     format: readFormatSetup(root),
   });
-  for (const line of listDataLosses(result.created, (path) => store.read(path))) console.log(line);
-  return overlay ? printPlan(result, overlay.listDiffs(), formatHints(result)) : printOutcome(result, formatHints(result));
+  const said = { hints: formatHints(result), warnings: listDataLosses(result.created, (path) => store.read(path)) };
+  return overlay ? printPlan(root, result, overlay.listDiffs(), said) : printOutcome(root, result, said);
 }
 
 /** The answer of `genara studio render-project --json`: the render of a local project into its folder. */
@@ -105,17 +132,20 @@ const renderLocal: RenderLocal = (projectId, dryRun) => runStudioJson<LocalRende
 
 /**
  * One sync of a local project: local-workspace renders it from the local database into its folder, the same way the
- * platform's render lands (edits kept, clashes left open). What the plugins said comes first, then the files.
+ * platform's render lands (edits kept, clashes left open). What the plugins said goes into the log; a render that
+ * failed prints it.
  */
 export async function runLocalOnce(root: string, render: RenderLocal = renderLocal, options: PullOptions = {}): Promise<RunOutcome> {
   const state = requireProjectState(root);
   const { code, answer } = await render(state.projectId, options.dryRun === true);
   if (!answer) throw new CliError('render_failed', `local-workspace could not render the project (exit code ${code})`, 'See the messages above; `genara doctor` checks the installation.');
   const result = putWarningsFirst(answer);
-  for (const line of [...formatWarnings(result.warnings), ...Object.entries(result.logs).flatMap(([id, log]) => log.map((line) => `${id}: ${line}`))]) console.log(line);
   // The error names what failed; a render with conflicts still lists its files, and fails after them.
-  if (!result.ok && result.conflicts.length === 0) throw buildRenderError(result);
-  return options.dryRun ? printPlan(result, result.diffs ?? [], result.hints) : printOutcome(result, result.hints ?? []);
+  if (!result.ok && result.conflicts.length === 0) {
+    for (const line of [...formatWarnings(result.warnings), ...Object.entries(result.logs).flatMap(([id, log]) => log.map((line) => `${id}: ${line}`))]) console.log(line);
+    throw buildRenderError(result);
+  }
+  return options.dryRun ? printPlan(root, result, result.diffs ?? [], result) : printOutcome(root, result, result);
 }
 
 /** One pull of the folder's project, by its backend: the platform for a cloud project, the local database for a local one. */

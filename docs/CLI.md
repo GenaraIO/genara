@@ -269,13 +269,38 @@ genara pull --dry-run
 genara pull --json
 ```
 
-`--dry-run` shows what the pull would do and writes nothing, no `.rej` and no `.genara/spec.json` either. It names each file
-that would be written, deleted or merged, prints the diff of each file that would change, and shows each place where
-your edit and the render would meet. A new file is only named. The exit code is 0, also with conflicts. The JSON result
-has `dryRun` and `diffs` (`path`, `clash`, `diff`) as well.
+`--dry-run` shows what the pull would do: each file that would be added, written, deleted or merged, with how many lines
+would change, and each place where your edit and the render would meet. The diffs are in `.genara/dry-run.diff`, the
+warnings in `.genara/dry-run.log`. It writes only these two: no `.rej`, and `.genara/spec.json` stays. The exit code is
+0, also with conflicts. The JSON result has `dryRun` and `diffs` (`path`, `clash`, `diff`) as well.
 
 Exit code 4 means that a place is open. One left by an earlier pull keeps every later one in conflict until it is
-resolved. The JSON result has `changed`, `written`, `deleted`, `merged` and `conflicts`.
+resolved. The JSON result has `changed`, `written`, `deleted`, `merged`, `conflicts`, `methods` and `changes`.
+
+`pull` prints one line per file: `new`, or how many lines came and went. The warnings about the model and what the plugins
+said are in `.genara/pull.log`, the changed lines in `.genara/pull.diff`. `pull` points to the log only when it has warnings.
+Each pull writes both anew, and git ignores them. In JSON that is `log`, `diff` (when lines changed) and `changes`, per
+file `path`, `added` and `removed`.
+
+```text
+  new       databases/shop/migrations/2_discount/migration.sql
+  written   services/shop/src/dto/order.dto.ts +2
+  merged    services/shop/src/orders/orders.service.ts +4 -1 (your edits kept)
+3 changed
+1 warning to read: .genara/pull.log
+diffs: .genara/pull.diff
+```
+
+At the end `pull` names the work it leaves to you: the new methods without logic, and those you wrote whose parameters,
+answer or calls the model changed. In JSON that is `methods`, per file `path`, `added` and `changed`.
+
+```text
+next: write the logic of the new methods
+  services/shop/src/orders/orders.service.ts: payOrder, cancelOrder
+next: look at these methods, the model changed what they take, return or call
+  services/shop/src/carts/carts.service.ts: createCart
+```
+
 `.genara/spec.json` is the record of the last pull, not the model: edits to it are not read. The next pull compares
 against it, so leave it as the pull wrote it.
 
@@ -284,7 +309,7 @@ against it, so leave it as the pull wrote it.
 `pull` formats each synced code file with the Prettier or Biome that a `package.json` declares.
 The formatter must be installed there. Without a formatter, files stay as rendered.
 `.genara/render/` keeps the unformatted render. The next sync compares against it, so formatting causes no `.rej`.
-It is a cache: genara writes `.genara/.gitignore` with `render/` when it creates `.genara/`, and the platform sends the
+It is a cache: genara writes `.genara/.gitignore` with `render/`, `*.log` and `*.diff` when it creates `.genara/`, and the platform sends the
 old render of every file it changes, so a fresh clone without it syncs the same.
 
 To use another formatter, list it in `.genara/project.json`:
@@ -548,6 +573,27 @@ genara model apply model.yaml                    # add:, connect:, disconnect: a
 - `show` leaves out what a line cannot say in full (a base type, a description of a field) and names it in a comment.
 - In a shell a word with a space, `?`, `[` or `]` needs quotes; in the file it does not.
 
+#### model impact
+
+`genara model impact <thing>` says what a change of one thing reaches, before it is made. It writes nothing.
+
+```
+$ genara model impact Loan
+Loan (type)
+  types      Member (loans)
+  endpoints  library:POST /loans (body, 201)
+  callers    shop:POST /checkout calls library:POST /loans
+  indirect   library:GET /members uses Member
+             reports:GET /usage calls shop:POST /checkout
+```
+
+- First what names the thing, with the place in brackets. Then `callers`: what calls the thing or one of those. `indirect` is
+  everything behind. A thing stands once, at the place nearest to the change.
+- Every kind works: a type, enum, rule set, table, collection, endpoint, function, event, cron job, database, tool, actor, variable or
+  service. A name two things share is refused with a line for each: `genara model impact table orders`.
+- Of a table the model only knows who works with its database, so all of those are named and nothing behind them.
+- A long line ends in `and 12 more`; `--json` lists every one, with the reason of each.
+
 #### model connections
 
 A connection is the only thing that grants access: a caller (an endpoint, function, event, cron job or actor) to what it
@@ -590,6 +636,9 @@ refers to it, whatever the order in the file. Names work where ids are asked for
 others: the error at the end names every one. `--plan` shows what would be made, connected or deleted and what is there
 already, and writes nothing; whether a thing that is there changes, only applying tells.
 
+When a type, enum, rule set, endpoint, function or event changes or goes, apply names who calls it, directly and behind
+that (`indirect:`). Their code was written against what it was before. `--json` has them under `affected`. Actors are left out.
+
 ```yaml
 services:
   - name: orders
@@ -631,7 +680,8 @@ endpoints:
   referred to cannot be deleted, and an optional reference is emptied) or `default=<value>` (SQL; a bare word on a `text` column is quoted). A column as an object takes the same words as keys.
 - `data-types`: a field is `name:TYPE`, `[]` for a list, `?` for optional, then rules: `min` and `max` (the length of a
   text, the value of a number, the items of a list), `format=email`, `nullable`, `pattern=…` as the last one, and the
-  constraints of `genara model schema fields`. An unknown rule is refused.
+  constraints of `genara model schema fields`. An unknown rule is refused. The line says all of the field: a rule,
+  `nullable` or an enum it no longer names is taken off. Its description and rule set stay.
 - `enums`: `values: [open, paid]`; a field takes the enum as its type (`status:OrderStatus`), a column stays `text`.
 - `endpoints`: `body`, `params`, `query`, `headers` and `form` name data types; `response` is a status with a data type
   (`201 Order`, `200 Order[]`, `204`), `responses` a list of them. A `:name` in the path needs no data type.

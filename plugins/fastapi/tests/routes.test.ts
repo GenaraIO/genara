@@ -74,6 +74,7 @@ function importRoutes(routes: string, classes: string[]): { code: number; out: s
   mkdirSync(join(dir, 'fastapi'));
   writeFileSync(join(dir, 'fastapi/__init__.py'), FASTAPI_STUB);
   writeFileSync(join(dir, 'app/__init__.py'), '');
+  writeFileSync(join(dir, 'app/known_fields.py'), 'class KnownFields:\n    pass\n');
   writeFileSync(join(dir, 'app/schemas.py'), classes.map((name) => `class ${name}:\n    pass\n`).join('\n\n'));
   writeFileSync(join(dir, 'app/routes.py'), routes);
   const python = findPython([], ['typing']);
@@ -99,7 +100,7 @@ describe('renderRoutes', () => {
   it('drops the body when a form is set', () => {
     const spec = buildSpec({ a: endpoint('upload', '/upload', { formDatatypeId: 'dt-upload', bodyDatatypeId: 'dt-draft' }) });
     const routes = renderRoutes(spec, 'svc');
-    expect(routes).toContain('async def upload(form: Annotated[UploadForm, Form()]) -> None:');
+    expect(routes).toContain('async def upload(form: Annotated[UploadForm, Form(), KnownFields()]) -> None:');
     expect(routes).not.toContain('Draft');
     expect(collectServiceTypes(spec, 'svc')).toEqual(['dt-upload']);
   });
@@ -152,8 +153,8 @@ describe('renderRoutes', () => {
     const spec = buildSpec({ a: endpoint('create', '/c', { bodyDatatypeId: 'dt-create' }), b: endpoint('items', '/i', { bodyDatatypeId: 'dt-list' }) });
     const routes = renderRoutes(spec, 'svc');
     expect(routes).toContain('from app.schemas import create as create_2\nfrom app.schemas import list_\n');
-    expect(routes).toContain('async def create(body: create_2) -> None:');
-    expect(routes).toContain('async def items(body: list_) -> None:');
+    expect(routes).toContain('async def create(body: Annotated[create_2, KnownFields()]) -> None:');
+    expect(routes).toContain('async def items(body: Annotated[list_, KnownFields()]) -> None:');
     expect(importRoutes(routes, ['create', 'list_'])).toMatchObject({ code: 0 });
   });
 

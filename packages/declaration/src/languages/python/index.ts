@@ -2,7 +2,7 @@ import { buildIdentifierName, pickFreeName } from '../../core/name-case.js';
 import type { LanguageProfile } from '../../core/profile.js';
 import { formatEnumComment, type EnumDefinition } from '../../core/enum.js';
 import { PYTHON_BUILTINS } from './builtin.js';
-import { PYTHON_ANNOTATION_BUILTINS, PYTHON_BUILTIN_NAMES, PYTHON_IMPORTED_TYPE_NAMES, PYTHON_RESERVED_WORDS } from './reserved.js';
+import { PYDANTIC_MODEL_NAMES, PYTHON_ANNOTATION_BUILTINS, PYTHON_BUILTIN_NAMES, PYTHON_IMPORTED_TYPE_NAMES, PYTHON_RESERVED_WORDS } from './reserved.js';
 import { PYTHON_VOCABULARY } from './vocabulary.js';
 
 export { PYTHON_BUILTINS } from './builtin.js';
@@ -28,6 +28,23 @@ function buildMemberName(name: string): string {
 
 // An ASCII Python identifier: a letter or `_`, then letters, digits and `_`.
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+// The underscores a name starts with, and the rest when it starts with a letter.
+const LEADING_UNDERSCORES = /^(_+)([A-Za-z].*)?/;
+
+/** `_id` -> `id_`, `__v` -> `v__`: pydantic takes a name with a leading underscore for a private attribute and drops its value in silence. */
+const renamePrivate = (name: string): string | undefined => {
+  const match = LEADING_UNDERSCORES.exec(name);
+  if (match === null) return undefined;
+  return match[2] === undefined ? `field${name}` : `${match[2]}${match[1]}`;
+};
+
+/** `order-id` -> `order_id`: no name of Python, so the class would not even load. */
+const renameInvalid = (name: string): string | undefined => {
+  if (IDENTIFIER.test(name)) return undefined;
+  const member = buildMemberName(name);
+  return renamePrivate(member) ?? member;
+};
 
 const escapeReserved = (name: string): string => (PYTHON_RESERVED_WORDS.has(name) ? `${name}_` : name);
 
@@ -114,8 +131,9 @@ export const PYTHON: LanguageProfile = {
   stringLiteral: formatPythonString,
   renderEnum,
   // A field `str: str | None = None` binds `str` to None for every later annotation in the class.
+  // Only pydantic models have an alias, so what a model keeps for itself belongs here too.
   renameShadowingProperty: (name) =>
-    PYTHON_ANNOTATION_BUILTINS.has(name) || PYTHON_IMPORTED_TYPE_NAMES.has(name) ? `${name}_` : undefined,
+    PYTHON_ANNOTATION_BUILTINS.has(name) || PYTHON_IMPORTED_TYPE_NAMES.has(name) || PYDANTIC_MODEL_NAMES.has(name) ? `${name}_` : (renamePrivate(name) ?? renameInvalid(name)),
   renameProperty: (name) => (PYTHON_RESERVED_WORDS.has(name) ? `${name}_` : undefined),
   constraintMappings: PYTHON_CONSTRAINTS,
   indent: '    ',

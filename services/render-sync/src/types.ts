@@ -36,7 +36,7 @@ export interface LoginArgs {
 
 /** The input of `pull`. */
 export interface PullArgs {
-  /** show what would change, with the diff of each changed file, and write nothing */
+  /** show which files would change and by how many lines; the diffs go to .genara/dry-run.diff, warnings to .genara/dry-run.log, nothing else is written */
   dryRun?: boolean;
 }
 

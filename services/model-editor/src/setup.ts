@@ -13,6 +13,7 @@ import { deleteAskingFirst } from '../../../packages/cli-kit/src/cascade';
 import { existsSync } from 'node:fs';
 import { applyModel, type ApplyChange, type ModelFile } from './apply.js';
 import { explainLanguage } from './language.js';
+import { readAffected, readTracer } from './impact.js';
 import { FILE_EXAMPLE } from './lines.js';
 import { groupBy, SINGLE_LINES } from '../../../packages/cli-kit/src/group-lines';
 import { commandFor } from './program.js';
@@ -116,13 +117,26 @@ export function formatChanges(changes: ApplyChange[], isPlan = false): string[] 
   return [...[...groupBy(changes, (change) => `  ${wordOf(change)} ${change.resource}`)].map(([head, group]) => `${head} ${group.map((change) => change.name).join(', ')}`), ...removed];
 }
 
-/** Applies a model and says what changed. */
+/** The callers of what changed, some of them when there are many: their code was written against what it was before. */
+export const formatAffected = (lines: string[], isPlan = false): string[] =>
+  lines.length === 0
+    ? []
+    : [
+        isPlan ? 'callers of what the file names:' : 'callers of what changed, look at their code:',
+        ...lines.slice(0, SINGLE_LINES).map((line) => `  ${line}`),
+        ...(lines.length > SINGLE_LINES ? [`  and ${lines.length - SINGLE_LINES} more: genara model impact <name> lists all`] : []),
+      ];
+
+/** Applies a model and says what changed, and who calls that. */
 export async function applyAndPrint(model: ModelFile, project: string, plan: boolean): Promise<void> {
-  const changes = await applyModel(model, project, call, { plan });
-  if (currentFlags().json) return print({ plan, changes });
+  const ids = new Map<ApplyChange, string>();
+  const before = model.delete?.length ? await readTracer(project) : undefined;
+  const changes = await applyModel(model, project, call, { plan, ids });
+  const { affected, lines: calling } = await readAffected(changes, ids, project, before);
+  if (currentFlags().json) return print({ plan, changes, affected });
   const written = changes.filter((change) => change.action !== 'unchanged');
   const same = changes.length - written.length;
-  for (const line of formatChanges(written, plan)) process.stdout.write(`${line}\n`);
+  for (const line of [...formatChanges(written, plan), ...formatAffected(calling, plan)]) process.stdout.write(`${line}\n`);
   if (plan) {
     const there = written.filter((change) => change.action === 'update').length;
     process.stdout.write(`${written.length - there || 'nothing'} new, connected or deleted; ${there + same} there already, applying sets them to what the file says; nothing written (--plan)\n`);

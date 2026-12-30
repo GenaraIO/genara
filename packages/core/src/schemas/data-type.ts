@@ -46,9 +46,9 @@ export const dataTypeFieldSchema = z.strictObject({
   description: descriptionSchema(),
   // Null clears the stored constraints; absent leaves them as they are.
   constraints: fieldConstraintsSchema.nullable().optional(),
-  // Absent keeps the stored reference; the form only hands on what it loaded.
-  enumId: z.string().max(100).optional(),
-  enumValues: z.array(enumValueSchema).max(200).optional(),
+  // Absent keeps what is stored, null clears it, as on the platform; the form only hands on what it loaded.
+  enumId: z.string().max(100).nullable().optional(),
+  enumValues: z.array(enumValueSchema).max(200).nullable().optional(),
   // Null detaches the rule set; absent leaves it as it is. project-service checks it exists and fits the type.
   ruleSetId: z.string().trim().min(1).max(100).nullable().optional(),
 });

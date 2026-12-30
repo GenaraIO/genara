@@ -214,6 +214,19 @@ def test_multi_step_trial_reads_steps_phases_and_job_level_meta(tmp_path):
     assert (row["harness"], row["tokensSpent"], row["capped"]) == ("claude-code", 120, False)
 
 
+def test_chain_of_changes_is_read_in_its_own_order(tmp_path):
+    trial = tmp_path / "t"
+    trial.mkdir()
+    verdict = {"reward": 0, "pass": 85, "total": 89, "newPass": 7, "newTotal": 7, "oldPass": 78, "oldTotal": 82}
+    names = ["build", "fix", "change-1", "change-2", "change-2-fix", "change-9", "change-10"]
+    for name in sorted(names):
+        write_step(trial, name, verdict)
+    (trial / "result.json").write_text(json.dumps({"step_results": []}))
+    rows = harbor.build_step_rows(trial)
+    assert [r["step"] for r in rows] == names and harbor.summarize_phases(rows)["lastStep"] == "change-10"
+    assert (rows[-1]["newPass"], rows[-1]["oldPass"], rows[-1]["oldTotal"]) == (7, 78, 82)
+
+
 def test_step_without_verdict_counts_as_not_run(tmp_path):
     trial = tmp_path / "t"
     trial.mkdir()

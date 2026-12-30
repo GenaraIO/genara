@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/kafka',
-  version: '0.24.0',
+  version: '0.25.0',
   displayName: 'Kafka',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',
@@ -29,7 +29,7 @@ export const manifestSource = defineManifest({
     'services/*/go.sum',
   ],
   dependencies: {},
-  extends: { 'genara/fastapi': '>=1.27.0 <1.30.0', 'genara/gin': '>=0.21.0 <0.24.0', 'genara/nestjs': '>=0.23.0 <0.26.0', 'genara/spring-boot': '>=0.15.0 <0.18.0' },
+  extends: { 'genara/fastapi': '>=1.27.0 <1.31.0', 'genara/gin': '>=0.21.0 <0.25.0', 'genara/nestjs': '>=0.23.0 <0.26.0', 'genara/spring-boot': '>=0.15.0 <0.19.0' },
   compatibleWith: {},
   conflictsWith: [],
   target: 'project',

@@ -205,7 +205,7 @@ const option = (key: string, value: unknown): string[] => (value === undefined |
 const about = (row: Entry): string[] => option('about', row.description);
 const entriesOf = (value: unknown): Entry[] => (Array.isArray(value) ? (value as Entry[]) : []);
 
-const TYPE_KEYS = [['body', 'bodyDatatypeId'], ['query', 'queryParamDatatypeId'], ['params', 'pathParamDatatypeId'], ['headers', 'headerDatatypeId'], ['form', 'formDatatypeId']] as const;
+export const TYPE_KEYS = [['body', 'bodyDatatypeId'], ['query', 'queryParamDatatypeId'], ['params', 'pathParamDatatypeId'], ['headers', 'headerDatatypeId'], ['form', 'formDatatypeId']] as const;
 
 export const KINDS: Kind[] = [
   {
@@ -323,9 +323,14 @@ function takeRoute(words: Words): [method: string, path: string] {
 // Other words for a kind: the names of the commands and of the keys of a file, in the singular and plural.
 const KIND_WORDS: Record<string, string> = { 'data-type': 'type', datatype: 'type', 'cron-job': 'cron', 'external-tool': 'tool', role: 'actor', env: 'variable' };
 
-export function findKind(word: string | undefined): Kind {
+/** The kind a word names, if it names one. */
+export function readKind(word: string | undefined): Kind | undefined {
   const key = (word ?? '').toLowerCase();
-  const found = KINDS.find((kind) => [kind.word, kind.resource, KIND_WORDS[key], KIND_WORDS[key.replace(/s$/, '')]].some((each) => each === key || each === kind.word && (KIND_WORDS[key] ?? KIND_WORDS[key.replace(/s$/, '')]) === kind.word));
+  return KINDS.find((kind) => [kind.word, kind.resource, KIND_WORDS[key], KIND_WORDS[key.replace(/s$/, '')]].some((each) => each === key || each === kind.word && (KIND_WORDS[key] ?? KIND_WORDS[key.replace(/s$/, '')]) === kind.word));
+}
+
+export function findKind(word: string | undefined): Kind {
+  const found = readKind(word);
   if (!found) throw refuse(word === undefined ? 'add what?' : `"${word}" is no kind of thing`, `The kinds: ${KINDS.map((kind) => kind.word).join(', ')}. \`${HELP}\` shows how each is written.`);
   return found;
 }

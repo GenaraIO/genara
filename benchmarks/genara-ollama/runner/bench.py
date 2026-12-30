@@ -5,7 +5,7 @@
 #        MODEL=claude-opus-5-6 python bench.py <task> claude-code <seed> [--budget 20]   Anthropic's API instead of Ollama
 # Genara arm: the image's Genara CLI as `genara` (sandbox/genara), no MCP server (2026-12-21).
 # Every trial tests the CLI of this repo's HEAD: bench.py builds genara-bench:oss-<commit> once per commit that changes Genara OSS.
-import argparse, asyncio, json, os, re, secrets, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.error, urllib.request
+import argparse, asyncio, json, os, re, secrets, shutil, signal, socket, subprocess, sys, tempfile, time, tomllib, urllib.error, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -34,7 +34,7 @@ IS_CLOUD = MODEL.startswith('claude-')
 # Made with `claude setup-token`; the file keeps the token out of the shell history and of Git.
 CLAUDE_TOKEN_FILE = Path(os.environ.get('CLAUDE_TOKEN_FILE') or Path.home() / '.genara-bench-claude-token')
 # Total tokens incl. cache hits (2026-12-12): about 3x Claude Code's library use; only stops runaway loops.
-CAPS = {'hello': 10_000_000, 'notes': 15_000_000, 'library': 30_000_000, 'clinic': 60_000_000, 'festival': 120_000_000, 'erp': 400_000_000}
+CAPS = {'hello': 10_000_000, 'notes': 15_000_000, 'library': 30_000_000, 'library-chain': 120_000_000, 'clinic': 60_000_000, 'festival': 120_000_000, 'erp': 400_000_000}
 SHORT_STEPS = ('build', 'fix')
 KEY_ENV = 'BENCH_TRIAL_KEY'
 GENARA_SKILLS = '/opt/genara/skills'
@@ -184,8 +184,12 @@ def build_task_copy(task, short, arm, image):
     return target
 
 
-def build_agent(harness, key, num_ctx, versions):
-    base = dict(model_api_key_name=KEY_ENV, env={KEY_ENV: key}, resume_trajectory=True)
+def has_fresh_sessions(task):
+    return tomllib.loads((TASKS / task / 'task.toml').read_text())['metadata'].get('freshSession', False)
+
+
+def build_agent(harness, key, num_ctx, versions, fresh):
+    base = dict(model_api_key_name=KEY_ENV, env={KEY_ENV: key}, resume_trajectory=not fresh)
     if harness == 'claude-code':
         # Claude Code assumes 1M for an unknown model id; num_ctx makes it compact in time (2026-12-13).
         return AgentConfig(name='claude-code', model_name=f'anthropic/{MODEL}', base_url=f'{IN_CONTAINER}:11435', model_api_format='anthropic_messages',
@@ -195,9 +199,9 @@ def build_agent(harness, key, num_ctx, versions):
                        kwargs={'model_api': 'openai-completions', 'context_window': num_ctx, 'version': versions[harness], 'skip_install': True}, **base)
 
 
-def build_cloud_agent(harness, budget, versions):
+def build_cloud_agent(harness, budget, versions, fresh):
     # Pi has no web tools, so Claude Code gets none either.
-    return AgentConfig(import_path='bench_agents:ClaudeCodeBudget', model_name=f'anthropic/{MODEL}', resume_trajectory=True, env=dict(NO_MEMORY),
+    return AgentConfig(import_path='bench_agents:ClaudeCodeBudget', model_name=f'anthropic/{MODEL}', resume_trajectory=not fresh, env=dict(NO_MEMORY),
                        kwargs={'version': versions[harness], 'max_budget_usd': str(budget), 'disable_web_search': True, 'disallowed_tools': ACCOUNT_TOOLS})
 
 
@@ -282,6 +286,7 @@ def main():
     name = f'{args.task}-{args.harness}{suffix}-s{args.seed}-{datetime.now().strftime("%Y%m%d-%H%M")}'
     cap = args.cap or CAPS[args.task]
     key = secrets.token_hex(16)
+    fresh = has_fresh_sessions(args.task)
     parameters = '' if IS_CLOUD else read_parameters()
     num_ctx = None if IS_CLOUD else read_num_ctx(parameters)
     labels = read_labels(image)
@@ -298,7 +303,7 @@ def main():
     environment = build_genara_environment() if args.arm == 'genara' else {}
     sys.path.insert(0, str(RUNNER))
     config = JobConfig(job_name=name, jobs_dir=work / 'jobs', n_concurrent_trials=1, tasks=[TaskConfig(path=task_path)],
-                       agents=[build_cloud_agent(args.harness, args.budget, versions) if IS_CLOUD else build_agent(args.harness, key, num_ctx, versions)], environment=EnvironmentConfig(**environment))
+                       agents=[build_cloud_agent(args.harness, args.budget, versions, fresh) if IS_CLOUD else build_agent(args.harness, key, num_ctx, versions, fresh)], environment=EnvironmentConfig(**environment))
     if not IS_CLOUD:
         call(f'{PROXY}/__trial', {'name': name, 'key': key, 'cap': cap})
     started = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -324,7 +329,7 @@ def main():
             'seed': args.seed, 'host': socket.gethostname().split('.')[0], 'model': MODEL, 'ollama': ollama, 'image': image, 'bun': bun, 'contract': 3,
             'budgetUsd': args.budget if IS_CLOUD else None, 'costUsd': trial.get('costUsd'), 'cap': None if IS_CLOUD else cap, 'capMode': trial.get('capMode'), 'capped': trial.get('capped'), 'tokensPrompt': trial.get('prompt'), 'tokensCacheRead': trial.get('cacheRead'),
             'tokensCompletion': trial.get('completion'), 'tokensSpent': trial.get('spent'),
-            'short': args.short, 'thinking': 'on', 'sampling': read_sampling(parameters), 'samplingSource': 'default of the API' if IS_CLOUD else 'ollama /api/show of the alias at start', 'numCtx': num_ctx, 'ctxPassed': not IS_CLOUD, 'startedAt': started, 'error': error}
+            'short': args.short, 'freshSession': fresh, 'thinking': 'on', 'sampling': read_sampling(parameters), 'samplingSource': 'default of the API' if IS_CLOUD else 'ollama /api/show of the alias at start', 'numCtx': num_ctx, 'ctxPassed': not IS_CLOUD, 'startedAt': started, 'error': error}
     (work / 'jobs' / name).mkdir(parents=True, exist_ok=True)
     (work / 'jobs' / name / 'meta.json').write_text(json.dumps(meta, indent=1))
     print(json.dumps(meta))

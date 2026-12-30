@@ -66,8 +66,9 @@ Run every `genara` command in the project folder. `genara status` says which of 
      returns a BigInt, which JSON cannot write. On PostgreSQL `integer` ends at 2147483647.
 5. `genara model apply`. It names every line it refuses; correct the file and apply it again. For a single change the line works
    as a command too: `genara model add enum Color red green`, `genara model connect World <service>`.
-6. `genara pull`. When it prints a `warning:` about the model, correct it before you write code. Flows help people understand why
-   a connection exists; the code does not need them, so that warning may stay.
+6. `genara pull`. It names each file with the number of its changed lines, then the methods to write. That is enough to go on.
+   When it counts warnings, read them in the log it names and correct the model before you write code. The log and the diff
+   are about the last pull only: at the start of a new task the code says more.
 
 ## Write the logic
 
@@ -96,6 +97,8 @@ on `HOST`, every address without it. All of it works as it is. Do not write or c
 - Leave `.genara/` as it is.
 - `genara model show` prints what is there as the same lines. What the file does not name stays; `genara model delete <kind>
   <name>` removes a thing, `genara model disconnect <a> <b>` an access.
+- Before you change a type or endpoint others may use: `genara model impact <name>` lists what names it and who calls that.
+  `genara model apply` names those callers too: look at the code of each, the model cannot tell whether it still fits.
 - Install the command line, when it is missing, with `npm install -g @genara-io/cli` and
   `genara extension install local-workspace model-editor render-sync`; a project of the platform does without
   `local-workspace`. Never run `npx genara`: the npm package `genara`

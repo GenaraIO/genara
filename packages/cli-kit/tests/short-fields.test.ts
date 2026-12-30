@@ -17,9 +17,9 @@ describe('fields in short', () => {
     acceptShortFields(program);
     await program.parseAsync(['create', '--field', 'item:STRING', '--fields', '{"name":"total","type":"DOUBLE","isRequired":true,"isArray":false}', 'tags:STRING[]?'], { from: 'user' });
     expect(fields).toEqual([
-      { name: 'item', type: 'STRING', isRequired: true, isArray: false },
+      { name: 'item', type: 'STRING', isRequired: true, isArray: false, isNullable: false, constraints: null, enumId: null },
       { name: 'total', type: 'DOUBLE', isRequired: true, isArray: false },
-      { name: 'tags', type: 'STRING', isRequired: false, isArray: true },
+      { name: 'tags', type: 'STRING', isRequired: false, isArray: true, isNullable: false, constraints: null, enumId: null },
     ]);
   });
 

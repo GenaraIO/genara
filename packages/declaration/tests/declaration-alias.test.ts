@@ -47,6 +47,26 @@ describe('aliasTemplate', () => {
     );
   });
 
+  it('aliases what a pydantic model keeps for itself: its own names and every leading underscore', () => {
+    const names = ['model_config', '_id', '__v', '_1', '_', 'model_name'];
+    expect(renderModelDeclaration(PYDANTIC, 'Line', names.map((name) => field(name)), vocabulary, PYTHON).split('\n').slice(1)).toEqual([
+      '    model_config_: Annotated[str, Field(alias="model_config")]',
+      '    id_: Annotated[str, Field(alias="_id")]',
+      '    v__: Annotated[str, Field(alias="__v")]',
+      '    field_1: Annotated[str, Field(alias="_1")]',
+      '    field_: Annotated[str, Field(alias="_")]',
+      '    model_name: str',
+    ]);
+  });
+
+  it('aliases a name that is none in Python', () => {
+    expect(renderModelDeclaration(PYDANTIC, 'Line', ['X-Trace-Id', '1st', '-'].map((name) => field(name)), vocabulary, PYTHON).split('\n').slice(1)).toEqual([
+      '    X_Trace_Id: Annotated[str, Field(alias="X-Trace-Id")]',
+      '    field_1st: Annotated[str, Field(alias="1st")]',
+      '    field_: Annotated[str, Field(alias="-")]',
+    ]);
+  });
+
   it('aliases a keyword the language renames, keeps every other field and an enum member as before', () => {
     expect(renderModelDeclaration(PYDANTIC, 'Line', [field('class', { isRequired: false }), field('id')], vocabulary, PYTHON)).toBe(
       'class Line(BaseModel):\n    class_: Annotated[str | None, Field(alias="class")] = None\n    id: str',

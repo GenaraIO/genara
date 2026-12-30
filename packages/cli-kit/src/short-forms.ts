@@ -99,7 +99,10 @@ export function joinPair(value: unknown): unknown {
   return !COLUMN_KEYS.includes(key) || builtIn ? `${key}:${text}` : value;
 }
 
-/** One field of a data type for the API: a line, or an object that gets isRequired and isArray when it leaves them out. */
+/**
+ * One field of a data type for the API: a line, or an object that gets isRequired and isArray when it leaves them out.
+ * The API keeps what a request does not name. A line says all of a field, so what it leaves out is cleared by name.
+ */
 export function expandField(value: unknown): unknown {
   if (isEntry(value)) {
     const type = typeof value.type === 'string' ? readFieldType(value.type) : value.type;
@@ -118,8 +121,10 @@ export function expandField(value: unknown): unknown {
     type,
     isRequired: !line.optional,
     isArray: line.list,
-    ...(given.length < rules.length ? { isNullable: true } : {}),
-    ...(given.length > 0 ? { constraints: readConstraints(given, { name: line.name, type, list: line.list }) } : {}),
+    isNullable: given.length < rules.length,
+    constraints: given.length > 0 ? readConstraints(given, { name: line.name, type, list: line.list }) : null,
+    // The name of an enum as the type puts its id here (names.ts).
+    enumId: null,
   };
 }
 

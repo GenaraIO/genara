@@ -30,6 +30,18 @@ beforeAll(async () => {
 });
 
 describe('enum routes', () => {
+  it('keeps the enum, the subset and the rules of a field a request does not name, and clears them on null', async () => {
+    const kind = bodyOf<Enum>(await call('POST', base(), { name: 'Kind', kind: 'string', members: members('Open', 'Closed') }));
+    const field = { name: 'kind', type: 'STRING', isRequired: true, isArray: false };
+    const types = `project/${slug}/data-types`;
+    const { id } = bodyOf<{ id: string }>(await call('POST', types, { name: 'Loan', fields: [{ ...field, isNullable: true, constraints: { minLength: 1 }, enumId: kind.id, enumValues: ['open'] }] }));
+    const update = async (more: object) => bodyOf<{ fields: object[] }>(await call('PATCH', `${types}/${id}`, { fields: [{ ...field, ...more }] })).fields[0];
+    expect(await update({})).toMatchObject({ isNullable: true, constraints: { minLength: 1 }, enumId: kind.id, enumValues: ['open'] });
+    expect(await update({ isNullable: false, constraints: null, enumId: null })).toMatchObject({ isNullable: false, constraints: null, enumId: null, enumValues: null });
+    expect((await call('DELETE', `${types}/${id}`)).status).toBe(200);
+    expect((await call('DELETE', `${base()}/${kind.id}`)).status).toBe(200);
+  });
+
   it('creates, reads, lists by name, updates and deletes an enum', async () => {
     const made = await call('POST', base(), { name: 'Status', description: 'Order status', kind: 'string', members: members('Open', 'Closed') });
     expect(made.status).toBe(201);

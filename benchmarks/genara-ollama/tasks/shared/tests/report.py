@@ -3,7 +3,7 @@
 import json, os, sys
 import xml.etree.ElementTree as ET
 
-expected, start, test, up, unit = map(int, sys.argv[1:])
+expected, start, test, up, unit, *newest = map(int, sys.argv[1:])
 V = '/logs/verifier'
 
 
@@ -18,13 +18,16 @@ def read_junit():
     try:
         root = ET.parse(f'{V}/junit.xml').getroot()
     except (OSError, ET.ParseError):
-        return 0, []
+        return 0, [], 0
     cases = list(root.iter('testcase'))
     failed = [case.get('name', '') for case in cases if case.find('failure') is not None or case.find('error') is not None]
-    return len(cases) - len(failed), failed
+    # A check of a chain says with which change request its rule came in; the highest number is the newest.
+    since = [next((int(each.get('value')) for each in case.iter('property') if each.get('name') == 'since'), 0) for case in cases]
+    newest_passed = sum(1 for case, level in zip(cases, since) if level == max(since) and case.find('failure') is None and case.find('error') is None)
+    return len(cases) - len(failed), failed, newest_passed
 
 
-passed, failed = read_junit() if up == 1 else (0, [])
+passed, failed, newest_passed = read_junit() if up == 1 else (0, [], 0)
 # A run cut off early has fewer cases than expected: every missing case counts as failed.
 fails = max(len(failed), expected - passed)
 total = max(expected, passed + fails)
@@ -41,6 +44,9 @@ reward = {
     'serverUp': up,
     'unitExit': unit,
 }
+if newest:
+    # What the change asked for, and what worked before it: the second number shows what the change broke.
+    reward |= {'newPass': newest_passed, 'newTotal': newest[0], 'oldPass': passed - newest_passed, 'oldTotal': expected - newest[0]}
 json.dump(reward, open(f'{V}/reward.json', 'w'))
 json.dump({**reward, 'failed': failed}, open(f'{V}/detail.json', 'w'), indent=1)
 

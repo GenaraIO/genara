@@ -46,7 +46,7 @@
     },
     "packages/declaration": {
       "name": "@genara-io/declaration",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "devDependencies": {
         "@eslint/js": "^9.0.0",
         "@types/bun": "latest",
@@ -172,7 +172,7 @@
     },
     "packages/sync": {
       "name": "@genara-io/sync",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "dependencies": {
         "@genara-io/engine": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -331,7 +331,7 @@
     },
     "plugins/fastapi": {
       "name": "@genara/fastapi",
-      "version": "1.29.1",
+      "version": "1.30.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -389,7 +389,7 @@
     },
     "plugins/kafka": {
       "name": "@genara/kafka",
-      "version": "0.24.0",
+      "version": "0.25.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -430,7 +430,7 @@
     },
     "plugins/nats": {
       "name": "@genara/nats",
-      "version": "0.14.0",
+      "version": "0.15.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -484,7 +484,7 @@
     },
     "plugins/openapi": {
       "name": "@genara/openapi",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
         "typescript": "^5.7.3",
@@ -651,7 +651,7 @@
     },
     "plugins/spire": {
       "name": "@genara/spire",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -683,7 +683,7 @@
     },
     "plugins/spring-boot": {
       "name": "@genara/spring-boot",
-      "version": "0.17.1",
+      "version": "0.18.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },

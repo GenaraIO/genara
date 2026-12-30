@@ -19,6 +19,7 @@ import {
   type Spec,
 } from './render';
 import { enumFiles } from './enums';
+import { renderKnownParameters } from './known-parameters';
 import { renderIssuerClient, renderSecurityConfiguration } from './security';
 import { buildTokenNames } from './route-access.js';
 import { listCallVariables, listMissingTokenKeys, namesUsers, planServiceCalls } from './service-calls.js';
@@ -77,6 +78,7 @@ export default definePlugin({
       if (missing.length > 0) ctx.log('warn', `${service.name}: starts only with ${missing.join(', ')}, which the model does not have; it gets its tokens for the services it calls with them`);
     }
     const bound = collectBoundTypes(spec, serviceId);
+    if (bound.size > 0) await ctx.workspace.write(`${sources}/web/KnownParameters.java`, renderKnownParameters(packageName));
     for (const dataTypeId of types) {
       await ctx.workspace.write(`${sources}/model/${buildTypeName(spec.dataTypes[dataTypeId]!.name)}.java`, renderRecord(spec, dataTypeId, packageName, bound.has(dataTypeId)));
     }

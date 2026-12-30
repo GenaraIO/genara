@@ -16,6 +16,9 @@ class Budget(unittest.TestCase):
     def setUp(self):
         self.agent = ClaudeCodeBudget(logs_dir=Path(tempfile.mkdtemp()), model_name='anthropic/claude-opus-5-6', max_budget_usd='20.0', version='2.1.345', disable_web_search=True)
 
+        # The later steps of a trial continue the session; Harbor sets this before each run.
+        self.agent._resume = True
+
     def run_step(self, cost_after):
         # The parent reads the flags when it runs, and Harbor stores the session's running cost afterwards.
         async def note_flags(*_args, **_kwargs):
@@ -35,6 +38,16 @@ class Budget(unittest.TestCase):
         self.assertIn('--max-budget-usd 0.500', self.flags)
         with self.assertRaisesRegex(RuntimeError, 'is spent'):
             self.run_step(20.0)
+
+    def test_a_new_session_per_step_adds_up_to_one_budget(self):
+        self.agent._resume = False
+        self.run_step(4.0)
+        self.run_step(6.0)
+        self.assertIn('--max-budget-usd 8.000', self.flags)
+        self.run_step(9.99)
+        self.assertIn('--max-budget-usd 5.000', self.flags)
+        with self.assertRaisesRegex(RuntimeError, 'is spent'):
+            self.run_step(1.0)
 
     def test_reads_the_cost_per_model_when_the_cli_only_guessed(self):
         self.run_step(None)
@@ -90,9 +103,10 @@ class Token(unittest.TestCase):
 
     def test_the_agent_config_harbor_writes_holds_no_token(self):
         with patch.dict(os.environ, CLAUDE_CODE_OAUTH_TOKEN='secret-1', CLAUDE_FORCE_OAUTH='1'):
-            config = bench.build_cloud_agent('claude-code', 20.0, {'claude-code': '2.1.345'})
+            config = bench.build_cloud_agent('claude-code', 20.0, {'claude-code': '2.1.345'}, fresh=False)
             self.assertNotIn('secret-1', config.model_dump_json())
             self.assertTrue(config.resume_trajectory)
+            self.assertFalse(bench.build_cloud_agent('claude-code', 20.0, {'claude-code': '2.1.345'}, fresh=True).resume_trajectory)
             self.assertEqual(config.env, {'CLAUDE_CODE_DISABLE_AUTO_MEMORY': '1'})
             # Harbor refuses an option it does not know before the trial starts.
             ClaudeCodeBudget.preflight(kwargs=config.kwargs, env=config.env)
@@ -125,6 +139,9 @@ class Usage(unittest.TestCase):
 
 
 class TaskText(unittest.TestCase):
+    def test_only_the_chain_starts_every_step_anew(self):
+        self.assertEqual([task for task in sorted(bench.CAPS) if bench.has_fresh_sessions(task)], ['library-chain'])
+
     def test_every_task_says_the_same_about_the_hidden_check(self):
         texts = {path.read_text() for path in bench.TASKS.glob('*/steps/build/workdir/task/FIX.md')}
         self.assertEqual(len(texts), 1)

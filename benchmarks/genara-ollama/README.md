@@ -9,6 +9,7 @@ Genara OSS and renders the code. The benchmark compares tokens and acceptance re
 | [hello](tasks/hello/steps/build/workdir/task/TASK.md) | 0 | 2 | 10 | none | |
 | [notes](tasks/notes/steps/build/workdir/task/TASK.md) | 1 | 5 | 15 | none | |
 | [library](tasks/library/steps/build/workdir/task/TASK.md) | 3 | 9 | 30 | [branches](tasks/library/steps/change/workdir/task/CHANGE.md) | 67 |
+| [library-chain](tasks/library-chain/steps/build/workdir/task/TASK.md) | 3 | 9 | 30 | ten small ones, [member kinds](tasks/library-chain/steps/change-1/workdir/task/CHANGE-1.md) to [kinds as data](tasks/library-chain/steps/change-10/workdir/task/CHANGE-10.md) | 34 to 89 |
 | [clinic](tasks/clinic/steps/build/workdir/task/TASK.md) | 6 | 18 | 60 | [sites and shifts](tasks/clinic/steps/change/workdir/task/CHANGE.md) | 85 |
 | [festival](tasks/festival/steps/build/workdir/task/TASK.md) | 12 | 36 | 111 | [festival days](tasks/festival/steps/change/workdir/task/CHANGE.md) | 80 |
 | [erp](tasks/erp/steps/build/workdir/task/TASK.md) | 39 | 221 | 650 | [batches, approvals, reminders](tasks/erp/steps/change/workdir/task/CHANGE.md), [delivery, supplier invoices](tasks/erp/steps/change-2/workdir/task/CHANGE-2.md), [agreements, project bills](tasks/erp/steps/change-3/workdir/task/CHANGE-3.md) | 683, 730, 758 |

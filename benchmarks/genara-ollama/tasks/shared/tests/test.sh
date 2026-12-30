@@ -3,7 +3,8 @@
 # Installs, builds and migrates nothing itself. Writes /logs/verifier/reward.json and /app/task/FEEDBACK.md.
 set -u
 # /tests/suite holds "<suite> <expected checks> <probe path>" (suite: acceptance or change); the step's tests/ folder supplies it.
-read -r SUITE EXPECTED PROBE < /tests/suite
+# A chain of changes adds "<checks of this change>", to count those apart from the older ones.
+read -r SUITE EXPECTED PROBE NEW < /tests/suite
 V=/logs/verifier
 mkdir -p $V
 rm -rf /tmp/score /tmp/score-db /tmp/u && mkdir -p /tmp/score /tmp/score-db /tmp/u
@@ -44,7 +45,7 @@ if [ $TEST = 1 ]; then
 else
   echo "test.sh missing in the project root" > $V/unit.log
 fi
-python3 /tests/report.py "$EXPECTED" "$START" "$TEST" "$UP" "$UNIT"
+python3 /tests/report.py "$EXPECTED" "$START" "$TEST" "$UP" "$UNIT" $NEW
 # The next step's agent must not find the hidden checks (2026-12-14).
 rm -rf /tests
 exit 0

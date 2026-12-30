@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { writeProjectState } from '../../../packages/core/src/config';
@@ -36,19 +36,51 @@ afterEach(() => {
 describe('a pull of a local project', () => {
   it('asks local-workspace for the render of the folder project and prints it as a cloud pull', async () => {
     const asked: string[] = [];
-    const { lines, result } = await capture(() => runLocalOnce(localRoot(), async (projectId) => (asked.push(projectId), { code: 0, answer: answer() })));
+    const root = localRoot();
+    const { lines, result } = await capture(() => runLocalOnce(root, async (projectId) => (asked.push(projectId), { code: 0, answer: answer() })));
     expect(asked).toEqual(['p-local']);
-    expect(lines).toEqual(['warning genara/nestjs: no route', 'genara/nestjs: info: 1 module', 'genara/nestjs: warn: no route', '  written   a.ts', '  deleted   old.ts', '  merged    b.ts (your edits kept)', '3 changed']);
-    expect(result).toEqual({ changed: 3, written: ['a.ts', 'b.ts'], deleted: ['old.ts'], merged: ['b.ts'], conflicts: [] });
+    expect(lines).toEqual(['  written   a.ts', '  deleted   old.ts', '  merged    b.ts (your edits kept)', '3 changed', '1 warning to read: .genara/pull.log']);
+    expect(readFileSync(path.join(root, '.genara/pull.log'), 'utf8')).toContain('== warnings\nwarning genara/nestjs: no route\n\n== notes\ngenara/nestjs: info: 1 module\n');
+    expect(result).toEqual({ changed: 3, written: ['a.ts', 'b.ts'], deleted: ['old.ts'], merged: ['b.ts'], conflicts: [], methods: [], changes: [], log: '.genara/pull.log' });
+  });
+
+  it('says how many lines changed in each file; the notes and each warning once are in the log, the lines in the diff', async () => {
+    const root = localRoot();
+    const changes = [
+      { path: 'b.ts', added: 2, removed: 1, diff: '--- a/b.ts\n+++ b/b.ts\n@@ -1 +1,2 @@\n-b\n+B\n+C\n' },
+      { path: 'c.ts', added: 0, removed: 3, diff: '--- a/c.ts\n+++ b/c.ts\n' },
+    ];
+    const warnings = [{ message: '2 connections not yet documented by a flow.', isNote: true }];
+    const fields = { written: ['a.ts', 'b.ts', 'c.ts'], changes, warnings, logs: { 'genara/nestjs': ['info: 1 module', 'warn: no route', 'warn: no route'] } };
+    const { lines, result } = await capture(() => runLocalOnce(root, async () => ({ code: 0, answer: answer(fields) })));
+    expect(lines).toEqual(['  new       a.ts', '  written   c.ts -3', '  deleted   old.ts', '  merged    b.ts +2 -1 (your edits kept)', '4 changed', '1 warning to read: .genara/pull.log', 'diffs: .genara/pull.diff']);
+    expect(result).toMatchObject({ changes: [{ path: 'b.ts', added: 2, removed: 1 }, { path: 'c.ts', added: 0, removed: 3 }] });
+    expect(JSON.stringify(result)).not.toContain('+++');
+    expect(readFileSync(path.join(root, '.genara/pull.log'), 'utf8').split('\n').slice(1)).toEqual([
+      '', '== warnings', 'warning genara/nestjs: no route',
+      '', '== notes', '2 connections not yet documented by a flow.', 'genara/nestjs: info: 1 module', '',
+    ]);
+    expect(readFileSync(path.join(root, '.genara/pull.diff'), 'utf8')).toBe(changes.map((change) => change.diff).join(''));
+    // The next pull has no diff, so that of this one goes.
+    await capture(() => runLocalOnce(root, async () => ({ code: 0, answer: answer({ logs: {}, changes: [] }) })));
+    expect(existsSync(path.join(root, '.genara/pull.diff'))).toBe(false);
+  });
+
+  it('a pull that changes nothing and has no warning points to no file', async () => {
+    const { lines } = await capture(() => runLocalOnce(localRoot(), async () => ({ code: 0, answer: answer({ written: [], deleted: [], merged: [], logs: {} }) })));
+    expect(lines).toEqual(['nothing changed']);
   });
 
   it('asks for the plan in a dry run and prints it as a cloud dry run', async () => {
     const asked: boolean[] = [];
     const diffs = [{ path: 'b.ts', clash: false, diff: '--- a/b.ts\n+++ b/b.ts\n@@ -1,1 +1,1 @@\n-b\n+B\n' }];
-    const { lines, result } = await capture(() => runLocalOnce(localRoot(), async (_projectId, dryRun) => (asked.push(dryRun), { code: 0, answer: answer({ logs: {}, diffs }) }), { dryRun: true }));
+    const root = localRoot();
+    const { lines, result } = await capture(() => runLocalOnce(root, async (_projectId, dryRun) => (asked.push(dryRun), { code: 0, answer: answer({ logs: {}, diffs }) }), { dryRun: true }));
     expect(asked).toEqual([true]);
-    expect(lines).toEqual(['  would write     a.ts', '  would delete    old.ts', '  would merge     b.ts (your edits kept)', `\n${diffs[0]!.diff.trimEnd()}`, '\n3 would change; nothing written (--dry-run)']);
+    expect(lines).toEqual(['  would write     a.ts', '  would delete    old.ts', '  would merge     b.ts (your edits kept)', '3 would change (--dry-run)', 'diffs: .genara/dry-run.diff']);
     expect(result).toMatchObject({ changed: 3, dryRun: true, diffs });
+    expect(existsSync(path.join(root, '.genara/pull.log'))).toBe(false);
+    expect(readFileSync(path.join(root, '.genara/dry-run.diff'), 'utf8')).toBe(diffs[0]!.diff);
     // An older local-workspace sends no diffs.
     const older = await capture(() => runLocalOnce(localRoot(), async () => ({ code: 0, answer: answer({ logs: {} }) }), { dryRun: true }));
     expect(older.result).toMatchObject({ dryRun: true, diffs: [] });
@@ -75,7 +107,7 @@ describe('listDataLosses', () => {
     };
     const read = (path: string) => files[path] ?? null;
     expect(listDataLosses([...Object.keys(files), 'databases/app/migrations/4_gone/migration.sql'], read)).toEqual([
-      `warning: databases/app/migrations/2_step/migration.sql: ${loss} Copy what you need above that statement before the migration runs.`,
+      { message: `databases/app/migrations/2_step/migration.sql: ${loss} Copy what you need above that statement before the migration runs.` },
     ]);
   });
 });
