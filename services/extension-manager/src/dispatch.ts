@@ -11,6 +11,7 @@ import { CATALOG, findCatalogEntry, type CatalogEntry } from './catalog';
 import { changeExtensions, resolvePackages, type InstallAction, type Runner } from './install';
 import { askYesNo } from '../../../packages/cli-kit/src/flags';
 import { completeWords, completionScript } from './completion';
+import { GUIDE_SUMMARY } from './guide';
 import { formatDoctor, formatStatus, readStatus, runDoctor } from './status';
 
 // The core `genara`: it knows no commands of its own beyond help and `extension list`. Every other word runs the
@@ -46,6 +47,7 @@ export function formatVersions(report: VersionReport): string {
 const readGlobalFlags = (argv: string[]): Flags => ({ json: argv.includes('--json'), quiet: argv.includes('--quiet') || argv.includes('-q'), 'no-color': argv.includes('--no-color') });
 
 const BUILT_IN: [string, string][] = [
+  ['guide', GUIDE_SUMMARY],
   ['extension', 'list, install, uninstall or upgrade extensions'],
   ['version', 'the version of genara and of each extension'],
   ['status', 'who is signed in and the project of this folder (also: whoami)'],
@@ -93,7 +95,8 @@ export function formatOverview(extensions: Map<string, FoundExtension>): string 
     const words = CATALOG.find((entry) => entry.package === found[0]!.package)?.words ?? [];
     const position = (word: string): number => (words.includes(word) ? words.indexOf(word) : words.length);
     found.sort((left, right) => position(left.word) - position(right.word));
-    for (const extension of found) rows.push([extension.word, extension.help || (found.length === 1 ? (summary ?? '') : '')]);
+    // `guide` of local-workspace: the core answers it itself, so its own line stands.
+    for (const extension of found) if (!BUILT_IN.some(([word]) => word === extension.word)) rows.push([extension.word, extension.help || (found.length === 1 ? (summary ?? '') : '')]);
   }
   // An alias is shown where the command it stands for is installed.
   for (const alias of ALIASES) if (!alias.hidden && resolveExtension(alias.to, extensions)) rows.push([alias.from.join(' '), alias.help]);
@@ -165,6 +168,11 @@ export async function main(given: string[], extensions: Map<string, FoundExtensi
       const topic = argv.slice(1).filter((word) => !word.startsWith('-'));
       if (topic[0] === 'extension') {
         console.log(wrapText('genara extension list [--all]        the installed extensions, their packages and where they were found\ngenara extension install <name...>   install extensions: ' + CATALOG.map((entry) => entry.name).join(', ') + ', or an npm package\ngenara extension uninstall <name...> remove them\ngenara extension upgrade [name...]   the latest versions; without names every official one installed\n\nExtensions are executables genara-<word> on the PATH. They are installed with npm, or with bun when genara came with bun;\nGENARA_PACKAGE_MANAGER=npm|bun decides instead.'));
+        return 0;
+      }
+      if (topic[0] === 'guide') {
+        const { run } = await import('./program.js');
+        await run(['guide', '--help']);
         return 0;
       }
       const found = resolveExtension(topic, extensions);

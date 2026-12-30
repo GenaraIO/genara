@@ -1,5 +1,6 @@
 import { assertCommandLine, CliError, EXIT } from '../../../packages/core/src/errors';
-import { buildFormatQuestion, readFlag, readList } from '../../../packages/cli-kit/src/flags';
+import { offerAgentSkill } from '../../../packages/cli-kit/src/agent-skill';
+import { askYesNo, buildFormatQuestion, readFlag, readList } from '../../../packages/cli-kit/src/flags';
 import { isColor, isJson, printOutput, writeLine, type Flags } from '../../../packages/cli-kit/src/output';
 import { formatProjectLines, runLink } from './link';
 import { loginCommand } from './login';
@@ -21,7 +22,12 @@ export async function runLinkCommand(flags: Flags): Promise<void> {
   const list = flags.list === true || (isJson(flags) && !move && readFlag(flags, 'project') === undefined);
   const result = await runLink(process.cwd(), { ref: readFlag(flags, 'project'), serviceIds: readList(flags, 'service') ?? [], list, color: isColor(flags), move, slug: readFlag(flags, 'slug'), organization: readFlag(flags, 'organization'), silent: isJson(flags) });
   if (!result.linked) printOutput(flags, result, result.projects.length > 0 ? formatProjectLines(result.projects) : ['no projects'], { data: true });
-  else printOutput(flags, result, []);
+  else {
+    printOutput(flags, result, []);
+    // Only the picker asks: `genara link <project>` never asks a question, and the picker needed a terminal already.
+    const picked = readFlag(flags, 'project') === undefined;
+    await offerAgentSkill(process.cwd(), flags, picked ? (question) => askYesNo(question, true) : undefined);
+  }
 }
 
 export async function runPull(flags: Flags): Promise<void> {

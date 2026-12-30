@@ -1012,6 +1012,7 @@ export const pluginManifestV2Schema: z.ZodObject<
       }>
     >;
     docsUrl: z.ZodOptional<z.ZodURL>;
+    frameworkVersion: z.ZodOptional<typeof semverRange>;
     icon: z.ZodOptional<z.ZodUnion<readonly [z.ZodEnum<{ [Name in PluginIconName]: Name }>, typeof iconPathSchema]>>;
     iconDark: z.ZodOptional<typeof iconPathSchema>;
     engines: z.ZodObject<
@@ -1054,6 +1055,8 @@ export const pluginManifestV2Schema: z.ZodObject<
     // 2026-09-07) predate this field. Every catalog plugin.json sets it; nothing else must.
     category: z.enum(PLUGIN_CATEGORIES).optional(),
     docsUrl: z.httpUrl().optional(),
+    // What the generated project asks for; the plugin's own version says nothing about it.
+    frameworkVersion: semverRange.optional(),
     // The picture the catalog, the store and every chip show. Optional: a plugin without it falls back
     // to the frontend's own table, then to a puzzle piece. A name from PLUGIN_ICONS, or a PNG in the plugin folder
     // that genara plugin publish sends along (the registry checks it: square, 128 to 1024 px, at most 100 KB).

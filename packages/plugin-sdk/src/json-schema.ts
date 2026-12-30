@@ -37,6 +37,7 @@ const DESCRIPTIONS: Record<string, string> = {
   vendor: 'Who publishes the plugin.',
   category: 'Where the stack builder lists the plugin.',
   docsUrl: 'Link to the upstream tool’s documentation.',
+  frameworkVersion: 'Framework plugins only: the version of the framework the generated project asks for, as a SemVer range, e.g. ^12.0.1 for NestJS 12. The catalog shows it next to the framework’s name, since the plugin’s own version says nothing about it.',
   icon: 'The picture of the plugin in the catalog, the store and every chip: a simple-icons slug (simpleicons.org) for a brand, a lucide name (lucide.dev) for a plain symbol, or the relative path of a PNG in the plugin folder that genara publish sends along (square, 128 to 1024 px, at most 100 KB). SVG is refused. Without it the plugin shows a puzzle piece.',
   iconDark: 'The relative path of a PNG for dark backgrounds, with the same rules as an icon file; a path only, never a name.',
   engines: 'Engine ranges the plugin is built against. `spec` is the specification major the host pins.',

@@ -5,9 +5,9 @@ the way kubectl runs its plugins. Install only the extensions you need:
 
 | Package | Commands |
 | --- | --- |
-| `@genara-io/cli` | `genara` itself: `help`, `version`, `status`, `doctor`, `completion`, `extension list`, and the dispatch to the extensions |
+| `@genara-io/cli` | `genara` itself: `help`, `guide`, `version`, `status`, `doctor`, `completion`, `extension list`, and the dispatch to the extensions |
 | `@genara-io/render-sync` | `login`, `logout`, `link`, `pull`, `watch`, `conflicts`, `resolve`: render a project into its folder, local or on the Genara platform |
-| `@genara-io/local-workspace` | `studio`, `init`, `guide`: the web app, the local database and the guide for agents |
+| `@genara-io/local-workspace` | `studio`, `init`: the web app and the local database |
 | `@genara-io/model-editor` | `model <noun> <verb>` on the project of the folder: `model services list`, `model endpoints create`, ... (a local project needs local-workspace, a platform project `genara login`) |
 | `@genara-io/plugin-authoring` | `plugin dev`, `plugin publish`, `plugin list`, `plugin show`: plugin authoring |
 
@@ -168,17 +168,26 @@ genara init shop-copy --folder ../shop-copy --from-spec .genara/spec.json   # a 
 `--from-spec` creates the project from a specification file as a copy: every id is new, and the references inside the
 copy follow. The folder must be new or empty; a folder holds one project.
 
+At the end it asks whether to add the skill for coding agents ([guide](#guide)); `--yes` adds it.
+
 Agent: the JSON result has `id`, `name`, `slug` and `folder`.
 
 ### guide
 
-From `@genara-io/local-workspace`. Prints [skills/genara/SKILL.md](../skills/genara/SKILL.md), the Agent Skill that walks a
+From the core, `@genara-io/cli`. Prints [skills/genara/SKILL.md](../skills/genara/SKILL.md), the Agent Skill that walks a
 coding agent through a build. The text is part of the program, so it works in any folder.
 
 ```sh
 genara guide
-genara guide > GENARA.md
+genara guide --install       # a skill for this project, so that agents find the guide by themselves
 ```
+
+`--install` writes a short skill to `.claude/skills/genara/SKILL.md` and `.agents/skills/genara/SKILL.md` of the project.
+It sends a coding agent to `genara guide`, so it stays true when genara is upgraded. Commit both files, and they work for
+the whole team. A file that is there with other content stays as it is. Outside a project the command ends with an error.
+
+`genara init` and the picker of `genara link` ask whether to add the skill, and `--yes` adds it. When they cannot ask, and
+after `genara link <project>`, a line names the command instead. With `--json` that line is left out.
 
 ### login
 
@@ -230,7 +239,7 @@ genara link --move --organization acme --slug shop # owned by an organization, w
 - When the platform refuses the project, nothing local changes. It takes up to 8 MB.
 - A token needs the scope `project-service:write`.
 
-The picker needs a terminal.
+The picker needs a terminal. After it, `link` asks whether to add the skill for coding agents ([guide](#guide)).
 Use the arrow keys and Enter. Type to filter. Press Esc, Ctrl-C, or `q` on an empty filter to quit.
 Without a terminal and without a project, `link` ends with exit code 2.
 

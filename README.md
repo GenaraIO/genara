@@ -235,8 +235,9 @@ The studio and the command line edit the same database, so what you did above sh
 **8. Let an agent drive it.** Every command takes `--json` for machine-readable output, never asks a question
 without a terminal, and ends with a fixed exit code (see [docs/CLI.md](docs/CLI.md)). `genara <command> --help`
 shows the options and examples of each command. [skills/genara/SKILL.md](skills/genara/SKILL.md) is an
-[Agent Skill](https://agentskills.io) that walks an agent through a build. Copy its folder into `.agents/skills/` or
-`.claude/skills/` of your project, or let the agent run `genara guide`, which prints it.
+[Agent Skill](https://agentskills.io) that walks an agent through a build; `genara guide` prints it. `genara init` and
+`genara link` offer to add a short skill to your project, so that Claude Code and other agents find the guide by
+themselves. `genara guide --install` adds it later.
 
 **9. Work with the Genara platform.** With an account on [genara.io](https://genara.io) you model in the browser and
 pull the code into a folder:
@@ -260,7 +261,7 @@ genara plugin publish --scan ./plugins  # push every plugin below ./plugins to t
 genara plugin dev                # render a spec with the plugin of this folder, on every change
 genara plugin list [search]      # the plugins of the catalog
 genara plugin show genara/helm   # what one does and the options it takes
-genara guide                     # how a coding agent builds with Genara
+genara guide [--install]         # how a coding agent builds with Genara; --install adds a skill to the project
 genara help [command]            # every option, with examples
 ```
 

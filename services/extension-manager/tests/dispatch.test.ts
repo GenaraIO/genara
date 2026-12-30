@@ -131,6 +131,24 @@ describe('the command line as a process', () => {
     expect(JSON.parse(linked.out)).toMatchObject({ linked: true, projectId: 'id-1', slug: 'shop' });
   }, 30_000);
 
+  it('init and link add the skill for agents with --yes, and otherwise only name the command', async () => {
+    const skill = path.join('.claude', 'skills', 'genara', 'SKILL.md');
+    const cases = [
+      { args: ['init', 'skill-yes', '--folder', '.', '--yes'], added: true },
+      { args: ['init', 'skill-hint', '--folder', '.'], added: false },
+      { args: ['link', 'shop', '--yes'], added: true },
+      { args: ['link', 'shop'], added: false },
+    ];
+    for (const [index, { args, added }] of cases.entries()) {
+      const folder = path.join(home, `skill-${index}`);
+      mkdirSync(folder);
+      const result = await run(args, signedIn, folder);
+      expect(result.code).toBe(0);
+      expect(existsSync(path.join(folder, skill))).toBe(added);
+      expect(result.out.includes('genara guide --install')).toBe(!added);
+    }
+  }, 30_000);
+
   it('creates a local project and reports it as JSON', async () => {
     // local-workspace of a checkout finds its migrations beside its source, wherever the user stands.
     const result = await run(['init', 'demo', '--folder', path.join(home, 'demo'), '--json'], {}, bare);

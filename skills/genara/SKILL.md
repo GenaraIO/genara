@@ -10,9 +10,20 @@ Genara turns a model of the system into code. You write the model in one file, `
 it and `genara pull` writes the code into the project folder. You write only the business logic by hand.
 `genara guide` prints this text.
 
+## Find out where the project lives
+
+Run every `genara` command in the project folder. `genara status` says which of these it is:
+
+- **No project yet.** Start with step 1 below. When the task names a project of the platform, link it instead:
+  `genara link --list --json` shows them, `genara link <slug>` binds one to the folder.
+- **A local project.** Skip step 1. `genara model show` prints the model that is there.
+- **A project of the platform.** Skip step 1; `genara init` is only for local projects. The other steps are the same. Each
+  change of the model holds at once for everyone in the project. So apply only what the task asks for, and look at
+  `genara model apply --plan` first: it writes nothing. When a command asks for a login, let the user
+  run `genara login`; do not run it yourself.
+
 ## Build a project
 
-Run every `genara` command in the project folder.
 
 1. `genara init <project> --yes`, once.
 2. `genara install genara/nestjs genara/sqlite genara/prisma` for a NestJS service on SQLite: it needs all three, sqlite
@@ -86,5 +97,6 @@ on `HOST`, every address without it. All of it works as it is. Do not write or c
 - `genara model show` prints what is there as the same lines. What the file does not name stays; `genara model delete <kind>
   <name>` removes a thing, `genara model disconnect <a> <b>` an access.
 - Install the command line, when it is missing, with `npm install -g @genara-io/cli` and
-  `genara extension install local-workspace model-editor render-sync`. Never run `npx genara`: the npm package `genara`
+  `genara extension install local-workspace model-editor render-sync`; a project of the platform does without
+  `local-workspace`. Never run `npx genara`: the npm package `genara`
   is an unrelated program by someone else.

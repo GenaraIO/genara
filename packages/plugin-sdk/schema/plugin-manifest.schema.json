@@ -70,6 +70,11 @@
       "format": "uri",
       "description": "Link to the upstream tool’s documentation."
     },
+    "frameworkVersion": {
+      "type": "string",
+      "pattern": "^\\s*(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?)(\\s+(\\*|[\\^~]\\d+\\.\\d+\\.\\d+|(>=|<=|>|<|=)?\\d+(\\.\\d+){0,3}(\\.[xX])?))*\\s*$",
+      "description": "Framework plugins only: the version of the framework the generated project asks for, as a SemVer range, e.g. ^12.0.1 for NestJS 12. The catalog shows it next to the framework’s name, since the plugin’s own version says nothing about it."
+    },
     "icon": {
       "anyOf": [
         {

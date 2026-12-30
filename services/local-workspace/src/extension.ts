@@ -3,6 +3,7 @@ import { createServer } from 'node:net';
 import path from 'node:path';
 import { CliError, EXIT } from '../../../packages/core/src/errors';
 import { formatSyncResult, formatWarnings, putWarningsFirst } from '../../../packages/core/src/sync/render';
+import { offerAgentSkill } from '../../../packages/cli-kit/src/agent-skill';
 import { runInherited } from '../../../packages/cli-kit/src/child';
 import { findCheckoutRoot } from '../../../packages/cli-kit/src/discovery';
 import { askText, askYesNo, readFlag, readList } from '../../../packages/cli-kit/src/flags';
@@ -195,6 +196,7 @@ export async function runInit(flags: Flags, questions: InitQuestions | undefined
   const from = readFlag(flags, 'from-spec');
   const project = from ? await importLocalProject(from, plan.folder, plan.name) : await initLocalProject(plan.name!, plan.folder);
   printOutput(flags, project, formatCreated(project));
+  await offerAgentSkill(project.folder, flags, questions?.yes);
 }
 
 /** What init made, with the slug commands take (it may differ from the name: shop-2 when shop exists), and what comes next. */
