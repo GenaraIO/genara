@@ -12,6 +12,7 @@ export function register(program: Command): void {
     .option("--plan", "show what would change and write nothing")
     .option("--plugins <plugins>", "directory with one folder per plugin")
     .option("--services <services...>", "limit the render to these service ids")
+    .option("--rendered", "answer with the files as the last render left them, for genara diff; nothing is written")
     .action(async (...values: unknown[]) => {
       const options = (values[0] ?? {}) as Record<string, unknown>;
       const args = {
@@ -19,6 +20,7 @@ export function register(program: Command): void {
       "plan": options["plan"],
       "plugins": options["plugins"],
       "services": options["services"],
+      "rendered": options["rendered"],
       } as StudioRenderProjectArgs;
       await studioRenderProject(args);
     });

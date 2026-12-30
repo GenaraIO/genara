@@ -104,7 +104,7 @@ describe('runOnce', () => {
     expect(logs).toContain('  deleted   src/gone.ts');
   });
 
-  it('dry run: names every file, with the diffs in its log, and leaves the rest of the folder as it was', async () => {
+  it('dry run: names every file, with the diffs only in the JSON, and leaves the rest of the folder as it was', async () => {
     const root = link(freshRoot());
     const store = new DiskStore(root);
     store.write('.genara/spec.json', '{"v":1}');
@@ -116,7 +116,7 @@ describe('runOnce', () => {
     const before = tree({ 'src/a.ts': 'line 1\nline 2\n', 'src/clash.ts': 'x\n', 'src/gone.ts': 'old\n' });
     const after = tree({ 'src/a.ts': 'line 1\nline two\n', 'src/clash.ts': 'y\n', 'src/new.ts': 'new\n' });
     answer = { spec: { v: 2 }, changeSet: diffRenders(before, after), previous: Object.fromEntries(before) };
-    const readAll = () => Object.fromEntries(store.list().filter((file) => !['.genara/.gitignore', '.genara/dry-run.log', '.genara/dry-run.diff'].includes(file)).map((file) => [file, store.read(file)]));
+    const readAll = () => Object.fromEntries(store.list().filter((file) => !['.genara/.gitignore', '.genara/dry-run.log'].includes(file)).map((file) => [file, store.read(file)]));
     const files = readAll();
 
     const outcome = await runOnce(root, { dryRun: true });
@@ -124,15 +124,14 @@ describe('runOnce', () => {
     expect(readAll()).toEqual(files);
     expect(outcome).toMatchObject({ changed: 3, deleted: ['src/gone.ts'], merged: ['src/a.ts'], conflicts: ['src/clash.ts', 'src/open.ts'], dryRun: true });
     expect(outcome.diffs!.map(({ path: file, clash }) => [file, clash])).toEqual([['src/a.ts', false], ['src/clash.ts', true]]);
-    const text = `${logs.join('\n')}\n${store.read('.genara/dry-run.diff')}`;
+    const text = `${logs.join('\n')}\n${outcome.diffs!.map(({ diff }) => diff).join('\n')}`;
     for (const line of ['  would add       src/new.ts', '  would delete    src/gone.ts', '  would merge     src/a.ts +1 -1 (your edits kept)', '  would conflict  src/clash.ts (your version would stay)', '  conflict        src/open.ts (open since an earlier pull, see src/open.ts.rej)', '-line 2\n+line two', '-by hand\n+y']) expect(text).toContain(line);
-    expect(text).not.toContain('genara conflicts lists them');
     expect(logs.join('\n')).not.toContain('+line two');
-    expect(logs.slice(-2)).toEqual(['3 would change, 2 conflict(s) (--dry-run)', 'diffs: .genara/dry-run.diff']);
+    expect(logs.at(-1)).toEqual('3 would change, 2 conflict(s) (--dry-run)');
 
     // The real pull then does what the dry run said.
     const { dryRun, diffs, ...said } = outcome;
-    expect(await runOnce(root)).toEqual({ ...said, log: '.genara/pull.log', diff: '.genara/pull.diff' });
+    expect(await runOnce(root)).toEqual({ ...said, log: '.genara/pull.log' });
   });
 
   it('dry run without a change says so', async () => {
@@ -212,7 +211,7 @@ describe('runOnce', () => {
 });
 
 describe('runOnce with a formatter', () => {
-  it('keeps the unformatted render and says when the declared formatter is not installed', async () => {
+  it('leaves the file unformatted and says when the declared formatter is not installed', async () => {
     const root = link(freshRoot());
     writeFileSync(path.join(root, 'package.json'), JSON.stringify({ devDependencies: { prettier: '^3.4.2' } }));
     answer = { spec: { v: 1 }, changeSet: { ops: [{ op: 'create', path: 'src/main.ts', content: 'export default 1;\n' }] } };
@@ -220,7 +219,7 @@ describe('runOnce with a formatter', () => {
     await runOnce(root);
 
     const store = new DiskStore(root);
-    expect(store.read('.genara/render/src/main.ts')).toBe('export default 1;\n');
+    expect(store.read('src/main.ts')).toBe('export default 1;\n');
     expect(logs.at(-1)).toBe('hint: ./package.json declares prettier, but it is not installed; synced files stay unformatted until `bun install` runs there.');
   });
 });

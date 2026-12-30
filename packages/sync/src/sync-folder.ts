@@ -3,14 +3,14 @@ import { readSpecSnapshot, writeSpecSnapshot } from './spec-snapshot';
 import { applyDiff, openConflicts, rejects } from './apply';
 import { DiskStore } from './disk-store';
 import { buildFileChange, type FileChange } from './file-changes';
-import { formatChangeSet, writeRenderCopies, type FormattedChangeSet } from './format-sync';
+import { formatChangeSet, type FormattedChangeSet } from './format-sync';
 import { findOpenMethods, type OpenMethods } from './open-methods';
 import { formatPlaces, joinPlaces, readReject, REJECT_SUFFIX, type Place } from './reject';
 import type { FormatSetup, FormatterLookup } from './formatter';
 
 /**
  * The server's answer to a sync: the current spec and the edits from the previous render to it. `previous` holds the old,
- * unformatted render of every file an edit, delete or rename touches; a server before it was added leaves it out.
+ * unformatted render of every file an edit, delete or rename touches: what the project's formatter made of it is known only from there.
  */
 export type SyncResponse = { spec: unknown; changeSet: ChangeSet; previous?: Record<string, string> };
 
@@ -76,7 +76,6 @@ export async function syncFolder(options: SyncFolderOptions): Promise<SyncFolder
     return render === undefined ? [] : [{ path: op.path, ...render, own: store.read(op.path) }];
   });
   const applied = applyDiff(store, formatted.changeSet, formatted.renders);
-  writeRenderCopies(store, formatted.copies);
   const others = applied.conflicts.filter((conflict) => !applied.places.has(conflict.path));
   for (const [path, text] of rejects(formatted.changeSet, others)) store.write(`${path}${REJECT_SUFFIX}`, text);
   for (const [path, places] of applied.places) writePlaces(store, path, places);

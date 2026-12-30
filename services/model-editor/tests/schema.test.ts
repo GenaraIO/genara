@@ -51,6 +51,21 @@ describe('genara model schema', () => {
     }
   });
 
+  it('answers the help of a kind of line with that kind alone, and of anything else with the whole language', async () => {
+    const stdout = spyOn(process.stdout, 'write').mockImplementation(() => true);
+    try {
+      await run(['model', 'endpoint', '--help']);
+      const kind = stdout.mock.calls.map((call) => String(call[0])).join('');
+      expect(kind).toStartWith('endpoint = "endpoint" [ service ] method path');
+      expect(kind).not.toContain('columntype');
+      stdout.mockClear();
+      await run(['model', '--help']);
+      expect(stdout.mock.calls.map((call) => String(call[0])).join('')).toContain('columntype = ');
+    } finally {
+      stdout.mockRestore();
+    }
+  });
+
   it('refuses an unknown part with the list of parts', async () => {
     const errors = spyOn(console, 'error').mockImplementation(() => undefined);
     const stderr = spyOn(process.stderr, 'write').mockImplementation(() => true);

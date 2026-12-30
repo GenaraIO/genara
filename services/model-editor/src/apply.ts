@@ -6,7 +6,9 @@ import { expandResources } from '../../../packages/cli-kit/src/resource-forms';
 import { applyConnections, applyDisconnects, listGroups, mapFlows } from './apply-connections.js';
 import { ADDS_INDEXES, LINE_KEYS, NAME_IS_MADE, quoteWord, readConnect, readDelete, readLineEntry, readThing, type DeleteLine, type Lines } from './lines.js';
 import { buildPartSchema } from './schema.js';
+import type { ChangedRow } from './changed-lines.js';
 import type { ApiRequest } from './transport.js';
+import { SINGLE_LINES } from '../../../packages/cli-kit/src/group-lines';
 
 // `genara model apply shop.yaml`: the model of a file, entry by entry. An entry is found by its name: there it is
 // changed, else created. Names work wherever an id is asked for (the transport looks them up), and a field may be
@@ -50,8 +52,8 @@ const SERVER_KEYS = new Set(['id', 'projectId', 'createdAt', 'updatedAt', NAME_I
 
 export type ModelFile = Record<string, Record<string, unknown>[]>;
 
-/** `removed` names the indexes and references a table had and the file no longer lists. */
-export type ApplyChange = { action: 'create' | 'update' | 'connect' | 'disconnect' | 'delete' | 'unchanged'; resource: string; name: string; removed?: string[] };
+/** `line` is what is new, `differences` the words that came (+) and went (-), `hint` what may have been meant. */
+export type ApplyChange = { action: 'create' | 'update' | 'connect' | 'disconnect' | 'delete' | 'unchanged'; resource: string; name: string; line?: string; differences?: string[]; hint?: string };
 
 export type Send = (request: ApiRequest) => Promise<unknown>;
 
@@ -274,16 +276,9 @@ const NO_CONTENT = new Set(['id', 'createdAt', 'updatedAt', 'tables']);
 function readContent(resource: string, row: Row | undefined): string | undefined {
   const key = CONTENT[resource];
   if (key === undefined || row === undefined || !(key in row)) return undefined;
-  return JSON.stringify(row, (name, value: unknown) => (NO_CONTENT.has(name) ? undefined : value));
-}
-
-/** The indexes and references of a listed table in words, by the names of their columns. */
-function nameTableParts({ columns = [], indexes = [], foreignKeys = [] }: Row): string[] {
-  const names = (ids: string[]): string => ids.map((id) => columns.find((column) => column.id === id)?.name ?? id).join(', ');
-  return [
-    ...indexes.map((index) => `${index.unique ? 'unique index' : 'index'} on ${names(index.columns.map((column) => column.columnId))}`),
-    ...foreignKeys.map((key) => `reference of ${names(key.columnIds)}`),
-  ];
+  // The id of a column says whether its rows stay, also under the same name.
+  const columnIds = resource === 'tables' ? row.columns?.map(({ id }) => id) : undefined;
+  return JSON.stringify([row, columnIds], (name, value: unknown) => (NO_CONTENT.has(name) ? undefined : value));
 }
 
 /** The entry as the API takes it: without what becomes a connection, and with the ids under the API's keys. */
@@ -322,9 +317,10 @@ type Applying = { existing: (path: string) => Promise<Row[]>; write: (resource: 
  * waits for it; those that name each other are created without the reference first and get it right after. An entry whose
  * content is the same afterwards comes back as unchanged. A table with its columns in the file has the indexes and
  * references of the file and no others. A refused entry does not stop the others: the error at the end
- * names every one. `ids` gets the id of each entry that is changed, made or deleted.
+ * names every one. `ids` gets the id of each entry that is changed, made or deleted, `rows` what it was and is; new ones
+ * only when they are few.
  */
-export async function applyModel(model: ModelFile, project: string, send: Send, options: { plan?: boolean; ids?: Map<ApplyChange, string> } = {}): Promise<ApplyChange[]> {
+export async function applyModel(model: ModelFile, project: string, send: Send, options: { plan?: boolean; ids?: Map<ApplyChange, string>; rows?: Map<ApplyChange, ChangedRow> } = {}): Promise<ApplyChange[]> {
   const projectPath = `/project-service/${encodeURIComponent(project)}`;
   const changes: ApplyChange[] = [];
   const refusals: CliError[] = [];
@@ -332,8 +328,8 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
   const refused = new Set<string>();
   const waiting: string[] = [];
   const lists = new Map<string, Promise<Row[]>>();
-  // What is only updated, with the content it had: compared with the list once everything is written.
-  const updated: { change: ApplyChange; base: string; id: string; content: string; parts: string[] }[] = [];
+  // What is made or updated, the latter with the content it had: compared with the list once everything is written.
+  const touched: { change: ApplyChange; base: string; id: string; before?: Row; content?: string }[] = [];
   const existing = (path: string): Promise<Row[]> => {
     let rows = lists.get(path);
     if (!rows) lists.set(path, (rows = send({ method: 'GET', path }).then(rowsOf)));
@@ -372,7 +368,7 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
       changes.push(change);
       options.ids?.set(change, found?.id ?? rows.at(-1)!.id);
       const content = readContent(resource, found);
-      if (content !== undefined) updated.push({ change, base, id: found!.id, content, parts: nameTableParts(found!) });
+      if (!found || content !== undefined) touched.push({ change, base, id: found?.id ?? rows.at(-1)!.id, before: found, content });
     }, entry);
   // The one entry of a resource, for what may leave out whom it belongs to; undefined when there is none or a choice.
   const only = async (resource: 'services' | 'databases'): Promise<string | undefined> => {
@@ -447,14 +443,13 @@ export async function applyModel(model: ModelFile, project: string, send: Send, 
   }
   if (!options.plan) {
     // Everything is written by now: a list that cannot be read leaves its entries as updated.
-    const bases = [...new Set(updated.map(({ base }) => base))];
+    const compared = touched.filter(({ before }) => before !== undefined || (options.rows !== undefined && changes.length <= SINGLE_LINES));
+    const bases = [...new Set(compared.map(({ base }) => base))];
     const now = new Map(await Promise.all(bases.map(async (base) => [base, await send({ method: 'GET', path: base }).then(rowsOf, () => [])] as const)));
-    for (const { change, base, id, content, parts } of updated) {
-      const row = now.get(base)!.find((each) => each.id === id);
-      if (readContent(change.resource, row) === content) change.action = 'unchanged';
-      const left = row && nameTableParts(row);
-      const removed = left ? parts.filter((part) => !left.includes(part)) : [];
-      if (removed.length > 0) change.removed = removed;
+    for (const { change, base, id, before, content } of compared) {
+      const after = now.get(base)!.find((each) => each.id === id);
+      if (before && readContent(change.resource, after) === content) change.action = 'unchanged';
+      if (after) options.rows?.set(change, { before, after });
     }
   }
   if (refusals.length === 1 && waiting.length === 0) throw refusals[0];

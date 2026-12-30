@@ -1,6 +1,6 @@
 {
   "name": "plugin-authoring",
-  "version": "0.6.0",
+  "version": "0.6.2",
   "description": "Genara extension for plugin authors: plugin dev, pack, trust, and render.",
   "private": true,
   "type": "module",

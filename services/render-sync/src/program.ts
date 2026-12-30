@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { Command, Help, InvalidArgumentError } from 'commander';
 import { report, setup } from './setup.js';
 import { register as registerConflicts } from './commands/conflicts.js';
+import { register as registerDiff } from './commands/diff.js';
 import { register as registerLink } from './commands/link.js';
 import { register as registerLogin } from './commands/login.js';
 import { register as registerPull } from './commands/pull.js';
@@ -63,6 +64,7 @@ export function buildProgram(): Command {
       description && helper.displayWidth(term) > width ? `  ${term}\n${Help.prototype.formatItem.call(helper, '', width, description, helper)}` : Help.prototype.formatItem.call(helper, term, width, description, helper),
   });
   registerConflicts(program);
+  registerDiff(program);
   registerLink(program);
   registerLogin(program);
   registerPull(program);

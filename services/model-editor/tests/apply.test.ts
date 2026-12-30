@@ -1,9 +1,9 @@
 import type { Send } from '../src/apply';
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'bun:test';
 import { CliError } from '../../../packages/core/src/errors';
 import { expandShortForms } from '../../../packages/cli-kit/src/short-forms';
 import { applyModel, readModelFile, type ApplyChange } from '../src/apply';
+import { FILE_EXAMPLE } from '../src/lines';
 import { formatChanges } from '../src/setup';
 import type { ApiRequest } from '../src/transport';
 
@@ -17,7 +17,7 @@ function fakeApi(lists: Record<string, { id: string; name: string }[]>) {
     const endpoints = services.flatMap((service) => [service.id, service.name].flatMap((key) => lists[`${P}/services/${key}/endpoints`] ?? []).map((row: any) => ({ id: row.id, label: `${row.method ?? 'GET'} ${row.path}`, detail: service.name, serviceId: service.id })));
     const functions = (lists[`${P}/functions`] ?? []).map((row: any) => ({ id: row.id, label: row.name, serviceId: services.find((service) => [service.id, service.name].includes(row.serviceId))?.id }));
     const named = (list: string) => (lists[`${P}/${list}`] ?? []).map((row) => ({ id: row.id, label: row.name }));
-    return { services, endpoints, functions, databases: named('databases'), actors: [{ id: 'world', label: 'World' }, ...named('actors')] };
+    return { services, endpoints, functions, databases: named('databases'), cronJobs: named('cron-jobs'), actors: [{ id: 'world', label: 'World' }, ...named('actors')] };
   };
   const send = async (request: ApiRequest): Promise<unknown> => {
     if (request.method === 'GET' && request.path === `${P}/flows/palette`) return readPalette();
@@ -109,7 +109,7 @@ describe('genara model apply', () => {
     expect(changes.map((change) => `${change.action} ${change.name}`)).toEqual(['unchanged shop', 'update Color', 'unchanged Order', 'update Basket', 'unchanged main', 'unchanged logs', 'unchanged 1 endpoint or function of shop to main', 'connect 1 endpoint or function of shop to logs']);
   });
 
-  it('removes the index and the reference a table no longer lists, and says so (benchmark)', async () => {
+  it('removes the index and the reference a table no longer lists (benchmark)', async () => {
     const columns = [{ id: 'c1', name: 'id' }, { id: 'c2', name: 'email' }, { id: 'c3', name: 'shop_id' }];
     let row: any = { id: 't1', name: 'members', columns, indexes: [{ unique: true, columns: [{ columnId: 'c2' }] }], foreignKeys: [{ columnIds: ['c3'], targetTableId: 't2', targetColumnIds: ['x'] }] };
     const send = async ({ method, path, body }: ApiRequest): Promise<unknown> => {
@@ -117,11 +117,7 @@ describe('genara model apply', () => {
       return path.startsWith(`${P}/tables`) ? [structuredClone(row)] : [{ id: 'b1', name: 'main' }];
     };
     const apply = async (text: string) => applyModel(readModelFile('x.yaml', `tables:\n  - {name: members, ${text}}\n`), 'shop', send);
-    // Without columns the file says nothing about the parts of the table.
-    expect((await apply('description: people'))[0]!.removed).toBeUndefined();
-    const changes = await apply('columns: [id:uuid pk, email:text, shop_id:uuid]');
-    expect(changes).toEqual([{ action: 'update', resource: 'tables', name: 'members', removed: ['unique index on email', 'reference of shop_id'] }]);
-    expect(formatChanges(changes)).toEqual(['  updated        tables members', '  removed        members: unique index on email, which the file does not list', '  removed        members: reference of shop_id, which the file does not list']);
+    expect((await apply('columns: [id:uuid pk, email:text, shop_id:uuid]')).map((change) => change.action)).toEqual(['update']);
     expect(row).toMatchObject({ indexes: [], foreignKeys: [] });
   });
 
@@ -273,16 +269,13 @@ describe('genara model apply', () => {
     expect(model['data-types']![0]!.fields).toMatchObject([{ name: 'sum', type: 'INTEGER' }, { name: 'tags', type: 'STRING', isArray: true, isRequired: false }]);
   });
 
-  it('applies the model file the skill shows', async () => {
-    const skill = readFileSync(new URL('../../../skills/genara/SKILL.md', import.meta.url), 'utf8');
-    // The first fenced yaml block, indented by the list it stands in.
-    const yaml = /```yaml\n([\s\S]*?)```/.exec(skill)![1]!.replace(/<(\w+)>/g, 'my-$1');
-    const tables = ['authors', 'articles'].map((name) => ({ id: `t-${name}`, name, columns: [{ id: 'id', name: 'id', primaryKey: true }] }));
+  it('applies the model the language shows', async () => {
+    const tables = ['customers', 'orders'].map((name) => ({ id: `t-${name}`, name, columns: [{ id: 'id', name: 'id', primaryKey: true }] }));
     const api = fakeApi({});
-    const changes = await applyModel(readModelFile('model.yaml', yaml), 'shop', async (request) => api.send(await expandShortForms(request, async () => tables)));
-    expect(changes.filter((change) => change.action === 'connect').map((change) => change.name)).toEqual(['World to my-service', 'my-service to my-database']);
-    expect(changes).toHaveLength(28);
-    expect(api.writes.find((write) => (write.body as { name?: string }).name === 'articles')!.body).toMatchObject({ foreignKeys: [{ columnIds: ['author_id'], targetTableId: 't-authors', targetColumnIds: ['id'] }] });
+    const changes = await applyModel(readModelFile('model.yaml', FILE_EXAMPLE), 'shop', async (request) => api.send(await expandShortForms(request, async () => tables)));
+    expect(changes.filter((change) => change.action === 'connect').map((change) => change.name)).toEqual(['World to orders', 'orders to shop', 'nightly to remindUnpaid']);
+    expect(changes).toHaveLength(31);
+    expect(api.writes.find((write) => (write.body as { name?: string }).name === 'orders' && 'columns' in (write.body as object))!.body).toMatchObject({ foreignKeys: [{ columnIds: ['customer_id'], targetTableId: 't-customers', targetColumnIds: ['id'] }] });
     const written = JSON.stringify(api.writes);
     expect(written).toContain('"unique":true');
     expect(written).toContain('"queryParamDatatypeId":');
@@ -293,11 +286,15 @@ describe('formatChanges', () => {
   const change = (resource: string, name: string): ApplyChange => ({ action: 'create', resource, name });
 
   it('gives few entries a line each, and many a line per kind with every name', () => {
-    expect(formatChanges([change('services', 'shop')], true)).toEqual(['  would create   services shop']);
+    expect(formatChanges([change('services', 'shop')], true)).toEqual(['  would create  service shop']);
     // A plan compares nothing, so it does not claim a change.
-    expect(formatChanges([{ ...change('services', 'shop'), action: 'update' }], true)).toEqual(['  there already  services shop']);
+    expect(formatChanges([{ ...change('services', 'shop'), action: 'update' }], true)).toEqual(['  there already  service shop']);
     const names = Array.from({ length: 10 }, (_, index) => `T${index}`);
-    expect(formatChanges([change('services', 'shop'), ...names.map((name) => change('data-types', name))])).toEqual(['  created        services shop', `  created        data-types ${names.join(', ')}`]);
+    const many = [change('services', 'shop'), ...names.map((name) => change('data-types', name)), { ...change('connections', 'World to shop'), action: 'connect' as const }];
+    expect(formatChanges(many)).toEqual(['  created    service shop', `  created    type ${names.join(', ')}`, '  connected  World to shop']);
+    // What differs in an entry is said below it, however many there are.
+    many[2] = { ...many[2]!, differences: ['+ a:STRING'] };
+    expect(formatChanges(many).slice(1, 4)).toEqual([`  created    type ${names.filter((name) => name !== 'T1').join(', ')}`, '  created    type T1', '    + a:STRING']);
   });
 });
 

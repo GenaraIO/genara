@@ -138,6 +138,40 @@ describe('a table in short', () => {
   });
 });
 
+describe('a column under a new name', () => {
+  const stored = { id: 't1', name: 'loans', columns: [{ id: 'id', name: 'id' }, { id: 'due_at', name: 'due_at' }] };
+  const ids = (columns: string[], own: typeof stored | undefined, pulled?: typeof stored) => (expandTable({ columns: ['id:uuid pk', ...columns] }, [], own, pulled).columns as { id: string; name: string }[]).slice(1).map(({ id, name }) => `${id} ${name}`);
+  const renamed = { ...stored, columns: [stored.columns[0]!, { id: 'due_at', name: 'due_date' }] };
+  const replaced = { ...stored, columns: [stored.columns[0]!, { id: 'due_date', name: 'due_date' }] };
+
+  it('keeps the id of the old one, which keeps its rows, in either spelling', () => {
+    expect(ids(['due_date:timestamptz from=due_at'], stored)).toEqual(['due_at due_date']);
+    expect(ids(['due_date:timestamptz from=dueAt'], stored)).toEqual(['due_at due_date']);
+    expect(ids(['due_date:timestamptz'], stored)).toEqual(['due_date due_date']);
+  });
+
+  it('says nothing more once it is done, or where the old one never was', () => {
+    expect(ids(['due_date:timestamptz from=due_at'], renamed, stored)).toEqual(['due_at due_date']);
+    expect(ids(['due_date:timestamptz from=due_at'], undefined)).toEqual(['due_date due_date']);
+    // Pulled as a new column: its rows are its own by now.
+    expect(ids(['due_date:timestamptz from=due_at'], replaced, replaced)).toEqual(['due_date due_date']);
+  });
+
+  it('finds the old one in the last pull when an apply without from= dropped it', () => {
+    expect(ids(['due_date:timestamptz from=due_at'], replaced, stored)).toEqual(['due_at due_date']);
+  });
+
+  it('gives a later column of the old name an id of its own', () => {
+    const body = expandTable({ columns: ['id:uuid pk', 'due_date:timestamptz from=due_at', 'due_at:text unique'] }, [], renamed, renamed);
+    expect(body).toMatchObject({ columns: [{}, { id: 'due_at', name: 'due_date' }, { id: 'due_at_2', name: 'due_at' }], indexes: [{ columns: [{ columnId: 'due_at_2' }] }] });
+  });
+
+  it('refuses the old name beside the new one, and two new names for one', () => {
+    expect(() => ids(['due_at:timestamptz', 'due_date:timestamptz from=due_at'], stored)).toThrow('column due_date: from=due_at, but loans still lists due_at');
+    expect(() => ids(['a:timestamptz from=due_at', 'b:timestamptz from=due_at'], stored)).toThrow('two columns of loans come from the same one');
+  });
+});
+
 describe('an enum in short', () => {
   it('takes its values, whose names they are, and tells numbers from texts', () => {
     expect(expandEnum({ name: 'Color', values: ['red', 'green'] })).toEqual({ name: 'Color', kind: 'string', members: [{ name: 'red', value: 'red' }, { name: 'green', value: 'green' }] });

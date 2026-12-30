@@ -4,7 +4,7 @@ import { CliError } from '../../../packages/core/src/errors';
 import { currentFlags } from '../../../packages/cli-kit/src/commander';
 import type { ElementRef } from '../../../packages/cli-kit/src/names';
 import { connect, disconnect } from './connections.js';
-import { describeLanguage, FILE_EXAMPLE, findKind, KINDS, quoteWord, readConnect, writeThing, type Entry, type Lines, type Names } from './lines.js';
+import { buildNames, describeKind, describeLanguage, FILE_EXAMPLE, findKind, KINDS, quoteWord, readConnect, readKind, writeThing, type Entry, type Lines } from './lines.js';
 import { commandFor } from './program.js';
 import { call, print } from './transport.js';
 
@@ -38,14 +38,6 @@ export async function readStored(project: string): Promise<StoredModel> {
 
 /** The list each kind of connection end stands in. */
 export const LISTS: Record<ElementType, string> = { endpoint: 'endpoints', function: 'functions', event: 'events', cronJob: 'cron-jobs', database: 'databases', externalTool: 'external-tools', actor: 'actors' };
-
-const namesOf = (rows: StoredModel['rows']): Names => {
-  const byId = new Map(['services', 'databases', 'data-types', 'enums', 'tables'].flatMap((list) => (rows[list] ?? []).map((row) => [row.id, String(row.name)] as const)));
-  return {
-    nameOf: (id) => byId.get(String(id)),
-    columnOf: (tableId, columnId) => ((rows.tables ?? []).find((table) => table.id === tableId)?.columns as { id: string; name: string }[] | undefined)?.find((column) => column.id === columnId)?.name,
-  };
-};
 
 const keyOf = (ref: ElementRef): string => `${ref.type}:${ref.id}${ref.endpointKey ? `#${ref.endpointKey}` : ''}`;
 
@@ -97,7 +89,7 @@ export function writeConnections({ rows, connections }: StoredModel): string[] {
 
 /** The things of the project as the words after `add`, and what no line can say in full. */
 export function writeThings({ rows }: StoredModel, word?: string, name?: string): { lines: string[]; more: string[] } {
-  const names = namesOf(rows);
+  const names = buildNames(rows);
   const more: string[] = [];
   const lines = KINDS.filter((kind) => kind.write && (word === undefined || kind.word === word)).flatMap((kind) =>
     (rows[kind.resource] ?? [])
@@ -170,22 +162,19 @@ export function describeState(model: StoredModel): string {
   return [`This project: ${has.join(', ')}, ${count(connections.length, 'connection')}. \`genara model show\` prints them.`, ...(missing.length > 0 ? ['Missing:', ...lines, ...more] : ['Nothing is missing. `genara pull` writes the code.'])].join('\n');
 }
 
-const HOW = `The model of this project in lines. The same lines are commands and the entries of a file:
-  genara model add service orders /          one line; in a shell put a field with its rules, or with ? or [ ], in quotes
-  genara model apply model.yaml              many at once; what the file does not name stays as it is
-    ${FILE_EXAMPLE.replace(/\n/g, '\n    ')}
-  genara model impact type Order             what uses it and who calls that: look before you change it
-  genara pull                                writes the code
-The project is the one of the folder; --project <name> names another.
+const HOW = `The model of this project in lines, for a file that \`genara model apply model.yaml\` takes. What the file does not name stays.
+
+${FILE_EXAMPLE}
+
+A line is a command too: \`genara model add enum Color red green\`; in a shell put a field with its rules in quotes.
 `;
 
-const MORE = `More for each part (genara model <part> --help): list, get, update and what a line does not say.
-  `;
+const MORE = '`genara model <part> --help` says more for one part, `genara model --project <name>` names another project.';
 
-/** The commands that are not the language, on a few lines. */
-const listOthers = (model: Command): string => model.commands.map((command) => command.name()).filter((name) => !['apply', 'add', 'connect', 'disconnect', 'delete', 'impact', 'show', 'help'].includes(name)).join(', ');
+/** The commands that are not the language: the parts of the model, each with a help of its own. */
+const listParts = (model: Command): string => model.commands.map((command) => command.name()).filter((name) => !['apply', 'add', 'connect', 'disconnect', 'delete', 'impact', 'show', 'help'].includes(name)).join(', ');
 
-export const describeModel = (model: Command): string => `${HOW}\n${describeLanguage()}\n\n${MORE}${listOthers(model)}`;
+export const describeModel = (): string => `${HOW}\n${describeLanguage()}\n\n${MORE}`;
 
 /** `model connect`: the words, with the flow behind them or as an option. */
 export async function connectWords(words: string[], project: string, named: string | undefined): Promise<void> {
@@ -220,12 +209,16 @@ export function explainLanguage(program: Command): void {
   explain('connect', 'World is anyone, Signed in anyone signed in; an endpoint is its method and path.\n\nExamples:\n  genara model connect World orders\n  genara model connect orders shop\n  genara model connect reports shop read\n  genara model connect POST /orders stripe');
   explain('impact', `First what names it, then what calls one of those, then everything behind (indirect). Without a kind every thing of that name is\nlooked for. Nothing is written.\n\nExamples:\n  genara model impact Order\n  genara model impact type Order\n  genara model impact POST /orders\n  genara model impact table orders --json\n\n${language}`);
   explain('show', `The kinds: ${KINDS.filter((kind) => kind.write).map((kind) => kind.word).join(', ')}`);
-  model.helpInformation = () => `${describeModel(model)}\n`;
+  model.helpInformation = () => {
+    // `genara model endpoint --help` lands here too: a kind is no command.
+    const kind = readKind(model.args[0]);
+    return kind ? `${describeKind(kind)}\n\n${language}\n` : `${describeModel()}\nThe parts: ${listParts(model)}\n`;
+  };
   model.allowExcessArguments(true).action(async () => {
     // A word that is no command lands here as well.
     const [unknown] = model.args;
     if (unknown !== undefined) return (model as unknown as { unknownCommand: () => void }).unknownCommand();
-    out(describeModel(model));
+    out(describeModel());
     const project = commandFor(program, ['model', 'show']).getOptionValue('project') as string | undefined;
     // Outside a project folder, or on a platform that knows no connections yet, the language is the whole answer.
     const state = project === undefined ? undefined : await readStored(project).then(describeState, () => undefined);

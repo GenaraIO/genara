@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { describeLanguage, findKind, KINDS, nameEndpoint, readConnect, readDelete, readLineEntry, readThing, splitLine } from '../src/lines';
+import { describeKind, describeLanguage, findKind, KINDS, nameEndpoint, readConnect, readDelete, readLineEntry, readThing, splitLine } from '../src/lines';
 
 const read = (line: string) => readThing(splitLine(line));
 
@@ -80,6 +80,15 @@ describe('the lines of the model', () => {
     expect(readLineEntry({ 'type Order id': 'STRING min=1' })).toEqual(['type', 'Order', 'id:', 'STRING', 'min=1']);
     expect(readThing(readLineEntry({ 'type Order id': 'STRING min=1' })).entry).toEqual({ name: 'Order', fields: ['id: STRING min=1'] });
     expect(readThing(readLineEntry({ 'type Order': ['id:STRING min=1', { note: 'STRING?' }] })).entry).toEqual({ name: 'Order', fields: ['id:STRING min=1', 'note: STRING?'] });
+  });
+
+  it('explains one kind with what its rule refers to and an example, not the rest', () => {
+    const [endpoint, table] = ['endpoint', 'table'].map((word) => describeKind(findKind(word)));
+    expect(endpoint).toContain('  - endpoint orders POST /orders/:id/pay body=Payment 200 Order');
+    expect(endpoint).not.toContain('columntype');
+    expect(table).toContain('columntype = "text"');
+    expect(table).not.toContain('fieldtype');
+    for (const kind of KINDS) expect(describeKind(kind).length).toBeLessThan(describeLanguage().length / 2);
   });
 
   it('shows every kind in the grammar', () => {

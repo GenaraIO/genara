@@ -6,6 +6,12 @@ export interface ConflictsArgs {
   file?: string;
 }
 
+/** The input of `diff`. */
+export interface DiffArgs {
+  /** only this file or folder */
+  file?: string;
+}
+
 /** The input of `link`. */
 export interface LinkArgs {
   /** project slug or id */
@@ -36,7 +42,7 @@ export interface LoginArgs {
 
 /** The input of `pull`. */
 export interface PullArgs {
-  /** show which files would change and by how many lines; the diffs go to .genara/dry-run.diff, warnings to .genara/dry-run.log, nothing else is written */
+  /** show which files would change and by how many lines; warnings go to .genara/dry-run.log, nothing else is written, and --json has the diffs */
   dryRun?: boolean;
 }
 

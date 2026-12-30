@@ -210,6 +210,15 @@ export async function loadPreviousPlugins(store: FileStore, current: LoadedPlugi
   return { plugins: [...reused, ...loaded.plugins], errors: loaded.errors.map((error) => `previous render: ${error}. ${PREVIOUS_PLUGINS_HINT}`) };
 }
 
+/** The files as the last render into the folder made them, unformatted: its specification rendered again with the plugins it pinned. */
+export async function renderSnapshot(store: FileStore, plugins: LoadedPlugin[], serviceIds?: string[]): Promise<{ rendered?: Record<string, string>; errors: string[] }> {
+  const spec = readSnapshotSpec(store);
+  if (!spec) return { errors: ['the folder has no .genara/spec.json yet'] };
+  const { tree, errors } = await renderTree(spec, plugins, serviceIds);
+  if (!tree) return { errors };
+  return { rendered: Object.fromEntries([...tree].filter(([file]) => file !== SPEC_SNAPSHOT_PATH)), errors: [] };
+}
+
 /**
  * Renders the old spec (the snapshot in the folder) with the plugins it pinned and the new one, and applies only the difference:
  * hand edits outside the changed lines stay, a clash lands in a `.rej` file.

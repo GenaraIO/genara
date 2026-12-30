@@ -7,6 +7,7 @@ export const EXIT_ROWS: [number, string][] = [
   [EXIT.notLoggedIn, 'not signed in'],
   [EXIT.conflict, 'conflict: your edit and the render changed the same lines, see genara conflicts'],
   [EXIT.network, 'network or registry unreachable'],
+  [EXIT.wouldChange, 'something to pull: only of genara pull --dry-run'],
 ];
 
 const GLOBAL_LINES: [string, string][] = [

@@ -13,7 +13,7 @@ const RESOURCE_KEYS = ['name', 'path', 'description', 'service', 'database', 'fi
 const ENDPOINTS = ['create', 'list', 'get', 'update', 'delete'];
 
 export const RESOURCE_HINT =
-  "A field is written as in a data type, then what it is besides: unique, ref=<table>, on-delete=cascade (set-null, restrict, no-action), default=<value>, filter (the list can be filtered by it), fixed (an update cannot change it), readonly (the service sets it) or computed (in the answer, no column): 'authorId:STRING ref=authors filter', 'state:ArticleState default=draft readonly'.";
+  "A field is written as in a data type, then what it is besides: unique, ref=<table>, on-delete=cascade (set-null, restrict, no-action), default=<value>, from=<old name> (a new name that keeps the rows), filter (the list can be filtered by it), fixed (an update cannot change it), readonly (the service sets it) or computed (in the answer, no column): 'authorId:STRING ref=authors filter', 'state:ArticleState default=draft readonly'.";
 
 const refuse = (message: string, hint = RESOURCE_HINT): CliError => new CliError('usage', message, hint);
 
@@ -53,7 +53,7 @@ export function buildSingular(name: string): string {
 const FLAGS = ['unique', 'filter', 'fixed', 'readonly', 'computed'] as const;
 type Flag = (typeof FLAGS)[number];
 
-type Field = { name: string; type: string; optional: boolean; nullable: boolean; rules: string; flags: Set<Flag>; ref?: string; onDelete?: string; default?: string };
+type Field = { name: string; type: string; optional: boolean; nullable: boolean; rules: string; flags: Set<Flag>; ref?: string; onDelete?: string; default?: string; from?: string };
 
 const formatRules = (rules: [string, string | undefined][]): string => rules.map(([word, value]) => (value === undefined ? word : `${word}=${value}`)).join(' ');
 
@@ -71,12 +71,13 @@ function readField(value: unknown): Field {
     // on-delete and onDelete, nothing else.
     else if (/^on-?delete$/i.test(word) && given) field.onDelete = given;
     else if (word === 'default' && given !== undefined) field.default = given;
+    else if (word === 'from' && given) field.from = given;
     else rules.push([word, given]);
   }
   if (line.list && !flags.has('computed')) throw refuse(`field ${line.name}: a list is no column`, 'Leave it out of the resource. Store its entries in a table of their own (tables:) and write the data types that hold the list by hand: an entry of the file with the name of a generated one replaces it.');
   if (line.list) field.type = `${line.type}[]`;
   if (field.onDelete && !field.ref) throw refuse(`field ${line.name}: on-delete needs ref=<table>`);
-  if (flags.has('computed') && (field.ref || field.default !== undefined || flags.size > 1)) throw refuse(`field ${line.name}: a computed field has no column, so it takes no other word`);
+  if (flags.has('computed') && (field.ref || field.from || field.default !== undefined || flags.size > 1)) throw refuse(`field ${line.name}: a computed field has no column, so it takes no other word`);
   if (flags.has('readonly') && !field.optional && !field.nullable && field.default === undefined) throw refuse(`field ${line.name}: a readonly field needs a value when the row is made`, `Give it ${pickColumnType(field) === 'timestamptz' ? 'default=now()' : 'default=<value>'}, or ? when it is empty at first: '${line.name}:${line.type} readonly default=${pickColumnType(field) === 'timestamptz' ? 'now()' : '<value>'}', '${line.name}:${line.type}? readonly'.`);
   // An empty text is no id, so it is a broken rule and not an unknown row.
   if (field.ref && !rules.some(([word]) => word.startsWith('min') || word === 'pattern' || word === 'format')) rules.unshift(['min', '1']);
@@ -101,6 +102,7 @@ function buildColumn(field: Field): string {
     ...(field.ref ? [`ref=${field.ref}`] : []),
     ...(field.onDelete ? [`on-delete=${field.onDelete}`] : []),
     ...(field.default === undefined ? [] : [`default=${field.default}`]),
+    ...(field.from === undefined ? [] : [`from=${snake(field.from)}`]),
   ];
   // What may be left out without a default, or be null, is empty then.
   const isNullable = field.nullable || (field.optional && field.default === undefined);

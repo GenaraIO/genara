@@ -13,6 +13,13 @@ export async function renderLocalProject(project: string, options: RenderToFolde
   return renderProjectToFolder(projectId, resolveOptionPaths(options));
 }
 
+/** The files the last render of a local project left in its folder, without the edits made since. */
+export async function renderLastProject(project: string, options: RenderToFolderOptions): Promise<{ rendered?: Record<string, string>; errors: string[] }> {
+  const projectId = await findLocalProjectId(project);
+  const { renderLastSnapshot } = await import('../../../packages/core/src/spec/render');
+  return renderLastSnapshot(projectId, resolveOptionPaths(options));
+}
+
 /** The id of a local project, found by slug or id. */
 export async function findLocalProjectId(project: string): Promise<string> {
   const db = await openLocalDb();

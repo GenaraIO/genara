@@ -1,11 +1,12 @@
 {
   "name": "render-sync",
-  "version": "0.6.0",
+  "version": "0.6.2",
   "description": "Genara extension for the platform: login, link, run, watch, publish.",
   "private": true,
   "type": "module",
   "bin": {
     "genara-conflicts": "dist/bin/conflicts.js",
+    "genara-diff": "dist/bin/diff.js",
     "genara-link": "dist/bin/link.js",
     "genara-login": "dist/bin/login.js",
     "genara-pull": "dist/bin/pull.js",
@@ -34,7 +35,8 @@
       "pull",
       "watch",
       "conflicts",
-      "resolve"
+      "resolve",
+      "diff"
     ],
     "source": "src/main.ts"
   }

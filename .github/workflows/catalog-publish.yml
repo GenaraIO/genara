@@ -5,9 +5,14 @@
 #
 # Two jobs, so the catalog token never meets code of this repository or of its dependencies:
 # - build has no secret and no id-token. It installs, tests and builds every plugin into the body /publish takes
-#   (scripts/build-catalog.ts), and uploads those files as an artifact.
+#   (scripts/build-catalog.ts), tries every new version with the genara on npm (scripts/check-catalog.ts), and uploads
+#   the files of those that work as an artifact.
 # - publish only posts those files with curl. It checks nothing out and installs nothing. Only this job may ask
 #   GitHub for an OIDC token (id-token: write), and it runs only on main (the mode of build).
+#
+# A plugin the newest genara on npm cannot load or render is held back: the others go out, and the run ends red in the
+# job held, which names it. When it needs something new in the command line, approve that on npm first
+# (npm-publish.yml), then start this workflow again.
 #
 # Setup, once: a trusted publisher on registry.genara.io for this repository and this workflow file, ref refs/heads/main,
 # no environment, protected ref required; main is protected by branch protection.
@@ -24,6 +29,9 @@ on:
       - 'plugins/**'
       - 'packages/core/src/plugins/bundle.ts'
       - 'scripts/build-catalog.ts'
+      - 'scripts/check-catalog.ts'
+      - 'scripts/catalog-registry.ts'
+      - 'scripts/catalog-project.yaml'
       - '.github/workflows/catalog-publish.yml'
   workflow_dispatch:
     inputs:
@@ -51,6 +59,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       mode: ${{ steps.mode.outputs.mode }}
+      held: ${{ steps.check.outputs.held }}
     steps:
       - id: mode
         env:
@@ -69,6 +78,11 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.5.0
+
+      # The command line of npm needs it: the check below runs it as people do.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
 
       # The tests of the Python plugins run the code they render: python packages through `uv run --with`, ruff through
       # `uv tool run` (plugins/fastapi/tests/python.ts).
@@ -90,6 +104,14 @@ jobs:
 
       - name: Bundle every plugin
         run: bun scripts/build-catalog.ts dist/catalog
+
+      # Takes the files of the plugins that do not work out of dist/catalog; one line per plugin in held.txt.
+      - name: Try the new versions with the genara on npm
+        id: check
+        run: |
+          set -euo pipefail
+          bun scripts/check-catalog.ts dist/catalog --held held.txt
+          { echo 'held<<END_OF_HELD'; cat held.txt; echo END_OF_HELD; } >> "$GITHUB_OUTPUT"
 
       # Against the public catalog, so no token: an unlisted plugin shows as "would publish".
       - name: Show what would be published
@@ -191,4 +213,24 @@ jobs:
             sleep 60
           done
           echo "::error::the registry still runs the old version after 30 attempts"
+          exit 1
+
+  # Goes red after the others are out, so a plugin that waits is never overlooked.
+  held:
+    needs: [build, publish]
+    if: ${{ !cancelled() && needs.build.outputs.held != '' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Name the plugins held back
+        env:
+          HELD: ${{ needs.build.outputs.held }}
+        run: |
+          while IFS= read -r line; do
+            [ -n "$line" ] || continue
+            echo "::error title=Held back from the catalog::$line"
+            echo "- held back: $line" >> "$GITHUB_STEP_SUMMARY"
+          done <<< "$HELD"
+          hint="The newest genara on npm does not take these plugins. If they need something new in the command line, approve it on npm (npm-publish.yml), then start this workflow again with Run workflow. Re-running only the failed job checks nothing."
+          echo "$hint" | tee -a "$GITHUB_STEP_SUMMARY"
           exit 1

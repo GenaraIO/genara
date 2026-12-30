@@ -1,5 +1,5 @@
 // Exit codes are part of the CLI contract; docs/CLI.md lists the same table.
-export const EXIT = { ok: 0, error: 1, usage: 2, notLoggedIn: 3, conflict: 4, network: 5 } as const;
+export const EXIT = { ok: 0, error: 1, usage: 2, notLoggedIn: 3, conflict: 4, network: 5, wouldChange: 6 } as const;
 
 const USAGE_CODES = new Set(['usage', 'unknown_command', 'unknown_option', 'missing_value', 'no_terminal']);
 

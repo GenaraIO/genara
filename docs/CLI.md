@@ -6,7 +6,7 @@ the way kubectl runs its plugins. Install only the extensions you need:
 | Package | Commands |
 | --- | --- |
 | `@genara-io/cli` | `genara` itself: `help`, `guide`, `version`, `status`, `doctor`, `completion`, `extension list`, and the dispatch to the extensions |
-| `@genara-io/render-sync` | `login`, `logout`, `link`, `pull`, `watch`, `conflicts`, `resolve`: render a project into its folder, local or on the Genara platform |
+| `@genara-io/render-sync` | `login`, `logout`, `link`, `pull`, `diff`, `watch`, `conflicts`, `resolve`: render a project into its folder, local or on the Genara platform |
 | `@genara-io/local-workspace` | `studio`, `init`: the web app and the local database |
 | `@genara-io/model-editor` | `model <noun> <verb>` on the project of the folder: `model services list`, `model endpoints create`, ... (a local project needs local-workspace, a platform project `genara login`) |
 | `@genara-io/plugin-authoring` | `plugin dev`, `plugin publish`, `plugin list`, `plugin show`: plugin authoring |
@@ -82,6 +82,7 @@ genara link --help          # the same
 | 3 | Not signed in, or the token was refused. |
 | 4 | Conflict: your edit and the render changed the same lines; see `genara conflicts`. |
 | 5 | Network or registry not reachable. |
+| 6 | Not an error: `genara pull --dry-run` found something a pull would change. |
 
 ## Errors
 
@@ -270,17 +271,17 @@ genara pull --json
 ```
 
 `--dry-run` shows what the pull would do: each file that would be added, written, deleted or merged, with how many lines
-would change, and each place where your edit and the render would meet. The diffs are in `.genara/dry-run.diff`, the
-warnings in `.genara/dry-run.log`. It writes only these two: no `.rej`, and `.genara/spec.json` stays. The exit code is
-0, also with conflicts. The JSON result has `dryRun` and `diffs` (`path`, `clash`, `diff`) as well.
+would change, and each place where your edit and the render would meet. It writes only its warnings, into
+`.genara/dry-run.log`: no `.rej`, and `.genara/spec.json` stays. The diffs are in the JSON of `--json`. The exit code is
+0 when the files fit the model and 6 when a pull would change something or meet a conflict. The JSON result has `dryRun` and `diffs` (`path`, `clash`, `diff`) as well.
 
 Exit code 4 means that a place is open. One left by an earlier pull keeps every later one in conflict until it is
 resolved. The JSON result has `changed`, `written`, `deleted`, `merged`, `conflicts`, `methods` and `changes`.
 
 `pull` prints one line per file: `new`, or how many lines came and went. The warnings about the model and what the plugins
-said are in `.genara/pull.log`, the changed lines in `.genara/pull.diff`. `pull` points to the log only when it has warnings.
-Each pull writes both anew, and git ignores them. In JSON that is `log`, `diff` (when lines changed) and `changes`, per
-file `path`, `added` and `removed`.
+said are in `.genara/pull.log`; `pull` points to it only when it has warnings. Each pull writes it anew, and git ignores it.
+The changed lines are in the files, `git diff` shows them. In JSON that is `log` and `changes`, per file `path`, `added`
+and `removed`.
 
 ```text
   new       databases/shop/migrations/2_discount/migration.sql
@@ -288,7 +289,6 @@ file `path`, `added` and `removed`.
   merged    services/shop/src/orders/orders.service.ts +4 -1 (your edits kept)
 3 changed
 1 warning to read: .genara/pull.log
-diffs: .genara/pull.diff
 ```
 
 At the end `pull` names the work it leaves to you: the new methods without logic, and those you wrote whose parameters,
@@ -308,9 +308,8 @@ against it, so leave it as the pull wrote it.
 
 `pull` formats each synced code file with the Prettier or Biome that a `package.json` declares.
 The formatter must be installed there. Without a formatter, files stay as rendered.
-`.genara/render/` keeps the unformatted render. The next sync compares against it, so formatting causes no `.rej`.
-It is a cache: genara writes `.genara/.gitignore` with `render/`, `*.log` and `*.diff` when it creates `.genara/`, and the platform sends the
-old render of every file it changes, so a fresh clone without it syncs the same.
+Each pull gets the old render of every file it changes and formats it the same way, so formatting causes no `.rej`.
+Nothing of it is kept in the folder.
 
 To use another formatter, list it in `.genara/project.json`:
 
@@ -335,6 +334,28 @@ The commands run on your machine with your rights. `pull` and `watch` therefore 
 they run them. The answer is stored per machine. A changed list asks again.
 `--yes` allows without a question. Without a terminal or with `--json`, `pull` skips the commands and prints a hint.
 On Windows, `command` must name an `.exe`; a `.cmd` shim such as `npx` does not start without a shell.
+
+### diff
+
+`diff` names what is written by hand: the methods you changed in the files of the render, the files of the render that are
+gone, and your own files with their length. The rest follows from the model.
+
+```
+$ genara diff
+services/library/src/loans/loans.service.ts
+  returnLoan +12 -1
+
+your own files
+  start.sh 12 lines
+
+the changed lines of one: genara diff <file or folder>
+34 files are as Genara wrote them
+```
+
+`genara diff <file or folder>` shows only that, with the changed lines. When the names of a whole project take more than
+300 lines, each folder has one. The code is compared with what the last pull rendered, made again from `.genara/spec.json`
+with the plugins of that time, so a change of the model since then does not show. Nothing is written. What `.gitignore`
+names is left out. `--json` has `edited` (`path`, `added`, `removed`, `methods`), `deleted`, `own` and `same`.
 
 ### conflicts and resolve
 
@@ -517,7 +538,8 @@ genara plugin dev --spec spec.json --once --json   # render once, for agents and
 Every part of a project's model as a command, local or on the platform. The commands are rendered from the REST
 endpoints of `project-service` and `history-service` in the model of Genara OSS (genara/commander): the noun is the last
 part of the path, the verb comes from the endpoint's name. `genara model --help` lists the nouns, `genara model <noun> --help`
-its verbs, and `genara model <noun> <verb> --help` the options.
+its verbs, and `genara model <noun> <verb> --help` the options. In the singular, `genara model endpoint --help` explains how
+a line of that kind is written, without the rest of the language.
 
 ```sh
 genara model projects list
@@ -636,6 +658,25 @@ refers to it, whatever the order in the file. Names work where ids are asked for
 others: the error at the end names every one. `--plan` shows what would be made, connected or deleted and what is there
 already, and writes nothing; whether a thing that is there changes, only applying tells.
 
+Below each entry that was there stands what differs in it, `-` as it was and `+` as it is:
+
+```
+$ genara model apply
+  updated  type BookInput
+    - title:STRING min=1
+    + title:STRING min=1 max=200
+  updated  table loans
+    due_at is now due_date, the rows stay
+2 applied, 21 unchanged
+```
+
+A column with a new name is a new column, and the rows of the old one go. `from=<old name>` says that it is the same:
+`due_date:timestamptz from=due_at`, or `dueDate:DATE from=dueAt` in a resource. The migration then keeps the rows. When one
+column goes and one of the same type comes, apply asks for it; it still helps until the next pull. Afterwards `from=` says
+nothing more and may stay or go.
+
+In `--json` an entry has its `line` when it is new (up to ten entries), else `differences` and `hint`.
+
 When a type, enum, rule set, endpoint, function or event changes or goes, apply names who calls it, directly and behind
 that (`indirect:`). Their code was written against what it was before. `--json` has them under `affected`. Actors are left out.
 
@@ -677,7 +718,7 @@ endpoints:
 - `workloads`: `services` lists the services that run as one process.
 - `tables`: a column is `name:type`, `?` for nullable, then `pk`, `unique`, `ref=<table>` (a foreign key to its primary
   key, or `ref=<table>.<column>`), `on-delete=cascade` (or `set-null`, `restrict`, `no-action`; without it a row that is
-  referred to cannot be deleted, and an optional reference is emptied) or `default=<value>` (SQL; a bare word on a `text` column is quoted). A column as an object takes the same words as keys.
+  referred to cannot be deleted, and an optional reference is emptied) `default=<value>` (SQL; a bare word on a `text` column is quoted) or `from=<old name>`. A column as an object takes the same words as keys.
 - `data-types`: a field is `name:TYPE`, `[]` for a list, `?` for optional, then rules: `min` and `max` (the length of a
   text, the value of a number, the items of a list), `format=email`, `nullable`, `pattern=…` as the last one, and the
   constraints of `genara model schema fields`. An unknown rule is refused. The line says all of the field: a rule,
@@ -704,7 +745,7 @@ resources:
 
 - It gives `ArticleInput`, `ArticleUpdate`, `Article`, `ArticleFilter` (for a filter or a page) and `ArticlePage`, and the endpoints `create article`,
   `list articles`, `get article`, `update article` (PATCH) and `delete article`. `without: [update]` leaves some out.
-- A field is one of a data type, followed by `unique`, `ref=<table>`, `on-delete=…`, `default=<value>`, `filter` (the list can
+- A field is one of a data type, followed by `unique`, `ref=<table>`, `on-delete=…`, `default=<value>`, `from=<old name>`, `filter` (the list can
   be filtered by it), `fixed` (an update cannot change it), `readonly` (the service sets it) or `computed` (in the answer, no
   column). A `pattern=` comes last. A list is no column: give it a table of its own.
 - The list answers an array; with `list: page` it answers `{ items, total }` and takes `limit` and `offset`.

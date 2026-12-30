@@ -10,7 +10,7 @@ const isEntry = (value: unknown): value is Entry => typeof value === 'object' &&
 const refuse = (message: string, hint: string): CliError => new CliError('usage', message, hint);
 
 export const FIELD_HINT = "Write name:TYPE, [] for a list, ? for optional, then the rules: 'title:STRING min=1 max=100', 'email:STRING format=email', 'tags:STRING[]?', 'isbn:STRING pattern=^\\d{10}$' (pattern last).";
-export const COLUMN_HINT = `Write name:type, ? for nullable, then pk, unique, ref=<table>, on-delete=cascade or default=<value>: 'id:uuid pk', 'email:text unique', 'note:text?', 'book_id:uuid ref=books'. Types: ${COLUMN_TYPES.join(', ')}.`;
+export const COLUMN_HINT = `Write name:type, ? for nullable, then pk, unique, ref=<table>, on-delete=cascade, default=<value> or from=<old name> for a new name that keeps the rows: 'id:uuid pk', 'email:text unique', 'note:text?', 'book_id:uuid ref=books'. Types: ${COLUMN_TYPES.join(', ')}.`;
 export const RESPONSE_HINT = "Write the status and the data type: '201 Book', '200 Book[]' for a list, 204 for no body.";
 
 // name:TYPE with ? after the name or the end and [] after the type, then the words after a space.
@@ -29,7 +29,7 @@ export function parseLine(text: string): Parsed | null {
 }
 
 // A rule behind a pattern: a word with a value anywhere, one without a value at the end. `^a b$` holds none.
-const RULE_AFTER_PATTERN = /\s(?:(min|max|format|ref|default|on-?delete|minLength|maxLength|minimum|maximum|minItems|maxItems|startsWith|endsWith|includes)=\S*|(unique|nullable|filter|fixed|readonly|computed|uniqueItems)$)/i;
+const RULE_AFTER_PATTERN = /\s(?:(min|max|format|ref|from|default|on-?delete|minLength|maxLength|minimum|maximum|minItems|maxItems|startsWith|endsWith|includes)=\S*|(unique|nullable|filter|fixed|readonly|computed|uniqueItems)$)/i;
 
 function readPattern(pattern: string): string {
   const rule = RULE_AFTER_PATTERN.exec(pattern)?.[0].trim();
@@ -114,7 +114,8 @@ export function expandField(value: unknown): unknown {
   const line = parseLine(value);
   if (!line) throw refuse(`the field "${value}" is neither name:TYPE nor an object`, FIELD_HINT);
   const type = readFieldType(line.type);
-  const rules = splitRules(line.rules);
+  // A field holds no rows, so its old name says nothing here; a line for a table and a type may carry it all the same.
+  const rules = splitRules(line.rules).filter(([word, old]) => word !== 'from' || !old);
   const given = rules.filter(([word]) => word !== 'nullable');
   return {
     name: line.name,
@@ -145,7 +146,7 @@ function refuseUnknown(what: string, value: Entry, known: string[], note = ''): 
   if (unknown.length > 0) throw refuse(`${what}: unknown key ${unknown.join(', ')}`, `The keys: ${known.join(', ')}.${note}`);
 }
 
-type ReadColumn = { column: Entry; unique: boolean; ref?: string; onDelete?: string };
+type ReadColumn = { column: Entry; unique: boolean; ref?: string; onDelete?: string; from?: string };
 
 const ON_DELETE: Record<string, string> = { cascade: 'Cascade', restrict: 'Restrict', noaction: 'NoAction', setnull: 'SetNull' };
 
@@ -159,12 +160,12 @@ function readOnDelete(column: string, value: unknown): string {
 
 function readColumn(value: unknown): ReadColumn {
   if (isEntry(value)) {
-    const { unique, ref, references, pk, onDelete, ...column } = value;
+    const { unique, ref, references, pk, onDelete, from, ...column } = value;
     const target = ref ?? references;
     const unknown = Object.keys(column).filter((key) => !COLUMN_KEYS.includes(key));
     if (unknown.length > 0) throw refuse(`column ${String(value.name)}: ${unknown.join(', ')} is no field of a column`, `The fields: ${COLUMN_KEYS.join(', ')}, unique, ref. ${COLUMN_HINT}`);
     if (typeof column.type === 'string') column.type = COLUMN_TYPE_WORDS[column.type] ?? column.type;
-    return { column: pk === true ? { ...column, primaryKey: true } : column, unique: unique === true, ...(typeof target === 'string' ? { ref: target } : {}), ...(onDelete === undefined ? {} : { onDelete: readOnDelete(String(value.name), onDelete) }) };
+    return { column: pk === true ? { ...column, primaryKey: true } : column, unique: unique === true, ...(typeof target === 'string' ? { ref: target } : {}), ...(onDelete === undefined ? {} : { onDelete: readOnDelete(String(value.name), onDelete) }), ...(typeof from === 'string' ? { from: snake(from) } : {}) };
   }
   const line = typeof value === 'string' ? parseLine(value) : null;
   if (!line || line.list) throw refuse(`the column "${typeof value === 'string' ? value : JSON.stringify(value)}" is neither name:type nor an object`, COLUMN_HINT);
@@ -174,6 +175,7 @@ function readColumn(value: unknown): ReadColumn {
     else if (word === 'nullable' && given === undefined) read.column.nullable = true;
     else if (word === 'unique' && given === undefined) read.unique = true;
     else if (word === 'ref' && given) read.ref = given;
+    else if (word === 'from' && given) read.from = snake(given);
     // on-delete and onDelete, nothing else.
     else if (/^on-?delete$/i.test(word) && given) read.onDelete = readOnDelete(line.name, given);
     else if (word === 'default' && given !== undefined) read.column.default = given;
@@ -217,7 +219,8 @@ function findTable(tables: TableRow[], key: string): TableRow {
   throw refuse(`no table ${key} to refer to`, names.length > 0 ? `${known} Create ${key} first.` : `Create the table ${key} first, then the one that refers to it.`);
 }
 
-const idIn = (columns: { id?: unknown; name?: unknown }[], key: unknown): unknown => (columns.some((column) => column.id === key) ? key : (columns.find((column) => column.name === key)?.id ?? key));
+/** The id a name means; what is no name is an id already. The name first: the old name of a column may still be its id. */
+const idIn = (columns: { id?: unknown; name?: unknown }[], key: unknown): unknown => columns.find((column) => column.name === key)?.id ?? key;
 
 /** The tables a table refers to, by name or id: its refs and the targets of its foreign keys. */
 export function namedTables(body: unknown): string[] {
@@ -243,10 +246,41 @@ export function withoutRefs(body: Entry): Entry {
 }
 
 /**
+ * The id of each column. A stored one is found by its name, a renamed one (`from=`) by its old name: the id stays, and
+ * with it the rows. An old name an earlier apply dropped is found in the table of the last pull, as long as the new one is
+ * not pulled yet. A `from=` that has done its work says nothing more.
+ */
+function pickColumnIds(table: string, columns: ReadColumn[], stored: TableRow | undefined, pulled: TableRow | undefined): string[] {
+  const findId = (row: TableRow | undefined, name: unknown): string | undefined => row?.columns?.find((column) => column.name === name)?.id;
+  const names = new Set(columns.map(({ column }) => column.name));
+  const taken = new Set<string>();
+  const known = columns.map(({ column, from }) => {
+    const own = findId(stored, column.name);
+    const isPulled = own !== undefined && pulled?.columns?.some(({ id }) => id === own) === true;
+    if (from === undefined || isPulled || (own !== undefined && !pulled)) return own;
+    const old = findId(stored, from) ?? findId(pulled, from);
+    if (old !== undefined && names.has(from)) throw refuse(`column ${String(column.name)}: from=${from}, but ${table} still lists ${from}`, `Take ${from} out: it is ${String(column.name)} from now on. For a second column leave from= out.`);
+    return old ?? own;
+  });
+  for (const id of known) {
+    if (id === undefined) continue;
+    if (taken.has(id)) throw refuse(`two columns of ${table} come from the same one`, 'A column has one new name: leave from= out of the other.');
+    taken.add(id);
+  }
+  return columns.map(({ column }, index) => {
+    let id = known[index] ?? String(column.name);
+    // The name may still be the id of the column that had it before.
+    for (let count = 2; known[index] === undefined && taken.has(id); count += 1) id = `${String(column.name)}_${count}`;
+    taken.add(id);
+    return id;
+  });
+}
+
+/**
  * A table for the API. A column without an id keeps the id of the stored column of its name, else its name is its id.
  * `ref` becomes a foreign key, `unique` an index; foreignKeys and indexes may name tables and columns instead of ids.
  */
-export function expandTable(body: Entry, tables: TableRow[], stored?: TableRow): Entry {
+export function expandTable(body: Entry, tables: TableRow[], stored?: TableRow, pulled?: TableRow): Entry {
   const next = { ...body };
   let columns: Entry[] = (stored?.columns ?? []) as Entry[];
   let unique: string[] = [];
@@ -256,7 +290,8 @@ export function expandTable(body: Entry, tables: TableRow[], stored?: TableRow):
     if (renamed.length > 0) throw refuse(`column names are lower case with underscores: ${renamed.map((name) => `${snake(name)} instead of ${name}`).join(', ')}`, 'Only columns are written this way; fields of data types and paths keep their camelCase names.');
     const invalid = read.find(({ column }) => typeof column.type === 'string' && !(COLUMN_TYPES as readonly string[]).includes(column.type));
     if (invalid) throw refuse(`column ${String(invalid.column.name)}: unknown type "${String(invalid.column.type)}"`, COLUMN_HINT);
-    columns = read.map(({ column }) => ({ id: stored?.columns?.find((own) => own.name === column.name)?.id ?? column.name, ...writeDefault(column) }));
+    const ids = pickColumnIds(String(body.name ?? stored?.name ?? 'the table'), read, stored, pulled);
+    columns = read.map(({ column }, index) => ({ id: ids[index], ...writeDefault(column) }));
     next.columns = columns;
     const refs = read.flatMap(({ column, ref, onDelete }) => {
       if (!ref && onDelete) throw refuse(`column ${String(column.name)}: on-delete needs ref=<table>`, COLUMN_HINT);
@@ -344,8 +379,8 @@ const WRITES = new Set(['POST', 'PUT', 'PATCH']);
 // /project-service/<project>/<resource>[/<id>], and the endpoints of a service.
 const WRITTEN = /^(\/project-service\/[^/]+)\/(?:services\/[^/]+\/(endpoints)|(data-types|tables|enums))(?:\/([^/]+))?$/;
 
-/** The request with the short forms of its body written out; `list` answers the tables a table refers to. */
-export async function expandShortForms<T extends { method: string; path: string; body?: unknown }>(request: T, list: (path: string) => Promise<unknown>): Promise<T> {
+/** The request with the short forms of its body written out; `list` answers the tables a table refers to, `readPulled` a table as the last pull had it. */
+export async function expandShortForms<T extends { method: string; path: string; body?: unknown }>(request: T, list: (path: string) => Promise<unknown>, readPulled: (tableId: string) => TableRow | undefined = () => undefined): Promise<T> {
   const match = WRITES.has(request.method) ? WRITTEN.exec(request.path) : null;
   if (!match || !isEntry(request.body)) return request;
   const [, base, endpoints, resource, id] = match;
@@ -360,5 +395,6 @@ export async function expandShortForms<T extends { method: string; path: string;
   const answer = id !== undefined || namedTables(request.body).length > 0 ? await list(`${base}/tables`) : [];
   const tables = (Array.isArray(answer) ? answer : ((answer as { data?: unknown } | null)?.data ?? [])) as TableRow[];
   const key = id === undefined ? undefined : decodeURIComponent(id);
-  return { ...request, body: expandTable(request.body, tables, tables.find((row) => row.id === key || row.name === key)) };
+  const stored = tables.find((row) => row.id === key || row.name === key);
+  return { ...request, body: expandTable(request.body, tables, stored, stored && readPulled(stored.id)) };
 }

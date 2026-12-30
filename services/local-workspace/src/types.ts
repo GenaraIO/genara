@@ -50,6 +50,8 @@ export interface StudioRenderProjectArgs {
   project?: string;
   /** show what would change and write nothing */
   plan?: boolean;
+  /** answer with the files as the last render left them, for genara diff; nothing is written */
+  rendered?: boolean;
   /** directory with one folder per plugin */
   plugins?: string;
   /** limit the render to these service ids */

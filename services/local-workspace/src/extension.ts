@@ -15,7 +15,7 @@ import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
 import { serveApiLines } from './local-api';
 import { backendOf, findProjectRoot, readCredentials, readProjectState, requireCredentials, type Credentials } from '../../../packages/core/src/config';
 import { DEFAULT_API_BASE, fetchProject } from '../../../packages/cli-kit/src/platform';
-import { findLocalProjectId, importLocalProject, initLocalProject, prepareFolderProject, renderLocalProject } from './local-project';
+import { findLocalProjectId, importLocalProject, initLocalProject, prepareFolderProject, renderLastProject, renderLocalProject } from './local-project';
 import { watchProjectChanges } from '../../../packages/core/src/sync/changes';
 import { formatMoved, moveProject, planMove, type MovePlan } from './move';
 import { findAppDir, findBuiltServer, findNodeBinary, linkExternals, useBuiltApp } from './server-process';
@@ -247,6 +247,12 @@ export async function runRenderProject(flags: Flags): Promise<void> {
   const project = readFlag(flags, 'project');
   if (!project) throw new CliError('usage', 'studio render-project needs --project <slug>');
   const options = { pluginsDir: readFlag(flags, 'plugins'), services: readList(flags, 'services'), dryRun: flags.plan === true };
+  if (flags.rendered === true) {
+    const last = await renderLastProject(project, options);
+    printOutput(flags, last, Object.keys(last.rendered ?? {}));
+    if (last.errors.length > 0) throw buildRenderError(last, { quiet: flags.quiet === true });
+    return;
+  }
   const result = putWarningsFirst(await renderLocalProject(project, options));
   printOutput(flags, result, [...formatWarnings(result.warnings), `folder: ${result.folder}`, ...formatSyncResult(result)]);
   if (!result.ok) throw buildRenderError(result, { quiet: flags.quiet === true });

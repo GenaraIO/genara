@@ -1,5 +1,5 @@
 import { CommanderError, type Command } from 'commander';
-import { BACKENDS, backendOf, findProjectRoot, readProjectState, requireCredentials, type Backend, type Credentials, type ProjectState } from '../../../packages/core/src/config';
+import { BACKENDS, backendOf, findProjectRoot, STATE_DIR, readProjectState, requireCredentials, type Backend, type Credentials, type ProjectState } from '../../../packages/core/src/config';
 import { CliError } from '../../../packages/core/src/errors';
 import { callPlatformProjectApi, completeProjects, fetchProjects, type ProjectSummary } from '../../../packages/cli-kit/src/platform';
 import { openLocalApi, type ResourceLink } from '../../../packages/cli-kit/src/studio-link';
@@ -8,13 +8,15 @@ import { nameOwners, unnamedOwners } from './owners.js';
 import { answersProjects, joinSlugs, readSlugs } from './slugs.js';
 import { setDefaultTransport, setPrinter, type ApiRequest } from './transport.js';
 import { sendWithNames } from '../../../packages/cli-kit/src/names';
-import { expandShortForms } from '../../../packages/cli-kit/src/short-forms';
+import { expandShortForms, type TableRow } from '../../../packages/cli-kit/src/short-forms';
 import { deleteAskingFirst } from '../../../packages/cli-kit/src/cascade';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { applyModel, type ApplyChange, type ModelFile } from './apply.js';
+import { describeChanges, type ChangedRow } from './changed-lines.js';
 import { explainLanguage } from './language.js';
 import { readAffected, readTracer } from './impact.js';
-import { FILE_EXAMPLE } from './lines.js';
+import { buildNames, FILE_EXAMPLE, NAMED_LISTS, nameKind, type Entry } from './lines.js';
 import { groupBy, SINGLE_LINES } from '../../../packages/cli-kit/src/group-lines';
 import { commandFor } from './program.js';
 import { call, print } from './transport.js';
@@ -103,18 +105,54 @@ export function setup(program: Command): void {
       say: (line) => process.stderr.write(`${line}\n`),
     });
   const list = (path: string): Promise<unknown> => send({ method: 'GET', path });
-  setDefaultTransport(async (request) => sendWithNames(await expandShortForms(request, list), list, cascade));
+  setDefaultTransport(async (request) => sendWithNames(await expandShortForms(request, list, readPulledTable), list, cascade));
 }
 
 const DONE = { create: 'created', update: 'updated', connect: 'connected', disconnect: 'disconnected', delete: 'deleted', unchanged: 'unchanged' } as const;
 
-/** What an apply did as lines: one per entry, or for many one per kind with all their names. */
+/** A table as the last pull had it: its columns are what the database of the code holds. */
+function readPulledTable(tableId: string): TableRow | undefined {
+  const root = findProjectRoot(process.cwd());
+  if (!root) return undefined;
+  try {
+    const spec = JSON.parse(readFileSync(path.join(root, STATE_DIR, 'spec.json'), 'utf8')) as { tables?: Record<string, TableRow> };
+    return spec.tables?.[tableId];
+  } catch {
+    // Nothing is pulled yet.
+    return undefined;
+  }
+}
+
+/** Its name in the words of the model; a connection says by its ends what it is. */
+const nameChange = ({ resource, name }: ApplyChange): string => (resource === 'connections' ? name : `${nameKind(resource)} ${name}`);
+
+const formatDetails = ({ differences = [], hint }: ApplyChange): string[] => [...differences, ...(hint ? [hint] : [])].map((line) => `    ${line}`);
+
+/** What an apply did as lines: one per entry, or for many one per kind with all their names; below an entry what differs in it. */
 export function formatChanges(changes: ApplyChange[], isPlan = false): string[] {
   // A plan writes nothing, so it cannot tell an entry that stays the same from one that changes.
-  const wordOf = ({ action }: ApplyChange): string => (!isPlan ? DONE[action] : action === 'update' ? 'there already' : `would ${action}`).padEnd(14);
-  const removed = changes.flatMap((change) => (change.removed ?? []).map((part) => `  ${'removed'.padEnd(14)} ${change.name}: ${part}, which the file does not list`));
-  if (changes.length <= SINGLE_LINES) return [...changes.map((change) => `  ${wordOf(change)} ${change.resource} ${change.name}`), ...removed];
-  return [...[...groupBy(changes, (change) => `  ${wordOf(change)} ${change.resource}`)].map(([head, group]) => `${head} ${group.map((change) => change.name).join(', ')}`), ...removed];
+  const pickWord = ({ action }: ApplyChange): string => (!isPlan ? DONE[action] : action === 'update' ? 'there already' : `would ${action}`);
+  const width = Math.max(0, ...changes.map((change) => pickWord(change).length));
+  const buildHead = (change: ApplyChange, text: string): string => `  ${pickWord(change).padEnd(width)}  ${text}`;
+  const isMany = changes.length > SINGLE_LINES;
+  return [...groupBy(changes, (change) => `${change.action} ${change.resource}`).values()].flatMap((group) => {
+    const single = group.filter((change) => !isMany || group.length === 1 || formatDetails(change).length > 0);
+    const named = group.filter((change) => !single.includes(change));
+    return [
+      ...(named.length > 0 ? [buildHead(named[0]!, `${named[0]!.resource === 'connections' ? '' : `${nameKind(named[0]!.resource)} `}${named.map(({ name }) => name).join(', ')}`)] : []),
+      ...single.flatMap((change) => [buildHead(change, change.line ?? nameChange(change)), ...formatDetails(change)]),
+    ];
+  });
+}
+
+/** Says of each change what it did; the entries it cannot read back stay without. */
+async function explainChanges(rows: ReadonlyMap<ApplyChange, ChangedRow>, project: string): Promise<void> {
+  if (rows.size === 0) return;
+  const read = async (list: string): Promise<[string, Entry[]]> => {
+    const answer = await call({ method: 'GET', path: `/project-service/${encodeURIComponent(project)}/${list}` }).catch(() => []);
+    return [list, (Array.isArray(answer) ? answer : ((answer as { data?: Entry[] } | null)?.data ?? [])) as Entry[]];
+  };
+  describeChanges(rows, buildNames(Object.fromEntries(await Promise.all(NAMED_LISTS.map(read)))), readPulledTable);
 }
 
 /** The callers of what changed, some of them when there are many: their code was written against what it was before. */
@@ -131,7 +169,9 @@ export const formatAffected = (lines: string[], isPlan = false): string[] =>
 export async function applyAndPrint(model: ModelFile, project: string, plan: boolean): Promise<void> {
   const ids = new Map<ApplyChange, string>();
   const before = model.delete?.length ? await readTracer(project) : undefined;
-  const changes = await applyModel(model, project, call, { plan, ids });
+  const rows = new Map<ApplyChange, ChangedRow>();
+  const changes = await applyModel(model, project, call, { plan, ids, rows });
+  await explainChanges(rows, project);
   const { affected, lines: calling } = await readAffected(changes, ids, project, before);
   if (currentFlags().json) return print({ plan, changes, affected });
   const written = changes.filter((change) => change.action !== 'unchanged');
@@ -219,11 +259,11 @@ Example shop.yaml, with every part by itself:
     - {name: delete order, method: DELETE, path: '/orders/:id', response: 204}
 
   resources  name in the singular; path, unique: [a, b], list: page ({items, total}; else an array), without: [update, delete]
-             a field is one of a data type, then: unique, ref=<table>, on-delete=cascade|set-null|restrict|no-action, default=, filter (in the query of the
+             a field is one of a data type, then: unique, ref=<table>, on-delete=cascade|set-null|restrict|no-action, default=, from=<old name>, filter (in the query of the
              list), fixed (no update of it), readonly (the service sets it), computed (in the answer, no column)
              an entry of the file with the name of a generated one replaces it
   databases  services: the services that read and write it
-  tables     a column is name:type, ? for nullable, then pk, unique, ref=<table> or default=<value>
+  tables     a column is name:type, ? for nullable, then pk, unique, ref=<table>, default=<value> or from=<old name>, whose rows it keeps
              types: text, uuid, integer, bigint, boolean, decimal, float8, timestamptz, date, jsonb, bytea
              a table with columns has the indexes and references the file lists: one taken out of it is removed
   data-types a field is name:TYPE, [] for a list, ? for optional, then rules: min=1 max=100 format=email pattern=^\\d+$

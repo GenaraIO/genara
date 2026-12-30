@@ -155,7 +155,7 @@ describe('project state', () => {
 });
 
 describe('the .genara folder of a project', () => {
-  it('comes with a .gitignore for the render copies, and keeps one that is there', async () => {
+  it('comes with a .gitignore for the logs, and keeps one that is there', async () => {
     const { mkdtempSync, readFileSync, writeFileSync: write, existsSync: exists } = await import('node:fs');
     const { tmpdir } = await import('node:os');
     const { join } = await import('node:path');
@@ -164,7 +164,7 @@ describe('the .genara folder of a project', () => {
 
     const linked = mkdtempSync(join(tmpdir(), 'genara-state-'));
     writeProjectState(linked, { projectId: 'p1' });
-    expect(readFileSync(join(linked, '.genara', '.gitignore'), 'utf8')).toContain('\nrender/\n');
+    expect(readFileSync(join(linked, '.genara', '.gitignore'), 'utf8')).toContain('\n*.log\n');
 
     const own = mkdtempSync(join(tmpdir(), 'genara-state-'));
     ensureStateDir(own);
@@ -176,7 +176,7 @@ describe('the .genara folder of a project', () => {
     const store = new DiskStore(synced);
     store.write('src/app.ts', 'x');
     expect(exists(join(synced, '.genara'))).toBe(false);
-    store.write('.genara/render/src/app.ts', 'x');
-    expect(readFileSync(join(synced, '.genara', '.gitignore'), 'utf8')).toContain('render/');
+    store.write('.genara/spec.json', '{}');
+    expect(readFileSync(join(synced, '.genara', '.gitignore'), 'utf8')).toContain('*.log');
   });
 });

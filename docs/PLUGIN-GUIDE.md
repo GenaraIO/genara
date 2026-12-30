@@ -232,6 +232,8 @@ Work from top to bottom. Stop at the first "no" and fix it.
 4. [ ] You started a rendered app, not only read its files.
 5. [ ] The rendered project holds nothing a person has to take out.
 6. [ ] Publish a plugin before the ones that depend on it.
+7. [ ] Does the genara on npm render it? The catalog job tries every new version (`scripts/check-catalog.ts`) and holds back
+   one that fails. A plugin that needs a new manifest field waits until the command line that knows it is on npm.
 
 ## When something is broken
 
@@ -241,6 +243,7 @@ Work from top to bottom. Stop at the first "no" and fix it.
 | `touched … outside its ownedPaths` | Add the path to `ownedPaths` and raise the version |
 | A range does not hold | Raise the range in the plugin that names it, not the version of the other one |
 | 409 while publishing | The version is taken, or a patch changed the bundle. Raise the minor |
+| The catalog job names a plugin as held back | Approve the new command line on npm. Then start the workflow again from the beginning |
 | A published version is broken | Set the project back to the version before. Then publish a higher one. The broken one stays as it is |
 | Every call gets 401 | Compare `iss` with `AUTH_ISSUER` letter by letter, then `aud` with the name of the app |
 | A call gets 403 | The model has no connection from this caller. Add it there, not in the code |

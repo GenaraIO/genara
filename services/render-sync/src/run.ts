@@ -1,19 +1,19 @@
 import { CONFLICT_HINT, DiskStore, OverlayStore, syncFolder, type FileChange, type FileDiff, type OpenMethods } from '@genara-io/sync';
 import { fetchSync } from '../../../packages/cli-kit/src/platform';
-import { CliError } from '../../../packages/core/src/errors';
+import { CliError, EXIT } from '../../../packages/core/src/errors';
 import { backendOf, findProjectRoot, requireCredentials, requirePlatformProject, requireProjectState } from '../../../packages/core/src/config';
 import { formatWarnings, putWarningsFirst } from '../../../packages/core/src/sync/render';
 import type { PluginWarning } from '../../../packages/core/src/plugins/plugin-warnings';
-import { DRY_RUN_FILES, PULL_FILES, writePullFiles, type PullFiles } from './pull-log';
+import { DRY_RUN_LOG, PULL_LOG, writePullLog } from './pull-log';
 import { runStudioJson } from '../../../packages/cli-kit/src/studio-link';
 import { formatPaths } from '../../../packages/cli-kit/src/group-lines';
 import { buildRenderError } from '../../../packages/cli-kit/src/render-output';
 import { allowFormatCommands, formatHints, readFormatSetup, type FormatCommand } from '../../../packages/core/src/sync/formatter';
 
-export type RunOutcome = { changed: number; written: string[]; deleted: string[]; merged: string[]; conflicts: string[]; methods?: OpenMethods[]; changes?: Omit<FileChange, 'diff'>[]; log?: string; diff?: string; dryRun?: true; diffs?: FileDiff[] };
+export type RunOutcome = { changed: number; written: string[]; deleted: string[]; merged: string[]; conflicts: string[]; methods?: OpenMethods[]; changes?: Omit<FileChange, 'diff'>[]; log?: string; dryRun?: true; diffs?: FileDiff[] };
 
 export type PullOptions = {
-  /** Says what the pull would change, and writes nothing but its log and its diffs. */
+  /** Says what the pull would change, and writes nothing but its log. */
   dryRun?: boolean;
 };
 
@@ -42,9 +42,9 @@ export function listNextSteps(methods: OpenMethods[], written: string[]): string
 /** How many lines came and went in a file, ` +5 -1`; nothing for a file that is new. */
 const formatCounts = (change?: FileChange): string => (change ? `${change.added ? ` +${change.added}` : ''}${change.removed ? ` -${change.removed}` : ''}` : '');
 
-/** The JSON of a pull: the diffs of the changes stay in the log. */
-const buildOutcome = ({ written, deleted, merged, conflicts, methods = [], changes = [] }: Applied, { log, diff }: PullFiles, hasDiff = changes.length > 0): RunOutcome =>
-  ({ changed: written.length + deleted.length, written, deleted, merged, conflicts, methods, changes: changes.map(({ path, added, removed }) => ({ path, added, removed })), log, ...(hasDiff ? { diff } : {}) });
+/** The JSON of a pull: how many lines changed, not which; those are in the files. */
+const buildOutcome = ({ written, deleted, merged, conflicts, methods = [], changes = [] }: Applied, log: string): RunOutcome =>
+  ({ changed: written.length + deleted.length, written, deleted, merged, conflicts, methods, changes: changes.map(({ path, added, removed }) => ({ path, added, removed })), log });
 
 /** The written files that are not listed as merged: the new ones, and the others with how many lines changed. */
 function sortWritten(result: Applied): { fresh: string[]; edited: string[]; countOf: (path: string) => string } {
@@ -71,12 +71,12 @@ export function printOutcome(root: string, result: Applied, said: Said = {}): Ru
   const changed = result.written.length + result.deleted.length;
   console.log(`${changed || 'nothing'} changed${result.conflicts.length ? `, ${result.conflicts.length} conflict(s)` : ''}`);
   if (result.conflicts.length > 0) console.log(CONFLICT_HINT);
-  for (const line of writePullFiles(root, PULL_FILES, said, result.changes ?? [])) console.log(line);
+  for (const line of writePullLog(root, PULL_LOG, said)) console.log(line);
   for (const line of [...(said.hints ?? []), ...listNextSteps(result.methods ?? [], result.written)]) console.log(line);
-  return buildOutcome(result, PULL_FILES);
+  return buildOutcome(result, PULL_LOG);
 }
 
-/** The lines of a dry run: each file and what would happen to it, the count, and where the diffs are. */
+/** The lines of a dry run: each file and what would happen to it, then the count. The diffs, in no file yet, are in the JSON. */
 export function printPlan(root: string, result: Applied, diffs: FileDiff[], said: Said = {}): RunOutcome {
   const { deleted, merged, conflicts } = result;
   const clashes = new Set(diffs.filter((entry) => entry.clash).map((entry) => entry.path));
@@ -88,8 +88,8 @@ export function printPlan(root: string, result: Applied, diffs: FileDiff[], said
   for (const path of conflicts) console.log(clashes.has(path) ? `  would conflict  ${path} (your version would stay)` : `  conflict        ${path} (open since an earlier pull, see ${path}.rej)`);
   const changed = result.written.length + deleted.length;
   console.log(`${changed || 'nothing'} would change${conflicts.length ? `, ${conflicts.length} conflict(s)` : ''} (--dry-run)`);
-  for (const line of [...writePullFiles(root, DRY_RUN_FILES, said, diffs), ...(said.hints ?? [])]) console.log(line);
-  return { ...buildOutcome(result, DRY_RUN_FILES, diffs.length > 0), dryRun: true, diffs };
+  for (const line of [...writePullLog(root, DRY_RUN_LOG, said), ...(said.hints ?? [])]) console.log(line);
+  return { ...buildOutcome(result, DRY_RUN_LOG), dryRun: true, diffs };
 }
 
 // A new SQL migration of any plugin, and one line of the block it opens with when it loses data (the form of Prisma).
@@ -162,6 +162,9 @@ export async function confirmFormatCommands(root: string, ask?: (commands: Forma
   if (setup.allowed || !ask) return;
   if (await ask(setup.declared)) allowFormatCommands(setup.declared);
 }
+
+/** The exit code of a dry run: whether a pull would change something, without reading its lines. */
+export const pickPlanExit = ({ changed, conflicts }: RunOutcome): number => (changed + conflicts.length > 0 ? EXIT.wouldChange : EXIT.ok);
 
 /** Conflicts stay as `.rej` files; the run then ends with the conflict exit code. */
 export function assertNoConflicts(outcome: RunOutcome): void {

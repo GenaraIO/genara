@@ -1,0 +1,41 @@
+# The project scripts/check-catalog.ts renders every new plugin with: one of each kind of element. The genara on npm reads it.
+add:
+  - service orders /
+  - service billing /billing
+  - database shop relational
+  - database documents collection
+  - enum OrderState open paid
+  - type Payment amount:INTEGER min=1  method:STRING  tags:STRING[]?
+  - endpoint billing POST /payments body=Payment 200 Payment
+  - function billing remindPayer input=Payment
+  - event orderPaid Payment
+  - cron nightly '0 3 * * *'
+  - actor admin
+  - tool carrier
+  - variable CARRIER_KEY secret
+databases:
+  - {name: sessions, kind: keyvalue}
+  - {name: embeddings, kind: vector}
+resources:
+  - name: customer
+    service: orders
+    database: shop
+    fields:
+      - name:STRING min=1
+      - email:STRING unique format=email
+  - name: order
+    service: orders
+    database: shop
+    fields:
+      - customerId:STRING ref=customers filter
+      - state:OrderState default=open readonly
+      - note:STRING? max=200
+connect:
+  - World orders
+  - admin billing
+  - orders shop
+  - billing documents
+  - POST /payments orderPaid
+  - orderPaid remindPayer
+  - nightly remindPayer
+  - POST /payments carrier

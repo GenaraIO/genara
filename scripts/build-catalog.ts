@@ -1,5 +1,5 @@
 // Builds every catalog plugin under plugins/ into the body the registry's /publish takes, one file per plugin:
-//   bun scripts/build-catalog.ts [out-dir]   (default dist/catalog)
+//   bun scripts/build-catalog.ts [out-dir] [plugins-dir]   (default dist/catalog and plugins)
 // The upload is a separate step (.github/workflows/catalog-publish.yml): the job that holds the registry token runs
 // no code of this repository and installs nothing, it only posts these files.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -9,12 +9,13 @@ import { readPluginIcons } from '../packages/core/src/plugins/icons';
 
 const root = path.resolve(import.meta.dir, '..');
 const out = path.resolve(process.argv[2] ?? path.join(root, 'dist', 'catalog'));
+const pluginsDir = path.resolve(process.argv[3] ?? path.join(root, 'plugins'));
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 const failed: string[] = [];
 // The plugins as `genara plugin publish --scan plugins` finds them: each folder with a plugin.json genara accepts.
-const scan = scanPluginDirs(path.join(root, 'plugins'));
+const scan = scanPluginDirs(pluginsDir);
 for (const { dir, reason } of scan.skipped) console.warn(`skipped ${path.relative(root, dir)}: ${reason}`);
 for (const dir of scan.plugins) {
   try {

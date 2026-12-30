@@ -209,7 +209,7 @@ export const TYPE_KEYS = [['body', 'bodyDatatypeId'], ['query', 'queryParamDatat
 
 export const KINDS: Kind[] = [
   {
-    word: 'service', resource: 'services', rule: 'name [ path ]', example: 'service orders /',
+    word: 'service', resource: 'services', rule: 'name [ path ]          (* a program with a port of its own, for any number of resources *)', example: 'service orders /',
     read: (words) => given({ name: words.take('name'), baseUrl: words.next() }),
     write: (row) => [String(row.name), ...(row.baseUrl ? [String(row.baseUrl)] : []), ...about(row)],
   },
@@ -241,7 +241,7 @@ export const KINDS: Kind[] = [
     write: (row, names) => [String(row.name), ...about(row), ...entriesOf(row.fields).map((field) => writeField(field, names))],
   },
   {
-    word: 'table', resource: 'tables', rule: 'name [ "database=" name ] { ( "unique=" | "index=" ) column { "," column } } { column }  (* without a column: adds the indexes to a table that is there *)', example: 'table order_tags id:uuid pk  order_id:uuid ref=orders on-delete=cascade  name:text',
+    word: 'table', resource: 'tables', rule: 'name [ "database=" name ] { ( "unique=" | "index=" ) column { "," column } } { column }  (* without a column: adds the indexes to a table that is there, also to the one of a resource *)', example: 'table order_tags id:uuid pk  order_id:uuid ref=orders on-delete=cascade  name:text',
     read: (words) => {
       const indexes = [...(words.all.unique ?? []).map((columns) => ({ unique: true, columns: columns.split(',') })), ...(words.all.index ?? []).map((columns) => ({ unique: false, columns: columns.split(',') }))];
       const name = words.take('name');
@@ -346,8 +346,25 @@ export function readThing(words: string[]): { resource: string; entry: Entry } {
 }
 
 /** A stored entry as the words after `add`. */
-export const writeThing = (kind: Kind, row: Entry, names: Names): string | undefined =>
-  kind.write && [kind.word, ...kind.write(row, names)].map((word) => (FIELD_START.test(word) || STATUS.test(word) ? word : word.startsWith('about=') ? `about="${word.slice('about='.length).replace(/["\s]+/g, ' ')}"` : quoteWord(word))).join(' ');
+export const writeThing = (kind: Kind, row: Entry, names: Names): string | undefined => kind.write && [kind.word, ...writeKind(kind, row, names)].join(' ');
+
+/** The words behind the kind for a stored entry, each as it stands in a line. */
+export const writeKind = (kind: Kind, row: Entry, names: Names): string[] =>
+  (kind.write?.(row, names) ?? []).map((word) => (FIELD_START.test(word) || STATUS.test(word) ? word : word.startsWith('about=') ? `about="${word.slice('about='.length).replace(/["\s]+/g, ' ')}"` : quoteWord(word)));
+
+/** The lists whose entries a line names by their ids. */
+export const NAMED_LISTS = ['services', 'databases', 'data-types', 'enums', 'tables'];
+
+export const buildNames = (rows: Record<string, Entry[] | undefined>): Names => {
+  const byId = new Map(NAMED_LISTS.flatMap((list) => (rows[list] ?? []).map((row) => [row.id, String(row.name)] as const)));
+  return {
+    nameOf: (id) => byId.get(String(id)),
+    columnOf: (tableId, columnId) => ((rows.tables ?? []).find((table) => table.id === tableId)?.columns as { id: string; name: string }[] | undefined)?.find((column) => column.id === columnId)?.name,
+  };
+};
+
+/** What one of a resource is called: the word of its lines, else the singular. */
+export const nameKind = (resource: string): string => KINDS.find((kind) => kind.resource === resource)?.word ?? resource.replace(/s$/, '');
 
 export type ConnectLine = { from: string; to: string; access?: string; flow?: string };
 
@@ -406,7 +423,25 @@ export function readLineEntry(value: unknown): string[] {
   throw refuse(`${JSON.stringify(value)} is no line`, 'Write each as a text: add:\n  - service orders /\n  - type Order id:STRING note:STRING?');
 }
 
-/** The grammar with an example per line: all a person or a model needs to write a model. */
+const END_TERM = `end     = "World" | "Signed in" | actor | service | method path | function | event | cron | database | tool ;
+          (* World is anyone; a service stands for the endpoints and functions it has when the line is applied; what nothing is connected to stays closed *)`;
+const FIELD_TERM = `field   = name ":" fieldtype [ "[]" ] [ "?" ] { rule } ;     (* [] a list, ? may be left out *)
+fieldtype = "STRING" | "INTEGER" | "DOUBLE" | "BOOLEAN" | "DATE" | type | enum ;
+rule    = "min=" n | "max=" n | "format=" ( "email" | "url" | "uuid" | "date" ) | "nullable" | "pattern=" regex     (* stands last: it takes the rest of the field *)`;
+const RESOURCE_RULE_TERM = '        | in a resource also: "unique" | "ref=" table [ ondelete ] | "default=" value | "from=" oldname | "filter" | "fixed" | "readonly" | "computed" ;';
+const ON_DELETE_TERM = `ondelete = "on-delete=" ( "cascade" | "set-null" | "restrict" | "no-action" ) ;
+          (* left out: a row that is referred to cannot be deleted, that answers 409; an optional reference, ref= with ?, is emptied instead *)`;
+const COLUMN_TERM = `column  = name ":" columntype [ "?" ] { "pk" | "unique" | "ref=" table [ ondelete ] | "default=" value | "from=" oldname } ;     (* from=: a new name for a column that is there, its rows stay *)
+columntype = "text" | "uuid" | "integer" | "bigint" | "boolean" | "decimal" | "float8" | "timestamptz" | "date" | "jsonb" ;
+          (* on SQLite integer holds up to 9007199254740991; bigint returns a BigInt, which JSON cannot write *)`;
+const RESOURCE_TEXT = `A resource is a thing that is stored and served: the table orders, the types OrderInput, OrderUpdate and Order, and the
+endpoints /orders and /orders/:id. Its id is there by itself. A type, table or endpoint you add yourself replaces the one of
+that name. list=page: the list answers {items, total} and takes limit and offset; else it is an array. filter: the list can
+be filtered by it; fixed: no update changes it; readonly: the service sets it, so it needs default= or ?; computed: in the
+answer only; default=: may be left out of the body; from=: the old name of a field, its rows stay. unique= covers every
+row, a condition is not possible.`;
+
+/** The grammar: with FILE_EXAMPLE all a person or a model needs to write a model. The guide does not repeat it. */
 export function describeLanguage(): string {
   const width = Math.max(...KINDS.map((kind) => kind.word.length)) + 2;
   const things = KINDS.map((kind, index) => `${index === 0 ? 'thing   = ' : '        | '}${`"${kind.word}"`.padEnd(width)} ${kind.rule}`);
@@ -416,33 +451,34 @@ export function describeLanguage(): string {
         | "delete" kind name
         | "show" [ kind [ name ] ] ;        (* prints the model as such lines *)
 ${things.join('\n')} ;
-end     = "World" | "Signed in" | actor | service | method path | function | event | cron | database | tool ;
-          (* World is anyone; a service stands for all its endpoints and functions; what nothing is connected to stays closed *)
-field   = name ":" fieldtype [ "[]" ] [ "?" ] { rule } ;     (* [] a list, ? may be left out *)
-fieldtype = "STRING" | "INTEGER" | "DOUBLE" | "BOOLEAN" | "DATE" | type | enum ;
-rule    = "min=" n | "max=" n | "format=" ( "email" | "url" | "uuid" | "date" ) | "nullable" | "pattern=" regex     (* stands last: it takes the rest of the field *)
-        | in a resource also: "unique" | "ref=" table [ ondelete ] | "default=" value | "filter" | "fixed" | "readonly" | "computed" ;
-ondelete = "on-delete=" ( "cascade" | "set-null" | "restrict" | "no-action" ) ;
-          (* left out: a row that is referred to cannot be deleted, that answers 409; an optional reference, ref= with ?, is emptied instead *)
-column  = name ":" columntype [ "?" ] { "pk" | "unique" | "ref=" table [ ondelete ] | "default=" value } ;
-columntype = "text" | "uuid" | "integer" | "bigint" | "boolean" | "decimal" | "float8" | "timestamptz" | "date" | "jsonb" ;
+${END_TERM}
+${FIELD_TERM}
+${RESOURCE_RULE_TERM}
+${ON_DELETE_TERM}
+${COLUMN_TERM}
 
-A resource is a thing that is stored and served: its table, its types <Name>Input, <Name>Update and <Name>, and the
-endpoints to create, list, get, update and delete it. filter: the list can be filtered by it; fixed: no update changes it;
-readonly: the service sets it, so it needs default= or ?; computed: in the answer only.
-
-Examples, one per kind:
-${KINDS.map((kind) => `  add ${kind.example}`).join('\n')}
-  connect World orders
-  connect orders shop
-  connect POST /orders stripe`;
+${RESOURCE_TEXT}`;
 }
 
-/** The same lines as a file. */
+// What the rule of a kind refers to.
+const TERMS: Record<string, string[]> = { resource: [FIELD_TERM, RESOURCE_RULE_TERM, ON_DELETE_TERM, `\n${RESOURCE_TEXT}`], type: [FIELD_TERM], table: [COLUMN_TERM, ON_DELETE_TERM] };
+
+/** The part of the language one kind needs, with its example as a line of a model file. */
+export const describeKind = (kind: Kind): string => [`${kind.word} = "${kind.word}" ${kind.rule} ;`, ...(TERMS[kind.word] ?? []), '', 'In a file for `genara model apply`:', 'add:', `  - ${kind.example}`].join('\n');
+
+/** The same lines as a file, a model that apply takes. */
 export const FILE_EXAMPLE = `add:
   - service orders /
   - database shop
+  - enum OrderState open paid
   - resource customer name:STRING min=1  email:STRING unique format=email
+  - resource order list=page customerId:STRING ref=customers filter  state:OrderState default=open readonly  note:STRING? max=200
+  - type Payment amount:INTEGER min=1  method:STRING  tags:STRING[]?  code:STRING pattern=^\\d{4}$
+  - endpoint POST /orders/:id/pay body=Payment 200 Order
+  - table order_tags unique=order_id,name id:uuid pk  order_id:uuid ref=orders on-delete=cascade  name:text
+  - function orders remindUnpaid
+  - cron nightly '0 3 * * *'
 connect:
   - World orders
-  - orders shop`;
+  - orders shop
+  - nightly remindUnpaid`;

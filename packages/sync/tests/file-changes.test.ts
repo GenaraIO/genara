@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { diffRenders, MemoryStore } from '@genara-io/engine';
@@ -32,6 +32,19 @@ it('a sync gives the changes of the files that were there, not of new ones, and 
   expect(result.changes).toEqual([{ path: 'loan.ts', added: 1, removed: 0, diff: expect.stringContaining('+  dueAt: Date;') }]);
 });
 
+it('the copy of the render an older genara kept in .genara/ goes with the next write, the rest stays', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'genara-copy-'));
+  try {
+    mkdirSync(path.join(root, '.genara/render/src'), { recursive: true });
+    writeFileSync(path.join(root, '.genara/render/src/main.ts'), 'old');
+    writeFileSync(path.join(root, '.genara/project.json'), '{}');
+    new DiskStore(root).write('.genara/spec.json', '{}');
+    expect(readdirSync(path.join(root, '.genara')).sort()).toEqual(['.gitignore', 'project.json', 'spec.json']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 it('the .gitignore an older genara wrote learns the logs of a pull', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'genara-ignore-'));
   try {
@@ -39,7 +52,7 @@ it('the .gitignore an older genara wrote learns the logs of a pull', () => {
     store.write('.genara/spec.json', '{}');
     const ignore = path.join(root, '.genara/.gitignore');
     const written = readFileSync(ignore, 'utf8');
-    expect(written.split('\n')).toEqual([expect.stringContaining('# '), 'render/', '*.log', '*.diff', '']);
+    expect(written.split('\n')).toEqual([expect.stringContaining('# '), '*.log', '']);
     const old = [
       '# Written by genara. render/ is a cache of the unformatted render; genara run rebuilds it.\nrender/\n',
       '# Written by genara. render/ is a cache of the unformatted render, pull.log says what the last pull did.\nrender/\npull.log\n',

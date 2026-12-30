@@ -4,6 +4,13 @@ import { expandResource, expandResources } from '../src/resource-forms';
 const fieldsOf = (entry: Record<string, unknown>, name: string): unknown => expandResource(entry)['data-types'].find((type) => type.name === name)?.fields;
 
 describe('a resource of a model file', () => {
+  it('hands the old name of a field to its column only', () => {
+    const parts = expandResource({ name: 'loan', fields: ['dueDate:DATE from=dueAt'] });
+    expect(parts.tables[0]!.columns).toEqual(['id:uuid pk', 'due_date:timestamptz from=due_at']);
+    expect(JSON.stringify(parts['data-types'])).not.toContain('from=');
+    expect(() => expandResource({ name: 'loan', fields: ['a:STRING computed from=b'] })).toThrow('a computed field has no column');
+  });
+
   it('stands for its table, its data types and five endpoints', () => {
     const parts = expandResource({
       name: 'article',

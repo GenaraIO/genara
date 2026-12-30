@@ -4,7 +4,7 @@ import { askYesNo, buildFormatQuestion, readFlag, readList } from '../../../pack
 import { isColor, isJson, printOutput, writeLine, type Flags } from '../../../packages/cli-kit/src/output';
 import { formatProjectLines, runLink } from './link';
 import { loginCommand } from './login';
-import { assertNoConflicts, confirmFormatCommands, findPullRoot, pullOnce } from './run';
+import { assertNoConflicts, confirmFormatCommands, findPullRoot, pickPlanExit, pullOnce } from './run';
 import { watchCommand } from './watch';
 
 // The renders of a platform project in a folder: sign in, bind the folder to the project, pull its render.
@@ -36,8 +36,9 @@ export async function runPull(flags: Flags): Promise<void> {
   await confirmFormatCommands(root, buildFormatQuestion(flags));
   const outcome = await pullOnce(root, { dryRun: flags.dryRun === true });
   printOutput(flags, outcome, []);
-  // A dry run leaves no conflict behind, so it has nothing to fail for.
-  if (!outcome.dryRun) assertNoConflicts(outcome);
+  // A dry run leaves no conflict behind, so it fails for none: its exit code says whether there is something to pull.
+  if (outcome.dryRun) process.exitCode = pickPlanExit(outcome);
+  else assertNoConflicts(outcome);
 }
 
 export async function runWatch(flags: Flags): Promise<void> {
