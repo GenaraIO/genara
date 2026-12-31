@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { Table } from '@genara-io/model';
 import { buildModelName, renderSchema } from '../src/postgres/schema';
+import { readEnums } from '../src/postgres/enums';
 
 const databases = { 'db-order': { name: 'orderdb' }, 'db-user': { name: 'userdb' } };
 
@@ -48,6 +49,15 @@ describe('renderSchema', () => {
     expect(profile).toContain('  @@map("UserProfile")\n');
   });
 
+  it('lets the client set the time of the last change, and no other time', () => {
+    const at = (name: string, more: object = {}) => ({ id: `c-${name}`, name, type: 'timestamptz' as const, ...more });
+    const timed: Table = { ...users, columns: [...users.columns, at('updated_at', { default: 'now()' }), at('updatedAt'), at('updated_at_source'), { id: 'c-day', name: 'updated_At', type: 'date' }] };
+    const block = model(renderSchema(['db-user'], { 't-users': timed }, databases), 'Users');
+    expect(block).toContain('  updated_at DateTime @default(now()) @updatedAt @db.Timestamptz\n');
+    expect(block).toContain('  updatedAt DateTime @updatedAt @db.Timestamptz\n');
+    expect(block.match(/@updatedAt/g)).toHaveLength(2);
+  });
+
   it('refuses two tables that become one model', () => {
     const twice = { a: { ...users, name: 'user_profile' }, b: { ...users, name: 'UserProfile' } };
     expect(() => renderSchema(['db-user'], twice, databases)).toThrow('both become the Prisma model UserProfile; rename one of them in Genara');
@@ -77,7 +87,7 @@ describe('renderSchema', () => {
 
     const order = model(renderSchema(['db-order'], tables, databases), 'Orders');
     expect(order).toContain('  id String @id @default(uuid()) @db.Uuid\n');
-    expect(order).toContain(`  status String @default(dbgenerated("'open'"))\n`);
+    expect(order).toContain(`  status String @default("open")\n`);
     expect(order).toContain('  created_at DateTime @default(now()) @db.Timestamptz\n');
     expect(order).toContain('  paid Boolean @default(false)\n');
   });
@@ -158,8 +168,7 @@ describe('renderSchema with enums', () => {
     members: [
       { name: 'Login', value: 'login' },
       { name: 'Pat created', value: 'pat_created' },
-      { name: 'Quote', value: "it's" },
-      { name: '2fa', value: '2fa' },
+      { name: '2fa', value: 'mfa' },
     ],
   };
   const level = { name: 'Level', kind: 'number' as const, members: [{ name: 'Low', value: 1 }, { name: 'High', value: 2 }] };
@@ -174,19 +183,19 @@ describe('renderSchema with enums', () => {
   const render = (columns: object[], extra: Record<string, Table> = {}) =>
     renderSchema(['db-order'], { 't-activity': activity(columns), ...extra }, databases, enums);
 
-  it('writes a string enum as a Prisma enum with @map for values that are not identifiers', () => {
+  it('writes a string enum as a Prisma enum with @map for members that are not named like their value', () => {
     const schema = render([{ id: 'c-kind', name: 'kind', type: 'text', enumId: 'e-kind' }]);
     expect(schema).toContain(
-      'enum ActivityKind {\n  Login @map("login")\n  PatCreated @map("pat_created")\n  Quote @map("it\'s")\n  V2fa @map("2fa")\n}\n',
+      'enum ActivityKind {\n  Login @map("login")\n  PatCreated @map("pat_created")\n  V2fa @map("mfa")\n}\n',
     );
     expect(model(schema, 'Activity')).toContain('  kind ActivityKind\n');
   });
 
   it('keeps the name of a member that is named like its value, and names no two members alike', () => {
     const members = ['active', 'pat_created', 'default'].map((value) => ({ name: value, value }));
-    const same = { name: 'State', kind: 'string' as const, members: [...members, { name: 'Pat_created', value: 'other' }, { name: '2fa', value: '2fa' }, { name: 'a-b', value: 'a-b' }] };
+    const same = { name: 'State', kind: 'string' as const, members: [...members, { name: 'Pat_created', value: 'other' }, { name: '2fa', value: 'mfa' }, { name: 'a-b', value: 'a_b' }] };
     const schema = renderSchema(['db-order'], { 't-activity': activity([{ id: 'c-kind', name: 'kind', type: 'text', enumId: 'e-state', default: "'active'" }]) }, databases, { 'e-state': same });
-    expect(schema).toContain('enum State {\n  active\n  pat_created\n  default\n  PatCreated @map("other")\n  V2fa @map("2fa")\n  AB @map("a-b")\n}\n');
+    expect(schema).toContain('enum State {\n  active\n  pat_created\n  default\n  PatCreated @map("other")\n  V2fa @map("mfa")\n  AB @map("a_b")\n}\n');
     expect(model(schema, 'Activity')).toContain('  kind State @default(active)\n');
   });
 
@@ -219,6 +228,34 @@ describe('renderSchema with enums', () => {
   it('keeps a number enum as Int and notes the allowed values', () => {
     const body = model(render([{ id: 'c-level', name: 'level', type: 'integer', enumId: 'e-level', enumValues: [2] }]), 'Activity');
     expect(body).toContain('  level Int // allowed values: 2\n');
+  });
+
+  const dotted = { name: 'Order event', kind: 'string' as const, members: [{ name: 'Paid', value: 'order.paid' }, { name: 'Two lines', value: 'a\nb' }, { name: 'Open', value: 'open' }] };
+
+  it('keeps an enum with a value Prisma cannot name as String, so the code speaks the stored value', () => {
+    const columns = [
+      { id: 'c-kind', name: 'kind', type: 'text', enumId: 'e-dot', default: "'order.paid'" },
+      { id: 'c-bare', name: 'bare', type: 'text', enumId: 'e-dot', default: 'order.paid', nullable: true },
+      { id: 'c-main', name: 'main', type: 'text', enumId: 'e-dot', enumValues: ['open'] },
+    ];
+    const schema = renderSchema(['db-order'], { 't-activity': activity(columns) }, databases, { 'e-dot': dotted });
+    expect(schema).not.toContain('enum OrderEvent');
+    expect(model(schema, 'Activity')).toContain('  kind String @default("order.paid") // allowed values: order.paid, a b, open\n');
+    expect(model(schema, 'Activity')).toContain('  bare String? @default("order.paid") // allowed values: order.paid, a b, open\n');
+    expect(model(schema, 'Activity')).toContain('  main ActivityMain\n');
+  });
+
+  it('keeps every enum a type of the database while an older plugin writes the SQL', () => {
+    const plugins = { get: (id: string) => ({ artifactId: `ns/${id.split('/')[1]}` }) };
+    const read = (id: string, version: string) => readEnums(plugins, { enums: { 'e-dot': dotted }, plugins: [{ id, version }] })['e-dot']!.keepsType === true;
+    expect(read('genara/postgresql', '2.23.0')).toBe(true);
+    expect(read('ns/postgresql', '2.23.0')).toBe(true);
+    expect(read('genara/sqlalchemy', '0.16.0')).toBe(true);
+    expect(read('genara/postgresql', '2.24.0')).toBe(false);
+    expect(read('genara/nestjs', '0.1.0')).toBe(false);
+    const kept = readEnums(plugins, { enums: { 'e-dot': dotted }, plugins: [{ id: 'genara/postgresql', version: '2.23.0' }] });
+    const columns = [{ id: 'c-kind', name: 'kind', type: 'text', enumId: 'e-dot' }];
+    expect(renderSchema(['db-order'], { 't-activity': activity(columns) }, databases, kept)).toContain('enum OrderEvent {\n  Paid @map("order.paid")\n');
   });
 
   it('avoids a model name and a duplicate member name, and ignores an unknown enum', () => {

@@ -1,18 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
 import type { MemoryStore } from '@genara-io/engine';
+import { findFreePort } from './free-port';
 
 export type RunningApp = { base: string; stop(): Promise<void> };
-
-export const findFreePort = (): Promise<number> =>
-  new Promise((resolve) => {
-    const probe = createServer().listen(0, () => {
-      const { port } = probe.address() as AddressInfo;
-      probe.close(() => resolve(port));
-    });
-  });
 
 /** Writes the files of a service to a folder; `change` may put code of the test into one. */
 export function writeApp(store: MemoryStore, name: string, folder: string, change = (_path: string, source: string): string => source): void {

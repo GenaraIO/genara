@@ -283,7 +283,7 @@
     },
     "plugins/docker-compose": {
       "name": "@genara/docker-compose",
-      "version": "1.45.2",
+      "version": "1.45.3",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -446,7 +446,7 @@
     },
     "plugins/nestjs": {
       "name": "@genara/nestjs",
-      "version": "0.25.1",
+      "version": "0.25.2",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
         "typescript": "^5.7.3",
@@ -558,7 +558,7 @@
     },
     "plugins/postgresql": {
       "name": "@genara/postgresql",
-      "version": "2.23.0",
+      "version": "2.24.0",
       "dependencies": {
         "@genara-io/model": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -584,7 +584,7 @@
     },
     "plugins/prisma": {
       "name": "@genara/prisma",
-      "version": "4.35.0",
+      "version": "4.38.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -697,7 +697,7 @@
     },
     "plugins/sqlalchemy": {
       "name": "@genara/sqlalchemy",
-      "version": "0.15.0",
+      "version": "0.17.0",
       "dependencies": {
         "@genara-io/model": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -714,7 +714,7 @@
     },
     "plugins/sqlite": {
       "name": "@genara/sqlite",
-      "version": "0.10.0",
+      "version": "0.11.0",
       "dependencies": {
         "@genara-io/model": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",

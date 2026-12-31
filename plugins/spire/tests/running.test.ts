@@ -4,7 +4,8 @@ import type { MemoryStore } from '@genara-io/engine';
 import { buildClientSpec } from '@genara/nestjs/tests/client-fixture';
 import { fn } from '@genara-io/plugin-testing';
 import { DEPLOYMENT, NEST, render, SPIRE } from './stack';
-import { Authority, callApp, findFreePort, type RunningApp, startApp } from './running-app';
+import { findFreePort } from './free-port';
+import { Authority, callApp, type RunningApp, startApp } from './running-app';
 
 const ISSUER = 'https://id.example.com';
 const SPACE = 'spiffe://example.org/ns/shop/sa/';

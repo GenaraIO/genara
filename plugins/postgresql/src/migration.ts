@@ -1,5 +1,5 @@
 import { primaryKeyOf, resolveColumnName, type Column, type Table, type TableIndex } from '@genara-io/model';
-import { findDefaultMember, type EnumColumn, type EnumUse, type Enums, type EnumValue } from './enums.js';
+import { findDefaultText, type EnumUse, type Enums, type EnumValue } from './enums.js';
 import { buildRelationName, isPrefixOf, planGroup, type Link } from './schema.js';
 
 type Tables = Record<string, Table>;
@@ -23,25 +23,23 @@ export const quote = (name: string): string => `"${name}"`;
 export const quoteList = (names: string[], separator = ', '): string => names.map(quote).join(separator);
 export const quoteText = (text: string): string => `'${text.replaceAll("'", "''")}'`;
 
-// One pair of single quotes around the text, as SQL writes a string default.
-const QUOTED_TEXT = /^'(.*)'$/;
-
 function buildDefault(column: Column, use: EnumUse | undefined): string | undefined {
   const value = column.default;
   if (value === undefined) return undefined;
-  if (use?.enumName !== undefined && findDefaultMember(use, value) !== undefined) return quoteText(QUOTED_TEXT.exec(value)?.[1] ?? value);
+  const text = use && findDefaultText(use, value);
+  if (text !== undefined) return quoteText(text);
   return value === 'now()' ? 'CURRENT_TIMESTAMP' : value;
 }
 
 // A SQL literal: numbers bare, text in single quotes with each quote doubled.
 const buildLiteral = (value: EnumValue): string => (typeof value === 'number' ? String(value) : quoteText(value));
 
-/** The values a number-enum column allows: PostgreSQL has no enum type over numbers, so a CHECK lists them. */
-function listNumberValues(column: EnumColumn, enums: Enums): EnumValue[] | undefined {
-  const definition = column.enumId === undefined ? undefined : enums[column.enumId];
-  if (definition?.kind !== 'number') return undefined;
-  const members = column.enumValues === undefined ? definition.members : definition.members.filter((member) => column.enumValues!.includes(member.value));
-  return members.length === 0 ? undefined : members.map((member) => member.value);
+/** An enum without a type of its own: the CHECK that lists its values. A NULL passes a CHECK, so an optional column stays optional. */
+function buildEnumCheck(table: Table, column: Column, use: EnumUse | undefined): PlannedConstraint[] {
+  if (use === undefined || use.enumName !== undefined || use.allowed.length === 0) return [];
+  const values = use.allowed.map(buildLiteral).join(', ');
+  const test = column.listType ? `<@ ARRAY[${values}]::${SQL_TYPES[column.type]}[]` : `IN (${values})`;
+  return [{ name: `${table.name}_${column.name}_check`, sql: `CHECK (${quote(column.name)} ${test})` }];
 }
 
 const ACTIONS = { Cascade: 'CASCADE', Restrict: 'RESTRICT', NoAction: 'NO ACTION', SetNull: 'SET NULL' } as const;
@@ -134,11 +132,7 @@ export function planSchema(databaseIds: readonly string[], tables: Tables, enums
       const use = plan.useFor(id, column.name);
       if (use?.enumName !== undefined && !enumTypes.has(use.enumName)) enumTypes.set(use.enumName, [...use.members.keys()].map(String));
     }
-    const checks = (table.columns as EnumColumn[]).flatMap((column) => {
-      const values = listNumberValues(column, enums);
-      // A NULL passes a CHECK, so an optional column stays optional.
-      return values === undefined ? [] : [{ name: `${table.name}_${column.name}_check`, sql: `CHECK (${quote(column.name)} IN (${values.map(buildLiteral).join(', ')}))` }];
-    });
+    const checks = table.columns.flatMap((column) => buildEnumCheck(table, column, plan.useFor(id, column.name)));
     const keyNames = primaryKeyOf(table);
     const explicit = (table.indexes ?? []).map((index) => resolveIndex(table, index));
     // A foreign key without a covering index or primary key gets one, as the Prisma schema writes it.
@@ -175,7 +169,7 @@ function buildComments(table: PlannedTable): string {
   return statements.length === 0 ? '' : `-- CreateComment\n${statements.join('\n')}\n`;
 }
 
-/** The first migration of a group: the text `prisma migrate diff --from-empty --script` writes for its schema, plus a CHECK per number-enum column. */
+/** The first migration of a group: the text `prisma migrate diff --from-empty --script` writes for its schema, plus a CHECK per enum column without a type of its own. */
 export function renderMigration(databaseIds: readonly string[], tables: Tables, enums: Enums = {}): string {
   const { tables: planned, enumTypes } = planSchema(databaseIds, tables, enums);
   const all = [...planned.values()];

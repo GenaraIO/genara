@@ -74,6 +74,12 @@ describe('the plan of a standard method', () => {
     expect(methods[1]).toMatchObject({ order: ['createdAt', 'id'], filters: [{ column: 'authorId' }] });
   });
 
+  it('creates a row whose time of the last change has no default: the client sets it', () => {
+    const timed = (name: string) => ({ ...articles, columns: [...articles.columns, { id: 'c-at', name, type: 'timestamptz' as const }] });
+    expect(kinds(buildSpec(types, [standard[0]!], [timed('updated_at'), authors]))).toEqual(['create']);
+    expect(kinds(buildSpec(types, [standard[0]!], [timed('published_at'), authors]))).toEqual([undefined]);
+  });
+
   it('leaves alone what the model does not fully say', () => {
     const open = [
       { method: 'POST', path: '/articles/:id/publish', answer: 'Article' },

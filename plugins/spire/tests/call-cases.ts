@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import type { PluginContext } from '@genara-io/plugin-sdk';
 import { buildClientSpec, removeByFunction } from '@genara/nestjs/tests/client-fixture';
 import { type Cluster, SPACE } from './caller-cases';
-import { Authority, callApp, findFreePort } from './running-app';
+import { findFreePort } from './free-port';
+import { Authority, callApp } from './running-app';
 
 type Call = { route: string; certificate: string; serial: string; hasToken: boolean; user?: string; service?: string };
 

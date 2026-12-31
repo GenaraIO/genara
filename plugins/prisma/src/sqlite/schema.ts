@@ -1,5 +1,7 @@
 import { primaryKeyOf, resolveColumnName, type Column, type Table, type TableIndex } from '@genara-io/model';
-import { findDefaultMember, type EnumPlan, type EnumUse, type Enums } from './enums.js';
+import { buildLiteralDefault } from '../default-literal.js';
+import { isUpdateTime } from '../update-time.js';
+import { findDefaultMember, findDefaultText, type EnumPlan, type EnumUse, type Enums } from './enums.js';
 import { buildModelName, buildRelationName, isPrefixOf, planGroup, type Link } from './plan.js';
 
 // Same text the template wrote, so a schema edited by hand keeps its generator and datasource blocks.
@@ -51,7 +53,9 @@ function buildDefault(column: Column, soleUuidKey: boolean): string {
   if (value === 'now()') return ' @default(now())';
   if (column.type === 'boolean' && (value === 'true' || value === 'false')) return ` @default(${value})`;
   if (['integer', 'bigint', 'decimal'].includes(column.type) && NUMBER_LITERAL.test(value)) return ` @default(${value})`;
-  return ` @default(dbgenerated(${JSON.stringify(value)}))`;
+  // Prisma writes the default of a Json column into SQLite without quotes, which SQLite refuses.
+  const literal = column.type === 'text' && !column.listType ? buildLiteralDefault(column) : undefined;
+  return literal ?? ` @default(dbgenerated(${JSON.stringify(value)}))`;
 }
 
 // One "///" line per text line: Prisma keeps these as the description of the node below; "//" lines it drops.
@@ -65,15 +69,23 @@ const buildDocLines = (text: string | undefined, indent: string): string =>
         .join('')
     : '';
 
+// A member goes in bare, an allowed text in quotes.
+function pickEnumDefault(use: EnumUse, value: string): string | undefined {
+  if (use.enumName !== undefined) return findDefaultMember(use, value);
+  const text = findDefaultText(use, value);
+  return text === undefined ? undefined : JSON.stringify(text);
+}
+
 function renderColumnLine(column: Column, key: string[], use?: EnumUse): string {
   const scalar = use?.enumName ?? SCALARS[column.type];
   const name = buildFieldName(column.name);
   const type = column.nullable ? `${scalar}?` : scalar;
   const soleKey = key.length === 1 && key[0] === column.name;
-  const member = use?.enumName !== undefined && column.default !== undefined ? findDefaultMember(use, column.default) : undefined;
+  const named = use && column.default !== undefined ? pickEnumDefault(use, column.default) : undefined;
   const attributes = [
     soleKey ? ' @id' : '',
-    member === undefined ? buildDefault(column, soleKey && column.type === 'uuid') : ` @default(${member})`,
+    named === undefined ? buildDefault(column, soleKey && column.type === 'uuid') : ` @default(${named})`,
+    isUpdateTime(column) ? ' @updatedAt' : '',
     name === column.name ? '' : ` @map(${JSON.stringify(column.name)})`,
   ].join('');
   return `${buildDocLines(column.description, '  ')}  ${name} ${type}${attributes}${use?.note === undefined ? '' : ` // ${use.note}`}\n`;

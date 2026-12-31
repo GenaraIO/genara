@@ -10,6 +10,7 @@ import { CASES, type Issuer, nameStatuses, readStatuses, startIssuer } from '../
 import { buildAccessSpec } from '../../nestjs/tests/access-fixture';
 import { callApp, callTogether, startDoor } from '../../nestjs/tests/issuer-door';
 import { manifest, stack } from './fixtures';
+import { findFreePort } from './free-port';
 import { findPython, runRuff } from './python';
 
 type Spec = ReturnType<typeof buildAccessSpec>;
@@ -123,12 +124,7 @@ describe('genara/fastapi access check in the running app', () => {
   }, 90_000);
 
   const start = async (variables: Issuer['env']): Promise<{ app: typeof app; base: string }> => {
-    const port = await new Promise<number>((resolve) => {
-      const probe = createServer().listen(0, () => {
-        const { port: free } = probe.address() as AddressInfo;
-        probe.close(() => resolve(free));
-      });
-    });
+    const port = await findFreePort();
     const address = `http://localhost:${port}`;
     const started = Bun.spawn([...python, '-m', 'app.main'], { cwd: folder, env: { ...process.env, ...variables, PORT: String(port) }, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' });
     for (let i = 0; i < 600 && started.exitCode === null && !(await fetch(address).then(() => true, () => false)); i++) await Bun.sleep(100);

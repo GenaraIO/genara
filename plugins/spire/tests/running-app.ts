@@ -1,8 +1,7 @@
 import { mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
 import type { MemoryStore } from '@genara-io/engine';
+import { findFreePort } from './free-port';
 
 export type RunningApp = { base: string; readLog(): Promise<string>; stop(): Promise<void> };
 
@@ -40,14 +39,6 @@ export class Authority {
     rmSync(this.folder, { recursive: true, force: true });
   }
 }
-
-export const findFreePort = (): Promise<number> =>
-  new Promise((resolve) => {
-    const probe = createServer().listen(0, () => {
-      const { port } = probe.address() as AddressInfo;
-      probe.close(() => resolve(port));
-    });
-  });
 
 /** Writes a rendered app to a folder; `logic` replaces files of it. */
 export function writeApp(store: MemoryStore, name: string, folder: string, logic: Record<string, string> = {}): void {

@@ -566,7 +566,7 @@
     "ERR_WEBAUTHN_REGISTRATION_FAILED": "Wir konnten deinen Passkey nicht einrichten. Bitte versuch es noch einmal.",
     "INVALID_CHARACTERS": "Das enthält Zeichen, die nicht erlaubt sind.",
     "ERR_TRANSFER_OWNER_ONLY": "Nur der Owner des Projekts kann es übertragen.",
-    "ERR_PROJECT_SLUG_OWNER_ONLY": "Nur der Owner des Projekts kann seine Adresse ändern.",
+    "ERR_PROJECT_SLUG_OWNER_ONLY": "Nur der Owner des Projekts kann seine Adresse ändern. In einer Organisation genügt das Recht „Projekte“.",
     "ERR_CANNOT_TRANSFER_TO_SELF": "Das ist deine eigene Adresse. Gib die E-Mail der Person ein, der das Projekt gehören soll.",
     "ERR_TRANSFER_ALREADY_OPEN": "Für dieses Projekt läuft bereits eine Übertragung. Ziehe sie zurück, bevor du eine neue startest.",
     "ERR_TRANSFER_NOT_FOUND": "Dieser Link ist nicht mehr gültig. Er ist vielleicht abgelaufen, wurde schon benutzt oder gehört zu einem anderen Konto.",

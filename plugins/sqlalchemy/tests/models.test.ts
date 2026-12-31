@@ -54,6 +54,13 @@ describe('renderModels', () => {
     expect(models).toContain('    createdAt: Mapped[datetime] = mapped_column(DateTime(timezone=True))');
   });
 
+  it('sets the time of the last change in Python, on creation only without a default of its own', () => {
+    const render = (name: string, more: object = {}) => renderModels('d', 'd', withColumn({ id: 'c-at', name, type: 'timestamptz', ...more }));
+    expect(render('updated_at', { default: 'now()' })).toContain('server_default=func.now(), onupdate=lambda: datetime.now(UTC)');
+    expect(render('updatedAt')).toContain('default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC)');
+    for (const other of [render('updated_on'), renderModels('d', 'd', withColumn({ id: 'c-at', name: 'updated_at', type: 'date' }))]) expect(other).not.toContain('onupdate');
+  });
+
   it('writes every allowed default as it is: numbers, booleans, NULL, string literals with a cast, known functions', () => {
     expect(renderDefault('decimal', '-1.5')).toContain('server_default=text("-1.5")');
     expect(renderDefault('boolean', 'TRUE')).toContain('server_default=text("TRUE")');

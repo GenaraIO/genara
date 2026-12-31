@@ -9,7 +9,8 @@ import { buildAccessSpec } from '@genara/nestjs/tests/access-fixture';
 import { buildClientSpec, callByFunctionOnly } from '@genara/nestjs/tests/client-fixture';
 import { buildCallingSpec, buildOpenSpec, Callee, type Caller, testCalls, testRenewal } from './call-cases';
 import { CALLERS, Cluster, nameCase, nameStatuses } from './caller-cases';
-import { callApp, findFreePort, writeApp } from './running-app';
+import { findFreePort } from './free-port';
+import { callApp, writeApp } from './running-app';
 import { buildStack, DEPLOYMENT, FASTAPI, readTokenWarnings, render, SPIRE } from './stack';
 
 const PLUGINS = [...FASTAPI, ...DEPLOYMENT, SPIRE];

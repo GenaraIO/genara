@@ -1,13 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { MemoryStore } from '@genara-io/engine';
 import { type ProjectSpecification, ProjectSpecificationSchema } from '@genara-io/model';
 import { assertDeterministic, connectionsOf, ep, runStack } from '@genara-io/plugin-testing';
 import { stack } from './fixtures';
+import { findFreePort } from './free-port';
 import { findPython, runRuff } from './python';
 
 const at = '2026-01-01T00:00:00.000Z';
@@ -177,7 +176,6 @@ from app.schemas import (
 )
 from app.service_clients.shipping import ShippingClient
 
-
 async def main():
     async with httpx2.AsyncClient() as http:
         client = ShippingClient(http)
@@ -187,7 +185,6 @@ async def main():
         )
         moved = await client.move(ShipmentKey(state="it's late", level=-1), ShipmentForm(state="handed-over"))
         print(json.dumps([repr(sent.state), repr(sent.level), repr(found.level), repr(found.states), repr(moved.state), repr(moved.level)]))
-
 
 asyncio.run(main())
 `;
@@ -210,12 +207,7 @@ describe('genara/fastapi enums in the running app', () => {
       expect(routes).not.toBe(before);
     }
     writeFileSync(join(folder, 'app/routes.py'), routes);
-    const port = await new Promise<number>((resolve) => {
-      const probe = createServer().listen(0, () => {
-        const { port: free } = probe.address() as AddressInfo;
-        probe.close(() => resolve(free));
-      });
-    });
+    const port = await findFreePort();
     base = `http://localhost:${port}`;
     app = Bun.spawn([...python, '-m', 'app.main'], { cwd: folder, env: { ...process.env, PORT: String(port) }, stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' });
     for (let i = 0; i < 600 && app.exitCode === null && !(await fetch(base).then(() => true, () => false)); i++) await Bun.sleep(100);

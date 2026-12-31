@@ -1,5 +1,6 @@
 import { join } from 'node:path';
-import { Authority, callApp, findFreePort } from './running-app';
+import { findFreePort } from './free-port';
+import { Authority, callApp } from './running-app';
 
 const ISSUER = 'https://id.example.com';
 export const SPACE = 'spiffe://example.org/ns/shop/sa/';

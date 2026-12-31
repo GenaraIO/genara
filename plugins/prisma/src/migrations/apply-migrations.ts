@@ -1,5 +1,5 @@
 import type { DatabaseFile, PluginContext } from '@genara-io/plugin-sdk';
-import type { Enums } from '../postgres/enums';
+import { readEnums } from '../postgres/enums';
 import { renderSchema } from '../postgres/schema';
 import {
   BASE_CI_TEMPLATES,
@@ -42,7 +42,7 @@ export async function applyMigrations(ctx: PluginContext, postgres: DatabaseFile
     await ctx.workspace.write(`${root}/Dockerfile.migrate`, buildSqliteMigrateImage(file.name));
   }
 
-  const enums = (ctx.specData as { enums?: Enums }).enums ?? {};
+  const enums = readEnums(ctx.plugins, ctx.specData);
   for (const group of postgres) {
     const root = `databases/${group.name}`;
     // A database genara/alembic or genara/goose migrates has no migrations folder of genara/postgresql.

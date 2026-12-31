@@ -1,5 +1,5 @@
 import { assertListColumnsServed, buildDatabaseFiles, definePlugin, listElements, mergeConfig, pruneMigratedDatabases, type DatabaseFile, type PluginContext } from '@genara-io/plugin-sdk';
-import type { Enums } from './enums.js';
+import { readEnums } from './enums.js';
 import { MIGRATION_LOCK, buildMigrateDockerfile, buildMigrateScript, buildPipeline, groupDir } from './files.js';
 import { renderMigration } from './migration.js';
 import { buildMigrationName, readLosses, renderTransition } from './transition.js';
@@ -22,8 +22,6 @@ function readPrismaMigrations(ctx: GroupContext): boolean {
   return mergeConfig(info.manifest, reference?.configuration as never).options.migrations === true;
 }
 
-const readEnums = (spec: unknown): Enums => (spec as { enums?: Enums }).enums ?? {};
-
 export default definePlugin({
   // The migrations are appended, never rendered: a sync would otherwise rewrite one the project already ran.
   async transition(ctx) {
@@ -43,11 +41,11 @@ export default definePlugin({
     for (const group of buildGroups(ctx)) {
       const folder = `${groupDir(group.name)}/migrations`;
       if (ctx.before === null || !group.databaseIds.some((id) => served.has(id))) {
-        await ctx.workspace.write(`${folder}/0_init/migration.sql`, renderMigration(group.databaseIds, ctx.specData.tables ?? {}, readEnums(ctx.specData)));
+        await ctx.workspace.write(`${folder}/0_init/migration.sql`, renderMigration(group.databaseIds, ctx.specData.tables ?? {}, readEnums(ctx.plugins, ctx.specData)));
         continue;
       }
       const tablesBefore = Object.fromEntries(Object.entries(ctx.before.tables ?? {}).filter(([, table]) => served.has(table.databaseId)));
-      const sql = renderTransition(group.databaseIds, tablesBefore, ctx.specData.tables ?? {}, readEnums(ctx.before), readEnums(ctx.specData));
+      const sql = renderTransition(group.databaseIds, tablesBefore, ctx.specData.tables ?? {}, readEnums(ctx.plugins, ctx.before), readEnums(ctx.plugins, ctx.specData));
       if (sql === '') continue;
       const path = `${folder}/${buildMigrationName(ctx.specData.updatedAt, sql)}/migration.sql`;
       await ctx.workspace.write(path, sql);
@@ -64,7 +62,7 @@ export default definePlugin({
     const version = pickVersion(ctx.config.options.version);
     for (const group of groups) {
       const dir = groupDir(group.name);
-      await ctx.workspace.write(`${dir}/schema.sql`, `${renderMigration(group.databaseIds, ctx.specData.tables ?? {}, readEnums(ctx.specData))}\n`);
+      await ctx.workspace.write(`${dir}/schema.sql`, `${renderMigration(group.databaseIds, ctx.specData.tables ?? {}, readEnums(ctx.plugins, ctx.specData))}\n`);
       await ctx.workspace.write(`${dir}/migrations/migration_lock.toml`, MIGRATION_LOCK);
       // With Prisma's deploy the image and the script are its; this plugin writes the SQL only.
       if (viaPrisma) continue;

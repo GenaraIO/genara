@@ -6,7 +6,8 @@ import { findPython, runRuff } from '@genara/fastapi/tests/python';
 import { type Issuer, startIssuer } from '@genara/nestjs/tests/access-cases';
 import { buildDocumentSpec } from './document-fixture';
 import { CATALOG_ROUTES, DOCUMENT_PATHS, findErrors, listLeaks, listRoutes, ORDERS_ROUTES, ORDERS_TYPES, readDocument, readTypes, REFUSED_TOKENS } from './document-cases';
-import { awaitApp, findFreePort, type RunningApp, writeApp } from './nest-app';
+import { findFreePort } from './free-port';
+import { awaitApp, type RunningApp, writeApp } from './nest-app';
 import { FASTAPI, OPENAPI, render } from './stack';
 
 const root = mkdtempSync(join(tmpdir(), 'openapi-fastapi-'));

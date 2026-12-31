@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/nestjs",
-  "version": "0.25.1",
+  "version": "0.25.2",
   "displayName": "NestJS",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",

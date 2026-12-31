@@ -54,6 +54,7 @@ const FILE_COPIES: [string, string][] = [
   ['sqlite/src/enums.ts', 'prisma/src/sqlite/enums.ts'],
   ['sqlite/src/plan.ts', 'prisma/src/sqlite/plan.ts'],
   ['postgresql/src/enums.ts', 'prisma/src/postgres/enums.ts'],
+  ['postgresql/src/enums.ts', 'sqlalchemy/src/enums.ts'],
   // Every framework reads the callers of a route the same way, or a service would let in whom another refuses.
   ...['fastapi', 'nextjs', 'spring-boot'].map((name): [string, string] => ['nestjs/src/route-access.ts', `${name}/src/route-access.ts`]),
   // genara/nestjs writes the calls of the methods the brokers write.

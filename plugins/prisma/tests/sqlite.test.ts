@@ -192,6 +192,9 @@ describe('genara/prisma with genara/sqlite', () => {
       { id: 'c-id', name: 'id', type: 'text', primaryKey: true, default: 'gen_random_uuid()' },
       { id: 'c-ref', name: 'ref', type: 'uuid', default: 'gen_random_uuid()' },
       { id: 'c-at', name: 'created_at', type: 'timestamptz', default: 'now()' },
+      { id: 'c-state', name: 'state', type: 'text', default: "'open'" },
+      { id: 'c-data', name: 'data', type: 'jsonb', default: "'{}'" },
+      { id: 'c-changed', name: 'updated_at', type: 'timestamptz' },
     ];
     const tables = { audit: { databaseId: 'db', name: 'audit', columns, foreignKeys: [] } } as unknown as Parameters<typeof renderSchema>[1];
     const databases = { db: { name: 'audit-db', engine: 'postgresql', kind: 'relational' } } as unknown as Parameters<typeof renderSchema>[2];
@@ -199,6 +202,9 @@ describe('genara/prisma with genara/sqlite', () => {
     expect(schema).toContain('  id String @id @default(uuid())\n');
     expect(schema).toContain('  ref String @default(uuid())\n');
     expect(schema).toContain('  created_at DateTime @default(now())\n');
+    expect(schema).toContain('  state String @default("open")\n');
+    expect(schema).toContain(`  data Json @default(dbgenerated("'{}'"))\n`);
+    expect(schema).toContain('  updated_at DateTime @updatedAt\n');
     expect(schema).not.toContain('gen_random_uuid');
   });
 

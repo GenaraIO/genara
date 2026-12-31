@@ -1,10 +1,12 @@
-import { databaseLayout, definePlugin, rendersService, usesOf, type PluginContext } from '@genara-io/plugin-sdk';
+import { databaseLayout, definePlugin, pickMigratedDatabases, rendersService, usesOf, type PluginContext } from '@genara-io/plugin-sdk';
 import { mergePythonRequirements } from '@genara-io/plugin-sdk/declaration';
 import type { Table } from '@genara-io/model';
-import { renderModels, type Enums } from './models';
+import { keepEnumTypes, readEnums } from './enums';
+import { renderModels } from './models';
 import { planDatabaseKeys, renderSession, REQUIREMENTS } from './session';
 
 const FASTAPI = 'genara/fastapi';
+const ALEMBIC = 'genara/alembic';
 
 // The key of a `KEY=value` line: what stands before the first `=`, without whitespace or `#`.
 const ENV_KEY = /^([^=#\s]+)=/;
@@ -39,11 +41,13 @@ export default definePlugin({
     if (reached.length === 0) return;
 
     const tables = (ctx.specData.tables ?? {}) as Record<string, Table>;
-    const enums = (ctx.specData as { enums?: Enums }).enums ?? {};
+    const enums = readEnums(ctx.plugins, ctx.specData);
+    // Alembic derives its migrations from these models, so its databases keep the enum types they have.
+    const ownMigrations = new Set(pickMigratedDatabases(ctx, ALEMBIC).map((database) => database.id));
     const keys = planDatabaseKeys(reached.map((use) => use.name));
     for (const { name, module } of keys) {
       const database = layout.find((entry) => entry.name === name)!;
-      await ctx.workspace.write(`${root}/app/db/${module}.py`, renderModels(database.id, database.name, tables, enums));
+      await ctx.workspace.write(`${root}/app/db/${module}.py`, renderModels(database.id, database.name, tables, ownMigrations.has(database.id) ? keepEnumTypes(enums) : enums));
     }
     await ctx.workspace.write(`${root}/app/db/__init__.py`, renderSession(keys));
 

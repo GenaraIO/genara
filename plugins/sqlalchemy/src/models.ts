@@ -1,9 +1,10 @@
 import { formatPythonDocstring, formatPythonString, PYTHON, PYTHON_LINE_LENGTH } from '@genara-io/plugin-sdk/declaration';
 import { createPythonWriter, type PythonWriter } from '@genara-io/plugin-sdk/writer';
 import { listColumnNames, primaryKeyOf, resolveColumnName, type Column, type ForeignKey, type Table, type TableIndex } from '@genara-io/model';
-import { listOwnTables, planDatabaseEnums, type EnumPlan, type EnumUse, type Enums } from './enum-plan';
+import { listOwnTables, planDatabaseEnums } from './enum-plan';
+import type { EnumPlan, EnumUse, Enums } from './enums';
 
-export type { EnumValue, Enums } from './enum-plan';
+export type { EnumValue, Enums } from './enums';
 type Tables = Record<string, Table>;
 // The pinned library types predate enums on columns; this key is what such a column carries.
 type EnumColumn = Column & { enumId?: string };
@@ -50,6 +51,8 @@ const NUMBER_LITERAL = /^-?\d+(\.\d+)?$/;
 const STRING_LITERAL = /^'(?:[^'\\]|'')*'(?:::[a-z_][a-z0-9_]*)?$/i;
 // One pair of single quotes around a text, as an enum default may be written.
 const QUOTED = /^'(.*)'$/s;
+// Exactly updated_at or updatedAt; a longer or otherwise written name is an ordinary column.
+const UPDATE_TIME_NAME = /^updated(?:_at|At)$/;
 // Keywords and calls a default may name besides literals, compared in lower case.
 const KNOWN_EXPRESSIONS = new Set(['true', 'false', 'null', 'now()', 'current_timestamp', 'current_date', 'gen_random_uuid()', 'uuid_generate_v4()']);
 // A carriage return or line feed: a `#` comment must stay on its line.
@@ -87,7 +90,7 @@ function planAttributes(table: Table): Map<string, string> {
   return new Map(wanted.map(([name, attribute]) => [name, name === attribute ? name : PYTHON.uniqueName(attribute, taken)]));
 }
 
-/** The SQL type of a column: a string enum becomes the PostgreSQL enum type Prisma creates, under Prisma's name. */
+/** The SQL type of a column: a string enum becomes the PostgreSQL enum type of the SQL under its name, or stays the plain type where the SQL writes a CHECK. */
 function pickSqlType(column: EnumColumn, use: EnumUse | undefined, file: PythonWriter): { sql: Argument; python: string; note?: string } {
   const base = TYPES[column.type](file);
   if (use === undefined) return base;
@@ -110,6 +113,13 @@ function buildDefault(column: EnumColumn, table: Table, soleUuidKey: boolean, fi
   return `server_default=${file.use('sqlalchemy', 'text')}(${formatPythonString(value)})`;
 }
 
+/** Makes the time a row last changed set itself. In Python, not func.now(): an AsyncSession cannot read back a value the database made on update. */
+function buildUpdateTime(column: EnumColumn, file: PythonWriter): string[] {
+  if (!UPDATE_TIME_NAME.test(column.name) || column.type !== 'timestamptz' || column.primaryKey || column.listType) return [];
+  const now = `lambda: ${file.use('datetime', 'datetime')}.now(${file.use('datetime', 'UTC')})`;
+  return [...(column.default === undefined ? [`default=${now}`] : []), `onupdate=${now}`];
+}
+
 function writeColumn(column: EnumColumn, table: Table, attribute: string, key: string[], use: EnumUse | undefined, file: PythonWriter): void {
   const typed = pickSqlType(column, use, file);
   let sql = typed.sql;
@@ -126,6 +136,7 @@ function writeColumn(column: EnumColumn, table: Table, attribute: string, key: s
     // Prisma writes `Int @id` with no default; SQLAlchemy's "auto" would make the same key SERIAL.
     ...(soleKey && (column.type === 'integer' || column.type === 'bigint') ? ['autoincrement=False'] : []),
     ...[buildDefault(column, table, soleKey && column.type === 'uuid', file)].filter((each): each is string => each !== null),
+    ...buildUpdateTime(column, file),
     ...(column.description ? [`comment=${formatPythonString(column.description)}`] : []),
   ];
   const annotation = column.nullable && !column.primaryKey ? `${python} | None` : python;

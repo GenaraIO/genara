@@ -5,7 +5,7 @@ import { applyErrorFilter } from './error-filter';
 import { applyStandardMethods, sortIds } from './standard/apply-standard';
 import { addIgnored } from './gitignore';
 import { applyMigrations } from './migrations/apply-migrations';
-import type { Enums } from './postgres/enums';
+import { readEnums } from './postgres/enums';
 import { renderSchema } from './postgres/schema';
 
 const POSTGRESQL = 'genara/postgresql';
@@ -106,14 +106,12 @@ import { Pool } from 'pg';
 export const ${HELPERS.camel(database)}Prisma = new PrismaClient({ adapter: new PrismaPg(new Pool({ connectionString: process.env.${envKey(database)} })) });
 `;
 
-const readEnums = (ctx: PluginContext): Enums => (ctx.specData as { enums?: Enums }).enums ?? {};
-
 /** An app that reaches several PostgreSQL databases, or a group: one schema, one client and one service class per database. */
 async function applySeveral(ctx: PluginContext, unit: AppUnit, groups: DatabaseFile[], nest: boolean): Promise<void> {
   const at = (path: string): string => inUnit(unit, path);
   const names = groups.map((group) => group.name);
   for (const group of groups) {
-    const schema = renderSchema(group.databaseIds, ctx.specData.tables ?? {}, ctx.specData.databases ?? {}, readEnums(ctx));
+    const schema = renderSchema(group.databaseIds, ctx.specData.tables ?? {}, ctx.specData.databases ?? {}, readEnums(ctx.plugins, ctx.specData));
     await ctx.workspace.write(at(`prisma/${group.name}/schema.prisma`), nest ? sortIds(schema) : schema);
     await ctx.workspace.write(at(nest ? `src/${group.name}.prisma.service.ts` : `src/${group.name}.prisma.ts`), nest ? clientService(group.name) : clientModule(group.name));
   }
@@ -169,7 +167,7 @@ async function applyService(ctx: PluginContext, unit: AppUnit, groups: DatabaseF
       await applySeveral(ctx, { ...unit, dir: `services/${name}` }, groups, nest);
       return;
     }
-    const schema = renderSchema(groups[0]!.databaseIds, ctx.specData.tables ?? {}, ctx.specData.databases ?? {}, readEnums(ctx));
+    const schema = renderSchema(groups[0]!.databaseIds, ctx.specData.tables ?? {}, ctx.specData.databases ?? {}, readEnums(ctx.plugins, ctx.specData));
     rendered['prisma/schema.prisma'] = nest ? sortIds(schema) : schema;
     rendered['prisma.config.ts'] = PRISMA_CONFIG;
 

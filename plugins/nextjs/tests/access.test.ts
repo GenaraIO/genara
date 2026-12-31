@@ -1,7 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
 import { MemoryStore } from '@genara-io/engine';
 import { parseManifestV2 } from '@genara-io/plugin-sdk';
@@ -12,6 +10,7 @@ import { CASES, type Issuer, nameStatuses, readStatuses, ROUTES, startIssuer } f
 import { buildAccessSpec } from '../../nestjs/tests/access-fixture';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
+import { findFreePort } from './free-port';
 
 type Spec = ReturnType<typeof buildAccessSpec>;
 
@@ -98,12 +97,7 @@ describe('genara/nextjs access check in the running app', () => {
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, store.read(path)!);
     }
-    const port = await new Promise<number>((resolve) => {
-      const probe = createServer().listen(0, () => {
-        const { port: free } = probe.address() as AddressInfo;
-        probe.close(() => resolve(free));
-      });
-    });
+    const port = await findFreePort();
     const env = { ...process.env, ...issuer.env, GENARA_DATA_DIR: join(folder, 'data'), NEXT_TELEMETRY_DISABLED: '1', NODE_ENV: 'development' as const };
     base = `http://localhost:${port}`;
     app = Bun.spawn(['node', Bun.resolveSync('next/dist/bin/next', import.meta.dir), 'dev', '-p', String(port)], { cwd: folder, env, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' });

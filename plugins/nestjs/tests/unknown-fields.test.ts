@@ -49,11 +49,18 @@ describe('an app whose model has no field named like a member of every object', 
   }, 30_000);
   afterAll(() => app?.stop());
 
-  // class-transformer leaves these out before the ValidationPipe looks for unknown fields.
   it.each(['constructor', '__proto__', 'toString', 'prototype'])('refuses %s in JSON like any other unknown field', async (name) => {
-    expect(await call(app, `{"${name}":1}`, JSON_TYPE)).toMatchObject({ status: 400, answer: { message: `property ${name} should not exist` } });
+    expect(await call(app, `{"${name}":1}`, JSON_TYPE)).toMatchObject({ status: 400, answer: { message: [`property ${name} should not exist`] } });
     expect(await call(app, `{"tags":[{"${name}":{}}]}`, JSON_TYPE)).toMatchObject({ status: 400 });
     expect(await call(app, '{"other":"constructor"}', JSON_TYPE)).toMatchObject({ status: 400, answer: { message: ['property other should not exist'] } });
+  });
+
+  it.each(['constructor', '__proto__', 'toString', 'prototype'])('refuses %s in a query and a form too', async (name) => {
+    const refused = { status: 400, answer: { message: [`property ${name} should not exist`] } };
+    expect(await call(app, `${name}=1`)).toMatchObject(refused);
+    // The parser of Express takes __proto__ out of a form before the app sees it.
+    if (name !== '__proto__') expect(await call(app, `${name}=1`, FORM_TYPE)).toMatchObject(refused);
+    expect(await call(app, 'other=constructor')).toMatchObject({ status: 400, answer: { message: ['property other should not exist'] } });
   });
 });
 

@@ -224,4 +224,40 @@ describe('the plugin', () => {
       expect(result.reports[manifestJson.id]!.log).toEqual([]);
     }
   });
+
+  // Run against PostgreSQL 16 with rows: the values stay, a value outside the list is refused.
+  describe('an enum with a value Prisma cannot name', () => {
+    const event = { name: 'Event', kind: 'string', members: [{ name: 'Paid', value: 'order.paid' }, { name: 'Open', value: 'open' }] };
+    const tables = { 't-log': table('log', [column('event', { enumId: 'e-event', default: "'open'" }), column('events', { enumId: 'e-event', listType: 'genara/postgresql/array' })]) };
+    const later = new Date('2026-11-26T09:30:00.000Z');
+    const spec = (updatedAt = now) => installAll({ ...specOf(tables, updatedAt), enums: { 'e-event': event } } as never, plugins());
+    const pin = (from: ProjectSpecification, pins: Record<string, string>) =>
+      ({ ...from, plugins: [...from.plugins!.map((entry) => ({ ...entry, version: pins[entry.id] ?? entry.version })), ...(pins['genara/prisma'] ? [{ id: 'genara/prisma', version: pins['genara/prisma'] }] : [])] }) as ProjectSpecification;
+    const run = (from: ProjectSpecification | null, to: ProjectSpecification) => transitionStack({ before: from, plugins: plugins(), services: [], spec: stubSpec(), specData: to });
+
+    it('becomes text with a CHECK in the step that lifts the last older plugin', async () => {
+      const [migration, ...others] = (await run(pin(spec(), { 'genara/postgresql': '2.23.0' }), spec(later))).files;
+      expect(others).toEqual([]);
+      expect(migration!.content).toBe(`-- AlterTable
+ALTER TABLE "log" ALTER COLUMN "event" DROP DEFAULT;
+ALTER TABLE "log" ALTER COLUMN "event" SET DATA TYPE TEXT USING ("event"::text::TEXT);
+ALTER TABLE "log" ALTER COLUMN "event" SET DEFAULT 'open';
+ALTER TABLE "log" ALTER COLUMN "events" SET DATA TYPE TEXT[] USING ("events"::text[]::TEXT[]);
+
+-- AlterTable
+ALTER TABLE "log" ADD CONSTRAINT "log_event_check" CHECK ("event" IN ('order.paid', 'open'));
+ALTER TABLE "log" ADD CONSTRAINT "log_events_check" CHECK ("events" <@ ARRAY['order.paid', 'open']::TEXT[]);
+
+-- DropEnum
+DROP TYPE "Event";
+`);
+    });
+
+    it('stays a type of the database while the pinned client is older, and writes nothing twice', async () => {
+      const old = { 'genara/postgresql': '2.23.0', 'genara/prisma': '4.37.0' };
+      expect((await run(pin(spec(), old), pin(spec(later), { 'genara/prisma': '4.37.0' }))).files).toEqual([]);
+      expect((await run(pin(spec(), { 'genara/prisma': '4.37.0' }), pin(spec(later), { 'genara/prisma': '4.38.0' }))).files).toHaveLength(1);
+      expect((await run(spec(), spec(later))).files).toEqual([]);
+    });
+  });
 });

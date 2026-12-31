@@ -1,5 +1,5 @@
 import { primaryKeyOf, resolveColumnName, type Column, type Table, type TableIndex } from '@genara-io/model';
-import { findDefaultMember, type EnumUse, type Enums } from './enums.js';
+import { findDefaultText, type EnumUse, type Enums } from './enums.js';
 import { buildRelationName, isPrefixOf, planGroup, type Link } from './plan.js';
 
 type Tables = Record<string, Table>;
@@ -22,22 +22,21 @@ const SQL_TYPES: Record<Column['type'], string> = {
 const quote = (name: string): string => `"${name}"`;
 const quoteList = (names: string[]): string => names.map(quote).join(', ');
 
-// One pair of single quotes around the text, as SQL writes a string default.
-const QUOTED_TEXT = /^'(.*)'$/;
 // A PostgreSQL uuid generator, with or without a schema prefix: the Prisma client fills the id in, SQLite has no such function.
 const POSTGRES_UUID_DEFAULT = /^(?:\w+\.)?(?:gen_random_uuid|uuid_generate_v4)\(\)$/i;
+
+// A SQL literal: numbers bare, text in single quotes with each quote doubled.
+const buildLiteral = (value: string | number): string => (typeof value === 'number' ? String(value) : `'${value.replaceAll("'", "''")}'`);
 
 function buildDefault(column: Column, use: EnumUse | undefined): string {
   const value = column.default;
   if (value === undefined) return '';
-  if (use?.enumName !== undefined && findDefaultMember(use, value) !== undefined) return ` DEFAULT '${(QUOTED_TEXT.exec(value)?.[1] ?? value).replaceAll("'", "''")}'`;
+  const text = use && findDefaultText(use, value);
+  if (text !== undefined) return ` DEFAULT ${buildLiteral(text)}`;
   if (value === 'now()') return ' DEFAULT CURRENT_TIMESTAMP';
   if ((column.type === 'uuid' || column.type === 'text') && POSTGRES_UUID_DEFAULT.test(value)) return '';
   return ` DEFAULT ${value}`;
 }
-
-// A SQL literal: numbers bare, text in single quotes with each quote doubled.
-const buildLiteral = (value: string | number): string => (typeof value === 'number' ? String(value) : `'${value.replaceAll("'", "''")}'`);
 
 // Prisma writes no CHECK for an enum column; a NULL passes a CHECK, so optional columns stay optional.
 const buildCheck = (column: Column, use: EnumUse | undefined): string =>

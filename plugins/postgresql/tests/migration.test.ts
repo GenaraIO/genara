@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { Table } from '@genara-io/model';
 import { renderMigration } from '../src/migration';
+import { keepEnumTypes } from '../src/enums';
 
 // Each fixture is a schema the tests of renderSchema also use; the expected text is what
 // `prisma migrate diff --from-empty --to-schema --script` (Prisma 7.10.1, PostgreSQL) wrote for it.
@@ -38,7 +39,7 @@ const indexed = { ...orders, indexes: [{ name: 'orders_status_key', unique: true
 const indexed2 = { ...orders, indexes: [{ unique: false, columns: [{ columnId: 'c-status' }, { columnId: 'c-user_id' }] }] };
 const node = { databaseId: 'db-order', name: 'node', columns: [{ id: 'c-id', name: 'id', type: 'uuid', primaryKey: true }, { id: 'c-parent_id', name: 'parent_id', type: 'uuid', nullable: true }], foreignKeys: [{ columnIds: ['c-parent_id'], targetTableId: 't-node', targetColumnIds: ['c-id'], onDelete: 'SetNull' }] };
 const detail = { databaseId: 'db-order', name: 'order_detail', columns: [{ id: 'c-order_id', name: 'order_id', type: 'uuid', primaryKey: true }], foreignKeys: [{ columnIds: ['c-order_id'], targetTableId: 't-orders', targetColumnIds: ['c-id'] }] };
-const kind = { name: 'Activity kind', kind: 'string', members: [{ name: 'Login', value: 'login' }, { name: 'Pat created', value: 'pat_created' }, { name: '2fa', value: '2fa' }] };
+const kind = { name: 'Activity kind', kind: 'string', members: [{ name: 'Login', value: 'login' }, { name: 'Pat created', value: 'pat_created' }, { name: '2fa', value: 'mfa' }] };
 const level = { name: 'Level', kind: 'number', members: [{ name: 'Low', value: 1 }, { name: 'High', value: 2 }] };
 const enums = { 'e-kind': kind, 'e-level': level };
 const activity = (columns: object[]) => ({ databaseId: 'db-order', name: 'activity', columns: [{ id: 'c-id', name: 'id', type: 'uuid', primaryKey: true }, ...columns], foreignKeys: [] });
@@ -61,7 +62,7 @@ const EXPECTED: Record<string, string> = {
   "indexed": "-- CreateSchema\nCREATE SCHEMA IF NOT EXISTS \"public\";\n\n-- CreateTable\nCREATE TABLE \"order_item\" (\n    \"order_id\" UUID NOT NULL,\n    \"line\" INTEGER NOT NULL,\n    \"quantity\" INTEGER NOT NULL DEFAULT 1,\n    \"note\" TEXT,\n    \"_raw\" JSONB,\n\n    CONSTRAINT \"order_item_pkey\" PRIMARY KEY (\"order_id\",\"line\")\n);\n\n-- CreateTable\nCREATE TABLE \"orders\" (\n    \"id\" UUID NOT NULL,\n    \"user_id\" UUID NOT NULL,\n    \"status\" TEXT NOT NULL DEFAULT 'open',\n    \"created_at\" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"paid\" BOOLEAN NOT NULL DEFAULT false,\n    \"total\" DECIMAL(65,30),\n    \"day\" DATE,\n    \"blob\" BYTEA,\n    \"big\" BIGINT NOT NULL DEFAULT 10,\n\n    CONSTRAINT \"orders_pkey\" PRIMARY KEY (\"id\")\n);\n\n-- CreateIndex\nCREATE INDEX \"orders_user_id_created_at_idx\" ON \"orders\"(\"user_id\", \"created_at\" DESC);\n\n-- CreateIndex\nCREATE UNIQUE INDEX \"orders_status_key\" ON \"orders\"(\"status\");\n\n-- AddForeignKey\nALTER TABLE \"order_item\" ADD CONSTRAINT \"order_item_order_id_fkey\" FOREIGN KEY (\"order_id\") REFERENCES \"orders\"(\"id\") ON DELETE CASCADE ON UPDATE CASCADE;",
   "actions": "-- CreateSchema\nCREATE SCHEMA IF NOT EXISTS \"public\";\n\n-- CreateTable\nCREATE TABLE \"order_item\" (\n    \"order_id\" UUID NOT NULL,\n    \"line\" INTEGER NOT NULL,\n    \"quantity\" INTEGER NOT NULL DEFAULT 1,\n    \"note\" TEXT,\n    \"_raw\" JSONB,\n\n    CONSTRAINT \"order_item_pkey\" PRIMARY KEY (\"order_id\",\"line\")\n);\n\n-- CreateTable\nCREATE TABLE \"orders\" (\n    \"id\" UUID NOT NULL,\n    \"user_id\" UUID NOT NULL,\n    \"status\" TEXT NOT NULL DEFAULT 'open',\n    \"created_at\" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"paid\" BOOLEAN NOT NULL DEFAULT false,\n    \"total\" DECIMAL(65,30),\n    \"day\" DATE,\n    \"blob\" BYTEA,\n    \"big\" BIGINT NOT NULL DEFAULT 10,\n\n    CONSTRAINT \"orders_pkey\" PRIMARY KEY (\"id\")\n);\n\n-- CreateTable\nCREATE TABLE \"strict_ref\" (\n    \"id\" UUID NOT NULL,\n    \"order_id\" UUID,\n    \"o2\" UUID NOT NULL,\n\n    CONSTRAINT \"strict_ref_pkey\" PRIMARY KEY (\"id\")\n);\n\n-- CreateIndex\nCREATE INDEX \"orders_user_id_idx\" ON \"orders\"(\"user_id\");\n\n-- CreateIndex\nCREATE INDEX \"strict_ref_order_id_idx\" ON \"strict_ref\"(\"order_id\");\n\n-- CreateIndex\nCREATE INDEX \"strict_ref_o2_idx\" ON \"strict_ref\"(\"o2\");\n\n-- AddForeignKey\nALTER TABLE \"order_item\" ADD CONSTRAINT \"order_item_order_id_fkey\" FOREIGN KEY (\"order_id\") REFERENCES \"orders\"(\"id\") ON DELETE CASCADE ON UPDATE CASCADE;\n\n-- AddForeignKey\nALTER TABLE \"strict_ref\" ADD CONSTRAINT \"strict_ref_order_id_fkey\" FOREIGN KEY (\"order_id\") REFERENCES \"orders\"(\"id\") ON DELETE NO ACTION ON UPDATE CASCADE;\n\n-- AddForeignKey\nALTER TABLE \"strict_ref\" ADD CONSTRAINT \"strict_ref_o2_fkey\" FOREIGN KEY (\"o2\") REFERENCES \"orders\"(\"id\") ON DELETE RESTRICT ON UPDATE CASCADE;",
   "self+detail": "-- CreateSchema\nCREATE SCHEMA IF NOT EXISTS \"public\";\n\n-- CreateTable\nCREATE TABLE \"node\" (\n    \"id\" UUID NOT NULL,\n    \"parent_id\" UUID,\n\n    CONSTRAINT \"node_pkey\" PRIMARY KEY (\"id\")\n);\n\n-- CreateTable\nCREATE TABLE \"order_detail\" (\n    \"order_id\" UUID NOT NULL,\n\n    CONSTRAINT \"order_detail_pkey\" PRIMARY KEY (\"order_id\")\n);\n\n-- CreateTable\nCREATE TABLE \"orders\" (\n    \"id\" UUID NOT NULL,\n    \"user_id\" UUID NOT NULL,\n    \"status\" TEXT NOT NULL DEFAULT 'open',\n    \"created_at\" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,\n    \"paid\" BOOLEAN NOT NULL DEFAULT false,\n    \"total\" DECIMAL(65,30),\n    \"day\" DATE,\n    \"blob\" BYTEA,\n    \"big\" BIGINT NOT NULL DEFAULT 10,\n\n    CONSTRAINT \"orders_pkey\" PRIMARY KEY (\"id\")\n);\n\n-- CreateIndex\nCREATE INDEX \"node_parent_id_idx\" ON \"node\"(\"parent_id\");\n\n-- CreateIndex\nCREATE INDEX \"orders_user_id_idx\" ON \"orders\"(\"user_id\");\n\n-- AddForeignKey\nALTER TABLE \"node\" ADD CONSTRAINT \"node_parent_id_fkey\" FOREIGN KEY (\"parent_id\") REFERENCES \"node\"(\"id\") ON DELETE SET NULL ON UPDATE CASCADE;\n\n-- AddForeignKey\nALTER TABLE \"order_detail\" ADD CONSTRAINT \"order_detail_order_id_fkey\" FOREIGN KEY (\"order_id\") REFERENCES \"orders\"(\"id\") ON DELETE RESTRICT ON UPDATE CASCADE;",
-  "enum-subset": "-- CreateSchema\nCREATE SCHEMA IF NOT EXISTS \"public\";\n\n-- CreateEnum\nCREATE TYPE \"ActivityKind\" AS ENUM ('login', 'pat_created', '2fa');\n\n-- CreateEnum\nCREATE TYPE \"ActivityMain\" AS ENUM ('login');\n\n-- CreateTable\nCREATE TABLE \"activity\" (\n    \"id\" UUID NOT NULL,\n    \"kind\" \"ActivityKind\" NOT NULL,\n    \"main\" \"ActivityMain\" NOT NULL,\n\n    CONSTRAINT \"activity_pkey\" PRIMARY KEY (\"id\")\n);",
+  "enum-subset": "-- CreateSchema\nCREATE SCHEMA IF NOT EXISTS \"public\";\n\n-- CreateEnum\nCREATE TYPE \"ActivityKind\" AS ENUM ('login', 'pat_created', 'mfa');\n\n-- CreateEnum\nCREATE TYPE \"ActivityMain\" AS ENUM ('login');\n\n-- CreateTable\nCREATE TABLE \"activity\" (\n    \"id\" UUID NOT NULL,\n    \"kind\" \"ActivityKind\" NOT NULL,\n    \"main\" \"ActivityMain\" NOT NULL,\n\n    CONSTRAINT \"activity_pkey\" PRIMARY KEY (\"id\")\n);",
   "list-cols": "-- CreateSchema\nCREATE SCHEMA IF NOT EXISTS \"public\";\n\n-- CreateTable\nCREATE TABLE \"activity\" (\n    \"id\" UUID NOT NULL,\n    \"tags\" TEXT[],\n    \"ids\" UUID[],\n    \"nums\" INTEGER[],\n\n    CONSTRAINT \"activity_pkey\" PRIMARY KEY (\"id\")\n);",
 };
 
@@ -94,8 +95,9 @@ describe('renderMigration', () => {
     } as unknown as Table;
     const enums = { 'e-odd': { name: 'Odd', kind: 'string', members: [{ name: 'Quote', value: "it's" }] } };
     const sql = renderMigration(['db-order'], { 't-activity': table }, enums as never);
-    expect(sql).toContain(`CREATE TYPE "Odd" AS ENUM ('it''s');`);
-    expect(sql).toContain(`"kind" "Odd" NOT NULL DEFAULT 'it''s'`);
+    expect(sql).toContain(`"kind" TEXT NOT NULL DEFAULT 'it''s'`);
+    expect(sql).toContain(`CONSTRAINT "activity_kind_check" CHECK ("kind" IN ('it''s')),`);
+    expect(renderMigration(['db-order'], { 't-activity': table }, keepEnumTypes(enums as never))).toContain(`CREATE TYPE "Odd" AS ENUM ('it''s');`);
   });
 });
 
@@ -147,6 +149,11 @@ describe('a number enum column', () => {
     expect(sql).toContain('CONSTRAINT "activity_level_check" CHECK ("level" IN (2)),');
     const none = activity([{ id: 'c-level', name: 'level', type: 'integer', enumId: 'e-level', enumValues: [] }]);
     expect(renderMigration(['db-order'], { 't-activity': none } as unknown as Record<string, Table>, enums as never)).not.toContain('CHECK');
+  });
+
+  it('checks every entry of a list', () => {
+    const list = activity([{ id: 'c-levels', name: 'levels', type: 'integer', enumId: 'e-level', listType: 'genara/postgresql/array' }]);
+    expect(renderMigration(['db-order'], { 't-activity': list } as unknown as Record<string, Table>, enums as never)).toContain('CHECK ("levels" <@ ARRAY[1, 2]::INTEGER[])');
   });
 
   it('writes no CHECK for a string enum, which has its own type', () => {

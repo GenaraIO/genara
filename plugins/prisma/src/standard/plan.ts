@@ -1,6 +1,7 @@
 import { listColumnNames, primaryKeyOf, type Column, type Table } from '@genara-io/model';
 import type { PluginContext, ResolvedDataType, ResolvedEndpoint } from '@genara-io/plugin-sdk';
 import { TYPESCRIPT } from '@genara-io/plugin-sdk/declaration';
+import { isUpdateTime } from '../update-time.js';
 
 type Spec = PluginContext['specData'];
 type Field = { name: string; isRequired: boolean; isNullable?: boolean; isArray?: boolean; dataTypeId: string };
@@ -160,8 +161,8 @@ export function planMethod(spec: Spec, databaseIds: string[], endpoint: Resolved
   const change = { ...common, body: body.map(({ pair }) => pair), references: listReferences(tables, table, body), answer };
   if (method === 'POST' && !isOne) {
     const given = new Set(listFields(spec, inputs.body!).filter((field) => field.isRequired).map((field) => toColumnName(field.name)));
-    // The client makes a uuid; any other column has to come from the body, a default, or be empty.
-    const isFilled = (column: Column): boolean => given.has(toColumnName(column.name)) || column.nullable === true || column.default !== undefined || (column.name === key && column.type === 'uuid');
+    // The client makes a uuid and the time of the last change; any other column has to come from the body, a default, or be empty.
+    const isFilled = (column: Column): boolean => given.has(toColumnName(column.name)) || column.nullable === true || column.default !== undefined || (column.name === key && column.type === 'uuid') || isUpdateTime(column);
     return table.columns.every(isFilled) ? { ...change, kind: 'create' } : undefined;
   }
   // PUT replaces the row: what may be left out would silently stay.
