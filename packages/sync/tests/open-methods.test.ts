@@ -35,6 +35,15 @@ describe('findOpenMethods', () => {
     expect(find('services/shop/src/main/java/app/shop/web/ShopController.java', 'public class ShopController {\n  public ShopController(Clients clients) {\n    this.clients = clients;\n  }\n\n  @GetMapping("/orders")\n  public List<Order> listOrders(@Valid @ModelAttribute Filter query) {\n  }\n}\n')[0]?.added).toEqual(['listOrders']);
   });
 
+  it('does not take a return null that came with the render for a change of the model', () => {
+    const path = 'services/shop/src/main/java/app/shop/web/ShopController.java';
+    const build = (body: string, taken = ''): string => `public class ShopController {\n  public Order getOrder(${taken}) {\n${body}  }\n}\n`;
+    const [old, written, answered] = [build(''), build('    return store.find();\n'), build('    return null;\n')];
+    expect(find(path, answered, old, written, written)).toEqual([]);
+    expect(find(path, build('    return null;\n', 'String id'), old, written, written)[0]?.changed).toEqual(['getOrder']);
+    expect(find(path, answered)[0]?.added).toEqual(['getOrder']);
+  });
+
   it('names a method the model changed only where somebody had written it', () => {
     const before = klass('async payOrder(id: string): Promise<Order> {}', LIST);
     const after = klass('async payOrder(\n    id: string,\n    body: Payment,\n  ): Promise<Order> {}', LIST.replace('findMany()', 'findMany({ take: 5 })'));

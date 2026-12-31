@@ -154,6 +154,8 @@ describe('table routes', () => {
   it('refuses a taken name, a missing key, an index on a dropped column, a bad identifier and an unknown database', async () => {
     await call('POST', path('tables'), tableBody('dup'));
     expect((await call('POST', path('tables'), tableBody('dup'))).body).toMatchObject({ code: 'ERR_TABLE_NAME_TAKEN' });
+    expect((await call('POST', path('tables'), tableBody('Dup'))).body).toMatchObject({ code: 'ERR_TABLE_NAME_TAKEN' });
+    expect((await call('POST', path('tables'), tableBody('UserProfile'))).body).toMatchObject({ name: 'UserProfile' });
     const noKey = await call('POST', path('tables'), tableBody('nokey', { columns: [{ id: 'c1', name: 'title', type: 'text' }] }));
     expect(noKey.status).toBe(400);
     expect(noKey.body).toMatchObject({ code: 'ERR_TABLE_INVALID' });

@@ -35,8 +35,8 @@ const SCALARS: Record<Column['type'], string> = {
 };
 
 // A Prisma field must start with a letter; a column starting with "_" keeps its name through @map.
-// The regex accepts a name that starts with a lowercase letter and rejects one starting with "_" or a digit.
-const buildFieldName = (column: string): string => (/^[a-z]/.test(column) ? column : `c${column}`);
+// The regex accepts a name that starts with a letter and rejects one starting with "_" or a digit.
+const buildFieldName = (column: string): string => (/^[A-Za-z]/.test(column) ? column : `c${column}`);
 
 // An integer or decimal literal, optionally negative: rendered as a Prisma literal instead of dbgenerated.
 const NUMBER_LITERAL = /^-?\d+(\.\d+)?$/;
@@ -133,6 +133,17 @@ function renderModelBlock(table: Table, links: Link[], logical: Link[], database
   return `${buildDocLines(tables[tableId]!.description, '')}model ${buildModelName(tables[tableId]!.name)} {\n${lines.join('')}\n${blockLines.join('')}}\n\n`;
 }
 
+/** Two tables such as user_profile and UserProfile make one model, which Prisma refuses without naming the tables. */
+function refuseSharedModelNames(names: readonly string[]): void {
+  const owners = new Map<string, string>();
+  for (const name of names) {
+    const model = buildModelName(name);
+    const owner = owners.get(model);
+    if (owner !== undefined && owner !== name) throw new Error(`the tables ${owner} and ${name} both become the Prisma model ${model}; rename one of them in Genara`);
+    owners.set(model, name);
+  }
+}
+
 /**
  * All tables of the databases in one SQLite file as a Prisma schema. Foreign keys inside the file are real relations; a key into
  * a database in another file stays a plain column. Without a database only the generator and datasource remain.
@@ -140,5 +151,6 @@ function renderModelBlock(table: Table, links: Link[], logical: Link[], database
 export function renderSchema(databaseIds: readonly string[] | undefined, tables: Tables, databases: Databases, enums: Enums = {}): string {
   if (databaseIds === undefined) return HEADER;
   const { own, links, logical, plan } = planGroup(databaseIds, tables, enums);
+  refuseSharedModelNames(own.map(([, table]) => table.name));
   return HEADER + plan.blocks + own.map(([id, table]) => renderModelBlock(table, links, logical, databases, id, tables, plan)).join('');
 }

@@ -143,10 +143,9 @@ describe("TableSchema", () => {
     });
   });
 
-  it("refuses a name that is no lower-case SQL identifier, an unknown type and a table without columns", () => {
-    expect(TableSchema.safeParse({ ...entry, name: "Entry" }).success).toBe(
-      false,
-    );
+  it("refuses a name that is no SQL identifier, an unknown type and a table without columns", () => {
+    for (const name of ["Entry Log", "1entry", "entry-log", 'e"x', "größe"])
+      expect(TableSchema.safeParse({ ...entry, name }).success).toBe(false);
     expect(
       TableSchema.safeParse({ ...entry, name: "x".repeat(64) }).success,
     ).toBe(false);
@@ -158,6 +157,50 @@ describe("TableSchema", () => {
     ).toBe(false);
     expect(TableSchema.safeParse({ ...entry, columns: [] }).success).toBe(
       false,
+    );
+  });
+});
+
+describe("names with upper-case letters", () => {
+  const cased = {
+    ...entry,
+    name: "UserProfile",
+    columns: [
+      { id: "c-id", name: "userId", type: "uuid" as const, primaryKey: true },
+      { id: "c-at", name: "createdAt", type: "timestamptz" as const },
+    ],
+    foreignKeys: [],
+    indexes: [
+      { name: "byCreatedAt", unique: false, columns: [{ columnId: "c-at" }] },
+    ],
+  };
+
+  it("keeps them as they are", () => {
+    const result = parse({ "t-a": cased });
+    expect(messages(result)).toEqual([]);
+    expect(TableSchema.parse(cased).columns[0]!.name).toBe("userId");
+  });
+
+  it("refuses two names that differ only in upper and lower case", () => {
+    const twice = parse({
+      "t-a": {
+        ...cased,
+        columns: [
+          ...cased.columns,
+          { id: "c-low", name: "userid", type: "uuid" as const },
+        ],
+        indexes: [
+          ...cased.indexes,
+          { ...cased.indexes[0]!, name: "bycreatedat" },
+        ],
+      },
+      "t-b": { ...cased, name: "userprofile" },
+    });
+    expect(twice.success).toBe(false);
+    expect(messages(twice)).toContain("Column names must be unique in a table");
+    expect(messages(twice)).toContain("Index names must be unique in a table");
+    expect(messages(twice)).toContain(
+      "The database already has a table with this name",
     );
   });
 });
@@ -389,7 +432,7 @@ describe("table indexes", () => {
       TableSchema.safeParse({
         ...entry,
         indexes: [
-          { name: "Bad", unique: true, columns: [{ columnId: "c-kind" }] },
+          { name: "by-kind", unique: true, columns: [{ columnId: "c-kind" }] },
         ],
       }).success,
     ).toBe(false);

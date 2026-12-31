@@ -84,7 +84,6 @@ testRunningApps('Spring Boot', hasImage, {
   fill(path, source) {
     // What the model has no value for.
     if (path.endsWith('ShopController.java')) return source.replace('sendOrderNoted()', 'sendOrderNoted(body.id())');
-    if (path.endsWith('ShopService.java')) return source.replace('updateThing(UpdateThingInput input) {\n', '$&    return null;\n');
     if (!path.endsWith('AuditService.java')) return source;
     return FILL.reduce((text, [head, body]) => text.replace(head, () => `${head}${body}`), source).replace('public class AuditService {\n', '$&  private int tries;\n');
   },

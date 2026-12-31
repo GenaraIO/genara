@@ -117,7 +117,7 @@
     },
     "packages/model": {
       "name": "@genara-io/model",
-      "version": "21.0.0",
+      "version": "21.1.0",
       "dependencies": {
         "zod": "^4.6.7",
       },
@@ -172,7 +172,7 @@
     },
     "packages/sync": {
       "name": "@genara-io/sync",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@genara-io/engine": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -283,7 +283,7 @@
     },
     "plugins/docker-compose": {
       "name": "@genara/docker-compose",
-      "version": "1.45.1",
+      "version": "1.45.2",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -359,7 +359,7 @@
     },
     "plugins/helm": {
       "name": "@genara/helm",
-      "version": "1.54.1",
+      "version": "1.54.2",
       "dependencies": {
         "@genara-io/model": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",
@@ -389,7 +389,7 @@
     },
     "plugins/kafka": {
       "name": "@genara/kafka",
-      "version": "0.25.0",
+      "version": "0.25.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -430,7 +430,7 @@
     },
     "plugins/nats": {
       "name": "@genara/nats",
-      "version": "0.15.0",
+      "version": "0.15.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -484,7 +484,7 @@
     },
     "plugins/openapi": {
       "name": "@genara/openapi",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
         "typescript": "^5.7.3",
@@ -584,7 +584,7 @@
     },
     "plugins/prisma": {
       "name": "@genara/prisma",
-      "version": "4.34.0",
+      "version": "4.35.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -651,7 +651,7 @@
     },
     "plugins/spire": {
       "name": "@genara/spire",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -683,7 +683,7 @@
     },
     "plugins/spring-boot": {
       "name": "@genara/spring-boot",
-      "version": "0.18.0",
+      "version": "0.19.0",
       "dependencies": {
         "@genara-io/plugin-sdk": "workspace:^",
       },
@@ -697,7 +697,7 @@
     },
     "plugins/sqlalchemy": {
       "name": "@genara/sqlalchemy",
-      "version": "0.14.0",
+      "version": "0.15.0",
       "dependencies": {
         "@genara-io/model": "workspace:^",
         "@genara-io/plugin-sdk": "workspace:^",

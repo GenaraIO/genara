@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { classifyError, CliError } from '../../../packages/core/src/errors';
+import { classifyError, CliError, EXIT } from '../../../packages/core/src/errors';
 import { findClosest } from '../../../packages/cli-kit/src/args';
 import { runInherited } from '../../../packages/cli-kit/src/child';
 import { ALIASES, expandAlias, findExtensions, resolveExtension, type FoundExtension } from '../../../packages/cli-kit/src/discovery';
@@ -136,6 +136,13 @@ function buildUnknownError(word: string, extensions: Map<string, FoundExtension>
   return new CliError('unknown_command', `unknown command "${word}"`, closest ? `Did you mean \`genara ${closest}\`? Run \`genara help\` for all commands.` : 'Run `genara help` for all commands.');
 }
 
+/** Which official extensions are of another version than genara; undefined when all fit. */
+export function formatMismatch(extensions: Map<string, FoundExtension>, version = CORE_VERSION): string | undefined {
+  const others = readVersions(extensions, version).extensions.filter((row) => !row.matches);
+  if (others.length === 0) return undefined;
+  return `hint: genara is ${version}, but ${others.map((row) => `${row.name} is ${row.version ?? 'unknown'}`).join(', ')}. Run \`genara extension upgrade\`, then try again.`;
+}
+
 /** Starts the extension with this terminal; signals reach it, its exit code is ours. */
 const runFound = (extension: FoundExtension, words: string[]): Promise<number> => runInherited([...extension.command, ...words], { forwardSignals: true });
 
@@ -237,7 +244,11 @@ export async function main(given: string[], extensions: Map<string, FoundExtensi
       }
       throw buildUnknownError(word, extensions);
     }
-    return await runFound(found.extension, found.rest);
+    const code = await runFound(found.extension, found.rest);
+    // An older extension cannot name this cause itself. JSON on stderr stays one document.
+    const mismatch = code === EXIT.error && !flags.json ? formatMismatch(extensions) : undefined;
+    if (mismatch) console.error(mismatch);
+    return code;
   } catch (error) {
     return reportError(classifyError(error), flags);
   }

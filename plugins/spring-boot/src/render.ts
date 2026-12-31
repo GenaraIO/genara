@@ -330,6 +330,9 @@ export function listHandlerParameters(spec: Spec, endpoint: SpecEndpoint, packag
   return { parameters, imports };
 }
 
+/** The last line of a method that answers: javac builds none without a return, and the logic replaces it. */
+export const renderAnswer = (returned: string): string[] => (returned === 'void' ? [] : ['    return null;']);
+
 /** One handler: mapping, status, parameters for path, query, header, body and form, and a line per call; with the classes its parameters need. */
 function renderHandler(spec: Spec, endpointId: string, endpoint: SpecEndpoint, methodName: string, packageName: string, calls: string[]): { text: string; imports: string[] } {
   const { type: returned, status } = buildReturnType(spec, endpointId);
@@ -344,6 +347,7 @@ function renderHandler(spec: Spec, endpointId: string, endpoint: SpecEndpoint, m
     status === 200 || STATUS_CONSTANT[status] === undefined ? '' : `  @ResponseStatus(HttpStatus.${STATUS_CONSTANT[status]})`,
     `  public ${returned} ${methodName}(${parameters.map(({ text }) => text).join(', ')}) {`,
     ...calls.map((line) => `    ${line}`),
+    ...renderAnswer(returned),
     '  }',
   ]
     .filter((line) => line !== '')
@@ -365,7 +369,7 @@ export const listUsed = (classes: string[], code: string): string[] =>
   // The class name as a whole word of the code.
   classes.filter((name) => new RegExp(`\\b${name.split('.').at(-1)}\\b`).test(code));
 
-/** One controller per service, every handler with a line per connection to something else; without one its body is empty. */
+/** One controller per service, every handler with a line per connection to something else, and `return null` where it answers. */
 export function renderController(spec: Spec, serviceId: string, packageName: string, className: string, hasModels: boolean, calls: ClassCalls = NO_CALLS): string {
   const names = buildHandlerNames(Object.entries(spec.endpoints).filter(([, endpoint]) => endpoint.serviceId === serviceId));
   const handlers = [...names].map(([id, name]) => renderHandler(spec, id, spec.endpoints[id]!, name, packageName, calls.lines.get(`endpoint:${id}`) ?? []));

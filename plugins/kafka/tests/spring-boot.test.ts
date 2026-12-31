@@ -162,8 +162,8 @@ const fillAudit = (source: string): string =>
     .replace('public class AuditService {\n', 'public class AuditService {\n  private int count;\n\n')
     .replace('writeLog(@Valid @RequestBody Order body) {\n', 'writeLog(@Valid @RequestBody Order body) {\n    System.out.println("GOT log " + body.id());\n');
 
-// What the model has no value for, and the answer of a function.
-const fillShop = (source: string): string => source.replace('sendNoteWritten();', 'sendNoteWritten(body.id());').replace('getOrder(input.id());\n', 'getOrder(input.id());\n    return null;\n');
+// What the model has no value for.
+const fillShop = (source: string): string => source.replace('sendNoteWritten();', 'sendNoteWritten(body.id());');
 
 describe.skipIf(!hasImage || !hasBroker)('genara/kafka for Spring Boot in running apps', () => {
   let broker: ReturnType<typeof startBroker>;

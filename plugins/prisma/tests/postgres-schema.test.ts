@@ -40,6 +40,19 @@ const tables = { 't-users': users, 't-orders': orders, 't-item': orderItem };
 const model = (schema: string, name: string) => schema.slice(schema.indexOf(`model ${name} {`), schema.indexOf('}\n', schema.indexOf(`model ${name} {`)) + 1);
 
 describe('renderSchema', () => {
+  it('keeps table and column names with upper-case letters', () => {
+    const cased: Table = { ...users, name: 'UserProfile', columns: [{ id: 'c-id', name: 'UserId', type: 'uuid', primaryKey: true }, { id: 'c-at', name: 'createdAt', type: 'timestamptz' }] };
+    const profile = model(renderSchema(['db-user'], { 't-users': cased }, databases), 'UserProfile');
+    expect(profile).toContain('  UserId String @id @default(uuid()) @db.Uuid\n');
+    expect(profile).toContain('  createdAt DateTime @db.Timestamptz\n');
+    expect(profile).toContain('  @@map("UserProfile")\n');
+  });
+
+  it('refuses two tables that become one model', () => {
+    const twice = { a: { ...users, name: 'user_profile' }, b: { ...users, name: 'UserProfile' } };
+    expect(() => renderSchema(['db-user'], twice, databases)).toThrow('both become the Prisma model UserProfile; rename one of them in Genara');
+  });
+
   it('writes only the generator and the datasource without a database', () => {
     const schema = renderSchema([], tables, databases);
     expect(schema).not.toContain('model ');

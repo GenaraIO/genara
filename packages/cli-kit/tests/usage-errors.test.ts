@@ -31,6 +31,12 @@ describe('usage errors', () => {
     expect(buildRenderError({ errors: ['ERR_NO_PLUGIN_ENABLED'] }).hint).toContain('genara install genara/nestjs');
     expect(buildRenderError({ errors: ['boom'] }, { quiet: true }).hint).toBe('Run it again without --quiet to see what the plugins said.');
   });
+
+  it('names the upgrade when a plugin uses a manifest field this genara does not know', () => {
+    const readHint = (error: string) => buildRenderError({ errors: [error] }).hint;
+    expect(readHint('genara/nestjs@0.25.1: invalid manifest: (root): Unrecognized key: "frameworkVersion"')).toContain('genara extension upgrade');
+    expect(readHint('genara/nestjs@0.25.1: invalid manifest: version: Invalid string')).toBe('See the messages above.');
+  });
 });
 
 describe('help', () => {

@@ -19,8 +19,8 @@ type Tx = Prisma.TransactionClient;
 type Column = Table['columns'][number];
 type GivenColumn = Omit<Column, 'description'> & { description?: string | null };
 
-// An unquoted PostgreSQL identifier: a lower-case letter or underscore first, then letters, digits, underscores; 63 at most.
-const IDENTIFIER_PATTERN = /^[a-z_][a-z0-9_]{0,62}$/;
+// A PostgreSQL identifier as the output quotes it: a letter or underscore first, then letters, digits, underscores; 63 at most.
+const IDENTIFIER_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/;
 // A column id: letters, digits, dashes and underscores, 1-100 characters, as every id of the specification.
 const COLUMN_ID_PATTERN = /^[a-zA-Z0-9\-_]{1,100}$/;
 

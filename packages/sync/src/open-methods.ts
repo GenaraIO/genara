@@ -56,8 +56,12 @@ const readPython = (isOpen: (text: string) => boolean) => (source: string): Meth
 // `func (h *Handler) Name(`, up to the brace that closes it at the start of a line.
 const readGo = (isOpen: (text: string) => boolean) => (source: string): Method[] => splitMethods(source, /^func \(\w+ \*?\w+\) ([A-Z]\w*)\(/gm, /\n\}/, isOpen);
 
+// The `return null;` in front of the closing brace of a method: it stands for logic to come and says nothing about the model.
+const NULL_ANSWER = /\n\s*return null;(?=\n {2}\}$)/;
+
 // `  public Type name(…) {` or `  void name(…) {` with an indent of two and no constructor, `  public Name(…) {`, up to the closing brace of that indent.
-const readJava = (isOpen: (text: string) => boolean) => (source: string): Method[] => splitMethods(source, /^ {2}(?!public \w+\()(?:public )?[\w.<>[\], ?]+ (\w+)\(.*\) \{$/gm, /\n {2}\}/, isOpen);
+const readJava = (isOpen: (text: string) => boolean) => (source: string): Method[] =>
+  splitMethods(source, /^ {2}(?!public \w+\()(?:public )?[\w.<>[\], ?]+ (\w+)\(.*\) \{$/gm, /\n {2}\}/, isOpen).map((method) => ({ ...method, text: method.text.replace(NULL_ANSWER, '') }));
 
 const always = (): boolean => true;
 

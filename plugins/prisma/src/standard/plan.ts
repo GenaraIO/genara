@@ -28,7 +28,7 @@ export type StandardMethod =
 const toColumnName = (field: string): string => field.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/-/g, '_').toLowerCase();
 
 // As in the schema: a field of the client starts with a letter.
-export const buildFieldName = (column: string): string => (/^[a-z]/.test(column) ? column : `c${column}`);
+export const buildFieldName = (column: string): string => (/^[A-Za-z]/.test(column) ? column : `c${column}`);
 
 type Conversion = 'plain' | 'number' | 'moment' | 'day';
 
@@ -64,7 +64,7 @@ function buildInput(from: 'body' | 'query', field: Field, conversion: Conversion
 }
 
 function findPair(spec: Spec, table: Table, field: Field): { pair: Pair; column: Column } | undefined {
-  const column = table.columns.find((each) => each.name === toColumnName(field.name)) as (Column & { enumId?: string; listType?: unknown }) | undefined;
+  const column = (table.columns.find((each) => each.name === field.name) ?? table.columns.find((each) => each.name === toColumnName(field.name))) as (Column & { enumId?: string; listType?: unknown }) | undefined;
   const conversion = column && CONVERSIONS[(spec.dataTypes![field.dataTypeId]?.name ?? '').toUpperCase()]?.[column.type];
   // A column with an enum has a type of its own in the client; its values may be spelled differently there.
   if (!column || !conversion || field.isArray || column.listType || column.enumId) return undefined;
@@ -130,7 +130,7 @@ export function planMethod(spec: Spec, databaseIds: string[], endpoint: Resolved
   const isOne = 'param' in (endpoint.path.at(-1) ?? {});
   // More than one parameter, or one in the middle, is a rule of its own.
   if (endpoint.path.length - texts.length !== (isOne ? 1 : 0)) return undefined;
-  const table = Object.values(tables).find((each) => databaseIds.includes(each.databaseId) && each.name === toColumnName(texts.at(-1) ?? ''));
+  const table = Object.values(tables).find((each) => databaseIds.includes(each.databaseId) && toColumnName(each.name) === toColumnName(texts.at(-1) ?? ''));
   const [key, ...more] = table ? primaryKeyOf(table) : [];
   const keyColumn = table?.columns.find((column) => column.name === key);
   // The path holds a text.
@@ -147,9 +147,9 @@ export function planMethod(spec: Spec, databaseIds: string[], endpoint: Resolved
     const filters = query.filter((field) => !isRange(field)).map((field) => findPair(spec, table, field)?.pair);
     if (!answer || !filters.every((pair) => pair !== undefined)) return undefined;
     // Creation where the table knows it, then the key: made ids sort by creation too.
-    const created = table.columns.find((column) => column.name === 'created_at' && !column.nullable);
+    const created = table.columns.find((column) => toColumnName(column.name) === 'created_at' && !column.nullable);
     const has = (name: string): boolean => query.some((field) => field.name === name && isRange(field));
-    return { ...common, kind: 'list', filters, hasLimit: has('limit'), hasOffset: has('offset'), isPage: !success.isArray, order: [...(created ? ['created_at'] : []), common.key], answer };
+    return { ...common, kind: 'list', filters, hasLimit: has('limit'), hasOffset: has('offset'), isPage: !success.isArray, order: [...(created ? [buildFieldName(created.name)] : []), common.key], answer };
   }
   if (inputs.query || success?.isArray) return undefined;
   const answer = planAnswer(spec, table, success?.dataType, key);
@@ -161,7 +161,7 @@ export function planMethod(spec: Spec, databaseIds: string[], endpoint: Resolved
   if (method === 'POST' && !isOne) {
     const given = new Set(listFields(spec, inputs.body!).filter((field) => field.isRequired).map((field) => toColumnName(field.name)));
     // The client makes a uuid; any other column has to come from the body, a default, or be empty.
-    const isFilled = (column: Column): boolean => given.has(column.name) || column.nullable === true || column.default !== undefined || (column.name === key && column.type === 'uuid');
+    const isFilled = (column: Column): boolean => given.has(toColumnName(column.name)) || column.nullable === true || column.default !== undefined || (column.name === key && column.type === 'uuid');
     return table.columns.every(isFilled) ? { ...change, kind: 'create' } : undefined;
   }
   // PUT replaces the row: what may be left out would silently stay.

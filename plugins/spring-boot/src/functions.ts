@@ -2,7 +2,7 @@ import { sha256 } from '@genara-io/plugin-sdk';
 import { sortByCreation } from './call-plan.js';
 import { type ClassCalls, useClass } from './class-calls.js';
 import { buildComponentName } from './java';
-import { buildTypeReference, javaDoc, listUsed, type Spec } from './render';
+import { buildTypeReference, javaDoc, listUsed, renderAnswer, type Spec } from './render';
 
 /** A function of the model as a method: without an input it takes nothing, without an output it returns nothing. */
 export type ServiceFunction = { id: string; description?: string; method: string; inputId?: string; outputId?: string };
@@ -36,15 +36,17 @@ export const INPUT = 'input';
 
 const SIGNATURE_IMPORTS = ['java.math.BigDecimal', 'java.time.LocalDate'];
 
-/** `service/<Name>Service.java`: a method per function, with a line per connection to something else; without one its body is empty. */
+/** `service/<Name>Service.java`: a method per function, with a line per connection to something else, and `return null` where it answers. */
 export function renderService(spec: Spec, serviceName: string, functions: ServiceFunction[], packageName: string, className: string, calls: ClassCalls): string {
-  const methods = functions.map(({ id, description, method, inputId, outputId }) =>
-    [
-      `${javaDoc('  ', description)}  public ${outputId === undefined ? 'void' : buildTypeReference(spec, outputId)} ${method}(${inputId === undefined ? '' : `${buildTypeReference(spec, inputId)} ${INPUT}`}) {`,
+  const methods = functions.map(({ id, description, method, inputId, outputId }) => {
+    const returned = outputId === undefined ? 'void' : buildTypeReference(spec, outputId);
+    return [
+      `${javaDoc('  ', description)}  public ${returned} ${method}(${inputId === undefined ? '' : `${buildTypeReference(spec, inputId)} ${INPUT}`}) {`,
       ...(calls.lines.get(`function:${id}`) ?? []).map((line) => `    ${line}`),
+      ...renderAnswer(returned),
       '  }',
-    ].join('\n'),
-  );
+    ].join('\n');
+  });
   const body = methods.join('\n\n');
   const hasModels = calls.usesModels || functions.some(({ inputId, outputId }) => [inputId, outputId].some((id) => id !== undefined && spec.dataTypes[id]!.isPredefined !== true));
   const imports = [...listUsed(SIGNATURE_IMPORTS, body), ...calls.imports];

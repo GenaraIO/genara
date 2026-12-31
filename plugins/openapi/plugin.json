@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/openapi",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "displayName": "OpenAPI",
   "icon": "braces",
   "description": "Every app shows its API as an OpenAPI document at /docs-json and as a page at /docs: NestJS, FastAPI, Spring Boot and Gin. The document holds the routes, types, enums and rules of the model. In an app that checks its callers it asks for a valid token, and it says which routes do. Without this plugin an app shows neither. It takes the place of genara/swagger.",
@@ -33,7 +33,7 @@
     "genara/nestjs": ">=0.7.0 <0.26.0",
     "genara/fastapi": ">=1.24.0 <1.31.0",
     "genara/gin": ">=0.18.0 <0.25.0",
-    "genara/spring-boot": ">=0.12.0 <0.19.0"
+    "genara/spring-boot": ">=0.12.0 <0.20.0"
   },
   "compatibleWith": {},
   "conflictsWith": [

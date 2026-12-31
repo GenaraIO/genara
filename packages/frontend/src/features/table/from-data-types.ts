@@ -33,7 +33,7 @@ type Tables = Pick<TableResponse, "id" | "databaseId" | "name" | "columns">[];
 export function findTarget(field: Field, dataTypes: DataTypeResponse[], tables: Tables, databaseId: string): ReferenceTarget | undefined {
   const dataType = field.isReference ? dataTypes.find((each) => each.name === field.type) : undefined;
   if (!dataType) return undefined;
-  const candidates = tables.filter((table) => table.name === toSqlName(dataType.name));
+  const candidates = tables.filter((table) => toSqlName(table.name) === toSqlName(dataType.name));
   const table = candidates.find((each) => each.databaseId === databaseId) ?? candidates[0];
   const key = table ? primaryKeyOf(table) : [];
   const column = key.length === 1 ? table!.columns.find((each) => each.name === key[0]) : undefined;
@@ -123,7 +123,7 @@ export function listTablesFor(owner: Tables[number], dataType: DataTypeResponse,
 
 /** The picked data types plus every data type they reference that has no table yet, targets first. A loop is cut where it closes. */
 export function orderWithTargets(picked: DataTypeResponse[], dataTypes: DataTypeResponse[], tables: Pick<TableResponse, "name">[]): { ordered: DataTypeResponse[]; neededBy: Map<string, string[]> } {
-  const stored = new Set(tables.map((table) => table.name));
+  const stored = new Set(tables.map((table) => toSqlName(table.name)));
   const byName = new Map(dataTypes.map((each) => [each.name, each]));
   const ordered: DataTypeResponse[] = [];
   const neededBy = new Map<string, string[]>();

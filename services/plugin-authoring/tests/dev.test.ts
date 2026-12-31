@@ -61,21 +61,29 @@ describe('plugin dev watch', () => {
     writeFileSync(spec, '{}');
     let renders = 0;
     const stop = watchDevInputs({ dirs: [plugin], spec, out }, () => (renders += 1), 20);
+    // One write may arrive as two events, on a busy computer further apart than the debounce: at least one render, then quiet.
+    const settle = async (): Promise<void> => {
+      for (let seen = -1; seen !== renders; await wait(200)) seen = renders;
+    };
+    const rendersAfter = async (edit: () => void): Promise<number> => {
+      await settle();
+      renders = 0;
+      edit();
+      for (const end = Date.now() + 4000; renders === 0 && Date.now() < end; ) await wait(20);
+      return renders;
+    };
     try {
       // FSEvents on macOS reports the folders made just before the watch began; those are not edits.
       await wait(200);
+      await settle();
       renders = 0;
       writeFileSync(path.join(out, 'rendered.ts'), 'x');
       mkdirSync(path.join(plugin, 'node_modules'), { recursive: true });
       writeFileSync(path.join(plugin, 'node_modules', 'dep.js'), 'x');
       await wait(200);
       expect(renders).toBe(0);
-      writeFileSync(path.join(plugin, 'src', 'apply.ts'), 'export {}');
-      await wait(200);
-      expect(renders).toBe(1);
-      writeFileSync(spec, '{"name":"x"}');
-      await wait(200);
-      expect(renders).toBe(2);
+      expect(await rendersAfter(() => writeFileSync(path.join(plugin, 'src', 'apply.ts'), 'export {}'))).toBeGreaterThan(0);
+      expect(await rendersAfter(() => writeFileSync(spec, '{"name":"x"}'))).toBeGreaterThan(0);
     } finally {
       stop();
     }

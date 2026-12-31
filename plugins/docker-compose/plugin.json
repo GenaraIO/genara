@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/docker-compose",
-  "version": "1.45.1",
+  "version": "1.45.2",
   "displayName": "Docker Compose",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -30,7 +30,7 @@
     "genara/nestjs": ">=0.7.0 <0.26.0",
     "genara/prisma": ">=1.0.0 <5.0.0",
     "genara/alembic": ">=0.5.0 <0.16.0",
-    "genara/goose": ">=0.2.0 <0.13.0",
+    "genara/goose": ">=0.2.0 <0.14.0",
     "genara/valkey": ">=0.3.0 <0.17.0",
     "genara/pgvector": ">=0.3.0 <0.18.0"
   },

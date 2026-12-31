@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -278,6 +278,25 @@ describe('genara version', () => {
     expect(text.split('\n')[0]).toBe('genara 0.2.0');
     expect(text).toContain('local-workspace  0.1.0  (differs)');
     expect(text).toContain('genara extension upgrade');
+  });
+
+  it('names the upgrade after a failed command when an extension is of another version', async () => {
+    const at = (exit: number, version: string): Map<string, FoundExtension> => new Map([['pull', { word: 'pull', command: [process.execPath, '-e', `process.exit(${exit})`, '--'], location: 'x', package: '@genara-io/render-sync', version }]]);
+    const readHints = async (args: string[], extensions: Map<string, FoundExtension>): Promise<string[]> => {
+      const lines: string[] = [];
+      const print = spyOn(console, 'error').mockImplementation((line: string) => void lines.push(line));
+      try {
+        await main(args, extensions);
+      } finally {
+        print.mockRestore();
+      }
+      return lines;
+    };
+    expect(await readHints(['pull'], at(1, '0.1.0'))).toEqual([`hint: genara is ${CORE_VERSION}, but render-sync is 0.1.0. Run \`genara extension upgrade\`, then try again.`]);
+    expect(await readHints(['pull'], at(1, CORE_VERSION))).toEqual([]);
+    expect(await readHints(['pull'], at(0, '0.1.0'))).toEqual([]);
+    expect(await readHints(['pull'], at(6, '0.1.0'))).toEqual([]);
+    expect(await readHints(['pull', '--json'], at(1, '0.1.0'))).toEqual([]);
   });
 
   it('answers --version, -v and version as a process', async () => {

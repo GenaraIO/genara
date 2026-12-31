@@ -40,7 +40,7 @@ export function storedTarget(typeName: string, context: MappingContext): (FieldR
   const dataType = context.dataTypes.find((entry) => entry.name === typeName);
   const collection = context.collections.find((entry) => dataType && entry.dataTypeId === dataType.id);
   if (collection) return { kind: "collection", targetId: collection.id, label: collection.name };
-  const table = context.tables.find((entry) => entry.name === context.toTableName(typeName));
+  const table = context.tables.find((entry) => context.toTableName(entry.name) === context.toTableName(typeName));
   return table && { kind: "table", targetId: table.id, label: table.name };
 }
 

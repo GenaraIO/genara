@@ -118,6 +118,13 @@ describe('a table in short', () => {
     expect(() => expandTable({ columns: ['bookId:uuid', 'loanedAt:text'] }, [])).toThrow('book_id instead of bookId, loaned_at instead of loanedAt');
   });
 
+  it('takes camelCase columns as they are for a stored table that has them', () => {
+    const own = { id: 't1', name: 'UserProfile', columns: [{ id: 'c1', name: 'userId' }, { id: 'c2', name: 'createdAt' }] };
+    const read = (columns: string[]) => (expandTable({ columns }, [], own).columns as { id: string; name: string }[]).map(({ id, name }) => `${id} ${name}`);
+    expect(read(['userId:uuid pk', 'createdAt:timestamptz', 'avatarUrl:text'])).toEqual(['c1 userId', 'c2 createdAt', 'avatarUrl avatarUrl']);
+    expect(read(['userId:uuid pk', 'madeAt:timestamptz from=createdAt'])).toEqual(['c1 userId', 'c2 madeAt']);
+  });
+
   it('refuses an unknown type, an unknown rule, an unknown key and a missing table', () => {
     expect(() => expandTable({ columns: ['a:blob'] }, [])).toThrow('column a: unknown type "blob"');
     expect(() => expandTable({ columns: ['a:text index'] }, [])).toThrow('"index" is no rule of a column');

@@ -34,7 +34,7 @@ flowchart LR
 ## Every plugin
 
 - **E1. Read the model, never guess.** What the model does not say, the plugin does not write.
-- **E2. Write only what stays.** No placeholder, no sample, no "not implemented". A method without logic is empty.
+- **E2. Write only what stays.** No placeholder, no sample, no "not implemented". A method without logic is empty; in Java one that answers returns `null`, since javac builds none without a return.
 - **E3. Use the native way.** Take what the framework or its own documentation offers. Write your own code only if nothing fits.
 - **E4. No switch for what is always right.** An option is for a real choice. A feature that should be on is on.
 - **E5. Same model, same bytes.** No clock, no network, no randomness. A second render changes nothing.

@@ -48,6 +48,8 @@ const RESERVED_ATTRIBUTES = new Set(['metadata', 'registry', 'str', 'int', 'bool
 const NUMBER_LITERAL = /^-?\d+(\.\d+)?$/;
 // A SQL string literal: a quote inside only doubled, no backslash; optionally cast to a plain type name such as ::jsonb.
 const STRING_LITERAL = /^'(?:[^'\\]|'')*'(?:::[a-z_][a-z0-9_]*)?$/i;
+// One pair of single quotes around a text, as an enum default may be written.
+const QUOTED = /^'(.*)'$/s;
 // Keywords and calls a default may name besides literals, compared in lower case.
 const KNOWN_EXPRESSIONS = new Set(['true', 'false', 'null', 'now()', 'current_timestamp', 'current_date', 'gen_random_uuid()', 'uuid_generate_v4()']);
 // A carriage return or line feed: a `#` comment must stay on its line.
@@ -97,8 +99,8 @@ function pickSqlType(column: EnumColumn, use: EnumUse | undefined, file: PythonW
 function buildDefault(column: EnumColumn, table: Table, soleUuidKey: boolean, file: PythonWriter): string | null {
   const value = column.default;
   if (value === undefined) return soleUuidKey ? `default=${file.use('uuid', 'uuid4')}` : null;
-  // An enum default is a member's value: a quoted literal, never an expression.
-  if (column.enumId !== undefined && column.type === 'text') return `server_default=${formatPythonString(value)}`;
+  // An enum default is a member's value, written bare or quoted; SQLAlchemy adds the SQL quotes itself.
+  if (column.enumId !== undefined && column.type === 'text') return `server_default=${formatPythonString(QUOTED.exec(value)?.[1]?.replaceAll("''", "'") ?? value)}`;
   if (value === 'now()') return `server_default=${file.use('sqlalchemy', 'func')}.now()`;
   if (!isSafeDefault(value)) {
     throw new Error(

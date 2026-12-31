@@ -53,7 +53,7 @@ const readBody = (source: string, method: string): string[] => {
 };
 
 describe('the functions of a service', () => {
-  it('are methods with their types and an empty body, in the class named after the service', async () => {
+  it('are methods with their types that return null, in the class named after the service', async () => {
     const { files } = await render(buildCallsSpec([]));
     expect(files[SERVICE]).toBe(`package app.shop.service;
 
@@ -65,6 +65,7 @@ import org.springframework.stereotype.Service;
 public class ShopService {
   /** update thing. */
   public Order updateThing(UpdateThingInput input) {
+    return null;
   }
 }
 `);
@@ -92,7 +93,7 @@ public class ShopService {
 describe('the calls of the connections', () => {
   it('stand in the caller, for endpoints and functions of its own service and of others', async () => {
     const { files } = await render(buildCallsSpec([[ep('patchOrder'), fn('update')], [ep('placeOrder'), ep('writeLog')], [fn('update'), ep('getOrder')], [fn('record'), ep('writeLog')]]));
-    expect(readBody(files[SERVICE]!, 'updateThing')).toEqual(['shopController.getOrder(input.id());']);
+    expect(readBody(files[SERVICE]!, 'updateThing')).toEqual(['shopController.getOrder(input.id());', 'return null;']);
     expect(readBody(files[CONTROLLER]!, 'placeOrder')).toEqual(['auditClient.writeLog(body);']);
     expect(readBody(files[CONTROLLER]!, 'patchOrder')).toEqual(['shopService.updateThing(new UpdateThingInput(projectId, id, body));']);
     expect(readBody(files[`${AUDIT}/service/AuditService.java`]!, 'record_')).toEqual(['auditController.writeLog(input);']);

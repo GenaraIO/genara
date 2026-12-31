@@ -67,6 +67,13 @@ describe('the plan of a standard method', () => {
     expect(kinds(buildSpec(types, standard, [articles, authors]))).toEqual(['create', 'list', 'get', 'update', 'delete']);
   });
 
+  it('knows a table and columns written in camelCase, and sorts by createdAt', () => {
+    const cased = table('Articles', [uuid, { name: 'title', type: 'text' }, { name: 'authorId', type: 'uuid' }, { name: 'due', type: 'date', nullable: true }, { name: 'state', type: 'text', default: "'draft'" }, { name: 'createdAt', type: 'timestamptz', default: 'now()' }]);
+    const methods = plan(buildSpec(types, standard, [cased]));
+    expect(methods.map((method) => method?.kind)).toEqual(['create', 'list', 'get', 'update', 'delete']);
+    expect(methods[1]).toMatchObject({ order: ['createdAt', 'id'], filters: [{ column: 'authorId' }] });
+  });
+
   it('leaves alone what the model does not fully say', () => {
     const open = [
       { method: 'POST', path: '/articles/:id/publish', answer: 'Article' },

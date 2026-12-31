@@ -134,6 +134,9 @@ export type TableRow = { id: string; name?: string; columns?: { id: string; name
 /** bookId as the column name book_id: an underscore before each capital inside, lower case. */
 const snake = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/-/g, '_').toLowerCase();
 
+/** A stored table with a capital in a name came from a database written that way: its names stay as they are. */
+const hasOwnCase = (table: TableRow | undefined): boolean => [table?.name ?? '', ...(table?.columns ?? []).map((column) => column.name)].some((name) => name !== name.toLowerCase());
+
 const COLUMN_KEYS = ['id', 'name', 'type', 'nullable', 'listType', 'primaryKey', 'default', 'description', 'enumId', 'enumValues'];
 
 const INDEX_KEYS = ['name', 'unique', 'columns'];
@@ -165,7 +168,7 @@ function readColumn(value: unknown): ReadColumn {
     const unknown = Object.keys(column).filter((key) => !COLUMN_KEYS.includes(key));
     if (unknown.length > 0) throw refuse(`column ${String(value.name)}: ${unknown.join(', ')} is no field of a column`, `The fields: ${COLUMN_KEYS.join(', ')}, unique, ref. ${COLUMN_HINT}`);
     if (typeof column.type === 'string') column.type = COLUMN_TYPE_WORDS[column.type] ?? column.type;
-    return { column: pk === true ? { ...column, primaryKey: true } : column, unique: unique === true, ...(typeof target === 'string' ? { ref: target } : {}), ...(onDelete === undefined ? {} : { onDelete: readOnDelete(String(value.name), onDelete) }), ...(typeof from === 'string' ? { from: snake(from) } : {}) };
+    return { column: pk === true ? { ...column, primaryKey: true } : column, unique: unique === true, ...(typeof target === 'string' ? { ref: target } : {}), ...(onDelete === undefined ? {} : { onDelete: readOnDelete(String(value.name), onDelete) }), ...(typeof from === 'string' ? { from } : {}) };
   }
   const line = typeof value === 'string' ? parseLine(value) : null;
   if (!line || line.list) throw refuse(`the column "${typeof value === 'string' ? value : JSON.stringify(value)}" is neither name:type nor an object`, COLUMN_HINT);
@@ -175,7 +178,7 @@ function readColumn(value: unknown): ReadColumn {
     else if (word === 'nullable' && given === undefined) read.column.nullable = true;
     else if (word === 'unique' && given === undefined) read.unique = true;
     else if (word === 'ref' && given) read.ref = given;
-    else if (word === 'from' && given) read.from = snake(given);
+    else if (word === 'from' && given) read.from = given;
     // on-delete and onDelete, nothing else.
     else if (/^on-?delete$/i.test(word) && given) read.onDelete = readOnDelete(line.name, given);
     else if (word === 'default' && given !== undefined) read.column.default = given;
@@ -254,7 +257,10 @@ function pickColumnIds(table: string, columns: ReadColumn[], stored: TableRow | 
   const findId = (row: TableRow | undefined, name: unknown): string | undefined => row?.columns?.find((column) => column.name === name)?.id;
   const names = new Set(columns.map(({ column }) => column.name));
   const taken = new Set<string>();
-  const known = columns.map(({ column, from }) => {
+  const isStored = (name: string): boolean => (findId(stored, name) ?? findId(pulled, name)) !== undefined;
+  const known = columns.map(({ column, from: given }) => {
+    // dueAt finds the column of that name, else due_at.
+    const from = given === undefined || isStored(given) ? given : snake(given);
     const own = findId(stored, column.name);
     const isPulled = own !== undefined && pulled?.columns?.some(({ id }) => id === own) === true;
     if (from === undefined || isPulled || (own !== undefined && !pulled)) return own;
@@ -286,8 +292,8 @@ export function expandTable(body: Entry, tables: TableRow[], stored?: TableRow, 
   let unique: string[] = [];
   if (Array.isArray(body.columns)) {
     const read = body.columns.map(readColumn);
-    const renamed = read.map(({ column }) => String(column.name)).filter((name) => name !== snake(name));
-    if (renamed.length > 0) throw refuse(`column names are lower case with underscores: ${renamed.map((name) => `${snake(name)} instead of ${name}`).join(', ')}`, 'Only columns are written this way; fields of data types and paths keep their camelCase names.');
+    const renamed = hasOwnCase(stored) || hasOwnCase(pulled) ? [] : read.map(({ column }) => String(column.name)).filter((name) => name !== snake(name));
+    if (renamed.length > 0) throw refuse(`column names of a new table are lower case with underscores: ${renamed.map((name) => `${snake(name)} instead of ${name}`).join(', ')}`, 'Only columns are written this way; fields of data types and paths keep their camelCase names.');
     const invalid = read.find(({ column }) => typeof column.type === 'string' && !(COLUMN_TYPES as readonly string[]).includes(column.type));
     if (invalid) throw refuse(`column ${String(invalid.column.name)}: unknown type "${String(invalid.column.type)}"`, COLUMN_HINT);
     const ids = pickColumnIds(String(body.name ?? stored?.name ?? 'the table'), read, stored, pulled);

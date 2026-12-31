@@ -48,21 +48,22 @@ const collectForeignColumnIds = (table: HintTable) => new Set(table.foreignKeys.
 
 // customer_id → every other table named customer, customers, customeres or customer_* whose single key has the column's type.
 function listReferenceFixes(table: HintTable, column: string, tables: HintTable[]): DesignFix[] {
-  const prefix = REFERENCE_NAME.exec(column)?.[1];
+  const prefix = REFERENCE_NAME.exec(buildSnakeCase(column))?.[1];
   if (!prefix) return [];
   const type = table.columns.find((each) => each.name === column)!.type;
   const named = new Set([prefix, `${prefix}s`, `${prefix}es`]);
   const others = tables.filter((other) => other.id !== table.id);
   const fixes: DesignFix[] = [];
   for (const other of others) {
-    if (!named.has(other.name) && !other.name.startsWith(`${prefix}_`)) continue;
+    const otherName = buildSnakeCase(other.name);
+    if (!named.has(otherName) && !otherName.startsWith(`${prefix}_`)) continue;
     const key = listKeyColumns(other);
     if (key.length === 1 && key[0]!.type === type) {
       fixes.push({ kind: 'set-reference', column, targetTableId: other.id, targetTableName: other.name, targetColumn: key[0]!.name });
     }
   }
   // No table of that name at all, so a new one is the only way to give the column a target.
-  if (!others.some((other) => named.has(other.name))) {
+  if (!others.some((other) => named.has(buildSnakeCase(other.name)))) {
     fixes.push({ kind: 'create-reference-table', column, table: prefix, keyType: type });
   }
   return fixes;
@@ -84,8 +85,8 @@ function listRepeatingGroups(table: HintTable): DesignHint[] {
 
 // customer_id → customer, plus the target's own name, so customer_name and client_name both match.
 function listPrefixes(columns: string[], target: HintTable): string[] {
-  const single = columns.length === 1 ? REFERENCE_NAME.exec(columns[0]!)?.[1] : undefined;
-  return [...new Set([single, target.name].filter((prefix): prefix is string => Boolean(prefix)))];
+  const single = columns.length === 1 ? REFERENCE_NAME.exec(buildSnakeCase(columns[0]!))?.[1] : undefined;
+  return [...new Set([single, buildSnakeCase(target.name)].filter((prefix): prefix is string => Boolean(prefix)))];
 }
 
 function listCopiedValues(table: HintTable, byId: Map<string, HintTable>): DesignHint[] {
@@ -96,8 +97,9 @@ function listCopiedValues(table: HintTable, byId: Map<string, HintTable>): Desig
     const targetColumns = target.columns.filter((column) => !column.primaryKey).map((column) => column.name);
     for (const prefix of listPrefixes(listColumnNames(table, foreignKey.columnIds), target)) {
       for (const copied of targetColumns) {
-        const column = `${prefix}_${copied}`;
-        if (!table.columns.some((each) => each.name === column)) continue;
+        const wanted = `${prefix}_${buildSnakeCase(copied)}`;
+        const column = table.columns.find((each) => buildSnakeCase(each.name) === wanted)?.name;
+        if (column === undefined) continue;
         hints.push({
           kind: 'copied-value',
           tableId: table.id,
@@ -121,7 +123,7 @@ function listUnrelatedDuplicates(tables: HintTable[]): DesignHint[] {
   for (const table of tables) {
     const foreign = collectForeignColumnIds(table);
     for (const column of table.columns) {
-      if (column.primaryKey || foreign.has(column.id) || COMMON_COLUMNS.has(column.name)) continue;
+      if (column.primaryKey || foreign.has(column.id) || COMMON_COLUMNS.has(buildSnakeCase(column.name))) continue;
       holders.set(column.name, [...(holders.get(column.name) ?? []), table]);
     }
   }
@@ -148,9 +150,9 @@ function listTypeSmells(table: HintTable, tables: HintTable[]): DesignHint[] {
   const hints: DesignHint[] = [];
   for (const column of table.columns) {
     const base = { kind: 'type-smell' as const, tableId: table.id, tableName: table.name, column: column.name };
-    if (FLAG_NAME.test(column.name) && column.type !== 'boolean') {
+    if (FLAG_NAME.test(buildSnakeCase(column.name)) && column.type !== 'boolean') {
       hints.push({ ...base, params: { column: column.name, type: column.type }, fixes: [{ kind: 'set-type', column: column.name, type: 'boolean' }] });
-    } else if (!column.primaryKey && !foreign.has(column.id) && REFERENCE_NAME.test(column.name)) {
+    } else if (!column.primaryKey && !foreign.has(column.id) && REFERENCE_NAME.test(buildSnakeCase(column.name))) {
       hints.push({ ...base, params: { column: column.name }, fixes: listReferenceFixes(table, column.name, tables) });
     }
   }
@@ -159,9 +161,10 @@ function listTypeSmells(table: HintTable, tables: HintTable[]): DesignHint[] {
 
 // kind → the one enum named kind or ending in _kind (ActivityKind) whose kind fits the column type.
 function matchEnum(column: Column, enums: HintEnum[]): HintEnum | undefined {
+  const columnName = buildSnakeCase(column.name);
   const matches = enums.filter((each) => {
     const named = buildSnakeCase(each.name);
-    return (named === column.name || named.endsWith(`_${column.name}`)) && listEnumColumnTypes(each.kind).includes(column.type);
+    return (named === columnName || named.endsWith(`_${columnName}`)) && listEnumColumnTypes(each.kind).includes(column.type);
   });
   return matches.length === 1 ? matches[0] : undefined;
 }

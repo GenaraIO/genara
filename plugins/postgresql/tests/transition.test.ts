@@ -52,6 +52,14 @@ describe('renderTransition', () => {
     );
   });
 
+  it('renames a table and a column when only the case changes', () => {
+    const sql = diff({ ...before, 't-users': table('Users', [{ ...column('email'), name: 'eMail' }, column('nick', { nullable: true })], { description: 'People' }) });
+    expect(sql).toContain('ALTER TABLE "users" RENAME TO "Users";');
+    expect(sql).toContain('ALTER TABLE "Users" RENAME COLUMN "email" TO "eMail";');
+    expect(sql).not.toContain('DROP TABLE');
+    expect(sql).not.toContain('DROP COLUMN');
+  });
+
   it('renames a column by its id, and swaps two names through a parking name', () => {
     expect(diff({ ...before, 't-users': table('users', [{ ...column('email'), name: 'mail' }, column('nick', { nullable: true })], { description: 'People' }) })).toContain('RENAME COLUMN "email" TO "mail";');
     const swap = diff({ ...before, 't-users': table('users', [{ ...column('email'), name: 'nick' }, { ...column('nick', { nullable: true }), name: 'email' }], { description: 'People' }) });

@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/spire',
-  version: '0.9.0',
+  version: '0.9.1',
   displayName: 'SPIRE',
   icon: 'shield-check',
   description:
@@ -44,7 +44,7 @@ export const manifestSource = defineManifest({
     'genara/nextjs': '>=0.19.0 <0.22.0',
     'genara/fastapi': '>=1.28.0 <1.31.0',
     'genara/gin': '>=0.17.0 <0.25.0',
-    'genara/spring-boot': '>=0.15.0 <0.19.0',
+    'genara/spring-boot': '>=0.15.0 <0.20.0',
     'genara/helm': '^1.51.0',
     'genara/envoy': '>=0.24.0 <0.26.0',
     'genara/docker-compose': '^1.43.0',

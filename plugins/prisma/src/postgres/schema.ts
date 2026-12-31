@@ -42,8 +42,19 @@ export const buildModelName = (table: string): string =>
     .map((part) => part[0]!.toUpperCase() + part.slice(1))
     .join('') || 'Table';
 
+/** Two tables such as user_profile and UserProfile make one model, which Prisma refuses without naming the tables. */
+export function refuseSharedModelNames(names: readonly string[]): void {
+  const owners = new Map<string, string>();
+  for (const name of names) {
+    const model = buildModelName(name);
+    const owner = owners.get(model);
+    if (owner !== undefined && owner !== name) throw new Error(`the tables ${owner} and ${name} both become the Prisma model ${model}; rename one of them in Genara`);
+    owners.set(model, name);
+  }
+}
+
 // A Prisma field must start with a letter; a column starting with "_" keeps its name through @map.
-const fieldName = (column: string): string => (/^[a-z]/.test(column) ? column : `c${column}`);
+const fieldName = (column: string): string => (/^[A-Za-z]/.test(column) ? column : `c${column}`);
 
 // An integer or decimal literal, optionally negative: rendered as a Prisma literal instead of dbgenerated.
 const NUMBER_LITERAL = /^-?\d+(\.\d+)?$/;
@@ -165,6 +176,7 @@ export function renderSchema(databaseIds: readonly string[], tables: Tables, dat
   if (databaseIds.length === 0) return HEADER;
   const members = new Set(databaseIds);
   const own = listOwnTables(databaseIds, tables);
+  refuseSharedModelNames(own.map(([, table]) => table.name));
 
   const links: Link[] = [];
   const logical: Link[] = [];

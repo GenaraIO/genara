@@ -8,6 +8,9 @@ const KNOWN: Record<string, { message: string; hint: string }> = {
   },
 };
 
+// Matches the refusal of a manifest field this genara does not know, not other manifest errors.
+const UNKNOWN_FIELD = /invalid manifest: .*Unrecognized key/;
+
 /**
  * A merge that left .rej files is a conflict; every other failed render is a plain error. The plugins' own lines are
  * above it, except under --quiet, which hides them: the hint then says how to see them.
@@ -19,5 +22,7 @@ export function buildRenderError(result: { conflicts?: string[]; errors?: string
   const errors = result.errors ?? [];
   const known = errors.length === 1 ? KNOWN[errors[0]!] : undefined;
   if (known) return new CliError('render_failed', known.message, known.hint);
+  if (errors.some((line) => UNKNOWN_FIELD.test(line)))
+    return new CliError('render_failed', errors.join('; '), 'The plugin may need a newer genara: `npm i -g @genara-io/cli@latest`, then `genara extension upgrade`.');
   return new CliError('render_failed', errors.join('; ') || 'render failed', options.quiet ? 'Run it again without --quiet to see what the plugins said.' : 'See the messages above.');
 }

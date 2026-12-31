@@ -5,10 +5,6 @@ import { buildDocumentSpec } from './document-fixture';
 import { CATALOG_ROUTES, DOCUMENT_PATHS, findErrors, listLeaks, listRoutes, ORDERS_ROUTES, ORDERS_TYPES, readDocument, readTypes, REFUSED_TOKENS } from './document-cases';
 import { OPENAPI, render, SPRING_BOOT } from './stack';
 
-// The empty body of a handler that returns something: captures its head.
-const EMPTY_HANDLER = /^( {2}public (?!void ).*\) \{\n)( {2}\})$/gm;
-const fillHandlers = (path: string, source: string): string => (path.endsWith('Controller.java') ? source.replace(EMPTY_HANDLER, '$1    return null;\n$2') : source);
-
 describe.skipIf(!hasImage)('the document of a running Spring Boot app', () => {
   const PATHS = [...DOCUMENT_PATHS, '/docs-json.yaml', '/DOCS-JSON.YAML', '//docs-json.yaml', '/docs-json/orders', '/docs-json/swagger-config', '/swagger-ui/index.html', '/swagger-ui/swagger-initializer.js'];
   let issuer: Issuer;
@@ -18,8 +14,8 @@ describe.skipIf(!hasImage)('the document of a running Spring Boot app', () => {
   beforeAll(async () => {
     const { store } = await render([...SPRING_BOOT, OPENAPI], buildDocumentSpec());
     issuer = await startIssuer('host.docker.internal');
-    orders = await startApp(store, 'services/orders', issuer.env, fillHandlers);
-    catalog = await startApp(store, 'services/catalog', {}, fillHandlers);
+    orders = await startApp(store, 'services/orders', issuer.env);
+    catalog = await startApp(store, 'services/catalog', {});
   }, 900_000);
   afterAll(() => {
     issuer?.stop();

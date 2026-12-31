@@ -774,7 +774,7 @@ function handleEnums({ method, body }: MockRequest, slug: string, rest: string[]
 function handleTables({ method, body, query }: MockRequest, slug: string, rest: string[]): MockResponse {
   const list = (tables[slug] ??= []);
   const [id, action] = rest;
-  const nameTaken = (databaseId: string, name: string, ownId?: string) => list.some((entry) => entry.databaseId === databaseId && entry.name === name && entry.id !== ownId);
+  const nameTaken = (databaseId: string, name: string, ownId?: string) => list.some((entry) => entry.databaseId === databaseId && entry.name.toLowerCase() === name.toLowerCase() && entry.id !== ownId);
   if (!id && method === "GET") return ok(list);
   if (!id && method === "POST") {
     const refused = rejected(createTableRequestSchema, body);

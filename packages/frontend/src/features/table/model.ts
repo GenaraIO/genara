@@ -151,8 +151,8 @@ const codeOf = (message: string): ErrorCode => {
   return key ? ISSUE_CODES[key] : "ERR_TABLE_INVALID";
 };
 
-// An unquoted PostgreSQL identifier: lower-case letter or underscore first, then letters, digits, underscores; 63 at most.
-const SQL_IDENTIFIER = /^[a-z_][a-z0-9_]{0,62}$/;
+// A PostgreSQL identifier as the output quotes it: a letter or underscore first, then letters, digits, underscores; 63 at most.
+const SQL_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/;
 
 /** The specification's own rules as catalog codes, so the editor shows what the server would refuse. */
 export function draftIssues(
@@ -194,7 +194,7 @@ export function referenceOptions(type: ColumnType, tables: TableResponse[], data
   return options;
 }
 
-// Splits camelCase and PascalCase at each upper-case letter and lower-cases the result: "subjectRef" → "subject_ref".
+// The name a new table or column is offered: camelCase and PascalCase split at each upper-case letter, in lower case: "subjectRef" → "subject_ref".
 export const toSqlName = (name: string): string =>
   name
     .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
@@ -250,7 +250,7 @@ export function plannedKey(dataType: DataTypeResponse): { name: string; type: Co
 /** The first free table name for a data type: its SQL form, then _2, _3, … */
 export function suggestedName(typeName: string, databaseId: string, tables: Pick<TableResponse, "databaseId" | "name">[]): string {
   const base = toSqlName(typeName);
-  const taken = new Set(tables.filter((table) => table.databaseId === databaseId).map((table) => table.name));
+  const taken = new Set(tables.filter((table) => table.databaseId === databaseId).map((table) => table.name.toLowerCase()));
   let name = base;
   for (let n = 2; taken.has(name); n++) name = `${base}_${n}`;
   return name;
@@ -266,7 +266,7 @@ export function withPrimaryKey(columns: ColumnDraft[]): ColumnDraft[] {
 
 /** Data types no table is named after yet, in this or any other database. */
 export function unstoredDataTypes(dataTypes: DataTypeResponse[], tables: Pick<TableResponse, "name">[]): DataTypeResponse[] {
-  const names = new Set(tables.map((table) => table.name));
+  const names = new Set(tables.map((table) => toSqlName(table.name)));
   return dataTypes.filter((dataType) => !names.has(toSqlName(dataType.name)));
 }
 

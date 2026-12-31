@@ -1,5 +1,6 @@
 import { addToEdited, sha256 } from '@genara-io/plugin-sdk';
 import { applyChangeSet, changedRegions, linesOf, mergeLines, type ChangeOp, type ChangeSet, type Conflict, type FileStore } from '@genara-io/engine';
+import { fillAnswers } from './fill-answers';
 import { fitLines } from './fit-lines';
 import type { RenderPair } from './format-sync';
 import { buildEditPlaces, buildPlaces, formatDeleted, formatPlaces, formatRenamed, REJECT_SUFFIX, type Place } from './reject';
@@ -64,14 +65,17 @@ export function applyDiff(store: FileStore, changeSet: ChangeSet, renders: Reado
 
   // With both renders at hand an edited file takes the change line by line; the blocks are for what that leaves open.
   const fitted = new Map<string, string>();
+  const answered = new Map<string, ReturnType<typeof fillAnswers>>();
   for (const op of ops) {
     if (op.op !== 'edit') continue;
-    const [own, render] = [before.get(op.path), renders.get(op.path)];
-    if (own === undefined || render === undefined || sha256(own) === op.expectedSha256) continue;
-    const { base, mine } = fitLines(render.before, own, render.after);
-    if (base === render.after) fitted.set(op.path, mine);
+    const [given, old] = [before.get(op.path), renders.get(op.path)];
+    if (given === undefined || old === undefined || sha256(given) === op.expectedSha256) continue;
+    const filled = op.path.endsWith('.java') ? fillAnswers(old, given) : { render: old, own: given };
+    if (filled.render.before !== old.before) answered.set(op.path, filled);
+    const { base, mine } = fitLines(filled.render.before, filled.own, filled.render.after);
+    if (base === filled.render.after) fitted.set(op.path, mine);
   }
-  const misplaced = new Set(ops.flatMap((op) => (op.op === 'edit' && before.has(op.path) && !fitted.has(op.path) && !fitsLines(before.get(op.path)!, op) ? [op.path] : [])));
+  const misplaced = new Set(ops.flatMap((op) => (op.op === 'edit' && before.has(op.path) && !fitted.has(op.path) && (answered.has(op.path) || !fitsLines(before.get(op.path)!, op)) ? [op.path] : [])));
   const applied = applyChangeSet(before, { ops: ops.filter((op) => op.op !== 'edit' || (!misplaced.has(op.path) && !fitted.has(op.path))) });
   const files = new Map(applied.files);
   const drifted = [...applied.drifted];
@@ -83,7 +87,7 @@ export function applyDiff(store: FileStore, changeSet: ChangeSet, renders: Reado
   const unfit: Conflict[] = [...applied.conflicts, ...[...misplaced].map((path): Conflict => ({ path, reason: 'search-not-found' }))];
   const conflicts = unfit.filter(({ path }) => {
     const op = ops.find((each) => pathsOf(each).includes(path))!;
-    const merged = mergeFile(op, before.get(path), renders.get(path));
+    const merged = mergeFile(op, answered.get(path)?.own ?? before.get(path), answered.get(path)?.render ?? renders.get(path));
     if (merged === null) return true;
     if (merged.content !== before.get(path)) {
       files.set(path, merged.content);

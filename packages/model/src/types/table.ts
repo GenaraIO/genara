@@ -42,8 +42,8 @@ export const FOREIGN_KEY_ON_DELETE = [
   "SetNull",
 ] as const;
 
-// An unquoted PostgreSQL identifier: lower-case letter or underscore first, then letters, digits, underscores; 63 bytes at most.
-const sqlIdentifierPattern = /^[a-z_][a-z0-9_]{0,62}$/;
+// A PostgreSQL identifier as the output quotes it: a letter or underscore first, then letters, digits, underscores; 63 at most.
+const sqlIdentifierPattern = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/;
 
 const identifier = (what: string) =>
   z
@@ -51,7 +51,7 @@ const identifier = (what: string) =>
     .trim()
     .regex(
       sqlIdentifierPattern,
-      `${what} must be a lower-case SQL identifier of at most 63 characters`,
+      `${what} must be a SQL identifier (letters, digits, underscores) of at most 63 characters`,
     );
 
 const idType = (what: string) =>
@@ -176,6 +176,10 @@ export type IndexColumn = z.infer<typeof IndexColumnSchema>;
 export type TableIndex = z.infer<typeof TableIndexSchema>;
 export type Table = z.infer<typeof TableSchema>;
 
+/** Two names SQLite cannot tell apart, nor most tools: they differ only in upper and lower case. */
+const isSameName = (left: string, right: string): boolean =>
+  left.toLowerCase() === right.toLowerCase();
+
 /** Every message tableIssues can report, by key, so a client can map it to its own wording. */
 export const TABLE_ISSUES = {
   databaseMissing: "Table names a database that does not exist",
@@ -263,19 +267,19 @@ export function tableIssues(
     ([otherId, other]) =>
       otherId !== id &&
       other.databaseId === table.databaseId &&
-      other.name === table.name,
+      isSameName(other.name, table.name),
   );
   if (sameName) issues.push([["name"], TABLE_ISSUES.nameTaken]);
 
   const byId = new Map<string, Column>();
   const names = new Set<string>();
   table.columns.forEach((column, index) => {
-    if (names.has(column.name))
+    if (names.has(column.name.toLowerCase()))
       issues.push([
         ["columns", String(index), "name"],
         TABLE_ISSUES.columnDuplicate,
       ]);
-    names.add(column.name);
+    names.add(column.name.toLowerCase());
     if (byId.has(column.id))
       issues.push([
         ["columns", String(index), "id"],
@@ -381,9 +385,9 @@ export function tableIssues(
     if (shapes.has(shape)) issues.push([at(), TABLE_ISSUES.indexDuplicate]);
     shapes.add(shape);
     if (index.name !== undefined) {
-      if (indexNames.has(index.name))
+      if (indexNames.has(index.name.toLowerCase()))
         issues.push([at("name"), TABLE_ISSUES.indexNameTaken]);
-      indexNames.add(index.name);
+      indexNames.add(index.name.toLowerCase());
     }
   });
   return issues;

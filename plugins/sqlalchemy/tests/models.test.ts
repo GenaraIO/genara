@@ -39,6 +39,21 @@ describe('renderModels', () => {
     expect(models.startsWith('"""Tables of the orders database. Generated from Genara: change them there, not here."""\n\n')).toBe(true);
   });
 
+  it('writes an enum default without its SQL quotes, which SQLAlchemy adds', () => {
+    const enums = { e: { name: 'Status', kind: 'string' as const, members: [{ name: 'Active', value: 'active' }, { name: 'Gone', value: "it's gone" }] } };
+    const render = (value: string) => renderModels('d', 'd', withColumn({ id: 'c-status', name: 'status', type: 'text', enumId: 'e', default: value }), enums);
+    for (const value of ["'active'", 'active']) expect(render(value)).toContain('server_default="active")');
+    for (const value of ["'it''s gone'", "it's gone"]) expect(render(value)).toContain(`server_default="it's gone")`);
+  });
+
+  it('keeps table and column names with upper-case letters', () => {
+    const cased = withColumn({ id: 'c-at', name: 'createdAt', type: 'timestamptz' });
+    cased.t!.name = 'UserProfile';
+    const models = renderModels('d', 'd', cased);
+    expect(models).toContain('class UserProfile(Base):\n    __tablename__ = "UserProfile"');
+    expect(models).toContain('    createdAt: Mapped[datetime] = mapped_column(DateTime(timezone=True))');
+  });
+
   it('writes every allowed default as it is: numbers, booleans, NULL, string literals with a cast, known functions', () => {
     expect(renderDefault('decimal', '-1.5')).toContain('server_default=text("-1.5")');
     expect(renderDefault('boolean', 'TRUE')).toContain('server_default=text("TRUE")');

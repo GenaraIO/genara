@@ -239,3 +239,15 @@ describe('genara/prisma with genara/sqlite and a service name nestjs writes in k
     expect(service).toContain('constructor(private readonly billingApiPrisma: BillingApiPrismaService) {}');
   });
 });
+
+describe('the SQLite schema of tables with upper-case names', () => {
+  const build = (name: string, column: string) => ({ databaseId: 'd', name, columns: [{ id: `${name}-key`, name: column, type: 'uuid', primaryKey: true }], foreignKeys: [] });
+  const render = (tables: object) => renderSchema(['d'], tables as never, { d: { name: 'orders' } } as never);
+
+  it('keeps them, and refuses two tables that become one model', () => {
+    const schema = render({ a: build('UserProfile', 'UserId') });
+    expect(schema).toContain('model UserProfile {\n  UserId String @id');
+    expect(schema).toContain('@@map("UserProfile")');
+    expect(() => render({ a: build('UserProfile', 'id'), b: build('user_profile', 'id') })).toThrow('both become the Prisma model UserProfile');
+  });
+});

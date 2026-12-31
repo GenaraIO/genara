@@ -56,14 +56,15 @@ describe('genara/spring-boot', () => {
     expect(controller).toContain('import jakarta.validation.Valid;');
   });
 
-  it('returns the Java type of a predefined response, as a list too', async () => {
+  it('returns the Java type of a predefined response, as a list too, and null until the logic is written', async () => {
     const spec = structuredClone(MINI_SPEC) as unknown as { endpoints: Record<string, Record<string, unknown>>; endpointResponseDataTypeAssociations: Record<string, unknown> };
     const [endpointId] = Object.keys(spec.endpoints);
     spec.endpointResponseDataTypeAssociations = {
       'r-1': { endpointId, dataTypeId: 'dt-string', httpStatusCode: 200, isArray: true },
     };
     const controller = (await render(spec as never)).read(`${SOURCES}/web/BillingApiController.java`)!;
-    expect(controller).toContain('List<String> ');
+    expect(controller).toMatch(/ {2}public List<String> \w+\(.*\) \{\n {4}return null;\n {2}\}/);
+    expect(controller.match(/return null;/g)).toHaveLength(1);
   });
 
   it('returns void for a success response without a data type: it answers without a body', async () => {

@@ -68,6 +68,17 @@ describe('renderTransition', () => {
     expect(db.query(`SELECT email FROM accounts WHERE id = 'u1'`).get()).toEqual({ email: 'a@b.c' });
   });
 
+  it('keeps the data when only the case of a table and a column changes', () => {
+    const { db } = migrate(before, { ...before, 't-users': { ...table('Users', [{ ...column('email'), name: 'eMail' }]) } });
+    expect(db.query(`SELECT * FROM "Users"`).get()).toEqual({ id: 'u1', eMail: 'a@b.c' });
+    expect(db.query(`SELECT name FROM sqlite_master WHERE type = 'table' AND lower(name) = 'users'`).all()).toEqual([{ name: 'Users' }]);
+  });
+
+  it('replaces a table by another one whose name differs only in case', () => {
+    const { db } = migrate(before, { 't-activity': activity, 't-other': table('Users', [column('nick')]) });
+    expect(db.query(`SELECT * FROM "Users"`).all()).toEqual([]);
+  });
+
   it('widens the CHECK when an enum gains a member', () => {
     const { db } = migrate(before, before, { 'e-kind': kindPlus });
     expect(() => db.run(`INSERT INTO activity (id, kind, note) VALUES ('a2', 'reset', 'x')`)).not.toThrow();
