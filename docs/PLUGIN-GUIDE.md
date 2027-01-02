@@ -65,6 +65,19 @@ A framework plugin renders the whole model. A part it cannot render is a gap, an
 | **F12** | Workloads | The services of one workload share one app. Calls between them need no network |
 | **F13** | – | A place others can build on: one file that starts the server, one place that builds the HTTP client |
 
+### Services that share one app
+
+A workload is a group of services in one app, such as the whole project in a monolith. A framework with `target: 'service'` gets that app as **one service**, so it has nothing to group:
+
+- The service has the name of the workload and the endpoints, functions and variables of its members.
+- Every path starts with the name of its member: `/orders/shipments`.
+- Two members may use one name. The later one then says its service too: `billingList`.
+- `ctx.sharedApps[serviceId].parts` says what came from which member. Use it to give every member files of its own.
+- `ctx.sharedApps[serviceId].innerEndpointIds` are the endpoints only the app itself calls. Write a method for them and no route.
+- `ctx.modelData` is the project as people see it. Use it to write a document about the model.
+
+Two members with different values for one variable cannot share an app, and the render says so. A framework with `target: 'project'` groups the services itself, as `genara/nestjs` does.
+
 ### Calls and events
 
 A connection between two methods is one line in the caller. Every framework writes the same lines:

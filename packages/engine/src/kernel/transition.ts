@@ -2,6 +2,7 @@ import type { ProjectSpecification } from '@genara-io/model';
 import type { TransitionContext } from '@genara-io/plugin-sdk';
 import { AppliedPluginsView, configFor, listRuns, type ApplyStackInput, type PluginRunReport } from './apply.js';
 import { matchIds } from './match-ids.js';
+import { mergeInput } from './merge-workloads.js';
 import { orderPlugins, validateStack } from './order.js';
 import { matchesOwnedPath } from './owned-paths.js';
 import { normalizePath } from './workspace.js';
@@ -24,13 +25,15 @@ export type TransitionStackResult = {
  * transition() take part; each may only create files under its own appendPaths, once. A table that only got a new id is the
  * same table to them (matchIds).
  */
-export async function transitionStack(input: TransitionStackInput): Promise<TransitionStackResult> {
-  const manifests = input.plugins.map((plugin) => plugin.manifest);
-  const errors = validateStack(manifests, input.validate);
+export async function transitionStack(request: TransitionStackInput): Promise<TransitionStackResult> {
+  const manifests = request.plugins.map((plugin) => plugin.manifest);
+  const errors = validateStack(manifests, request.validate);
   const { ordered, errors: orderErrors } = orderPlugins(manifests);
   errors.push(...orderErrors);
   if (errors.length > 0) return { ordered: [], files: [], reports: {}, errors };
 
+  // The render of the same spec has already refused what cannot be merged.
+  const { input, extras } = mergeInput(request);
   const before = input.before && matchIds(input.before, input.specData);
   const applied = new AppliedPluginsView(input.plugins);
   const byId = new Map(input.plugins.map((plugin) => [plugin.manifest.id, plugin]));
@@ -48,6 +51,7 @@ export async function transitionStack(input: TransitionStackInput): Promise<Tran
         before,
         spec: input.spec,
         specData: input.specData,
+        ...extras,
         ...(run.serviceId === undefined ? {} : { serviceId: run.serviceId }),
         config: run.config,
         configFor: (type, elementId) => configFor(plugin, input.specData, { type, id: elementId }),

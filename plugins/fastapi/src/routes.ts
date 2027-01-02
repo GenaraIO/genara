@@ -1,4 +1,4 @@
-import { resolveServiceEndpoints, type PathSegment, type ResolvedDataType, type ResolvedEndpoint, type ResolvedResponse } from '@genara-io/plugin-sdk';
+import { resolveServiceEndpoints, type SharedApp, type PathSegment, type ResolvedDataType, type ResolvedEndpoint, type ResolvedResponse } from '@genara-io/plugin-sdk';
 import { formatPythonDocstring, formatPythonString, PYTHON, PYTHON_VOCABULARY } from '@genara-io/plugin-sdk/declaration';
 import { createPythonWriter, type PythonWriter } from '@genara-io/plugin-sdk/writer';
 import { writeAccessOption } from './access-control';
@@ -36,7 +36,19 @@ export type Parameter = {
 const keepUnderscores = (dataType: ResolvedDataType): Pick<Parameter, 'argument'> =>
   dataType.fields.some((field) => field.name.includes('_')) ? { argument: 'convert_underscores=False' } : {};
 
-export type RoutePlan = { endpoint: ResolvedEndpoint; functionName: string; method: string; route: string; parameters: Parameter[] };
+export type RoutePlan = {
+  endpoint: ResolvedEndpoint;
+  functionName: string;
+  method: string;
+  route: string;
+  parameters: Parameter[];
+  /** The module the handler is in: one for all, or one per service of a workload. */
+  module: string;
+  /** Only the app itself calls it, so it is a function without a route. */
+  isInner: boolean;
+};
+
+export const ROUTES_MODULE = 'app.routes';
 
 // The APIRouter decorator per spec method; anything else has no FastAPI route.
 const METHODS: Readonly<Record<string, string>> = {
@@ -110,11 +122,11 @@ function planSlotParameters(endpoint: ResolvedEndpoint, taken: Set<string>): (Pa
 }
 
 /** Every name a handler binds, worked out before the first import so no import can take one. */
-function planRoute(endpoint: ResolvedEndpoint, functionName: string): RoutePlan {
+function planRoute(endpoint: ResolvedEndpoint, functionName: string, module: string, isInner: boolean): RoutePlan {
   const { route, names } = buildRoutePath(endpoint.path, new Set(), listPathFields(endpoint));
   const taken = new Set(names);
   const parameters = [...planPathParameters(endpoint, names, taken), ...planSlotParameters(endpoint, taken)];
-  return { endpoint, functionName, method: pickMethod(endpoint), route, parameters };
+  return { endpoint, functionName, method: pickMethod(endpoint), route, parameters, module, isInner };
 }
 
 function writeParameter(parameter: Parameter, file: PythonWriter): string {
@@ -197,20 +209,35 @@ function writeRoute(plan: RoutePlan, file: PythonWriter, access: RouteAccess | u
   if (allowed !== undefined) options.unshift(allowed);
 
   file.line().line();
-  file.wrap(`@router.${method}(`, [formatPythonString(route), `operation_id=${formatPythonString(endpoint.name)}`, ...options], ')');
+  if (!plan.isInner) file.wrap(`@router.${method}(`, [formatPythonString(route), `operation_id=${formatPythonString(endpoint.name)}`, ...options], ')');
   file.wrap(`async def ${functionName}(`, parameters, `) -> ${returns}:`);
   file.indent(() => {
     // A docstring is a whole body in Python: a handler without calls is empty and nothing has to go before the code comes.
-    file.line(formatPythonDocstring(endpoint.description || `Serves ${endpoint.method} ${route}.`, ''));
+    file.line(formatPythonDocstring(endpoint.description || (plan.isInner ? `Runs ${endpoint.name}. Only this app calls it, so it has no route.` : `Serves ${endpoint.method} ${route}.`), ''));
     if (!calls) return;
     // A parameter can have the name of another handler, which it then hides.
     const bound = new Set([...plan.parameters.map(({ name }) => name), ...fields!.values()]);
-    writeCalls(file, calls, key, listRouteValues(calls.typing, plan), { depth: 1, fields: fields!, bound, nameRoute: (callee) => (bound.has(callee.functionName) ? undefined : callee.functionName) });
+    writeCalls(file, calls, key, listRouteValues(calls.typing, plan), { depth: 1, fields: fields!, bound, nameRoute: (callee) => (bound.has(callee.functionName) || callee.module !== plan.module ? undefined : callee.functionName) });
   });
 }
 
+/** The modules with the handlers of a service: one, or in the app of a workload one per service that has endpoints. */
+export function listRouteModules(shared: SharedApp | undefined): { module: string; name: string; endpointIds: Set<string> }[] {
+  const taken = new Set<string>();
+  return (shared?.parts ?? [])
+    .filter(({ endpointIds }) => endpointIds.length > 0)
+    .map(({ name, endpointIds }) => ({ module: PYTHON.uniqueName(PYTHON.functionName(name, 'service'), taken), name, endpointIds: new Set(endpointIds) }));
+}
+
 /** The handlers of a service, one per endpoint. */
-export const planRoutes = (spec: Spec, serviceId: string): RoutePlan[] => [...listHandlerNames(resolveServiceEndpoints(spec, serviceId))].map(([endpoint, name]) => planRoute(endpoint, name));
+export function planRoutes(spec: Spec, serviceId: string, shared?: SharedApp): RoutePlan[] {
+  const modules = listRouteModules(shared);
+  const findModule = (id: string): string => {
+    const part = modules.find(({ endpointIds }) => endpointIds.has(id));
+    return part ? `${ROUTES_MODULE}.${part.module}` : ROUTES_MODULE;
+  };
+  return [...listHandlerNames(resolveServiceEndpoints(spec, serviceId))].map(([endpoint, name]) => planRoute(endpoint, name, findModule(endpoint.id), shared?.innerEndpointIds.includes(endpoint.id) ?? false));
+}
 
 /** `app/routes.py`: one handler per endpoint with a docstring and its calls; `access` says who may call each, in a service that checks it. */
 export function renderRoutes(plans: RoutePlan[], access?: ReadonlyMap<string, RouteAccess>, calls?: Calls): string {
@@ -223,4 +250,18 @@ export function renderRoutes(plans: RoutePlan[], access?: ReadonlyMap<string, Ro
   file.line(`router = ${file.use('fastapi', 'APIRouter')}()`);
   for (const plan of plans) writeRoute(plan, file, access?.get(plan.endpoint.id), calls);
   return file.toString();
+}
+
+/** The files with the handlers, by path below the folder of the service: `app/routes.py`, or `app/routes/` with a module per service of a workload. */
+export function renderRouteFiles(plans: RoutePlan[], shared: SharedApp | undefined, access: ReadonlyMap<string, RouteAccess> | undefined, calls: Calls): [path: string, source: string][] {
+  const modules = listRouteModules(shared);
+  if (modules.length === 0) return [['app/routes.py', renderRoutes(plans, access, calls)]];
+  const file = createPythonWriter().declare('router');
+  file.line(`router = ${file.use('fastapi', 'APIRouter')}()`);
+  const names = new Set(['router']);
+  for (const { module } of modules) file.line(`router.include_router(${file.use(`${ROUTES_MODULE}.${module}`, 'router', { as: PYTHON.uniqueName(`${module}_router`, names) })})`);
+  return [
+    ['app/routes/__init__.py', file.toString()],
+    ...modules.map(({ module }): [string, string] => [`app/routes/${module}.py`, renderRoutes(plans.filter((plan) => plan.module === `${ROUTES_MODULE}.${module}`), access, calls)]),
+  ];
 }

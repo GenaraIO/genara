@@ -7,14 +7,15 @@ export type RouteAccess = { kind: 'public' } | { kind: 'signedIn' } | { kind: 'c
 export const buildTokenNames = (ctx: PluginContext): Map<string, string> =>
   new Map(buildAppUnits(ctx).flatMap((app) => app.serviceIds.map((id) => [id, HELPERS.kebab(app.name)] as const)));
 
-/** The access of every endpoint of a service, by endpoint. */
+/** The access of every endpoint of a service that has a route, by endpoint. */
 export function listRouteAccess(ctx: PluginContext, serviceId: string): Map<string, RouteAccess> {
   const { services, endpoints } = ctx.specData;
+  const inner = new Set(ctx.sharedApps?.[serviceId]?.innerEndpointIds);
   const byName = new Map([...buildTokenNames(ctx)].map(([id, tokenName]) => [services[id]!.name, tokenName]));
   const rules = new Map(collectProtectedEndpoints(ctx.specData, serviceId).map((rule) => [rule.endpointId, rule]));
   const access = new Map<string, RouteAccess>();
   for (const [id, endpoint] of Object.entries(endpoints ?? {})) {
-    if (endpoint.serviceId !== serviceId) continue;
+    if (endpoint.serviceId !== serviceId || inner.has(id)) continue;
     const rule = rules.get(id);
     if (rule === undefined) access.set(id, { kind: 'public' });
     else if (rule.authenticated) access.set(id, { kind: 'signedIn' });

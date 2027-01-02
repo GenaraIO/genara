@@ -7,8 +7,8 @@ export type Target = { name: string; key: string; java: string; isOptional: bool
 /** Something a method holds, with the code that reads it; `parts` are the values of its fields where it is taken apart. */
 export type Value = Target & { expression: string; parts?: string[] };
 
-/** A parameter of a handler: `local` is its name, `text` how it is declared. */
-export type Parameter = { slot: 'path' | 'query' | 'header' | 'form' | 'body'; local: string; text: string; target: Target };
+/** A parameter of a handler: `local` is its name, `text` how it is declared, `plain` the same without what binds it to a request. */
+export type Parameter = { slot: 'path' | 'query' | 'header' | 'form' | 'body'; local: string; text: string; plain: string; target: Target };
 
 export const isRecord = (spec: Spec, dataTypeId: string): boolean => spec.dataTypes[dataTypeId] !== undefined && spec.dataTypes[dataTypeId].isPredefined !== true;
 

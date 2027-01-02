@@ -4,7 +4,7 @@ type Spec = PluginContext['specData'];
 
 /** What the connections say about who calls the endpoints of a workload. */
 export type CallGraph = {
-  /** Endpoints that need a route: an actor, a tool or a service outside the workload calls them. */
+  /** Endpoints that need a route: an actor, a tool or a service outside the workload calls them, or nobody yet. */
   routed: Set<string>;
   /** Calls between a service inside and one outside, as the id of the caller and the id of the endpoint. */
   leaving: [string, string][];
@@ -16,7 +16,8 @@ export function readCalls(spec: Spec, memberIds: Set<string>): CallGraph {
   const ownerOf = (endpointId: string): string | undefined => spec.endpoints?.[endpointId]?.serviceId;
   const isMember = (endpointId: string): boolean => memberIds.has(ownerOf(endpointId) ?? '');
 
-  const routed = new Set<string>();
+  const called = new Set(Object.values(spec.connections ?? {}).flatMap(({ to }) => (to.type === 'endpoint' ? [to.id] : [])));
+  const routed = new Set(Object.keys(spec.endpoints ?? {}).filter((id) => isMember(id) && !called.has(id)));
   const leaving = new Map<string, [string, string]>();
   for (const call of calls) {
     if (ownerOf(call.endpointId) === undefined) continue;

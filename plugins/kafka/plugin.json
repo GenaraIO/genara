@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/kafka",
-  "version": "0.25.1",
+  "version": "0.25.2",
   "displayName": "Kafka",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -30,10 +30,10 @@
   ],
   "dependencies": {},
   "extends": {
-    "genara/fastapi": ">=1.27.0 <1.31.0",
-    "genara/gin": ">=0.21.0 <0.25.0",
-    "genara/nestjs": ">=0.23.0 <0.26.0",
-    "genara/spring-boot": ">=0.15.0 <0.20.0"
+    "genara/fastapi": ">=1.27.0 <1.32.0",
+    "genara/gin": ">=0.21.0 <0.26.0",
+    "genara/nestjs": ">=0.23.0 <0.27.0",
+    "genara/spring-boot": ">=0.15.0 <0.21.0"
   },
   "compatibleWith": {},
   "conflictsWith": [],

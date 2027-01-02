@@ -1,16 +1,19 @@
-import { buildAppUnits, definePlugin, type PluginContext } from '@genara-io/plugin-sdk';
+import { type AppUnit, buildAppUnits, definePlugin, type PluginContext } from '@genara-io/plugin-sdk';
 
 function renderReadme(ctx: PluginContext): string {
   const { name, description } = ctx.specData;
   const names = new Map(Object.values(ctx.specData.services ?? {}).map((service) => [service.id, service.name]));
   // One line per app: a service on its own, or a group with its services behind it.
   const apps = buildAppUnits(ctx).sort((left, right) => left.name.localeCompare(right.name));
-  const listMembers = (serviceIds: string[]): string => serviceIds.map((id) => names.get(id) ?? id).sort().join(', ');
+  const listMembers = ({ grouped, serviceIds }: AppUnit): string[] => {
+    const parts = ctx.sharedApps?.[serviceIds[0]!]?.parts.map(({ name }) => name) ?? (grouped ? serviceIds.map((id) => names.get(id) ?? id) : []);
+    return parts.length === 0 ? [] : [parts.sort().join(', ')];
+  };
 
   const serviceList =
     apps.length === 0
       ? '_No services defined yet._\n'
-      : [...apps.map((app) => `- [${app.name}](${app.dir})${app.grouped ? ` — ${listMembers(app.serviceIds)}` : ''}`), ''].join('\n');
+      : [...apps.map((app) => [`- [${app.name}](${app.dir})`, ...listMembers(app)].join(' — ')), ''].join('\n');
 
   return [
     `# ${name}`,

@@ -103,6 +103,14 @@ describe('genara/contract-md', () => {
     expect(text).toContain('not in contract');
   });
 
+  it('describes the services of the model, not the app a workload makes of them', async () => {
+    const store = await render();
+    const written: Record<string, string> = {};
+    const ctx = { specData: { name: 'merged', services: {} }, modelData: MINI_SPEC, workspace: { write: async (path: string, text: string) => void (written[path] = text) } };
+    await module.apply(ctx as never);
+    expect(written[CONTRACT_PATH]).toBe(store.read(CONTRACT_PATH)!);
+  });
+
   it('renders the same bytes twice', async () => {
     await assertDeterministic(stack());
   });

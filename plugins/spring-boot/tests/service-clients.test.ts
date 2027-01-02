@@ -116,8 +116,8 @@ describe('genara/spring-boot calls to other services as written', () => {
 
   it('calls a service in a workload at the address of the workload, below the name of the service', async () => {
     const { store } = await render({ ...buildSpec(), workloads: workloadsOf([{ name: 'shop', serviceIds: ['orders', 'catalog'] }]) } as never);
-    expect(store.read(`${ROOT}/src/main/resources/application.yml`)).toContain('      orders:\n        base-url: ${SHOP_URL}\n');
-    const orders = store.read(`${SOURCES}/clients/OrdersClient.java`)!;
+    expect(store.read(`${ROOT}/src/main/resources/application.yml`)).toContain('      shop:\n        base-url: ${SHOP_URL}\n');
+    const orders = store.read(`${SOURCES}/clients/ShopClient.java`)!;
     expect(orders).toContain('@ClientRegistrationId("shop")');
     expect(orders).toContain('@GetExchange("/orders/shipments/{id}")');
   });

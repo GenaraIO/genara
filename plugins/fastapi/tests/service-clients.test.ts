@@ -134,7 +134,7 @@ describe('genara/fastapi calls to other services as written', () => {
 
   it('calls a service in a workload at the address of the workload, below the name of the service', async () => {
     const { store } = await render({ ...buildClientSpec(), workloads: workloadsOf([{ name: 'shop', serviceIds: ['orders', 'catalog'] }]) } as never);
-    const client = store.read(`${CLIENTS}/orders.py`)!;
+    const client = store.read(`${CLIENTS}/shop.py`)!;
     expect(client).toContain('"SHOP_URL"');
     expect(client).toContain('tokens.get_token("shop")');
     expect(client).toContain('f"/orders/shipments/{encode_segment(path.id)}"');

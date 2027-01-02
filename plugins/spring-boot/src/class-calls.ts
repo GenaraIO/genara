@@ -32,11 +32,15 @@ function listClientTargets(spec: Spec, endpoint: SpecEndpoint, packageName: stri
   return [...path, ...records, ...(endpoint.bodyDatatypeId ? [describeType(spec, endpoint.bodyDatatypeId, 'body')] : [])];
 }
 
-type Parts = { clients: ServiceClient[]; controller: Owner; service: Owner; functions: ServiceFunction[]; publishers: Publisher[] };
+/** The two classes of a service, and which endpoints and functions their methods are. In the app of a workload each of its services has them. */
+export type OwnClasses = { name: string; controller: Owner; service: Owner; has: (id: string) => boolean };
+
+type Parts = { clients: ServiceClient[]; classes: OwnClasses[]; functions: ServiceFunction[]; publishers: Publisher[] };
 
 /** Every method a connection of this service can lead to. */
-export function planMethods(spec: Spec, serviceId: string, packageName: string, targets: Map<string, string[]>, { clients, controller, service, functions, publishers }: Parts): ServiceMethods {
+export function planMethods(spec: Spec, serviceId: string, packageName: string, targets: Map<string, string[]>, { clients, classes, functions, publishers }: Parts): ServiceMethods {
   const callees = new Map<string, Callee>();
+  const findClasses = (id: string): OwnClasses => classes.find(({ has }) => has(id))!;
   const clientOwners = clients.map(({ className, calls }): Owner => {
     const owner: Owner = { className, folder: 'clients' };
     const names = buildHandlerNames(calls.all.map(({ id }) => [id, spec.endpoints[id]!]));
@@ -44,16 +48,16 @@ export function planMethods(spec: Spec, serviceId: string, packageName: string, 
     return owner;
   });
   for (const [id, method] of buildHandlerNames(Object.entries(spec.endpoints).filter(([, endpoint]) => endpoint.serviceId === serviceId))) {
-    callees.set(`endpoint:${id}`, { owner: controller, method, buildArguments: (values) => buildHandlerArguments(spec, spec.endpoints[id]!, packageName, values) });
+    callees.set(`endpoint:${id}`, { owner: findClasses(id).controller, method, buildArguments: (values) => buildHandlerArguments(spec, spec.endpoints[id]!, packageName, values) });
   }
-  for (const { id, method, inputId } of functions) callees.set(`function:${id}`, { owner: service, method, buildArguments: (values) => buildFunctionArguments(spec, inputId, packageName, values) });
+  for (const { id, method, inputId } of functions) callees.set(`function:${id}`, { owner: findClasses(id).service, method, buildArguments: (values) => buildFunctionArguments(spec, inputId, packageName, values) });
   for (const { owner, methods } of publishers) {
     for (const [id, method] of methods) {
       const payload = findPayload(spec, id);
       callees.set(`event:${id}`, { owner, method, buildArguments: (values) => pickAll(values, payload === undefined ? [] : [describeType(spec, payload, 'payload')]) });
     }
   }
-  return { targets, callees, owners: [...clientOwners, service, controller, ...publishers.map(({ owner }) => owner)] };
+  return { targets, callees, owners: [...clientOwners, ...classes.map(({ service }) => service), ...classes.map(({ controller }) => controller), ...publishers.map(({ owner }) => owner)] };
 }
 
 /** The data type an event carries, if the model still has it. */
@@ -96,9 +100,9 @@ export function buildClassCalls(spec: Spec, packageName: string, self: Owner, me
   // A text made into the id of a record: `new SimpleTypeConverter().convertIfNecessary(id, UUID.class)`.
   const imports = /\bnew SimpleTypeConverter\(\)/.test(code) ? ['java.util.UUID', 'org.springframework.beans.SimpleTypeConverter'] : [];
   const fields = methods.owners.filter((owner) => used.has(owner)).map((owner) => {
-    const type = useClass(spec, `${packageName}.${owner.folder}.${owner.className}`, imports);
-    // The controller may take the service class as well, and Spring starts with no two beans that wait for each other.
-    const isLazy = self.folder === 'service' && owner.folder === 'web';
+    const type = self.folder === owner.folder ? owner.className : useClass(spec, `${packageName}.${owner.folder}.${owner.className}`, imports);
+    // The other class may take this one as well, and Spring starts with no two beans that wait for each other.
+    const isLazy = (self.folder === 'service' && owner.folder === 'web') || self.folder === owner.folder;
     return { type, name: buildFieldName(owner), mark: isLazy ? `@${useClass(spec, 'org.springframework.context.annotation.Lazy', imports)} ` : '' };
   });
   const head = fields.length === 0 ? [] : [

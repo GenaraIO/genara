@@ -86,7 +86,7 @@ function endpointLines(spec: PluginContext['specData'], service: ServiceRow): st
 }
 
 function contract(ctx: PluginContext): string {
-  const spec = ctx.specData;
+  const spec = ctx.modelData ?? ctx.specData;
   const services = rows(spec.services as Dict<ServiceRow>);
   const functions = Object.values((spec.functions as Dict<FunctionRow>) ?? {});
   const types = rows(spec.dataTypes as Dict<DataTypeRow>).filter((type) => !type.isPredefined);

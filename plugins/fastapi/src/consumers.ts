@@ -64,7 +64,7 @@ export function renderConsumers(spec: PluginContext['specData'], calls: Calls, i
           depth: 2,
           fields,
           bound: new Set(),
-          nameRoute: ({ functionName }) => file.use('app.routes', functionName),
+          nameRoute: ({ functionName, module }) => file.use(module, functionName),
         });
       });
       return { id, items: [formatPythonString(name), type, handlers.get(id)!] };

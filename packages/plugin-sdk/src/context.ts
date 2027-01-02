@@ -50,10 +50,20 @@ export type AppliedPlugins = {
   all(): AppliedPluginInfo[];
 };
 
+/** One service of a workload, in the app that runs all of them. */
+export type AppPart = { id: string; name: string; endpointIds: string[]; functionIds: string[] };
+
+/** A workload that reaches the plugins as one service: what each of its services brought, and the endpoints only the app itself calls, which get no route. */
+export type SharedApp = { parts: AppPart[]; innerEndpointIds: string[] };
+
 export type PluginContext = {
   spec: ProjectSpecificationAPI;
-  /** The raw validated specification — for fields the provider API does not surface. */
+  /** The raw validated specification, for fields the provider API does not surface. A workload of a framework that runs per service is one service in it. */
   specData: ProjectSpecification;
+  /** Those services, by id. Absent without one. */
+  sharedApps?: Record<string, SharedApp>;
+  /** The spec as the project has it, for a plugin that writes about the model. Absent where `specData` is that one. */
+  modelData?: ProjectSpecification;
   /** Set when the manifest declares `target: 'service'`. */
   serviceId?: string;
   /** This plugin's config: the project's, on a service run with the service's own settings on top. */

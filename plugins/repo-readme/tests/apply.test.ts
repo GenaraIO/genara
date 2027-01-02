@@ -65,6 +65,14 @@ describe('genara/repo-readme', () => {
     expect(readme).not.toContain('](services/billing-api)');
   });
 
+  it('lists a workload of a framework that runs per service the same way', async () => {
+    const store = new MemoryStore();
+    const grouped = { ...specData, endpoints: {}, workloads: workloadsOf([{ name: 'app', serviceIds: ['s2', 's1'] }]), plugins: [{ id: 'genara/nestjs', version: '0.7.0', configuration: { options: {}, rules: {} }, appliesTo: [{ type: 'service', id: 's1' }, { type: 'service', id: 's2' }] }] } as Partial<ProjectSpecification>;
+    const framework = { manifest: { ...load(nestManifestJson), target: 'service' as const }, module: { apply: async () => {} } };
+    expect((await runStack(store, stack({ plugins: [framework, { manifest, module }], specData: grouped }))).errors).toEqual([]);
+    expect(store.read('README.md')).toContain('- [app](services/app) — billing-api, worker\n');
+  });
+
   it('says so when there are no services and no description', async () => {
     const store = new MemoryStore();
     await runStack(store, stack({ specData: { name: 'Empty', slug: 'empty' } }));

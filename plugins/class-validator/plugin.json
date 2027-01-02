@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "genara/class-validator",
-  "version": "1.26.1",
+  "version": "1.26.2",
   "displayName": "class-validator",
   "icon": "assets/icon.png",
   "iconDark": "assets/icon-dark.png",
@@ -16,7 +16,7 @@
   "main": "src/apply.ts",
   "ownedPaths": [],
   "dependencies": {
-    "genara/nestjs": ">=0.7.0 <0.26.0"
+    "genara/nestjs": ">=0.7.0 <0.27.0"
   },
   "extends": {},
   "compatibleWith": {

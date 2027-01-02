@@ -13,6 +13,7 @@ import { RecordingWorkspace } from './workspace.js';
 import { matchesOwnedPath, strayPath } from './owned-paths.js';
 import type { FileStore } from './file-store.js';
 import { writeSpecSnapshot } from './spec-snapshot.js';
+import { mergeInput } from './merge-workloads.js';
 
 export type LoadedPlugin = {
   manifest: PluginManifestV2;
@@ -102,12 +103,19 @@ export class AppliedPluginsView implements AppliedPlugins {
  * Fresh generation into a scratch store, strictly root→leaf. Aborts on the first failing plugin —
  * everything after it would build on a tree nobody intended.
  */
-export async function applyStack(input: ApplyStackInput): Promise<ApplyStackResult> {
-  const manifests = input.plugins.map((plugin) => plugin.manifest);
-  const errors = validateStack(manifests, input.validate);
+export async function applyStack(request: ApplyStackInput): Promise<ApplyStackResult> {
+  const manifests = request.plugins.map((plugin) => plugin.manifest);
+  const errors = validateStack(manifests, request.validate);
   const { ordered, errors: orderErrors } = orderPlugins(manifests);
   errors.push(...orderErrors);
   if (errors.length > 0) return { ordered: [], rendered: [], reports: {}, errors };
+  let merged: ReturnType<typeof mergeInput>;
+  try {
+    merged = mergeInput(request);
+  } catch (error) {
+    return { ordered, rendered: [], reports: {}, errors: [error instanceof Error ? error.message : String(error)] };
+  }
+  const { input, extras } = merged;
 
   const scratch = new MemoryStore();
   const applied = new AppliedPluginsView(input.plugins);
@@ -123,6 +131,7 @@ export async function applyStack(input: ApplyStackInput): Promise<ApplyStackResu
       const ctx: PluginContext = {
         spec: input.spec,
         specData: input.specData,
+        ...extras,
         ...(run.serviceId === undefined ? {} : { serviceId: run.serviceId }),
         config: run.config,
         configFor: (type, elementId) => configFor(plugin, input.specData, { type, id: elementId }),

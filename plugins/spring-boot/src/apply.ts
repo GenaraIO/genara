@@ -62,7 +62,12 @@ export default definePlugin({
 
     await ctx.workspace.write(`${root}/pom.xml`, renderPom(service.name, service.description, check !== undefined, clients.length > 0 ? buildClientDependencies(hasTokens) : ''));
     await ctx.workspace.write(`${sources}/${prefix}Application.java`, renderApplication(packageName, `${prefix}Application`, service.description, settings.length > 0));
-    await ctx.workspace.write(`${sources}/web/${prefix}Controller.java`, renderController(spec, serviceId, packageName, `${prefix}Controller`, hasModels, links.controller));
+    const innerIds = new Set(ctx.sharedApps?.[serviceId]?.innerEndpointIds);
+    for (const { classes, calls: lines } of links.controllers) {
+      const { className } = classes.controller;
+      const endpointIds = new Set(Object.keys(spec.endpoints).filter(classes.has));
+      await ctx.workspace.write(`${sources}/web/${className}.java`, renderController(spec, serviceId, packageName, className, hasModels, lines, { endpointIds, innerIds }));
+    }
     for (const [file, source] of links.files) await ctx.workspace.write(`${sources}/${file}`, source);
     if (check) {
       await ctx.workspace.write(`${sources}/security/SecurityConfiguration.java`, renderSecurityConfiguration(spec, check.routes, packageName));

@@ -91,7 +91,7 @@ export type CallScope = {
   depth: number;
   fields: ReadonlyMap<Dependency, string>;
   bound: ReadonlySet<string>;
-  /** The name of a handler in this file; without one the method imports it, as `app.routes` imports `app.functions` itself. */
+  /** The name of a handler in this file; without one the method imports it, since the modules of the handlers import `app.functions` themselves. */
   nameRoute?: (plan: RoutePlan) => string | undefined;
   /** The input of a function as one value, for another function with the same input. */
   whole?: { type: string; expression: string };
@@ -139,7 +139,7 @@ export function writeCalls(file: PythonWriter, calls: Calls, key: string, values
   const imported = new Map<RoutePlan, string>();
   for (const callee of callees) if (callee.kind === 'route' && nameRoute?.(callee.plan) === undefined) imported.set(callee.plan, PYTHON.uniqueName(callee.plan.functionName, taken));
   if (imported.size > 0) {
-    file.line(formatPythonImports([...imported].map(([{ functionName }, name]) => `from app.routes import ${functionName}${name === functionName ? '' : ` as ${name}`}`)));
+    file.line(formatPythonImports([...imported].map(([{ functionName, module }, name]) => `from ${module} import ${functionName}${name === functionName ? '' : ` as ${name}`}`)));
     file.line();
   }
   for (const callee of callees) {

@@ -208,7 +208,8 @@ export function buildDocument(ctx: PluginContext, serviceId: string, info: { tit
   const known = new Map<string, { path: string; names: string[] }>();
   const operationIds = new Set<string>();
 
-  const endpoints = resolveServiceEndpoints(ctx.specData as EndpointSource, serviceId).map((endpoint) => ({
+  const inner = new Set(ctx.sharedApps?.[serviceId]?.innerEndpointIds);
+  const endpoints = resolveServiceEndpoints(ctx.specData as EndpointSource, serviceId).filter(({ id }) => !inner.has(id)).map((endpoint) => ({
     endpoint,
     path: `/${endpoint.path.map((segment) => ('text' in segment ? segment.text : `{${segment.param}}`)).join('/')}`,
   }));

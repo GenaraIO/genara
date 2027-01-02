@@ -33,7 +33,8 @@ export type GuaranteeCheck = {
 const composeLiteral = (value: string): string => JSON.stringify(value).replace(/\$/g, () => '$$');
 
 export function guarantees(graph: Graph, acknowledged: boolean, sqlite: SqliteFile[] = []): GuaranteeCheck[] {
-  const hasEdges = graph.edges.length > 0;
+  // A call from outside, such as one of World, is none between two services.
+  const hasEdges = graph.edges.some(({ external }) => external !== true);
   const unenforced =
     graph.databases.some((database) => database.services.length > 1 || database.services.some((member) => member.level === 'read')) || sqlite.some((file) => file.unenforced);
   const volumeOnly = graph.databases.length === 0 && sqlite.length > 0;

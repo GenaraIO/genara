@@ -131,7 +131,15 @@ describe('genara/nestjs with the services of a workload in one app', () => {
 describe('the calls of a workload', () => {
   it('routes what an actor or a tool calls and keeps a call inside one service out', () => {
     const spec = connect({ ...threeServiceSpec(), externalTools: { 't-hook': { name: 'hook' } } as never, connections: {} }, [tool('t-hook'), ep('e-1')], [ep('e-web'), ep('e-refresh')], [ep('e-refresh'), ep('e-refresh')], [fn('p-1'), ep('e-refresh')]);
-    expect(readCalls(spec, new Set(ALL))).toEqual({ routed: new Set(['e-1']), leaving: [] });
+    const { routed, leaving } = readCalls(spec, new Set(ALL));
+    expect([routed.has('e-1'), routed.has('e-refresh'), leaving]).toEqual([true, false, []]);
+  });
+
+  it('keeps the route of an endpoint nobody calls yet', () => {
+    const spec = { ...threeServiceSpec(), connections: {} };
+    const own = Object.keys(spec.endpoints).filter((id) => spec.endpoints[id]!.serviceId === 'svc-api');
+    expect(own.length).toBeGreaterThan(0);
+    expect(readCalls(spec, new Set(['svc-api']))).toEqual({ routed: new Set(own), leaving: [] });
   });
 
   it('survives a spec without connections, endpoints or functions', () => {

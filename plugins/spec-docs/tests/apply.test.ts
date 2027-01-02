@@ -105,6 +105,15 @@ describe('genara/spec-docs', () => {
     expect(doc).not.toContain('any valid token |');
   });
 
+  it('describes the services of the model, not the app a workload makes of them', async () => {
+    const store = new MemoryStore();
+    await runStack(store, stack());
+    const written: Record<string, string> = {};
+    const ctx = { specData: { name: 'merged', services: {} }, modelData: rich, workspace: { write: async (path: string, text: string) => void (written[path] = text) } };
+    await module.apply(ctx as never);
+    expect(written[DOC]).toBe(store.read(DOC)!);
+  });
+
   it('is deterministic (mandatory)', async () => {
     await assertDeterministic(stack());
   });

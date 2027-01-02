@@ -13,13 +13,13 @@ follow CONSTITUTION.md when it exists.`;
 type Stamped = { name?: string; updatedAt?: string; createdAt?: string };
 
 const records = (ctx: PluginContext): Stamped[] =>
-  Object.values(ctx.specData as unknown as Record<string, unknown>).flatMap((value) =>
+  Object.values((ctx.modelData ?? ctx.specData) as unknown as Record<string, unknown>).flatMap((value) =>
     typeof value === 'object' && value !== null && !Array.isArray(value) ? (Object.values(value) as Stamped[]) : [],
   );
 
 /** The newest timestamp in the spec, so the same spec always names the same file. */
 function stampOf(ctx: PluginContext): string {
-  const spec = ctx.specData as unknown as Stamped;
+  const spec = (ctx.modelData ?? ctx.specData) as unknown as Stamped;
   const times = [spec.updatedAt, spec.createdAt, ...records(ctx).flatMap((entry) => [entry?.updatedAt, entry?.createdAt])]
     .filter((time): time is string => typeof time === 'string' && !Number.isNaN(Date.parse(time)))
     .sort();
@@ -35,7 +35,7 @@ const names = (entries: Record<string, { name: string }> | undefined): string =>
     .join(', ') || '—';
 
 function requirements(ctx: PluginContext): string {
-  const spec = ctx.specData;
+  const spec = ctx.modelData ?? ctx.specData;
   const endpoints = Object.values(spec.endpoints ?? {})
     .map((endpoint) => `- \`${endpoint.method} ${endpoint.path}\` (${endpoint.name})`)
     .sort();

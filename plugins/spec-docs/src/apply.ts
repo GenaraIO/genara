@@ -132,7 +132,9 @@ function renderRoles(ctx: PluginContext): string[] {
 }
 
 export default definePlugin({
-  async apply(ctx) {
+  async apply(run) {
+    // The document is about the model, not about the apps a workload makes of it.
+    const ctx = { ...run, specData: run.modelData ?? run.specData };
     const { name, description } = ctx.specData;
     const lines = [
       `# ${name} — architecture`,

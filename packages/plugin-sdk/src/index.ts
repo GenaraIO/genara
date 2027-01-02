@@ -3,6 +3,7 @@ export { definePlugin, type PluginModule } from './define-plugin.js';
 export { PLUGIN_ICONS, type PluginIconName } from './plugin-icons.js';
 export type {
   AppendWorkspace,
+  AppPart,
   AppliedPluginInfo,
   AppliedPlugins,
   JsonObject,
@@ -11,6 +12,7 @@ export type {
   PluginConfig,
   PluginContext,
   PluginWriteReport,
+  SharedApp,
   RuleSeverity,
   ServiceGroup,
   DatabaseGroup,

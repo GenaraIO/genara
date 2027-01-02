@@ -1,8 +1,8 @@
 import type { PluginManifestV2 } from '@genara-io/plugin-sdk';
-import { ACTORS, actor, connectionsOf, cron, ep, ev, fn } from '@genara-io/plugin-testing';
+import { ACTORS, actor, connectionsOf, cron, ep, ev, fn, workloadsOf } from '@genara-io/plugin-testing';
 import { type ProjectSpecification, ProjectSpecificationSchema } from '@genara-io/model';
 
-// The requirements F1 to F11 of docs/PLUGIN-GUIDE.md, as far as a test can see them in the files a framework plugin writes.
+// The requirements F1 to F12 of docs/PLUGIN-GUIDE.md, as far as a test can see them in the files a framework plugin writes.
 
 type RenderedFile = { path: string; text: string };
 export type Requirement = { id: string; what: string; isMet: (files: RenderedFile[], manifest: PluginManifestV2) => boolean };
@@ -55,6 +55,9 @@ export const COVERAGE_SPEC: ProjectSpecification = ProjectSpecificationSchema.pa
   endpointResponseDataTypeAssociations: {},
 });
 
+/** The same project with both services in one app (F12). */
+export const SHARED_APP_SPEC: ProjectSpecification = { ...COVERAGE_SPEC, workloads: workloadsOf([{ name: 'depot', serviceIds: ['billing', 'orders'] }]) };
+
 // Prose for people, a path that ends in .md or in .env-example: a name that stands only there is not in the program.
 const PROSE = /(?:\.md|\/\.env-example)$/;
 const inCode = (service: string, ...patterns: RegExp[]) => (files: RenderedFile[]): boolean => {
@@ -78,6 +81,16 @@ export const REQUIREMENTS: Requirement[] = [
   { id: 'F10', what: 'the manifest says how to build its container', isMet: (_files, { contributes }) => contributes.runtime?.container !== undefined },
   { id: 'F11', what: 'the manifest says how to test it', isMet: (_files, { contributes }) => contributes.runtime?.toolchain !== undefined && contributes.runtime.test !== undefined },
 ];
+
+/** What an app of two services lacks: it has the routes and functions of both, and the call between them needs no address. */
+export const listSharedAppGaps = (files: RenderedFile[]): string[] =>
+  [
+    ['no folder of a member', !files.some(({ path }) => /^services\/(?:billing|orders)\//.test(path))], // the folder of either service
+    ['the routes of both below their names', inCode('depot', /\bbilling\b/, /\borders\b/, /\/?payments\b/, /\/?shipments\b/)(files)],
+    ['the functions of both', inCode('depot', /quote_?price/i, /remind_?payer/i)(files)],
+    ['the event sent and received', inCode('depot', /shipment\.sent/)(files)],
+    ['no client for a member', !inCode('depot', /ORDERS_URL|DEPOT_URL/)(files)],
+  ].flatMap(([what, isMet]) => (isMet ? [] : [`F12 ${what}`]));
 
 export const isFramework = (manifest: PluginManifestV2): boolean => manifest.contributes.runtime !== undefined;
 

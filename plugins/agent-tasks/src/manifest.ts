@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/agent-tasks',
-  version: '0.14.0',
+  version: '0.14.1',
   displayName: 'Agent tasks',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',

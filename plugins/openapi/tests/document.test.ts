@@ -33,6 +33,13 @@ describe('the document written from the model', () => {
     expect(catalog.components.securitySchemes).toBeUndefined();
   });
 
+  it('leaves out an endpoint only the app itself calls, which has no route', () => {
+    const spec = buildDocumentSpec();
+    const ctx = { specData: spec, sharedApps: { catalog: { parts: [], innerEndpointIds: Object.values(spec.endpoints).filter(({ serviceId }) => serviceId === 'catalog').map(({ id }) => id).slice(0, 1) } } };
+    const document = buildDocument(ctx as unknown as PluginContext, 'catalog', { title: 'catalog', description: '' }, false) as unknown as Document;
+    expect(listRoutes(document)).toHaveLength(CATALOG_ROUTES.length - 1);
+  });
+
   it('writes every kind of rule as a keyword of JSON Schema', async () => {
     const { sample } = await describeFields({
       site: { constraints: { format: 'url' } },

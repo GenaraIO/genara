@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/spec-docs',
-  version: '0.17.0',
+  version: '0.17.1',
   displayName: 'Architecture document',
   icon: 'assets/icon.png',
   iconDark: 'assets/icon-dark.png',

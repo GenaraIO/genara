@@ -311,19 +311,19 @@ export function listHandlerParameters(spec: Spec, endpoint: SpecEndpoint, packag
     taken.add(unique);
     return unique;
   };
-  const add = (slot: Parameter['slot'], annotated: string, name: string, target: Target): void => {
+  const add = (slot: Parameter['slot'], binding: string, type: string, name: string, target: Target): void => {
     const local = claim(name);
-    parameters.push({ slot, local, text: `${annotated} ${local}`, target });
+    parameters.push({ slot, local, text: `${binding} ${type} ${local}`, plain: `${type} ${local}`, target });
   };
-  const addType = (slot: Parameter['slot'], annotation: string, dataTypeId: string): void => add(slot, `@Valid @${annotation} ${buildTypeReference(spec, dataTypeId)}`, slot, describeType(spec, dataTypeId, slot));
+  const addType = (slot: Parameter['slot'], annotation: string, dataTypeId: string): void => add(slot, `@Valid @${annotation}`, buildTypeReference(spec, dataTypeId), slot, describeType(spec, dataTypeId, slot));
   for (const name of buildPathTemplate(endpoint.path).names) {
     const field = findPathEnum(spec, endpoint, name);
-    add('path', `@PathVariable(${formatStringLiteral(name)}) ${field === undefined ? 'String' : buildTyped(field)}`, buildMemberName(name, 'path'), field === undefined ? describePathText(name) : describeField(spec, field, packageName));
+    add('path', `@PathVariable(${formatStringLiteral(name)})`, field === undefined ? 'String' : buildTyped(field), buildMemberName(name, 'path'), field === undefined ? describePathText(name) : describeField(spec, field, packageName));
   }
   if (endpoint.queryParamDatatypeId) addType('query', 'ModelAttribute', endpoint.queryParamDatatypeId);
   for (const field of endpoint.headerDatatypeId === undefined ? [] : listFields(spec, endpoint.headerDatatypeId)) {
     // One by one: Spring has no typed form of all headers that a query of the same name could not fill as well.
-    add('header', `@RequestHeader(${field.isRequired ? formatStringLiteral(field.name) : `name = ${formatStringLiteral(field.name)}, required = false`}) ${buildTyped(field)}`, buildMemberName(field.name, 'header'), describeField(spec, field, packageName));
+    add('header', `@RequestHeader(${field.isRequired ? formatStringLiteral(field.name) : `name = ${formatStringLiteral(field.name)}, required = false`})`, buildTyped(field), buildMemberName(field.name, 'header'), describeField(spec, field, packageName));
   }
   if (endpoint.formDatatypeId) addType('form', 'ModelAttribute', endpoint.formDatatypeId);
   if (endpoint.bodyDatatypeId) addType('body', 'RequestBody', endpoint.bodyDatatypeId);
@@ -334,7 +334,7 @@ export function listHandlerParameters(spec: Spec, endpoint: SpecEndpoint, packag
 export const renderAnswer = (returned: string): string[] => (returned === 'void' ? [] : ['    return null;']);
 
 /** One handler: mapping, status, parameters for path, query, header, body and form, and a line per call; with the classes its parameters need. */
-function renderHandler(spec: Spec, endpointId: string, endpoint: SpecEndpoint, methodName: string, packageName: string, calls: string[]): { text: string; imports: string[] } {
+function renderHandler(spec: Spec, endpointId: string, endpoint: SpecEndpoint, methodName: string, packageName: string, calls: string[], isInner: boolean): { text: string; imports: string[] } {
   const { type: returned, status } = buildReturnType(spec, endpointId);
   const { path } = buildPathTemplate(endpoint.path);
   const { parameters, imports } = listHandlerParameters(spec, endpoint, packageName);
@@ -342,10 +342,10 @@ function renderHandler(spec: Spec, endpointId: string, endpoint: SpecEndpoint, m
   const target = path === '' ? '' : `(${formatStringLiteral(`/${path}`)})`;
   const methodArgument = mapping === 'RequestMapping' ? `(method = RequestMethod.${endpoint.method}${path === '' ? '' : `, path = ${formatStringLiteral(`/${path}`)}`})` : target;
   const text = [
-    javaDoc('  ', endpoint.description).trimEnd(),
-    `  @${mapping}${methodArgument}`,
-    status === 200 || STATUS_CONSTANT[status] === undefined ? '' : `  @ResponseStatus(HttpStatus.${STATUS_CONSTANT[status]})`,
-    `  public ${returned} ${methodName}(${parameters.map(({ text }) => text).join(', ')}) {`,
+    javaDoc('  ', endpoint.description || (isInner ? 'Only this app calls it, so it has no route.' : undefined)).trimEnd(),
+    isInner ? '' : `  @${mapping}${methodArgument}`,
+    isInner || status === 200 || STATUS_CONSTANT[status] === undefined ? '' : `  @ResponseStatus(HttpStatus.${STATUS_CONSTANT[status]})`,
+    `  public ${returned} ${methodName}(${parameters.map((parameter) => (isInner ? parameter.plain : parameter.text)).join(', ')}) {`,
     ...calls.map((line) => `    ${line}`),
     ...renderAnswer(returned),
     '  }',
@@ -369,10 +369,15 @@ export const listUsed = (classes: string[], code: string): string[] =>
   // The class name as a whole word of the code.
   classes.filter((name) => new RegExp(`\\b${name.split('.').at(-1)}\\b`).test(code));
 
+/** Which endpoints of the service a controller has, and which of them no route leads to; all and none in a service of its own. */
+type ControllerScope = { endpointIds?: ReadonlySet<string>; innerIds?: ReadonlySet<string> };
+
 /** One controller per service, every handler with a line per connection to something else, and `return null` where it answers. */
-export function renderController(spec: Spec, serviceId: string, packageName: string, className: string, hasModels: boolean, calls: ClassCalls = NO_CALLS): string {
+export function renderController(spec: Spec, serviceId: string, packageName: string, className: string, hasModels: boolean, calls: ClassCalls = NO_CALLS, { endpointIds, innerIds }: ControllerScope = {}): string {
   const names = buildHandlerNames(Object.entries(spec.endpoints).filter(([, endpoint]) => endpoint.serviceId === serviceId));
-  const handlers = [...names].map(([id, name]) => renderHandler(spec, id, spec.endpoints[id]!, name, packageName, calls.lines.get(`endpoint:${id}`) ?? []));
+  const handlers = [...names]
+    .filter(([id]) => endpointIds?.has(id) ?? true)
+    .map(([id, name]) => renderHandler(spec, id, spec.endpoints[id]!, name, packageName, calls.lines.get(`endpoint:${id}`) ?? [], innerIds?.has(id) ?? false));
   const body = handlers.map(({ text }) => text).join('\n\n');
   const used = [...new Set([...listUsed(HANDLER_IMPORTS, body), ...handlers.flatMap(({ imports }) => imports), ...calls.imports])].sort();
   return [

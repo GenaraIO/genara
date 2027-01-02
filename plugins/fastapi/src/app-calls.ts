@@ -1,4 +1,4 @@
-import { buildAppUnits, HELPERS, listServedEvents, listServiceBrokers, listUnservedEvents, type PluginContext, type ResolvedDataType, type ServiceBroker } from '@genara-io/plugin-sdk';
+import { HELPERS, listServedEvents, listServiceBrokers, listUnservedEvents, type PluginContext, type ResolvedDataType } from '@genara-io/plugin-sdk';
 import { breakCircles, type ClosingCall, listTargets } from './call-plan.js';
 import { type Calls, planCalls, resolvePayload } from './calls.js';
 import { listFunctions } from './functions.js';
@@ -24,17 +24,11 @@ export type AppCalls = {
   variables: string[];
 };
 
-/** The plugin of a broker writes its client into the app of a service where it finds the folder this plugin writes. */
-function findBrokers(ctx: PluginContext, serviceId: string): ServiceBroker[] {
-  const unit = buildAppUnits(ctx).find(({ serviceIds }) => serviceIds.includes(serviceId));
-  return unit?.dir === `services/${ctx.specData.services[serviceId]!.name}` ? listServiceBrokers(ctx, [serviceId], OWN_ID) : [];
-}
-
 const listOwnKeys = ({ callees }: Calls): string[] => [...callees].filter(([, { kind }]) => kind !== 'method').map(([key]) => key);
 
 export function planAppCalls(ctx: PluginContext, spec: Spec, serviceId: string, routes: RoutePlan[], clients: ServiceClient[]): AppCalls {
   const model = ctx.specData;
-  const brokers = findBrokers(ctx, serviceId);
+  const brokers = listServiceBrokers(ctx, [serviceId], OWN_ID);
   const events = [...new Set(brokers.flatMap(({ published, consumed }) => [...published, ...consumed]))];
   const functions = listFunctions(model, serviceId);
   const { targets, closing } = breakCircles(model, listTargets(model), listServedEvents(ctx));

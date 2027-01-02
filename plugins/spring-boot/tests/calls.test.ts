@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { MemoryStore } from '@genara-io/engine';
 import { type PluginManifestV2, parseManifestV2 } from '@genara-io/plugin-sdk';
-import { assertDeterministic, ep, ev, fn, runStack, type StackInput, stubSpec, workloadsOf } from '@genara-io/plugin-testing';
+import { assertDeterministic, ep, ev, fn, runStack, type StackInput, stubSpec } from '@genara-io/plugin-testing';
 import { addFunction, buildCallsSpec } from '../../nestjs/tests/calls-fixture';
 import manifestJson from '../plugin.json';
 import module from '../src/apply';
@@ -144,24 +144,6 @@ describe('the calls of the connections', () => {
     const { files, log } = await render(buildCallsSpec([[ep('placeOrder'), fn('record')]]));
     expect(readBody(files[CONTROLLER]!, 'placeOrder')).toEqual([]);
     expect(log).toContain('warn: shop: calls "record" of audit, which runs in another app: a function has no route');
-  });
-
-  it('name what has no line in a service of a workload: calls to its neighbours, and events', async () => {
-    const pairs: Pairs = [[ep('placeOrder'), ep('writeLog')], [ep('placeOrder'), fn('record')], [ep('placeOrder'), ev('placed')], [ev('placed'), fn('record')], [ep('patchOrder'), fn('update')]];
-    const group = (...serviceIds: string[]) => buildCallsSpec(pairs, (spec) => void (spec.workloads = workloadsOf([{ name: 'core', serviceIds }]) as Spec['workloads']));
-    const reason = 'the workload core runs its services in one app, and genara/spring-boot writes one app per service';
-    const { files, log } = await render(group('shop', 'audit'), [KAFKA]);
-    expect(readBody(files[CONTROLLER]!, 'placeOrder')).toEqual([]);
-    expect(readBody(files[CONTROLLER]!, 'patchOrder')).toHaveLength(1);
-    expect(log).toContain(`warn: shop: no line stands for "record" of audit, "writeLog" of audit, event "order.placed": ${reason}; take shop out of the workload to get them`);
-    expect(log).toContain(`warn: audit: no line stands for event "order.placed": ${reason}`);
-    expect(log).not.toContain('runs in another app');
-
-    // Without genara/kafka no event has a line anywhere, and one alone in its workload has no neighbours.
-    expect((await render(group('shop', 'audit'))).log).toContain(`warn: shop: no line stands for "record" of audit, "writeLog" of audit: ${reason}`);
-    const alone = await render(group('shop'));
-    expect(readBody(alone.files[CONTROLLER]!, 'placeOrder')).toEqual(['auditClient.writeLog(body);']);
-    expect(alone.log).not.toContain('the workload core');
   });
 
   it('send and receive events only where genara/kafka has a client for Spring Boot', async () => {

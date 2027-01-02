@@ -257,9 +257,9 @@ describe('genara/prisma beside genara/nestjs', () => {
     const input = buildInput();
     const spec = input.specData as unknown as Record<string, Record<string, Record<string, unknown>>>;
     spec.services = { ...spec.services, 'svc-other': { ...at, id: 'svc-other', name: 'other' } };
-    // The same path in a second service, which reaches no database, and an endpoint nothing outside calls.
+    // The same path in a second service, which reaches no database, and an endpoint only the app itself calls.
     spec.endpoints = { ...spec.endpoints, ...Object.fromEntries([endpoint('other-delete', 'DELETE', '/customers/:id', { serviceId: 'svc-other' })]) };
-    spec.connections = { ...spec.connections, ...connectionsOf([actor('customer'), ep('create-customer')], [actor('customer'), ep('other-delete')]) };
+    spec.connections = { ...spec.connections, ...connectionsOf([actor('customer'), ep('create-customer')], [actor('customer'), ep('other-delete')], [ep('create-customer'), ep('delete-customer')]) };
     input.specData = { ...input.specData, workloads: workloadsOf([{ name: 'app', serviceIds: ['svc-api', 'svc-other'] }]) };
     const store = new MemoryStore();
     const result = await runStack(store, input);
