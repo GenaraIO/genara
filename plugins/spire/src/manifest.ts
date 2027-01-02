@@ -3,7 +3,7 @@ import { defineManifest } from '@genara-io/plugin-sdk';
 export const manifestSource = defineManifest({
   manifestVersion: 2,
   id: 'genara/spire',
-  version: '0.9.2',
+  version: '0.9.3',
   displayName: 'SPIRE',
   icon: 'shield-check',
   description:
@@ -41,7 +41,7 @@ export const manifestSource = defineManifest({
   // Soft: each app is changed after the plugin that writes it. The upper ends are close, since this one replaces parts of their files.
   extends: {
     'genara/nestjs': '>=0.23.0 <0.27.0',
-    'genara/nextjs': '>=0.19.0 <0.22.0',
+    'genara/nextjs': '>=0.19.0 <0.23.0',
     'genara/fastapi': '>=1.28.0 <1.32.0',
     'genara/gin': '>=0.17.0 <0.26.0',
     'genara/spring-boot': '>=0.15.0 <0.21.0',
